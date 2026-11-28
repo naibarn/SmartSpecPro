@@ -24,19 +24,19 @@ const stagedSelectedConceptSchema = z
   })
   .strict();
 
-const IMAGE_APPROVAL_FINALIZE_BLOCKER =
+const MEDIA_ACCEPTANCE_FINALIZE_BLOCKER =
   "generated media acceptance envelope is missing or not accepted";
-const IMAGE_APPROVAL_REQUIRED_MESSAGE =
-  "ภาพผลลัพธ์ยังอนุมัติไม่ครบทุกช็อต กรุณาอนุมัติภาพที่รอตรวจ แล้วระบบจะบันทึกวิดีโอเข้า Library ต่อ";
+const MEDIA_ACCEPTANCE_FINALIZE_MESSAGE =
+  "ผลวิดีโอรายช็อตหรือการประกอบยังตรวจไม่ครบ กรุณาตรวจผลวิดีโอและยืนยันการประกอบก่อนบันทึกเข้า Library";
 
-async function recordImageApprovalFinalizeBlock(input: {
+async function recordMediaAcceptanceFinalizeBlock(input: {
   error: unknown;
   runId: string;
   tenantId: string;
   userId: number;
 }) {
   const message = input.error instanceof Error ? input.error.message : "";
-  if (!message.includes(IMAGE_APPROVAL_FINALIZE_BLOCKER)) return;
+  if (!message.includes(MEDIA_ACCEPTANCE_FINALIZE_BLOCKER)) return;
 
   try {
     const db = await getDb();
@@ -45,7 +45,7 @@ async function recordImageApprovalFinalizeBlock(input: {
       .update(marketplaceAutoReviewRuns)
       .set({
         status: "blocked_needs_user",
-        errorMessage: IMAGE_APPROVAL_REQUIRED_MESSAGE,
+        errorMessage: MEDIA_ACCEPTANCE_FINALIZE_MESSAGE,
         updatedAt: new Date(),
       })
       .where(
@@ -509,7 +509,7 @@ export async function executeMarketplaceAutoReviewWorkerJob(input: {
           input.job.reconcileOnly
         );
       } catch (error) {
-        await recordImageApprovalFinalizeBlock({
+        await recordMediaAcceptanceFinalizeBlock({
           error,
           runId: input.job.runId,
           tenantId: input.tenantId,

@@ -499,9 +499,7 @@ export function FacebookReelsPublishCard(props: {
           <Banner title="ยังไม่พร้อมเผยแพร่" collapsible={false}>
             <VStack gap={2}>
               <Text>{finalizationBlockerMessage(readiness.data.reason) || readiness.data.reason || "ตรวจวิดีโอสุดท้ายและการเชื่อมต่อ Facebook Page"}</Text>
-              {String(readiness.data.reason ?? "").startsWith("AUTO_REVIEW_BLOCKED_NEEDS_USER:") && String(readiness.data.reason).includes("อนุมัติภาพ") ? (
-                <Link href="#staged-auto-review-shot-list">ไปตรวจและอนุมัติภาพรายช็อต</Link>
-              ) : ["FINAL_VIDEO_NOT_FINALIZED:", "FINALIZATION_EVIDENCE_REQUIRED:"].some(prefix => String(readiness.data.reason ?? "").startsWith(prefix)) ? (
+              {String(readiness.data.reason ?? "").startsWith("AUTO_REVIEW_BLOCKED_NEEDS_USER:") || ["FINAL_VIDEO_NOT_FINALIZED:", "FINALIZATION_EVIDENCE_REQUIRED:"].some(prefix => String(readiness.data.reason ?? "").startsWith(prefix)) ? (
                 <HStack>
                   <Button
                     label="ตรวจสถานะและบันทึกวิดีโอสุดท้ายเข้า Library"

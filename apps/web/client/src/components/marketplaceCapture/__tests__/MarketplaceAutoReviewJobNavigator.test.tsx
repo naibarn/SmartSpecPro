@@ -157,7 +157,7 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
     expect(screen.getByText("ขั้นตอน 5/11")).toBeTruthy();
   });
 
-  it("shows an actionable status for a run blocked on image approval", () => {
+  it("shows an actionable status for a run blocked on finalization evidence", () => {
     render(
       <MarketplaceAutoReviewJobNavigator
         runs={[{
@@ -167,7 +167,7 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
           stageIndex: 10,
           stageCount: 11,
           planningArchitecture: "staged_two_skill_v2",
-          errorMessage: "ภาพผลลัพธ์ยังอนุมัติไม่ครบทุกช็อต กรุณาอนุมัติภาพที่รอตรวจ",
+          errorMessage: "ผลวิดีโอรายช็อตหรือการประกอบยังตรวจไม่ครบ กรุณายืนยันการประกอบก่อนบันทึกเข้า Library",
           metadataJson: { planningArchitecture: "staged_two_skill_v2" },
         }]}
         selectedRunId="mar-awaiting-image-approval"
@@ -177,7 +177,7 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
       />
     );
 
-    expect(screen.getByText("รออนุมัติภาพก่อนบันทึก Library")).toBeTruthy();
+    expect(screen.getByText("รอตรวจวิดีโอ/Library")).toBeTruthy();
   });
 
   it("requests fresh run URLs once when a preview image fails", () => {

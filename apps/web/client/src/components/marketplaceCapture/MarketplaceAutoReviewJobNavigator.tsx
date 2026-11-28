@@ -216,10 +216,10 @@ function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
   const progress = stagedProgress(run);
   if (
     isWaitingForUser(run) &&
-    text(run.errorMessage).includes("อนุมัติภาพ")
+    text(run.errorMessage).includes("ยืนยันการประกอบ")
   ) {
     return {
-      label: "รออนุมัติภาพก่อนบันทึก Library",
+      label: "รอตรวจวิดีโอ/Library",
       className: "border-amber-200 bg-amber-50 text-amber-800",
       Icon: AlertTriangle,
     };

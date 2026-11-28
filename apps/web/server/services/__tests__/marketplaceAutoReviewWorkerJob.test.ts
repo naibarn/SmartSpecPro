@@ -256,7 +256,7 @@ describe("Marketplace Auto Review worker job admission", () => {
     );
   });
 
-  it("marks the parent run as needing image approval when finalization is blocked", async () => {
+  it("marks the parent run as needing review when finalization evidence is incomplete", async () => {
     const setMock = vi.fn(() => ({ where: vi.fn().mockResolvedValue([]) }));
     getDbMock.mockResolvedValue({ update: vi.fn(() => ({ set: setMock })) });
     workerRuntimeMocks.advanceRun.mockRejectedValueOnce(
@@ -281,7 +281,7 @@ describe("Marketplace Auto Review worker job admission", () => {
     expect(setMock).toHaveBeenCalledWith(
       expect.objectContaining({
         status: "blocked_needs_user",
-        errorMessage: expect.stringContaining("อนุมัติภาพที่รอตรวจ"),
+        errorMessage: expect.stringContaining("ยืนยันการประกอบ"),
       })
     );
   });

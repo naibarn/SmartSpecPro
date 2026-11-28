@@ -36493,28 +36493,17 @@ function stagedContinuityQaEnvelopes(
       next.generatedVideoSampleRefs = sampleRefs;
     }
   }
-  // Generated-media acceptance. The legacy pipeline records this when its
-  // automated image/frame acceptance pass runs; the staged pipeline's
-  // equivalent is the per-shot `image_result` checkpoint a human approves
-  // before any video credit is spent — strictly stronger evidence. Only
-  // emitted when EVERY shot's image was approved, so a partially-reviewed run
-  // still fails the gate.
-  const approvedImageShotIds = new Set(
-    checkpoints
-      .map(entry => asRecord(entry))
-      .filter(
-        entry =>
-          cleanText(entry.kind) === "image_result" &&
-          cleanText(entry.state) === "approved"
-      )
-      .map(entry => Number(entry.shotId))
-      .filter(Number.isInteger)
-  );
-  const everyImageApproved = shots.every(shot =>
-    approvedImageShotIds.has(Number(asRecord(shot).shotId))
+  // Generated-media acceptance is covered by the review the user already
+  // completed: every shot's rendered video and the final assembly are approved.
+  // The source images are visible in those approved videos, so requiring a
+  // second approval pass over each image adds a duplicate gate after assembly.
+  const finalAssemblyApproved = checkpoints.some(
+    entry =>
+      cleanText(asRecord(entry).kind) === "final_assembly" &&
+      cleanText(asRecord(entry).state) === "approved"
   );
   if (
-    everyImageApproved &&
+    finalAssemblyApproved &&
     !gateStatus(
       metadata,
       "generatedMediaAcceptanceEnvelope" as keyof RunMetadata

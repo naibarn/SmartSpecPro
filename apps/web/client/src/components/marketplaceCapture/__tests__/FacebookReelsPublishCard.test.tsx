@@ -146,21 +146,17 @@ describe("FacebookReelsPublishCard", () => {
     });
   });
 
-  it("shows the blocked image-approval reason and links to shot review", () => {
+  it("shows the persisted finalization reason and a safe retry action", () => {
     mocks.readiness = {
       ready: false,
-      reason: "AUTO_REVIEW_BLOCKED_NEEDS_USER: ภาพผลลัพธ์ยังอนุมัติไม่ครบทุกช็อต กรุณาอนุมัติภาพที่รอตรวจ แล้วระบบจะบันทึกวิดีโอเข้า Library ต่อ",
+      reason: "AUTO_REVIEW_BLOCKED_NEEDS_USER: ผลวิดีโอรายช็อตหรือการประกอบยังตรวจไม่ครบ กรุณาตรวจผลวิดีโอและยืนยันการประกอบก่อนบันทึกเข้า Library",
       pages: [],
     };
 
     render(<FacebookReelsPublishCard runId="run-1" />);
 
-    expect(screen.getByText(/ภาพผลลัพธ์ยังอนุมัติไม่ครบทุกช็อต/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "ไปตรวจและอนุมัติภาพรายช็อต" })).toHaveAttribute(
-      "href",
-      "#staged-auto-review-shot-list"
-    );
-    expect(screen.queryByRole("button", { name: "ตรวจสถานะและบันทึกวิดีโอสุดท้ายเข้า Library" })).not.toBeInTheDocument();
+    expect(screen.getByText(/ผลวิดีโอรายช็อตหรือการประกอบยังตรวจไม่ครบ/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "ตรวจสถานะและบันทึกวิดีโอสุดท้ายเข้า Library" })).toBeInTheDocument();
   });
 
   it("sends the selected local schedule instant as an ISO timestamp", () => {
