@@ -157,6 +157,29 @@ describe("MarketplaceAutoReviewJobNavigator", () => {
     expect(screen.getByText("ขั้นตอน 5/11")).toBeTruthy();
   });
 
+  it("shows an actionable status for a run blocked on image approval", () => {
+    render(
+      <MarketplaceAutoReviewJobNavigator
+        runs={[{
+          id: "mar-awaiting-image-approval",
+          status: "blocked_needs_user",
+          currentStage: "render",
+          stageIndex: 10,
+          stageCount: 11,
+          planningArchitecture: "staged_two_skill_v2",
+          errorMessage: "ภาพผลลัพธ์ยังอนุมัติไม่ครบทุกช็อต กรุณาอนุมัติภาพที่รอตรวจ",
+          metadataJson: { planningArchitecture: "staged_two_skill_v2" },
+        }]}
+        selectedRunId="mar-awaiting-image-approval"
+        productId="product_1"
+        onOpenRun={vi.fn()}
+        onCreateNew={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("รออนุมัติภาพก่อนบันทึก Library")).toBeTruthy();
+  });
+
   it("requests fresh run URLs once when a preview image fails", () => {
     const onMediaLoadError = vi.fn();
     render(

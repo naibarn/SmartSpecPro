@@ -61,6 +61,35 @@ describe("Auto Review Reel page selection", () => {
     await expect(getMarketplaceAutoReviewReelsReadiness(scope)).resolves.toMatchObject({ ready, pages: [page] });
     expect(listPublishingPages).toHaveBeenLastCalledWith(scope.tenantId, scope.userId);
   });
+
+  it("reports the persisted user action when finalization is blocked on image approval", async () => {
+    const run = {
+      id: scope.runId,
+      productId: "product-1",
+      outputMode: "full_video",
+      status: "blocked_needs_user",
+      resultLibraryItemId: null,
+      renderJobId: "render-1",
+      errorMessage: "ภาพผลลัพธ์ยังอนุมัติไม่ครบทุกช็อต กรุณาอนุมัติภาพที่รอตรวจ แล้วระบบจะบันทึกวิดีโอเข้า Library ต่อ",
+      metadataJson: {},
+    };
+    getDb.mockResolvedValue({
+      select: () => ({
+        from: () => ({
+          where: () => Object.assign(Promise.resolve([run]), {
+            limit: () => Promise.resolve([run]),
+          }),
+        }),
+      }),
+    });
+    listPublishingPages.mockResolvedValue([page]);
+
+    await expect(getMarketplaceAutoReviewReelsReadiness(scope)).resolves.toMatchObject({
+      ready: false,
+      reason: expect.stringContaining("อนุมัติภาพที่รอตรวจ"),
+      pages: [page],
+    });
+  });
 });
 
 describe("Marketplace Auto Review Facebook Reels contract", () => {

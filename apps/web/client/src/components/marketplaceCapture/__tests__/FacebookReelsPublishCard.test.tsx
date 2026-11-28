@@ -146,6 +146,23 @@ describe("FacebookReelsPublishCard", () => {
     });
   });
 
+  it("shows the blocked image-approval reason and links to shot review", () => {
+    mocks.readiness = {
+      ready: false,
+      reason: "AUTO_REVIEW_BLOCKED_NEEDS_USER: ภาพผลลัพธ์ยังอนุมัติไม่ครบทุกช็อต กรุณาอนุมัติภาพที่รอตรวจ แล้วระบบจะบันทึกวิดีโอเข้า Library ต่อ",
+      pages: [],
+    };
+
+    render(<FacebookReelsPublishCard runId="run-1" />);
+
+    expect(screen.getByText(/ภาพผลลัพธ์ยังอนุมัติไม่ครบทุกช็อต/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ไปตรวจและอนุมัติภาพรายช็อต" })).toHaveAttribute(
+      "href",
+      "#staged-auto-review-shot-list"
+    );
+    expect(screen.queryByRole("button", { name: "ตรวจสถานะและบันทึกวิดีโอสุดท้ายเข้า Library" })).not.toBeInTheDocument();
+  });
+
   it("sends the selected local schedule instant as an ISO timestamp", () => {
     const localSchedule = "2099-11-26T16:05";
     render(<FacebookReelsPublishCard runId="run-1" />);

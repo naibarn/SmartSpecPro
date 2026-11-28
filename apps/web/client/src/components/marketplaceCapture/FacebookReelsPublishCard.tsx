@@ -109,6 +109,9 @@ function formatScheduledAt(value: unknown): string | null {
 
 function finalizationBlockerMessage(reason: unknown): string | null {
   if (typeof reason !== "string") return null;
+  if (reason.startsWith("AUTO_REVIEW_BLOCKED_NEEDS_USER:")) {
+    return reason.slice("AUTO_REVIEW_BLOCKED_NEEDS_USER:".length).trim();
+  }
   if (reason.startsWith("FINAL_VIDEO_NOT_FINALIZED:")) {
     return "วิดีโอรายช็อตอาจครบแล้ว แต่ไฟล์วิดีโอสุดท้ายยังไม่ถูกบันทึกเข้า Library ระบบจึงยังไม่เปิดให้เผยแพร่";
   }
@@ -496,7 +499,9 @@ export function FacebookReelsPublishCard(props: {
           <Banner title="ยังไม่พร้อมเผยแพร่" collapsible={false}>
             <VStack gap={2}>
               <Text>{finalizationBlockerMessage(readiness.data.reason) || readiness.data.reason || "ตรวจวิดีโอสุดท้ายและการเชื่อมต่อ Facebook Page"}</Text>
-              {finalizationBlockerMessage(readiness.data.reason) ? (
+              {String(readiness.data.reason ?? "").startsWith("AUTO_REVIEW_BLOCKED_NEEDS_USER:") && String(readiness.data.reason).includes("อนุมัติภาพ") ? (
+                <Link href="#staged-auto-review-shot-list">ไปตรวจและอนุมัติภาพรายช็อต</Link>
+              ) : ["FINAL_VIDEO_NOT_FINALIZED:", "FINALIZATION_EVIDENCE_REQUIRED:"].some(prefix => String(readiness.data.reason ?? "").startsWith(prefix)) ? (
                 <HStack>
                   <Button
                     label="ตรวจสถานะและบันทึกวิดีโอสุดท้ายเข้า Library"

@@ -192,6 +192,9 @@ async function loadAuthoritativePackage(input: {
     eq(marketplaceAutoReviewRuns.userId, input.userId),
   )).limit(1);
   if (!run) fail("AUTO_REVIEW_RUN_NOT_FOUND", "The Auto Review run is unavailable", "NOT_FOUND");
+  if (run.status === "blocked_needs_user" && nonemptyString(run.errorMessage)) {
+    fail("AUTO_REVIEW_BLOCKED_NEEDS_USER", nonemptyString(run.errorMessage)!);
+  }
   if (run.outputMode !== "full_video" || !run.resultLibraryItemId || !run.renderJobId) {
     fail("FINAL_VIDEO_NOT_FINALIZED", "Finish final video and Library finalization before publishing");
   }

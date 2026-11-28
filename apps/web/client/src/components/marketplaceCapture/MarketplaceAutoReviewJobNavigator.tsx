@@ -169,6 +169,9 @@ function statusDetailState(run: MarketplaceAutoReviewJobSummary): string {
 
 function isWaitingForUser(run: MarketplaceAutoReviewJobSummary): boolean {
   if (!isStagedRun(run)) return false;
+  if (["blocked_needs_user", "blocked", "qa_pending"].includes(text(run.status))) {
+    return true;
+  }
   const stageStatus = currentStageStatus(run);
   const detailState = statusDetailState(run);
   return (
@@ -211,6 +214,16 @@ function hasMissingShotVideo(run: MarketplaceAutoReviewJobSummary): boolean {
 function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
   const currentStage = text(run.currentStage);
   const progress = stagedProgress(run);
+  if (
+    isWaitingForUser(run) &&
+    text(run.errorMessage).includes("อนุมัติภาพ")
+  ) {
+    return {
+      label: "รออนุมัติภาพก่อนบันทึก Library",
+      className: "border-amber-200 bg-amber-50 text-amber-800",
+      Icon: AlertTriangle,
+    };
+  }
   if (
     progress &&
     ["image_generation", "storyboard_review"].includes(currentStage)
