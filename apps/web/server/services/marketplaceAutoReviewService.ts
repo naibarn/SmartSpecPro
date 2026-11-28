@@ -952,6 +952,15 @@ const ACTIVE_RUN_STATUSES: MarketplaceAutoReviewStatus[] = [
   "running",
   "waiting_provider",
 ];
+const ADVANCE_CLAIMABLE_RUN_STATUSES: MarketplaceAutoReviewStatus[] = [
+  ...ACTIVE_RUN_STATUSES,
+  "blocked_needs_user",
+];
+export function isMarketplaceAutoReviewAdvanceClaimableForTest(
+  status: MarketplaceAutoReviewStatus
+): boolean {
+  return ADVANCE_CLAIMABLE_RUN_STATUSES.includes(status);
+}
 const TERMINAL_RUN_STATUSES_FOR_OPERATIONAL_CLEANUP: MarketplaceAutoReviewStatus[] =
   ["completed", "failed", "cancelled"];
 const MARKETPLACE_AUTO_REVIEW_OPERATIONAL_RETENTION_DAYS = 3;
@@ -20683,7 +20692,10 @@ async function claimMarketplaceAutoReviewAdvanceLease(params: {
     .where(
       and(
         eq(marketplaceAutoReviewRuns.id, params.run.id),
-        inArray(marketplaceAutoReviewRuns.status, ACTIVE_RUN_STATUSES),
+        inArray(
+          marketplaceAutoReviewRuns.status,
+          ADVANCE_CLAIMABLE_RUN_STATUSES
+        ),
         or(...leaseClaimClauses)
       )
     )
