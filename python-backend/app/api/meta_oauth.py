@@ -473,25 +473,64 @@ async def status(
         cfg = await _load_meta_config(db)
     granted_scopes = list(row[5] or [])
     page_summaries: list[dict[str, object]] = []
+    page_metadata_changed = False
     for page_row in page_rows:
         page_metadata = page_row[11] if isinstance(page_row[11], dict) else {}
         page_token_validity = "unknown"
+        page_name = page_row[2]
+        page_category = page_row[3]
         try:
             page_token = decrypt_smartspecweb(str(page_row[12] or ""))
             if page_token:
                 async with httpx.AsyncClient(timeout=8.0) as client:
                     page_check = await client.get(
                         f"https://graph.facebook.com/{cfg['metaGraphApiVersion'].strip('/')}/{page_row[1]}",
-                        params={"fields": "id", "access_token": page_token},
+                        params={"fields": "id,name,category", "access_token": page_token},
                     )
-                page_token_validity = "valid" if page_check.is_success else "invalid"
+                if page_check.is_success:
+                    page_token_validity = "valid"
+                    try:
+                        current_page = page_check.json()
+                    except Exception:
+                        current_page = None
+                    if (
+                        isinstance(current_page, dict)
+                        and str(current_page.get("id") or "") == str(page_row[1])
+                    ):
+                        current_name = current_page.get("name")
+                        current_category = current_page.get("category")
+                        if isinstance(current_name, str) and current_name.strip():
+                            page_name = current_name
+                        if isinstance(current_category, str) and current_category.strip():
+                            page_category = current_category
+                else:
+                    page_token_validity = "invalid"
         except Exception:
             page_token_validity = "unknown"
+        if page_name != page_row[2] or page_category != page_row[3]:
+            await db.execute(
+                text(
+                    """
+                    UPDATE social_pages
+                    SET "pageName" = :page_name,
+                        "pageCategory" = :page_category,
+                        "updatedAt" = NOW()
+                    WHERE id = :page_id AND "tenantId" = :tenant_id
+                    """
+                ),
+                {
+                    "page_name": page_name,
+                    "page_category": page_category,
+                    "page_id": int(page_row[0]),
+                    "tenant_id": tenant_id,
+                },
+            )
+            page_metadata_changed = True
         page_summaries.append({
             "pageId": int(page_row[0]),
             "providerPageId": page_row[1],
-            "pageName": page_row[2],
-            "pageCategory": page_row[3],
+            "pageName": page_name,
+            "pageCategory": page_category,
             "status": page_row[4],
             "selectedForInbox": bool(page_row[5]),
             "selectedForPublishing": bool(page_row[6]),
@@ -504,6 +543,8 @@ async def status(
             "pagePermissionsVerified": bool(page_metadata.get("permissionsVerifiedAt")),
             "pageTokenValidity": page_token_validity,
         })
+    if page_metadata_changed:
+        await db.commit()
     return {
         "status": "connected",
         "connection": {
