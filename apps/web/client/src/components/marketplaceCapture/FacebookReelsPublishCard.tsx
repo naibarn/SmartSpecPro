@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -71,6 +71,10 @@ function publishErrorMessage(message: string, minimumScheduleMinutes = 30): stri
       return "เพจของซีรีส์เปลี่ยนแล้ว กรุณาตรวจเพจปลายทางก่อนกดเผยแพร่อีกครั้ง";
     case "FACEBOOK_PAGE_NOT_READY":
       return "เพจที่เลือกยังเผยแพร่ไม่ได้ กรุณาตรวจสิทธิ์เผยแพร่ของเพจใน Social Channels หรือเลือกเพจอื่น";
+    case "FINAL_VIDEO_NOT_READY":
+    case "PRIVATE_RENDER_ARTIFACT_UNAVAILABLE":
+    case "RENDER_ARTIFACT_INTEGRITY_METADATA_MISSING":
+      return message.slice(message.indexOf(":") + 1).trim();
     case "FIRST_COMMENT_PERMISSION_MISSING":
       return "Facebook ยังไม่อนุญาตให้ใส่คอมเมนต์แรก กรุณาเชื่อมต่อเพจใหม่พร้อมสิทธิ์ pages_manage_engagement";
     case "PHOTO_CAPTION_TOO_LONG":
@@ -115,28 +119,6 @@ function formatScheduledAt(value: unknown): string | null {
     : null;
 }
 
-function finalizationBlockerMessage(reason: unknown): string | null {
-  if (typeof reason !== "string") return null;
-  if (reason.startsWith("AUTO_REVIEW_BLOCKED_NEEDS_USER:")) {
-    return reason.slice("AUTO_REVIEW_BLOCKED_NEEDS_USER:".length).trim();
-  }
-  if (reason.startsWith("FINAL_VIDEO_NOT_FINALIZED:")) {
-    return "วิดีโอรายช็อตอาจครบแล้ว แต่ไฟล์วิดีโอสุดท้ายยังไม่ถูกบันทึกเข้า Library ระบบจึงยังไม่เปิดให้เผยแพร่";
-  }
-  if (reason.startsWith("FINALIZATION_EVIDENCE_REQUIRED:")) {
-    return "ระบบยังตรวจไม่พบหลักฐานว่าเรนเดอร์วิดีโอและบันทึกไฟล์สุดท้ายเข้า Library สำเร็จ กรุณาตรวจสถานะงานอีกครั้ง";
-  }
-  return null;
-}
-
-function isAutoRecoverableFinalizationBlocker(reason: unknown): boolean {
-  return (
-    typeof reason === "string" &&
-    reason.startsWith("AUTO_REVIEW_BLOCKED_NEEDS_USER:") &&
-    reason.includes("ผลวิดีโอรายช็อตหรือการประกอบยังตรวจไม่ครบ")
-  );
-}
-
 /** Optional downstream publishing; this card never starts a new render. */
 export function FacebookReelsPublishCard(props: {
   runId: string;
@@ -161,7 +143,7 @@ export function FacebookReelsPublishCard(props: {
   const scheduleMinimumMinutes = format === "reel" ? 30 : 10;
   const readiness = trpc.marketplaceAutoReviewReels.readiness.useQuery({ runId: props.runId }, {
     retry: false,
-    refetchInterval: query => finalizationBlockerMessage(query.state.data?.reason) ? 5_000 : false,
+    refetchInterval: query => /^(FINAL_VIDEO_NOT_READY|PRIVATE_RENDER_ARTIFACT_UNAVAILABLE):/.test(query.state.data?.reason ?? "") ? 5_000 : false,
   });
   const history = trpc.marketplaceAutoReviewReels.history.useQuery({ runId: props.runId }, {
     retry: false,
@@ -185,33 +167,6 @@ export function FacebookReelsPublishCard(props: {
     onSuccess: async () => { setError(null); await history.refetch(); },
     onError: () => setError("ส่งงาน resume ไม่สำเร็จ กรุณาตรวจสถานะกับ Facebook ก่อนลองใหม่"),
   });
-  const advanceFinalization = trpc.marketplaceCapture.advanceAutoReviewRun.useMutation({
-    onSuccess: async () => {
-      await readiness.refetch();
-    },
-    onError: () => setError("ตรวจ/อัปเดตสถานะวิดีโอสุดท้ายไม่สำเร็จ กรุณาลองอีกครั้ง"),
-  });
-  const autoFinalizationRecoveryRun = useRef<string | null>(null);
-  useEffect(() => {
-    if (
-      format !== "reel" ||
-      readiness.data?.ready !== false ||
-      !isAutoRecoverableFinalizationBlocker(readiness.data.reason) ||
-      advanceFinalization.isPending ||
-      autoFinalizationRecoveryRun.current === props.runId
-    ) {
-      return;
-    }
-    autoFinalizationRecoveryRun.current = props.runId;
-    advanceFinalization.mutate({ runId: props.runId });
-  }, [
-    advanceFinalization.isPending,
-    advanceFinalization.mutate,
-    format,
-    props.runId,
-    readiness.data?.ready,
-    readiness.data?.reason,
-  ]);
   const postAffiliateComment = trpc.marketplaceAutoReviewReels.postAffiliateComment.useMutation({
     onSuccess: async () => { setError(null); await history.refetch(); },
     onError: () => setError("โพสต์ Affiliate Link ในคอมเมนต์ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์เพจและสถานะโพสต์ก่อน"),
@@ -593,7 +548,7 @@ export function FacebookReelsPublishCard(props: {
         </HStack>
         <Heading level={3}>เผยแพร่ Facebook Reel</Heading>
         <Text type="supporting" color="secondary">
-          ใช้วิดีโอสุดท้ายที่ผ่านการตรวจและบันทึกใน Library แล้ว ระบบใช้ Caption และ Hashtag จากส่วน Caption สำหรับโพสต์โซเชียล
+          ใช้ไฟล์วิดีโอรวมของงาน พร้อม Caption และ Hashtag จากส่วน Caption สำหรับโพสต์โซเชียล
         </Text>
         {readiness.isLoading ? <Text>กำลังตรวจความพร้อมเผยแพร่</Text> : null}
         {readiness.isError ? (
@@ -604,21 +559,7 @@ export function FacebookReelsPublishCard(props: {
         ) : null}
         {readiness.data && !readiness.data.ready ? (
           <Banner title="ยังไม่พร้อมเผยแพร่" collapsible={false}>
-            <VStack gap={2}>
-              <Text>{finalizationBlockerMessage(readiness.data.reason) || readiness.data.reason || "ตรวจวิดีโอสุดท้ายและการเชื่อมต่อ Facebook Page"}</Text>
-              {String(readiness.data.reason ?? "").startsWith("AUTO_REVIEW_BLOCKED_NEEDS_USER:") || ["FINAL_VIDEO_NOT_FINALIZED:", "FINALIZATION_EVIDENCE_REQUIRED:"].some(prefix => String(readiness.data.reason ?? "").startsWith(prefix)) ? (
-                <HStack>
-                  <Button
-                    label="ตรวจสถานะและบันทึกวิดีโอสุดท้ายเข้า Library"
-                    variant="secondary"
-                    isLoading={advanceFinalization.isPending}
-                    isDisabled={advanceFinalization.isPending}
-                    onClick={() => advanceFinalization.mutate({ runId: props.runId })}
-                  />
-                  <Text type="supporting" color="secondary">ระบบจะตรวจซ้ำอัตโนมัติระหว่างรอ เมื่อ finalize สำเร็จ ปุ่มเผยแพร่จะพร้อมใช้งาน</Text>
-                </HStack>
-              ) : null}
-            </VStack>
+            <Text>{readiness.data.reason?.replace(/^[A-Z0-9_]+:\s*/, "") || "ตรวจไฟล์วิดีโอรวมและการเชื่อมต่อ Facebook Page"}</Text>
           </Banner>
         ) : null}
         <Selector

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   refetch: vi.fn(),
+  advanceRun: vi.fn(),
   readiness: {
     ready: true,
     reason: null,
@@ -40,7 +41,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     marketplaceCapture: {
-      advanceAutoReviewRun: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
+      advanceAutoReviewRun: { useMutation: () => ({ mutate: mocks.advanceRun, isPending: false }) },
     },
     marketplaceAutoReviewReels: {
       readiness: { useQuery: () => ({ data: mocks.readiness, isLoading: false, isError: false }) },
@@ -100,6 +101,7 @@ import { FacebookReelsPublishCard } from "../FacebookReelsPublishCard";
 describe("FacebookReelsPublishCard", () => {
   beforeEach(() => {
     mocks.mutate.mockReset();
+    mocks.advanceRun.mockReset();
     mocks.history = [];
     mocks.historyError = false;
     mocks.photoMutate.mockReset();
@@ -216,17 +218,19 @@ describe("FacebookReelsPublishCard", () => {
     }));
   });
 
-  it("shows the persisted finalization reason and a safe retry action", () => {
+  it("shows a missing final video and does not advance the review workflow", () => {
     mocks.readiness = {
       ready: false,
-      reason: "AUTO_REVIEW_BLOCKED_NEEDS_USER: ผลวิดีโอรายช็อตหรือการประกอบยังตรวจไม่ครบ กรุณาตรวจผลวิดีโอและยืนยันการประกอบก่อนบันทึกเข้า Library",
+      reason: "FINAL_VIDEO_NOT_READY: ยังไม่มีไฟล์วิดีโอรวมของงานนี้",
       pages: [],
     };
 
     render(<FacebookReelsPublishCard runId="run-1" />);
 
-    expect(screen.getByText(/ผลวิดีโอรายช็อตหรือการประกอบยังตรวจไม่ครบ/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "ตรวจสถานะและบันทึกวิดีโอสุดท้ายเข้า Library" })).toBeInTheDocument();
+    expect(screen.getByText("ยังไม่มีไฟล์วิดีโอรวมของงานนี้")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "เผยแพร่ Reel" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /บันทึกวิดีโอสุดท้ายเข้า Library/ })).not.toBeInTheDocument();
+    expect(mocks.advanceRun).not.toHaveBeenCalled();
   });
 
   it("sends the selected local schedule instant as an ISO timestamp", () => {

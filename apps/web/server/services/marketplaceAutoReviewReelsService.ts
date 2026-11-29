@@ -7,14 +7,13 @@ import { spawn } from "node:child_process";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AUTO_REVIEW_PUBLISH_HASHTAG, AUTO_REVIEW_PUBLISH_MAX_HASHTAGS } from "../../shared/marketplaceAutoReview/publishingHashtags";
 
 import {
   libraryItems,
   marketplaceAutoReviewRuns,
-  marketplaceAutoReviewStages,
   marketplaceProductAffiliateLinks,
   marketplaceProducts,
   socialPages,
@@ -192,19 +191,8 @@ async function loadAuthoritativePackage(input: {
     eq(marketplaceAutoReviewRuns.userId, input.userId),
   )).limit(1);
   if (!run) fail("AUTO_REVIEW_RUN_NOT_FOUND", "The Auto Review run is unavailable", "NOT_FOUND");
-  if (run.status === "blocked_needs_user" && nonemptyString(run.errorMessage)) {
-    fail("AUTO_REVIEW_BLOCKED_NEEDS_USER", nonemptyString(run.errorMessage)!);
-  }
-  if (run.outputMode !== "full_video" || !run.resultLibraryItemId || !run.renderJobId) {
-    fail("FINAL_VIDEO_NOT_FINALIZED", "Finish final video and Library finalization before publishing");
-  }
-  if (run.status !== "completed") fail("AUTO_REVIEW_NOT_COMPLETED", "Auto Review must finish its existing finalization workflow first");
-
-  const stages = await input.db.select({ stageKey: marketplaceAutoReviewStages.stageKey, status: marketplaceAutoReviewStages.status })
-    .from(marketplaceAutoReviewStages).where(eq(marketplaceAutoReviewStages.runId, run.id));
-  const stageMap = new Map(stages.map(stage => [stage.stageKey, stage.status]));
-  if (stageMap.get("render") !== "completed" || stageMap.get("library_finalize") !== "completed") {
-    fail("FINALIZATION_EVIDENCE_REQUIRED", "The final render and private Library finalization are not verified");
+  if (run.outputMode !== "full_video" || !run.renderJobId) {
+    fail("FINAL_VIDEO_NOT_READY", "ยังไม่มีไฟล์วิดีโอรวมของงานนี้");
   }
 
   const runMetadata = record(run.metadataJson);
@@ -236,57 +224,37 @@ async function loadAuthoritativePackage(input: {
     )).orderBy(sql`${marketplaceProductAffiliateLinks.updatedAt} DESC`).limit(1);
   const affiliateUrl = nonemptyString(affiliate?.affiliateUrl);
 
-  const [libraryItem] = await input.db.select().from(libraryItems).where(and(
-    eq(libraryItems.id, run.resultLibraryItemId),
-    eq(libraryItems.tenantId, input.tenantId),
-    eq(libraryItems.ownerUserId, input.userId),
-    eq(libraryItems.itemType, "video"),
-    eq(libraryItems.visibility, "private"),
-    isNull(libraryItems.deletedAt),
-  )).limit(1);
-  if (!libraryItem) fail("FINAL_ARTIFACT_OWNERSHIP_MISMATCH", "The private final video Library item is unavailable");
-  const libraryMetadata = record(libraryItem.metadata);
-  if (
-    libraryMetadata.source_type !== "marketplace_auto_review_render" ||
-    libraryMetadata.auto_review_run_id !== run.id ||
-    libraryMetadata.media_job_id !== run.renderJobId
-  ) fail("FINAL_ARTIFACT_IDENTITY_MISMATCH", "The Library item is not the final artifact for this run");
-  const renderQa = record(runMetadata.finalRenderQaEnvelope);
-  const mediaQa = record(runMetadata.finalMediaQaEnvelope);
-  const probe = record(runMetadata.renderArtifactProbe);
-  const packageEvidence = record(runMetadata.publishableAssetPackage);
-  if (renderQa.status !== "passed" || mediaQa.status !== "passed" || probe.status !== "passed" ||
-    packageEvidence.status !== "ready_private_library_asset" ||
-    packageEvidence.runId !== run.id ||
-    packageEvidence.libraryItemId !== run.resultLibraryItemId ||
-    !nonemptyString(packageEvidence.packageId) ||
-    !Array.isArray(packageEvidence.evidenceRefs) ||
-    !packageEvidence.evidenceRefs.some(nonemptyString)) {
-    fail("FINAL_ARTIFACT_QA_UNVERIFIED", "Final render, media, probe, or package evidence is missing");
-  }
-
-  const [renderJob] = await input.db.select().from(workerJobs).where(and(
+  // The render's own artifact is the publishing source of truth. Storyboard
+  // review, QA receipts and Library packaging can settle on their own timeline.
+  const [renderJob] = await input.db.select({ id: workerJobs.id, outputJson: workerJobs.outputJson }).from(workerJobs).where(and(
     eq(workerJobs.id, run.renderJobId),
     eq(workerJobs.tenantId, input.tenantId),
     eq(workerJobs.requestedByUserId, input.userId),
-    eq(workerJobs.status, "completed"),
+    eq(workerJobs.jobType, "remotion_render_video"),
+    inArray(workerJobs.status, ["completed", "succeeded"]),
   )).limit(1);
-  if (!renderJob) fail("RENDER_JOB_OWNERSHIP_MISMATCH", "The completed render job could not be verified");
-  const [artifact] = await input.db.select().from(workerArtifacts).where(and(
+  if (!renderJob) fail("FINAL_VIDEO_NOT_READY", "ยังไม่มีไฟล์วิดีโอรวมของงานนี้ที่เรนเดอร์เสร็จ");
+  const finalRef = record(record(renderJob.outputJson).outputArtifactRef);
+  const finalArtifactId = nonemptyString(finalRef.artifactId);
+  const finalStorageRef = nonemptyString(finalRef.storageRef);
+  const artifacts = await input.db.select().from(workerArtifacts).where(and(
     eq(workerArtifacts.workerJobId, renderJob.id),
     eq(workerArtifacts.artifactType, "remotion_render_mp4"),
-  )).limit(1);
-  if (!artifact || !artifact.storageRef || artifact.storageRef.startsWith("http")) {
-    fail("PRIVATE_RENDER_ARTIFACT_UNAVAILABLE", "A private MP4 artifact is required for server-side upload");
+    finalArtifactId ? eq(workerArtifacts.id, finalArtifactId) : undefined,
+    finalStorageRef ? eq(workerArtifacts.storageRef, finalStorageRef) : undefined,
+  )).limit(2);
+  const [artifact] = artifacts;
+  if (artifacts.length !== 1 || !artifact?.storageRef || /^https?:\/\//i.test(artifact.storageRef)) {
+    fail("PRIVATE_RENDER_ARTIFACT_UNAVAILABLE", "ยังไม่พบไฟล์ MP4 ของวิดีโอรวมที่ใช้ส่งไป Facebook ได้");
   }
   const artifactMetadata = record(artifact.metadataJson);
   const expectedChecksum = nonemptyString(artifactMetadata.checksumSha256)?.toLowerCase() ?? null;
   const expectedSize = Number(artifactMetadata.sizeBytes ?? 0);
   const contentType = nonemptyString(artifactMetadata.contentType) ?? "video/mp4";
   if (!expectedChecksum || !/^[a-f0-9]{64}$/.test(expectedChecksum) || !Number.isSafeInteger(expectedSize) || expectedSize <= 0 || expectedSize > MAX_REELS_BYTES || contentType !== "video/mp4") {
-    fail("RENDER_ARTIFACT_INTEGRITY_METADATA_MISSING", "The render artifact lacks a valid checksum, size, or MP4 content type");
+    fail("RENDER_ARTIFACT_INTEGRITY_METADATA_MISSING", "ข้อมูลยืนยันไฟล์วิดีโอรวมไม่ครบ");
   }
-  return { run, runMetadata, caption, hashtags, affiliateUrl, libraryItem, renderJob, artifact, expectedChecksum, expectedSize, contentType };
+  return { run, caption, hashtags, affiliateUrl, renderJob, artifact, expectedChecksum, expectedSize };
 }
 
 export async function getMarketplaceAutoReviewReelsReadiness(input: {
@@ -460,6 +428,19 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
   if (!post) fail("SOCIAL_POST_CREATE_FAILED", "Could not create publishing intent", "INTERNAL_SERVER_ERROR");
 
   if (snapshot.affiliateMode === "manual_native") {
+    const [libraryItem] = pkg.run.resultLibraryItemId
+      ? await db.select({ id: libraryItems.id }).from(libraryItems).where(and(
+          eq(libraryItems.id, pkg.run.resultLibraryItemId),
+          eq(libraryItems.tenantId, input.tenantId),
+          eq(libraryItems.ownerUserId, input.userId),
+          eq(libraryItems.itemType, "video"),
+          eq(libraryItems.visibility, "private"),
+          isNull(libraryItems.deletedAt),
+          sql`${libraryItems.metadata}->>'source_type' = 'marketplace_auto_review_render'`,
+          sql`${libraryItems.metadata}->>'auto_review_run_id' = ${pkg.run.id}`,
+          sql`${libraryItems.metadata}->>'media_job_id' = ${pkg.renderJob.id}`,
+        )).limit(1)
+      : [];
     const metadata = {
       source: "marketplace_auto_review_reels",
       autoReviewRunId: pkg.run.id,
@@ -476,9 +457,11 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
       aiDisclosure: snapshot.aiGenerated,
       manualHandoff: {
         state: "prepared",
-        libraryItemId: pkg.libraryItem.id,
+        ...(libraryItem ? { libraryItemId: libraryItem.id } : {}),
         affiliateUrl: pkg.affiliateUrl,
-        instructions: "Open this private final video in Library, then use Facebook's native Reel composer to apply product tagging and its commercial partnership label before publishing.",
+        instructions: libraryItem
+          ? "เปิดวิดีโอรวมใน Library แล้วใช้เครื่องมือสร้าง Reel ของ Facebook เพื่อติดแท็กสินค้าและเปิดเผยความสัมพันธ์เชิงพาณิชย์ก่อนเผยแพร่"
+          : "ดาวน์โหลดวิดีโอรวมจากงาน Auto Review นี้ แล้วใช้เครื่องมือสร้าง Reel ของ Facebook เพื่อติดแท็กสินค้าและเปิดเผยความสัมพันธ์เชิงพาณิชย์ก่อนเผยแพร่",
       },
     };
     await db.update(socialPosts).set({

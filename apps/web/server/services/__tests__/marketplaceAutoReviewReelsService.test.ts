@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { libraryItems, marketplaceAutoReviewRuns, marketplaceProducts, marketplaceProductAffiliateLinks, socialPosts, workerArtifacts, workerJobs } from "../../../drizzle/schema";
 import { defaultJobExecutorRegistry } from "../jobExecutorRegistry";
 import {
   composeFacebookReelsDescription,
@@ -9,86 +10,141 @@ import {
   marketplaceAutoReviewReelsWorkerInputSchema,
   resolveUnstartedReelsPublicationStatus,
   selectExecutableFfprobe,
+  startMarketplaceAutoReviewReelsPublish,
 } from "../marketplaceAutoReviewReelsService";
 
-const { getDb, listPublishingPages } = vi.hoisted(() => ({
+const { getDb, listPublishingPages, createControlPlaneJob } = vi.hoisted(() => ({
   getDb: vi.fn(),
   listPublishingPages: vi.fn(),
+  createControlPlaneJob: vi.fn(),
 }));
 vi.mock("../../db", async importOriginal => ({ ...await importOriginal<typeof import("../../db")>(), getDb }));
+vi.mock("../jobControlPlaneGateway", async importOriginal => ({
+  ...await importOriginal<typeof import("../jobControlPlaneGateway")>(),
+  createControlPlaneJob,
+}));
 vi.mock("../socialPublishingService", async importOriginal => ({
   ...await importOriginal<typeof import("../socialPublishingService")>(),
   listPublishingPages,
 }));
 
-describe("Auto Review Reel page selection", () => {
+describe("Auto Review Reel publishing from the final render", () => {
   const scope = { tenantId: "tenant-1", userId: 42, runId: "mar_example" };
   const page = { id: 7, provider: "meta", publishingReady: true };
+  const artifact = {
+    id: "artifact-1",
+    storageRef: "private/final.mp4",
+    metadataJson: { checksumSha256: "a".repeat(64), sizeBytes: 100 },
+  };
+  const publication = {
+    ...scope,
+    pageId: page.id,
+    snapshot: {
+      caption: "Review",
+      hashtags: ["#review"],
+      affiliateMode: "description" as const,
+      aiGenerated: true,
+      commercialDisclosure: "",
+    },
+  };
 
-  it.each([
-    ["ready_private_library_asset", true],
-    ["blocked", false],
-  ])("returns connected Pages when the package is %s", async (status, ready) => {
-    const run = {
-      id: scope.runId, productId: "product-1", outputMode: "full_video",
-      status: "completed", resultLibraryItemId: 12, renderJobId: "render-1",
-      metadataJson: {
-        stagedPipeline: { socialCaption: { caption: "Review" } },
-        finalRenderQaEnvelope: { status: "passed" },
-        finalMediaQaEnvelope: { status: "passed" },
-        renderArtifactProbe: { status: "passed" },
-        publishableAssetPackage: { status, libraryItemId: 12, runId: scope.runId, packageId: "package-1", evidenceRefs: ["qa-1"] },
-      },
-    };
-    const results = [
-      [run],
-      [{ stageKey: "render", status: "completed" }, { stageKey: "library_finalize", status: "completed" }],
-      [{ id: "product-1" }],
-      [{ affiliateUrl: "https://shop.example/item" }],
-      [{ metadata: { source_type: "marketplace_auto_review_render", auto_review_run_id: scope.runId, media_job_id: "render-1" } }],
-      [{ id: "render-1" }],
-      [{ id: "artifact-1", storageRef: "private/final.mp4", metadataJson: { checksumSha256: "a".repeat(64), sizeBytes: 100 } }],
-    ];
-    getDb.mockResolvedValue({ select: () => {
-      const rows = results.shift();
-      return { from: () => ({ where: () => Object.assign(Promise.resolve(rows), {
-        limit: () => Promise.resolve(rows),
-        orderBy: () => ({ limit: () => Promise.resolve(rows) }),
-      }) }) };
-    } });
+  function mockPackage(overrides: {
+    run?: Record<string, unknown>;
+    render?: ReadonlyArray<Record<string, unknown>>;
+    artifacts?: ReadonlyArray<Record<string, unknown>>;
+  } = {}) {
+    const rows = new Map<unknown, ReadonlyArray<Record<string, unknown>>>([
+      [marketplaceAutoReviewRuns, [{
+        id: scope.runId, productId: "product-1", outputMode: "full_video",
+        status: "blocked_needs_user", resultLibraryItemId: null, renderJobId: "render-1",
+        errorMessage: "Stale shot review gate",
+        metadataJson: { stagedPipeline: { socialCaption: { caption: "Review", hashtags: ["review"] } } },
+        ...overrides.run,
+      }]],
+      [marketplaceProducts, [{ id: "product-1" }]],
+      [marketplaceProductAffiliateLinks, [{ affiliateUrl: "https://shop.example/item" }]],
+      [workerJobs, overrides.render ?? [{ id: "render-1", outputJson: { outputArtifactRef: { artifactId: artifact.id } } }]],
+      [workerArtifacts, overrides.artifacts ?? [artifact]],
+      [libraryItems, []],
+      [socialPosts, []],
+    ]);
+    const inserted = vi.fn(() => ({ returning: async () => [{ id: 15 }] }));
+    const updated = vi.fn(() => ({ where: async () => undefined }));
+    const from = vi.fn((table: unknown) => {
+      const result = rows.get(table) ?? [];
+      return { where: () => ({
+        limit: async () => result,
+        orderBy: () => ({ limit: async () => result }),
+      }) };
+    });
+    getDb.mockResolvedValue({ select: () => ({ from }), insert: () => ({ values: inserted }), update: () => ({ set: updated }) });
     listPublishingPages.mockResolvedValue([page]);
+    createControlPlaneJob.mockReset().mockResolvedValue({ jobId: "publish-job" });
+    return { inserted, updated, from };
+  }
 
-    await expect(getMarketplaceAutoReviewReelsReadiness(scope)).resolves.toMatchObject({ ready, pages: [page] });
-    expect(listPublishingPages).toHaveBeenLastCalledWith(scope.tenantId, scope.userId);
+  it.each(["blocked_needs_user", "completed", "running"])(
+    "uses the verified render and caption while run status is %s",
+    async status => {
+      const { from } = mockPackage({ run: { status } });
+      await expect(getMarketplaceAutoReviewReelsReadiness(scope)).resolves.toMatchObject({
+        ready: true, savedCaption: "Review", savedHashtags: ["#review"], finalArtifactId: artifact.id,
+        hasAffiliateLink: true, pages: [page],
+      });
+      expect(listPublishingPages).toHaveBeenLastCalledWith(scope.tenantId, scope.userId);
+      expect(from).not.toHaveBeenCalledWith(libraryItems);
+    },
+  );
+
+  it("queues publishing for a completed render without a Library item or review receipts", async () => {
+    const { inserted } = mockPackage();
+    await expect(startMarketplaceAutoReviewReelsPublish(publication)).resolves.toMatchObject({
+      postId: 15, jobId: "publish-job", status: "queued",
+    });
+    expect(inserted).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: expect.objectContaining({
+        finalVideoArtifactId: artifact.id,
+        renderWorkerJobId: "render-1",
+        snapshot: expect.objectContaining({ artifactChecksum: artifact.metadataJson.checksumSha256 }),
+      }),
+    }));
+    expect(createControlPlaneJob).toHaveBeenCalledWith(expect.objectContaining({
+      definition: expect.objectContaining({
+        jobType: "social.facebook.reels.publish",
+        input: expect.objectContaining({ postId: 15, runId: scope.runId }),
+      }),
+    }));
   });
 
-  it("reports the persisted user action when finalization is blocked on image approval", async () => {
-    const run = {
-      id: scope.runId,
-      productId: "product-1",
-      outputMode: "full_video",
-      status: "blocked_needs_user",
-      resultLibraryItemId: null,
-      renderJobId: "render-1",
-      errorMessage: "ภาพผลลัพธ์ยังอนุมัติไม่ครบทุกช็อต กรุณาอนุมัติภาพที่รอตรวจ แล้วระบบจะบันทึกวิดีโอเข้า Library ต่อ",
-      metadataJson: {},
-    };
-    getDb.mockResolvedValue({
-      select: () => ({
-        from: () => ({
-          where: () => Object.assign(Promise.resolve([run]), {
-            limit: () => Promise.resolve([run]),
-          }),
-        }),
-      }),
-    });
-    listPublishingPages.mockResolvedValue([page]);
+  it("preserves the manual handoff without a Library item", async () => {
+    const { updated } = mockPackage();
+    await expect(startMarketplaceAutoReviewReelsPublish({
+      ...publication, snapshot: { ...publication.snapshot, affiliateMode: "manual_native" },
+    })).resolves.toMatchObject({ status: "needs_user_action", manualHandoff: true });
+    expect(updated).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: expect.objectContaining({ manualHandoff: expect.objectContaining({ instructions: expect.stringContaining("Auto Review") }) }),
+    }));
+    expect(createControlPlaneJob).not.toHaveBeenCalled();
+  });
 
+  it("accepts a unique final MP4 from an older render without a published artifact reference", async () => {
+    mockPackage({ render: [{ id: "render-1" }] });
+    await expect(getMarketplaceAutoReviewReelsReadiness(scope)).resolves.toMatchObject({ ready: true });
+  });
+
+  it.each([
+    ["unavailable render", { render: [] }, "FINAL_VIDEO_NOT_READY"],
+    ["missing artifact", { artifacts: [] }, "PRIVATE_RENDER_ARTIFACT_UNAVAILABLE"],
+    ["public URL", { artifacts: [{ ...artifact, storageRef: "https://example.com/final.mp4" }] }, "PRIVATE_RENDER_ARTIFACT_UNAVAILABLE"],
+    ["missing checksum", { artifacts: [{ ...artifact, metadataJson: { sizeBytes: 100 } }] }, "RENDER_ARTIFACT_INTEGRITY_METADATA_MISSING"],
+    ["ambiguous legacy artifact", { render: [{ id: "render-1" }], artifacts: [artifact, { ...artifact, id: "artifact-2" }] }, "PRIVATE_RENDER_ARTIFACT_UNAVAILABLE"],
+  ] as const)("blocks publishing with %s", async (_name, overrides, code) => {
+    mockPackage(overrides);
     await expect(getMarketplaceAutoReviewReelsReadiness(scope)).resolves.toMatchObject({
-      ready: false,
-      reason: expect.stringContaining("อนุมัติภาพที่รอตรวจ"),
-      pages: [page],
+      ready: false, reason: expect.stringContaining(code), pages: [page],
     });
+    await expect(startMarketplaceAutoReviewReelsPublish(publication)).rejects.toThrow(code);
+    expect(createControlPlaneJob).not.toHaveBeenCalled();
   });
 });
 
