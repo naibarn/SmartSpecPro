@@ -3,8 +3,12 @@ import { createHash } from "node:crypto";
 
 import { getDb } from "../db";
 import { marketplaceAutoReviewRuns, workerJobs } from "../../drizzle/schema";
-import { StagedSequentialStoryboardMetadataV1Schema } from "@shared/marketplaceAutoReview/stagedContracts";
+import {
+  StagedSequentialStoryboardMetadataV1Schema,
+  type StagedSequentialStoryboardStateV1,
+} from "@shared/marketplaceAutoReview/stagedContracts";
 import { stagedMetadataStateDigest } from "./marketplaceAutoReviewStagedCheckpointOperations";
+import { transitionStagedCheckpoint } from "./marketplaceAutoReviewStagedCheckpointService";
 import { getCachedPublicAppUrl } from "./appRuntimeConfig";
 import { getStagedDialogueSpeakerLabels, removeStagedMinorDialogueLines, type StagedCastMember } from "./marketplaceAutoReviewStoryArcPlanner";
 import {
@@ -181,8 +185,6 @@ async function updateContinuation(
     )
     .limit(1);
   if (!run) return false;
-  const metadata = record(run.metadataJson);
-  const pipeline = record(metadata.stagedPipeline);
   const current = continuationFromRun(run);
   if (
     !current ||
@@ -192,7 +194,19 @@ async function updateContinuation(
   ) {
     return false;
   }
-  const changed = update(current);
+  return saveContinuation(db, run, current, update(current));
+}
+
+async function saveContinuation(
+  db: any,
+  run: RunRow,
+  current: AutoContinuation,
+  changed: Partial<AutoContinuation>,
+  storyboard?: StagedSequentialStoryboardStateV1
+): Promise<boolean> {
+  if (!run.tenantId) return false;
+  const metadata = record(run.metadataJson);
+  const pipeline = record(metadata.stagedPipeline);
   const nextContinuation: AutoContinuation = {
     ...current,
     ...changed,
@@ -207,6 +221,7 @@ async function updateContinuation(
     .set({
       metadataJson: {
         ...metadata,
+        ...(storyboard ? { stagedSequentialStoryboard: storyboard } : {}),
         stagedPipeline: {
           ...pipeline,
           autoContinuation: nextContinuation,
@@ -216,9 +231,9 @@ async function updateContinuation(
     })
     .where(
       and(
-        eq(marketplaceAutoReviewRuns.id, input.runId),
-        eq(marketplaceAutoReviewRuns.userId, input.userId),
-        eq(marketplaceAutoReviewRuns.tenantId, input.tenantId),
+        eq(marketplaceAutoReviewRuns.id, run.id),
+        eq(marketplaceAutoReviewRuns.userId, run.userId),
+        eq(marketplaceAutoReviewRuns.tenantId, run.tenantId),
         eq(marketplaceAutoReviewRuns.updatedAt, run.updatedAt)
       )
     )
@@ -306,6 +321,68 @@ function imageResultApproved(
     text(shot.imageArtifactUrl) &&
     checkpoint?.contentHash === shot.imageArtifactHash
   );
+}
+
+function prepareAutomaticImageResults(
+  storyboard: StagedSequentialStoryboardStateV1,
+  userId: number
+): StagedSequentialStoryboardStateV1 | null {
+  if (!storyboard.shots.length) return null;
+  const reviewCheckpoints = [...storyboard.reviewCheckpoints];
+  const approvedAt = new Date().toISOString();
+  const shots = [];
+  for (const shot of storyboard.shots) {
+    const checkpoint = reviewCheckpoints
+      .filter(item =>
+        item.kind === "image_result" &&
+        item.shotId === shot.shotId &&
+        item.state !== "superseded"
+      )
+      .sort((a, b) => b.revision - a.revision)[0];
+    const contentHash = text(shot.imageArtifactHash);
+    if (!contentHash || !text(shot.imageArtifactUrl) || checkpoint?.contentHash !== contentHash) {
+      return null;
+    }
+    if (checkpoint.state === "approved") {
+      shots.push(shot);
+      continue;
+    }
+    const model = checkpoint.approvedModel;
+    const provider = checkpoint.approvedProvider;
+    const referenceManifestHash = checkpoint.approvedReferenceManifestHash;
+    const estimatedCredits = checkpoint.estimatedCredits;
+    if (
+      checkpoint.state !== "awaiting" ||
+      !model ||
+      !provider ||
+      checkpoint.approvedSafetyVerdict !== "passed" ||
+      !referenceManifestHash ||
+      referenceManifestHash !== storyboard.referenceManifestHash ||
+      estimatedCredits !== 0
+    ) {
+      return null;
+    }
+    const approval = transitionStagedCheckpoint(checkpoint, {
+      type: "approve",
+      userId,
+      approvedAt,
+      expected: {
+        revision: checkpoint.revision,
+        contentHash,
+        model,
+        provider,
+        safetyVerdict: checkpoint.approvedSafetyVerdict,
+        referenceManifestHash,
+        estimatedCredits,
+      },
+    });
+    if (!approval.ok) return null;
+    reviewCheckpoints[reviewCheckpoints.indexOf(checkpoint)] = approval.checkpoint;
+    shots.push(shot.state === "image_result_awaiting"
+      ? { ...shot, state: "image_result_approved" }
+      : shot);
+  }
+  return { ...storyboard, shots, reviewCheckpoints };
 }
 
 async function hasActiveAdvanceJob(
@@ -450,12 +527,17 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   if (!run) return;
   const automation = continuationFromRun(run);
   if (!automation) return;
+  const pausedAtImageResults =
+    automation.status === "paused_error" &&
+    automation.stage === "images" &&
+    automation.errorCode === "image_results_incomplete";
   if (automation.status !== "running") {
     if (automation.status === "completed") {
       // Completed continuations can be reopened only for an active parent run,
       // with one bounded repair attempt. The scheduler also filters parent
       // run status, while this CAS protects concurrent edits.
     } else if (
+      !pausedAtImageResults &&
       !canAutoResumeContinuation(automation) &&
       !(
         automation.status === "paused_error" &&
@@ -482,6 +564,29 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   >;
   const checkpoints = metadata.stagedSequentialStoryboard
     .reviewCheckpoints as Array<Record<string, any>>;
+
+  if (
+    automation.stage === "images" &&
+    (automation.status === "running" || pausedAtImageResults) &&
+    metadata.stagedSequentialStoryboard.planRevision === automation.planRevision
+  ) {
+    const imageWorkInFlight = imageTaskStates(rawMetadata, shots).some(({ task }) =>
+      TASK_IN_FLIGHT_STATUSES.has(text(task.status))
+    );
+    const storyboard = imageWorkInFlight
+      ? null
+      : prepareAutomaticImageResults(metadata.stagedSequentialStoryboard, run.userId);
+    if (storyboard) {
+      await saveContinuation(db, run, automation, {
+        status: "running",
+        stage: "speaker_matching",
+        errorCode: undefined,
+        failedAt: undefined,
+      }, storyboard);
+      return;
+    }
+  }
+  if (pausedAtImageResults) return;
 
   if (
     automation.status === "paused_error" &&
@@ -709,15 +814,6 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     }
 
     if (automation.stage === "images") {
-      const imagesReady = shots.every(shot =>
-        imageResultApproved(shot, checkpoints)
-      );
-      if (imagesReady) {
-        await updateContinuation(db, input, () => ({
-          stage: "speaker_matching",
-        }));
-        return;
-      }
       const taskStates = imageTaskStates(rawMetadata, shots);
       if (
         taskStates.some(({ task }) =>

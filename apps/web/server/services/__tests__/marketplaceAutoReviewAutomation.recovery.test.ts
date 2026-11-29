@@ -1,4 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import {
+  STAGED_HUMAN_APPROVAL_POLICY,
+  STAGED_PLANNING_ARCHITECTURE,
+  STAGED_PLANNING_ARCHITECTURE_VERSION,
+} from "@shared/marketplaceAutoReview/stagedContracts";
+import { marketplaceAutoReviewRuns } from "../../../drizzle/schema";
 
 import {
   missingApprovedVideoPromptShots,
@@ -6,7 +12,198 @@ import {
   nextAutomaticRecoveryAttempt,
   getCompletedContinuationRecoveryStage,
   canRebaseCompletedContinuationPlan,
+  reconcileStagedAutoReviewAutomation,
 } from "../marketplaceAutoReviewAutomation";
+import { buildStagedCheckpoint } from "../marketplaceAutoReviewStoryArcPlanner";
+import {
+  detectStagedAutoReviewShotPeople,
+  generateStagedAutoReviewShotPrompt,
+  startStagedAutoReviewBulkGeneration,
+} from "../marketplaceAutoReviewStagedCheckpointRouterService";
+
+vi.mock("../marketplaceAutoReviewStagedCheckpointRouterService", () => ({
+  buildStagedApprovalExpectation: vi.fn(input => input),
+  approveStagedAutoReviewCheckpoint: vi.fn(),
+  detectStagedAutoReviewShotPeople: vi.fn(),
+  generateStagedAutoReviewShotPrompt: vi.fn(),
+  startStagedAutoReviewBulkGeneration: vi.fn(),
+}));
+
+function imageResultRun(status: "running" | "paused_error" | null) {
+  const auth = { runId: "review-run", userId: 7, tenantId: "tenant-1" };
+  const now = new Date("2026-11-29T03:00:00Z");
+  const checkpoint = buildStagedCheckpoint({
+    checkpointId: "image-result-1",
+    kind: "image_result",
+    shotId: 1,
+    revision: 2,
+    contentHash: "current-image",
+    model: "image-model",
+    provider: "image-provider",
+    estimatedCredits: 0,
+    referenceManifestHash: "current-references",
+  });
+  const shot = {
+    shotId: 1,
+    revision: 3,
+    state: "image_result_awaiting",
+    storySummary: "Product reveal",
+    dialogue: "ธีร์: สวัสดี",
+    imagePromptHash: "image-prompt",
+    imageArtifactHash: "current-image",
+    imageArtifactUrl: "/shot.png",
+    videoPromptHash: null,
+    videoArtifactHash: null,
+  };
+  const row = {
+    id: auth.runId,
+    userId: auth.userId,
+    tenantId: auth.tenantId,
+    status: "running",
+    updatedAt: now,
+    metadataJson: {
+      planningArchitecture: STAGED_PLANNING_ARCHITECTURE,
+      planningArchitectureVersion: STAGED_PLANNING_ARCHITECTURE_VERSION,
+      humanApprovalPolicy: STAGED_HUMAN_APPROVAL_POLICY,
+      planReview: {
+        required: true,
+        status: "approved",
+        planRevision: 2,
+        approvedRevision: 2,
+        redraftCount: 0,
+        lastOperationId: null,
+      },
+      stagedSequentialStoryboard: {
+        storyPlanStatus: "approved",
+        planRevision: 2,
+        storyPlanHash: "story",
+        referenceManifestHash: "current-references",
+        shots: [shot],
+        reviewCheckpoints: [checkpoint],
+      },
+      stagedPipeline: {
+        plan: {
+          planRevision: 2,
+          referenceManifestHash: "current-references",
+          cast: [{ castId: "lead", name: "ธีร์", role: "lead", depictsMinor: false }],
+        },
+        tasks: { "image:1": { status: "completed" } },
+        autoContinuation: status
+          ? {
+              schemaVersion: 1,
+              status,
+              stage: "images",
+              planRevision: 2,
+              imageModel: "image-model",
+              startedAt: now.toISOString(),
+              updatedAt: now.toISOString(),
+              ...(status === "paused_error"
+                ? { errorCode: "image_results_incomplete", failedAt: now.toISOString() }
+                : {}),
+            }
+          : null,
+      },
+    },
+  };
+  const db = {
+    select() {
+      return {
+        from(table: unknown) {
+          const limit = async () => table === marketplaceAutoReviewRuns ? [row] : [];
+          return { where: () => ({ limit, orderBy: () => ({ limit }) }) };
+        },
+      };
+    },
+    update() {
+      return {
+        set: (patch: Partial<typeof row>) => ({
+          where: () => ({
+            returning: async () => [Object.assign(row, patch)],
+          }),
+        }),
+      };
+    },
+  };
+  return { auth, db, row };
+}
+
+describe("automatic image results", () => {
+  it.each(["running", "paused_error"] as const)(
+    "uses the existing image and reaches video prompts from a %s continuation",
+    async status => {
+      vi.clearAllMocks();
+      const { auth, db, row } = imageResultRun(status);
+      const tick = () => reconcileStagedAutoReviewAutomation({ ...auth, db });
+      const storyboard = () => row.metadataJson.stagedSequentialStoryboard;
+      const continuation = () => row.metadataJson.stagedPipeline.autoContinuation;
+      vi.mocked(detectStagedAutoReviewShotPeople).mockResolvedValueOnce({
+        workerJobId: "speaker-job",
+      } as Awaited<ReturnType<typeof detectStagedAutoReviewShotPeople>>);
+      vi.mocked(generateStagedAutoReviewShotPrompt).mockResolvedValueOnce({
+        workerJobId: "prompt-job",
+      } as Awaited<ReturnType<typeof generateStagedAutoReviewShotPrompt>>);
+
+      await tick();
+      expect(continuation()).toMatchObject({ status: "running", stage: "speaker_matching" });
+      expect(continuation()?.errorCode).toBeUndefined();
+      expect(storyboard().shots[0]).toMatchObject({
+        state: "image_result_approved",
+        imageArtifactHash: "current-image",
+        imageArtifactUrl: "/shot.png",
+      });
+      expect(storyboard().reviewCheckpoints[0]).toMatchObject({
+        state: "approved",
+        approvedHash: "current-image",
+        approvedByUserId: 7,
+      });
+
+      await tick();
+      expect(detectStagedAutoReviewShotPeople).toHaveBeenCalledWith(
+        expect.objectContaining({ shotId: 1, expectedImageArtifactHash: "current-image" })
+      );
+      Object.assign(storyboard().shots[0], {
+        speakerVisualBindings: { ธีร์: "person-1" },
+        speakerVisualBindingsImageHash: "current-image",
+      });
+
+      await tick();
+      await tick();
+      expect(generateStagedAutoReviewShotPrompt).toHaveBeenCalledWith(
+        expect.objectContaining({ shotId: 1, stage: "video" })
+      );
+      Object.assign(storyboard().shots[0], { videoPrompt: "Ready", videoPromptHash: "video-prompt" });
+      storyboard().reviewCheckpoints.push(buildStagedCheckpoint({
+        checkpointId: "video-prompt-1",
+        kind: "video_prompt",
+        shotId: 1,
+        revision: 3,
+        contentHash: "video-prompt",
+        autoApprove: { userId: 7 },
+      }));
+
+      await tick();
+      expect(continuation()).toMatchObject({ status: "completed", stage: "complete" });
+      expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(["manual", "stale image", "rejected image", "revised plan"] as const)(
+    "leaves the image approval unchanged for %s",
+    async scenario => {
+      const { auth, db, row } = imageResultRun(scenario === "manual" ? null : "paused_error");
+      const storyboard = row.metadataJson.stagedSequentialStoryboard;
+      const checkpoint = storyboard.reviewCheckpoints[0];
+      if (scenario === "stale image") checkpoint.contentHash = "previous-image";
+      if (scenario === "rejected image") checkpoint.state = "rejected";
+      if (scenario === "revised plan") storyboard.planRevision = 3;
+      await reconcileStagedAutoReviewAutomation({ ...auth, db });
+      expect(row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints[0]).toEqual(checkpoint);
+      expect(row.metadataJson.stagedPipeline.autoContinuation?.status).toBe(
+        scenario === "manual" ? undefined : "paused_error"
+      );
+    }
+  );
+});
 
 describe("missingApprovedVideoPromptShots", () => {
   it("returns only approved-image shots whose video prompt checkpoint is missing or stale", () => {

@@ -702,6 +702,7 @@ function assertStagedVideoPromptImageReady(input: {
     revision?: number;
     contentHash?: string | null;
   }>;
+  forSpeakerDetection?: boolean;
 }) {
   const currentImageResult = input.checkpoints
     .filter(
@@ -715,13 +716,15 @@ function assertStagedVideoPromptImageReady(input: {
   if (
     !imageHash ||
     !safeArtifactUrl(input.shot.imageArtifactUrl) ||
-    !currentImageResult ||
-    currentImageResult.state !== "approved" ||
-    currentImageResult.contentHash !== imageHash
+    currentImageResult?.contentHash !== imageHash ||
+    (currentImageResult.state !== "approved" &&
+      !(input.forSpeakerDetection && currentImageResult.state === "awaiting"))
   ) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
-      message: `staged_video_prompt_requires_approved_image:shot-${input.shotId}`,
+      message: input.forSpeakerDetection
+        ? "staged_image_artifact_missing"
+        : `staged_video_prompt_requires_approved_image:shot-${input.shotId}`,
     });
   }
 }
@@ -4855,7 +4858,7 @@ async function generateCompleteStagedShotPrompt(input: {
 }
 
 /**
- * Detect people in the exact approved start frame independently of video
+ * Detect people in the current start frame independently of video
  * prompt authoring. The result is persisted before the user maps dialogue
  * speakers, so a later prompt-generation failure cannot discard the review.
  */
@@ -4898,6 +4901,7 @@ export async function detectStagedAutoReviewShotPeople(input: {
     shotId: input.shotId,
     shot,
     checkpoints: metadata.stagedSequentialStoryboard.reviewCheckpoints,
+    forSpeakerDetection: true,
   });
   const imageArtifactHash = requireStagedImageArtifactHash(shot);
   if (imageArtifactHash !== input.expectedImageArtifactHash) {
@@ -5063,6 +5067,12 @@ export async function detectStagedAutoReviewShotPeople(input: {
       ) {
         throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
       }
+      assertStagedVideoPromptImageReady({
+        shotId: input.shotId,
+        shot: currentShot,
+        checkpoints: current.stagedSequentialStoryboard.reviewCheckpoints,
+        forSpeakerDetection: true,
+      });
       const promptGeneration = {
         ...record(record((current as any).stagedPipeline).promptGeneration),
         [`person_detection:${input.shotId}`]: {
@@ -5103,7 +5113,9 @@ export async function detectStagedAutoReviewShotPeople(input: {
       );
       const nextShot = { ...currentShot } as Record<string, any>;
       nextShot.revision = currentShot.revision + 1;
-      nextShot.state = "video_prompt_awaiting";
+      if (currentShot.state !== "image_result_awaiting") {
+        nextShot.state = "video_prompt_awaiting";
+      }
       nextShot.videoPrompt = null;
       nextShot.videoPromptHash = null;
       nextShot.videoArtifactHash = null;
