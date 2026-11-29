@@ -1,6 +1,7 @@
 import { createControlPlaneJob, type CreateControlPlaneJobInput } from "./jobControlPlaneGateway";
 import type { JobRef } from "./jobControlPlaneTypes";
 import {
+  VERTICAL_DRAMA_CHARACTER_PROMPT_DEADLINE_MS,
   getVerticalDramaStoryDeadlineMs,
   getVerticalDramaStoryExecutionTimeoutMs,
 } from "./workerJobDeadlinePolicy";
@@ -78,6 +79,10 @@ export function buildFeature186VerticalDramaJob(input: {
     input.payload,
   );
   const storyDeadlineMs = getVerticalDramaStoryDeadlineMs(input.jobType, input.payload);
+  const characterPromptDeadlineMs = input.jobType === "vertical_drama.character_prompt"
+    ? VERTICAL_DRAMA_CHARACTER_PROMPT_DEADLINE_MS
+    : null;
+  const fixedDeadlineMs = storyDeadlineMs ?? characterPromptDeadlineMs;
   return {
     context: {
       tenantId: input.tenantId,
@@ -102,8 +107,8 @@ export function buildFeature186VerticalDramaJob(input: {
         baseDelayMs: 5_000,
         maxDelayMs: 5 * 60_000,
         jitter: "bounded",
-        deadlineMs: storyDeadlineMs ?? 6 * 60 * 60_000,
-        ...(storyDeadlineMs !== null ? { deadlineMode: "fixed" as const } : {}),
+        deadlineMs: fixedDeadlineMs ?? 6 * 60 * 60_000,
+        ...(fixedDeadlineMs !== null ? { deadlineMode: "fixed" as const } : {}),
         allowedErrorClasses: ["retryable", "timeout", "unavailable"],
       },
       timeoutPolicy: {

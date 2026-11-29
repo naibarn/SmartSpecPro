@@ -136,6 +136,29 @@ describe("worker job deadline policy", () => {
     })).toBe(2 * 60 * 60 * 1000);
   });
 
+  it("gives queued Vertical Drama character prompts a bounded fixed queue window", async () => {
+    const definition = {
+      jobType: "vertical_drama.character_prompt",
+      contractVersion: "feature-186-v1",
+      runtimeType: "node_job_worker",
+      executionClass: "long",
+      input: { seriesId: 70, characterId: 347 },
+      retryPolicy: { deadlineMs: 10 * 60_000, deadlineMode: "adaptive" as const },
+    };
+
+    expect((await applyWorkerJobRetryDeadline(definition, definition.runtimeType)).retryPolicy)
+      .toMatchObject({ deadlineMs: 60 * 60_000, deadlineMode: "fixed" });
+    expect(getEffectiveWorkerJobDeadlineMs(definition)).toBe(60 * 60_000);
+    expect(withSafeWorkerJobDeadline({
+      ...definition,
+      inputJson: definition.input,
+      retryPolicyJson: definition.retryPolicy,
+    }).retryPolicyJson).toMatchObject({ deadlineMs: 60 * 60_000, deadlineMode: "fixed" });
+
+    expect(getEffectiveWorkerJobDeadlineMs({ ...definition, jobType: "vertical_drama.shot_prompt" })).toBe(10 * 60_000);
+    expect(getEffectiveWorkerJobDeadlineMs({ ...definition, contractVersion: "wrong-contract" })).toBe(10 * 60_000);
+  });
+
   const fastLane = {
     jobType: "developer.fast_lane", contractVersion: "developer-fast-lane-v1",
     runtimeType: "node_job_worker", executionClass: "long", tenantId: "tenant-a", requestedByUserId: 42,

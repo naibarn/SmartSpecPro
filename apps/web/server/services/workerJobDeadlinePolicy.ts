@@ -34,8 +34,20 @@ export const HARD_MAX_DEADLINE_MINUTES: Record<JobFamily, number> = {
  * worker families retain their existing short caps. */
 export const VERTICAL_DRAMA_STORY_MAX_EXECUTION_TIMEOUT_MS = 72 * 60 * 60_000;
 export const VERTICAL_DRAMA_STORY_MAX_DEADLINE_MS = 7 * 24 * 60 * 60_000;
+export const VERTICAL_DRAMA_CHARACTER_PROMPT_DEADLINE_MS = 60 * 60_000;
 const VERTICAL_DRAMA_STORY_BASE_DEADLINE_MS = 60 * 60_000;
 const VERTICAL_DRAMA_STORY_PER_EPISODE_DEADLINE_MS = 45 * 60_000;
+
+function isBoundVerticalDramaCharacterPrompt(input: DeadlineContractIdentity & {
+  jobType: string;
+  runtimeType?: string;
+  executionClass?: string;
+}): boolean {
+  return input.jobType === "vertical_drama.character_prompt" &&
+    input.contractVersion === "feature-186-v1" &&
+    input.runtimeType === "node_job_worker" &&
+    input.executionClass === "long";
+}
 
 export function getVerticalDramaStoryExecutionTimeoutMs(
   jobType: string,
@@ -368,6 +380,16 @@ export async function applyWorkerJobRetryDeadline<T extends DeadlineContractIden
   input: Record<string, unknown>;
   retryPolicy: { deadlineMs: number; deadlineMode?: "adaptive" | "fixed"; [key: string]: unknown };
 }>(definition: T, runtimeType: string): Promise<T> {
+  if (isBoundVerticalDramaCharacterPrompt({ ...definition, runtimeType })) {
+    return {
+      ...definition,
+      retryPolicy: {
+        ...definition.retryPolicy,
+        deadlineMs: VERTICAL_DRAMA_CHARACTER_PROMPT_DEADLINE_MS,
+        deadlineMode: "fixed",
+      },
+    };
+  }
   const storyDeadlineMs = getVerticalDramaStoryDeadlineMs(definition.jobType, definition.input);
   if (storyDeadlineMs !== null) {
     return {
@@ -406,11 +428,25 @@ export function getEffectiveWorkerJobDeadlineMs(input: DeadlineContractIdentity 
   input: Record<string, unknown>;
   retryPolicy: { deadlineMs?: number; deadlineMode?: "adaptive" | "fixed";
     remotionRuntimeRecovery?: { attempt: number; retrySource: "unassigned_runtime_contract"; authorizedAt: string; expiresAt: string };
+    verticalDramaCharacterPromptRecovery?: { attempt: number; authorizedAt: string; expiresAt: string };
     httpRuntimePrewriteRecovery?: { attempt: number; intentId: string; planDigest: string; authorizedAt: string; expiresAt: string };
     httpImagePrebuildRecovery?: { attempt: number; grantRef: string; authorizedAt: string; expiresAt: string };
     productionDatabaseRecovery?: { attempt: number; grantRef: string; authorizedAt: string; expiresAt: string } };
   timeoutSeconds?: number;
 }): number {
+  if (isBoundVerticalDramaCharacterPrompt(input)) {
+    const recovery = input.retryPolicy.verticalDramaCharacterPromptRecovery;
+    if (recovery && input.attempt === 2 && recovery.attempt === 2) {
+      const created = input.createdAt instanceof Date ? input.createdAt.getTime() : Date.parse(input.createdAt ?? "");
+      const authorized = Date.parse(recovery.authorizedAt), expires = Date.parse(recovery.expiresAt);
+      if (Number.isFinite(created) && Number.isFinite(authorized) && Number.isFinite(expires) &&
+          authorized >= created && expires > authorized &&
+          expires - authorized <= VERTICAL_DRAMA_CHARACTER_PROMPT_DEADLINE_MS) {
+        return expires - created;
+      }
+    }
+    return VERTICAL_DRAMA_CHARACTER_PROMPT_DEADLINE_MS;
+  }
   // A single owner-authorized recovery may reopen an expired Remotion job
   // only when the original attempt never reached a worker. Keep the same job
   // identity and grant a fresh, bounded execution window for that attempt.
@@ -510,6 +546,16 @@ export function withSafeWorkerJobDeadline<T extends DeadlineContractIdentity & {
   timeoutSeconds?: number;
   retryPolicyJson?: Record<string, unknown>;
 }>(values: T): T {
+  if (isBoundVerticalDramaCharacterPrompt({ ...values, executionClass: values.executionClass })) {
+    return {
+      ...values,
+      retryPolicyJson: {
+        ...(values.retryPolicyJson ?? {}),
+        deadlineMs: VERTICAL_DRAMA_CHARACTER_PROMPT_DEADLINE_MS,
+        deadlineMode: "fixed",
+      },
+    };
+  }
   const storyDeadlineMs = getVerticalDramaStoryDeadlineMs(values.jobType, values.inputJson ?? {});
   if (storyDeadlineMs !== null) {
     return {

@@ -2690,6 +2690,99 @@ describe("job control plane", () => {
     expect(job).toMatchObject({ status: "expired", workerId: "worker-already-started" });
   });
 
+  it("recovers an unstarted character prompt once with a fresh bounded deadline", async () => {
+    const state = makeRepository();
+    const controlPlane = createJobControlPlane(state.repository);
+    const created = await controlPlane.create({
+      ...definition,
+      jobType: "vertical_drama.character_prompt",
+      executionClass: "long",
+      idempotencyKey: undefined,
+      input: { jobId: "vertical-drama-prompt-347", seriesId: 70, characterId: 347 },
+      retryPolicy: { ...definition.retryPolicy, maxAttempts: 3, deadlineMs: 10 * 60_000, deadlineMode: "adaptive" },
+    }, { runtimeType: "node_job_worker" });
+    const job = state.jobs.get(created.jobId)!;
+    const createdAt = new Date(Date.now() - 3 * 60 * 60_000);
+    Object.assign(job, {
+      status: "expired",
+      statusReason: "job_deadline",
+      errorCode: "JOB_DEADLINE_EXPIRED",
+      errorMessage: "Job deadline has elapsed",
+      attempt: 1,
+      maxAttempts: 3,
+      workerId: null,
+      startedAt: null,
+      heartbeatAt: null,
+      fencingVersion: 0,
+      leaseOwnerToken: null,
+      leaseExpiresAt: null,
+      createdAt,
+      finishedAt: new Date(),
+    });
+    const evidence = {
+      disposition: "pre_submission_failure" as const,
+      knownRuntime: "vertical_drama_character_prompt_prestart_timeout" as const,
+    };
+    const scope = {
+      tenantId: definition.tenantId,
+      requestedByUserId: definition.requestedByUserId,
+      authorizationScope: "worker_jobs.user_retry",
+    };
+
+    await expect(controlPlane.recoverReviewGatedJob(
+      created.jobId,
+      "00000000-0000-4000-8000-000000000315",
+      "user_requested_retry",
+      evidence,
+      definition.requestedByUserId,
+      scope,
+    )).resolves.toBe(true);
+    expect(job).toMatchObject({ status: "queued", attempt: 2, maxAttempts: 2, errorCode: null,
+      retryPolicyJson: { verticalDramaCharacterPromptRecovery: { attempt: 2 } } });
+    expect(job.retryPolicyJson.verticalDramaCharacterPromptRecovery.expiresAt).toBeTruthy();
+    expect(state.outbox).toHaveLength(2);
+    await expect(controlPlane.expireDeadline(job.id, new Date())).resolves.toBe("ignored");
+    await expect(controlPlane.recoverReviewGatedJob(
+      created.jobId,
+      "00000000-0000-4000-8000-000000000316",
+      "user_requested_retry",
+      evidence,
+      definition.requestedByUserId,
+      scope,
+    )).resolves.toBe(false);
+    expect(state.outbox).toHaveLength(2);
+  });
+
+  it("rejects character prompt timeout recovery after worker start", async () => {
+    const state = makeRepository();
+    const controlPlane = createJobControlPlane(state.repository);
+    const created = await controlPlane.create({
+      ...definition,
+      jobType: "vertical_drama.character_prompt",
+      executionClass: "long",
+      idempotencyKey: undefined,
+      retryPolicy: { ...definition.retryPolicy, maxAttempts: 3 },
+    }, { runtimeType: "node_job_worker" });
+    const job = state.jobs.get(created.jobId)!;
+    Object.assign(job, {
+      status: "expired", statusReason: "job_deadline", errorCode: "JOB_DEADLINE_EXPIRED",
+      workerId: "worker-already-started", startedAt: new Date(), heartbeatAt: new Date(),
+      finishedAt: new Date(),
+    });
+
+    await expect(controlPlane.recoverReviewGatedJob(
+      created.jobId,
+      "00000000-0000-4000-8000-000000000317",
+      "user_requested_retry",
+      { disposition: "pre_submission_failure", knownRuntime: "vertical_drama_character_prompt_prestart_timeout" } as any,
+      definition.requestedByUserId,
+      { tenantId: definition.tenantId, requestedByUserId: definition.requestedByUserId,
+        authorizationScope: "worker_jobs.user_retry" },
+    )).resolves.toBe(false);
+    expect(job).toMatchObject({ status: "expired", workerId: "worker-already-started" });
+    expect(state.outbox).toHaveLength(1);
+  });
+
   it("runs the existing settlement hook after a deadline expiration", async () => {
     resetJobSettlementHooksForTests();
     const hook = vi.fn(async () => undefined);

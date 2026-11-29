@@ -42,6 +42,24 @@ describe("Feature 186 job payload boundary", () => {
     );
   });
 
+  it("persists a fixed queue deadline for character prompt generation", async () => {
+    await createFeature186VerticalDramaJob({
+      jobId: "character-prompt-job",
+      tenantId: "tenant-1",
+      userId: 42,
+      jobType: "vertical_drama.character_prompt",
+      executionClass: "long",
+      payload: { seriesId: 70, characterId: 347 },
+    });
+
+    expect(createControlPlaneJob).toHaveBeenLastCalledWith(expect.objectContaining({
+      definition: expect.objectContaining({
+        retryPolicy: expect.objectContaining({ deadlineMs: 60 * 60_000, deadlineMode: "fixed" }),
+        timeoutPolicy: expect.objectContaining({ softTimeoutMs: 10 * 60_000, hardTimeoutMs: 60 * 60_000 }),
+      }),
+    }));
+  });
+
   it("returns the canonical job id when admission deduplicates", async () => {
     vi.mocked(createControlPlaneJob).mockResolvedValueOnce({
       jobId: "canonical-job-2",

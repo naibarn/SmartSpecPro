@@ -80,6 +80,7 @@ export type UserWorkerJobRetryReason =
   | "adapter_contract_unsupported"
   | "known_runtime_failure"
   | "remotion_runtime_repaired"
+  | "vertical_drama_prestart_timeout"
   | "cloudflare_compile_rejected"
   | "cloudflare_bootstrap_receipt"
   | "artifact_qc_failure"
@@ -191,6 +192,19 @@ export function getUserWorkerJobRetryPolicy(
     evidence.hasUnpublishedRemotionArtifact !== true
   ) {
     return { mode: "review_recovery", reason: "remotion_runtime_repaired" };
+  }
+
+  if (
+    row.status === "expired" &&
+    row.jobType === "vertical_drama.character_prompt" &&
+    row.statusReason === "job_deadline" &&
+    row.errorCode === "JOB_DEADLINE_EXPIRED" &&
+    evidence.workerId === null &&
+    evidence.startedAt === null &&
+    evidence.hasVerifiedOutput !== true &&
+    evidence.hasUnpublishedRemotionArtifact !== true
+  ) {
+    return { mode: "review_recovery", reason: "vertical_drama_prestart_timeout" };
   }
 
   if (row.status === "failed" && row.jobType === "cloudflare.staging.deploy" && row.errorCode === "CLOUDFLARE_HTTP_400_API_10021") {
@@ -1443,6 +1457,11 @@ export async function retryUserWorkerJob(
       ? {
           disposition: "pre_submission_failure" as const,
           knownRuntime: "remotion_worker_runtime_repaired" as const,
+        }
+      : retryPolicy.reason === "vertical_drama_prestart_timeout"
+      ? {
+          disposition: "pre_submission_failure" as const,
+          knownRuntime: "vertical_drama_character_prompt_prestart_timeout" as const,
         }
       : { disposition: "pre_submission_failure" as const };
   const accepted = retryPolicy.mode === "review_recovery"

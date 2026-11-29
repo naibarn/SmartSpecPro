@@ -50,7 +50,7 @@ import type { DevelopmentDependencyEvidence } from "./developmentLifecycleContra
 import { runJobSettlementHooks } from "./jobSettlementHooks";
 import { buildRunnerCancellationCommand } from "./runnerCancellationCommand";
 import type { RunnerJobCommand } from "./runnerContracts";
-import { applyWorkerJobRetryDeadline, getEffectiveWorkerJobDeadlineMs, withSafeWorkerJobDeadline } from "./workerJobDeadlinePolicy";
+import { applyWorkerJobRetryDeadline, getEffectiveWorkerJobDeadlineMs, VERTICAL_DRAMA_CHARACTER_PROMPT_DEADLINE_MS, withSafeWorkerJobDeadline } from "./workerJobDeadlinePolicy";
 import { evaluateSpec224GoalDelegation, mapSpec224GoalGrantAuthorityEvidence, type Spec224GoalGrantAuthorityEvidence } from "./spec224GoalDelegationGrant";
 import {
   hasMarketplaceAutoReviewExecutionSlot,
@@ -5211,7 +5211,7 @@ export function createJobControlPlane(
       evidence: {
         disposition: "pre_submission_failure" | "provider_operation_resolved";
         operationKey?: string;
-        knownRuntime?: "remotion_revision_id" | "remotion_worker_runtime_repaired" | "content_protection_provider" | "cloudflare_staging_compile" | "cloudflare_staging_bootstrap_receipt" | "cloudflare_staging_native_readback" | "cloudflare_staging_private_database_rejection" | "cloudflare_production_database_dispatch_quarantine" | "cloudflare_production_database_credential_guard" | "cloudflare_production_database_provider_recovery" | "cloudflare_production_database_readback_recovery" | "cloudflare_production_ingress_origin_binding" | "cloudflare_http_image_prebuild_rate_limit" | "cloudflare_native_runtime_prewrite";
+        knownRuntime?: "remotion_revision_id" | "remotion_worker_runtime_repaired" | "vertical_drama_character_prompt_prestart_timeout" | "content_protection_provider" | "cloudflare_staging_compile" | "cloudflare_staging_bootstrap_receipt" | "cloudflare_staging_native_readback" | "cloudflare_staging_private_database_rejection" | "cloudflare_production_database_dispatch_quarantine" | "cloudflare_production_database_credential_guard" | "cloudflare_production_database_provider_recovery" | "cloudflare_production_database_readback_recovery" | "cloudflare_production_ingress_origin_binding" | "cloudflare_http_image_prebuild_rate_limit" | "cloudflare_native_runtime_prewrite";
         replacementGrantRef?: string;
         replacementGrantExpiresAt?: string;
       },
@@ -5234,6 +5234,7 @@ export function createJobControlPlane(
         (evidence.knownRuntime !== undefined &&
           evidence.knownRuntime !== "remotion_revision_id" &&
           evidence.knownRuntime !== "remotion_worker_runtime_repaired" &&
+          evidence.knownRuntime !== "vertical_drama_character_prompt_prestart_timeout" &&
           evidence.knownRuntime !== "content_protection_provider" &&
           evidence.knownRuntime !== "cloudflare_staging_compile" &&
           evidence.knownRuntime !== "cloudflare_staging_bootstrap_receipt" &&
@@ -5316,6 +5317,34 @@ export function createJobControlPlane(
           job.leaseExpiresAt == null &&
           job.attempt === 1 &&
           job.maxAttempts === 1;
+        // A character prompt that exhausted its queue window without a lease
+        // may use exactly one owner-scoped same-job retry. It must never have
+        // reached worker/provider execution, and the retry carries its own
+        // bounded deadline window while retaining the canonical job identity.
+        const knownVerticalDramaCharacterPromptPrestartRecovery =
+          evidence.knownRuntime === "vertical_drama_character_prompt_prestart_timeout" &&
+          evidence.disposition === "pre_submission_failure" &&
+          scope?.authorizationScope === "worker_jobs.user_retry" &&
+          actorId === job?.requestedByUserId &&
+          scope.requestedByUserId === job?.requestedByUserId &&
+          job?.jobType === "vertical_drama.character_prompt" &&
+          job.contractVersion === "feature-186-v1" &&
+          job.runtimeType === "node_job_worker" &&
+          job.executionClass === "long" &&
+          job.status === "expired" &&
+          job.statusReason === "job_deadline" &&
+          job.errorCode === "JOB_DEADLINE_EXPIRED" &&
+          !job.operatorReviewRequired &&
+          job.workerId == null &&
+          job.startedAt == null &&
+          job.heartbeatAt == null &&
+          job.fencingVersion === 0 &&
+          job.leaseOwnerToken == null &&
+          job.leaseExpiresAt == null &&
+          job.attempt === 1 &&
+          job.maxAttempts === 3 &&
+          typeof job.inputJson?.jobId === "string" &&
+          job.inputJson.jobId.length > 0;
         const knownCloudflareCompileRejection =
           evidence.knownRuntime === "cloudflare_staging_compile" &&
           evidence.disposition === "pre_submission_failure" &&
@@ -5485,6 +5514,7 @@ export function createJobControlPlane(
           (!job.operatorReviewRequired &&
             !knownRemotionRevisionFailure &&
             !knownRemotionWorkerRuntimeRecovery &&
+            !knownVerticalDramaCharacterPromptPrestartRecovery &&
             !knownProtectionProviderFailure &&
             !knownCloudflareCompileRejection &&
             !knownCloudflareBootstrapReceipt &&
@@ -5537,6 +5567,16 @@ export function createJobControlPlane(
                 },
               },
             } : {}),
+            ...(knownVerticalDramaCharacterPromptPrestartRecovery ? {
+              retryPolicyJson: {
+                ...job.retryPolicyJson,
+                verticalDramaCharacterPromptRecovery: {
+                  attempt: nextAttempt,
+                  authorizedAt: now.toISOString(),
+                  expiresAt: new Date(now.getTime() + VERTICAL_DRAMA_CHARACTER_PROMPT_DEADLINE_MS).toISOString(),
+                },
+              },
+            } : {}),
             ...((knownProductionDatabaseDispatchQuarantine || knownProductionDatabaseCredentialGuard || knownProductionDatabaseProviderRecovery || knownProductionDatabaseReadbackRecovery)
               ? { inputJson: { ...job.inputJson, grantRef: evidence.replacementGrantRef },
                   retryPolicyJson: { ...job.retryPolicyJson, productionDatabaseRecovery: {
@@ -5544,7 +5584,7 @@ export function createJobControlPlane(
                     expiresAt: new Date(Math.min(Date.parse(evidence.replacementGrantExpiresAt!), now.getTime() + 12 * 60_000)).toISOString(),
                   } } }
               : {}),
-            ...((knownRemotionWorkerRuntimeRecovery || knownNativeReadbackFailure || knownProductionDatabaseCredentialGuard || knownProductionDatabaseProviderRecovery || knownProductionDatabaseReadbackRecovery || knownIngressOriginBinding || knownNativeRuntimePrewrite) ? { maxAttempts: nextAttempt } : {}),
+            ...((knownRemotionWorkerRuntimeRecovery || knownVerticalDramaCharacterPromptPrestartRecovery || knownNativeReadbackFailure || knownProductionDatabaseCredentialGuard || knownProductionDatabaseProviderRecovery || knownProductionDatabaseReadbackRecovery || knownIngressOriginBinding || knownNativeRuntimePrewrite) ? { maxAttempts: nextAttempt } : {}),
             ...(knownNativeRuntimePrewrite ? { retryPolicyJson: { ...job.retryPolicyJson, httpRuntimePrewriteRecovery: {
               attempt: nextAttempt, intentId: job.id, planDigest: job.inputJson.planDigest,
               authorizedAt: now.toISOString(), expiresAt: new Date(Math.min(Date.parse(evidence.replacementGrantExpiresAt!), now.getTime() + 20 * 60_000)).toISOString(),

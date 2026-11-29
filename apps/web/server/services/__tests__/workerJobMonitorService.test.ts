@@ -638,6 +638,78 @@ describe("workerJobMonitorService", () => {
     expect(getUserWorkerJobRetryPolicy(row, { ...evidence, hasVerifiedOutput: true })).toBeNull();
   });
 
+  it("offers one retry for a Vertical Drama character prompt that expired before worker start", () => {
+    const row = {
+      status: "expired" as const,
+      jobType: "vertical_drama.character_prompt",
+      statusReason: "job_deadline",
+      errorCode: "JOB_DEADLINE_EXPIRED",
+      errorMessage: "Job deadline has elapsed",
+      failureReason: null,
+      operatorReviewRequired: false,
+      operatorReviewReason: null,
+    };
+    const evidence = { workerId: null, startedAt: null, hasVerifiedOutput: false };
+    expect(getUserWorkerJobRetryPolicy(row, evidence)).toEqual({
+      mode: "review_recovery",
+      reason: "vertical_drama_prestart_timeout",
+    });
+    expect(getUserWorkerJobRetryPolicy(row, { ...evidence, workerId: "worker-1" })).toBeNull();
+    expect(getUserWorkerJobRetryPolicy(row, { ...evidence, startedAt: createdAt })).toBeNull();
+    expect(getUserWorkerJobRetryPolicy(row, { ...evidence, hasVerifiedOutput: true })).toBeNull();
+    expect(getUserWorkerJobRetryPolicy({ ...row, jobType: "vertical_drama.shot_prompt" }, evidence)).toBeNull();
+  });
+
+  it("routes the Vertical Drama pre-start timeout through audited same-job recovery", async () => {
+    const repo = createRepo({
+      listArtifacts: vi.fn().mockResolvedValue([]),
+      getUserJob: vi.fn().mockResolvedValue({
+        id: "job-character-prompt-expired",
+        tenantId: "tenant-1",
+        workerId: null,
+        runtimeType: "node_job_worker",
+        workflowRunId: null,
+        requestedByUserId: 7,
+        jobType: "vertical_drama.character_prompt",
+        status: "expired",
+        statusReason: "job_deadline",
+        resourceProfile: "long_running",
+        outputJson: {},
+        failureReason: "Job deadline has elapsed",
+        errorCode: "JOB_DEADLINE_EXPIRED",
+        errorMessage: "Job deadline has elapsed",
+        operatorReviewRequired: false,
+        operatorReviewReason: null,
+        inputJson: { seriesId: 70, characterId: 347 },
+        progressJson: {},
+        createdAt,
+        startedAt: null,
+        finishedAt: laterAt,
+        worker: null,
+      }),
+    });
+    const recoverReviewGatedJob = vi.fn().mockResolvedValue(true);
+
+    await expect(retryUserWorkerJob({
+      auth: { tenantId: "tenant-1", userId: 7 },
+      jobId: "job-character-prompt-expired",
+      actionId: "retry-character-prompt-expired",
+    }, { repo, controlPlane: { makeRetryDue: vi.fn(), recoverReviewGatedJob } })).resolves.toEqual({
+      retried: true,
+      jobId: "job-character-prompt-expired",
+      mode: "review_recovery",
+    });
+
+    expect(recoverReviewGatedJob).toHaveBeenCalledWith(
+      "job-character-prompt-expired",
+      "retry-character-prompt-expired",
+      "user_requested_retry",
+      { disposition: "pre_submission_failure", knownRuntime: "vertical_drama_character_prompt_prestart_timeout" },
+      7,
+      { tenantId: "tenant-1", requestedByUserId: 7, authorizationScope: "worker_jobs.user_retry" },
+    );
+  });
+
   it("routes the no-worker Remotion retry through audited same-job recovery", async () => {
     const repo = createRepo({
       listArtifacts: vi.fn().mockResolvedValue([]),
