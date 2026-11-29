@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   generateCaption: vi.fn(),
   generatePostImages: vi.fn(),
+  generatePhotoCaptions: vi.fn(),
   fetchAuthenticatedMedia: vi.fn(),
   openLightbox: vi.fn(),
 }));
@@ -21,6 +22,12 @@ vi.mock("@/lib/trpc", () => ({
         useMutation: () => ({
           isPending: false,
           mutate: mocks.generatePostImages,
+        }),
+      },
+      generateStagedAutoReviewSocialPhotoPostCaptions: {
+        useMutation: () => ({
+          isPending: false,
+          mutate: mocks.generatePhotoCaptions,
         }),
       },
     },
@@ -285,6 +292,42 @@ describe("StagedSocialCaptionComposer social post images", () => {
         "/api/storage/files/caption-source.png"
       );
     });
+  });
+
+  it("queues missing Facebook captions separately for each completed photo image", () => {
+    const state = stateFixture({
+      socialCaption: {
+        postImages: {
+          batchId: "batch-1",
+          requestHash: "hash-1",
+          modelId: "image-model-a",
+          aspectRatio: "4:5",
+          status: "completed",
+          variants: {
+            caption_source: { status: "completed", imageUrl: "/caption.png", sourceLabel: "Source" },
+            character_reference: { status: "completed", imageUrl: "/character.png", sourceLabel: "Character" },
+            product_reference: { status: "completed", imageUrl: "/product.png", sourceLabel: "Product" },
+          },
+        },
+      },
+    });
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-1"
+        state={state as any}
+        onRefresh={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "สร้าง Caption Facebook ที่ยังขาด" }));
+
+    expect(mocks.generatePhotoCaptions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: "run-social-1",
+        variants: ["caption_source", "character_reference", "product_reference"],
+        expectedStateDigest: "state-digest-1",
+      })
+    );
   });
 
   it("retries only the failed variant and retains the saved batch/model selection", async () => {

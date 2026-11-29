@@ -31,6 +31,12 @@ const PHOTO_VARIANT_LABELS: Record<string, string> = {
   character_reference: "ภาพอ้างอิงตัวละคร",
   product_reference: "ภาพอ้างอิงสินค้า",
 };
+type PhotoVariant = "caption_source" | "character_reference" | "product_reference";
+type PhotoCaptionEntry = {
+  status: "pending" | "queued" | "running" | "completed" | "failed";
+  caption: string;
+  hashtags: string[];
+};
 
 const STATUS_LABELS: Record<string, string> = {
   queued: "รอเริ่มเผยแพร่",
@@ -128,11 +134,15 @@ export function FacebookReelsPublishCard(props: {
   runId: string;
   initialCaption?: string;
   initialHashtags?: string[];
+  initialPhotoCaptions?: Partial<Record<PhotoVariant, PhotoCaptionEntry>>;
   photoImagesRevision?: string;
 }) {
   const [manualPage, setManualPage] = useState<{ runId: string; pageId: number } | null>(null);
   const [format, setFormat] = useState<"reel" | "photo">("reel");
   const [photoVariant, setPhotoVariant] = useState("caption_source");
+  const [photoDrafts, setPhotoDrafts] = useState<
+    Partial<Record<PhotoVariant, { caption: string; hashtags: string }>>
+  >({});
   const [affiliateMode, setAffiliateMode] = useState<AffiliateMode>("description");
   const [aiGenerated, setAiGenerated] = useState(true);
   const [commercialDisclosure, setCommercialDisclosure] = useState("");
@@ -221,18 +231,27 @@ export function FacebookReelsPublishCard(props: {
     onError: () => setError("โพสต์ Affiliate Link ในคอมเมนต์ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์เพจและสถานะโพสต์ก่อน"),
   });
 
-  const caption = props.initialCaption?.trim()
+  const reelCaption = props.initialCaption?.trim()
     ? props.initialCaption
     : readiness.data?.savedCaption ?? photoReadiness.data?.savedCaption ?? props.initialCaption ?? "";
   const sourceHashtags = props.initialHashtags?.length
     ? props.initialHashtags
     : readiness.data?.savedHashtags ?? photoReadiness.data?.savedHashtags ?? props.initialHashtags ?? [];
-  const hashtags = sourceHashtags.map(tag => `#${tag.replace(/^#+/, "")}`).join(" ");
+  const reelHashtags = sourceHashtags.map(tag => `#${tag.replace(/^#+/, "")}`).join(" ");
+  const selectedPhotoVariant = photoVariant as PhotoVariant;
+  const savedPhotoCaption = props.initialPhotoCaptions?.[selectedPhotoVariant];
+  const photoDraft = photoDrafts[selectedPhotoVariant] ?? {
+    caption: savedPhotoCaption?.caption ?? "",
+    hashtags: (savedPhotoCaption?.hashtags ?? []).map(tag => `#${tag.replace(/^#+/, "")}`).join(" "),
+  };
+  const caption = format === "photo" ? photoDraft.caption : reelCaption;
+  const hashtags = format === "photo" ? photoDraft.hashtags : reelHashtags;
 
   useEffect(() => {
     setManualPage(null);
     setFormat("reel");
     setPhotoVariant("caption_source");
+    setPhotoDrafts({});
     setAffiliateMode("description");
     setAllowNoAffiliate(false);
     setAiGenerated(true);
@@ -241,6 +260,10 @@ export function FacebookReelsPublishCard(props: {
     setScheduleAt("");
     setError(null);
   }, [props.runId]);
+
+  useEffect(() => {
+    setPhotoDrafts({});
+  }, [props.runId, props.photoImagesRevision]);
 
   const readyPages = (format === "photo" ? photoReadiness.data?.pages : readiness.data?.pages)
     ?.filter(page => page.publishingReady) ?? [];
@@ -400,11 +423,45 @@ export function FacebookReelsPublishCard(props: {
               width="100%"
             />
             <VStack gap={1}>
-              <Heading level={4}>เนื้อหาจาก Caption สำหรับโพสต์โซเชียล</Heading>
-              <Text>Caption · {caption.trim() ? "Available" : "Not configured"}</Text>
-              <Text>Hashtag · {parsedHashtags.length ? "Available" : "Not configured"}</Text>
-              <Text type="supporting" color="secondary">ใช้ Caption และ Hashtag ที่บันทึกไว้ใน Auto Review โดยแก้ไขได้จากส่วน Caption สำหรับโพสต์โซเชียล</Text>
+              <Heading level={4}>Caption Facebook สำหรับภาพนี้ · แยกจาก Reel</Heading>
+              <Text>
+                {savedPhotoCaption?.status === "completed"
+                  ? "Caption นี้สร้างจากภาพที่เลือกแล้ว และแก้ไขก่อนเผยแพร่ได้"
+                  : savedPhotoCaption?.status === "queued" || savedPhotoCaption?.status === "running"
+                    ? "กำลังสร้าง Caption เฉพาะภาพนี้ด้วย Skill"
+                    : savedPhotoCaption?.status === "failed"
+                      ? "สร้าง Caption ไม่สำเร็จ ลองใหม่จากส่วนภาพโพสต์ Facebook"
+                      : "ยังไม่มี Caption เฉพาะภาพนี้ สามารถเขียนเองหรือรอระบบสร้างให้เมื่อภาพเสร็จ"}
+              </Text>
             </VStack>
+            <TextArea
+              label="Caption สำหรับภาพนี้"
+              value={caption}
+              onChange={value =>
+                setPhotoDrafts(current => ({
+                  ...current,
+                  [selectedPhotoVariant]: { ...photoDraft, caption: value },
+                }))
+              }
+              rows={8}
+              maxLength={2000}
+              width="100%"
+              placeholder="Caption Facebook ที่สร้างจากภาพนี้จะแสดงที่นี่"
+            />
+            <TextArea
+              label="Hashtag สำหรับภาพนี้"
+              value={hashtags}
+              onChange={value =>
+                setPhotoDrafts(current => ({
+                  ...current,
+                  [selectedPhotoVariant]: { ...photoDraft, hashtags: value },
+                }))
+              }
+              rows={2}
+              maxLength={309}
+              width="100%"
+              placeholder="#แต่งบ้าน #ของใช้ในบ้าน"
+            />
             {invalidHashtags ? <Text>{tooManyHashtags ? "ใช้แฮชแท็กได้ไม่เกิน 20 รายการ" : "มีแฮชแท็กที่ใช้ไม่ได้ กรุณาตรวจในส่วน Caption สำหรับโพสต์โซเชียล แต่ละแท็กใช้ได้ไม่เกิน 80 ตัวอักษร และใช้ตัวอักษร ตัวเลข หรือขีดล่าง"}</Text> : null}
             <Selector
               label="ตำแหน่ง Affiliate Link เดิม"

@@ -136,6 +136,27 @@ export const marketplaceAutoReviewWorkerInputSchema = z.discriminatedUnion(
       .strict(),
     z
       .object({
+        operation: z.literal("staged_social_photo_captions_generation"),
+        runId: runIdSchema,
+        expectedPhotoRequestHash: z.string().trim().min(1).max(256),
+        requestIdempotencyKey: operationIdempotencySchema,
+        variants: z
+          .array(
+            z.enum([
+              "caption_source",
+              "character_reference",
+              "product_reference",
+            ])
+          )
+          .min(1)
+          .max(3)
+          .refine(variants => new Set(variants).size === variants.length, {
+            message: "variants must be unique",
+          }),
+      })
+      .strict(),
+    z
+      .object({
         operation: z.literal("staged_social_post_images_generation"),
         runId: runIdSchema,
         batchId: z.string().trim().min(1).max(100),
@@ -264,7 +285,9 @@ function buildDefinition(input: MarketplaceAutoReviewAdmission) {
   const idempotencyKey = canonicalIdempotencyKey(input.idempotencyKey);
   const retryableLlmOnlyOperation =
     operation.operation === "staged_person_detection" ||
-    operation.operation === "staged_prompt_generation";
+    operation.operation === "staged_prompt_generation" ||
+    operation.operation === "staged_social_caption_generation" ||
+    operation.operation === "staged_social_photo_captions_generation";
   return {
     definition: {
       tenantId: input.tenantId,
@@ -656,6 +679,32 @@ export async function executeMarketplaceAutoReviewWorkerJob(input: {
         shotId: input.job.shotId,
         expectedSourceHash: input.job.expectedSourceHash,
         idempotencyKey: input.job.requestIdempotencyKey,
+        auth,
+        runtime: { publicUrl: runtime.publicUrl },
+        workerExecution: true,
+        onProgress: input.reportProgress,
+      });
+    }
+    case "staged_social_photo_captions_generation": {
+      const {
+        generateStagedAutoReviewSocialPhotoPostCaptions,
+      } = await import("./marketplaceAutoReviewStagedCheckpointRouterService");
+      const runtimeModule =
+        await import("./marketplaceAutoReviewWorkerRuntime");
+      const runtime =
+        await runtimeModule.createMarketplaceAutoReviewWorkerRuntime({
+          userId: input.userId,
+          tenantId: input.tenantId,
+          runId: input.job.runId,
+          jobId: input.jobId,
+          schedulerSource:
+            "worker_jobs:staged_social_photo_captions_generation",
+        });
+      return generateStagedAutoReviewSocialPhotoPostCaptions({
+        runId: input.job.runId,
+        expectedPhotoRequestHash: input.job.expectedPhotoRequestHash,
+        requestIdempotencyKey: input.job.requestIdempotencyKey,
+        variants: input.job.variants,
         auth,
         runtime: { publicUrl: runtime.publicUrl },
         workerExecution: true,

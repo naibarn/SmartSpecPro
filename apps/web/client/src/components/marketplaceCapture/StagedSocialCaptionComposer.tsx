@@ -195,6 +195,14 @@ export function StagedSocialCaptionComposer(props: {
       operation.operation === "staged_social_caption_generation" &&
       ACTIVE_JOB_STATUSES.has(operation.status)
   );
+  const photoCaptions = props.state?.socialCaption?.photoCaptions ?? null;
+  const activePhotoCaptionJob =
+    ["queued", "running"].includes(photoCaptions?.status ?? "") ||
+    (props.state?.workerOperations ?? []).some(
+      operation =>
+        operation.operation === "staged_social_photo_captions_generation" &&
+        ACTIVE_JOB_STATUSES.has(operation.status)
+    );
   const latestCaptionJob = (props.state?.workerOperations ?? []).find(
     operation => operation.operation === "staged_social_caption_generation"
   );
@@ -274,6 +282,27 @@ export function StagedSocialCaptionComposer(props: {
         },
       }
     );
+  const photoCaptionsMutation =
+    trpc.marketplaceCapture.generateStagedAutoReviewSocialPhotoPostCaptions.useMutation(
+      {
+        onSuccess: async () => {
+          setActionError(null);
+          await props.onRefresh();
+        },
+        onError: (error: { message: string }) => {
+          const message = error.message;
+          setActionError(
+            message === "staged_state_drift"
+              ? "ภาพหรือข้อมูลสินค้าเปลี่ยนระหว่างส่งงาน กรุณารอรีเฟรชแล้วลองใหม่"
+              : message.includes("INSUFFICIENT_CREDITS")
+                ? "เครดิตไม่เพียงพอสำหรับสร้าง Caption Facebook"
+                : message.includes("in_progress")
+                  ? "กำลังสร้าง Caption Facebook ของภาพชุดนี้อยู่"
+                  : "ส่งงานสร้าง Caption Facebook ไม่สำเร็จ กรุณาลองอีกครั้ง"
+          );
+        },
+      }
+    );
 
   useEffect(() => {
     if (
@@ -348,6 +377,27 @@ export function StagedSocialCaptionComposer(props: {
         "character_reference",
         "product_reference",
       ],
+    });
+  };
+
+  const readyCaptionVariants = SOCIAL_IMAGE_VARIANTS.filter(variant => {
+    const image = postImages?.variants[variant.key];
+    return image?.status === "completed" && Boolean(image.imageUrl);
+  }).map(variant => variant.key);
+  const missingPhotoCaptions = readyCaptionVariants.filter(
+    variant => photoCaptions?.variants[variant]?.status !== "completed"
+  );
+  const photoCaptionTargets = missingPhotoCaptions.length
+    ? missingPhotoCaptions
+    : readyCaptionVariants;
+  const generateFacebookPhotoCaptions = () => {
+    if (!props.state?.stateDigest || !photoCaptionTargets.length) return;
+    setActionError(null);
+    photoCaptionsMutation.mutate({
+      runId: props.runId,
+      variants: photoCaptionTargets,
+      expectedStateDigest: props.state.stateDigest,
+      requestIdempotencyKey: crypto.randomUUID(),
     });
   };
 
@@ -661,6 +711,70 @@ export function StagedSocialCaptionComposer(props: {
                 );
               })}
             </Grid>
+          ) : null}
+          {postImages ? (
+            <VStack gap={2}>
+              <Heading level={4}>Caption Facebook แยกตามภาพ</Heading>
+              <Text type="supporting" color="secondary">
+                Skill จะเขียนคนละมุมเล่าเรื่องแบบ Conversational Storytelling + Soft Selling
+                จากภาพแต่ละใบ ส่วน Facebook Reel ยังคงใช้ Caption เดิม
+              </Text>
+              <HStack hAlign="end" wrap="wrap">
+                <Button
+                  label={
+                    activePhotoCaptionJob
+                      ? "กำลังสร้าง Caption Facebook"
+                      : missingPhotoCaptions.length
+                        ? "สร้าง Caption Facebook ที่ยังขาด"
+                        : "สร้าง Caption Facebook ใหม่ทั้งชุด"
+                  }
+                  variant="secondary"
+                  isLoading={photoCaptionsMutation.isPending || activePhotoCaptionJob}
+                  isDisabled={
+                    !readyCaptionVariants.length ||
+                    !props.state?.stateDigest ||
+                    activePhotoCaptionJob
+                  }
+                  onClick={generateFacebookPhotoCaptions}
+                />
+              </HStack>
+              {readyCaptionVariants.length ? (
+                <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
+                  {SOCIAL_IMAGE_VARIANTS.filter(variant => readyCaptionVariants.includes(variant.key)).map(variant => {
+                    const saved = photoCaptions?.variants[variant.key];
+                    const statusLabel = saved?.status === "completed"
+                      ? "พร้อมเผยแพร่"
+                      : saved?.status === "failed"
+                        ? "สร้างไม่สำเร็จ · ลองใหม่ได้"
+                        : saved?.status === "queued" || saved?.status === "running"
+                          ? "กำลังสร้าง"
+                          : "รอสร้างอัตโนมัติ";
+                    return (
+                      <Card key={`photo-caption-${variant.key}`} variant="muted">
+                        <VStack gap={1}>
+                          <Text type="label">{variant.label}</Text>
+                          <Text type="supporting" color="secondary">{statusLabel}</Text>
+                          {saved?.caption ? (
+                            <Text type="supporting" color="secondary" maxLines={5}>
+                              {saved.caption}
+                            </Text>
+                          ) : null}
+                          {saved?.hashtags.length ? (
+                            <Text type="supporting" color="secondary">
+                              {saved.hashtags.map(tag => `#${tag.replace(/^#+/, "")}`).join(" ")}
+                            </Text>
+                          ) : null}
+                        </VStack>
+                      </Card>
+                    );
+                  })}
+                </Grid>
+              ) : (
+                <Text type="supporting" color="secondary">
+                  Caption ทั้ง 3 ชุดจะเริ่มสร้างอัตโนมัติเมื่อภาพโพสต์สร้างเสร็จ
+                </Text>
+              )}
+            </VStack>
           ) : null}
           {lightbox.element}
         </VStack>

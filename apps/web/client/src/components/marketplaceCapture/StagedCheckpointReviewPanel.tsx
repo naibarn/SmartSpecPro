@@ -218,6 +218,21 @@ export type StagedReviewState = {
         }
       >;
     } | null;
+    photoCaptions?: {
+      status: "pending" | "queued" | "running" | "partial" | "completed" | "failed";
+      updatedAt: string;
+      variants: Record<
+        "caption_source" | "character_reference" | "product_reference",
+        {
+          status: "pending" | "queued" | "running" | "completed" | "failed";
+          caption: string;
+          hashtags: string[];
+          storyAngle: string;
+          sourceLabel: string;
+          generatedAt: string;
+        }
+      >;
+    } | null;
   } | null;
   affiliateUrls?: string[];
   languagePlan?: {
@@ -1446,8 +1461,15 @@ export function StagedCheckpointReviewPanel(props: {
         postImages.batchId,
         postImages.requestHash,
         ...Object.values(postImages.variants).map(image => [image.status, image.imageUrl]),
+        ...Object.values(props.state?.socialCaption?.photoCaptions?.variants ?? {}).map(
+          caption => [caption.status, caption.generatedAt]
+        ),
       ])
-    : undefined;
+    : JSON.stringify(
+        Object.values(props.state?.socialCaption?.photoCaptions?.variants ?? {}).map(
+          caption => [caption.status, caption.generatedAt]
+        )
+      );
   const dramaLookQuery =
     trpc.marketplaceCapture.listDramaCharactersForPicker.useQuery(
       { seriesId: castSeriesId ?? "" },
@@ -3412,6 +3434,7 @@ export function StagedCheckpointReviewPanel(props: {
               runId={props.runId}
               initialCaption={props.state.socialCaption?.caption ?? ""}
               initialHashtags={props.state.socialCaption?.hashtags ?? []}
+              initialPhotoCaptions={props.state.socialCaption?.photoCaptions?.variants ?? undefined}
               photoImagesRevision={photoImagesRevision}
             />
             {props.state.correctionRequired ? (

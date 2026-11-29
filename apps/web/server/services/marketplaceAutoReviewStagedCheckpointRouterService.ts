@@ -538,6 +538,59 @@ function safeArtifactUrl(value: unknown): string | null {
   return null;
 }
 
+function stagedSocialPhotoCaptionsProjection(value: unknown) {
+  const photoCaptions = record(value);
+  if (!Object.keys(photoCaptions).length) return null;
+  const variants = record(photoCaptions.variants);
+  const angleByVariant: Record<string, string> = STAGED_SOCIAL_PHOTO_STORY_ANGLES;
+  return {
+    status: ["queued", "running", "partial", "completed", "failed"].includes(
+      String(photoCaptions.status)
+    )
+      ? String(photoCaptions.status)
+      : "pending",
+    updatedAt: stagedTextOrEmpty(photoCaptions.updatedAt).slice(0, 64),
+    variants: Object.fromEntries(
+      STAGED_SOCIAL_IMAGE_VARIANTS.map(variant => {
+        const entry = record(variants[variant]);
+        const status = ["queued", "running", "completed", "failed"].includes(
+          String(entry.status)
+        )
+          ? String(entry.status)
+          : "pending";
+        const hashtags = Array.isArray(entry.hashtags)
+          ? entry.hashtags
+              .filter((item: unknown): item is string => typeof item === "string")
+              .map((item: string) =>
+                item.trim().replace(/^#+/, "").replace(/\s+/g, "").slice(0, 60)
+              )
+              .filter((item: string) => item && /^[\p{L}\p{M}\p{N}_]+$/u.test(item))
+              .filter((item: string, index: number, all: string[]) => all.indexOf(item) === index)
+              .slice(0, 5)
+          : [];
+        return [
+          variant,
+          {
+            status,
+            caption: stagedTextOrEmpty(entry.caption).slice(0, 2000),
+            hashtags,
+            storyAngle:
+              entry.storyAngle === angleByVariant[variant]
+                ? entry.storyAngle
+                : angleByVariant[variant],
+            sourceLabel: stagedTextOrEmpty(entry.sourceLabel).slice(0, 240),
+            generatedAt: stagedTextOrEmpty(entry.generatedAt).slice(0, 64),
+          },
+        ];
+      })
+    ),
+  };
+}
+
+export function projectStagedSocialPhotoCaptionsForTest(value: unknown) {
+  return stagedSocialPhotoCaptionsProjection(value);
+}
+
 function stagedSocialCaptionProjection(value: unknown) {
   const caption = record(value);
   const text = stagedTextOrEmpty(caption.caption).slice(0, 2000);
@@ -572,6 +625,7 @@ function stagedSocialCaptionProjection(value: unknown) {
     sourceLabel: stagedTextOrEmpty(caption.sourceLabel).slice(0, 240),
     generatedAt: stagedTextOrEmpty(caption.generatedAt).slice(0, 64),
     postImages: stagedSocialPostImagesProjection(caption.postImages),
+    photoCaptions: stagedSocialPhotoCaptionsProjection(caption.photoCaptions),
   };
 }
 
@@ -1464,6 +1518,600 @@ export async function generateStagedAutoReviewSocialCaption(input: {
   };
 }
 
+const STAGED_SOCIAL_PHOTO_STORY_ANGLES: Record<
+  MarketplaceSocialImageVariant,
+  "lifestyle_daily_story" | "conversational_discovery" | "desire_driven_story"
+> = {
+  caption_source: "lifestyle_daily_story",
+  character_reference: "conversational_discovery",
+  product_reference: "desire_driven_story",
+};
+
+function safeSocialPostImageStorageKey(input: {
+  tenantId: string;
+  runId: string;
+  variant: MarketplaceSocialImageVariant;
+  value: unknown;
+}): string | null {
+  const key = stagedTextOrEmpty(input.value).replace(/^\/+/, "");
+  const safePart = (value: string) =>
+    value.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 100);
+  const prefix = `marketplace-auto-review/${safePart(input.tenantId)}/${safePart(input.runId)}/media/image/`;
+  const name = key.startsWith(prefix) ? key.slice(prefix.length) : "";
+  return /^social-post-[a-zA-Z0-9_-]+-[a-z_]+-[a-f0-9]{64}\.png$/.test(name) &&
+    name.includes(`-${input.variant}-`)
+    ? key
+    : null;
+}
+
+type StagedSocialPhotoCaptionContext = {
+  requestHash: string;
+  captionSourceHash: string;
+  storyAngle: (typeof STAGED_SOCIAL_PHOTO_STORY_ANGLES)[MarketplaceSocialImageVariant];
+  source: {
+    type: "facebook_photo_post";
+    label: string;
+    imageUrl: string;
+  };
+  product: {
+    productName: string;
+    description?: string | null;
+    specs?: Record<string, unknown>;
+  };
+  language: "th" | "en";
+  captionsToAvoid: string[];
+};
+
+function resolveStagedSocialPhotoCaptionContexts(input: {
+  run: StagedCheckpointRun;
+  metadata: ReturnType<typeof parseStagedMetadata>;
+  variants: MarketplaceSocialImageVariant[];
+}): {
+  requestHash: string;
+  contexts: Record<MarketplaceSocialImageVariant, StagedSocialPhotoCaptionContext>;
+} {
+  const raw = record(input.run.metadataJson);
+  const pipeline = record(raw.stagedPipeline);
+  const socialCaption = record(pipeline.socialCaption);
+  const postImages = record(socialCaption.postImages);
+  const captionSourceRef: StagedSocialCaptionSourceRef | null =
+    socialCaption.sourceType === "product" &&
+    Number.isSafeInteger(socialCaption.referenceIndex) &&
+    socialCaption.referenceIndex > 0
+      ? {
+          sourceType: "product",
+          referenceIndex: socialCaption.referenceIndex,
+        }
+      : socialCaption.sourceType === "shot" &&
+          Number.isSafeInteger(socialCaption.shotId) &&
+          socialCaption.shotId > 0
+        ? { sourceType: "shot", shotId: socialCaption.shotId }
+        : null;
+  if (!captionSourceRef || !stagedTextOrEmpty(socialCaption.caption)) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_social_caption_required",
+    });
+  }
+  const captionContext = resolveStagedSocialCaptionContext(
+    input.run,
+    input.metadata,
+    captionSourceRef
+  );
+  if (socialCaption.sourceHash !== captionContext.sourceHash) {
+    throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+  }
+  const photoVariants = record(postImages.variants);
+  const contexts = {} as Record<
+    MarketplaceSocialImageVariant,
+    StagedSocialPhotoCaptionContext
+  >;
+  for (const variant of input.variants) {
+    const image = record(photoVariants[variant]);
+    const imageStorageKey = safeSocialPostImageStorageKey({
+      tenantId: input.run.tenantId,
+      runId: input.run.id,
+      variant,
+      value: image.imageStorageKey,
+    });
+    if (image.status !== "completed" || !imageStorageKey) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: `staged_social_photo_image_unavailable:${variant}`,
+      });
+    }
+    const imageUrl = storedSocialPostImageUrl(imageStorageKey);
+    if (!imageUrl) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: `staged_social_photo_image_unavailable:${variant}`,
+      });
+    }
+    const storyAngle = STAGED_SOCIAL_PHOTO_STORY_ANGLES[variant];
+    const captionsToAvoid = [
+      stagedTextOrEmpty(socialCaption.caption),
+      ...Object.entries(record(record(socialCaption.photoCaptions).variants))
+        .filter(([otherVariant]) => otherVariant !== variant)
+        .map(([, value]) => stagedTextOrEmpty(record(value).caption)),
+    ]
+      .filter(Boolean)
+      .slice(0, 3);
+    const requestHash = buildProductionStableHash({
+      kind: "marketplace-auto-review-facebook-photo-caption-v1",
+      runId: input.run.id,
+      variant,
+      imageStorageKey,
+      captionSourceHash: captionContext.sourceHash,
+      videoCaptionHash: createHash("sha256")
+        .update(stagedTextOrEmpty(socialCaption.caption))
+        .digest("hex"),
+      product: captionContext.product,
+      language: captionContext.language,
+      storyAngle,
+    });
+    contexts[variant] = {
+      requestHash,
+      captionSourceHash: captionContext.sourceHash,
+      storyAngle,
+      source: {
+        type: "facebook_photo_post",
+        label:
+          stagedTextOrEmpty(image.sourceLabel) ||
+          `ภาพโพสต์ Facebook · ${variant}`,
+        imageUrl,
+      },
+      product: captionContext.product,
+      language: captionContext.language,
+      captionsToAvoid,
+    };
+  }
+  return {
+    requestHash: buildProductionStableHash(
+      input.variants.map(variant => ({
+        variant,
+        requestHash: contexts[variant].requestHash,
+      }))
+    ),
+    contexts,
+  };
+}
+
+export function resolveStagedSocialPhotoCaptionContextsForTest(input: {
+  run: StagedCheckpointRun;
+  metadata: ReturnType<typeof parseStagedMetadata>;
+  variants: MarketplaceSocialImageVariant[];
+}) {
+  return resolveStagedSocialPhotoCaptionContexts(input);
+}
+
+async function queueStagedSocialPhotoCaptionGeneration(input: {
+  runId: string;
+  auth: StagedCheckpointAuth;
+  variants: MarketplaceSocialImageVariant[];
+  requestIdempotencyKey: string;
+  expectedStateDigest?: string;
+  expectedPostImagesRequestHash?: string;
+}) {
+  const db = await getDb();
+  if (!db) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Database unavailable",
+    });
+  }
+  if (input.requestIdempotencyKey.trim().length < 8) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Invalid idempotency key",
+    });
+  }
+  const variants = [...new Set(input.variants)];
+  if (!variants.length || variants.length !== input.variants.length) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "staged_social_photo_caption_variants_invalid",
+    });
+  }
+  return db.transaction(async tx => {
+    const [run] = await tx
+      .select()
+      .from(marketplaceAutoReviewRuns)
+      .where(
+        and(
+          eq(marketplaceAutoReviewRuns.id, input.runId),
+          eq(marketplaceAutoReviewRuns.userId, input.auth.userId),
+          tenantAccessClause(input.auth)
+        )
+      )
+      .for("update")
+      .limit(1);
+    if (!run) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "Auto review run not found",
+      });
+    }
+    assertStagedMetadataPersisted(run);
+    const metadata = parseStagedMetadata(run);
+    if (
+      input.expectedStateDigest &&
+      stagedMetadataStateDigest(metadata) !== input.expectedStateDigest
+    ) {
+      throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+    }
+    const tenantId = requireStagedTenantId(input.auth.tenantId, run.tenantId);
+    const captionContext = resolveStagedSocialPhotoCaptionContexts({
+      run,
+      metadata,
+      variants,
+    });
+    const raw = record(run.metadataJson);
+    const pipeline = record(raw.stagedPipeline);
+    const socialCaption = record(pipeline.socialCaption);
+    const postImages = record(socialCaption.postImages);
+    if (
+      input.expectedPostImagesRequestHash &&
+      postImages.requestHash !== input.expectedPostImagesRequestHash
+    ) {
+      throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+    }
+    const operation = {
+      operation: "staged_social_photo_captions_generation" as const,
+      runId: run.id,
+      expectedPhotoRequestHash: captionContext.requestHash,
+      requestIdempotencyKey: input.requestIdempotencyKey,
+      variants,
+    };
+    const existingJob = await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
+      tx,
+      tenantId,
+      input.requestIdempotencyKey
+    );
+    if (existingJob) {
+      const existingInput = record(existingJob.inputJson);
+      if (
+        existingJob.jobType !== "marketplace.auto_review.execute" ||
+        existingInput.operation !== operation.operation ||
+        existingInput.runId !== operation.runId ||
+        existingInput.expectedPhotoRequestHash !==
+          operation.expectedPhotoRequestHash ||
+        existingInput.requestIdempotencyKey !==
+          operation.requestIdempotencyKey ||
+        !Array.isArray(existingInput.variants) ||
+        existingInput.variants.join(",") !== variants.join(",")
+      ) {
+        throw new TRPCError({ code: "CONFLICT", message: "idempotency_conflict" });
+      }
+      return {
+        runId: run.id,
+        workerJobId: existingJob.id,
+        operation: operation.operation,
+        status: existingJob.status,
+      };
+    }
+    const oldPhotoCaptions = record(socialCaption.photoCaptions);
+    const oldVariants = record(oldPhotoCaptions.variants);
+    for (const variant of variants) {
+      const current = record(oldVariants[variant]);
+      if (
+        ["queued", "running"].includes(String(current.status)) &&
+        current.requestHash === captionContext.contexts[variant].requestHash
+      ) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "staged_social_photo_caption_generation_in_progress",
+        });
+      }
+    }
+    const nextVariants = { ...oldVariants };
+    for (const variant of variants) {
+      nextVariants[variant] = {
+        status: "queued",
+        caption: "",
+        hashtags: [],
+        storyAngle: captionContext.contexts[variant].storyAngle,
+        requestHash: captionContext.contexts[variant].requestHash,
+        requestIdempotencyKey: input.requestIdempotencyKey,
+        sourceLabel: captionContext.contexts[variant].source.label,
+        errorCode: null,
+        generatedAt: null,
+      };
+    }
+    await tx
+      .update(marketplaceAutoReviewRuns)
+      .set({
+        metadataJson: {
+          ...raw,
+          stagedPipeline: {
+            ...pipeline,
+            socialCaption: {
+              ...socialCaption,
+              photoCaptions: {
+                ...oldPhotoCaptions,
+                status: "queued",
+                updatedAt: new Date().toISOString(),
+                variants: nextVariants,
+              },
+            },
+          },
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(marketplaceAutoReviewRuns.id, run.id));
+    const queued = await enqueueMarketplaceAutoReviewWorkerJobInTransaction({
+      query: tx,
+      admission: {
+        tenantId,
+        userId: run.userId,
+        runId: run.id,
+        operation,
+        idempotencyKey: input.requestIdempotencyKey,
+        priority: 35,
+      },
+    });
+    return {
+      runId: run.id,
+      workerJobId: queued.jobId,
+      operation: operation.operation,
+      status: "queued" as const,
+    };
+  });
+}
+
+export async function generateStagedAutoReviewSocialPhotoPostCaptions(input: {
+  runId: string;
+  expectedPhotoRequestHash?: string;
+  requestIdempotencyKey: string;
+  variants: MarketplaceSocialImageVariant[];
+  expectedStateDigest?: string;
+  auth: StagedCheckpointAuth;
+  runtime?: StagedCheckpointRuntime;
+  workerExecution?: boolean;
+  onProgress?: (progress: {
+    progress: number;
+    stage: string;
+    message: string;
+  }) => Promise<void>;
+}) {
+  if (!input.workerExecution) {
+    const db = await getDb();
+    if (!db) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Database unavailable",
+      });
+    }
+    const run = await requireOwnedRun(db, input.runId, input.auth);
+    assertStagedMetadataPersisted(run);
+    const metadata = parseStagedMetadata(run);
+    if (
+      !input.expectedStateDigest ||
+      stagedMetadataStateDigest(metadata) !== input.expectedStateDigest
+    ) {
+      throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+    }
+    return queueStagedSocialPhotoCaptionGeneration(input);
+  }
+
+  const db = await getDb();
+  if (!db) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Database unavailable",
+    });
+  }
+  const run = await requireOwnedRun(db, input.runId, input.auth);
+  assertStagedMetadataPersisted(run);
+  const metadata = parseStagedMetadata(run);
+  const tenantId = requireStagedTenantId(input.auth.tenantId, run.tenantId);
+  const variants = [...new Set(input.variants)];
+  if (!variants.length || variants.length !== input.variants.length) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "staged_social_photo_caption_variants_invalid",
+    });
+  }
+  const captionContext = resolveStagedSocialPhotoCaptionContexts({
+    run,
+    metadata,
+    variants,
+  });
+  if (
+    !input.expectedPhotoRequestHash ||
+    captionContext.requestHash !== input.expectedPhotoRequestHash
+  ) {
+    throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+  }
+  const storedCaptions = record(
+    record(record(run.metadataJson).stagedPipeline).socialCaption
+  ).photoCaptions;
+  const storedVariants = record(record(storedCaptions).variants);
+  if (
+    variants.every(variant => {
+      const current = record(storedVariants[variant]);
+      return (
+        current.status === "completed" &&
+        current.requestIdempotencyKey === input.requestIdempotencyKey &&
+        current.requestHash === captionContext.contexts[variant].requestHash &&
+        stagedTextOrEmpty(current.caption)
+      );
+    })
+  ) {
+    return {
+      runId: run.id,
+      operation: "staged_social_photo_captions_generation",
+      status: "completed" as const,
+      completedCount: variants.length,
+      totalCount: variants.length,
+    };
+  }
+
+  const persistVariant = async (
+    variant: MarketplaceSocialImageVariant,
+    patch: Record<string, unknown>
+  ) =>
+    db.transaction(async tx => {
+      const [lockedRun] = await tx
+        .select()
+        .from(marketplaceAutoReviewRuns)
+        .where(
+          and(
+            eq(marketplaceAutoReviewRuns.id, input.runId),
+            eq(marketplaceAutoReviewRuns.userId, input.auth.userId),
+            tenantAccessClause(input.auth)
+          )
+        )
+        .for("update")
+        .limit(1);
+      if (!lockedRun) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Auto review run not found",
+        });
+      }
+      const currentMetadata = parseStagedMetadata(lockedRun);
+      const currentContext = resolveStagedSocialPhotoCaptionContexts({
+        run: lockedRun,
+        metadata: currentMetadata,
+        variants: [variant],
+      }).contexts[variant];
+      const raw = record(lockedRun.metadataJson);
+      const pipeline = record(raw.stagedPipeline);
+      const socialCaption = record(pipeline.socialCaption);
+      const photoCaptions = record(socialCaption.photoCaptions);
+      const currentVariants = record(photoCaptions.variants);
+      const current = record(currentVariants[variant]);
+      if (
+        currentContext.requestHash !== captionContext.contexts[variant].requestHash ||
+        current.requestHash !== currentContext.requestHash ||
+        current.requestIdempotencyKey !== input.requestIdempotencyKey
+      ) {
+        throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+      }
+      const nextVariants = {
+        ...currentVariants,
+        [variant]: {
+          ...current,
+          ...patch,
+          updatedAt: new Date().toISOString(),
+        },
+      };
+      const statuses = STAGED_SOCIAL_IMAGE_VARIANTS.map(item =>
+        stagedTextOrEmpty(record(nextVariants[item]).status)
+      );
+      const completedCount = statuses.filter(status => status === "completed").length;
+      const groupStatus = statuses.some(status => ["queued", "running"].includes(status))
+        ? "running"
+        : completedCount === STAGED_SOCIAL_IMAGE_VARIANTS.length
+          ? "completed"
+          : completedCount > 0
+            ? "partial"
+            : statuses.some(status => status === "failed")
+              ? "failed"
+              : "pending";
+      await tx
+        .update(marketplaceAutoReviewRuns)
+        .set({
+          metadataJson: {
+            ...raw,
+            stagedPipeline: {
+              ...pipeline,
+              socialCaption: {
+                ...socialCaption,
+                photoCaptions: {
+                  ...photoCaptions,
+                  status: groupStatus,
+                  updatedAt: new Date().toISOString(),
+                  variants: nextVariants,
+                },
+              },
+            },
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(marketplaceAutoReviewRuns.id, lockedRun.id));
+      return nextVariants[variant];
+    });
+
+  let completedCount = 0;
+  const generatedCaptionTexts: string[] = [];
+  for (const [index, variant] of variants.entries()) {
+    const context = captionContext.contexts[variant];
+    const previous = record(storedVariants[variant]);
+    if (
+      previous.status === "completed" &&
+      previous.requestIdempotencyKey === input.requestIdempotencyKey &&
+      previous.requestHash === context.requestHash &&
+      stagedTextOrEmpty(previous.caption)
+    ) {
+      completedCount += 1;
+      continue;
+    }
+    await persistVariant(variant, { status: "running", errorCode: null });
+    try {
+      const generated = await generateMarketplaceSocialCaption({
+        userId: run.userId,
+        tenantId,
+        publicUrl: input.runtime?.publicUrl,
+        runId: run.id,
+        requestIdempotencyKey: `${input.requestIdempotencyKey}:${variant}`,
+        language: context.language,
+        writingMode: "facebook_photo_storytelling",
+        storyAngle: context.storyAngle,
+        captionsToAvoid: [
+          ...context.captionsToAvoid,
+          ...generatedCaptionTexts,
+        ].slice(0, 3),
+        product: context.product,
+        source: context.source,
+        onProgress: async progress =>
+          input.onProgress?.({
+            progress: Math.round(((index + progress.progress / 100) / variants.length) * 100),
+            stage: `facebook_photo_caption:${variant}`,
+            message: progress.message,
+          }),
+      });
+      generatedCaptionTexts.push(generated.caption);
+      await persistVariant(variant, {
+        status: "completed",
+        caption: generated.caption,
+        hashtags: generated.hashtags,
+        model: generated.model,
+        provider: generated.provider,
+        creditsUsed: generated.creditsUsed,
+        skill: MARKETPLACE_SOCIAL_CAPTION_SKILL,
+        errorCode: null,
+        generatedAt: new Date().toISOString(),
+      });
+      completedCount += 1;
+    } catch (error) {
+      const rawCode =
+        error instanceof Error ? error.message : "SOCIAL_PHOTO_CAPTION_GENERATION_FAILED";
+      const errorCode = /^[A-Z0-9_:-]{1,160}$/.test(rawCode)
+        ? rawCode
+        : "SOCIAL_PHOTO_CAPTION_GENERATION_FAILED";
+      await persistVariant(variant, { status: "failed", errorCode });
+    }
+  }
+  await input.onProgress?.({
+    progress: 100,
+    stage: "facebook_photo_captions",
+    message: `บันทึก Caption Facebook ${completedCount}/${variants.length} ชุดแล้ว`,
+  });
+  return {
+    runId: run.id,
+    operation: "staged_social_photo_captions_generation",
+    status:
+      completedCount === variants.length
+        ? "completed" as const
+        : completedCount > 0
+          ? "partial" as const
+          : "failed" as const,
+    completedCount,
+    totalCount: variants.length,
+  };
+}
+
 export async function generateStagedAutoReviewSocialPostImages(input: {
   runId: string;
   batchId: string;
@@ -1991,6 +2639,28 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         record(finalVariantStates[variant]).imageStorageKey
       )
   ).length;
+  const captionTargets = variants.filter(
+    variant =>
+      record(finalVariantStates[variant]).status === "completed" &&
+      storedSocialPostImageUrl(
+        record(finalVariantStates[variant]).imageStorageKey
+      )
+  );
+  let photoCaptionWorkerJobId: string | null = null;
+  if (captionTargets.length) {
+    const captionRequestDigest = createHash("sha256")
+      .update(`${input.requestIdempotencyKey}\n${captionTargets.join(",")}`)
+      .digest("hex")
+      .slice(0, 48);
+    const captionJob = await queueStagedSocialPhotoCaptionGeneration({
+      runId: run.id,
+      auth: input.auth,
+      variants: captionTargets,
+      requestIdempotencyKey: `photo-caption:${captionRequestDigest}`,
+      expectedPostImagesRequestHash: requestHash,
+    });
+    photoCaptionWorkerJobId = captionJob.workerJobId;
+  }
   return {
     runId: run.id,
     batchId: input.batchId,
@@ -2003,6 +2673,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           : "failed",
     completedCount,
     totalCount: STAGED_SOCIAL_IMAGE_VARIANTS.length,
+    ...(photoCaptionWorkerJobId ? { photoCaptionWorkerJobId } : {}),
   };
 }
 

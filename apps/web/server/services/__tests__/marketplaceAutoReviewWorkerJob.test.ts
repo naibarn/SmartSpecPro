@@ -14,6 +14,7 @@ const workerRuntimeMocks = vi.hoisted(() => ({
   advanceRun: vi.fn(),
   createRuntime: vi.fn(),
   generateSocialPostImages: vi.fn(),
+  generatePhotoCaptions: vi.fn(),
 }));
 
 vi.mock("../jobControlPlaneGateway", () => ({
@@ -37,6 +38,8 @@ vi.mock("../../db", () => ({ getDb: getDbMock }));
 vi.mock("../marketplaceAutoReviewStagedCheckpointRouterService", () => ({
   generateStagedAutoReviewSocialPostImages:
     workerRuntimeMocks.generateSocialPostImages,
+  generateStagedAutoReviewSocialPhotoPostCaptions:
+    workerRuntimeMocks.generatePhotoCaptions,
 }));
 
 import { validateJobDefinition } from "../jobCanonicalization";
@@ -121,6 +124,54 @@ describe("Marketplace Auto Review worker job admission", () => {
     expect(
       workerRuntimeMocks.generateSocialPostImages.mock.calls[0][0]
     ).not.toHaveProperty("productReferenceIndex");
+  });
+
+  it("queues and executes separate Facebook photo captions for selected image variants", async () => {
+    const operation = {
+      operation: "staged_social_photo_captions_generation" as const,
+      runId: "run-social-photo-captions",
+      expectedPhotoRequestHash: "photo-caption-hash",
+      requestIdempotencyKey: "photo-caption-request-1",
+      variants: ["caption_source", "product_reference"] as const,
+    };
+    await enqueueMarketplaceAutoReviewWorkerJob({
+      tenantId: "tenant-marketplace",
+      userId: 42,
+      runId: operation.runId,
+      idempotencyKey: operation.requestIdempotencyKey,
+      operation,
+    });
+
+    const [{ definition }] = createControlPlaneJobMock.mock.calls[0];
+    expect(definition.input).toMatchObject(operation);
+    expect(definition.retryPolicy.maxAttempts).toBe(3);
+    expect(() => validateJobDefinition(definition)).not.toThrow();
+
+    await executeMarketplaceAutoReviewWorkerJob({
+      job: marketplaceAutoReviewWorkerInputSchema.parse(operation),
+      tenantId: "tenant-marketplace",
+      userId: 42,
+      jobId: "worker-photo-captions",
+      reportProgress: vi.fn(),
+    });
+
+    expect(workerRuntimeMocks.createRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: operation.runId,
+        jobId: "worker-photo-captions",
+        schedulerSource:
+          "worker_jobs:staged_social_photo_captions_generation",
+      })
+    );
+    expect(workerRuntimeMocks.generatePhotoCaptions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: operation.runId,
+        expectedPhotoRequestHash: operation.expectedPhotoRequestHash,
+        requestIdempotencyKey: operation.requestIdempotencyKey,
+        variants: operation.variants,
+        workerExecution: true,
+      })
+    );
   });
 
   it("accepts dialogue previews when a staged story concept is selected", () => {

@@ -139,7 +139,9 @@ describe("FacebookReelsPublishCard", () => {
     mocks.readiness.pages.push(linked);
     mocks.photoReadiness.pages.push(linked);
     mocks.pagePreference = { pageId: null, seriesPageId: 44, seriesRouting: "linked" };
-    render(<FacebookReelsPublishCard runId="run-1" />);
+    render(<FacebookReelsPublishCard runId="run-1" initialPhotoCaptions={{
+      caption_source: { status: "completed", caption: "Photo caption", hashtags: ["photo"] },
+    }} />);
 
     expect(screen.getByLabelText("Facebook Page")).toHaveValue("44");
     expect(mocks.savePagePreference).not.toHaveBeenCalled();
@@ -174,6 +176,44 @@ describe("FacebookReelsPublishCard", () => {
       runId: "run-1", pageId: 12,
       snapshot: { caption: "Saved caption", hashtags: ["#saved"], affiliateMode: "description", aiGenerated: true, commercialDisclosure: "Affiliate disclosure" },
     });
+  });
+
+  it("uses a separate editable caption and hashtags for each photo while keeping the Reel caption", () => {
+    render(
+      <FacebookReelsPublishCard
+        runId="run-1"
+        initialCaption="Reel caption stays the same"
+        initialHashtags={["reel_tag"]}
+        initialPhotoCaptions={{
+          caption_source: { status: "completed", caption: "Photo one story", hashtags: ["photo_one"] },
+          product_reference: { status: "completed", caption: "Photo three story", hashtags: ["photo_three"] },
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
+    expect(screen.getByLabelText("Caption สำหรับภาพนี้")).toHaveValue("Photo one story");
+    expect(screen.getByLabelText("Hashtag สำหรับภาพนี้")).toHaveValue("#photo_one");
+    fireEvent.click(screen.getByRole("radio", { name: "ภาพอ้างอิงสินค้า" }));
+    expect(screen.getByLabelText("Caption สำหรับภาพนี้")).toHaveValue("Photo three story");
+    fireEvent.change(screen.getByLabelText("Caption สำหรับภาพนี้"), { target: { value: "Edited photo three story" } });
+    fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Photo Post" }));
+    expect(mocks.photoMutate).toHaveBeenCalledWith(expect.objectContaining({
+      snapshot: expect.objectContaining({
+        variant: "product_reference",
+        caption: "Edited photo three story",
+        hashtags: ["#photo_three"],
+      }),
+    }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Facebook Reel" }));
+    fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Reel" }));
+    expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({
+      snapshot: expect.objectContaining({
+        caption: "Reel caption stays the same",
+        hashtags: ["#reel_tag"],
+      }),
+    }));
   });
 
   it("shows the persisted finalization reason and a safe retry action", () => {
@@ -263,7 +303,9 @@ describe("FacebookReelsPublishCard", () => {
   });
 
   it("supports placing the Photo Post affiliate URL in the first comment", () => {
-    render(<FacebookReelsPublishCard runId="run-1" />);
+    render(<FacebookReelsPublishCard runId="run-1" initialPhotoCaptions={{
+      caption_source: { status: "completed", caption: "Photo story", hashtags: ["photo"] },
+    }} />);
     fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
     expect((screen.getByLabelText("Facebook Page") as HTMLSelectElement).value).toBe("12");
     fireEvent.change(screen.getByLabelText("ตำแหน่ง Affiliate Link เดิม"), { target: { value: "first_comment" } });
@@ -321,7 +363,13 @@ describe("FacebookReelsPublishCard", () => {
   });
 
   it("lets the user select exactly one generated image and publishes it as a Photo Post", () => {
-    render(<FacebookReelsPublishCard runId="run-1" initialHashtags={["บํารุงผม", "ออยล์เซรั่ม", "จัดทรงผม"]} />);
+    render(<FacebookReelsPublishCard
+      runId="run-1"
+      initialHashtags={["บํารุงผม", "ออยล์เซรั่ม", "จัดทรงผม"]}
+      initialPhotoCaptions={{
+        product_reference: { status: "completed", caption: "Product photo story", hashtags: ["กระเป๋า"] },
+      }}
+    />);
     fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
     expect(screen.queryByLabelText("Caption สำหรับ Photo Post")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Hashtag")).not.toBeInTheDocument();
@@ -336,7 +384,7 @@ describe("FacebookReelsPublishCard", () => {
     fireEvent.click(publish);
     expect(mocks.photoMutate).toHaveBeenCalledWith({
       runId: "run-1", pageId: 12,
-      snapshot: { variant: "product_reference", caption: "Saved caption", hashtags: ["#บํารุงผม", "#ออยล์เซรั่ม", "#จัดทรงผม"], affiliateMode: "description", commercialDisclosure: "" },
+      snapshot: { variant: "product_reference", caption: "Product photo story", hashtags: ["#กระเป๋า"], affiliateMode: "description", commercialDisclosure: "" },
     });
     expect(screen.getAllByRole("radio").filter((radio: HTMLElement) => (radio as HTMLInputElement).checked)).toHaveLength(1);
   });
@@ -351,7 +399,10 @@ describe("FacebookReelsPublishCard", () => {
       attributionVerificationStatus: "unverified",
       providerPostId: "facebook-post-41",
     }];
-    render(<FacebookReelsPublishCard runId="run-1" />);
+    render(<FacebookReelsPublishCard runId="run-1" initialPhotoCaptions={{
+      character_reference: { status: "completed", caption: "Character photo story", hashtags: ["character"] },
+      product_reference: { status: "completed", caption: "Product photo story", hashtags: ["product"] },
+    }} />);
     fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
 
     const previouslyPublished = screen.getByRole("radio", { name: "ภาพจาก Caption" });
@@ -385,7 +436,13 @@ describe("FacebookReelsPublishCard", () => {
   });
 
   it("enables Photo Post without disclosure after confirming no affiliate link", () => {
-    render(<FacebookReelsPublishCard runId="run-1" initialHashtags={["ออยล์เซรั่ม"]} />);
+    render(<FacebookReelsPublishCard
+      runId="run-1"
+      initialHashtags={["ออยล์เซรั่ม"]}
+      initialPhotoCaptions={{
+        caption_source: { status: "completed", caption: "Photo story", hashtags: ["ออยล์"] },
+      }}
+    />);
     fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
     fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
     const publish = screen.getByRole("button", { name: "เผยแพร่ Photo Post" });
@@ -421,17 +478,19 @@ describe("FacebookReelsPublishCard", () => {
     expect(screen.getByRole("button", { name: "เผยแพร่ Photo Post" })).toBeDisabled();
   });
 
-  it("uses saved caption and hashtags from Photo readiness when Reel readiness is unavailable", () => {
+  it("uses the image-specific caption when Reel readiness is unavailable", () => {
     mocks.readiness = null;
     mocks.photoReadiness.savedCaption = "Photo saved caption";
     mocks.photoReadiness.savedHashtags = ["#photo", "#review"];
-    render(<FacebookReelsPublishCard runId="run-1" />);
+    render(<FacebookReelsPublishCard runId="run-1" initialPhotoCaptions={{
+      caption_source: { status: "completed", caption: "Image-specific story", hashtags: ["image", "story"] },
+    }} />);
     fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
-    expect(screen.queryByLabelText("Caption สำหรับ Photo Post")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Hashtag")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Caption สำหรับภาพนี้")).toHaveValue("Image-specific story");
+    expect(screen.getByLabelText("Hashtag สำหรับภาพนี้")).toHaveValue("#image #story");
     fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText("ข้อความเปิดเผยความสัมพันธ์เชิงพาณิชย์ (ถ้ามี)"), { target: { value: "โฆษณา" } });
     fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Photo Post" }));
-    expect(mocks.photoMutate).toHaveBeenCalledWith(expect.objectContaining({ snapshot: expect.objectContaining({ caption: "Photo saved caption", hashtags: ["#photo", "#review"] }) }));
+    expect(mocks.photoMutate).toHaveBeenCalledWith(expect.objectContaining({ snapshot: expect.objectContaining({ caption: "Image-specific story", hashtags: ["#image", "#story"] }) }));
   });
 });

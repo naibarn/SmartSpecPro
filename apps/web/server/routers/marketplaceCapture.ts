@@ -96,6 +96,7 @@ import {
   editStagedAutoReviewShot,
   detectStagedAutoReviewShotPeople,
   generateStagedAutoReviewSocialCaption,
+  generateStagedAutoReviewSocialPhotoPostCaptions,
   generateStagedAutoReviewSocialPostImages,
   generateStagedAutoReviewShotPrompt,
   getStagedAutoReviewCheckpointState,
@@ -1976,6 +1977,37 @@ export const marketplaceCaptureRouter = router({
         ...input,
         auth: authFromCtx(ctx),
         runtime: { publicUrl: ctx.publicUrl },
+      })
+    ),
+
+  generateStagedAutoReviewSocialPhotoPostCaptions: protectedProcedure
+    .input(
+      z
+        .object({
+          runId: z.string().min(1).max(64),
+          variants: z
+            .array(
+              z.enum([
+                "caption_source",
+                "character_reference",
+                "product_reference",
+              ])
+            )
+            .min(1)
+            .max(3)
+            .refine(values => new Set(values).size === values.length, {
+              message: "variants must be unique",
+            }),
+          expectedStateDigest: z.string().min(1).max(256),
+          requestIdempotencyKey: z.string().min(8).max(200),
+        })
+        .strict()
+    )
+    .output(z.any())
+    .mutation(async ({ input, ctx }) =>
+      generateStagedAutoReviewSocialPhotoPostCaptions({
+        ...input,
+        auth: authFromCtx(ctx),
       })
     ),
 
