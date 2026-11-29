@@ -37,8 +37,11 @@ select one of two writing modes:
   daily-life observation, a question that creates desire, or a friend-to-friend
   discovery. Let the story lead naturally to the product; do not open with the
   product name, list features, or make the post read like an advertisement.
-  Aim for 600–1,600 Thai characters (or 450–1,200 English characters), while
-  staying under 2,000 characters. Use the requested narrative angle and
+  Aim for 900–1,600 Thai characters (or 650–1,200 English characters), while
+  staying under 2,000 characters. Never return fewer than 750 Thai characters
+  (or 500 English characters). If product facts are limited, build the story
+  with relatable context and reflection rather than adding product claims.
+  Use the requested narrative angle and
   concrete details visible in Image 1 as scene inspiration. Include product
   facts only when supported by the supplied description or specs. Do not claim
   that the page owner personally used, bought, tested, or recommends the item.

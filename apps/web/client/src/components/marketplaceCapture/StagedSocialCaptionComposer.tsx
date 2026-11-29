@@ -716,8 +716,9 @@ export function StagedSocialCaptionComposer(props: {
             <VStack gap={2}>
               <Heading level={4}>Caption Facebook แยกตามภาพ</Heading>
               <Text type="supporting" color="secondary">
-                Skill จะเขียนคนละมุมเล่าเรื่องแบบ Conversational Storytelling + Soft Selling
-                จากภาพแต่ละใบ ส่วน Facebook Reel ยังคงใช้ Caption เดิม
+                ภาพโพสต์จะเล่าเรื่องยาวประมาณ 900–1,600 ตัวอักษร เพราะไม่มีเสียงบรรยาย
+                Skill จะเขียนคนละมุมแบบ Conversational Storytelling + Soft Selling
+                ส่วน Facebook Reel ยังคงใช้ Caption เดิม
               </Text>
               <HStack hAlign="end" wrap="wrap">
                 <Button
@@ -753,9 +754,12 @@ export function StagedSocialCaptionComposer(props: {
                       <Card key={`photo-caption-${variant.key}`} variant="muted">
                         <VStack gap={1}>
                           <Text type="label">{variant.label}</Text>
-                          <Text type="supporting" color="secondary">{statusLabel}</Text>
+                          <Text type="supporting" color="secondary">
+                            {statusLabel}
+                            {saved?.caption ? ` · ${saved.caption.length.toLocaleString("th-TH")} ตัวอักษร` : ""}
+                          </Text>
                           {saved?.caption ? (
-                            <Text type="supporting" color="secondary" maxLines={5}>
+                            <Text type="supporting" color="secondary">
                               {saved.caption}
                             </Text>
                           ) : null}

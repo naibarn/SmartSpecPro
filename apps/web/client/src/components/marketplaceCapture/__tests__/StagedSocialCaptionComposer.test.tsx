@@ -330,6 +330,51 @@ describe("StagedSocialCaptionComposer social post images", () => {
     );
   });
 
+  it("shows the complete long-form photo caption and its character count", () => {
+    const longCaption = "ก".repeat(900);
+    const state = stateFixture({
+      socialCaption: {
+        photoCaptions: {
+          status: "completed",
+          updatedAt: "2026-11-29T00:00:00.000Z",
+          variants: {
+            caption_source: {
+              status: "completed",
+              caption: longCaption,
+              hashtags: ["แต่งบ้าน"],
+              storyAngle: "lifestyle_daily_story",
+              sourceLabel: "Source",
+              generatedAt: "2026-11-29T00:00:00.000Z",
+            },
+          },
+        },
+        postImages: {
+          batchId: "batch-1",
+          requestHash: "hash-1",
+          modelId: "image-model-a",
+          aspectRatio: "4:5",
+          status: "completed",
+          variants: {
+            caption_source: { status: "completed", imageUrl: "/caption.png", sourceLabel: "Source" },
+            character_reference: { status: "completed", imageUrl: "/character.png", sourceLabel: "Character" },
+            product_reference: { status: "completed", imageUrl: "/product.png", sourceLabel: "Product" },
+          },
+        },
+      },
+    });
+
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-1"
+        state={state as any}
+        onRefresh={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(longCaption)).toBeInTheDocument();
+    expect(screen.getByText("พร้อมเผยแพร่ · 900 ตัวอักษร")).toBeInTheDocument();
+  });
+
   it("retries only the failed variant and retains the saved batch/model selection", async () => {
     render(
       <StagedSocialCaptionComposer
