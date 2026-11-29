@@ -2739,6 +2739,16 @@ class KieAIProvider:
             logger.info("kie_ai_style_reference", has_style_reference=True)
 
         # Last write wins: strip anything the selected mode's endpoint rejects.
+        if api_model in {"minimax-h3/text-to-image", "minimax-h3/image-edit"}:
+            # Both H3 image routes generate one image and accept avoidance only
+            # through the main prompt. Normalize after merging dynamic fields.
+            input_params.pop("num_images", None)
+            avoidance = input_params.pop("negative_prompt", None)
+            if isinstance(avoidance, str) and avoidance.strip():
+                main_prompt = input_params["prompt"]
+                combined = f"{main_prompt}\n\nAvoid these visual elements: {avoidance.strip()}"
+                if len(combined) <= 5000:
+                    input_params["prompt"] = combined
         _apply_mode_drop_params(input_params, api_config)
 
         # Use provided callback_url if explicitly passed, otherwise fall back to stored callback_url

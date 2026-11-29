@@ -273,6 +273,82 @@ def test_resolve_grok_image_2_operation_uses_one_logical_model_for_t2i_and_edit(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("reference_image_urls", [None, ["https://cdn.example.com/ref.png"]])
+@pytest.mark.parametrize("negative_in_extra_params", [False, True])
+async def test_minimax_h3_image_sends_avoidance_in_prompt(reference_image_urls, negative_in_extra_params):
+    provider = KieAIProvider(api_key="test-key")
+    provider.create_task = AsyncMock(return_value={"data": {"taskId": "task-1"}})
+    provider._prepare_reference_image_urls = AsyncMock(return_value=reference_image_urls)
+    negative_prompt = "watermarks and text overlays"
+    negative_input = (
+        {"extra_params": {"negative_prompt": negative_prompt}}
+        if negative_in_extra_params
+        else {"negative_prompt": negative_prompt}
+    )
+
+    await provider.generate_image(
+        model="minimax-h3/text-to-image",
+        prompt="A cinematic portrait",
+        aspect_ratio="9:16",
+        num_images=1,
+        reference_image_urls=reference_image_urls,
+        wait_for_completion=False,
+        api_config={
+            "kie_model_id": "minimax-h3/text-to-image",
+            "kie_model_id_with_references": "minimax-h3/image-edit",
+            "reference_image_input_key": "image_urls",
+            "reference_image_input_type": "array",
+        },
+        **negative_input,
+    )
+
+    model, payload, _ = provider.create_task.await_args.args
+    assert model == ("minimax-h3/image-edit" if reference_image_urls else "minimax-h3/text-to-image")
+    assert payload["prompt"] == "A cinematic portrait\n\nAvoid these visual elements: watermarks and text overlays"
+    assert payload["aspect_ratio"] == "9:16"
+    assert "negative_prompt" not in payload
+    assert "num_images" not in payload
+    assert payload.get("image_urls") == reference_image_urls
+
+
+@pytest.mark.asyncio
+async def test_minimax_h3_image_preserves_a_prompt_already_at_its_length_limit():
+    provider = KieAIProvider(api_key="test-key")
+    provider.create_task = AsyncMock(return_value={"data": {"taskId": "task-1"}})
+    prompt = "a" * 5000
+
+    await provider.generate_image(
+        model="minimax-h3/text-to-image",
+        prompt=prompt,
+        negative_prompt="watermarks",
+        wait_for_completion=False,
+        api_config={"kie_model_id": "minimax-h3/text-to-image"},
+    )
+
+    _, payload, _ = provider.create_task.await_args.args
+    assert payload["prompt"] == prompt
+    assert "negative_prompt" not in payload
+
+
+@pytest.mark.asyncio
+async def test_qwen_image_preserves_its_supported_negative_prompt():
+    provider = KieAIProvider(api_key="test-key")
+    provider.create_task = AsyncMock(return_value={"data": {"taskId": "task-1"}})
+
+    await provider.generate_image(
+        model="qwen3/text-to-image",
+        prompt="A cinematic portrait",
+        negative_prompt="watermarks",
+        wait_for_completion=False,
+        api_config={"kie_model_id": "qwen3/text-to-image"},
+    )
+
+    _, payload, _ = provider.create_task.await_args.args
+    assert payload["prompt"] == "A cinematic portrait"
+    assert payload["negative_prompt"] == "watermarks"
+
+
+@pytest.mark.asyncio
 async def test_grok_image_2_text_to_image_payload_is_exact():
     provider = KieAIProvider(api_key="test-key")
     provider.wait_for_task = AsyncMock(return_value={"id": "task-1", "data": []})
