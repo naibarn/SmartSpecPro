@@ -26258,6 +26258,10 @@ export const verticalDramaSeries = pgTable(
     llmModelPolicy: jsonb("llmModelPolicy"),
     /** Episode generation defaults copied into new episodes. */
     generationSettings: jsonb("generationSettings"),
+    autoReviewFacebookPageId: integer("autoReviewFacebookPageId").references(
+      () => socialPages.id,
+      { onDelete: "set null" }
+    ),
     /** VerticalDramaSeriesTrailerState (series-level narrated trailer, Bible tab) */
     trailer: jsonb("trailer"),
     /**

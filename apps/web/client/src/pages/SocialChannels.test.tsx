@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import SocialChannels from "./SocialChannels";
 
@@ -7,11 +7,13 @@ const {
   mockGetAuthUrlQuery,
   mockUseUtils,
   mockUseMutation,
+  mockListAutoReviewSeries,
 } = vi.hoisted(() => ({
   mockGetConnectionStatusQuery: vi.fn(),
   mockGetAuthUrlQuery: vi.fn(),
   mockUseUtils: vi.fn(),
   mockUseMutation: vi.fn(),
+  mockListAutoReviewSeries: vi.fn(),
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -27,6 +29,7 @@ vi.mock("@/lib/trpc", () => ({
       updatePageSettings: {
         useMutation: mockUseMutation,
       },
+      listAutoReviewSeries: { useQuery: mockListAutoReviewSeries },
       connectPage: {
         useMutation: mockUseMutation,
       },
@@ -37,6 +40,27 @@ vi.mock("@/lib/trpc", () => ({
   },
 }));
 
+vi.mock("@astryxdesign/core/MultiSelector", () => ({
+  MultiSelector: ({ label, options, value, onChange }: {
+    label: string;
+    options: Array<{ label: string; value: string; disabled: boolean }>;
+    value: string[];
+    onChange: (values: string[]) => void;
+  }) => <fieldset aria-label={label}>{options.map(option => (
+    <label key={option.value}>
+      <input
+        type="checkbox"
+        disabled={option.disabled}
+        checked={value.includes(option.value)}
+        onChange={event => onChange(event.target.checked
+          ? [...value, option.value]
+          : value.filter(id => id !== option.value))}
+      />
+      {option.label}
+    </label>
+  ))}</fieldset>,
+}));
+
 describe("SocialChannels", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -45,7 +69,9 @@ describe("SocialChannels", () => {
         getConnectionStatus: {
           invalidate: vi.fn(),
         },
+        listAutoReviewSeries: { invalidate: vi.fn() },
       },
+      marketplaceAutoReviewPhotoPosts: { pagePreference: { invalidate: vi.fn() } },
     });
     mockGetAuthUrlQuery.mockReturnValue({
       refetch: vi.fn().mockResolvedValue({
@@ -60,9 +86,18 @@ describe("SocialChannels", () => {
       isPending: false,
       variables: undefined,
     });
+    mockListAutoReviewSeries.mockReturnValue({
+      data: [
+        { id: 1, title: "Campus stories", pageId: 77 },
+        { id: 2, title: "Home stories", pageId: null },
+        { id: 3, title: "Cafe stories", pageId: 80 },
+      ],
+      isError: false,
+      refetch: vi.fn(),
+    });
   });
 
-  it("renders a connected Meta page with routing controls", () => {
+  it("saves several series on a Page and prevents taking a series from another Page", async () => {
     mockGetConnectionStatusQuery.mockReturnValue({
       data: {
         status: "connected",
@@ -97,10 +132,19 @@ describe("SocialChannels", () => {
 
     render(<SocialChannels />);
 
-    expect(screen.getByText("Social Channels")).toBeInTheDocument();
+    expect(await screen.findByText("Social Channels")).toBeInTheDocument();
     expect(screen.getByText("Connected pages")).toBeInTheDocument();
     expect(screen.getByText("Demo Page")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /connect meta/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /sync webhooks/i })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Campus stories" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /Cafe stories/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Home stories" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save settings" })));
+    expect(mockUseMutation.mock.results[0].value.mutateAsync).toHaveBeenCalledWith(expect.objectContaining({
+      pageId: 77,
+      autoReviewSeriesIds: [1, 2],
+      expectedAutoReviewSeriesIds: [1],
+    }));
   });
 });

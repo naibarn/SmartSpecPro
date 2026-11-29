@@ -6,14 +6,14 @@
  */
 
 import { TRPCError } from "@trpc/server";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../_core/trpc";
 import { createRateLimitMiddleware } from "../_core/rateLimitedProcedure";
 import { fetchWithResilience, type RetryPolicy } from "../_core/fetchWithResilience";
 import { getDb } from "../db";
-import { socialPages } from "../../drizzle/schema";
+import { socialPages, socialProviderConnections, verticalDramaSeries } from "../../drizzle/schema";
 import { getTenantFeatureFlag } from "../services/featureFlags";
 import { getAppRuntimeConfig, getPreferredInternalToken } from "../services/appRuntimeConfig";
 import { verifyPageAccess } from "../services/socialAccessService";
@@ -123,9 +123,25 @@ const pageSettingsSchema = z.object({
   selectedForInbox: z.boolean().optional(),
   selectedForPublishing: z.boolean().optional(),
   selectedForModeration: z.boolean().optional(),
+  autoReviewSeriesIds: z.array(z.number().int().positive().safe()).max(500).optional(),
+  expectedAutoReviewSeriesIds: z.array(z.number().int().positive().safe()).max(500).optional(),
 });
 
 export const metaChannelsRouter = router({
+  listAutoReviewSeries: metaChannelsProcedure.query(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database not available" });
+    return db.select({
+      id: verticalDramaSeries.id,
+      title: verticalDramaSeries.title,
+      pageId: verticalDramaSeries.autoReviewFacebookPageId,
+    }).from(verticalDramaSeries).where(and(
+      eq(verticalDramaSeries.tenantId, ctx.tenantId),
+      eq(verticalDramaSeries.userId, ctx.user.id),
+      or(ne(verticalDramaSeries.status, "archived"), isNotNull(verticalDramaSeries.autoReviewFacebookPageId)),
+    )).orderBy(asc(verticalDramaSeries.title), asc(verticalDramaSeries.id));
+  }),
+
   getConnectionStatus: metaChannelsProcedure.query(async ({ ctx }) => {
     const tenantId = resolveMetaTenantId(ctx);
     const response = await callPythonBackend(
@@ -301,8 +317,7 @@ export const metaChannelsRouter = router({
         updates.selectedForModeration = input.selectedForModeration;
       }
 
-      await db
-        .update(socialPages)
+      const saveSettings = (executor: Pick<typeof db, "update">) => executor.update(socialPages)
         .set(updates)
         .where(
           and(
@@ -310,6 +325,74 @@ export const metaChannelsRouter = router({
             eq(socialPages.tenantId, page.tenantId),
           ),
         );
+
+      if (input.autoReviewSeriesIds === undefined) {
+        await saveSettings(db);
+      } else {
+        const selectedIds = [...new Set(input.autoReviewSeriesIds)];
+        await db.transaction(async tx => {
+          // Serialize edits to the same Page, including two first-time assignments.
+          const [currentPage] = await tx.select({
+            id: socialPages.id,
+            status: socialPages.status,
+            selectedForPublishing: socialPages.selectedForPublishing,
+          }).from(socialPages).innerJoin(
+            socialProviderConnections,
+            eq(socialPages.connectionId, socialProviderConnections.id),
+          ).where(and(
+            eq(socialPages.id, page.id),
+            eq(socialPages.tenantId, ctx.tenantId),
+            eq(socialProviderConnections.tenantId, ctx.tenantId),
+            eq(socialProviderConnections.userId, ctx.user.id),
+            eq(socialProviderConnections.provider, "meta"),
+          )).for("update", { of: socialPages });
+          if (!currentPage) throw new TRPCError({ code: "NOT_FOUND", message: "Facebook Page not found" });
+
+          const owner = and(
+            eq(verticalDramaSeries.tenantId, ctx.tenantId),
+            eq(verticalDramaSeries.userId, ctx.user.id),
+          );
+          const rows = await tx.select({
+            id: verticalDramaSeries.id,
+            status: verticalDramaSeries.status,
+            pageId: verticalDramaSeries.autoReviewFacebookPageId,
+          }).from(verticalDramaSeries).where(and(
+            owner,
+            or(
+              eq(verticalDramaSeries.autoReviewFacebookPageId, page.id),
+              selectedIds.length ? inArray(verticalDramaSeries.id, selectedIds) : undefined,
+            ),
+          )).orderBy(asc(verticalDramaSeries.id)).for("update");
+          const selected = new Set(selectedIds);
+          const linked = rows.filter(row => row.pageId === page.id).map(row => row.id);
+          const expected = input.expectedAutoReviewSeriesIds;
+          if (expected && (new Set(expected).size !== linked.length || linked.some(id => !expected.includes(id)))) {
+            throw new TRPCError({ code: "CONFLICT", message: "AUTO_REVIEW_PAGE_SERIES_CHANGED" });
+          }
+          const chosen = rows.filter(row => selected.has(row.id));
+          if (chosen.length !== selected.size) {
+            throw new TRPCError({ code: "NOT_FOUND", message: "Auto Review series not found" });
+          }
+          if (chosen.some(row => row.pageId !== null && row.pageId !== page.id)) {
+            throw new TRPCError({ code: "CONFLICT", message: "AUTO_REVIEW_SERIES_ALREADY_LINKED" });
+          }
+          const additions = chosen.filter(row => row.pageId === null);
+          if (additions.some(row => row.status === "archived") || (additions.length &&
+            (currentPage.status !== "active" || !(input.selectedForPublishing ?? currentPage.selectedForPublishing)))) {
+            throw new TRPCError({ code: "PRECONDITION_FAILED", message: "AUTO_REVIEW_SERIES_PAGE_UNAVAILABLE" });
+          }
+          const removed = linked.filter(id => !selected.has(id));
+          if (removed.length) {
+            await tx.update(verticalDramaSeries).set({ autoReviewFacebookPageId: null })
+              .where(and(owner, inArray(verticalDramaSeries.id, removed)));
+          }
+          if (additions.length) {
+            await tx.update(verticalDramaSeries).set({ autoReviewFacebookPageId: page.id })
+              .where(and(owner, inArray(verticalDramaSeries.id, additions.map(row => row.id))));
+          }
+          await saveSettings(tx);
+        });
+      }
 
       return {
         pageId: page.id,

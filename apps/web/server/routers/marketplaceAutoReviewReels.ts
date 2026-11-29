@@ -17,6 +17,7 @@ import {
 import { resolveTenantIdVarchar } from "../services/tenantContext";
 import { getDb } from "../db";
 import { postAffiliateCommentOnPublishedAutoReview } from "../services/marketplaceAutoReviewAffiliateCommentService";
+import { assertMarketplaceAutoReviewSeriesFacebookPage } from "../services/marketplaceAutoReviewFacebookPagePreferenceService";
 
 const reelsProcedure = protectedProcedure.use(async ({ ctx, next }) => {
   const tenantId = resolveTenantIdVarchar(ctx.tenantId, ctx.user.currentTenantId);
@@ -43,16 +44,15 @@ export const marketplaceAutoReviewReelsRouter = router({
   publish: reelsProcedure.input(z.object({
     runId: z.string().trim().min(1).max(64),
     pageId: z.number().int().positive(),
+    useSeriesPage: z.literal(true).optional(),
     scheduledAt: z.string().datetime().optional(),
     snapshot: snapshotSchema,
-  }).strict()).mutation(({ ctx, input }) => startMarketplaceAutoReviewReelsPublish({
-    tenantId: ctx.tenantId,
-    userId: ctx.user.id,
-    runId: input.runId,
-    pageId: input.pageId,
-    scheduledAt: input.scheduledAt,
-    snapshot: input.snapshot,
-  })),
+  }).strict()).mutation(async ({ ctx, input }) => {
+    const { useSeriesPage, ...publication } = input;
+    const request = { ...publication, tenantId: ctx.tenantId, userId: ctx.user.id };
+    if (useSeriesPage) await assertMarketplaceAutoReviewSeriesFacebookPage(request);
+    return startMarketplaceAutoReviewReelsPublish(request);
+  }),
 
   reconcile: reelsProcedure.input(z.object({ postId: z.number().int().positive() }).strict())
     .mutation(({ ctx, input }) => reconcileMarketplaceAutoReviewReelsPublication({

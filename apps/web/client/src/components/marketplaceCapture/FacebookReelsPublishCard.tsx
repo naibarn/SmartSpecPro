@@ -61,6 +61,8 @@ function normalizedHashtags(value: string): string[] {
 
 function publishErrorMessage(message: string, minimumScheduleMinutes = 30): string {
   switch (message.split(":")[0]) {
+    case "AUTO_REVIEW_FACEBOOK_SERIES_PAGE_CHANGED":
+      return "เพจของซีรีส์เปลี่ยนแล้ว กรุณาตรวจเพจปลายทางก่อนกดเผยแพร่อีกครั้ง";
     case "FACEBOOK_PAGE_NOT_READY":
       return "เพจที่เลือกยังเผยแพร่ไม่ได้ กรุณาตรวจสิทธิ์เผยแพร่ของเพจใน Social Channels หรือเลือกเพจอื่น";
     case "FIRST_COMMENT_PERMISSION_MISSING":
@@ -128,7 +130,7 @@ export function FacebookReelsPublishCard(props: {
   initialHashtags?: string[];
   photoImagesRevision?: string;
 }) {
-  const [pageId, setPageId] = useState("");
+  const [manualPage, setManualPage] = useState<{ runId: string; pageId: number } | null>(null);
   const [format, setFormat] = useState<"reel" | "photo">("reel");
   const [photoVariant, setPhotoVariant] = useState("caption_source");
   const [affiliateMode, setAffiliateMode] = useState<AffiliateMode>("description");
@@ -152,7 +154,10 @@ export function FacebookReelsPublishCard(props: {
       setError(null);
       await history.refetch();
     },
-    onError: error => setError(publishErrorMessage(error.message)),
+    onError: error => {
+      setError(publishErrorMessage(error.message));
+      if (error.message === "AUTO_REVIEW_FACEBOOK_SERIES_PAGE_CHANGED") void pagePreference.refetch();
+    },
   });
   const reconcile = trpc.marketplaceAutoReviewReels.reconcile.useMutation({
     onSuccess: async () => { await history.refetch(); },
@@ -180,7 +185,10 @@ export function FacebookReelsPublishCard(props: {
   );
   const savePagePreference = trpc.marketplaceAutoReviewPhotoPosts.savePagePreference.useMutation({
     onSuccess: async () => { await pagePreference.refetch(); },
-    onError: () => setError("บันทึก Facebook Page สำหรับ Job นี้ไม่สำเร็จ กรุณาลองอีกครั้ง"),
+    onError: (_error, selection) => {
+      setManualPage(current => current?.runId === selection.runId && current.pageId === selection.pageId ? null : current);
+      setError("บันทึก Facebook Page สำหรับ Job นี้ไม่สำเร็จ กรุณาลองอีกครั้ง");
+    },
   });
   const photoImagesRevision = props.photoImagesRevision;
 
@@ -195,7 +203,10 @@ export function FacebookReelsPublishCard(props: {
   });
   const publishPhoto = trpc.marketplaceAutoReviewPhotoPosts.publish.useMutation({
     onSuccess: async () => { setError(null); await photoHistory.refetch(); },
-    onError: error => setError(publishErrorMessage(error.message, 10)),
+    onError: error => {
+      setError(publishErrorMessage(error.message, 10));
+      if (error.message === "AUTO_REVIEW_FACEBOOK_SERIES_PAGE_CHANGED") void pagePreference.refetch();
+    },
   });
   const reconcilePhoto = trpc.marketplaceAutoReviewPhotoPosts.reconcile.useMutation({
     onSuccess: async () => { await photoHistory.refetch(); },
@@ -219,7 +230,7 @@ export function FacebookReelsPublishCard(props: {
   const hashtags = sourceHashtags.map(tag => `#${tag.replace(/^#+/, "")}`).join(" ");
 
   useEffect(() => {
-    setPageId("");
+    setManualPage(null);
     setFormat("reel");
     setPhotoVariant("caption_source");
     setAffiliateMode("description");
@@ -231,26 +242,33 @@ export function FacebookReelsPublishCard(props: {
     setError(null);
   }, [props.runId]);
 
-  const availablePages = format === "photo" ? photoReadiness.data?.pages : readiness.data?.pages;
-  useEffect(() => {
-    if (!availablePages) return;
-    if (availablePages?.some(page => String(page.id) === pageId && page.publishingReady)) return;
-    const savedPageId = pagePreference.data?.pageId;
-    if (savedPageId && availablePages.some(page => page.id === savedPageId && page.publishingReady)) {
-      setPageId(String(savedPageId));
-      return;
-    }
-    const readyPages = availablePages.filter(page => page.publishingReady);
-    setPageId(readyPages.length === 1 ? String(readyPages[0].id) : "");
-  }, [availablePages, pageId, pagePreference.data?.pageId]);
+  const readyPages = (format === "photo" ? photoReadiness.data?.pages : readiness.data?.pages)
+    ?.filter(page => page.publishingReady) ?? [];
+  const preference = pagePreference.data;
+  const overridePageId = (manualPage?.runId === props.runId ? manualPage.pageId : null) ?? preference?.pageId;
+  const preferredPageId = overridePageId ?? preference?.seriesPageId;
+  const pageId = preferredPageId
+    ? readyPages.some(page => page.id === preferredPageId) ? String(preferredPageId) : ""
+    : preference && (!preference.seriesRouting || preference.seriesRouting === "no_series") && readyPages.length === 1
+      ? String(readyPages[0].id)
+      : "";
+  const useSeriesPage = Boolean(pageId && !overridePageId && preference?.seriesPageId);
+  const pageDescription = useSeriesPage
+    ? "เลือกตามซีรีส์ของงานนี้ เปลี่ยนเพจได้ก่อนเผยแพร่"
+    : pageId && overridePageId
+      ? "เลือกเพจเองสำหรับงานนี้"
+    : !pageId && preferredPageId
+      ? "เพจปลายทางที่ตั้งไว้ยังเผยแพร่ไม่ได้ กรุณาเลือกเพจสำหรับงานนี้"
+      : preference?.seriesRouting === "unlinked" || preference?.seriesRouting === "multiple_series"
+        ? "เลือกเพจสำหรับงานนี้ หรือตั้งค่าเพจของซีรีส์ใน Social Channels"
+        : undefined;
 
   const selectFacebookPage = (value: string) => {
-    setPageId(value);
-    setError(null);
     const selectedPageId = Number(value);
-    if (Number.isSafeInteger(selectedPageId) && selectedPageId > 0 && selectedPageId !== pagePreference.data?.pageId) {
-      savePagePreference.mutate({ runId: props.runId, pageId: selectedPageId });
-    }
+    if (!readyPages.some(page => page.id === selectedPageId)) return;
+    setManualPage({ runId: props.runId, pageId: selectedPageId });
+    setError(null);
+    if (selectedPageId !== preference?.pageId) savePagePreference.mutate({ runId: props.runId, pageId: selectedPageId });
   };
 
   useEffect(() => {
@@ -315,6 +333,7 @@ export function FacebookReelsPublishCard(props: {
     publishPhoto.mutate({
       runId: props.runId,
       pageId: Number(pageId),
+      ...(useSeriesPage ? { useSeriesPage: true as const } : {}),
       ...(scheduleEnabled ? { scheduledAt: new Date(scheduleAt).toISOString() } : {}),
       snapshot: { variant: photoVariant as "caption_source" | "character_reference" | "product_reference", caption, hashtags: parsedHashtags, affiliateMode, commercialDisclosure, ...(affiliateMode === "none" ? { allowNoAffiliate } : {}) },
     });
@@ -371,6 +390,7 @@ export function FacebookReelsPublishCard(props: {
             {blockedPhotoVariants.size ? <Text type="supporting" color="secondary">ปิดตัวเลือกภาพที่เผยแพร่แล้วหรือมีคำขอส่งอยู่ เพื่อป้องกันการโพสต์ภาพเดิมซ้ำ</Text> : null}
             <Selector
               label="Facebook Page"
+              description={pageDescription}
               options={(photoReadiness.data?.pages ?? []).map(page => ({ value: String(page.id), label: page.label, disabled: !page.publishingReady, description: page.publishingIssue ?? undefined }))}
               value={pageId}
               onChange={selectFacebookPage}
@@ -464,6 +484,7 @@ export function FacebookReelsPublishCard(props: {
     publish.mutate({
       runId: props.runId,
       pageId: Number(pageId),
+      ...(useSeriesPage ? { useSeriesPage: true as const } : {}),
       ...(scheduleEnabled ? { scheduledAt: new Date(scheduleAt).toISOString() } : {}),
       snapshot: {
         caption,
@@ -516,6 +537,7 @@ export function FacebookReelsPublishCard(props: {
         ) : null}
         <Selector
           label="Facebook Page"
+          description={pageDescription}
           options={pages.map(page => ({ value: String(page.id), label: page.label, disabled: !page.publishingReady, description: page.publishingIssue ?? undefined }))}
           value={pageId}
           onChange={selectFacebookPage}

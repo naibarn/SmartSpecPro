@@ -37,6 +37,7 @@ const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
 import { metaChannelsRouter } from "../metaChannels";
+import { socialPages, verticalDramaSeries } from "../../../drizzle/schema";
 
 function createCaller() {
   return metaChannelsRouter.createCaller({
@@ -218,6 +219,41 @@ describe("metaChannelsRouter", () => {
         aiActionMode: "invalid" as any,
       }),
     ).rejects.toThrow();
+  });
+
+  it.each([
+    { pageId: null, expected: [1], error: undefined },
+    { pageId: 90, expected: [1], error: "AUTO_REVIEW_SERIES_ALREADY_LINKED" },
+    { pageId: null, expected: [], error: "AUTO_REVIEW_PAGE_SERIES_CHANGED" },
+  ])("replaces owned series settings only when the assignments agree", async ({ pageId, expected, error }) => {
+    const where = vi.fn().mockResolvedValue(undefined);
+    const set = vi.fn(() => ({ where }));
+    const tx = {
+      select: () => ({
+        from: (table: unknown) => table === socialPages
+          ? { innerJoin: () => ({ where: () => ({ for: async () => [{ id: 77, status: "active", selectedForPublishing: true }] }) }) }
+          : { where: () => ({ orderBy: () => ({ for: async () => [
+              { id: 1, pageId: 77, status: "draft" },
+              { id: 2, pageId, status: "draft" },
+            ] }) }) },
+      }),
+      update: vi.fn(() => ({ set })),
+    };
+    mockGetDb.mockResolvedValue({ transaction: (operation: (tx: unknown) => unknown) => operation(tx) });
+    const outcome = createCaller().updatePageSettings({
+      pageId: 77,
+      autoReviewSeriesIds: [2],
+      expectedAutoReviewSeriesIds: expected,
+    });
+    if (error) {
+      await expect(outcome).rejects.toThrow(error);
+      expect(tx.update).not.toHaveBeenCalled();
+      return;
+    }
+    await expect(outcome).resolves.toMatchObject({ pageId: 77 });
+    expect(tx.update.mock.calls.slice(0, 2)).toEqual([[verticalDramaSeries], [verticalDramaSeries]]);
+    expect(set).toHaveBeenNthCalledWith(1, { autoReviewFacebookPageId: null });
+    expect(set).toHaveBeenNthCalledWith(2, { autoReviewFacebookPageId: 77 });
   });
 
   it("blocks access when the feature flag is disabled", async () => {

@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { and, eq, sql } from "drizzle-orm";
 
-import { marketplaceAutoReviewRuns } from "../../drizzle/schema";
+import { marketplaceAutoReviewRuns, verticalDramaSeries } from "../../drizzle/schema";
 import { getDb } from "../db";
 import { listPublishingPages } from "./socialPublishingService";
 
@@ -32,8 +32,45 @@ export async function getMarketplaceAutoReviewFacebookPagePreference(input: {
   if (!run) fail("NOT_FOUND", "The Auto Review run is unavailable");
 
   const publishing = run.metadataJson?.facebookPublishing;
-  const pageId = Number(publishing && typeof publishing === "object" ? publishing.selectedPageId : NaN);
-  return { pageId: Number.isSafeInteger(pageId) && pageId > 0 ? pageId : null };
+  const savedPageId = Number(publishing && typeof publishing === "object" ? publishing.selectedPageId : NaN);
+  const pageId = Number.isSafeInteger(savedPageId) && savedPageId > 0 ? savedPageId : null;
+  const manifest = run.metadataJson?.customReferenceManifest;
+  const seriesIds = Array.isArray(manifest)
+    ? [...new Set(manifest.flatMap(entry => {
+        if (entry?.role !== "character" || entry.active === false || !entry.vdCharacterId) return [];
+        const id = String(entry.vdSeriesId ?? "").trim();
+        return /^\d+$/.test(id) && Number.isSafeInteger(Number(id)) && Number(id) > 0 ? [Number(id)] : [];
+      }))]
+    : [];
+  if (seriesIds.length !== 1) {
+    return {
+      pageId,
+      seriesPageId: null,
+      seriesRouting: seriesIds.length === 0 ? "no_series" as const : "multiple_series" as const,
+    };
+  }
+  const [series] = await db.select({ pageId: verticalDramaSeries.autoReviewFacebookPageId })
+    .from(verticalDramaSeries)
+    .where(and(
+      eq(verticalDramaSeries.id, seriesIds[0]),
+      eq(verticalDramaSeries.tenantId, input.tenantId),
+      eq(verticalDramaSeries.userId, input.userId),
+    ))
+    .limit(1);
+  const seriesPageId = series?.pageId ?? null;
+  return { pageId, seriesPageId, seriesRouting: seriesPageId ? "linked" as const : "unlinked" as const };
+}
+
+export async function assertMarketplaceAutoReviewSeriesFacebookPage(input: {
+  tenantId: string;
+  userId: number;
+  runId: string;
+  pageId: number;
+}) {
+  const current = await getMarketplaceAutoReviewFacebookPagePreference(input);
+  if (current.seriesPageId !== input.pageId || (current.pageId !== null && current.pageId !== input.pageId)) {
+    throw new TRPCError({ code: "CONFLICT", message: "AUTO_REVIEW_FACEBOOK_SERIES_PAGE_CHANGED" });
+  }
 }
 
 export async function saveMarketplaceAutoReviewFacebookPagePreference(input: {

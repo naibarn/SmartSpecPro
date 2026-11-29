@@ -23,6 +23,7 @@ import { Separator } from "@/components/ui/separator";
 import { SocialPageShell } from "@/components/social/SocialPageShell";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { Heading } from "@astryxdesign/core/Heading";
+import { MultiSelector } from "@astryxdesign/core/MultiSelector";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 
@@ -48,6 +49,13 @@ type MetaConfigurationDiagnostics = {
   appSecretConfigured: boolean;
   callbackConfigured: boolean;
   graphApiVersion?: string | null;
+};
+
+type AutoReviewSeries = { id: number; title: string; pageId: number | null };
+type PageSettings = Pick<MetaPage, "aiActionMode" | "autoSendConfidenceThreshold" |
+  "selectedForInbox" | "selectedForPublishing" | "selectedForModeration"> & {
+  autoReviewSeriesIds?: number[];
+  expectedAutoReviewSeriesIds?: number[];
 };
 
 type ConnectionResponse =
@@ -112,6 +120,9 @@ function connectionStatusLabel(
 function PageSettingsCard({
   t,
   page,
+  pages,
+  series,
+  seriesLoadError,
   onSave,
   onSync,
   onDisconnect,
@@ -121,13 +132,10 @@ function PageSettingsCard({
 }: {
   t: (key: string, params?: Record<string, string | number>) => string;
   page: MetaPage;
-  onSave: (next: {
-    aiActionMode: MetaPage["aiActionMode"];
-    autoSendConfidenceThreshold: number;
-    selectedForInbox: boolean;
-    selectedForPublishing: boolean;
-    selectedForModeration: boolean;
-  }) => Promise<void>;
+  pages: MetaPage[];
+  series?: AutoReviewSeries[];
+  seriesLoadError: boolean;
+  onSave: (next: PageSettings) => Promise<void>;
   onSync: () => Promise<void>;
   onDisconnect: () => Promise<void>;
   syncing: boolean;
@@ -141,6 +149,12 @@ function PageSettingsCard({
     selectedForPublishing: page.selectedForPublishing,
     selectedForModeration: page.selectedForModeration,
   });
+  const [seriesDraft, setSeriesDraft] = useState<{ ids: string[]; expected: string[] } | null>(null);
+  const linkedSeriesIds = (series ?? []).filter(item => item.pageId === page.pageId).map(item => String(item.id));
+  const hasSeriesChanges = Boolean(seriesDraft && (
+    seriesDraft.ids.length !== seriesDraft.expected.length ||
+    seriesDraft.ids.some(id => !seriesDraft.expected.includes(id))
+  ));
 
   useEffect(() => {
     setDraft({
@@ -157,7 +171,25 @@ function PageSettingsCard({
     draft.autoSendConfidenceThreshold !== page.autoSendConfidenceThreshold ||
     draft.selectedForInbox !== page.selectedForInbox ||
     draft.selectedForPublishing !== page.selectedForPublishing ||
-    draft.selectedForModeration !== page.selectedForModeration;
+    draft.selectedForModeration !== page.selectedForModeration ||
+    hasSeriesChanges;
+
+  const save = async () => {
+    try {
+      await onSave({
+        ...draft,
+        ...(hasSeriesChanges && seriesDraft ? {
+          autoReviewSeriesIds: seriesDraft.ids.map(Number),
+          expectedAutoReviewSeriesIds: seriesDraft.expected.map(Number),
+        } : {}),
+      });
+      setSeriesDraft(null);
+    } catch (error) {
+      if (error instanceof Error && ["AUTO_REVIEW_PAGE_SERIES_CHANGED", "AUTO_REVIEW_SERIES_ALREADY_LINKED"].includes(error.message)) {
+        setSeriesDraft(null);
+      }
+    }
+  };
 
   return (
     <DashboardCard className="border-slate-200/80 bg-white/80 shadow-lg shadow-slate-200/60 backdrop-blur">
@@ -312,12 +344,37 @@ function PageSettingsCard({
                 </span>
               </label>
             ))}
+            <MultiSelector
+              label={t("channels.page.routing.autoReviewSeries.label")}
+              description={t(seriesLoadError
+                ? "channels.page.routing.autoReviewSeries.loadError"
+                : "channels.page.routing.autoReviewSeries.description")}
+              placeholder={t("channels.page.routing.autoReviewSeries.placeholder")}
+              options={(series ?? []).map(item => {
+                const otherPage = item.pageId !== null && item.pageId !== page.pageId;
+                const otherPageName = pages.find(candidate => candidate.pageId === item.pageId)?.pageName;
+                return {
+                  value: String(item.id),
+                  label: otherPage ? t("channels.page.routing.autoReviewSeries.linkedElsewhere", {
+                    series: item.title,
+                    page: otherPageName ?? t("channels.page.routing.autoReviewSeries.otherPage"),
+                  }) : item.title,
+                  disabled: otherPage || (item.pageId === null && (!draft.selectedForPublishing || page.status !== "active")),
+                };
+              })}
+              value={seriesDraft?.ids ?? linkedSeriesIds}
+              onChange={ids => setSeriesDraft(current => ({ ids, expected: current?.expected ?? linkedSeriesIds }))}
+              isLoading={!series && !seriesLoadError}
+              isDisabled={!series?.length || saving}
+              hasSearch
+              width="100%"
+            />
           </div>
 
           <Button
             type="button"
             className="mt-4 w-full bg-slate-900 text-white hover:bg-slate-800"
-            onClick={() => void onSave(draft)}
+            onClick={() => void save()}
             disabled={!hasChanges || saving}
           >
             <ShieldCheck className="mr-2 h-4 w-4" />
@@ -341,13 +398,34 @@ export default function SocialChannels() {
     enabled: false,
     retry: false,
   });
+  const connection = connectionQuery.data as ConnectionResponse | undefined;
+  const seriesQuery = trpc.metaChannels.listAutoReviewSeries.useQuery(undefined, {
+    enabled: connection?.status === "connected",
+  });
 
   const saveSettingsMutation = trpc.metaChannels.updatePageSettings.useMutation({
     onSuccess: async () => {
       setNotice(t("channels.notice.settingsSaved"));
-      await utils.metaChannels.getConnectionStatus.invalidate();
+      await Promise.all([
+        utils.metaChannels.getConnectionStatus.invalidate(),
+        utils.metaChannels.listAutoReviewSeries.invalidate(),
+        utils.marketplaceAutoReviewPhotoPosts.pagePreference.invalidate(),
+      ]);
     },
-    onError: (error) => setNotice(error.message),
+    onError: (error) => {
+      switch (error.message) {
+        case "AUTO_REVIEW_PAGE_SERIES_CHANGED":
+        case "AUTO_REVIEW_SERIES_ALREADY_LINKED":
+          setNotice(t("channels.page.routing.autoReviewSeries.conflict"));
+          void seriesQuery.refetch();
+          break;
+        case "AUTO_REVIEW_SERIES_PAGE_UNAVAILABLE":
+          setNotice(t("channels.page.routing.autoReviewSeries.unavailable"));
+          break;
+        default:
+          setNotice(error.message);
+      }
+    },
   });
   const syncPageMutation = trpc.metaChannels.connectPage.useMutation({
     onSuccess: async () => {
@@ -364,7 +442,6 @@ export default function SocialChannels() {
     onError: (error) => setNotice(error.message),
   });
 
-  const connection = connectionQuery.data as ConnectionResponse | undefined;
   const pages: MetaPage[] = connection?.status === "connected"
     ? connection.connection.pages
     : [];
@@ -544,13 +621,7 @@ export default function SocialChannels() {
 
   const handleSavePage = async (
     pageId: number,
-    next: {
-      aiActionMode: MetaPage["aiActionMode"];
-      autoSendConfidenceThreshold: number;
-      selectedForInbox: boolean;
-      selectedForPublishing: boolean;
-      selectedForModeration: boolean;
-    },
+    next: PageSettings,
   ) => {
     setNotice(null);
     await saveSettingsMutation.mutateAsync({ pageId, ...next });
@@ -713,6 +784,9 @@ export default function SocialChannels() {
                   key={page.pageId}
                   t={t}
                   page={page}
+                  pages={pages}
+                  series={seriesQuery.data}
+                  seriesLoadError={seriesQuery.isError}
                   saving={saveSettingsMutation.isPending && saveSettingsMutation.variables?.pageId === page.pageId}
                   syncing={syncPageMutation.isPending && syncPageMutation.variables?.pageId === page.pageId}
                   disconnecting={disconnectPageMutation.isPending && disconnectPageMutation.variables?.pageId === page.pageId}

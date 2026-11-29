@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   confirmPhotoMutate: vi.fn(),
   refetchPhotos: vi.fn(),
   savePagePreference: vi.fn(),
+  pagePreference: { pageId: null } as { pageId: number | null; seriesPageId?: number | null; seriesRouting?: string },
   photoReadiness: {
     ready: true,
     featureEnabled: true,
@@ -50,7 +51,7 @@ vi.mock("@/lib/trpc", () => ({
       postAffiliateComment: { useMutation: () => ({ mutate: mocks.mutate, isPending: false }) },
     },
     marketplaceAutoReviewPhotoPosts: {
-      pagePreference: { useQuery: () => ({ data: { pageId: null }, refetch: vi.fn() }) },
+      pagePreference: { useQuery: () => ({ data: mocks.pagePreference, refetch: vi.fn() }) },
       savePagePreference: { useMutation: () => ({ mutate: mocks.savePagePreference, isPending: false }) },
       readiness: { useQuery: () => ({ data: mocks.photoReadiness, isLoading: false, isError: false, refetch: mocks.refetchPhotos }) },
       history: { useQuery: () => ({ data: mocks.photoHistory, isLoading: false, isError: false, refetch: mocks.refetch }) },
@@ -105,6 +106,7 @@ describe("FacebookReelsPublishCard", () => {
     mocks.confirmPhotoMutate.mockReset();
     mocks.refetchPhotos.mockReset();
     mocks.savePagePreference.mockReset();
+    mocks.pagePreference = { pageId: null };
     mocks.photoHistory = [];
     mocks.readiness = {
       ready: true,
@@ -130,6 +132,34 @@ describe("FacebookReelsPublishCard", () => {
       hasAffiliateLink: true,
       firstCommentReady: true,
     };
+  });
+
+  it("selects the series Page for both formats and records only a deliberate override", () => {
+    const linked = { ...mocks.readiness.pages[0], id: 44, label: "Series Page" };
+    mocks.readiness.pages.push(linked);
+    mocks.photoReadiness.pages.push(linked);
+    mocks.pagePreference = { pageId: null, seriesPageId: 44, seriesRouting: "linked" };
+    render(<FacebookReelsPublishCard runId="run-1" />);
+
+    expect(screen.getByLabelText("Facebook Page")).toHaveValue("44");
+    expect(mocks.savePagePreference).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Reel" }));
+    expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ pageId: 44, useSeriesPage: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
+    expect(screen.getByLabelText("Facebook Page")).toHaveValue("44");
+    fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Photo Post" }));
+    expect(mocks.photoMutate).toHaveBeenCalledWith(expect.objectContaining({ pageId: 44, useSeriesPage: true }));
+
+    fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
+    expect(mocks.savePagePreference).toHaveBeenCalledWith({ runId: "run-1", pageId: 12 });
+    expect(screen.getByLabelText("Facebook Page")).toHaveValue("12");
+  });
+
+  it("leaves the selector blank for a series when its linked Page is unavailable", () => {
+    mocks.pagePreference = { pageId: null, seriesPageId: 44, seriesRouting: "linked" };
+    render(<FacebookReelsPublishCard runId="run-1" />);
+    expect(screen.getByLabelText("Facebook Page")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "เผยแพร่ Reel" })).toBeDisabled();
   });
 
   it("uses the existing Auto Review caption and hashtags without duplicate publishing fields", () => {

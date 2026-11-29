@@ -19,6 +19,7 @@ import { resolveTenantIdVarchar } from "../services/tenantContext";
 import { getDb } from "../db";
 import { postAffiliateCommentOnPublishedAutoReview } from "../services/marketplaceAutoReviewAffiliateCommentService";
 import {
+  assertMarketplaceAutoReviewSeriesFacebookPage,
   getMarketplaceAutoReviewFacebookPagePreference,
   saveMarketplaceAutoReviewFacebookPagePreference,
 } from "../services/marketplaceAutoReviewFacebookPagePreferenceService";
@@ -72,16 +73,15 @@ export const marketplaceAutoReviewPhotoPostsRouter = router({
   publish: photoPostPublishProcedure.input(z.object({
     runId: z.string().trim().min(1).max(64),
     pageId: z.number().int().positive(),
+    useSeriesPage: z.literal(true).optional(),
     scheduledAt: z.string().datetime().optional(),
     snapshot: publishSnapshotSchema,
-  }).strict()).mutation(({ ctx, input }) => startMarketplaceAutoReviewPhotoPost({
-    tenantId: ctx.tenantId,
-    userId: ctx.user.id,
-    runId: input.runId,
-    pageId: input.pageId,
-    scheduledAt: input.scheduledAt,
-    snapshot: input.snapshot,
-  })),
+  }).strict()).mutation(async ({ ctx, input }) => {
+    const { useSeriesPage, ...publication } = input;
+    const request = { ...publication, tenantId: ctx.tenantId, userId: ctx.user.id };
+    if (useSeriesPage) await assertMarketplaceAutoReviewSeriesFacebookPage(request);
+    return startMarketplaceAutoReviewPhotoPost(request);
+  }),
 
   reconcile: photoPostPublishProcedure.input(z.object({ postId: z.number().int().positive() }).strict())
     .mutation(({ ctx, input }) => reconcileMarketplaceAutoReviewPhotoPost({ tenantId: ctx.tenantId, userId: ctx.user.id, postId: input.postId })),
