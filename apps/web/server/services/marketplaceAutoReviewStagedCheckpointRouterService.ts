@@ -757,6 +757,7 @@ function assertStagedVideoPromptImageReady(input: {
     contentHash?: string | null;
   }>;
   forSpeakerDetection?: boolean;
+  allowAwaitingImageResult?: boolean;
 }) {
   const currentImageResult = input.checkpoints
     .filter(
@@ -772,7 +773,10 @@ function assertStagedVideoPromptImageReady(input: {
     !safeArtifactUrl(input.shot.imageArtifactUrl) ||
     currentImageResult?.contentHash !== imageHash ||
     (currentImageResult.state !== "approved" &&
-      !(input.forSpeakerDetection && currentImageResult.state === "awaiting"))
+      !(
+        (input.forSpeakerDetection || input.allowAwaitingImageResult) &&
+        currentImageResult.state === "awaiting"
+      ))
   ) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
@@ -3099,6 +3103,7 @@ export async function startStagedAutoReviewBulkGeneration(input: {
         shotId: target.shotId,
         shot,
         checkpoints: metadata.stagedSequentialStoryboard.reviewCheckpoints,
+        allowAwaitingImageResult: target.promptOnly && target.refreshPrompt,
       });
     }
     const taskKeys =
@@ -5420,6 +5425,7 @@ async function generateCompleteStagedShotPrompt(input: {
     shotId: input.shotId,
     shot: stagedShot,
     checkpoints: input.metadata.stagedSequentialStoryboard.reviewCheckpoints,
+    allowAwaitingImageResult: true,
   });
   const approvedImageUrl = safeArtifactUrl(stagedShot.imageArtifactUrl)!;
   const refreshInput = buildStagedSingleShotRefreshInput({
@@ -5939,6 +5945,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
       shotId: input.shotId,
       shot,
       checkpoints: metadata.stagedSequentialStoryboard.reviewCheckpoints,
+      allowAwaitingImageResult: true,
     });
   }
   if (!input.workerExecution) {
