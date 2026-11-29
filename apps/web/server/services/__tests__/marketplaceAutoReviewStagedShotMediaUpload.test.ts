@@ -235,7 +235,7 @@ describe("applyStagedAutoReviewShotMediaUpload — pure metadata transform", () 
     expect(shot1.videoArtifactUrl).toBeNull();
   }, 15_000);
 
-  it("(c) rejects a completed video upload while the current image checkpoint is awaiting review", async () => {
+  it("(c) accepts a video upload when the current image artifact is awaiting review", async () => {
     const { applyStagedAutoReviewShotMediaUpload } = await import(
       "../marketplaceAutoReviewStagedCheckpointRouterService"
     );
@@ -277,23 +277,25 @@ describe("applyStagedAutoReviewShotMediaUpload — pure metadata transform", () 
       },
     };
 
-    expect(() =>
-      applyStagedAutoReviewShotMediaUpload({
-        metadata,
-        runId: "run-1",
-        shotId: 1,
-        stage: "video",
-        url: "https://cdn.example.test/manual-upload-1.mp4",
-        contentHash: "manual-hash-video-1",
-        userId: 42,
-        operationId: "op-2",
-      })
-    ).toThrowError(
-      expect.objectContaining({
-        code: "PRECONDITION_FAILED",
-        message: "staged_video_prompt_requires_approved_image:shot-1",
-      })
+    const result = applyStagedAutoReviewShotMediaUpload({
+      metadata,
+      runId: "run-1",
+      shotId: 1,
+      stage: "video",
+      url: "https://cdn.example.test/manual-upload-1.mp4",
+      contentHash: "manual-hash-video-1",
+      userId: 42,
+      operationId: "op-2",
+    });
+
+    const uploadedShot = result.metadata.stagedSequentialStoryboard.shots.find(
+      shot => shot.shotId === 1
     );
+    expect(uploadedShot?.videoArtifactHash).toBe("manual-hash-video-1");
+    expect(uploadedShot?.videoArtifactUrl).toBe(
+      "https://cdn.example.test/manual-upload-1.mp4"
+    );
+    expect(uploadedShot?.state).toBe("video_completed");
   }, 15_000);
 
   it("(d) uploading a video when an approved image exists sets videoArtifactUrl/Hash, supersedes only video-kind checkpoints, and leaves image-kind checkpoints for that shot untouched", async () => {

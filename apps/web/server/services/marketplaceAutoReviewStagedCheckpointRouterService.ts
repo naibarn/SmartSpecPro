@@ -7184,6 +7184,7 @@ export function applyStagedAutoReviewShotMediaUpload(input: {
       shotId,
       shot,
       checkpoints: metadata.stagedSequentialStoryboard.reviewCheckpoints,
+      allowAwaitingImageResult: true,
     });
   }
 
