@@ -2745,6 +2745,20 @@ function shouldOmitCharacterNegativePrompt(
   return isTrustedTargetCharacterPromptContext(request.characterPromptContext);
 }
 
+function shouldOmitProviderUnsupportedImageNegativePrompt(
+  provider: string,
+  modelId: string,
+): boolean {
+  const normalizedProvider = provider.trim().toLowerCase().replace(/[-_]/g, ".");
+  const normalizedModelId = modelId.trim().toLowerCase();
+  return normalizedProvider === "kie.ai" && [
+    "minimax-h3/text-to-image",
+    "minimax-h3/image-edit",
+    "minimax-h3-image",
+    "minimax h3 image",
+  ].includes(normalizedModelId);
+}
+
 function isTrustedTargetCharacterPromptContext(
   context: ImageGenerationRequest["characterPromptContext"] | undefined
 ): context is NonNullable<ImageGenerationRequest["characterPromptContext"]> {
@@ -3723,7 +3737,8 @@ export class MediaGenerationService {
     const normalizedPrompt =
       normalizeMediaPrompt(request.prompt) || request.prompt.trim();
     const omitCharacterNegativePrompt =
-      shouldOmitCharacterNegativePrompt(request);
+      shouldOmitCharacterNegativePrompt(request) ||
+      shouldOmitProviderUnsupportedImageNegativePrompt(provider, modelId);
     const mcpTask = await this.submitMcpMediaTaskIfRequested(
       "image",
       request,

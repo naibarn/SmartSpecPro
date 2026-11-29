@@ -643,6 +643,61 @@ describe("MediaGenerationService retry behavior", () => {
     });
   });
 
+  it("omits negative_prompt for the Kie MiniMax H3 Image model", async () => {
+    vi.mocked(getModelById).mockReturnValue({
+      id: "minimax-h3/text-to-image",
+      type: "image",
+      name: "MiniMax H3 Image",
+      provider: "kie.ai",
+      description: "Test model",
+      aliases: ["minimax-h3/image-edit"],
+      creditCost: 30,
+      configJson: {
+        apiEndpoint: "/api/v1/jobs/createTask",
+        apiPayloadFormat: "market",
+        kieModelId: "minimax-h3/text-to-image",
+        apiConfig: { kie_model_id_with_references: "minimax-h3/image-edit" },
+      },
+    } as never);
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(taskPayload), { status: 200 }),
+    );
+
+    const service = new MediaGenerationService("http://localhost:8000");
+    await service.generateImageAsync({
+      prompt: "natural character portrait",
+      negativePrompt: "no text, no watermark",
+      model: "minimax-h3/text-to-image",
+      apiConfig: { provider: "kie.ai" },
+    }, "test-token");
+
+    const payload = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(payload.model).toBe("minimax-h3/text-to-image");
+    expect(payload).not.toHaveProperty("negative_prompt");
+
+    vi.mocked(getModelById).mockReturnValue({
+      id: "google-banana-2",
+      type: "image",
+      name: "Google Banana 2",
+      provider: "kie.ai",
+      description: "Test model",
+      aliases: [],
+      creditCost: 40,
+      configJson: {},
+    } as never);
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(taskPayload), { status: 200 }),
+    );
+    await service.generateImageAsync({
+      prompt: "natural product portrait",
+      negativePrompt: "no text, no watermark",
+      model: "google-banana-2",
+      apiConfig: { provider: "kie.ai" },
+    }, "test-token");
+    const otherKiePayload = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body));
+    expect(otherKiePayload).toHaveProperty("negative_prompt", "no text, no watermark");
+  });
+
   it("adds reference image config metadata from the model configJson", async () => {
     vi.mocked(getModelById).mockReturnValue({
       id: "google-banana-2",
