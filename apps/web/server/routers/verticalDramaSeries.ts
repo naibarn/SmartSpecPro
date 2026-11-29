@@ -4977,6 +4977,7 @@ export async function runGenerateStoryBiblePlanJob(
     seriesId: number;
     idempotencyKey?: string;
     jobId?: string;
+    deepDraftMode?: VerticalDramaDeepStoryDraftMode;
   },
   onProgress?: (progress: VerticalDramaStoryJobProgress) => void,
   resume?: VerticalDramaStoryJobResumeContext
@@ -5267,12 +5268,12 @@ export async function runGenerateStoryBiblePlanJob(
     seriesId,
     input: {
       horizonEpisodes: row.targetEpisodeCount,
-      mode: "premium",
+      mode: input.deepDraftMode ?? "premium",
       idempotencyKey: `deep-after-plan:${seriesId}:${input.idempotencyKey ?? planSourceRevision}`,
     },
   };
   const deepJob = input.jobId
-    ? await enqueueVerticalDramaStoryJobHandoff(input.jobId, deepPayload)
+    ? await enqueueVerticalDramaStoryJobHandoff(input.jobId, deepPayload, resume?.workerLease)
     : await enqueueVerticalDramaStoryJob(deepPayload);
   onProgress?.({
     phase: "outline",
@@ -5326,6 +5327,7 @@ export async function runVerticalDramaStoryJobExecutor(
           jobId: payload.jobId,
           ...(payload.input as {
             idempotencyKey?: string;
+            deepDraftMode?: VerticalDramaDeepStoryDraftMode;
           }),
         },
         onProgress,
@@ -14231,6 +14233,7 @@ export const verticalDramaSeriesRouter = router({
       z.object({
         seriesId: z.string().min(1),
         idempotencyKey: z.string().trim().min(1).max(128).optional(),
+        deepDraftMode: verticalDramaDeepStoryDraftModeSchema.optional(),
       })
     )
     .mutation(async ({ ctx, input }) => {
@@ -14253,7 +14256,7 @@ export const verticalDramaSeriesRouter = router({
         tenantId,
         userId,
         seriesId,
-        input: { idempotencyKey: input.idempotencyKey },
+        input: { idempotencyKey: input.idempotencyKey, deepDraftMode: input.deepDraftMode },
       });
     }),
 

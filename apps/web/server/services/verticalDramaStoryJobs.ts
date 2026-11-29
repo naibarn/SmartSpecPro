@@ -6,15 +6,17 @@
  */
 
 import { createHash, randomUUID } from "crypto";
-import { createFeature186VerticalDramaJob } from "./feature186VerticalDramaJobAdapter";
+import { buildFeature186VerticalDramaJob, createFeature186VerticalDramaJob } from "./feature186VerticalDramaJobAdapter";
 import {
   deleteEphemeralValue,
   deleteEphemeralValueIfOwned,
   putEphemeralValue,
   putEphemeralValueIfAbsent,
+  putEphemeralValueIfOwned,
   readEphemeralValue,
 } from "./postgresEphemeralStore";
-import { createJobControlPlane } from "./jobControlPlane";
+import { createCanonicalJobInTransaction, createJobControlPlane } from "./jobControlPlane";
+import type { LeaseContext } from "./jobControlPlaneTypes";
 import { debugError } from "../_core/logger";
 import { classifyCreditFailure } from "./creditFailurePolicy";
 import {
@@ -23,7 +25,7 @@ import {
 } from "./feedbackAffectedUsers";
 import { getDb, type DrizzleDB } from "../db";
 import { workerJobs } from "../../drizzle/schema";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   finalizeStoryGeneration,
   StoryGenerationFenceLostError,
@@ -307,6 +309,7 @@ export interface VerticalDramaStoryJobRecoveryResult {
  */
 export interface VerticalDramaStoryJobResumeContext {
   checkpoint: VerticalDramaStoryJobCheckpoint | null;
+  workerLease?: LeaseContext;
   persistCheckpoint: (checkpoint: VerticalDramaStoryJobCheckpoint) => void;
   /** Awaitable variant for critical plan checkpoints that must survive before the next stage starts. */
   persistCheckpointAndWait?: (
@@ -338,6 +341,7 @@ export interface VerticalDramaStoryJobRedisAdapter {
   del: (key: string) => Promise<unknown>;
   /** Optional in tests; production uses Redis SET NX for recovery locking. */
   setIfAbsent?: (key: string, value: string, seconds: number) => Promise<boolean>;
+  setIfOwned?: (key: string, owner: string, value: string, seconds: number) => Promise<boolean>;
   /** Optional in tests; production deletes only its own lock token. */
   delIfValue?: (key: string, value: string) => Promise<unknown>;
 }
@@ -355,6 +359,7 @@ function defaultRedisAdapter(): VerticalDramaStoryJobRedisAdapter {
     set: (key, value, _mode, seconds) => putEphemeralValue("vd-story-jobs", key, value, seconds),
     del: key => deleteEphemeralValue("vd-story-jobs", key),
     setIfAbsent: (key, value, seconds) => putEphemeralValueIfAbsent("vd-story-jobs", key, value, seconds),
+    setIfOwned: (key, owner, value, seconds) => putEphemeralValueIfOwned("vd-story-jobs", key, owner, value, seconds),
     delIfValue: (key, value) => deleteEphemeralValueIfOwned("vd-story-jobs", key, value),
   };
 }
@@ -427,8 +432,9 @@ async function writeRecord(
   if (record.status === "running") {
     try {
       const pointerKey = activePointerKey(record.tenantId, record.seriesId);
-      const currentPointer = await deps.redis.get(pointerKey);
-      if (currentPointer === record.jobId) {
+      if (deps.redis.setIfOwned) {
+        await deps.redis.setIfOwned(pointerKey, record.jobId, record.jobId, ACTIVE_POINTER_TTL_SECONDS);
+      } else if (await deps.redis.get(pointerKey) === record.jobId) {
         await deps.redis.set(pointerKey, record.jobId, "EX", ACTIVE_POINTER_TTL_SECONDS);
       }
     } catch (error) {
@@ -520,24 +526,85 @@ export async function updateVerticalDramaStoryJobCheckpoint(
 }
 
 /**
- * Enqueue the next story stage while the current stage still owns the
- * per-series pointer. The normal enqueue path intentionally dedupes every
- * cross-kind submission; a server-owned plan -> deep handoff is the one
- * legitimate exception. It atomically releases only the current job's
- * pointer, then submits the next job through the same durable path.
+ * Move the canonical series slot, child record, and dispatch outbox together.
+ * The child is claimable only after the plan settles successfully.
  */
 export async function enqueueVerticalDramaStoryJobHandoff(
   previousJobId: string,
   payload: VerticalDramaStoryJobPayload,
-  dependencies?: VerticalDramaStoryJobEnqueueDependencies,
+  lease?: LeaseContext,
 ): Promise<{ jobId: string; deduped: boolean }> {
-  const deps = resolveDeps(dependencies);
-  const pointerKey = activePointerKey(payload.tenantId, payload.seriesId);
-  const currentPointer = await deps.redis.get(pointerKey);
-  if (currentPointer === previousJobId) {
-    await deps.redis.del(pointerKey);
+  if (!lease || lease.jobId !== previousJobId || payload.kind !== "deep_generate") {
+    throw new Error("VD_STORY_HANDOFF_LEASE_REQUIRED");
   }
-  return enqueueVerticalDramaStoryJob(payload, dependencies);
+  const { tenantId, userId, seriesId } = payload;
+  const pointerKey = activePointerKey(payload.tenantId, payload.seriesId);
+  const idempotencyKey = `vertical-drama:deep-after-plan:${previousJobId}`;
+  return getDb().transaction(async tx => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`feature-186-active-dedupe:${tenantId}:${pointerKey}`}, 0))`);
+    const [plan] = await tx.select({ activeDedupeKey: workerJobs.activeDedupeKey })
+      .from(workerJobs)
+      .where(and(
+        eq(workerJobs.id, previousJobId),
+        eq(workerJobs.tenantId, tenantId),
+        eq(workerJobs.requestedByUserId, userId),
+        eq(workerJobs.jobType, "vertical_drama.story"),
+        eq(workerJobs.status, "running"),
+        eq(workerJobs.leaseOwnerToken, createHash("sha256").update(lease.leaseToken).digest("hex")),
+        eq(workerJobs.fencingVersion, lease.fencingVersion),
+        sql`${workerJobs.leaseExpiresAt} > clock_timestamp()`,
+        sql`${workerJobs.inputJson}->>'kind' = 'plan'`,
+        sql`${workerJobs.inputJson}->>'seriesId' = ${String(seriesId)}`,
+      ))
+      .for("update");
+    if (!plan) throw new Error("VD_STORY_HANDOFF_LEASE_STALE");
+
+    const [existing] = await tx.select({ id: workerJobs.id })
+      .from(workerJobs)
+      .where(and(eq(workerJobs.tenantId, tenantId), eq(workerJobs.idempotencyKey, idempotencyKey)))
+      .limit(1);
+    if (existing) return { jobId: existing.id, deduped: true };
+    if (plan.activeDedupeKey !== pointerKey) throw new Error("VD_STORY_HANDOFF_SCOPE_CHANGED");
+
+    const jobId = randomUUID();
+    const now = new Date().toISOString();
+    const record: VerticalDramaStoryJobRecord = {
+      ...payload,
+      jobId,
+      status: "queued",
+      progress: null,
+      result: null,
+      error: null,
+      createdAt: now,
+      updatedAt: now,
+      dispatchId: randomUUID(),
+    };
+    const { definition, createOptions } = buildFeature186VerticalDramaJob({
+      jobId,
+      tenantId,
+      userId,
+      jobType: "vertical_drama.story",
+      executionClass: "long",
+      activeDedupeKey: pointerKey,
+      payload: {
+        jobId,
+        seriesId,
+        kind: record.kind,
+        input: { horizonEpisodes: record.input.horizonEpisodes },
+        orchestration: { dependsOnJobIds: [previousJobId] },
+      },
+    });
+    await tx.update(workerJobs).set({ activeDedupeKey: null }).where(eq(workerJobs.id, previousJobId));
+    const child = await createCanonicalJobInTransaction({
+      query: tx,
+      definition: { ...definition, tenantId, requestedByUserId: userId, idempotencyKey },
+      options: createOptions,
+    });
+    if (!child.created) throw new Error("VD_STORY_HANDOFF_SCOPE_CHANGED");
+    await putEphemeralValue("vd-story-jobs", jobRecordKey(jobId), JSON.stringify(record), JOB_RECORD_TTL_SECONDS, tx);
+    await putEphemeralValue("vd-story-jobs", pointerKey, jobId, ACTIVE_POINTER_TTL_SECONDS, tx);
+    return { jobId, deduped: false };
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -618,12 +685,13 @@ async function publishRecoverablePointer(
 }
 
 async function clearActivePointerIfOwned(
-  record: VerticalDramaStoryJobRecord,
+  record: Pick<VerticalDramaStoryJobRecord, "jobId" | "tenantId" | "seriesId">,
   deps: VerticalDramaStoryJobStoreDependencies,
 ): Promise<void> {
   const pointerKey = activePointerKey(record.tenantId, record.seriesId);
-  const currentPointer = await deps.redis.get(pointerKey).catch(() => null);
-  if (currentPointer === record.jobId) {
+  if (deps.redis.delIfValue) {
+    await deps.redis.delIfValue(pointerKey, record.jobId).catch(() => {});
+  } else if (await deps.redis.get(pointerKey).catch(() => null) === record.jobId) {
     await deps.redis.del(pointerKey).catch(() => {});
   }
 }
@@ -849,7 +917,6 @@ async function refreshStoryJobFromCanonicalControlPlane(
       status: workerJobs.status,
       failureReason: workerJobs.failureReason,
       errorMessage: workerJobs.errorMessage,
-      progressJson: workerJobs.progressJson,
       outputJson: workerJobs.outputJson,
     })
     .from(workerJobs)
@@ -876,8 +943,7 @@ async function refreshStoryJobFromCanonicalControlPlane(
     synced = {
       ...latest,
       status: currentStatus,
-      progress: (canonical?.progressJson as unknown as VerticalDramaStoryJobProgress | null) ?? latest.progress,
-      result: terminalStatus === "succeeded" ? (canonical?.outputJson ?? latest.result) : null,
+      result: terminalStatus === "failed" ? null : (latest.result ?? canonical?.outputJson ?? null),
       error: terminalStatus === "failed"
         ? (
             canonical?.failureReason ||
@@ -1112,7 +1178,7 @@ export async function getActiveVerticalDramaStoryJob(
 
   let record = await readRecord(jobId, deps);
   if (!record || record.status === "succeeded" || record.status === "failed") {
-    await deps.redis.del(pointerKey).catch(() => {});
+    await clearActivePointerIfOwned({ ...owner, jobId }, deps);
     return null;
   }
   record = await refreshStoryJobFromCanonicalControlPlane(record, deps);
@@ -1863,13 +1929,7 @@ export async function runVerticalDramaStoryJob(
     return terminalRecord;
   } finally {
     pendingWrites.delete(jobId);
-    const pointerKey = activePointerKey(record.tenantId, record.seriesId);
-    const currentPointer = await deps.redis.get(pointerKey).catch(() => null);
-    // Only clear a pointer that still points at THIS job — defensive against
-    // a pathological race with a later enqueue that already claimed the slot.
-    if (currentPointer === jobId) {
-      await deps.redis.del(pointerKey).catch(() => {});
-    }
+    await clearActivePointerIfOwned(record, deps);
   }
 }
 

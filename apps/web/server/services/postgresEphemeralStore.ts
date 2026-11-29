@@ -76,11 +76,12 @@ export async function putEphemeralValue(
   key: string,
   value: unknown,
   ttlSeconds: number,
+  query: Pick<ReturnType<typeof getDb>, "execute"> = getDb(),
 ): Promise<void> {
   if (!Number.isSafeInteger(ttlSeconds) || ttlSeconds < 1) {
     throw new Error("EPHEMERAL_VALUE_TTL_INVALID");
   }
-  await getDb().execute(sql`
+  await query.execute(sql`
     INSERT INTO runtime_ephemeral_values (namespace, key_hash, value, expires_at)
     VALUES (${namespace}, ${hashKey(key)}, ${JSON.stringify(value)}::jsonb, now() + (${ttlSeconds} * interval '1 second'))
     ON CONFLICT (namespace, key_hash) DO UPDATE SET

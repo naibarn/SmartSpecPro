@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   enqueueVerticalDramaStoryJob,
-  enqueueVerticalDramaStoryJobHandoff,
   getVerticalDramaStoryJobRecovery,
   getActiveVerticalDramaStoryJob,
   getVerticalDramaStoryJobStatus,
@@ -184,26 +183,6 @@ describe("enqueueVerticalDramaStoryJob", () => {
     expect(second.deduped).toBe(true);
     expect(second.jobId).toBe(first.jobId);
     expect(enqueueBullmqJob).toHaveBeenCalledTimes(1); // never enqueued a second BullMQ job
-  });
-
-  it("allows the current plan job to hand off to a distinct deep job without being swallowed by cross-kind dedupe", async () => {
-    const redis = makeFakeRedis();
-    const enqueueBullmqJob = vi.fn().mockResolvedValue(undefined);
-    const plan = await enqueueVerticalDramaStoryJob(
-      basePayload({ kind: "plan", input: {} }),
-      { redis, enqueueBullmqJob },
-    );
-
-    const deep = await enqueueVerticalDramaStoryJobHandoff(
-      plan.jobId,
-      basePayload({ kind: "deep_generate", input: { horizonEpisodes: 50 } }),
-      { redis, enqueueBullmqJob },
-    );
-
-    expect(deep.deduped).toBe(false);
-    expect(deep.jobId).not.toBe(plan.jobId);
-    expect(enqueueBullmqJob).toHaveBeenCalledTimes(2);
-    expect((await getActiveVerticalDramaStoryJob({ tenantId: "tenant-1", seriesId: 10 }, { redis }))?.jobId).toBe(deep.jobId);
   });
 
   it("cross-kind double-spend guard: 'extend' blocks 'improve_script' for the same series, and vice versa (the pointer is per-series, not per-kind)", async () => {

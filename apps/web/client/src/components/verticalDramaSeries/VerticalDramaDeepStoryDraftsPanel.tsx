@@ -1082,7 +1082,7 @@ export interface VerticalDramaDeepStoryDraftsActionsProps {
    * caller's own `onError` handler already surfaces the phase-1 error toast,
    * so this component does not need the rejection reason.
    */
-  onGenerateStoryBible: () => Promise<StoryPlanGenerationResult | void>;
+  onGenerateStoryBible: (mode: VerticalDramaDeepStoryDraftMode) => Promise<StoryPlanGenerationResult | void>;
   /**
    * Feature 132 §4.4 (F132A) — the series' active "โจทย์เรื่องที่อยากได้"
    * (`series.bible.userPremise`), sourced by the parent
@@ -1480,12 +1480,11 @@ export function VerticalDramaDeepStoryDraftsActions({
   const runChain = async () => {
     setChainPhase("story");
     try {
-      const planResult = await onGenerateStoryBible();
+      const planResult = await onGenerateStoryBible(mode);
       // A long-running plan may outlive this tab's polling budget. The
       // server still owns the durable plan -> deep handoff, so stop the
       // client chain here and let refresh-safe active-job polling continue.
       if (planResult && planResult.completed === false) {
-        setChainPhase(null);
         return;
       }
       setChainPhase("deep");
@@ -1493,11 +1492,6 @@ export function VerticalDramaDeepStoryDraftsActions({
         await pollStoryJob(planResult.deepJobId, "deep_generate");
         return;
       }
-    } catch {
-      setChainPhase(null);
-      return;
-    }
-    try {
       // Large-series no-op fix (2026-07-14, see
       // `planning/vertical-drama-deep-draft-update-all-noop/plan.md`) — same
       // full-horizon request as `runDeepDraftOnly` above, so the "rewrite
@@ -1520,7 +1514,7 @@ export function VerticalDramaDeepStoryDraftsActions({
       }
       await pollStoryJob(res.jobId, "deep_generate");
     } catch {
-      // Error toast already shown by generateMutation's own onError, or by pollStoryJob's onFailed.
+      // Submission and polling handlers surface errors.
     } finally {
       setChainPhase(null);
     }

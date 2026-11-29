@@ -503,6 +503,35 @@ describe("VerticalDramaDeepStoryDraftsActions — consolidated primary action", 
       );
       expect(mockGenerateMutateAsync).not.toHaveBeenCalled();
     });
+
+    it("follows the worker handoff with the selected mode and releases the CTA after completion", async () => {
+      const onGenerateStoryBible = vi.fn(async () => ({
+        completed: true,
+        deepJobId: "worker-deep-job",
+      }));
+      render(
+        <VerticalDramaDeepStoryDraftsActions
+          lang="th"
+          seriesId="10"
+          readOnly={false}
+          targetEpisodeCount={5}
+          hasPlan={false}
+          onGenerateStoryBible={onGenerateStoryBible}
+        />
+      );
+      const primaryLabel = /สร้างเนื้อเรื่องเต็ม \+ ร่างละเอียดทุกตอน/;
+      fireEvent.click(screen.getByRole("button", { name: primaryLabel }));
+      fireEvent.click(screen.getByRole("radio", { name: "มาตรฐาน (เร็ว ประหยัด)" }));
+      fireEvent.click(screen.getByTestId("vd-deep-story-drafts-confirm-submit"));
+
+      await waitFor(() => expect(mockGetStoryJobStatusFetch).toHaveBeenCalledWith({
+        seriesId: "10",
+        jobId: "worker-deep-job",
+      }));
+      await waitFor(() => expect(screen.getByRole("button", { name: primaryLabel })).toBeEnabled());
+      expect(onGenerateStoryBible).toHaveBeenCalledWith("standard");
+      expect(mockGenerateMutateAsync).not.toHaveBeenCalled();
+    });
   });
 
   describe("plan exists (hasPlan=true) — scope radio controls chaining", () => {

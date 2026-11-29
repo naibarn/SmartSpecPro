@@ -659,7 +659,7 @@ describe("runGenerateStoryBiblePlanJob — durable candidate checkpoint", () => 
     const persistCheckpointAndWait = vi.fn(async (checkpoint: any) => undefined);
     const progress = vi.fn();
     const first = await runGenerateStoryBiblePlanJob(
-      { tenantId: "tenant-1", userId: 42, seriesId: 10, jobId: "plan-1" },
+      { tenantId: "tenant-1", userId: 42, seriesId: 10, jobId: "plan-1", deepDraftMode: "standard" },
       progress,
       {
         checkpoint: null,
@@ -678,12 +678,17 @@ describe("runGenerateStoryBiblePlanJob — durable candidate checkpoint", () => 
       }),
     );
     expect(mockEnqueueVerticalDramaStoryJobHandoff).toHaveBeenCalledTimes(1);
+    expect(mockEnqueueVerticalDramaStoryJobHandoff).toHaveBeenCalledWith(
+      "plan-1",
+      expect.objectContaining({ input: expect.objectContaining({ mode: "standard" }) }),
+      undefined,
+    );
     expect(first).toMatchObject({ deepJobId: "deep-1", creditsUsed: 7 });
 
     const checkpoint = persistCheckpointAndWait.mock.calls[0][0];
     seedPlanDb();
     const resumed = await runGenerateStoryBiblePlanJob(
-      { tenantId: "tenant-1", userId: 42, seriesId: 10, jobId: "plan-1" },
+      { tenantId: "tenant-1", userId: 42, seriesId: 10, jobId: "plan-1", deepDraftMode: "standard" },
       progress,
       {
         checkpoint,

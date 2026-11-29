@@ -1,4 +1,4 @@
-import { createControlPlaneJob } from "./jobControlPlaneGateway";
+import { createControlPlaneJob, type CreateControlPlaneJobInput } from "./jobControlPlaneGateway";
 import type { JobRef } from "./jobControlPlaneTypes";
 import {
   getVerticalDramaStoryDeadlineMs,
@@ -63,7 +63,7 @@ export function omitUndefinedJobPayloadProperties(value: unknown): unknown {
  * owned by the control plane. Legacy domain projections may still exist only
  * for compatibility callers with the hard cutover flag disabled.
  */
-export async function createFeature186VerticalDramaJobRef(input: {
+export function buildFeature186VerticalDramaJob(input: {
   jobId: string;
   tenantId: string;
   userId?: number;
@@ -72,13 +72,13 @@ export async function createFeature186VerticalDramaJobRef(input: {
   payload: Record<string, unknown>;
   idempotencyKey?: string;
   activeDedupeKey?: string;
-}): Promise<JobRef> {
+}): CreateControlPlaneJobInput {
   const storyExecutionTimeoutMs = getVerticalDramaStoryExecutionTimeoutMs(
     input.jobType,
     input.payload,
   );
   const storyDeadlineMs = getVerticalDramaStoryDeadlineMs(input.jobType, input.payload);
-  const job = await createControlPlaneJob({
+  return {
     context: {
       tenantId: input.tenantId,
       actorType: input.userId ? "user" : "system",
@@ -122,8 +122,13 @@ export async function createFeature186VerticalDramaJobRef(input: {
       // happen at execution/submission time, never by rejecting this create.
       admissionMode: "durable_queue",
     },
-  });
-  return job;
+  };
+}
+
+export async function createFeature186VerticalDramaJobRef(
+  input: Parameters<typeof buildFeature186VerticalDramaJob>[0],
+): Promise<JobRef> {
+  return createControlPlaneJob(buildFeature186VerticalDramaJob(input));
 }
 
 /** Backward-compatible id return for producers that do not need dedupe metadata. */

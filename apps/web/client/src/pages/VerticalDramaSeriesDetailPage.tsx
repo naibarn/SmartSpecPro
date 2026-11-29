@@ -3028,13 +3028,14 @@ export function StoryBibleOverviewCard({
   // this mutation's input/output shape. Rejects on failure; `onError` above
   // already shows the error toast, so callers only need to know settlement,
   // not the reason.
-  const runGenerateStoryBible = async (): Promise<{
+  const runGenerateStoryBible = async (deepDraftMode: "standard" | "premium"): Promise<{
     completed: boolean;
     deepJobId?: string;
   }> => {
     const submitted = await generateMutation.mutateAsync({
       seriesId,
       idempotencyKey: crypto.randomUUID(),
+      deepDraftMode,
     });
     if (!submitted.jobId) return { completed: true };
     // The browser only polls short status reads; the provider work and the
@@ -3051,13 +3052,15 @@ export function StoryBibleOverviewCard({
         const result = status.result as { deepJobId?: unknown } | undefined;
         return {
           completed: true,
-          ...(typeof result?.deepJobId === "string"
+          ...(typeof result?.deepJobId === "string" && result.deepJobId !== submitted.jobId
             ? { deepJobId: result.deepJobId }
             : {}),
         };
       }
       if (status.status === "failed") {
-        throw new Error(status.error || "Story generation failed");
+        const message = status.error || (lang === "th" ? "สร้างเนื้อเรื่องเต็มไม่สำเร็จ" : "Story generation failed");
+        toast.error(message);
+        throw new Error(message);
       }
       await new Promise(resolve => window.setTimeout(resolve, 2000));
     }

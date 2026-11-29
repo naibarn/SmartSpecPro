@@ -226,6 +226,64 @@ suite("SPEC-161 vertical drama story worker outcome projection", () => {
       workerAttempts: 1, providerReservations: 0, resultId: "deterministic-test-result" })}\n`);
   }, 30_000);
 
+  it("hands off a running plan to one canonical deep job that waits for plan settlement", async () => {
+    const {
+      enqueueVerticalDramaStoryJob,
+      enqueueVerticalDramaStoryJobHandoff,
+      getActiveVerticalDramaStoryJob,
+      getVerticalDramaStoryJobStatus,
+    } = await import("../verticalDramaStoryJobs");
+    const owner = { tenantId, userId, seriesId };
+    const plan = await enqueueVerticalDramaStoryJob({ ...owner, kind: "plan", input: {} });
+    let deepJobId: string | undefined;
+    storyExecutor.execute = async (payload, _progress, resume) => {
+      if (payload.kind === "deep_generate") return { chunkSizes: [3] };
+      const deepPayload = {
+        ...owner,
+        kind: "deep_generate" as const,
+        input: { mode: "standard", horizonEpisodes: 3 },
+      };
+      await expect(enqueueVerticalDramaStoryJobHandoff(
+        plan.jobId, { ...deepPayload, seriesId: seriesId + 1 }, resume.workerLease,
+      )).rejects.toThrow("VD_STORY_HANDOFF_LEASE_STALE");
+      const deep = await enqueueVerticalDramaStoryJobHandoff(
+        plan.jobId, deepPayload, resume.workerLease,
+      );
+      deepJobId = deep.jobId;
+      expect(deep.jobId).not.toBe(plan.jobId);
+      expect(deep.deduped).toBe(false);
+      await expect(enqueueVerticalDramaStoryJobHandoff(
+        plan.jobId, deepPayload, resume.workerLease,
+      )).resolves.toEqual({ jobId: deep.jobId, deduped: true });
+      await expect(getActiveVerticalDramaStoryJob(owner)).resolves.toMatchObject({
+        jobId: deep.jobId, status: "queued",
+      });
+      const duplicate = await enqueueVerticalDramaStoryJob({ ...owner, kind: "extend", input: {} });
+      expect(duplicate).toEqual({ jobId: deep.jobId, deduped: true });
+      await expect(controlPlane.claim({
+        jobId: deep.jobId, runnerId: "early-claim", adapter: "postgres-pull",
+      })).resolves.toBeNull();
+      return { deepJobId: deep.jobId };
+    };
+
+    await expect(execute(plan.jobId)).resolves.toMatchObject({ state: "succeeded" });
+    expect(deepJobId).toBeDefined();
+    await expect(getVerticalDramaStoryJobStatus(plan.jobId, owner)).resolves.toMatchObject({
+      status: "succeeded",
+      result: { deepJobId },
+    });
+    const rows = await client!`SELECT id FROM worker_jobs WHERE "jobType" = 'vertical_drama.story'
+      AND "inputJson"->'orchestration'->'dependsOnJobIds' = ${JSON.stringify([plan.jobId])}::jsonb`;
+    expect(rows).toEqual([{ id: deepJobId }]);
+    expect(await client!`SELECT "workerJobId" FROM worker_job_outbox
+      WHERE "workerJobId" = ${deepJobId!}`).toEqual([{ workerJobId: deepJobId }]);
+    await expect(execute(deepJobId!)).resolves.toMatchObject({ state: "succeeded" });
+    await expect(getVerticalDramaStoryJobStatus(deepJobId!, owner)).resolves.toMatchObject({
+      status: "succeeded",
+      result: { chunkSizes: [3] },
+    });
+  }, 30_000);
+
   it("projects a domain failure and checkpoint into canonical failure", async () => {
     storyExecutor.calls = 0;
     storyExecutor.execute = async (_input, _progress, resume) => {

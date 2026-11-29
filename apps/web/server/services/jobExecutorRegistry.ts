@@ -1481,7 +1481,8 @@ defaultJobExecutorRegistry.register({
       reporter,
       () => runVerticalDramaStoryJob(
         input.jobId,
-        runVerticalDramaStoryJobExecutor,
+        (payload, onProgress, resume) =>
+          runVerticalDramaStoryJobExecutor(payload, onProgress, { ...resume, workerLease: lease }),
         undefined,
         {
           tenantId: context.tenantId,
@@ -1493,6 +1494,9 @@ defaultJobExecutorRegistry.register({
     await reporter.assertActive(lease);
     assertDomainExecutionSucceeded("vertical_drama.story", record);
     const domainResult = record.result;
+    const deepJobId = record.kind === "plan" && domainResult && typeof domainResult === "object"
+      ? (domainResult as { deepJobId?: unknown }).deepJobId
+      : undefined;
     const resultSummary = {
       type: Array.isArray(domainResult)
         ? "array"
@@ -1511,6 +1515,7 @@ defaultJobExecutorRegistry.register({
         kind: record.kind,
         status: record.status,
         seriesId: Number(seriesId),
+        ...(typeof deepJobId === "string" ? { deepJobId } : {}),
         resultSummary,
       },
     };
