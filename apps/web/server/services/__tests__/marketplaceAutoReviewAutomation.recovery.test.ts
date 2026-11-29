@@ -4,7 +4,7 @@ import {
   STAGED_PLANNING_ARCHITECTURE,
   STAGED_PLANNING_ARCHITECTURE_VERSION,
 } from "@shared/marketplaceAutoReview/stagedContracts";
-import { marketplaceAutoReviewRuns } from "../../../drizzle/schema";
+import { marketplaceAutoReviewRuns, workerJobs } from "../../../drizzle/schema";
 
 import {
   missingApprovedVideoPromptShots,
@@ -105,11 +105,14 @@ function imageResultRun(status: "running" | "paused_error" | null) {
       },
     },
   };
+  const workerReads: unknown[][] = [];
   const db = {
     select() {
       return {
         from(table: unknown) {
-          const limit = async () => table === marketplaceAutoReviewRuns ? [row] : [];
+          const limit = async () => table === marketplaceAutoReviewRuns
+            ? [row]
+            : table === workerJobs ? workerReads.shift() ?? [] : [];
           return { where: () => ({ limit, orderBy: () => ({ limit }) }) };
         },
       };
@@ -124,7 +127,7 @@ function imageResultRun(status: "running" | "paused_error" | null) {
       };
     },
   };
-  return { auth, db, row };
+  return { auth, db, row, workerReads };
 }
 
 describe("automatic image results", () => {
@@ -249,6 +252,60 @@ describe("automatic image results", () => {
       .toBe("current-image");
   });
 });
+
+it.each(["missing", "failed"] as const)(
+  "reconciles a %s one-time recovery for a prompt blocked by stored viewer-side labels",
+  async recoveryStatus => {
+    vi.clearAllMocks();
+    const { auth, db, row, workerReads } = imageResultRun("paused_error");
+    const metadata = row.metadataJson;
+    Object.assign(metadata.stagedPipeline.autoContinuation!, {
+      stage: "video_prompts",
+      errorCode: "video_prompt_generation_failed",
+      workerJobIds: { videoPromptsByShot: { "1": "failed-prompt" } },
+    });
+    Object.assign(metadata.stagedPipeline, {
+      promptGeneration: {
+        "person_detection:1": {
+          sourceImageHash: "current-image",
+          detectedPeople: [{ id: "person-1", appearance: "runner on viewer-left" }],
+        },
+      },
+    });
+    Object.assign(metadata.stagedSequentialStoryboard.shots[0], {
+      speakerVisualBindings: { ธีร์: "person-1" },
+      speakerVisualBindingsImageHash: "current-image",
+    });
+    Object.assign(metadata.stagedSequentialStoryboard.reviewCheckpoints[0], {
+      state: "approved",
+      approvedHash: "current-image",
+    });
+    workerReads.push(
+      [{ id: "failed-prompt", status: "failed", errorMessage: "MARKETPLACE_VIDEO_PROMPT_SKILL_OUTPUT_INCOMPLETE:shot-1" }],
+      recoveryStatus === "failed" ? [{ id: "failed-recovery", status: "failed" }] : []
+    );
+    vi.mocked(generateStagedAutoReviewShotPrompt).mockResolvedValueOnce({
+      workerJobId: "recovered-prompt",
+    } as Awaited<ReturnType<typeof generateStagedAutoReviewShotPrompt>>);
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    const continuation = row.metadataJson.stagedPipeline.autoContinuation;
+    if (recoveryStatus === "failed") {
+      expect(generateStagedAutoReviewShotPrompt).not.toHaveBeenCalled();
+      expect(continuation?.status).toBe("paused_error");
+      return;
+    }
+    expect(generateStagedAutoReviewShotPrompt).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ shotId: 1, stage: "video" })
+    );
+    expect(continuation).toMatchObject({
+      status: "running",
+      stage: "video_prompts",
+      workerJobIds: { videoPromptsByShot: { "1": "recovered-prompt" } },
+    });
+  }
+);
 
 describe("missingApprovedVideoPromptShots", () => {
   it("returns only approved-image shots whose video prompt checkpoint is missing or stale", () => {

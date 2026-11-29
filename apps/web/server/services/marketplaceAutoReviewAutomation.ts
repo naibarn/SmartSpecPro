@@ -21,6 +21,7 @@ import {
   startStagedAutoReviewBulkGeneration,
 } from "./marketplaceAutoReviewStagedCheckpointRouterService";
 import { findMarketplaceAutoReviewWorkerJobByIdempotencyKey } from "./marketplaceAutoReviewWorkerJob";
+import { removeMarketplaceViewerSideLabels } from "./marketplaceAutoReviewVideoPromptSkillRunner";
 
 const ACTIVE_WORKER_STATUSES = [
   "pending",
@@ -154,7 +155,11 @@ export function canAutoResumeContinuation(input: {
 async function getJobById(db: any, tenantId: string, jobId: string) {
   if (!jobId) return null;
   const [job] = await db
-    .select({ id: workerJobs.id, status: workerJobs.status })
+    .select({
+      id: workerJobs.id,
+      status: workerJobs.status,
+      errorMessage: workerJobs.errorMessage,
+    })
     .from(workerJobs)
     .where(and(eq(workerJobs.id, jobId), eq(workerJobs.tenantId, tenantId)))
     .limit(1);
@@ -477,6 +482,84 @@ export function missingApprovedVideoPromptShots(
   });
 }
 
+async function recoverVideoPromptsWithViewerSideLabels(input: {
+  db: any;
+  run: RunRow;
+  auth: { userId: number; tenantId: string };
+  automation: AutoContinuation;
+  metadata: StagedSequentialStoryboardMetadataV1;
+}) {
+  const { db, run, auth, automation, metadata } = input;
+  const { planRevision, shots, reviewCheckpoints } = metadata.stagedSequentialStoryboard;
+  if (planRevision !== automation.planRevision) return;
+  if (allPromptsReady(shots, reviewCheckpoints, "video")) {
+    await saveContinuation(db, run, automation, {
+      status: "completed",
+      stage: "complete",
+      completedAt: new Date().toISOString(),
+      errorCode: undefined,
+      failedAt: undefined,
+    });
+    return;
+  }
+
+  const pipeline = record(record(run.metadataJson).stagedPipeline);
+  const promptGeneration = record(pipeline.promptGeneration);
+  const cast = Array.isArray(pipeline.plan?.cast) ? pipeline.plan.cast : [];
+  const videoPromptJobs = { ...record(record(automation.workerJobIds).videoPromptsByShot) };
+  let recovered = false;
+  for (const shot of missingApprovedVideoPromptShots(shots, reviewCheckpoints)) {
+    const shotId = Number(shot.shotId);
+    const detection = record(promptGeneration[`person_detection:${shotId}`]);
+    if (
+      detection.sourceImageHash !== shot.imageArtifactHash ||
+      !Array.isArray(detection.detectedPeople) ||
+      !detection.detectedPeople.some(person => {
+        const appearance = text(person?.appearance);
+        return removeMarketplaceViewerSideLabels(appearance) !== appearance;
+      }) ||
+      !completeSpeakerBindings(shot, cast)
+    ) continue;
+    const previousJob = await getJobById(db, auth.tenantId, text(videoPromptJobs[shotId]));
+    if (
+      previousJob?.status !== "failed" ||
+      previousJob.errorMessage !== `MARKETPLACE_VIDEO_PROMPT_SKILL_OUTPUT_INCOMPLETE:shot-${shotId}`
+    ) continue;
+
+    // Allow one new prompt attempt per exact frame after the detector text fix.
+    const key = continuationKey(
+      run.id, planRevision, `video-prompt-viewer-side-recovery-${shotId}-${shot.imageArtifactHash}`
+    );
+    const existing = await getJobByKey(db, auth.tenantId, key);
+    if (existing && !isActiveJob(existing.status)) continue;
+    let workerJobId = existing?.id;
+    if (!workerJobId) {
+      const result = await generateStagedAutoReviewShotPrompt({
+        runId: run.id,
+        shotId,
+        stage: "video",
+        expectedStateDigest: stagedMetadataStateDigest(metadata),
+        idempotencyKey: key,
+        auth,
+        runtime: { publicUrl: getCachedPublicAppUrl() },
+        ...(automation.promptModel ? { model: automation.promptModel } : {}),
+      });
+      if ("workerJobId" in result) workerJobId = result.workerJobId;
+    }
+    if (!workerJobId) continue;
+    videoPromptJobs[shotId] = workerJobId;
+    recovered = true;
+  }
+  if (recovered) {
+    await saveContinuation(db, run, automation, {
+      status: "running",
+      errorCode: undefined,
+      failedAt: undefined,
+      workerJobIds: { videoPromptsByShot: videoPromptJobs },
+    });
+  }
+}
+
 export function getCompletedContinuationRecoveryStage(input: {
   shots: Array<Record<string, any>>;
   checkpoints: Array<Record<string, any>>;
@@ -544,6 +627,10 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     automation.status === "paused_error" &&
     automation.stage === "images" &&
     automation.errorCode === "image_results_incomplete";
+  const pausedAtVideoPrompts =
+    automation.status === "paused_error" &&
+    automation.stage === "video_prompts" &&
+    automation.errorCode === "video_prompt_generation_failed";
   if (automation.status !== "running") {
     if (automation.status === "completed") {
       // Completed continuations can be reopened only for an active parent run,
@@ -551,6 +638,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       // run status, while this CAS protects concurrent edits.
     } else if (
       !pausedAtImageResults &&
+      !pausedAtVideoPrompts &&
       !canAutoResumeContinuation(automation) &&
       !(
         automation.status === "paused_error" &&
@@ -577,6 +665,17 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   >;
   const checkpoints = metadata.stagedSequentialStoryboard
     .reviewCheckpoints as Array<Record<string, any>>;
+
+  if (pausedAtVideoPrompts) {
+    await recoverVideoPromptsWithViewerSideLabels({
+      db,
+      run,
+      auth: { userId: input.userId, tenantId: input.tenantId },
+      automation,
+      metadata,
+    });
+    return;
+  }
 
   if (
     automation.stage === "images" &&

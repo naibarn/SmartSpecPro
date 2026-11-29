@@ -109,11 +109,19 @@ describe("Marketplace Auto Review video prompt object continuity", () => {
       speakerSections: renderMarketplaceVideoSpeakerSections(turns.map((turn, index) => ({
         speaker: turn.speakerName,
         line: turn.line,
-        cue: index === 0 ? "person-1, viewer-left" : "person-2, viewer-right",
-        person: { id: `person-${index + 1}`, appearance: index === 0 ? "man in navy pajamas" : "woman in navy pajamas" },
+        cue: `person-${index + 1}`,
+        person: {
+          id: `person-${index + 1}`,
+          appearance: index === 0
+            ? "man in navy pajamas on viewer-left"
+            : "woman in navy pajamas on viewer-right",
+        },
       }))),
     });
     expect(prompt.length).toBeLessThan(1200);
+    expect(prompt).toContain("- ธีร์: person-1 — man in navy pajamas");
+    expect(prompt).toContain("- พิมพ์ชนก: person-2 — woman in navy pajamas");
+    expect(prompt).not.toMatch(/viewer-(?:left|right)/);
     expect(isMarketplaceAutoReviewVideoPromptComplete({
       value: prompt,
       approvedDialogue: turns.map(turn => `${turn.speakerName}: ${turn.line}`).join("\n"),

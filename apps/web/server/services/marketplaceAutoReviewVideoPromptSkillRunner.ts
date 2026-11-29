@@ -759,6 +759,12 @@ export type MarketplaceVideoSpeakerBinding = {
   cue: string;
 };
 
+export function removeMarketplaceViewerSideLabels(appearance: string): string {
+  return appearance
+    .replace(/\s*(?:(?:on|at)\s+(?:the\s+)?)?\bviewer-(?:left|center|right)\b/gi, " ")
+    .trim();
+}
+
 export function renderMarketplaceVideoSpeakerSections(
   bindings: readonly MarketplaceVideoSpeakerBinding[]
 ): string {
@@ -776,7 +782,10 @@ export function renderMarketplaceVideoSpeakerSections(
   return [
     "SPEAKER VISUAL MAP FOR THIS SHOT:",
     ...uniqueBindings.map(binding => {
-      const appearance = clean(binding.person.appearance, 100);
+      const appearance = clean(
+        removeMarketplaceViewerSideLabels(binding.person.appearance),
+        100
+      );
       return `- ${binding.speaker}: ${binding.cue}${appearance ? ` — ${appearance}` : ""}`;
     }),
     "",
