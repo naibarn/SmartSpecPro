@@ -128,10 +128,25 @@ export function StagedCheckpointReviewSurface(props: {
         promptOnly?: boolean;
       }> } | null)?.targets;
       const target = targets?.length === 1 ? targets[0] : null;
+      const promptRequest = rawVariables as {
+        stage?: "image" | "video";
+        shotId?: number;
+        idempotencyKey?: string;
+      } | null;
+      const queuedPromptNotice =
+        promptRequest?.idempotencyKey?.startsWith(
+          "ui-staged:generate-prompt-"
+        ) &&
+        (promptRequest.stage === "image" || promptRequest.stage === "video") &&
+        typeof promptRequest.shotId === "number"
+          ? `ส่งงานสร้าง Prompt ${promptRequest.stage === "image" ? "ภาพ" : "วิดีโอ"}ช็อตที่ ${promptRequest.shotId} เข้า Worker แล้ว — สถานะจะอัปเดตอัตโนมัติ`
+          : targets?.length && targets.every(item => item.promptOnly)
+            ? `ส่งงานสร้าง Prompt ${targets.length} ช็อตเข้า Worker แล้ว — สถานะจะอัปเดตอัตโนมัติ`
+            : null;
       setActionNotice(
         target && !target.promptOnly
           ? `ส่งงานสร้าง${target.stage === "image" ? "ภาพ" : "วิดีโอ"}ช็อตที่ ${target.shotId} เข้า Worker แล้ว — สถานะจะอัปเดตอัตโนมัติ`
-          : null
+          : queuedPromptNotice
       );
       await stateQuery.refetch();
       if (selectedConcept) await props.onStoryConceptConfirmed?.();

@@ -5708,10 +5708,6 @@ export function StagedCheckpointReviewPanel(props: {
                               !shot.imageArtifactHash ||
                               !shot.imageArtifactUrl ||
                               shot.speakerVisualBindingsComplete === false,
-                              confirmation: {
-                                title: `ยืนยันสร้าง Prompt วิดีโอช็อตที่ ${shot.shotId}`,
-                                description: `ระบบจะส่งการสร้าง Prompt วิดีโอช็อตที่ ${shot.shotId} เข้า Worker Jobs โดยใช้โมเดล ${promptModel ?? "อัตโนมัติ"}${promptReplacementWarning}`,
-                              },
                               title: isShotPromptPipelineBusy(shot.shotId)
                                 ? "Prompt ของช็อตนี้กำลังรอหรือทำงานใน Worker"
                                 : !shot.imageArtifactHash ||
