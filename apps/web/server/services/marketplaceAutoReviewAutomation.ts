@@ -5,6 +5,8 @@ import { getDb } from "../db";
 import { marketplaceAutoReviewRuns, workerJobs } from "../../drizzle/schema";
 import {
   StagedSequentialStoryboardMetadataV1Schema,
+  type HumanApprovalCheckpointV1,
+  type StagedSequentialStoryboardMetadataV1,
   type StagedSequentialStoryboardStateV1,
 } from "@shared/marketplaceAutoReview/stagedContracts";
 import { stagedMetadataStateDigest } from "./marketplaceAutoReviewStagedCheckpointOperations";
@@ -202,7 +204,10 @@ async function saveContinuation(
   run: RunRow,
   current: AutoContinuation,
   changed: Partial<AutoContinuation>,
-  storyboard?: StagedSequentialStoryboardStateV1
+  review?: Pick<
+    StagedSequentialStoryboardMetadataV1,
+    "planReview" | "stagedSequentialStoryboard"
+  >
 ): Promise<boolean> {
   if (!run.tenantId) return false;
   const metadata = record(run.metadataJson);
@@ -221,7 +226,7 @@ async function saveContinuation(
     .set({
       metadataJson: {
         ...metadata,
-        ...(storyboard ? { stagedSequentialStoryboard: storyboard } : {}),
+        ...review,
         stagedPipeline: {
           ...pipeline,
           autoContinuation: nextContinuation,
@@ -323,14 +328,52 @@ function imageResultApproved(
   );
 }
 
+function approveAutomaticResult(
+  checkpoint: HumanApprovalCheckpointV1,
+  referenceManifestHash: string | null,
+  userId: number,
+  approvedAt: string
+): HumanApprovalCheckpointV1 | null {
+  const model = checkpoint.approvedModel;
+  const provider = checkpoint.approvedProvider;
+  if (
+    !model ||
+    !provider ||
+    checkpoint.approvedSafetyVerdict !== "passed" ||
+    !referenceManifestHash ||
+    checkpoint.approvedReferenceManifestHash !== referenceManifestHash ||
+    checkpoint.estimatedCredits !== 0
+  ) {
+    return null;
+  }
+  if (checkpoint.state === "approved") {
+    return checkpoint.approvedHash === checkpoint.contentHash ? checkpoint : null;
+  }
+  const result = transitionStagedCheckpoint(checkpoint, {
+    type: "approve",
+    userId,
+    approvedAt,
+    expected: {
+      revision: checkpoint.revision,
+      contentHash: checkpoint.contentHash,
+      model,
+      provider,
+      safetyVerdict: checkpoint.approvedSafetyVerdict,
+      referenceManifestHash,
+      estimatedCredits: 0,
+    },
+  });
+  return result.ok ? result.checkpoint : null;
+}
+
 function prepareAutomaticImageResults(
   storyboard: StagedSequentialStoryboardStateV1,
-  userId: number
+  userId: number,
+  approvedAt: string
 ): StagedSequentialStoryboardStateV1 | null {
   if (!storyboard.shots.length) return null;
   const reviewCheckpoints = [...storyboard.reviewCheckpoints];
-  const approvedAt = new Date().toISOString();
-  const shots = [];
+  const shots: StagedSequentialStoryboardStateV1["shots"] = [];
   for (const shot of storyboard.shots) {
     const checkpoint = reviewCheckpoints
       .filter(item =>
@@ -343,41 +386,11 @@ function prepareAutomaticImageResults(
     if (!contentHash || !text(shot.imageArtifactUrl) || checkpoint?.contentHash !== contentHash) {
       return null;
     }
-    if (checkpoint.state === "approved") {
-      shots.push(shot);
-      continue;
-    }
-    const model = checkpoint.approvedModel;
-    const provider = checkpoint.approvedProvider;
-    const referenceManifestHash = checkpoint.approvedReferenceManifestHash;
-    const estimatedCredits = checkpoint.estimatedCredits;
-    if (
-      checkpoint.state !== "awaiting" ||
-      !model ||
-      !provider ||
-      checkpoint.approvedSafetyVerdict !== "passed" ||
-      !referenceManifestHash ||
-      referenceManifestHash !== storyboard.referenceManifestHash ||
-      estimatedCredits !== 0
-    ) {
-      return null;
-    }
-    const approval = transitionStagedCheckpoint(checkpoint, {
-      type: "approve",
-      userId,
-      approvedAt,
-      expected: {
-        revision: checkpoint.revision,
-        contentHash,
-        model,
-        provider,
-        safetyVerdict: checkpoint.approvedSafetyVerdict,
-        referenceManifestHash,
-        estimatedCredits,
-      },
-    });
-    if (!approval.ok) return null;
-    reviewCheckpoints[reviewCheckpoints.indexOf(checkpoint)] = approval.checkpoint;
+    const approved = approveAutomaticResult(
+      checkpoint, storyboard.referenceManifestHash, userId, approvedAt
+    );
+    if (!approved) return null;
+    reviewCheckpoints[reviewCheckpoints.indexOf(checkpoint)] = approved;
     shots.push(shot.state === "image_result_awaiting"
       ? { ...shot, state: "image_result_approved" }
       : shot);
@@ -567,23 +580,56 @@ export async function reconcileStagedAutoReviewAutomation(input: {
 
   if (
     automation.stage === "images" &&
-    (automation.status === "running" || pausedAtImageResults) &&
-    metadata.stagedSequentialStoryboard.planRevision === automation.planRevision
+    (automation.status === "running" || pausedAtImageResults)
   ) {
-    const imageWorkInFlight = imageTaskStates(rawMetadata, shots).some(({ task }) =>
-      TASK_IN_FLIGHT_STATUSES.has(text(task.status))
-    );
-    const storyboard = imageWorkInFlight
-      ? null
-      : prepareAutomaticImageResults(metadata.stagedSequentialStoryboard, run.userId);
-    if (storyboard) {
-      await saveContinuation(db, run, automation, {
-        status: "running",
-        stage: "speaker_matching",
-        errorCode: undefined,
-        failedAt: undefined,
-      }, storyboard);
-      return;
+    const currentStoryboard = metadata.stagedSequentialStoryboard;
+    const revision = currentStoryboard.planRevision;
+    // A user-authored story edit preserves the start frames. Only adopt that
+    // exact next revision, and only when every frame still matches its result.
+    const userEdit =
+      pausedAtImageResults &&
+      revision === automation.planRevision + 1 &&
+      plan.planRevision === revision &&
+      plan.storyPlanHash === currentStoryboard.storyPlanHash &&
+      metadata.planReview.planRevision === revision
+        ? currentStoryboard.reviewCheckpoints.find(item =>
+            item.kind === "story_plan" &&
+            item.revision === revision &&
+            item.contentHash === currentStoryboard.storyPlanHash &&
+            item.approvedModel === "user-edit" &&
+            item.approvedProvider === "user" &&
+            item.state !== "superseded"
+          )
+        : undefined;
+    if (revision === automation.planRevision || userEdit) {
+      const imageWorkInFlight = imageTaskStates(rawMetadata, shots).some(({ task }) =>
+        TASK_IN_FLIGHT_STATUSES.has(text(task.status))
+      );
+      const approvedAt = new Date().toISOString();
+      const storyboard = imageWorkInFlight ? null : prepareAutomaticImageResults(
+        currentStoryboard, run.userId, approvedAt
+      );
+      if (storyboard) {
+        let planReview = metadata.planReview;
+        if (userEdit) {
+          const approvedEdit = approveAutomaticResult(
+            userEdit, storyboard.referenceManifestHash, run.userId, approvedAt
+          );
+          if (!approvedEdit) return;
+          storyboard.reviewCheckpoints[storyboard.reviewCheckpoints.indexOf(userEdit)] =
+            approvedEdit;
+          storyboard.storyPlanStatus = "approved";
+          planReview = { ...planReview, status: "approved", approvedRevision: revision };
+        }
+        await saveContinuation(db, run, automation, {
+          status: "running",
+          stage: "speaker_matching",
+          planRevision: revision,
+          errorCode: undefined,
+          failedAt: undefined,
+        }, { planReview, stagedSequentialStoryboard: storyboard });
+        return;
+      }
     }
   }
   if (pausedAtImageResults) return;

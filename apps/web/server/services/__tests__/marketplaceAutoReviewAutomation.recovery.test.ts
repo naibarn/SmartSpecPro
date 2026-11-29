@@ -203,6 +203,51 @@ describe("automatic image results", () => {
       );
     }
   );
+
+  it("resumes a stalled run after a user story edit that kept the existing image", async () => {
+    const { auth, db, row } = imageResultRun("paused_error");
+    const metadata = row.metadataJson;
+    Object.assign(metadata.planReview, {
+      status: "awaiting",
+      planRevision: 3,
+      approvedRevision: null,
+    });
+    Object.assign(metadata.stagedPipeline.plan, {
+      planRevision: 3,
+      storyPlanHash: "edited-story",
+    });
+    Object.assign(metadata.stagedSequentialStoryboard, {
+      planRevision: 3,
+      storyPlanHash: "edited-story",
+      storyPlanStatus: "awaiting",
+    });
+    metadata.stagedSequentialStoryboard.reviewCheckpoints.push(buildStagedCheckpoint({
+      checkpointId: "edited-story-checkpoint",
+      kind: "story_plan",
+      revision: 3,
+      contentHash: "edited-story",
+      model: "user-edit",
+      provider: "user",
+      estimatedCredits: 0,
+      referenceManifestHash: "current-references",
+    }));
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      stage: "speaker_matching",
+      planRevision: 3,
+    });
+    expect(row.metadataJson.planReview).toMatchObject({
+      status: "approved",
+      approvedRevision: 3,
+    });
+    expect(row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints.map(item => item.state))
+      .toEqual(["approved", "approved"]);
+    expect(row.metadataJson.stagedSequentialStoryboard.shots[0].imageArtifactHash)
+      .toBe("current-image");
+  });
 });
 
 describe("missingApprovedVideoPromptShots", () => {
