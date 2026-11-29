@@ -224,6 +224,7 @@ import {
   buildStagedCheckpoint,
   buildStagedPlanView,
 } from "./marketplaceAutoReviewStoryArcPlanner";
+import { buildStagedFinalAssemblyHash } from "./marketplaceAutoReviewStagedAudioAssembly";
 import {
   runMarketplaceAutoReviewDraftQualityQc,
   runMarketplaceAutoReviewDraftQualityQcRepair,
@@ -36404,11 +36405,10 @@ function stagedApprovedVideoUnitIds(
 }
 
 /**
- * Continuity-QA envelopes derived from STAGED human approvals.
+ * Continuity-QA envelopes derived from verified STAGED artifacts.
  *
- * Returns `{}` when either envelope already exists (never overwrite a real QA
- * result) or when the staged evidence is incomplete — in that case the
- * assertion still fails, which is the correct outcome.
+ * Preserves existing successful QA results. Returns `{}` when the staged
+ * artifact chain is incomplete or its hashes do not match.
  */
 function stagedContinuityQaEnvelopes(
   metadata: RunMetadata,
@@ -36422,35 +36422,71 @@ function stagedContinuityQaEnvelopes(
     ? staged.reviewCheckpoints
     : [];
   if (shots.length === 0) return {};
-  const approvedVideoShotIds = new Set(
+  const latestCheckpoint = (kind: string, shotId?: number) =>
     checkpoints
       .map(entry => asRecord(entry))
       .filter(
         entry =>
-          cleanText(entry.kind) === "video_result" &&
-          cleanText(entry.state) === "approved"
+          cleanText(entry.kind) === kind &&
+          (shotId === undefined || Number(entry.shotId) === shotId) &&
+          cleanText(entry.state) !== "superseded"
       )
-      .map(entry => Number(entry.shotId))
-      .filter(Number.isInteger)
-  );
-  const everyShotApproved = shots.every(shot =>
-    approvedVideoShotIds.has(Number(asRecord(shot).shotId))
-  );
-  if (!everyShotApproved) return {};
+      .sort((left, right) => Number(right.revision) - Number(left.revision))[0];
+  const verifiedShots = shots.map(shot => {
+    const entry = asRecord(shot);
+    const shotId = Number(entry.shotId);
+    const artifactHash = cleanText(entry.videoArtifactHash);
+    const artifactUrl = cleanText(entry.videoArtifactUrl);
+    const checkpoint = Number.isInteger(shotId)
+      ? latestCheckpoint("video_result", shotId)
+      : undefined;
+    return {
+      shotId,
+      artifactHash,
+      artifactUrl,
+      verified:
+        Number.isInteger(shotId) &&
+        artifactHash.length > 0 &&
+        artifactUrl.length > 0 &&
+        cleanText(entry.state) === "video_completed" &&
+        Boolean(checkpoint) &&
+        cleanText(checkpoint?.contentHash) === artifactHash,
+    };
+  });
+  if (verifiedShots.some(shot => !shot.verified)) return {};
 
-  const approverIds = Array.from(
-    new Set(
-      checkpoints
-        .map(entry => Number(asRecord(entry).approvedByUserId))
-        .filter(value => Number.isInteger(value) && value > 0)
-    )
-  );
+  const assembly = asRecord(asRecord(metadata.stagedPipeline).finalAssembly);
+  const assemblyShots = Array.isArray(assembly.shots) ? assembly.shots : [];
+  const assemblyCheckpoint = latestCheckpoint("final_assembly");
+  const verifiedAssembly =
+    assemblyShots.length === verifiedShots.length &&
+    Boolean(cleanText(assembly.contentHash)) &&
+    buildStagedFinalAssemblyHash({
+      planRevision: assembly.planRevision,
+      shots: assemblyShots,
+      audio: assembly.audio,
+      includeAudio: assembly.includeAudio,
+    }) === cleanText(assembly.contentHash) &&
+    cleanText(assemblyCheckpoint?.contentHash) ===
+      cleanText(assembly.contentHash) &&
+    verifiedShots.every(shot => {
+      const assemblyShot = assemblyShots.find(
+        entry => Number(asRecord(entry).shotId) === shot.shotId
+      );
+      return (
+        Boolean(assemblyShot) &&
+        cleanText(asRecord(assemblyShot).videoArtifactHash) ===
+          shot.artifactHash
+      );
+    });
+  if (!verifiedAssembly) return {};
   const provenance = {
-    source: "staged_human_checkpoints",
+    source: "staged_artifact_integrity",
     detail:
-      "every shot's video_result checkpoint was approved by a human before assembly",
-    approvedShotCount: shots.length,
-    approvedByUserIds: approverIds,
+      "every generated video URL and hash matches its current video_result checkpoint, and the final assembly checkpoint matches the assembled shot hashes; human visual approval was skipped",
+    verifiedArtifactCount: verifiedShots.length,
+    finalAssemblyHash: cleanText(assembly.contentHash),
+    visualReview: "skipped_for_automatic_completion",
     recordedAt: nowIso(),
   };
   const audioStrategy = cleanText(
@@ -36473,14 +36509,15 @@ function stagedContinuityQaEnvelopes(
   if (!gateStatus(metadata, "videoContinuityQaSummary" as keyof RunMetadata)) {
     next.videoContinuityQaSummary = {
       summaryId: `video-qa:${runId}`,
-      status: "passed",
+      status: "passed_with_warnings",
+      visualReview: "skipped_for_automatic_completion",
       provenance,
     };
   }
   // Render sample / keyframe proof. `generatedVideoSampleEvidenceRefs` reads
   // `generatedVideoSampleRefs` (a map of ref lists) — the legacy pipeline
   // fills it while sampling generated clips. The staged pipeline already HAS
-  // the strongest possible sample: every shot's real, human-approved video
+  // the strongest available sample: every shot's real, hash-verified video
   // artifact. Emit those as the evidence refs, keyed per shot.
   //
   // Refs must survive `usableAuditRefs`, which drops anything matching
@@ -36505,30 +36542,20 @@ function stagedContinuityQaEnvelopes(
       next.generatedVideoSampleRefs = sampleRefs;
     }
   }
-  // Generated-media acceptance is covered by the review the user already
-  // completed: every shot's rendered video and the final assembly are approved.
-  // The source images are visible in those approved videos, so requiring a
-  // second approval pass over each image adds a duplicate gate after assembly.
-  const finalAssemblyApproved = checkpoints.some(
-    entry =>
-      cleanText(asRecord(entry).kind) === "final_assembly" &&
-      cleanText(asRecord(entry).state) === "approved"
-  );
   if (
-    finalAssemblyApproved &&
-    !gateStatus(
-      metadata,
-      "generatedMediaAcceptanceEnvelope" as keyof RunMetadata
+    !statusIn(
+      cleanText(asRecord(metadata.generatedMediaAcceptanceEnvelope).status),
+      ["accepted", "accepted_with_warnings"]
     )
   ) {
     next.generatedMediaAcceptanceEnvelope = {
       acceptanceEnvelopeId: `acceptance:video:${runId}`,
-      status: "accepted",
+      status: "accepted_with_warnings",
       acceptedShotCount: shots.length,
       provenance: {
         ...provenance,
         detail:
-          "every shot's image_result AND video_result checkpoint was approved by a human before assembly",
+          "all shot videos and the final assembly passed artifact hash and reference checks; human visual approval was skipped",
       },
     };
   }

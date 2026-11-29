@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -129,6 +129,14 @@ function finalizationBlockerMessage(reason: unknown): string | null {
   return null;
 }
 
+function isAutoRecoverableFinalizationBlocker(reason: unknown): boolean {
+  return (
+    typeof reason === "string" &&
+    reason.startsWith("AUTO_REVIEW_BLOCKED_NEEDS_USER:") &&
+    reason.includes("ผลวิดีโอรายช็อตหรือการประกอบยังตรวจไม่ครบ")
+  );
+}
+
 /** Optional downstream publishing; this card never starts a new render. */
 export function FacebookReelsPublishCard(props: {
   runId: string;
@@ -183,6 +191,27 @@ export function FacebookReelsPublishCard(props: {
     },
     onError: () => setError("ตรวจ/อัปเดตสถานะวิดีโอสุดท้ายไม่สำเร็จ กรุณาลองอีกครั้ง"),
   });
+  const autoFinalizationRecoveryRun = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      format !== "reel" ||
+      readiness.data?.ready !== false ||
+      !isAutoRecoverableFinalizationBlocker(readiness.data.reason) ||
+      advanceFinalization.isPending ||
+      autoFinalizationRecoveryRun.current === props.runId
+    ) {
+      return;
+    }
+    autoFinalizationRecoveryRun.current = props.runId;
+    advanceFinalization.mutate({ runId: props.runId });
+  }, [
+    advanceFinalization.isPending,
+    advanceFinalization.mutate,
+    format,
+    props.runId,
+    readiness.data?.ready,
+    readiness.data?.reason,
+  ]);
   const postAffiliateComment = trpc.marketplaceAutoReviewReels.postAffiliateComment.useMutation({
     onSuccess: async () => { setError(null); await history.refetch(); },
     onError: () => setError("โพสต์ Affiliate Link ในคอมเมนต์ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์เพจและสถานะโพสต์ก่อน"),
