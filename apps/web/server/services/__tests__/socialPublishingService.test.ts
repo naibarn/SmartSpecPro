@@ -73,11 +73,48 @@ function createUpdateChain() {
   return { set };
 }
 
+function createAutoReviewPublishingDb() {
+  return {
+    select: vi.fn(() => createSelectChain([{
+      id: 44,
+      tenantId: "tenant-1",
+      pageId: 7,
+      provider: "meta",
+      providerPostId: null,
+      status: "draft",
+      contentText: "Product demonstration",
+      contentLink: "https://shopee.co.th/product/1/2",
+      mediaRefs: ["https://cdn.example/product.mp4"],
+      metadata: { source: "marketplace_auto_review_reels", productRef: "marketplace-product-1" },
+      scheduledAt: null,
+      publishedAt: null,
+      errorMessage: null,
+      createdAt: new Date("2026-03-24T12:00:00.000Z"),
+      updatedAt: new Date("2026-03-24T12:00:00.000Z"),
+      pageTenantId: "tenant-1",
+      providerPageId: "page-7",
+      pageName: "Main Page",
+      pageCategory: "Business",
+      pageStatus: "active",
+      selectedForPublishing: true,
+      pageMetadata: { canCreateContent: true },
+      grantedScopes: ["pages_show_list", "pages_manage_posts", "pages_read_engagement"],
+      connectionMetadata: { permissionVerificationStatus: "verified" },
+      encryptedPageAccessToken: "encrypted-token",
+      tokenExpiresAt: null,
+    }])),
+    update: vi.fn(() => createUpdateChain()),
+    insert: vi.fn(),
+  };
+}
+
 describe("socialPublishingService", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.PYTHON_BACKEND_URL = "http://python.test";
     process.env.SMARTSPEC_WEB_GATEWAY_TOKEN = "test-internal-token";
+    delete process.env.SMARTAIHUB_COMPLIANCE_CORE_URL;
+    delete process.env.SMARTAIHUB_COMPLIANCE_SERVICE_KEY;
     vi.spyOn(Date, "now").mockReturnValue(new Date("2026-03-24T12:15:00.000Z").getTime());
     mocks.mockGetDb.mockReset();
     mockFetch.mockReset();
@@ -303,6 +340,25 @@ describe("socialPublishingService", () => {
       eventType: "social_publishing_post_published",
       userId: 42,
     }));
+  });
+
+  it("fails closed before provider dispatch for Auto Review commercial content when Core is unavailable", async () => {
+    mocks.mockGetDb.mockReturnValue(createAutoReviewPublishingDb());
+
+    await expect(publishPublishingPostNow({ tenantId: "tenant-1", userId: 42, postId: 44 }))
+      .rejects.toThrow("ยังตรวจสอบการโฆษณาสินค้าไม่ได้");
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("does not schedule Auto Review commercial content without a current Core check", async () => {
+    mocks.mockGetDb.mockReturnValue(createAutoReviewPublishingDb());
+
+    await expect(schedulePublishingPost({
+      tenantId: "tenant-1",
+      userId: 42,
+      postId: 44,
+      scheduledAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    })).rejects.toThrow("ยังตรวจสอบการโฆษณาสินค้าไม่ได้");
   });
 
   it("publishPublishingPostNow rejects when Facebook Page access is missing", async () => {

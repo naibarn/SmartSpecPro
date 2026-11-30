@@ -13,10 +13,11 @@ import {
   startMarketplaceAutoReviewReelsPublish,
 } from "../marketplaceAutoReviewReelsService";
 
-const { getDb, listPublishingPages, createControlPlaneJob } = vi.hoisted(() => ({
+const { getDb, listPublishingPages, createControlPlaneJob, validateLegacyCommercialPublish } = vi.hoisted(() => ({
   getDb: vi.fn(),
   listPublishingPages: vi.fn(),
   createControlPlaneJob: vi.fn(),
+  validateLegacyCommercialPublish: vi.fn(),
 }));
 vi.mock("../../db", async importOriginal => ({ ...await importOriginal<typeof import("../../db")>(), getDb }));
 vi.mock("../jobControlPlaneGateway", async importOriginal => ({
@@ -27,6 +28,7 @@ vi.mock("../socialPublishingService", async importOriginal => ({
   ...await importOriginal<typeof import("../socialPublishingService")>(),
   listPublishingPages,
 }));
+vi.mock("../legacyComplianceService", () => ({ validateLegacyCommercialPublish }));
 
 describe("Auto Review Reel publishing from the final render", () => {
   const scope = { tenantId: "tenant-1", userId: 42, runId: "mar_example" };
@@ -53,6 +55,7 @@ describe("Auto Review Reel publishing from the final render", () => {
     render?: ReadonlyArray<Record<string, unknown>>;
     artifacts?: ReadonlyArray<Record<string, unknown>>;
   } = {}) {
+    validateLegacyCommercialPublish.mockReset().mockResolvedValue({ commercial: true, checks: [] });
     const rows = new Map<unknown, ReadonlyArray<Record<string, unknown>>>([
       [marketplaceAutoReviewRuns, [{
         id: scope.runId, productId: "product-1", outputMode: "full_video",
@@ -113,6 +116,26 @@ describe("Auto Review Reel publishing from the final render", () => {
         jobType: "social.facebook.reels.publish",
         input: expect.objectContaining({ postId: 15, runId: scope.runId }),
       }),
+    }));
+  });
+
+  it("does not create a publishing intent or worker job when Core rejects the commercial artifact", async () => {
+    const { inserted } = mockPackage();
+    validateLegacyCommercialPublish.mockRejectedValue(new Error("COMPLIANCE_BLOCKED"));
+
+    await expect(startMarketplaceAutoReviewReelsPublish(publication)).rejects.toThrow("COMPLIANCE_BLOCKED");
+    expect(inserted).not.toHaveBeenCalled();
+    expect(createControlPlaneJob).not.toHaveBeenCalled();
+  });
+
+  it("schedules the shared worker at the due time so compliance is checked at dispatch", async () => {
+    mockPackage();
+    const scheduledAt = new Date(Date.now() + 60 * 60_000).toISOString();
+
+    await startMarketplaceAutoReviewReelsPublish({ ...publication, scheduledAt });
+
+    expect(createControlPlaneJob).toHaveBeenCalledWith(expect.objectContaining({
+      definition: expect.objectContaining({ scheduledAt }),
     }));
   });
 

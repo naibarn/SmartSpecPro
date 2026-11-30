@@ -24773,6 +24773,103 @@ export const marketplaceProductAffiliateLinks = pgTable(
   ]
 );
 
+export const marketplaceProductComplianceProfiles = pgTable(
+  "marketplace_product_compliance_profiles",
+  {
+    id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+    tenantId: varchar("tenant_id", { length: 36 }).notNull().references(() => tenants.id, { onDelete: "restrict" }),
+    productId: varchar("product_id", { length: 64 }).notNull().references(() => marketplaceProducts.id, { onDelete: "cascade" }),
+    categoryId: varchar("category_id", { length: 96 }),
+    classificationStatus: varchar("classification_status", { length: 32 }).notNull().default("CLASSIFICATION_REQUIRED"),
+    productAuthorizationStatus: varchar("product_authorization_status", { length: 32 }).notNull().default("UNVERIFIED"),
+    advertisingAuthorizationStatus: varchar("advertising_authorization_status", { length: 32 }).notNull().default("UNVERIFIED"),
+    productIdentity: jsonb("product_identity").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    createdByUserId: integer("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    verifiedByUserId: integer("verified_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    uniqueIndex("marketplace_product_compliance_profiles_tenant_product_uq").on(t.tenantId, t.productId),
+    index("marketplace_product_compliance_profiles_tenant_idx").on(t.tenantId, t.updatedAt),
+    check("marketplace_product_compliance_profiles_verified_check", sql`${t.classificationStatus} <> 'VERIFIED' OR (${t.verifiedByUserId} IS NOT NULL AND ${t.verifiedAt} IS NOT NULL)`),
+  ],
+);
+
+export const marketplaceProductComplianceEvidence = pgTable(
+  "marketplace_product_compliance_evidence",
+  {
+    id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+    tenantId: varchar("tenant_id", { length: 36 }).notNull().references(() => tenants.id, { onDelete: "restrict" }),
+    profileId: varchar("profile_id", { length: 36 }).notNull().references(() => marketplaceProductComplianceProfiles.id, { onDelete: "restrict" }),
+    evidenceType: varchar("evidence_type", { length: 64 }).notNull(),
+    evidenceRef: varchar("evidence_ref", { length: 512 }).notNull(),
+    digest: varchar("digest", { length: 64 }).notNull(),
+    jurisdiction: varchar("jurisdiction", { length: 16 }).notNull().default("TH"),
+    platform: varchar("platform", { length: 64 }),
+    mediaType: varchar("media_type", { length: 64 }),
+    licenseeRef: varchar("licensee_ref", { length: 192 }),
+    validFrom: timestamp("valid_from", { withTimezone: true }),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    verificationStatus: varchar("verification_status", { length: 24 }).notNull().default("UNVERIFIED"),
+    createdByUserId: integer("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    verifiedByUserId: integer("verified_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index("marketplace_product_compliance_evidence_profile_idx").on(t.tenantId, t.profileId, t.createdAt),
+    check("marketplace_product_compliance_evidence_digest_check", sql`${t.digest} ~ '^[a-f0-9]{64}$'`),
+    check("marketplace_product_compliance_evidence_status_check", sql`${t.verificationStatus} IN ('UNVERIFIED', 'VERIFIED')`),
+    check("marketplace_product_compliance_evidence_verified_check", sql`${t.verificationStatus} <> 'VERIFIED' OR (${t.verifiedByUserId} IS NOT NULL AND ${t.verifiedAt} IS NOT NULL)`),
+  ],
+);
+
+export const legacyComplianceAssessments = pgTable(
+  "legacy_compliance_assessments",
+  {
+    id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+    tenantId: varchar("tenant_id", { length: 36 }).notNull().references(() => tenants.id, { onDelete: "restrict" }),
+    productId: varchar("product_id", { length: 64 }).references(() => marketplaceProducts.id, { onDelete: "set null" }),
+    productRef: varchar("product_ref", { length: 192 }),
+    artifactRef: varchar("artifact_ref", { length: 192 }),
+    checkpoint: varchar("checkpoint", { length: 48 }).notNull(),
+    action: varchar("action", { length: 32 }).notNull(),
+    platform: varchar("platform", { length: 64 }),
+    jurisdiction: varchar("jurisdiction", { length: 16 }).notNull(),
+    contentDigest: varchar("content_digest", { length: 64 }).notNull(),
+    contentVersion: varchar("content_version", { length: 160 }).notNull(),
+    decision: varchar("decision", { length: 24 }).notNull(),
+    verificationStatus: varchar("verification_status", { length: 32 }).notNull(),
+    coreReceiptId: varchar("core_receipt_id", { length: 36 }),
+    policyVersions: jsonb("policy_versions").$type<Array<{ packId: string; version: string }>>().notNull().default(sql`'[]'::jsonb`),
+    findingsSummary: jsonb("findings_summary").$type<Array<Record<string, unknown>>>().notNull().default(sql`'[]'::jsonb`),
+    createdByUserId: integer("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [
+    index("legacy_compliance_assessments_scope_idx").on(t.tenantId, t.productId, t.createdAt),
+    check("legacy_compliance_assessments_digest_check", sql`${t.contentDigest} ~ '^[a-f0-9]{64}$'`),
+    check("legacy_compliance_assessments_decision_check", sql`${t.decision} IN ('ALLOW', 'WARN', 'RESTRICT', 'LICENSE_REQUIRED', 'BLOCK')`),
+  ],
+);
+
+export const legacyComplianceAuditEvents = pgTable(
+  "legacy_compliance_audit_events",
+  {
+    id: varchar("id", { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+    tenantId: varchar("tenant_id", { length: 36 }).notNull().references(() => tenants.id, { onDelete: "restrict" }),
+    actorUserId: integer("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+    eventType: varchar("event_type", { length: 64 }).notNull(),
+    subjectRef: varchar("subject_ref", { length: 192 }).notNull(),
+    reasonCode: varchar("reason_code", { length: 128 }),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  t => [index("legacy_compliance_audit_scope_idx").on(t.tenantId, t.createdAt)],
+);
+
 export const marketplaceCaptureInsights = pgTable(
   "marketplace_capture_insights",
   {
@@ -26148,6 +26245,12 @@ export type InsertMarketplaceCaptureAsset =
   typeof marketplaceCaptureAssets.$inferInsert;
 export type MarketplaceProduct = typeof marketplaceProducts.$inferSelect;
 export type InsertMarketplaceProduct = typeof marketplaceProducts.$inferInsert;
+export type MarketplaceProductComplianceProfile = typeof marketplaceProductComplianceProfiles.$inferSelect;
+export type InsertMarketplaceProductComplianceProfile = typeof marketplaceProductComplianceProfiles.$inferInsert;
+export type MarketplaceProductComplianceEvidence = typeof marketplaceProductComplianceEvidence.$inferSelect;
+export type InsertMarketplaceProductComplianceEvidence = typeof marketplaceProductComplianceEvidence.$inferInsert;
+export type LegacyComplianceAssessment = typeof legacyComplianceAssessments.$inferSelect;
+export type LegacyComplianceAuditEvent = typeof legacyComplianceAuditEvents.$inferSelect;
 export type MarketplaceProductImage =
   typeof marketplaceProductImages.$inferSelect;
 export type InsertMarketplaceProductImage =
@@ -33041,7 +33144,7 @@ export const complianceDecisionReceipts = pgTable(
     productRef: varchar("product_ref", { length: 192 }),
     contentDigest: varchar("content_digest", { length: 64 }).notNull(),
     contentVersion: varchar("content_version", { length: 128 }).notNull(),
-    platform: varchar("platform", { length: 64 }).notNull(),
+    platform: varchar("platform", { length: 64 }),
     jurisdiction: varchar("jurisdiction", { length: 16 }).notNull(),
     decision: varchar("decision", { length: 24 }).notNull(),
     verificationStatus: varchar("verification_status", { length: 32 }).notNull(),

@@ -8,6 +8,11 @@ import {
   compliancePolicySources,
   compliancePolicyVersions,
   complianceRegressionCases,
+  complianceDecisionReceipts,
+  marketplaceProductComplianceEvidence,
+  marketplaceProductComplianceProfiles,
+  legacyComplianceAssessments,
+  legacyComplianceAuditEvents,
 } from "./schema";
 
 describe("SPEC-327 compliance control-plane schema", () => {
@@ -29,5 +34,25 @@ describe("SPEC-327 compliance control-plane schema", () => {
       expect(columns[name as keyof typeof columns]).toBeDefined();
     }
     expect(getTableColumns(complianceAuditEvents).evidenceDigest).toBeDefined();
+  });
+});
+
+describe("SPEC-327 Legacy app data-plane schema", () => {
+  it("keeps product classification, authorization, evidence, and assessment tenant-scoped", () => {
+    const profiles = getTableColumns(marketplaceProductComplianceProfiles);
+    for (const name of ["tenantId", "productId", "categoryId", "classificationStatus", "productAuthorizationStatus", "advertisingAuthorizationStatus", "productIdentity", "verifiedByUserId", "verifiedAt"]) {
+      expect(profiles[name as keyof typeof profiles]).toBeDefined();
+    }
+    const evidence = getTableColumns(marketplaceProductComplianceEvidence);
+    for (const name of ["tenantId", "profileId", "evidenceType", "evidenceRef", "digest", "verificationStatus", "validFrom", "validUntil", "verifiedByUserId", "verifiedAt"]) {
+      expect(evidence[name as keyof typeof evidence]).toBeDefined();
+    }
+    expect(getTableColumns(legacyComplianceAssessments).coreReceiptId).toBeDefined();
+    expect(getTableColumns(legacyComplianceAssessments).findingsSummary).toBeDefined();
+    expect(getTableColumns(legacyComplianceAuditEvents).eventType).toBeDefined();
+  });
+
+  it("allows channel-neutral compliance receipts for story and intake checks", () => {
+    expect(getTableColumns(complianceDecisionReceipts).platform.notNull).toBe(false);
   });
 });

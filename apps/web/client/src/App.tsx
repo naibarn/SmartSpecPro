@@ -164,6 +164,15 @@ const MarketplaceCaptureProducts = lazy(
 const MarketplaceCaptureProductDetail = lazy(
   () => import("./pages/MarketplaceCaptureProductDetail")
 );
+const MarketplaceProductCompliancePage = lazy(
+  () => import("./pages/MarketplaceProductCompliancePage")
+);
+const AdminProductComplianceReview = lazy(
+  () => import("./pages/AdminProductComplianceReview")
+);
+const AdminCompliancePolicyRegistry = lazy(
+  () => import("./pages/AdminCompliancePolicyRegistry")
+);
 const MarketplaceAutoReviewWorkflowPage = lazy(
   () => import("./pages/MarketplaceAutoReviewWorkflowPage")
 );
@@ -816,6 +825,11 @@ function Router() {
               <MarketplaceAutoReviewWorkflowPage />
             </RequireAuth>
           </Route>
+          <Route path="/marketplace-capture/products/:productId/compliance">
+            <RequireAuth>
+              <MarketplaceProductCompliancePage />
+            </RequireAuth>
+          </Route>
           <Route path="/marketplace-capture/products/:productId">
             <RequireAuth>
               <MarketplaceCaptureProductDetail />
@@ -1010,6 +1024,16 @@ function Router() {
           <Route path="/admin/marketplace-capture">
             <RequireAdmin>
               <AdminMarketplaceCapture />
+            </RequireAdmin>
+          </Route>
+          <Route path="/admin/product-compliance">
+            <RequireAdmin>
+              <AdminProductComplianceReview />
+            </RequireAdmin>
+          </Route>
+          <Route path="/admin/compliance-policies">
+            <RequireAdmin>
+              <AdminCompliancePolicyRegistry />
             </RequireAdmin>
           </Route>
           <Route path="/admin/dashboard">

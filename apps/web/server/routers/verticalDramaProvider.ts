@@ -15,6 +15,7 @@
  * file here.
  */
 
+import crypto from "node:crypto";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
@@ -27,6 +28,8 @@ import {
   verticalDramaRunArtifacts,
 } from "../../drizzle/schema";
 import { auditLogger } from "../services/auditLogger";
+import { LegacyComplianceClient, type LegacyComplianceSubmission } from "../services/legacyComplianceClient";
+import { getMarketplaceProductComplianceForPublish } from "../services/marketplaceProductComplianceService";
 import {
   resolveVideoModels,
   resolveVideoModelId,
@@ -516,6 +519,7 @@ export const verticalDramaProviderRouter = router({
     .input(
       ownerScopeSchema.extend({
         config: tieInConfigSchema,
+        complianceProductRef: z.string().trim().min(1).max(64).optional(),
         episodeNumber: z.number().int().min(1),
         shotNumbers: z.array(z.number().int().min(1).max(9)).max(9),
         storyFunction: z.string().max(2000),
@@ -554,6 +558,84 @@ export const verticalDramaProviderRouter = router({
       };
       const result = planTieIn(planInput);
 
+      // Shared Core review applies to the commercial tie-in. Story generation
+      // remains available when the product is unclassified or Core is offline.
+      const claimRefs = (input.proposedClaims ?? []).map((claim) =>
+        crypto.createHash("sha256").update(claim.trim()).digest("hex").slice(0, 32),
+      );
+      const productRef = input.complianceProductRef ?? `vertical-drama:${seriesId}:${runId}`;
+      let linkedProduct = null;
+      if (input.complianceProductRef) {
+        linkedProduct = await getMarketplaceProductComplianceForPublish({ tenantId, userId, productId: input.complianceProductRef });
+        if (!linkedProduct) throw new TRPCError({ code: "NOT_FOUND", message: "Linked marketplace product not found" });
+      }
+      const contentDigest = crypto.createHash("sha256").update(JSON.stringify({
+        productRef,
+        config: { productSource: input.config.productSource ?? "manual", productCategory: input.config.productCategory ?? null },
+        storyFunction: input.storyFunction,
+        claimRefs,
+        disclosureRequired: result.usage.disclosureRequired,
+      })).digest("hex");
+      const complianceSubmission: LegacyComplianceSubmission = {
+        action: "CONTINUE_STORY",
+        checkpoint: "SCRIPT_STORYBOARD",
+        jurisdiction: "TH",
+        platform: null,
+        commerciality: "COMMERCIAL",
+        product: linkedProduct?.product ?? {
+          ref: productRef,
+          categoryId: null,
+          classificationStatus: "CLASSIFICATION_REQUIRED",
+        },
+        disclosure: { platformDisclosureEnabled: false },
+        aiGenerated: true,
+        claimRefs,
+        evidence: linkedProduct?.evidence ?? [],
+        contentDigest,
+        contentVersion: `vd-tiein:${seriesId}:${episodeId}:${runId}:${contentDigest.slice(0, 16)}`.slice(0, 160),
+        idempotencyKey: `vd-tiein:${seriesId}:${episodeId}:${runId}:${crypto.randomUUID()}`,
+      };
+      let sharedCompliance: {
+        decision: string;
+        verificationStatus: string;
+        receiptId: string;
+        policyVersions: Array<{ packId: string; version: string }>;
+        reasonCodes: string[];
+      } | null = null;
+      let sharedComplianceUnavailable = false;
+      if (input.config.enabled) {
+        try {
+          const checked = await new LegacyComplianceClient().check(tenantId, complianceSubmission);
+          sharedCompliance = {
+            decision: checked.evaluation.decision,
+            verificationStatus: checked.evaluation.verificationStatus,
+            receiptId: checked.receipt.receiptId,
+            policyVersions: checked.evaluation.policyVersions,
+            reasonCodes: checked.evaluation.findings.map((finding) => finding.reasonCode),
+          };
+        } catch {
+          sharedComplianceUnavailable = true;
+        }
+      }
+      const tieInBlockedBySharedReview = Boolean(input.config.enabled && (
+        sharedComplianceUnavailable ||
+        sharedCompliance?.verificationStatus !== "VERIFIED" ||
+        sharedCompliance?.decision === "RESTRICT" ||
+        sharedCompliance?.decision === "BLOCK" ||
+        sharedCompliance?.decision === "LICENSE_REQUIRED"
+      ));
+      const finalWarnings = [...result.warnings];
+      if (tieInBlockedBySharedReview) {
+        finalWarnings.push({
+          code: sharedComplianceUnavailable ? "VD_SHARED_COMPLIANCE_UNAVAILABLE" : "VD_SHARED_COMPLIANCE_REVIEW_REQUIRED",
+          severity: "warning",
+          message: sharedComplianceUnavailable
+            ? "Shared product policy review is unavailable; the commercial tie-in is held while story generation can continue."
+            : "Shared product policy review requires verified classification and applicable evidence before this commercial tie-in can proceed.",
+          repairable: true,
+        });
+      }
+
       // Guard: disclosure copy must never be present in the prompt payload.
       const disclosureSeparate = isDisclosureSeparateFromPrompt(
         input.promptPayloadPreview ?? {},
@@ -573,17 +655,18 @@ export const verticalDramaProviderRouter = router({
       const artifactId = await persistArtifact(
         { tenantId, userId, seriesId, episodeId, runId },
         "run_log",
-        { kind: "tie_in_plan", usage: result.usage, provenance, warnings: result.warnings },
+        { kind: "tie_in_plan", usage: result.usage, provenance, warnings: finalWarnings, sharedCompliance },
       );
 
       return {
         usage: result.usage,
-        warnings: result.warnings,
-        blocked: result.blocked,
+        warnings: finalWarnings,
+        blocked: result.blocked || tieInBlockedBySharedReview,
         requiresHumanApproval: result.requiresHumanApproval,
         requiresRegulatedManualReview: result.requiresRegulatedManualReview,
         provenance,
-        canRunPaidGeneration: canRunPaidGeneration(result, result.usage),
+        canRunPaidGeneration: !tieInBlockedBySharedReview && canRunPaidGeneration(result, result.usage),
+        sharedCompliance,
         artifactId: String(artifactId),
       };
     }),

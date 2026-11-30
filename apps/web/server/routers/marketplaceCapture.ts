@@ -47,6 +47,20 @@ import {
 } from "../services/marketplaceCaptureService";
 import { analyzeMarketplaceCapture } from "../services/marketplaceExtractionService";
 import {
+  addMarketplaceProductComplianceEvidence,
+  createMarketplaceComplianceEvidenceUpload,
+  getMarketplaceProductComplianceAdminDetail,
+  getMarketplaceProductComplianceEvidenceReviewUrl,
+  getMarketplaceProductComplianceProfile,
+  listMarketplaceProductComplianceAdminQueue,
+  recheckMarketplaceProductCompliance,
+  saveMarketplaceProductComplianceClassification,
+  verifyMarketplaceProductClassification,
+  verifyMarketplaceProductComplianceEvidence,
+} from "../services/marketplaceProductComplianceService";
+import { LegacyComplianceClient } from "../services/legacyComplianceClient";
+import { compliancePolicyActionSchema, compliancePolicyCandidateSchema } from "./complianceAdminSchemas";
+import {
   addMarketplaceProductImageFromUrl,
   confirmMarketplaceCapture,
   createManualMarketplaceProduct,
@@ -214,6 +228,12 @@ function authFromCtx(ctx: any) {
     resolveTenantIdVarchar(ctx.tenantId, ctx.user?.currentTenantId) ??
     undefined;
   return { userId, tenantId };
+}
+
+function requireComplianceTenantId(ctx: any): string {
+  const tenantId = authFromCtx(ctx).tenantId;
+  if (!tenantId) throw new TRPCError({ code: "FORBIDDEN", message: "Tenant context is required" });
+  return tenantId;
 }
 
 const VISUAL_SEARCH_MAX_BYTES = 5 * 1024 * 1024;
@@ -744,9 +764,166 @@ export const marketplaceCaptureRouter = router({
         data: marketplaceConfirmProductSchema,
       })
     )
-    .mutation(async ({ input, ctx }) =>
-      confirmMarketplaceCapture(input.captureId, input.data, authFromCtx(ctx))
-    ),
+    .mutation(async ({ input, ctx }) => {
+      const auth = authFromCtx(ctx);
+      const confirmed = await confirmMarketplaceCapture(input.captureId, input.data, auth);
+      if (auth.tenantId && confirmed.productId) {
+        try {
+          await recheckMarketplaceProductCompliance({
+            tenantId: auth.tenantId,
+            userId: auth.userId,
+            productId: confirmed.productId,
+          });
+        } catch {
+          // Intake review is non-blocking; product and capture artifacts remain saved.
+          console.warn("[marketplaceCompliance] product intake check deferred", { productId: confirmed.productId });
+        }
+      }
+      return confirmed;
+    }),
+
+  getProductComplianceProfile: protectedProcedure
+    .input(z.object({ productId: z.string().trim().min(1).max(64) }))
+    .query(async ({ input, ctx }) => getMarketplaceProductComplianceProfile({
+      ...authFromCtx(ctx),
+      productId: input.productId,
+    })),
+
+  saveProductComplianceClassification: protectedProcedure
+    .input(z.object({
+      productId: z.string().trim().min(1).max(64),
+      categoryId: z.string().trim().max(96).nullable(),
+      productIdentity: z.object({
+        brand: z.string().trim().max(256).optional(),
+        sku: z.string().trim().max(256).optional(),
+        model: z.string().trim().max(256).optional(),
+        intendedUse: z.string().trim().max(1000).optional(),
+        registrationNumber: z.string().trim().max(256).optional(),
+      }).strict(),
+    }).strict())
+    .mutation(async ({ input, ctx }) => saveMarketplaceProductComplianceClassification({
+      ...authFromCtx(ctx),
+      ...input,
+    })),
+
+  createProductComplianceEvidenceUpload: protectedProcedure
+    .input(z.object({
+      productId: z.string().trim().min(1).max(64),
+      fileName: z.string().trim().min(1).max(180),
+      contentType: z.enum(["application/pdf", "image/jpeg", "image/png"]),
+      fileSizeBytes: z.number().int().positive().max(15 * 1024 * 1024),
+    }).strict())
+    .mutation(async ({ input, ctx }) => createMarketplaceComplianceEvidenceUpload({
+      ...authFromCtx(ctx),
+      ...input,
+    })),
+
+  addProductComplianceEvidence: protectedProcedure
+    .input(z.object({
+      productId: z.string().trim().min(1).max(64),
+      evidenceType: z.enum([
+        "PRODUCT_LABEL",
+        "PRODUCT_REGISTRATION",
+        "PRODUCT_AUTHORIZATION",
+        "ADVERTISING_LICENSE",
+        "DISTRIBUTOR_AUTHORIZATION",
+        "CLAIM_SUBSTANTIATION",
+        "OTHER_OFFICIAL_DOCUMENT",
+      ]),
+      storageKey: z.string().trim().min(1).max(512),
+      digest: z.string().regex(/^[a-f0-9]{64}$/),
+      jurisdiction: z.string().trim().max(16).optional(),
+      platform: z.string().trim().max(64).nullable().optional(),
+      mediaType: z.string().trim().max(64).nullable().optional(),
+      licenseeRef: z.string().trim().max(192).nullable().optional(),
+      validFrom: z.string().datetime().nullable().optional(),
+      validUntil: z.string().datetime().nullable().optional(),
+    }).strict())
+    .mutation(async ({ input, ctx }) => addMarketplaceProductComplianceEvidence({
+      ...authFromCtx(ctx),
+      ...input,
+    })),
+
+  recheckProductCompliance: protectedProcedure
+    .input(z.object({ productId: z.string().trim().min(1).max(64) }).strict())
+    .mutation(async ({ input, ctx }) => recheckMarketplaceProductCompliance({
+      ...authFromCtx(ctx),
+      productId: input.productId,
+    })),
+
+  getProductComplianceAdminDetail: adminProcedure
+    .input(z.object({ tenantId: z.string().trim().min(1).max(36), productId: z.string().trim().min(1).max(64) }).strict())
+    .query(async ({ input }) => getMarketplaceProductComplianceAdminDetail(input)),
+
+  listProductComplianceReviewQueue: adminProcedure
+    .input(z.object({ limit: z.number().int().positive().max(100).optional() }).strict().default({}))
+    .query(async ({ input }) => listMarketplaceProductComplianceAdminQueue(input)),
+
+  getProductComplianceEvidenceReviewUrl: adminProcedure
+    .input(z.object({
+      tenantId: z.string().trim().min(1).max(36),
+      productId: z.string().trim().min(1).max(64),
+      evidenceId: z.string().trim().min(1).max(36),
+    }).strict())
+    .mutation(async ({ input, ctx }) => getMarketplaceProductComplianceEvidenceReviewUrl({
+      ...input,
+      actorUserId: ctx.user.id,
+    })),
+
+  verifyProductComplianceEvidence: adminProcedure
+    .input(z.object({
+      tenantId: z.string().trim().min(1).max(36),
+      productId: z.string().trim().min(1).max(64),
+      evidenceId: z.string().trim().min(1).max(36),
+      reason: z.string().trim().min(10).max(1000),
+    }).strict())
+    .mutation(async ({ input, ctx }) => verifyMarketplaceProductComplianceEvidence({
+      ...input,
+      actorUserId: ctx.user.id,
+    })),
+
+  verifyProductComplianceClassification: adminProcedure
+    .input(z.object({
+      tenantId: z.string().trim().min(1).max(36),
+      productId: z.string().trim().min(1).max(64),
+      categoryId: z.string().trim().min(1).max(96),
+      reason: z.string().trim().min(10).max(1000),
+    }).strict())
+    .mutation(async ({ input, ctx }) => verifyMarketplaceProductClassification({
+      ...input,
+      actorUserId: ctx.user.id,
+    })),
+
+  listCompliancePolicyAdminRegistry: adminProcedure
+    .query(async ({ ctx }) => new LegacyComplianceClient().listPolicyAdminRegistry(requireComplianceTenantId(ctx))),
+
+  createCompliancePolicyCandidate: adminProcedure
+    .input(compliancePolicyCandidateSchema)
+    .mutation(async ({ input, ctx }) => new LegacyComplianceClient().createPolicyCandidate(
+      requireComplianceTenantId(ctx),
+      ctx.user.id,
+      input,
+    )),
+
+  activateCompliancePolicy: adminProcedure
+    .input(compliancePolicyActionSchema)
+    .mutation(async ({ input, ctx }) => new LegacyComplianceClient().activatePolicy(
+      requireComplianceTenantId(ctx),
+      ctx.user.id,
+      input.packId,
+      input.version,
+      input.reason,
+    )),
+
+  rollbackCompliancePolicy: adminProcedure
+    .input(compliancePolicyActionSchema)
+    .mutation(async ({ input, ctx }) => new LegacyComplianceClient().rollbackPolicy(
+      requireComplianceTenantId(ctx),
+      ctx.user.id,
+      input.packId,
+      input.version,
+      input.reason,
+    )),
 
   saveDraftEdits: protectedProcedure
     .input(

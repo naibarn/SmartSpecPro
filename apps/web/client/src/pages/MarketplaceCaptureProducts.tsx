@@ -18,6 +18,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
+import { Link as AstryxLink } from "@astryxdesign/core/Link";
 
 type PlatformFilter = "all" | "shopee" | "tiktok_shop";
 type HealthFilter = "all" | "active" | "needs_update" | "inactive" | "low_rating";
@@ -150,6 +151,7 @@ function copyFor(language: string) {
     lastChecked: th ? "ตรวจล่าสุด" : "Last checked",
     viewPanel: th ? "ดูด้านขวา" : "Side panel",
     openTab: th ? "เปิดแท็บใหม่" : "New tab",
+    compliance: th ? "ข้อมูลกำกับสินค้า" : "Product compliance",
     close: th ? "ปิด" : "Close",
     sourcePage: th ? "หน้าต้นทาง" : "Source page",
     images: th ? "รูปภาพ" : "Images",
@@ -752,6 +754,15 @@ export default function MarketplaceCaptureProducts() {
             <ExternalLink className="mr-1 h-3.5 w-3.5" />
             {copy.openTab}
           </button>
+          <AstryxLink
+            href={`/marketplace-capture/products/${encodeURIComponent(product.id)}/compliance`}
+            target="_blank"
+            isExternalLink
+            isStandalone
+            onClick={(event) => event.stopPropagation()}
+          >
+            {copy.compliance}
+          </AstryxLink>
           <button
             className="inline-flex items-center rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
             disabled={deleteProductMutation.isPending}

@@ -14,6 +14,7 @@ import { decrypt } from "./crypto";
 import { auditLogger } from "./auditLogger";
 import { verifyPageAccess } from "./socialAccessService";
 import { publishSocialContentViaPythonBackend, readPythonBackendError } from "./socialPublishGateway";
+import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 
 export type SocialPublishingStatus =
   | "draft"
@@ -94,6 +95,7 @@ interface PublishingPostContext {
     contentText: string | null;
     contentLink: string | null;
     mediaRefs: string[] | null;
+    metadata: Record<string, unknown> | null;
     scheduledAt: Date | null;
     publishedAt: Date | null;
     errorMessage: string | null;
@@ -439,6 +441,7 @@ async function loadPostContext(
       contentText: socialPosts.contentText,
       contentLink: socialPosts.contentLink,
       mediaRefs: socialPosts.mediaRefs,
+      metadata: socialPosts.metadata,
       scheduledAt: socialPosts.scheduledAt,
       publishedAt: socialPosts.publishedAt,
       errorMessage: socialPosts.errorMessage,
@@ -492,6 +495,7 @@ async function loadPostContext(
       contentText: row.contentText,
       contentLink: row.contentLink,
       mediaRefs: row.mediaRefs ?? null,
+      metadata: row.metadata ?? null,
       scheduledAt: row.scheduledAt,
       publishedAt: row.publishedAt,
       errorMessage: row.errorMessage,
@@ -932,6 +936,18 @@ export async function publishPublishingPostNow(params: {
   }
   assertPagePublishingReady(context);
 
+  await validateLegacyCommercialPublish({
+    tenantId: params.tenantId,
+    userId: params.userId,
+    entityRef: `social-post:${context.post.id}`,
+    platform: context.page.provider,
+    contentText: context.post.contentText,
+    contentLink: context.post.contentLink,
+    mediaRefs: context.post.mediaRefs,
+    metadata: context.post.metadata,
+    updatedAt: context.post.updatedAt,
+  });
+
   const accessToken = resolvePublishingAccessToken(context);
   if (!accessToken) {
     throw new TRPCError({
@@ -1093,6 +1109,18 @@ export async function schedulePublishingPost(params: {
     });
   }
   assertPagePublishingReady(context);
+
+  await validateLegacyCommercialPublish({
+    tenantId: params.tenantId,
+    userId: params.userId,
+    entityRef: `social-post:${context.post.id}`,
+    platform: context.page.provider,
+    contentText: context.post.contentText,
+    contentLink: context.post.contentLink,
+    mediaRefs: context.post.mediaRefs,
+    metadata: context.post.metadata,
+    updatedAt: context.post.updatedAt,
+  });
 
   const scheduledAtDate = parseScheduledAt(params.scheduledAt);
   const db = await resolveDb();

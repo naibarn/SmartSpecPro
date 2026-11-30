@@ -23,6 +23,7 @@ import { decrypt, encrypt } from "./crypto";
 import { auditLogger } from "./auditLogger";
 import { createUploadPostClient } from "./uploadPostClient";
 import { assertUploadPostGatewayEnabled } from "./uploadPostGate";
+import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 
 const DEFAULT_QUEUE_SETTINGS: UploadPostQueueSettings = {
   enabled: true,
@@ -976,6 +977,16 @@ export async function publishUploadPostNow(params: {
         .limit(1)
     : [];
   const platform = (profile[0]?.platform ?? params.platform ?? "other") as UploadPostPlatform;
+  await validateLegacyCommercialPublish({
+    tenantId: params.tenantId,
+    userId: params.userId,
+    entityRef: `upload-post:${params.userId}:immediate`,
+    platform,
+    contentText: params.contentText,
+    contentLink: params.contentLink,
+    mediaRefs: params.mediaRefs,
+    metadata: params.metadata,
+  });
   const job = await createJobRow({
     tenantId: params.tenantId,
     userId: params.userId,
@@ -1091,6 +1102,17 @@ export async function scheduleUploadPostJob(params: {
         .limit(1)
     : [];
   const platform = (profile[0]?.platform ?? params.platform ?? "other") as UploadPostPlatform;
+
+  await validateLegacyCommercialPublish({
+    tenantId: params.tenantId,
+    userId: params.userId,
+    entityRef: `upload-post:${params.userId}:scheduled:${parsedScheduledAt.toISOString()}`,
+    platform,
+    contentText: params.contentText,
+    contentLink: params.contentLink,
+    mediaRefs: params.mediaRefs,
+    metadata: params.metadata,
+  });
 
   return createJobRow({
     tenantId: params.tenantId,

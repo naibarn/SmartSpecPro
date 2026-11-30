@@ -35,6 +35,7 @@ import {
 import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
 import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
 import { storageStreamFile } from "../storage";
+import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 
 export const MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE = "social.facebook.reels.publish";
 const MARKETPLACE_REELS_CONTRACT_VERSION = "feature-186-v1";
@@ -324,6 +325,8 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     aiGenerated: snapshot.aiGenerated,
     commercialDisclosure: snapshot.commercialDisclosure,
     publicationFormat: "facebook_reel",
+    scheduledAt: scheduledAt?.toISOString() ?? null,
+    scheduleDispatchMode: scheduledAt ? "LOCAL_COMPLIANCE_GATE" : null,
   };
   const intentHash = hashJson(canonical);
   const [existing] = await db.select().from(socialPosts).where(and(
@@ -371,6 +374,25 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     commercialDisclosure: snapshot.commercialDisclosure,
     affiliateUrl: snapshot.affiliateMode === "description" ? canonical.affiliateUrl : null,
   });
+  await validateLegacyCommercialPublish({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    entityRef: `social-post:${existing?.id ?? `auto-review:${pkg.run.id}`}`,
+    platform: "meta",
+    contentText: description,
+    contentLink: snapshot.affiliateMode === "description" ? canonical.affiliateUrl : null,
+    mediaRefs: [pkg.artifact.id],
+    metadata: {
+      source: "marketplace_auto_review_reels",
+      productId: pkg.run.productId,
+      artifactChecksum: pkg.expectedChecksum,
+      finalVideoArtifactId: pkg.artifact.id,
+      affiliateUrl: canonical.affiliateUrl,
+      aiGenerated: snapshot.aiGenerated,
+      commercialTieIn: true,
+    },
+    artifactDigest: pkg.expectedChecksum,
+  });
   const newMetadata = {
     source: "marketplace_auto_review_reels",
     autoReviewRunId: pkg.run.id,
@@ -383,6 +405,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     snapshot: canonical,
     videoPublicationStatus: (scheduledAt ? "scheduled" : "queued") satisfies ReelsPublishState,
     ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}),
+    ...(scheduledAt ? { scheduleDispatchMode: "LOCAL_COMPLIANCE_GATE" } : {}),
     affiliateLinkStatus: canonical.affiliateUrl ? (snapshot.affiliateMode === "first_comment" ? "pending_first_comment" : "pending") : "none",
     commercialDisclosureStatus: snapshot.commercialDisclosure ? "included_in_description" : "not_provided",
     attributionVerificationStatus: "unverified",
@@ -493,7 +516,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
         jobType: MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE,
         executionClass: "long",
         input: { postId: post.id, runId: pkg.run.id, intentHash },
-        // Start upload immediately; Meta receives scheduled_publish_time after upload.
+        ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}),
         idempotencyKey: jobKeys.idempotencyKey,
         activeDedupeKey: jobKeys.activeDedupeKey,
         retryPolicy: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, jitter: "bounded", deadlineMs: 30 * 60_000, allowedErrorClasses: [] },
@@ -817,7 +840,13 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
     return { status: "needs_connection" };
   }
   const scheduledAt = nonemptyString(metadata.scheduledAt);
-  const scheduledPublishTime = toFacebookScheduledPublishTime(scheduledAt);
+  const localComplianceSchedule = metadata.scheduleDispatchMode === "LOCAL_COMPLIANCE_GATE";
+  if (localComplianceSchedule && scheduledAt && Date.parse(scheduledAt) > Date.now()) {
+    await patchMetadata({ failureCode: "SCHEDULED_PUBLISH_NOT_DUE" }, "failed");
+    await db.update(socialPosts).set({ status: "failed", errorMessage: "Scheduled publishing is waiting for its due time. No Facebook request was made.", updatedAt: new Date() }).where(eq(socialPosts.id, input.postId));
+    return { status: "failed" };
+  }
+  const scheduledPublishTime = localComplianceSchedule ? undefined : toFacebookScheduledPublishTime(scheduledAt);
   await patchMetadata({ progress: { stage: "preflight", percent: 5 } }, "preflight");
   let pkg: Awaited<ReturnType<typeof loadAuthoritativePackage>>;
   let inspected: Awaited<ReturnType<typeof stageAndInspectArtifact>>;
@@ -825,6 +854,31 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
     pkg = await loadAuthoritativePackage({ db, tenantId: input.tenantId, userId: input.userId, runId: input.runId });
     if (pkg.artifact.id !== snapshot.finalVideoArtifactId || pkg.expectedChecksum !== snapshot.artifactChecksum || pkg.renderJob.id !== snapshot.renderWorkerJobId) fail("PUBLISH_SNAPSHOT_ARTIFACT_CHANGED", "The final artifact changed after this publishing intent was created");
     inspected = await stageAndInspectArtifact({ storageRef: pkg.artifact.storageRef, expectedSize: pkg.expectedSize, expectedChecksum: pkg.expectedChecksum });
+    const description = composeFacebookReelsDescription({
+      caption: String(snapshot.caption ?? ""),
+      hashtags: Array.isArray(snapshot.hashtags) ? snapshot.hashtags.map(String) : [],
+      commercialDisclosure: String(snapshot.commercialDisclosure ?? ""),
+      affiliateUrl: snapshot.affiliateMode === "description" ? nonemptyString(snapshot.affiliateUrl) : null,
+    });
+    await validateLegacyCommercialPublish({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      entityRef: `social-post:${input.postId}`,
+      platform: "meta",
+      contentText: description,
+      contentLink: snapshot.affiliateMode === "description" ? nonemptyString(snapshot.affiliateUrl) : null,
+      mediaRefs: [pkg.artifact.id],
+      metadata: {
+        ...metadata,
+        productId: pkg.run.productId,
+        artifactChecksum: pkg.expectedChecksum,
+        finalVideoArtifactId: pkg.artifact.id,
+        affiliateUrl: nonemptyString(snapshot.affiliateUrl),
+        commercialTieIn: true,
+      },
+      artifactDigest: inspected.checksum,
+      updatedAt: postRow.post.updatedAt,
+    });
   } catch (error) {
     await patchMetadata({
       failureCode: error instanceof TRPCError ? error.message.slice(0, 120) : "MEDIA_PREFLIGHT_FAILED",

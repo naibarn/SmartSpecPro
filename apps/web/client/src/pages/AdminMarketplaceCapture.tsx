@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import { Link as AstryxLink } from "@astryxdesign/core/Link";
 import { HyperframesOperatorDiagnosticsPanel } from "@/components/marketplaceCapture/HyperframesOperatorDiagnosticsPanel";
 import { trpc } from "@/lib/trpc";
 
@@ -34,6 +35,9 @@ export default function AdminMarketplaceCapture() {
               Monitor extension pairings, capture volume, saved products, and latest product metric refreshes.
             </p>
           </div>
+          <AstryxLink as={Link} href="/admin/product-compliance" isStandalone>
+            Product compliance review
+          </AstryxLink>
           <button
             className="rounded-md border bg-white px-3 py-2 text-sm"
             onClick={() => overview.refetch()}
