@@ -110,6 +110,15 @@ export function StagedCheckpointReviewSurface(props: {
     if (message === "staged_render_not_full_video") {
       return "งานนี้เป็นโหมดภาพนิ่ง (storyboard) จึงไม่มีขั้นรวมวิดีโอ";
     }
+    if (
+      message ===
+      "staged_render_preflight_blocked:audio_continuity_qa_missing"
+    ) {
+      return "ยังไม่ส่งงาน render เพื่อป้องกันการเสียเครดิตซ้ำ — หลักฐาน Audio QA ยังไม่ครบ กรุณาตรวจหรือสร้างเสียงใหม่ให้มีไฟล์เสียง ข้อมูลระยะเวลา และผลตรวจความครอบคลุมไทม์ไลน์ก่อนลองอีกครั้ง";
+    }
+    if (message.startsWith("staged_render_preflight_blocked:")) {
+      return "ยังไม่ส่งงาน render เพราะข้อมูลตรวจสอบก่อนเริ่มยังไม่ครบ กรุณาตรวจเสียงและสถานะช็อตก่อนลองอีกครั้ง";
+    }
     if (message.startsWith("staged_render_submit_failed")) {
       const code = message.split(":")[1];
       return `ส่งงาน render ไปที่คิวไม่สำเร็จ${code ? ` (${code})` : ""} — ตรวจว่ามีวิดีโอครบและลองใหม่อีกครั้ง`;

@@ -372,12 +372,58 @@ export default function RenderJobsPage() {
     },
     { refetchInterval: 10_000 },
   );
+  const recentFailuresQuery = trpc.workerJobs.list.useQuery(
+    { status: "failed", limit: 100, offset: 0 },
+    { refetchInterval: 10_000 },
+  );
 
   const jobs = useMemo(() => [...(listQuery.data?.items ?? [])].sort((left, right) => {
     const leftCreatedAt = new Date(left.createdAt).getTime();
     const rightCreatedAt = new Date(right.createdAt).getTime();
     return (Number.isFinite(rightCreatedAt) ? rightCreatedAt : 0) - (Number.isFinite(leftCreatedAt) ? leftCreatedAt : 0);
   }), [listQuery.data?.items]);
+  const repeatedFailureAlert = useMemo(() => {
+    const recentCutoff = Date.now() - 15 * 60 * 1000;
+    const groups = new Map<
+      string,
+      { jobType: string; reason: string; count: number }
+    >();
+    for (const job of recentFailuresQuery.data?.items ?? []) {
+      if (job.status !== "failed") continue;
+      const failedAt = new Date(job.finishedAt ?? job.createdAt).getTime();
+      if (!Number.isFinite(failedAt) || failedAt < recentCutoff) continue;
+      const isAudioQaFailure = /Render finalization requires audio continuity QA/i.test(
+        job.failureReason ?? "",
+      );
+      const errorCode = job.errorCode?.trim() ?? "";
+      const failureSignature = isAudioQaFailure
+        ? "audio_continuity_qa_missing"
+        : errorCode ||
+          (job.failureReason ?? "unknown_failure")
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, " ")
+            .slice(0, 160);
+      const groupKey = `${job.jobType}:${failureSignature}`;
+      const group = groups.get(groupKey);
+      if (group) {
+        group.count += 1;
+      } else {
+        groups.set(groupKey, {
+          jobType: job.jobType,
+          reason: isAudioQaFailure
+            ? "หลักฐาน Audio QA ไม่ครบ"
+            : /^[A-Z][A-Z0-9_]+$/.test(errorCode)
+              ? `รหัส ${errorCode}`
+              : "รูปแบบข้อผิดพลาดเดิม",
+          count: 1,
+        });
+      }
+    }
+    return [...groups.values()]
+      .filter(group => group.count >= 3)
+      .sort((left, right) => right.count - left.count)[0] ?? null;
+  }, [recentFailuresQuery.data?.items]);
   const selectedJob = selectedJobId ?? jobs[0]?.id ?? null;
 
   const detailQuery = trpc.workerJobs.detail.useQuery(
@@ -539,6 +585,14 @@ export default function RenderJobsPage() {
               <AlertCircle className="h-4 w-4" />
               โหลดรายการงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง
             </div>
+          ) : null}
+
+          {repeatedFailureAlert ? (
+            <Banner
+              status="warning"
+              title="ตรวจพบงานล้มซ้ำในช่วง 15 นาที"
+              description={`พบ ${repeatedFailureAlert.count} งานประเภท ${formatJobType(repeatedFailureAlert.jobType)} ที่มี${repeatedFailureAlert.reason} — ตรวจรายละเอียดงานล่าสุดก่อน Retry เพื่อป้องกันการส่งซ้ำโดยไม่แก้สาเหตุ`}
+            />
           ) : null}
 
           <div className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(380px,0.75fr)]">

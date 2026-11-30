@@ -1709,13 +1709,16 @@ export const AudioContinuityQaEnvelopeSchema = z
     repairInstruction: NullableStringSchema,
   })
   .superRefine((value, ctx) => {
-    const accepted = value.status === "accepted";
+    const accepted =
+      value.status === "accepted" ||
+      value.status === "accepted_with_native_audio_provider";
     if (!accepted) return;
     const missing: string[] = [];
     if (value.audioEvidenceRefs.length === 0) missing.push("audioEvidenceRefs");
     if (value.transcriptRefs.length === 0) missing.push("transcriptRefs");
     if (!value.durationProbeRef) missing.push("durationProbeRef");
     if (!value.gapAnalysisRef) missing.push("gapAnalysisRef");
+    if (!value.actualDurationSeconds) missing.push("actualDurationSeconds");
     if (missing.length > 0) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

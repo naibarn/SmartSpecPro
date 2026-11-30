@@ -39,6 +39,7 @@ import {
   buildMarketplaceAutoReviewApiProjection,
   isSafeUserVisibleUrl,
   MARKETPLACE_AUTO_REVIEW_CONTRACT_VERSION,
+  AudioContinuityQaEnvelopeSchema,
   MarketplaceAutoReviewStageCompletionEvidenceSchema,
   type MarketplaceAutoReviewStageCompletionEvidence,
 } from "@shared/marketplaceAutoReview/contracts";
@@ -1171,6 +1172,7 @@ type RunMetadata = Record<string, any> & {
   videoClipContinuityQaEnvelopes?: Record<string, unknown>[];
   videoContinuityQaSummary?: Record<string, unknown>;
   audioContinuityQaEnvelope?: Record<string, unknown>;
+  generatedAudioEvidence?: Record<string, unknown>;
   audioMediaTaskId?: string;
   audioProviderTaskId?: string;
   audioUrl?: string;
@@ -32323,15 +32325,10 @@ function buildAudioContinuityEnvelope(input: {
   );
   const actualDurationSeconds = readPositiveNumber(input.actualDurationSeconds);
   const audioEvidenceRefs = uniqRefs(input.audioEvidenceRefs ?? []);
-  const transcriptRefs = uniqRefs(
-    input.transcriptRefs ?? [`voiceover-script:${input.runId}`]
-  );
-  const durationProbeRef =
-    cleanText(input.durationProbeRef) ||
-    (actualDurationSeconds ? `audio-duration:${input.runId}` : null);
-  const gapAnalysisRef =
-    cleanText(input.gapAnalysisRef) ||
-    (actualDurationSeconds ? `audio-gap-analysis:${input.runId}` : null);
+  const explicitTranscriptRefs = uniqRefs(input.transcriptRefs ?? []);
+  const transcriptRefs = explicitTranscriptRefs;
+  const durationProbeRef = cleanText(input.durationProbeRef) || null;
+  const gapAnalysisRef = cleanText(input.gapAnalysisRef) || null;
   const base = {
     qaEnvelopeId: `audio-qa:${input.runId}:${nanoid(8)}`,
     runId: input.runId,
@@ -32359,15 +32356,56 @@ function buildAudioContinuityEnvelope(input: {
     };
   }
   if (input.resolvedAudioStrategy === "native_video_audio") {
+    const hasNativeAudioEvidence =
+      audioEvidenceRefs.length > 0 &&
+      explicitTranscriptRefs.length > 0 &&
+      Boolean(cleanText(input.durationProbeRef)) &&
+      Boolean(cleanText(input.gapAnalysisRef)) &&
+      Boolean(actualDurationSeconds);
+    if (!hasNativeAudioEvidence) {
+      return {
+        ...base,
+        status: "needs_targeted_repair",
+        reasonCodes: ["native_audio_evidence_missing"],
+        repairInstruction:
+          "Attach generated audio samples, transcript alignment, duration probe, and gap analysis for native provider audio before render.",
+        continuityChecks: [
+          ...base.continuityChecks,
+          "native_audio_requires_generated_evidence_before_render",
+        ],
+      };
+    }
+    if (actualDurationSeconds! < expectedDurationSeconds * 0.75) {
+      return {
+        ...base,
+        status: "needs_targeted_repair",
+        reasonCodes: ["native_audio_duration_too_short"],
+        repairInstruction:
+          "Repair only the audio on affected video clips so the native track covers the approved timeline.",
+      };
+    }
+    if (actualDurationSeconds! < expectedDurationSeconds * 0.9) {
+      return {
+        ...base,
+        status: "needs_targeted_repair",
+        reasonCodes: ["native_audio_duration_short_but_timeline_gap_guarded"],
+        repairInstruction:
+          "Repair or extend only the audio on affected video clips before render.",
+      };
+    }
     return {
       ...base,
-      status: "needs_targeted_repair",
-      reasonCodes: ["native_audio_evidence_missing"],
-      repairInstruction:
-        "Attach generated audio samples, transcript alignment, duration probe, and gap analysis for native provider audio before render.",
+      status: "accepted_with_native_audio_provider",
+      actualDurationSeconds,
+      audioEvidenceRefs,
+      transcriptRefs: explicitTranscriptRefs,
+      durationProbeRef: cleanText(input.durationProbeRef),
+      gapAnalysisRef: cleanText(input.gapAnalysisRef),
+      reasonCodes: [],
+      repairInstruction: null,
       continuityChecks: [
         ...base.continuityChecks,
-        "native_audio_requires_generated_evidence_before_render",
+        "native_audio_samples_transcript_duration_and_gaps_verified",
       ],
     };
   }
@@ -32389,6 +32427,19 @@ function buildAudioContinuityEnvelope(input: {
         "Probe or regenerate only the voiceover audio so the final timeline can prove duration and avoid silent gaps.",
     };
   }
+  if (
+    audioEvidenceRefs.length === 0 ||
+    transcriptRefs.length === 0 ||
+    !durationProbeRef
+  ) {
+    return {
+      ...base,
+      status: "needs_targeted_repair",
+      reasonCodes: ["audio_continuity_evidence_missing"],
+      repairInstruction:
+        "Attach the generated audio artifact, approved transcript, and measured duration before render.",
+    };
+  }
   if (actualDurationSeconds < expectedDurationSeconds * 0.75) {
     return {
       ...base,
@@ -32407,6 +32458,15 @@ function buildAudioContinuityEnvelope(input: {
         "Regenerate or extend only the voiceover audio so duration and gap analysis can pass before render.",
     };
   }
+  if (!gapAnalysisRef) {
+    return {
+      ...base,
+      status: "needs_targeted_repair",
+      reasonCodes: ["audio_timeline_coverage_unverified"],
+      repairInstruction:
+        "Verify that the generated audio covers the approved timeline before render.",
+    };
+  }
   return {
     ...base,
     status: "accepted",
@@ -32419,6 +32479,44 @@ function buildAudioContinuityEnvelope(input: {
     gapAnalysisRef,
     reasonCodes: [],
     repairInstruction: null,
+  };
+}
+
+function generatedAudioContinuityEvidence(metadata: RunMetadata, runId: string) {
+  const generated = asRecord(metadata.generatedAudioEvidence);
+  const savedQa = asRecord(metadata.audioContinuityQaEnvelope);
+  const mayReuseSavedQa =
+    cleanText(savedQa.runId) === runId &&
+    cleanText(savedQa.resolvedAudioStrategy) === "native_video_audio" &&
+    ["accepted", "accepted_with_native_audio_provider"].includes(
+      cleanText(savedQa.status)
+    ) &&
+    hasVerifiedAudioContinuityEvidence(savedQa);
+  const refs = (value: unknown) =>
+    Array.isArray(value)
+      ? value.map(item => cleanText(item)).filter(Boolean)
+      : [];
+  return {
+    audioEvidenceRefs: uniqRefs([
+      ...refs(generated.audioEvidenceRefs),
+      ...(mayReuseSavedQa ? refs(savedQa.audioEvidenceRefs) : []),
+    ]),
+    transcriptRefs: uniqRefs([
+      ...refs(generated.transcriptRefs),
+      ...(mayReuseSavedQa ? refs(savedQa.transcriptRefs) : []),
+    ]),
+    actualDurationSeconds: readPositiveNumber(
+      generated.actualDurationSeconds,
+      mayReuseSavedQa ? savedQa.actualDurationSeconds : undefined
+    ),
+    durationProbeRef:
+      cleanText(generated.durationProbeRef) ||
+      (mayReuseSavedQa ? cleanText(savedQa.durationProbeRef) : "") ||
+      null,
+    gapAnalysisRef:
+      cleanText(generated.gapAnalysisRef) ||
+      (mayReuseSavedQa ? cleanText(savedQa.gapAnalysisRef) : "") ||
+      null,
   };
 }
 
@@ -32454,6 +32552,7 @@ async function ensureAudioForVideo(params: {
       runId: params.run.id,
       plan: params.plan,
       resolvedAudioStrategy,
+      ...generatedAudioContinuityEvidence(params.metadata, params.run.id),
     });
     const metadata = withUpdatedCreditSummary({
       ...params.metadata,
@@ -32814,6 +32913,24 @@ async function ensureAudioForVideo(params: {
     resolvedAudioStrategy,
     audioUrl,
     actualDurationSeconds: audioActualDurationSeconds,
+    audioEvidenceRefs: [audioUrl],
+    transcriptRefs: [`voiceover-script:${params.run.id}`],
+    durationProbeRef: audioActualDurationSeconds
+      ? `media-task:${task.id}:duration-seconds`
+      : null,
+    gapAnalysisRef:
+      audioActualDurationSeconds &&
+      audioActualDurationSeconds >=
+        params.plan.shots.reduce(
+          (sum, shot) => sum + shot.durationSeconds,
+          0
+        )
+        ? `audio-coverage:${buildProductionStableHash({
+            runId: params.run.id,
+            audioUrl,
+            actualDurationSeconds: audioActualDurationSeconds,
+          })}`
+        : null,
   });
   const metadata = {
     ...params.metadata,
@@ -34739,10 +34856,40 @@ async function probeRenderArtifact(params: {
   }
 }
 
+function hasVerifiedAudioContinuityEvidence(
+  value: Record<string, unknown>
+): boolean {
+  if (
+    value.status === "skipped_silent" &&
+    value.resolvedAudioStrategy === "silent"
+  ) {
+    return true;
+  }
+  const audioEvidenceRefs = Array.isArray(value.audioEvidenceRefs)
+    ? value.audioEvidenceRefs.map(cleanText).filter(Boolean)
+    : [];
+  const transcriptRefs = Array.isArray(value.transcriptRefs)
+    ? value.transcriptRefs.map(cleanText).filter(Boolean)
+    : [];
+  const durationProbeRef = cleanText(value.durationProbeRef);
+  const gapAnalysisRef = cleanText(value.gapAnalysisRef);
+  const actualDurationSeconds = readPositiveNumber(value.actualDurationSeconds);
+  return (
+    audioEvidenceRefs.length > 0 &&
+    transcriptRefs.length > 0 &&
+    Boolean(durationProbeRef) &&
+    Boolean(gapAnalysisRef) &&
+    actualDurationSeconds !== undefined &&
+    !/^audio-duration:|^audio-gap-analysis:/i.test(durationProbeRef) &&
+    !/^audio-duration:|^audio-gap-analysis:/i.test(gapAnalysisRef)
+  );
+}
+
 function assertPublishableRenderArtifact(input: {
   url: string;
   plan: AutoReviewPlan;
   metadata: RunMetadata;
+  runId?: string;
   allowPendingLibraryLink?: boolean;
 }) {
   const url = cleanText(input.url);
@@ -34888,7 +35035,9 @@ function buildRenderFinalizationMetadata(params: {
       voiceover: shot.voiceover,
     })),
     videoClipUrls: params.metadata.videoClipUrls,
-    audioUrl: params.metadata.audioUrl,
+    audioUrl:
+      resolveStagedFinalRenderAudioUrl(params.metadata) ??
+      params.metadata.audioUrl,
     renderArtifactProbe: params.metadata.renderArtifactProbe,
     generatedVideoSampleRefs: params.metadata.generatedVideoSampleRefs,
   });
@@ -36412,7 +36561,8 @@ function stagedApprovedVideoUnitIds(
  */
 function stagedContinuityQaEnvelopes(
   metadata: RunMetadata,
-  runId: string
+  runId: string,
+  plan?: AutoReviewPlan
 ): Record<string, unknown> {
   const staged = asRecord(
     (metadata as Record<string, unknown>).stagedSequentialStoryboard
@@ -36479,13 +36629,28 @@ function stagedContinuityQaEnvelopes(
           shot.artifactHash
       );
     });
-  if (!verifiedAssembly) return {};
+  const hasAssemblyEvidence =
+    assemblyShots.length > 0 || Boolean(assemblyCheckpoint);
+  const verifiedSubmittedManifest =
+    !hasAssemblyEvidence &&
+    Boolean(cleanText(metadata.stagedRenderManifestHash)) &&
+    stagedRenderSnapshotMatchesCurrent(metadata);
+  if (!verifiedAssembly && !verifiedSubmittedManifest) return {};
   const provenance = {
-    source: "staged_artifact_integrity",
+    source: verifiedAssembly
+      ? "staged_artifact_integrity"
+      : "staged_render_submission_manifest",
     detail:
-      "every generated video URL and hash matches its current video_result checkpoint, and the final assembly checkpoint matches the assembled shot hashes; human visual approval was skipped",
+      verifiedAssembly
+        ? "every generated video URL and hash matches its current video_result checkpoint, and the final assembly checkpoint matches the assembled shot hashes; human visual approval was skipped"
+        : "the submitted render manifest matches the current approved shot artifacts and ordered video units; human visual approval was skipped",
     verifiedArtifactCount: verifiedShots.length,
-    finalAssemblyHash: cleanText(assembly.contentHash),
+    finalAssemblyHash: verifiedAssembly
+      ? cleanText(assembly.contentHash)
+      : null,
+    renderManifestHash: verifiedSubmittedManifest
+      ? cleanText(metadata.stagedRenderManifestHash)
+      : null,
     visualReview: "skipped_for_automatic_completion",
     recordedAt: nowIso(),
   };
@@ -36493,18 +36658,15 @@ function stagedContinuityQaEnvelopes(
     (metadata as Record<string, unknown>).resolvedAudioStrategy
   );
   const next: Record<string, unknown> = {};
-  if (!gateStatus(metadata, "audioContinuityQaEnvelope" as keyof RunMetadata)) {
-    next.audioContinuityQaEnvelope = {
-      qaEnvelopeId: `audio-qa:${runId}`,
-      // `native_video_audio` carries each clip's own audio — there is no
-      // separate voiceover track whose continuity could drift — so the
-      // legacy "silent" skip status is the honest one. A separate TTS
-      // voiceover was reviewed at its own audio checkpoint.
-      status:
-        audioStrategy === "native_video_audio" ? "skipped_silent" : "accepted",
-      audioStrategy: audioStrategy || null,
-      provenance,
-    };
+  const existingAudioQa = AudioContinuityQaEnvelopeSchema.safeParse(
+    metadata.audioContinuityQaEnvelope
+  );
+  if (!existingAudioQa.success && audioStrategy === "silent" && plan) {
+    next.audioContinuityQaEnvelope = buildAudioContinuityEnvelope({
+      runId,
+      plan,
+      resolvedAudioStrategy: "silent",
+    });
   }
   if (!gateStatus(metadata, "videoContinuityQaSummary" as keyof RunMetadata)) {
     next.videoContinuityQaSummary = {
@@ -36554,8 +36716,9 @@ function stagedContinuityQaEnvelopes(
       acceptedShotCount: shots.length,
       provenance: {
         ...provenance,
-        detail:
-          "all shot videos and the final assembly passed artifact hash and reference checks; human visual approval was skipped",
+        detail: verifiedAssembly
+          ? "all shot videos and the final assembly passed artifact hash and reference checks; human visual approval was skipped"
+          : "all shot videos match the submitted render manifest and approved artifact hashes; human visual approval was skipped",
       },
     };
   }
@@ -36581,11 +36744,76 @@ function resolveWorkerJobRenderOutputRef(job: WorkerJob): string {
   );
 }
 
+function stagedRenderAudioContinuityQa(
+  metadata: RunMetadata,
+  runId: string,
+  plan: AutoReviewPlan
+): Record<string, unknown> | null {
+  const resolvedAudioStrategy = cleanText(metadata.resolvedAudioStrategy);
+  if (
+    resolvedAudioStrategy !== "native_video_audio" &&
+    resolvedAudioStrategy !== "separate_tts_voiceover" &&
+    resolvedAudioStrategy !== "silent"
+  ) {
+    return null;
+  }
+
+  const isAcceptedStatus = (status: string) =>
+    [
+      "accepted",
+      "accepted_with_native_audio_provider",
+      "skipped_silent",
+    ].includes(status);
+  const saved = AudioContinuityQaEnvelopeSchema.safeParse(
+    metadata.audioContinuityQaEnvelope
+  );
+  if (
+    saved.success &&
+    saved.data.runId === runId &&
+    saved.data.resolvedAudioStrategy === resolvedAudioStrategy &&
+    isAcceptedStatus(saved.data.status) &&
+    hasVerifiedAudioContinuityEvidence(
+      saved.data as unknown as Record<string, unknown>
+    )
+  ) {
+    return saved.data;
+  }
+
+  const evidence = generatedAudioContinuityEvidence(metadata, runId);
+  const candidate = buildAudioContinuityEnvelope({
+    runId,
+    plan,
+    resolvedAudioStrategy,
+    ...evidence,
+    audioUrl:
+      resolveStagedFinalRenderAudioUrl(metadata) ||
+      cleanText(metadata.audioUrl) ||
+      null,
+    actualDurationSeconds: readPositiveNumber(
+      metadata.audioActualDurationSeconds,
+      evidence.actualDurationSeconds
+    ),
+  });
+  const parsed = AudioContinuityQaEnvelopeSchema.safeParse(candidate);
+  if (
+    !parsed.success ||
+    parsed.data.resolvedAudioStrategy !== resolvedAudioStrategy ||
+    !isAcceptedStatus(parsed.data.status) ||
+    !hasVerifiedAudioContinuityEvidence(
+      parsed.data as unknown as Record<string, unknown>
+    )
+  ) {
+    return null;
+  }
+  return parsed.data;
+}
+
 export function stagedContinuityQaEnvelopesForTest(
   metadata: RunMetadata,
-  runId: string
+  runId: string,
+  plan?: AutoReviewPlan
 ): Record<string, unknown> {
-  return stagedContinuityQaEnvelopes(metadata, runId);
+  return stagedContinuityQaEnvelopes(metadata, runId, plan);
 }
 
 export function resolveWorkerJobRenderOutputRefForTest(job: WorkerJob): string {
@@ -36609,6 +36837,15 @@ async function reconcileStagedRemotionFinalRender(params: {
 }): Promise<void> {
   const jobId = cleanText(params.metadata.renderJobId);
   if (!jobId) return;
+  const finalizationBlocker = asRecord(
+    params.metadata.stagedRenderFinalizationBlocker
+  );
+  if (
+    finalizationBlocker.state === "evidence_blocked" &&
+    cleanText(finalizationBlocker.jobId) === jobId
+  ) {
+    return;
+  }
   const [job] = await params.db
     .select()
     .from(workerJobs)
@@ -36766,6 +37003,11 @@ async function reconcileStagedRemotionFinalRender(params: {
     job: job as WorkerJob,
     resultUrl: absoluteOutputUrl,
   });
+  const audioContinuityQaEnvelope = stagedRenderAudioContinuityQa(
+    params.metadata,
+    params.run.id,
+    params.plan
+  );
   const metadataWithProbe = withUpdatedCreditSummary({
     ...params.metadata,
     renderArtifactProbe,
@@ -36776,10 +37018,16 @@ async function reconcileStagedRemotionFinalRender(params: {
     // "requires audio continuity QA" / "requires video continuity QA" on every
     // staged render (field incident 2026-07-30, job `b9d76a54…`).
     //
-    // Derive them from the staged evidence that actually exists — every shot's
-    // `video_result` checkpoint approved by a named user — and record that
-    // provenance explicitly rather than asserting an automated pass ran.
-    ...stagedContinuityQaEnvelopes(params.metadata, params.run.id),
+    // Derive them from staged artifact hashes and the final assembly hash,
+    // while recording that human visual approval was skipped.
+    ...stagedContinuityQaEnvelopes(
+      params.metadata,
+      params.run.id,
+      params.plan
+    ),
+    ...(audioContinuityQaEnvelope
+      ? { audioContinuityQaEnvelope }
+      : {}),
     // AI-disclosure waiver for runs whose render was SUBMITTED before the
     // toggle existed. `submitStagedAutoReviewFinalRender` stamps the waiver at
     // submit time, but a job already in flight then reached finalization with
@@ -36831,28 +37079,87 @@ async function reconcileStagedRemotionFinalRender(params: {
           ),
         }),
   });
-  if (cleanText(renderArtifactProbe.status) !== "passed") {
+  let preLibraryFinalizedMetadata: RunMetadata;
+  try {
+    preLibraryFinalizedMetadata = buildRenderFinalizationMetadata({
+      run: params.run,
+      plan: params.plan,
+      metadata: metadataWithProbe,
+      jobId,
+      resultUrl: absoluteOutputUrl,
+      libraryItemId: null,
+      allowPendingLibraryLink: true,
+    });
+  } catch (error) {
+    const missingAudioQa =
+      error instanceof Error &&
+      error.message.includes("audio continuity QA");
+    const reasonCode = missingAudioQa
+      ? "audio_continuity_qa_missing"
+      : "render_finalization_evidence_invalid";
+    const missingRefs = missingAudioQa
+      ? ["audioContinuityQaEnvelope"]
+      : ["finalizationEvidence"];
+    const safeMessage = missingAudioQa
+      ? "เรนเดอร์เสร็จแล้ว แต่ยังไม่เปิดเข้าคลังเพราะหลักฐาน Audio QA ไม่ครบ ระบบเก็บผลเรนเดอร์ไว้และหยุดส่งงานซ้ำ"
+      : "เรนเดอร์เสร็จแล้ว แต่หลักฐานก่อนเข้าคลังยังไม่ครบ ระบบเก็บผลเรนเดอร์ไว้และหยุดส่งงานซ้ำ";
+    const blockedMetadata = withUpdatedCreditSummary({
+      ...metadataWithProbe,
+      stagedRenderFinalizationBlocker: {
+        state: "evidence_blocked",
+        reasonCode,
+        missingRefs,
+        jobId,
+        blockedAt: nowIso(),
+      },
+    });
     await updateRun({
       db: params.db,
       runId: params.run.id,
-      metadataJson: metadataWithProbe,
+      status: "failed",
+      currentStage: "render",
+      errorMessage: `STAGED_RENDER_FINALIZATION_BLOCKED:${reasonCode}`,
+      resultJson: {
+        ...asRecord(params.run.resultJson),
+        renderUrl: absoluteOutputUrl,
+        jobId,
+        finalizationBlocked: true,
+      },
+      metadataJson: blockedMetadata,
     });
-    const reasonCodes = Array.isArray(renderArtifactProbe.reasonCodes)
-      ? renderArtifactProbe.reasonCodes.map(cleanText).filter(Boolean)
-      : [];
-    throw new Error(
-      `Render artifact probe failed: ${reasonCodes.join(",") || "unknown_reason"}`
-    );
+    await upsertRunStage({
+      db: params.db,
+      runId: params.run.id,
+      stageKey: "render",
+      stageOrder: stageIndex("render", FULL_VIDEO_STAGES),
+      status: "blocked_needs_user",
+      errorMessage: `STAGED_RENDER_FINALIZATION_BLOCKED:${reasonCode}`,
+      output: {
+        jobId,
+        resultUrl: absoluteOutputUrl,
+        renderEngine: "remotion_queue",
+        statusDetail: {
+          state: "render_finalization_evidence_blocked",
+          severity: "error",
+          reasonCodes: [reasonCode],
+          safeMessage,
+          nextAction: "ตรวจหลักฐานคุณภาพเสียงก่อนสั่ง render ใหม่",
+          userActionRequired: true,
+          retryable: false,
+        },
+      },
+      stageCompletionEvidence: {
+        status: "user_blocked",
+        requiredRefs: missingAudioQa
+          ? ["renderResultUrl", "audioContinuityQaEnvelope"]
+          : ["renderResultUrl", "finalizationEvidence"],
+        artifactRefs: [absoluteOutputUrl, `worker-job:${jobId}`],
+        policyRefs: ["final-render-evidence-required"],
+        missingRefs,
+      },
+    });
+    return;
   }
-  const preLibraryFinalizedMetadata = buildRenderFinalizationMetadata({
-    run: params.run,
-    plan: params.plan,
-    metadata: metadataWithProbe,
-    jobId,
-    resultUrl: absoluteOutputUrl,
-    libraryItemId: null,
-    allowPendingLibraryLink: true,
-  });
   const libraryResult = await addRenderResultToLibrary({
     db: params.db,
     tenantId: params.tenantId,
@@ -37095,6 +37402,50 @@ export async function submitStagedAutoReviewFinalRender(input: {
             "user_opted_out_at_render_submit; platform-native AI labels (TikTok/Reels) cover disclosure",
         },
       };
+  const plan = extractPlanFromRun(run);
+  const audioContinuityQaEnvelope = stagedRenderAudioContinuityQa(
+    metadata,
+    run.id,
+    plan
+  );
+  if (!audioContinuityQaEnvelope) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_render_preflight_blocked:audio_continuity_qa_missing",
+    });
+  }
+  const renderManifestHash = stagedRenderManifestHash(renderManifest);
+  const renderSubmissionMetadata: RunMetadata = {
+    ...metadata,
+    ...disclosureMetadata,
+    audioContinuityQaEnvelope,
+    stagedRenderAttempt: renderAttempt,
+    stagedRenderPlanRevision: renderManifest.planRevision,
+    stagedRenderManifestHash: renderManifestHash,
+    videoClipUrls: renderManifest.videoClipUrls,
+    videoUnitIds: renderManifest.videoUnitIds,
+    renderEngine: "remotion_queue",
+    // Explicit resubmission re-enables the Remotion queue after an earlier TTL timeout.
+    stagedRemotionQueueUnavailable: false,
+  };
+  const preparedRenderMetadata = withUpdatedCreditSummary({
+    ...renderSubmissionMetadata,
+    ...stagedContinuityQaEnvelopes(
+      renderSubmissionMetadata,
+      run.id,
+      plan
+    ),
+  });
+  if (staleRenderReferenceFound) {
+    await updateRun({
+      db,
+      runId: run.id,
+      renderJobId: null,
+      resultLibraryItemId: null,
+      resultJson: clearStagedRenderRefsFromResultJsonForTest(run.resultJson),
+      metadataJson: metadata,
+    });
+  }
   const tenantId = tenantIdForRun(run, input.auth);
   let submitted: { jobId: string; created: boolean };
   try {
@@ -37133,19 +37484,9 @@ export async function submitStagedAutoReviewFinalRender(input: {
     stageCount: FULL_VIDEO_STAGES.length,
     renderJobId: submitted.jobId,
     metadataJson: withUpdatedCreditSummary({
-      ...metadata,
-      ...disclosureMetadata,
-      stagedRenderAttempt: renderAttempt,
-      stagedRenderPlanRevision: renderManifest.planRevision,
-      stagedRenderManifestHash: stagedRenderManifestHash(renderManifest),
-      videoClipUrls: renderManifest.videoClipUrls,
-      videoUnitIds: renderManifest.videoUnitIds,
+      ...preparedRenderMetadata,
       renderJobId: submitted.jobId,
-      renderEngine: "remotion_queue",
       renderSubmittedAt: Date.now(),
-      // A previous queued-TTL timeout must not permanently disable Remotion
-      // for a run the user is explicitly re-submitting by hand.
-      stagedRemotionQueueUnavailable: false,
     }),
   });
   await upsertRunStage({

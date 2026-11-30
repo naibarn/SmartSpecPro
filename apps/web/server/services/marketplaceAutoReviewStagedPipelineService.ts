@@ -116,6 +116,16 @@ function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function positiveDurationSeconds(...values: unknown[]): number | undefined {
+  for (const value of values) {
+    const duration = Number(value);
+    if (Number.isFinite(duration) && duration > 0) {
+      return Math.round(duration * 100) / 100;
+    }
+  }
+  return undefined;
+}
+
 function requireStagedTenantId(
   authTenantId?: string | null,
   runTenantId?: string | null
@@ -3278,17 +3288,59 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
         return { run: params.run, finalAssemblyApproved: false };
       if (task.status !== "completed" || !text(task.resultUrl))
         throw new Error("staged_audio_provider_failed:audio");
+      const audioUrl = text(task.resultUrl);
+      const taskResultData = record(task.resultData);
+      const actualDurationSeconds = positiveDurationSeconds(
+        taskResultData.durationSeconds,
+        taskResultData.duration_seconds,
+        taskResultData.duration,
+        taskResultData.audioDurationSeconds,
+        taskResultData.audio_duration_seconds,
+        taskResultData.actualDurationSeconds,
+        taskResultData.actual_duration_seconds
+      );
+      const expectedDurationSeconds = params.plan.shots.reduce(
+        (sum, shot) => sum + shot.durationSeconds,
+        0
+      );
+      const audioPlanRef = text(audioCheckpoint.contentHash)
+        ? `staged-audio-plan:${text(audioCheckpoint.contentHash)}`
+        : "";
       metadata = {
         ...metadata,
-        audioUrl: text(task.resultUrl),
+        audioUrl,
+        audioActualDurationSeconds: actualDurationSeconds,
+        generatedAudioEvidence: {
+          ...record(metadata.generatedAudioEvidence),
+          source: "staged_audio_provider_task",
+          audioEvidenceRefs: [audioUrl],
+          transcriptRefs: audioPlanRef ? [audioPlanRef] : [],
+          actualDurationSeconds,
+          durationProbeRef: actualDurationSeconds
+            ? `media-task:${task.id}:duration-seconds`
+            : null,
+          gapAnalysisRef:
+            actualDurationSeconds &&
+            audioPlanRef &&
+            actualDurationSeconds >= expectedDurationSeconds
+              ? `audio-coverage:${buildProductionStableHash({
+                  runId: params.run.id,
+                  audioUrl,
+                  audioPlanRef,
+                  actualDurationSeconds,
+                  expectedDurationSeconds,
+                })}`
+              : null,
+        },
         stagedPipeline: {
           ...record(metadata).stagedPipeline,
-          audioUrl: text(task.resultUrl),
+          audioUrl,
         },
       } as any;
       metadata = updateTaskRecord(metadata as any, "audio:0", {
         status: "completed",
-        resultUrl: text(task.resultUrl),
+        resultUrl: audioUrl,
+        actualDurationSeconds,
         completedAt: new Date().toISOString(),
       }) as unknown as typeof metadata;
       await persistRun({
