@@ -2,11 +2,11 @@
 # 327 — Shared Product Advertising Compliance Engine for SmartAIHub and SmartSIHub
 
 - Disposition: `ACTIVE_CANONICAL` (HIGH)
-- Lifecycle: `WORKING`
+- Lifecycle: `PARTIAL_INTEGRATED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 52 unresolved of 52
-- Next action: Implement the Core contract/schema and policy registry, then integrate the legacy paths in SPEC-327 section order.
-- Manifest generation: 3
+- Next action: Resume from implementation-result-2026-11-30.md: implement media scans through canonical worker_jobs/outbox, complete missing generation and scheduled-dispatch gates, then deliver repair UI and authorized legal/tenant-isolation UAT.
+- Manifest generation: 7
 
 ## Source-declared status and relationship claims
 
