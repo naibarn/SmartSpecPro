@@ -1317,12 +1317,13 @@ const VERTICAL_DRAMA_COMPLIANCE_RECOVERY_ACTIONS = [
 
 async function reviewVerticalDramaCommercialScript(input: {
   owner: EpisodeRunOwner;
-  script: ScriptBuilderOutput;
+  content: Record<string, unknown>;
   productTieIn: Record<string, unknown> | null;
+  targetStage: "plan_episode_script" | "storyboard_shotgrid";
 }): Promise<{ review: VerticalDramaScriptComplianceReview | null; warnings: VerticalDramaWarning[] }> {
   if (input.productTieIn?.enabled !== true) return { review: null, warnings: [] };
 
-  const { owner, script, productTieIn } = input;
+  const { owner, content, productTieIn, targetStage } = input;
   const warnings: VerticalDramaWarning[] = [];
   try {
     const configuredProductId = typeof productTieIn.productId === "string"
@@ -1341,7 +1342,7 @@ async function reviewVerticalDramaCommercialScript(input: {
       categoryId: null,
       classificationStatus: "CLASSIFICATION_REQUIRED" as const,
     };
-    const claimTexts = collectCommercialClaimText({ metadata: { script } });
+    const claimTexts = collectCommercialClaimText({ metadata: { script: content } });
     const claimRefs = claimTexts.map((text) => createHash("sha256").update(text.trim()).digest("hex").slice(0, 32));
     const modelCandidates = detectCommercialClaimCandidates(claimTexts);
     const contentDigest = createHash("sha256").update(JSON.stringify({
@@ -1349,7 +1350,7 @@ async function reviewVerticalDramaCommercialScript(input: {
       episodeId: owner.episodeId,
       productRef,
       claimRefs,
-      script,
+      content,
     })).digest("hex");
     const checked = await new LegacyComplianceClient().check(owner.tenantId, {
       action: "CONTINUE_STORY",
@@ -1386,13 +1387,16 @@ async function reviewVerticalDramaCommercialScript(input: {
       advisoryCandidates,
     };
     if (holdCommercialTieIn || evaluation.decision === "WARN") {
+      const stageLabel = targetStage === "plan_episode_script" ? "SCRIPT" : "STORYBOARD";
       warnings.push({
-        code: holdCommercialTieIn ? "VD_SHARED_SCRIPT_COMPLIANCE_REVIEW_REQUIRED" : "VD_SHARED_SCRIPT_COMPLIANCE_WARN",
+        code: holdCommercialTieIn
+          ? `VD_SHARED_${stageLabel}_COMPLIANCE_REVIEW_REQUIRED`
+          : `VD_SHARED_${stageLabel}_COMPLIANCE_WARN`,
         severity: "warning",
         message: holdCommercialTieIn
           ? "Shared policy review requires verified product classification/evidence or a safe rewrite before commercial publishing; the original story is preserved as a draft."
           : "Shared policy review returned a warning; review the policy findings before commercial publishing.",
-        targetStage: "plan_episode_script",
+        targetStage,
         repairable: true,
       });
     }
@@ -1412,10 +1416,12 @@ async function reviewVerticalDramaCommercialScript(input: {
         advisoryCandidates: [],
       },
       warnings: [{
-        code: "VD_SHARED_SCRIPT_COMPLIANCE_UNAVAILABLE",
+        code: targetStage === "plan_episode_script"
+          ? "VD_SHARED_SCRIPT_COMPLIANCE_UNAVAILABLE"
+          : "VD_SHARED_STORYBOARD_COMPLIANCE_UNAVAILABLE",
         severity: "warning",
         message: "Shared policy review is unavailable; the generated story is preserved as an unpublished draft and commercial publishing must be checked again later.",
-        targetStage: "plan_episode_script",
+        targetStage,
         repairable: true,
       }],
     };
@@ -5086,8 +5092,9 @@ export class VerticalDramaEpisodePipeline {
     });
     const compliance = await reviewVerticalDramaCommercialScript({
       owner,
-      script: generated.script,
+      content: generated.script as unknown as Record<string, unknown>,
       productTieIn: rawProductTieIn,
+      targetStage: "plan_episode_script",
     });
     return {
       ...generated,
@@ -5268,6 +5275,7 @@ export class VerticalDramaEpisodePipeline {
     creditsUsed: number;
     model: string;
     warnings: VerticalDramaWarning[];
+    complianceReview?: VerticalDramaScriptComplianceReview | null;
     creditCharge?: {
       amount: number;
       model: string;
@@ -5914,11 +5922,18 @@ export class VerticalDramaEpisodePipeline {
       catalog: crossEpisodeWardrobeCatalog,
       targetStage: "storyboard_shotgrid",
     });
+    const compliance = await reviewVerticalDramaCommercialScript({
+      owner,
+      content: storyboardWithHandoff as unknown as Record<string, unknown>,
+      productTieIn: (seriesRow?.productTieIn as Record<string, unknown> | null) ?? null,
+      targetStage: "storyboard_shotgrid",
+    });
     return {
       ...generated,
       creditsUsed: generated.creditsUsed + sceneIntentCreditsUsed,
       storyboard: storyboardWithHandoff,
-      warnings: [...sceneIntentWarnings, ...wardrobeWarnings],
+      warnings: [...sceneIntentWarnings, ...wardrobeWarnings, ...compliance.warnings],
+      complianceReview: compliance.review,
       creditCharges: [
         generated.creditCharge,
         sceneIntentCreditCharge,
@@ -8059,7 +8074,11 @@ export class VerticalDramaEpisodePipeline {
           payload = { stage, ...generated.storyboard };
           stageQcWarnings.push(staleStoryboardGenerationWarning());
         } else {
-          payload = { stage, ...generated.storyboard };
+          payload = {
+            stage,
+            ...generated.storyboard,
+            ...(generated.complianceReview ? { _compliance: generated.complianceReview } : {}),
+          };
         }
 
         // Phase 2 of `planning/polished-toasting-gadget.md` (location visual
@@ -8086,7 +8105,11 @@ export class VerticalDramaEpisodePipeline {
                 generated.storyboard
               );
             generated.storyboard = reconciled.storyboard;
-            payload = { stage, ...generated.storyboard };
+            payload = {
+              stage,
+              ...generated.storyboard,
+              ...(generated.complianceReview ? { _compliance: generated.complianceReview } : {}),
+            };
             if (reconciled.stale) {
               stageQcWarnings.push(staleStoryboardGenerationWarning());
             }
@@ -9785,7 +9808,13 @@ export class VerticalDramaEpisodePipeline {
             );
             generatedWarnings.push(staleStoryboardGenerationWarning());
           }
-          payload = { stage, ...generated.storyboard };
+          payload = {
+            stage,
+            ...generated.storyboard,
+            ...(storyboardPersist.persisted && generated.complianceReview
+              ? { _compliance: generated.complianceReview }
+              : {}),
+          };
         } else {
           const generated = await this.generateRealDialogueAudioPlan(
             owner,

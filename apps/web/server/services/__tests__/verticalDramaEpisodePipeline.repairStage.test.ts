@@ -502,7 +502,12 @@ describe("repairStage — storyboard_shotgrid (real repair)", () => {
 
   it("calls generateStoryboardShotgrid with repairContext (current storyboard + instruction) and persists the live storyboard column", async () => {
     const episode = baseEpisode();
-    queueSuccessSelects(episode, { bible: null, locale: "th", tone: null });
+    queueSuccessSelects(episode, {
+      bible: null,
+      locale: "th",
+      tone: null,
+      productTieIn: { enabled: true, productId: "product-1", productName: "Herbal balm" },
+    });
     // `generateRealStoryboard` (called from inside `repairStage`'s own
     // real-repair wiring for this stage) does TWO more selects beyond what
     // `queueSuccessSelects` already queues
@@ -520,6 +525,38 @@ describe("repairStage — storyboard_shotgrid (real repair)", () => {
     // test (which calls `generateRealScript`, untouched by this dispatch)
     // also reuses that helper and must stay at exactly 4 queued selects.
     mockDb.select.mockReturnValueOnce(selectChain([])).mockReturnValueOnce(selectChain([]));
+    mockGetMarketplaceProductCompliance.mockResolvedValue({
+      product: { ref: "product-1", categoryId: "HERBAL", classificationStatus: "UNVERIFIED" },
+      evidence: [],
+    });
+    mockComplianceCheck.mockResolvedValue({
+      receipt: {
+        receiptId: "receipt-storyboard-1",
+        contentDigest: "digest",
+        contentVersion: "version",
+        decision: "RESTRICT",
+        verificationStatus: "UNVERIFIED",
+        expiresAt: "2026-12-01T00:00:00.000Z",
+        policyVersions: [{ packId: "th-herbal", version: "1" }],
+      },
+      evaluation: {
+        decision: "RESTRICT",
+        verificationStatus: "UNVERIFIED",
+        commercialPublishAllowed: false,
+        storyContinuationAllowed: true,
+        allowedActions: ["SAFE_REWRITE", "REMOVE_COMMERCIAL_TIE_IN", "CONTINUE_STORY_GENERATION", "SAVE_UNPUBLISHED_DRAFT"],
+        advisoryCandidates: [],
+        findings: [{
+          reasonCode: "PRODUCT_CLASSIFICATION_UNVERIFIED",
+          decision: "RESTRICT",
+          scope: "LEGAL",
+          verificationStatus: "UNVERIFIED",
+          sourceUrl: "https://example.test/policy",
+          affectedScope: "COMMERCIAL_TIE_IN",
+        }],
+        policyVersions: [{ packId: "th-herbal", version: "1" }],
+      },
+    });
 
     const episodeUpdateChain = updateChain([{ id: owner.episodeId }]);
     const runUpdateChain = updateChain();
@@ -563,8 +600,26 @@ describe("repairStage — storyboard_shotgrid (real repair)", () => {
           code: "VD_OPTIONAL_SCENE_INTENT_SKIPPED",
           severity: "warning",
         }),
+        expect.objectContaining({
+          code: "VD_SHARED_STORYBOARD_COMPLIANCE_REVIEW_REQUIRED",
+          severity: "warning",
+        }),
       ]),
     );
+    expect(mockComplianceCheck).toHaveBeenCalledWith("tenant-1", expect.objectContaining({
+      action: "CONTINUE_STORY",
+      checkpoint: "SCRIPT_STORYBOARD",
+      product: { ref: "product-1", categoryId: "HERBAL", classificationStatus: "UNVERIFIED" },
+      aiGenerated: true,
+    }));
+    const artifactValues = (mockDb.insert.mock.results[1].value as any).values.mock.calls[0][0];
+    expect(artifactValues.jsonPayload).toMatchObject({
+      _compliance: {
+        decision: "RESTRICT",
+        verificationStatus: "UNVERIFIED",
+        receiptId: "receipt-storyboard-1",
+      },
+    });
   });
 });
 
