@@ -89,6 +89,32 @@ async function loadOwnedProduct(input: { tenantId: string; userId: number; produ
   return product;
 }
 
+export async function listMarketplaceProductComplianceOptions(input: { tenantId: string; userId: number }) {
+  const db = await resolveDb();
+  const rows = await db.select({
+    id: marketplaceProducts.id,
+    productName: marketplaceProducts.productName,
+    brand: marketplaceProducts.brand,
+    platform: marketplaceProducts.platform,
+    classificationStatus: marketplaceProductComplianceProfiles.classificationStatus,
+    productAuthorizationStatus: marketplaceProductComplianceProfiles.productAuthorizationStatus,
+    advertisingAuthorizationStatus: marketplaceProductComplianceProfiles.advertisingAuthorizationStatus,
+  }).from(marketplaceProducts).leftJoin(marketplaceProductComplianceProfiles, and(
+    eq(marketplaceProductComplianceProfiles.tenantId, input.tenantId),
+    eq(marketplaceProductComplianceProfiles.productId, marketplaceProducts.id),
+  )).where(and(
+    eq(marketplaceProducts.tenantId, input.tenantId),
+    eq(marketplaceProducts.userId, input.userId),
+  )).orderBy(desc(marketplaceProducts.updatedAt)).limit(100);
+
+  return rows.map(row => ({
+    ...row,
+    classificationStatus: row.classificationStatus ?? "CLASSIFICATION_REQUIRED",
+    productAuthorizationStatus: row.productAuthorizationStatus ?? "UNVERIFIED",
+    advertisingAuthorizationStatus: row.advertisingAuthorizationStatus ?? "UNVERIFIED",
+  }));
+}
+
 async function ensureProfile(input: {
   tenantId: string;
   userId: number;

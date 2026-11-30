@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   mockUploadPostScheduleMutation: vi.fn(),
   mockListComplianceMediaScansQuery: vi.fn(),
   mockRequestComplianceMediaScansMutation: vi.fn(),
+  mockListComplianceProductsQuery: vi.fn(),
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -48,6 +49,7 @@ vi.mock("@/lib/trpc", () => ({
       schedulePost: { useMutation: mocks.mockUploadPostScheduleMutation },
     },
     marketplaceCapture: {
+      listComplianceProductOptions: { useQuery: mocks.mockListComplianceProductsQuery },
       listComplianceMediaScans: { useQuery: mocks.mockListComplianceMediaScansQuery },
       requestComplianceMediaScans: { useMutation: mocks.mockRequestComplianceMediaScansMutation },
     },
@@ -240,6 +242,11 @@ function setup() {
       isLoading: false,
       error: null,
     });
+    mocks.mockListComplianceProductsQuery.mockReturnValue({
+      data: [{ id: "product-1", productName: "Smart Bottle", platform: "shopee", classificationStatus: "CLASSIFICATION_REQUIRED", productAuthorizationStatus: "UNVERIFIED", advertisingAuthorizationStatus: "UNVERIFIED" }],
+      isLoading: false,
+      error: null,
+    });
     mocks.mockRequestComplianceMediaScansMutation.mockReturnValue({
       mutateAsync: requestComplianceMediaScans,
       isPending: false,
@@ -370,6 +377,25 @@ describe("SocialPublishing", () => {
     expect(setupState.publishNow).not.toHaveBeenCalled();
     expect(setupState.schedulePost).not.toHaveBeenCalled();
     expect(composer).toHaveValue("Keep this as a draft");
+  });
+
+  it("attaches a selected workspace product to the social publishing draft", async () => {
+    const user = userEvent.setup();
+    const setupState = setup();
+    render(<SocialPublishing />);
+
+    await user.type(await screen.findByPlaceholderText(/write something thoughtful/i), "Product introduction");
+    await user.click(screen.getByRole("button", { name: /^Product mentioned in this post No listed product$/ }));
+    await user.click(await screen.findByRole("option", { name: /Smart Bottle · shopee/i }));
+    await user.click(screen.getByRole("button", { name: /save unpublished draft/i }));
+
+    expect(setupState.createDraft).toHaveBeenCalledWith({
+      pageId: 7,
+      contentText: "Product introduction",
+      contentLink: null,
+      complianceProductRef: "product-1",
+    });
+    expect(setupState.publishNow).not.toHaveBeenCalled();
   });
 
   it("requires explicit consent before requesting a media scan", async () => {

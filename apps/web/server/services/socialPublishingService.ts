@@ -8,13 +8,14 @@
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, lt, or, sql } from "drizzle-orm";
 
-import { socialPages, socialPosts, socialProviderConnections } from "../../drizzle/schema";
+import { marketplaceProducts, socialPages, socialPosts, socialProviderConnections } from "../../drizzle/schema";
 import { type DrizzleDB, getDb } from "../db";
 import { decrypt } from "./crypto";
 import { auditLogger } from "./auditLogger";
 import { verifyPageAccess } from "./socialAccessService";
 import { publishSocialContentViaPythonBackend, readPythonBackendError } from "./socialPublishGateway";
 import { validateLegacyCommercialPublish } from "./legacyComplianceService";
+import { marketplaceOwnerTenantScope } from "./marketplaceTenantScope";
 
 export type SocialPublishingStatus =
   | "draft"
@@ -811,6 +812,7 @@ export async function createPublishingDraft(params: {
   contentText?: string | null;
   contentLink?: string | null;
   mediaRefs?: string[] | null;
+  complianceProductRef?: string | null;
 }): Promise<SocialPublishingPostSummary> {
   const page = await verifyPageAccess(params.pageId, params.userId, params.tenantId, params.tenantId);
   if (page.status !== "active") {
@@ -852,6 +854,27 @@ export async function createPublishingDraft(params: {
     });
   }
 
+  let complianceMetadata: Record<string, unknown> | null = null;
+  const complianceProductRef = params.complianceProductRef?.trim() || null;
+  if (complianceProductRef) {
+    const [ownedProduct] = await db.select({ id: marketplaceProducts.id })
+      .from(marketplaceProducts)
+      .where(and(
+        eq(marketplaceProducts.id, complianceProductRef),
+        eq(marketplaceProducts.userId, params.userId),
+        marketplaceOwnerTenantScope(marketplaceProducts.tenantId, params.tenantId),
+      ))
+      .limit(1);
+    if (!ownedProduct) {
+      throw new TRPCError({ code: "NOT_FOUND", message: "Selected marketplace product was not found in this workspace." });
+    }
+    complianceMetadata = {
+      source: "manual_social_publishing",
+      complianceProductRef: ownedProduct.id,
+      isCommercial: true,
+    };
+  }
+
   const now = new Date();
   const inserted = await db
     .insert(socialPosts)
@@ -862,6 +885,7 @@ export async function createPublishingDraft(params: {
       contentText: contentText || null,
       contentLink: params.contentLink ?? null,
       mediaRefs: mediaRefs.length > 0 ? mediaRefs : null,
+      metadata: complianceMetadata,
       createdByUserId: params.userId,
       errorMessage: null,
       scheduledAt: null,
@@ -876,6 +900,7 @@ export async function createPublishingDraft(params: {
       contentText: socialPosts.contentText,
       contentLink: socialPosts.contentLink,
       mediaRefs: socialPosts.mediaRefs,
+      metadata: socialPosts.metadata,
       scheduledAt: socialPosts.scheduledAt,
       publishedAt: socialPosts.publishedAt,
       errorMessage: socialPosts.errorMessage,

@@ -9,6 +9,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import { Selector } from "@astryxdesign/core/Selector";
 
 import { trpc } from "@/lib/trpc";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -91,6 +92,7 @@ export default function SocialPublishing() {
   });
   const [contentText, setContentText] = useState("");
   const [contentLink, setContentLink] = useState("");
+  const [complianceProductRef, setComplianceProductRef] = useState("");
   const [mediaRefsText, setMediaRefsText] = useState("");
   const [mediaScanConsentAccepted, setMediaScanConsentAccepted] = useState(false);
   const [scheduledAt, setScheduledAt] = useState(() => toDatetimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
@@ -100,6 +102,9 @@ export default function SocialPublishing() {
   const [uploadPostDraftUpdatedAt, setUploadPostDraftUpdatedAt] = useState<string | undefined>(undefined);
 
   const pagesQuery = trpc.socialPublishing.listPages.useQuery();
+  const complianceProductsQuery = trpc.marketplaceCapture.listComplianceProductOptions.useQuery(undefined, {
+    enabled: publishGateway === "native",
+  });
   const historyPagesQuery = trpc.socialPublishing.listHistoryPages.useQuery();
   const backendStatus = mapPublishingFilterToBackendStatus(statusFilter);
   const historyDateRangeValid = historyDateRange.from <= historyDateRange.to;
@@ -442,6 +447,7 @@ export default function SocialPublishing() {
   const resetComposer = () => {
     setContentText("");
     setContentLink("");
+    setComplianceProductRef("");
     setMediaRefsText("");
     setScheduledAt(toDatetimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
     setUploadPostDraftId(undefined);
@@ -457,6 +463,7 @@ export default function SocialPublishing() {
       contentText: contentText.trim() || null,
       contentLink: contentLink.trim() ? contentLink.trim() : null,
       mediaRefs: mediaRefs.length > 0 ? mediaRefs : undefined,
+      ...(complianceProductRef ? { complianceProductRef } : {}),
     });
   };
 
@@ -702,7 +709,13 @@ export default function SocialPublishing() {
                         ? "bg-slate-900 text-white hover:bg-slate-800"
                         : "border-slate-200 bg-white text-slate-600"
                     }`}
-                    onClick={() => setPublishGateway(gateway)}
+                    onClick={() => {
+                      if (gateway === "upload_post" && complianceProductRef) {
+                        setComplianceProductRef("");
+                        toast.info(t("publishing.compliance.productClearedForGateway"));
+                      }
+                      setPublishGateway(gateway);
+                    }}
                   >
                     {gateway === "native" ? t("publishing.gateway.native") : t("publishing.gateway.uploadPost")}
                   </Button>
@@ -1153,6 +1166,34 @@ export default function SocialPublishing() {
                   />
                 </label>
               </div>
+
+              {publishGateway === "native" ? (
+                <Selector
+                  label={t("publishing.compliance.productLabel")}
+                  description={t("publishing.compliance.productDescription")}
+                  options={(complianceProductsQuery.data ?? []).map((product) => ({
+                    value: product.id,
+                    label: `${product.productName} · ${product.brand ? `${product.brand} · ` : ""}${product.platform}`,
+                    description: [
+                      t(`publishing.compliance.productStatus.${product.classificationStatus.toLowerCase()}`),
+                      t(`publishing.compliance.authorizationStatus.${product.productAuthorizationStatus.toLowerCase()}`),
+                      t(`publishing.compliance.advertisingLicenseStatus.${product.advertisingAuthorizationStatus.toLowerCase()}`),
+                    ].join(" · "),
+                  }))}
+                  value={complianceProductRef}
+                  onChange={(value) => setComplianceProductRef(value ?? "")}
+                  hasClear
+                  hasSearch
+                  isLoading={complianceProductsQuery.isLoading}
+                  isDisabled={Boolean(complianceProductsQuery.error)}
+                  disabledMessage={t("publishing.compliance.productUnavailable")}
+                  placeholder={t("publishing.compliance.productPlaceholder")}
+                  searchPlaceholder={t("publishing.compliance.productSearch")}
+                  emptyText={t("publishing.compliance.productEmpty")}
+                  emptySearchText={t("publishing.compliance.productNoMatch")}
+                  presentation="adaptive"
+                />
+              ) : null}
 
               <div className="space-y-2">
                 <label className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500">

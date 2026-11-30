@@ -52,6 +52,7 @@ import {
   getMarketplaceProductComplianceAdminDetail,
   getMarketplaceProductComplianceEvidenceReviewUrl,
   getMarketplaceProductComplianceProfile,
+  listMarketplaceProductComplianceOptions,
   listMarketplaceProductComplianceAdminQueue,
   recheckMarketplaceProductCompliance,
   saveMarketplaceProductComplianceClassification,
@@ -791,6 +792,12 @@ export const marketplaceCaptureRouter = router({
     .query(async ({ input, ctx }) => getMarketplaceProductComplianceProfile({
       ...authFromCtx(ctx),
       productId: input.productId,
+    })),
+
+  listComplianceProductOptions: protectedProcedure
+    .query(async ({ ctx }) => listMarketplaceProductComplianceOptions({
+      ...authFromCtx(ctx),
+      tenantId: requireComplianceTenantId(ctx),
     })),
 
   saveProductComplianceClassification: protectedProcedure

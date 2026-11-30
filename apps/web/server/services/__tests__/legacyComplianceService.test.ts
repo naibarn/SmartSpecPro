@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LegacyComplianceCheckResponse, LegacyComplianceSubmission } from "../legacyComplianceClient";
 
-const mocks = vi.hoisted(() => ({ getMediaScan: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getMediaScan: vi.fn(), getProductCompliance: vi.fn() }));
 
 vi.mock("../legacyComplianceMediaScanService", () => ({
   getLegacyMediaScanCandidatesForPublish: mocks.getMediaScan,
+}));
+vi.mock("../marketplaceProductComplianceService", () => ({
+  getMarketplaceProductComplianceForPublish: mocks.getProductCompliance,
 }));
 
 import { validateLegacyCommercialPublish } from "../legacyComplianceService";
@@ -40,6 +43,7 @@ const baseResponse = (submission: LegacyComplianceSubmission, decision: "ALLOW" 
 
 describe("Legacy compliance publishing enforcement", () => {
   beforeEach(() => {
+    mocks.getProductCompliance.mockResolvedValue(null);
     mocks.getMediaScan.mockImplementation(async ({ mediaRefs }: { mediaRefs: string[] }) => {
       if (mediaRefs.length > 0) {
         throw Object.assign(new Error("Commercial media scan is missing."), { code: "PRECONDITION_FAILED" });
@@ -89,6 +93,50 @@ describe("Legacy compliance publishing enforcement", () => {
     }, { client: { publishValidation } as any })).rejects.toThrow("โฆษณาสินค้านี้ยังเผยแพร่เชิงพาณิชย์ไม่ได้");
     expect(submissions.map((item) => item.platform)).toEqual(["META", "SHOPEE_AFFILIATE"]);
     expect(submissions.every((item) => item.checkpoint === "FINAL_PUBLISH" && item.action === "PUBLISH_COMMERCIAL")).toBe(true);
+  });
+
+  it("loads the selected workspace product and evidence for final publishing validation", async () => {
+    mocks.getProductCompliance.mockResolvedValue({
+      product: { ref: "product-1", categoryId: "FOOD", classificationStatus: "VERIFIED" },
+      evidence: [{
+        ref: "evidence-1",
+        type: "ADVERTISING_LICENSE",
+        verificationStatus: "VERIFIED",
+        productRef: "product-1",
+        jurisdiction: "TH",
+        digest: "a".repeat(64),
+      }],
+    });
+    const submissions: LegacyComplianceSubmission[] = [];
+    const publishValidation = vi.fn(async (_tenantId: string, submission: LegacyComplianceSubmission) => {
+      submissions.push(submission);
+      return baseResponse(submission);
+    });
+
+    await validateLegacyCommercialPublish({
+      tenantId: "tenant-1",
+      userId: 42,
+      entityRef: "social-post:21",
+      platform: "meta",
+      contentText: "Product introduction",
+      metadata: {
+        source: "manual_social_publishing",
+        complianceProductRef: "product-1",
+        isCommercial: true,
+      },
+    }, { client: { publishValidation } as any });
+
+    expect(mocks.getProductCompliance).toHaveBeenCalledWith({
+      tenantId: "tenant-1",
+      userId: 42,
+      productId: "product-1",
+    });
+    expect(submissions[0]?.product).toEqual({ ref: "product-1", categoryId: "FOOD", classificationStatus: "VERIFIED" });
+    expect(submissions[0]?.evidence).toEqual([expect.objectContaining({
+      ref: "evidence-1",
+      productRef: "product-1",
+      type: "ADVERTISING_LICENSE",
+    })]);
   });
 
   it("fails closed for commercial media until stored bytes have a real multimodal scan", async () => {

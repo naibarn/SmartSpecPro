@@ -78,6 +78,7 @@ export const socialPublishingRouter = router({
       contentText: z.string().trim().max(2000).optional().nullable(),
       contentLink: z.string().url().optional().nullable(),
       mediaRefs: z.array(z.string().trim().url()).max(10).optional(),
+      complianceProductRef: z.string().trim().min(1).max(64).optional().nullable(),
     }))
     .mutation(async ({ ctx, input }) => {
       return createPublishingDraft({
@@ -87,6 +88,7 @@ export const socialPublishingRouter = router({
         contentText: input.contentText ?? null,
         contentLink: input.contentLink ?? null,
         mediaRefs: input.mediaRefs ?? null,
+        complianceProductRef: input.complianceProductRef ?? null,
       });
     }),
 

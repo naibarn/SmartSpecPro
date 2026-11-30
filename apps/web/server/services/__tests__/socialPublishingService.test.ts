@@ -84,7 +84,7 @@ function createAutoReviewPublishingDb() {
       status: "draft",
       contentText: "Product demonstration",
       contentLink: "https://shopee.co.th/product/1/2",
-      mediaRefs: ["https://cdn.example/product.mp4"],
+      mediaRefs: [],
       metadata: { source: "marketplace_auto_review_reels", productRef: "marketplace-product-1" },
       scheduledAt: null,
       publishedAt: null,
@@ -287,6 +287,67 @@ describe("socialPublishingService", () => {
       eventType: "social_publishing_draft_created",
       userId: 42,
     }));
+  });
+
+  it("binds an explicitly selected tenant-owned product to a draft for final compliance checks", async () => {
+    const insertChain = createInsertChain([{
+      id: 45,
+      pageId: 7,
+      provider: "meta",
+      providerPostId: null,
+      status: "draft",
+      contentText: "Product post",
+      contentLink: null,
+      mediaRefs: null,
+      metadata: { source: "manual_social_publishing", complianceProductRef: "product-1", isCommercial: true },
+      scheduledAt: null,
+      publishedAt: null,
+      errorMessage: null,
+      createdAt: new Date("2026-12-01T12:00:00.000Z"),
+      updatedAt: new Date("2026-12-01T12:00:00.000Z"),
+    }]);
+    const ownershipQuery = createSelectChain([{ id: "product-1" }]);
+    const db = {
+      select: vi.fn(() => ownershipQuery),
+      insert: vi.fn(() => insertChain),
+      update: vi.fn(() => createUpdateChain()),
+    };
+    mocks.mockGetDb.mockReturnValue(db);
+
+    await createPublishingDraft({
+      tenantId: "tenant-1",
+      userId: 42,
+      pageId: 7,
+      contentText: "Product post",
+      complianceProductRef: "product-1",
+    });
+
+    expect(db.select).toHaveBeenCalled();
+    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: expect.objectContaining({
+        source: "manual_social_publishing",
+        complianceProductRef: "product-1",
+        isCommercial: true,
+      }),
+    }));
+  });
+
+  it("rejects a product reference the current tenant user does not own", async () => {
+    const db = {
+      select: vi.fn(() => createSelectChain([])),
+      insert: vi.fn(() => createInsertChain([])),
+      update: vi.fn(() => createUpdateChain()),
+    };
+    mocks.mockGetDb.mockReturnValue(db);
+
+    await expect(createPublishingDraft({
+      tenantId: "tenant-1",
+      userId: 42,
+      pageId: 7,
+      contentText: "Product post",
+      complianceProductRef: "other-tenant-product",
+    })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(db.insert).not.toHaveBeenCalled();
   });
 
   it("publishPublishingPostNow calls Python and stores the provider post id", async () => {
