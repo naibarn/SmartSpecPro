@@ -177,7 +177,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 25,
+  "generation": 26,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -707,7 +707,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+        "evidence_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -719,6 +719,11 @@
             "path": "apps/web/server/services/legacyComplianceService.ts",
             "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
             "summary": "Final publish validation reuses media scan candidates and sends generated-media advisory checks before the authoritative final publish check."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+            "summary": "5 focused files / 27 tests pass; media scan consent, owner/tenant checks, external URL rejection, current receipt and fail-closed publish evidence verified. Universal Auto Review/Mini App media coverage remains open."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -738,6 +743,11 @@
             "path": "apps/web/server/services/__tests__/legacyComplianceService.test.ts",
             "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
             "summary": "Final publish media advisory integration and fail-closed publish validation covered by focused service tests."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+            "summary": "5 focused files / 27 tests pass; media scan consent, owner/tenant checks, external URL rejection, current receipt and fail-closed publish evidence verified. Universal Auto Review/Mini App media coverage remains open."
           }
         ],
         "verification_method": "Focused media scan and final compliance service tests: legacyComplianceMediaScanService.test.ts plus legacyComplianceService.test.ts (12/12 combined). Vertical Drama generation checks are verified separately; universal generated-media integration remains open."
@@ -790,7 +800,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+        "evidence_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -802,6 +812,11 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
             "summary": "Modular Core and SDK implementation evidence."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+            "summary": "5 focused files / 27 tests pass for ordinary noncommercial story continuation, tenant-gated media scan, and fail-closed commercial publishing when media evidence is missing/advisory or service data is unavailable. Cross-lane outage UAT remains open."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -816,6 +831,11 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
             "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+            "summary": "5 focused files / 27 tests pass for ordinary noncommercial story continuation, tenant-gated media scan, and fail-closed commercial publishing when media evidence is missing/advisory or service data is unavailable. Cross-lane outage UAT remains open."
           }
         ],
         "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
@@ -2327,7 +2347,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-11-30T21:25:39.222672Z",
+  "updated_at": "2026-11-30T21:30:28.389650Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
