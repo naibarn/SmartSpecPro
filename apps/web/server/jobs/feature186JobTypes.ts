@@ -56,6 +56,7 @@ export const POSTGRES_NODE_JOB_TYPES = new Set([
   "vertical_drama.shot_video_prompt",
   "vertical_drama.story",
   "marketplace.auto_review.execute",
+  "compliance.media.scan",
   "social.facebook.reels.publish",
   "social.facebook.photo.publish",
   "social.upload_post.schedule_sweep",

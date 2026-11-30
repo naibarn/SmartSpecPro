@@ -3165,6 +3165,13 @@
       "when": 1796065203000,
       "tag": "0465_upload_post_composer_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 466,
+      "version": "7",
+      "when": 1796065204000,
+      "tag": "0466_compliance_media_scan_receipts",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ import {
 } from "./legacyComplianceClient";
 import { getMarketplaceProductComplianceForPublish } from "./marketplaceProductComplianceService";
 import { collectCommercialClaimText, detectCommercialClaimCandidates } from "./commercialClaimCandidates";
+import { getLegacyMediaScanCandidatesForPublish } from "./legacyComplianceMediaScanService";
 
 export type LegacyPublishContext = {
   readonly tenantId: string;
@@ -49,18 +50,11 @@ export function validateLegacyCommercialPublish(
   const commercialSignals = deriveCommercialSignals(context);
   if (!commercialSignals.commercial) return Promise.resolve({ commercial: false, checks: [] });
 
-  if ((context.mediaRefs?.length ?? 0) > 0) {
-    return Promise.reject(new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "ยังตรวจวิเคราะห์ภาพและเสียงในสื่อโฆษณาโดยตรงไม่ได้ กรุณาบันทึกฉบับร่างและตรวจอีกครั้งเมื่อระบบตรวจสื่อพร้อม",
-    }));
-  }
-
   const client = options.client ?? new LegacyComplianceClient();
   const contentDigest = digestArtifact(context);
   const contentVersion = buildContentVersion(context);
   const productRef = commercialSignals.productRef ?? `legacy:${context.entityRef}`;
-  const modelCandidates = detectCommercialClaimCandidates(collectCommercialClaimText({
+  const textCandidates = detectCommercialClaimCandidates(collectCommercialClaimText({
     contentText: context.contentText,
     metadata: context.metadata,
   }));
@@ -70,6 +64,17 @@ export function validateLegacyCommercialPublish(
   ]);
 
   return (async () => {
+    const mediaScan = await getLegacyMediaScanCandidatesForPublish({
+      tenantId: context.tenantId,
+      userId: context.userId,
+      mediaRefs: context.mediaRefs ?? [],
+    });
+    const modelCandidates = [...new Map(
+      [...textCandidates, ...mediaScan.candidates].map(candidate => [
+        `${candidate.reasonCode}:${candidate.confidence ?? ""}`,
+        candidate,
+      ])
+    ).values()];
     const checks: LegacyComplianceCheckResponse[] = [];
     const mediaChecks: LegacyComplianceCheckResponse[] = [];
     let productCompliance: Awaited<ReturnType<typeof getMarketplaceProductComplianceForPublish>> = null;
@@ -102,10 +107,12 @@ export function validateLegacyCommercialPublish(
           },
           disclosure: { platformDisclosureEnabled: false },
           aiGenerated: commercialSignals.aiGenerated,
-          mediaType: context.mediaRefs?.some((ref) => /\.(mp4|mov|webm)(?:\?|$)/i.test(ref)) ? "video" : "image",
+          mediaType: mediaScan.mediaTypes.some((value) => value.startsWith("video/"))
+            ? "video"
+            : mediaScan.mediaTypes.some((value) => value.startsWith("audio/")) ? "audio" : "image",
           claimRefs: [
             crypto.createHash("sha256").update(context.contentText ?? "").digest("hex").slice(0, 32),
-            ...(context.mediaRefs ?? []).map((ref) => crypto.createHash("sha256").update(ref).digest("hex").slice(0, 32)),
+            ...mediaScan.claimRefs,
           ],
           modelCandidates,
           evidence: productCompliance?.evidence ?? [],

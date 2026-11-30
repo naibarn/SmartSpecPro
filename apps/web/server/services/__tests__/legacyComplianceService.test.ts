@@ -1,5 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LegacyComplianceCheckResponse, LegacyComplianceSubmission } from "../legacyComplianceClient";
+
+const mocks = vi.hoisted(() => ({ getMediaScan: vi.fn() }));
+
+vi.mock("../legacyComplianceMediaScanService", () => ({
+  getLegacyMediaScanCandidatesForPublish: mocks.getMediaScan,
+}));
+
 import { validateLegacyCommercialPublish } from "../legacyComplianceService";
 
 const baseResponse = (submission: LegacyComplianceSubmission, decision: "ALLOW" | "RESTRICT" = "ALLOW"): LegacyComplianceCheckResponse => ({
@@ -32,6 +39,15 @@ const baseResponse = (submission: LegacyComplianceSubmission, decision: "ALLOW" 
 });
 
 describe("Legacy compliance publishing enforcement", () => {
+  beforeEach(() => {
+    mocks.getMediaScan.mockImplementation(async ({ mediaRefs }: { mediaRefs: string[] }) => {
+      if (mediaRefs.length > 0) {
+        throw Object.assign(new Error("Commercial media scan is missing."), { code: "PRECONDITION_FAILED" });
+      }
+      return { candidates: [], claimRefs: [], mediaTypes: [] };
+    });
+  });
+
   it("does not call Core for ordinary noncommercial posts", async () => {
     const publishValidation = vi.fn();
     const result = await validateLegacyCommercialPublish({
@@ -88,7 +104,7 @@ describe("Legacy compliance publishing enforcement", () => {
       metadata: { source: "marketplace_auto_review_photo_post" },
     }, { client: { publishValidation } as any })).rejects.toMatchObject({
       code: "PRECONDITION_FAILED",
-      message: expect.stringContaining("ยังตรวจวิเคราะห์ภาพและเสียงในสื่อโฆษณาโดยตรงไม่ได้"),
+      message: expect.stringContaining("Commercial media scan is missing"),
     });
     expect(publishValidation).not.toHaveBeenCalled();
   });
@@ -134,5 +150,40 @@ describe("Legacy compliance publishing enforcement", () => {
     }, { client: { publishValidation, mediaScan } as any })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
     expect(mediaScan).not.toHaveBeenCalled();
     expect(publishValidation).not.toHaveBeenCalled();
+  });
+
+  it("forwards current scan candidates and asset references into the shared final policy check", async () => {
+    const publishValidation = vi.fn(async (_tenantId: string, submission: LegacyComplianceSubmission) => baseResponse(submission));
+    const mediaScan = vi.fn(async (_tenantId: string, submission: LegacyComplianceSubmission) => baseResponse(submission));
+    mocks.getMediaScan.mockResolvedValue({
+      candidates: [{ reasonCode: "CLAIM_REVIEW_ABSOLUTE_RESULT", confidence: 0.8 }],
+      claimRefs: ["a".repeat(32)],
+      mediaTypes: ["video/mp4"],
+    });
+
+    await expect(validateLegacyCommercialPublish({
+      tenantId: "tenant-1",
+      userId: 7,
+      entityRef: "social-post:17",
+      platform: "facebook",
+      contentText: "Sponsored video",
+      mediaRefs: ["media-asset-reference"],
+      metadata: { paidPromotion: true },
+    }, { client: { publishValidation, mediaScan } as any })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+
+    expect(mediaScan).toHaveBeenCalledWith("tenant-1", expect.objectContaining({
+      checkpoint: "GENERATED_MEDIA",
+      mediaType: "video",
+      claimRefs: [expect.any(String), "a".repeat(32)],
+      modelCandidates: expect.arrayContaining([
+        expect.objectContaining({ reasonCode: "CLAIM_REVIEW_ABSOLUTE_RESULT", confidence: 0.8 }),
+      ]),
+    }));
+    expect(publishValidation).toHaveBeenCalledWith("tenant-1", expect.objectContaining({
+      checkpoint: "FINAL_PUBLISH",
+      modelCandidates: expect.arrayContaining([
+        expect.objectContaining({ reasonCode: "CLAIM_REVIEW_ABSOLUTE_RESULT", confidence: 0.8 }),
+      ]),
+    }));
   });
 });

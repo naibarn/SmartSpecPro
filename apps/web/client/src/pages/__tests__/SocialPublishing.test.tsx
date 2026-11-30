@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   mockUploadPostDeleteDraftMutation: vi.fn(),
   mockUploadPostPublishNowMutation: vi.fn(),
   mockUploadPostScheduleMutation: vi.fn(),
+  mockListComplianceMediaScansQuery: vi.fn(),
+  mockRequestComplianceMediaScansMutation: vi.fn(),
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -44,6 +46,10 @@ vi.mock("@/lib/trpc", () => ({
       deleteDraft: { useMutation: mocks.mockUploadPostDeleteDraftMutation },
       publishNow: { useMutation: mocks.mockUploadPostPublishNowMutation },
       schedulePost: { useMutation: mocks.mockUploadPostScheduleMutation },
+    },
+    marketplaceCapture: {
+      listComplianceMediaScans: { useQuery: mocks.mockListComplianceMediaScansQuery },
+      requestComplianceMediaScans: { useMutation: mocks.mockRequestComplianceMediaScansMutation },
     },
   },
 }));
@@ -121,6 +127,10 @@ function setup() {
   const uploadPostSchedule = vi.fn().mockResolvedValue({ id: 102, status: "scheduled" });
   const uploadPostSaveDraft = vi.fn().mockResolvedValue({ id: 201, platform: "facebook", updatedAt: "2026-11-30T10:05:00.000Z" });
   const uploadPostDeleteDraft = vi.fn().mockResolvedValue({ id: 8, deleted: true });
+  const requestComplianceMediaScans = vi.fn().mockResolvedValue({
+    scans: [{ assessmentId: "scan-1", assetId: 21, workerJobId: "job-1", status: "QUEUED", reused: false }],
+    unresolvedRefCount: 0,
+  });
 
   mocks.mockUseUtils.mockReturnValue({
     socialPublishing: {
@@ -129,6 +139,7 @@ function setup() {
       historySummary: { invalidate },
     },
     uploadPost: { listDrafts: { invalidate } },
+    marketplaceCapture: { listComplianceMediaScans: { invalidate } },
   });
   mocks.mockListPagesQuery.mockReturnValue({
     data: pages,
@@ -224,6 +235,16 @@ function setup() {
       mutateAsync: uploadPostSchedule,
       isPending: false,
     });
+    mocks.mockListComplianceMediaScansQuery.mockReturnValue({
+      data: { scans: [], unresolvedRefCount: 0 },
+      isLoading: false,
+      error: null,
+    });
+    mocks.mockRequestComplianceMediaScansMutation.mockReturnValue({
+      mutateAsync: requestComplianceMediaScans,
+      isPending: false,
+      error: null,
+    });
 
   return {
     invalidate,
@@ -238,6 +259,7 @@ function setup() {
     uploadPostSchedule,
     uploadPostSaveDraft,
     uploadPostDeleteDraft,
+    requestComplianceMediaScans,
   };
 }
 
@@ -348,6 +370,45 @@ describe("SocialPublishing", () => {
     expect(setupState.publishNow).not.toHaveBeenCalled();
     expect(setupState.schedulePost).not.toHaveBeenCalled();
     expect(composer).toHaveValue("Keep this as a draft");
+  });
+
+  it("requires explicit consent before requesting a media scan", async () => {
+    const user = userEvent.setup();
+    const setupState = setup();
+    render(<SocialPublishing />);
+
+    await user.type(screen.getByPlaceholderText(/write something thoughtful/i), "Sponsored product demo");
+    await user.type(screen.getByPlaceholderText(/video-1\.mp4/i), "https://cdn.example.com/owned-clip.mp4");
+    const scanButton = screen.getByRole("button", { name: "Scan media" });
+    expect(scanButton).toHaveAttribute("aria-disabled", "true");
+
+    await user.click(screen.getByRole("checkbox", { name: /i consent to media analysis/i }));
+    expect(scanButton).not.toHaveAttribute("aria-disabled", "true");
+    await user.click(scanButton);
+
+    expect(setupState.requestComplianceMediaScans).toHaveBeenCalledWith({
+      mediaRefs: ["https://cdn.example.com/owned-clip.mp4"],
+      processingConsentAccepted: true,
+    });
+  });
+
+  it("keeps commercial media available as an unpublished draft while compliance is pending", async () => {
+    const user = userEvent.setup();
+    const setupState = setup();
+    render(<SocialPublishing />);
+
+    await user.type(screen.getByPlaceholderText(/write something thoughtful/i), "Product story draft");
+    await user.type(screen.getByPlaceholderText(/video-1\.mp4/i), "https://cdn.example.com/owned-clip.mp4");
+    await user.click(screen.getByRole("button", { name: /save unpublished draft/i }));
+
+    expect(setupState.createDraft).toHaveBeenCalledWith({
+      pageId: 7,
+      contentText: "Product story draft",
+      contentLink: null,
+      mediaRefs: ["https://cdn.example.com/owned-clip.mp4"],
+    });
+    expect(setupState.publishNow).not.toHaveBeenCalled();
+    expect(setupState.requestComplianceMediaScans).not.toHaveBeenCalled();
   });
 
   it("schedules posts from the composer", async () => {

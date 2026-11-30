@@ -59,6 +59,10 @@ import {
   verifyMarketplaceProductComplianceEvidence,
 } from "../services/marketplaceProductComplianceService";
 import { LegacyComplianceClient } from "../services/legacyComplianceClient";
+import {
+  listLegacyComplianceMediaScans,
+  requestLegacyComplianceMediaScans,
+} from "../services/legacyComplianceMediaScanService";
 import { compliancePolicyActionSchema, compliancePolicyCandidateSchema } from "./complianceAdminSchemas";
 import {
   addMarketplaceProductImageFromUrl,
@@ -849,6 +853,28 @@ export const marketplaceCaptureRouter = router({
     .mutation(async ({ input, ctx }) => recheckMarketplaceProductCompliance({
       ...authFromCtx(ctx),
       productId: input.productId,
+    })),
+
+  listComplianceMediaScans: protectedProcedure
+    .input(z.object({
+      mediaRefs: z.array(z.string().trim().min(1).max(2048)).max(10),
+    }).strict())
+    .query(async ({ input, ctx }) => listLegacyComplianceMediaScans({
+      tenantId: requireComplianceTenantId(ctx),
+      userId: authFromCtx(ctx).userId,
+      mediaRefs: input.mediaRefs,
+    })),
+
+  requestComplianceMediaScans: protectedProcedure
+    .input(z.object({
+      mediaRefs: z.array(z.string().trim().min(1).max(2048)).min(1).max(10),
+      processingConsentAccepted: z.literal(true),
+    }).strict())
+    .mutation(async ({ input, ctx }) => requestLegacyComplianceMediaScans({
+      tenantId: requireComplianceTenantId(ctx),
+      userId: authFromCtx(ctx).userId,
+      mediaRefs: input.mediaRefs,
+      processingConsentAccepted: input.processingConsentAccepted,
     })),
 
   getProductComplianceAdminDetail: adminProcedure

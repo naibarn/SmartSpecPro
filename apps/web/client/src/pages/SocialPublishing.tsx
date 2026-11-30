@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CalendarDays, FileText, Megaphone, RefreshCcw, Send, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button as AstryxButton } from "@astryxdesign/core/Button";
+import { Banner as AstryxBanner } from "@astryxdesign/core/Banner";
+import { Card as AstryxCard } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
@@ -89,6 +92,7 @@ export default function SocialPublishing() {
   const [contentText, setContentText] = useState("");
   const [contentLink, setContentLink] = useState("");
   const [mediaRefsText, setMediaRefsText] = useState("");
+  const [mediaScanConsentAccepted, setMediaScanConsentAccepted] = useState(false);
   const [scheduledAt, setScheduledAt] = useState(() => toDatetimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
   const [selectedUploadPostProfileId, setSelectedUploadPostProfileId] = useState<number | undefined>(undefined);
   const [uploadPostPlatform, setUploadPostPlatform] = useState<UploadPostPlatform>("facebook");
@@ -260,6 +264,47 @@ export default function SocialPublishing() {
       .filter((value) => value.length > 0),
     [mediaRefsText],
   );
+  const mediaRefLimitExceeded = mediaRefs.length > 10 || mediaRefs.some(ref => ref.length > 2048);
+  const complianceMediaScansQuery = trpc.marketplaceCapture.listComplianceMediaScans.useQuery({ mediaRefs }, {
+    enabled: mediaRefs.length > 0 && !mediaRefLimitExceeded,
+    refetchOnWindowFocus: false,
+    refetchInterval: (query) => query.state.data?.scans.some(scan => scan.status === "QUEUED" || scan.status === "RUNNING") ? 3_000 : false,
+  });
+  const requestComplianceMediaScansMutation = trpc.marketplaceCapture.requestComplianceMediaScans.useMutation({
+    onSuccess: async () => {
+      setMediaScanConsentAccepted(false);
+      await utils.marketplaceCapture.listComplianceMediaScans.invalidate();
+      toast.success(t("publishing.compliance.scanStarted"));
+    },
+    onError: (error) => toast.error(error.message || t("publishing.compliance.scanFailed")),
+  });
+  useEffect(() => {
+    setMediaScanConsentAccepted(false);
+  }, [mediaRefsText]);
+  const mediaScanRows = complianceMediaScansQuery.data?.scans ?? [];
+  const mediaScanActive = mediaScanRows.some(scan => scan.status === "QUEUED" || scan.status === "RUNNING");
+  const mediaScanIncomplete = mediaScanRows.some(scan => scan.status === "INCOMPLETE" || scan.status === "FAILED");
+  const mediaScanComplete = mediaScanRows.length > 0 && mediaScanRows.every(scan => scan.status === "COMPLETE");
+  const mediaScanUnresolvedCount = complianceMediaScansQuery.data?.unresolvedRefCount ?? 0;
+  const mediaScanBanner = !mediaRefs.length
+    ? { status: "info" as const, title: t("publishing.compliance.noMediaTitle"), description: t("publishing.compliance.noMediaDescription") }
+    : mediaRefLimitExceeded
+      ? { status: "warning" as const, title: t("publishing.compliance.tooManyMediaTitle"), description: t("publishing.compliance.tooManyMediaDescription") }
+    : requestComplianceMediaScansMutation.error
+      ? { status: "warning" as const, title: t("publishing.compliance.scanFailed"), description: requestComplianceMediaScansMutation.error.message }
+      : complianceMediaScansQuery.error
+        ? { status: "warning" as const, title: t("publishing.compliance.statusUnavailable"), description: t("publishing.compliance.statusUnavailableDescription") }
+        : complianceMediaScansQuery.isLoading
+          ? { status: "info" as const, title: t("publishing.compliance.statusLoading"), description: t("publishing.compliance.statusLoadingDescription") }
+          : mediaScanUnresolvedCount > 0
+            ? { status: "warning" as const, title: t("publishing.compliance.unownedMediaTitle"), description: t("publishing.compliance.unownedMediaDescription", { count: mediaScanUnresolvedCount }) }
+            : mediaScanActive
+              ? { status: "info" as const, title: t("publishing.compliance.scanRunningTitle"), description: t("publishing.compliance.scanRunningDescription") }
+              : mediaScanIncomplete
+                ? { status: "warning" as const, title: t("publishing.compliance.scanIncompleteTitle"), description: t("publishing.compliance.scanIncompleteDescription") }
+                : mediaScanComplete
+                  ? { status: "info" as const, title: t("publishing.compliance.scanCompleteTitle"), description: t("publishing.compliance.scanCompleteDescription", { count: mediaScanRows.reduce((sum, scan) => sum + scan.candidates.length, 0) }) }
+                  : { status: "info" as const, title: t("publishing.compliance.scanNeededTitle"), description: t("publishing.compliance.scanNeededDescription") };
   const requiresMediaRefs = publishGateway === "native" && selectedPage?.provider !== "meta";
   const selectedPageReady = selectedPage ? selectedPage.publishingReady !== false : false;
   const selectedPageReadyLabel = selectedPageReady ? t("publishing.readyToPublish") : t("publishing.actionRequired");
@@ -1125,6 +1170,52 @@ export default function SocialPublishing() {
                     : t("publishing.composer.mediaOptional")}
                 </p>
               </div>
+
+              <AstryxCard variant="muted">
+                <VStack as="section" gap={3}>
+                  <Heading level={4}>{t("publishing.compliance.title")}</Heading>
+                  <Text type="supporting">{t("publishing.compliance.description")}</Text>
+                  <AstryxBanner
+                    status={mediaScanBanner.status}
+                    title={mediaScanBanner.title}
+                    description={mediaScanBanner.description}
+                    collapsible={false}
+                  />
+                  {mediaRefs.length > 0 && mediaScanRows.length > 0 ? (
+                    <Text type="supporting">
+                      {t("publishing.compliance.scanSummary", {
+                        count: mediaScanRows.length,
+                        completed: mediaScanRows.filter(scan => scan.status === "COMPLETE").length,
+                        candidates: mediaScanRows.reduce((sum, scan) => sum + scan.candidates.length, 0),
+                      })}
+                    </Text>
+                  ) : null}
+                  <CheckboxInput
+                    label={t("publishing.compliance.consentLabel")}
+                    description={t("publishing.compliance.consentDescription")}
+                    value={mediaScanConsentAccepted}
+                    onChange={setMediaScanConsentAccepted}
+                    isDisabled={mediaRefs.length === 0}
+                    isRequired
+                  />
+                  <AstryxButton
+                    label={t("publishing.compliance.scanButton")}
+                    variant="secondary"
+                    isLoading={requestComplianceMediaScansMutation.isPending}
+                    isDisabled={mediaRefs.length === 0 || mediaRefLimitExceeded || !mediaScanConsentAccepted || mediaScanActive || mediaScanComplete}
+                    clickAction={async () => {
+                      try {
+                        await requestComplianceMediaScansMutation.mutateAsync({
+                          mediaRefs,
+                          processingConsentAccepted: true,
+                        });
+                      } catch {
+                        // The mutation presents the error and keeps the composer content intact.
+                      }
+                    }}
+                  />
+                </VStack>
+              </AstryxCard>
 
               {publishGateway === "native" ? (
                 <div className="flex flex-wrap items-center gap-3">

@@ -24882,13 +24882,28 @@ export const legacyComplianceAssessments = pgTable(
     allowedActions: jsonb("allowed_actions").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     policyVersions: jsonb("policy_versions").$type<Array<{ packId: string; version: string }>>().notNull().default(sql`'[]'::jsonb`),
     findingsSummary: jsonb("findings_summary").$type<Array<Record<string, unknown>>>().notNull().default(sql`'[]'::jsonb`),
+    // Keep the referenced id as audit evidence even if the source asset is later deleted.
+    mediaAssetId: bigint("media_asset_id", { mode: "number" }),
+    mediaScanStatus: varchar("media_scan_status", { length: 16 }).notNull().default("NOT_APPLICABLE"),
+    mediaScanWorkerJobId: varchar("media_scan_worker_job_id", { length: 36 }).references(() => workerJobs.id, { onDelete: "set null" }),
+    mediaScanCoverage: jsonb("media_scan_coverage").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    mediaScanCandidates: jsonb("media_scan_candidates").$type<Array<{ reasonCode: string; confidence?: number; locationRef?: string }>>().notNull().default(sql`'[]'::jsonb`),
+    processingConsentAt: timestamp("processing_consent_at", { withTimezone: true }),
+    processingConsentByUserId: integer("processing_consent_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    mediaScanUpdatedAt: timestamp("media_scan_updated_at", { withTimezone: true }).notNull().defaultNow(),
     createdByUserId: integer("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   t => [
     index("legacy_compliance_assessments_scope_idx").on(t.tenantId, t.productId, t.createdAt),
+    index("legacy_compliance_assessments_media_scan_idx").on(t.tenantId, t.mediaAssetId, t.contentDigest, t.mediaScanStatus, t.createdAt),
+    uniqueIndex("legacy_compliance_assessments_media_scan_active_unique")
+      .on(t.tenantId, t.createdByUserId, t.mediaAssetId, t.contentDigest, t.contentVersion)
+      .where(sql`${t.mediaScanStatus} IN ('QUEUED', 'RUNNING', 'COMPLETE')`),
     check("legacy_compliance_assessments_digest_check", sql`${t.contentDigest} ~ '^[a-f0-9]{64}$'`),
     check("legacy_compliance_assessments_decision_check", sql`${t.decision} IN ('ALLOW', 'WARN', 'RESTRICT', 'LICENSE_REQUIRED', 'BLOCK')`),
+    check("legacy_compliance_assessments_media_scan_status_check", sql`${t.mediaScanStatus} IN ('NOT_APPLICABLE', 'QUEUED', 'RUNNING', 'COMPLETE', 'INCOMPLETE', 'FAILED')`),
+    check("legacy_compliance_assessments_media_scan_consent_check", sql`${t.mediaScanStatus} = 'NOT_APPLICABLE' OR ${t.processingConsentAt} IS NOT NULL`),
   ],
 );
 

@@ -69,6 +69,7 @@ import {
   MARKETPLACE_AUTO_REVIEW_PHOTO_POST_JOB_TYPE,
   marketplaceAutoReviewPhotoPostWorkerInputSchema,
 } from "./marketplaceAutoReviewPhotoPostService";
+import { executeLegacyComplianceMediaScan } from "./legacyComplianceMediaScanService";
 
 export type JobExecutorRegistration = {
   jobType: string;
@@ -1261,6 +1262,33 @@ defaultJobExecutorRegistry.register({
     }));
     await reporter.assertActive(lease);
     return { output: { postId: input.data.postId, runId: input.data.runId, publicationStatus: result.status, providerPostId: "providerPostId" in result ? result.providerPostId ?? null : null } };
+  },
+});
+
+defaultJobExecutorRegistry.register({
+  jobType: "compliance.media.scan",
+  executionClass: "long",
+  contractVersions: new Set(["feature-186-v1"]),
+  executor: async ({ context, reporter, lease }) => {
+    const payload = context.input as { assessmentId?: unknown };
+    if (
+      typeof payload.assessmentId !== "string" ||
+      !/^[0-9a-f-]{36}$/i.test(payload.assessmentId) ||
+      !context.tenantId ||
+      !Number.isSafeInteger(context.requestedByUserId) ||
+      Number(context.requestedByUserId) <= 0
+    ) throw new Error("COMPLIANCE_MEDIA_SCAN_JOB_INPUT_INVALID");
+    await reporter.progress(lease, { progress: 1, stage: "compliance_media_scan" });
+    const result = await withLeaseHeartbeat(lease, reporter, () =>
+      executeLegacyComplianceMediaScan({
+        tenantId: context.tenantId!,
+        userId: Number(context.requestedByUserId),
+        assessmentId: payload.assessmentId as string,
+        reportProgress: progress => reporter.progress(lease, progress),
+      })
+    );
+    await reporter.assertActive(lease);
+    return { output: result };
   },
 });
 

@@ -10,6 +10,7 @@ describe("Feature 195 PostgreSQL node worker admission", () => {
   it.each([
     ["social.facebook.reels.publish", "feature-186-v1"],
     ["social.facebook.photo.publish", "feature-187-v1"],
+    ["compliance.media.scan", "feature-186-v1"],
   ])("pulls the registered Facebook publishing job %s instead of leaving it queued", (jobType, contract) => {
     expect(isPostgresNodeJobType(jobType)).toBe(true);
     expect(defaultJobExecutorRegistry.resolve(jobType, contract)).toBeDefined();
