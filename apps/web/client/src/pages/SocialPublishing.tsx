@@ -118,6 +118,12 @@ export default function SocialPublishing() {
   );
 
   const createDraftMutation = trpc.socialPublishing.createDraft.useMutation({
+    onSuccess: async () => {
+      await Promise.all([
+        utils.socialPublishing.listPosts.invalidate(),
+        utils.socialPublishing.historySummary.invalidate(),
+      ]);
+    },
     onError: (error) => {
       toast.error(error.message || t("publishing.toasts.createDraftFailed"));
     },
@@ -387,6 +393,23 @@ export default function SocialPublishing() {
       toast.success(t("publishing.toasts.postPublished"));
     } catch {
       // handled by individual mutations
+    }
+  };
+
+  const handleSaveUnpublishedDraft = async () => {
+    if (!hasRequiredComposerContent) {
+      toast.error(requiresMediaRefs ? t("publishing.errors.addMediaFirst") : t("publishing.errors.addContentFirst"));
+      return;
+    }
+    if (!selectedPageId) {
+      toast.error(t("publishing.errors.choosePageFirst"));
+      return;
+    }
+    try {
+      await createDraft();
+      toast.success(t("publishing.toasts.draftSaved"));
+    } catch {
+      // Keep the content in the composer so the user can retry.
     }
   };
 
@@ -996,6 +1019,18 @@ export default function SocialPublishing() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
+                {publishGateway === "native" ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="gap-2 rounded-xl border-slate-200 bg-white"
+                    onClick={() => void handleSaveUnpublishedDraft()}
+                    disabled={isBusy || pages.length === 0 || !hasRequiredComposerContent}
+                  >
+                    <FileText className="h-4 w-4" />
+                    {t("publishing.composer.saveDraft")}
+                  </Button>
+                ) : null}
                 <Button
                   type="button"
                   className="gap-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800"

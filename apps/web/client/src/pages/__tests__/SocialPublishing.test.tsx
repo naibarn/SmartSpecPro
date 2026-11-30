@@ -307,6 +307,25 @@ describe("SocialPublishing", () => {
     expect(setupState.publishNow).toHaveBeenCalledWith({ postId: 91 });
   });
 
+  it("saves an unpublished draft without starting a publish or schedule", async () => {
+    const user = userEvent.setup();
+    const setupState = setup();
+    render(<SocialPublishing />);
+
+    const composer = await screen.findByPlaceholderText(/write something thoughtful/i);
+    await user.type(composer, "Keep this as a draft");
+    await user.click(screen.getByRole("button", { name: /save unpublished draft/i }));
+
+    expect(setupState.createDraft).toHaveBeenCalledWith({
+      pageId: 7,
+      contentText: "Keep this as a draft",
+      contentLink: null,
+    });
+    expect(setupState.publishNow).not.toHaveBeenCalled();
+    expect(setupState.schedulePost).not.toHaveBeenCalled();
+    expect(composer).toHaveValue("Keep this as a draft");
+  });
+
   it("schedules posts from the composer", async () => {
     const user = userEvent.setup();
     const setupState = setup();
