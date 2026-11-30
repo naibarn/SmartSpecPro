@@ -7,6 +7,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -4015,13 +4016,13 @@ export function StagedCheckpointReviewPanel(props: {
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-600 leading-normal">
-                  เพิ่มภาพอ้างอิงได้หลายมุม แล้วติ๊กเลือกภาพที่ต้องการส่งให้ AI
-                  เพื่อให้ยึดสินค้าจากภาพจริงแทนคำบรรยาย
+                  เปลี่ยน @Image1 โดยกด “ใช้ภาพนี้เป็นภาพหลัก” ใต้รูปที่ต้องการ
+                  · ใช้ช่องติ๊กเปิดหรือปิดภาพที่จะส่งให้ AI
                 </p>
                 {props.state.productReferenceIssue && primaryProductReference ? (
                   <Text as="p" type="supporting" role="status">
                     {props.state.productReferenceIssue === "multiple_products"
-                      ? "ระบบจะใช้ภาพหลักเป็นภาพอ้างอิงและทำงานต่ออัตโนมัติ ไม่ต้องเลือกสูตรหรือยืนยันชุดสินค้า หากต้องการเปลี่ยนภาพหลัก ปรับได้จากรายการภาพด้านล่าง"
+                      ? "ระบบจะใช้ @Image1 เป็นภาพอ้างอิงและทำงานต่ออัตโนมัติ ไม่ต้องเลือกสูตรหรือยืนยันชุดสินค้า หากต้องการเปลี่ยนภาพหลัก ให้กด “ใช้ภาพนี้เป็นภาพหลัก” ใต้รูปที่ต้องการ"
                       : "ระบบจะยึดภาพหลักเป็นภาพอ้างอิงและทำงานต่ออัตโนมัติ ไม่ต้องเลือกภาพเพิ่มเติม คุณปิดภาพที่ไม่ใช่มุมของสินค้าชิ้นเดียวกันได้จากรายการด้านล่าง"}
                   </Text>
                 ) : null}
@@ -4044,13 +4045,15 @@ export function StagedCheckpointReviewPanel(props: {
                       className={`relative group rounded-lg border p-1.5 transition shadow-2xs ${
                         item.active !== false
                           ? "border-sky-300 bg-white"
-                          : "border-slate-200 bg-slate-100 opacity-60"
+                          : "border-slate-200 bg-slate-50"
                       }`}
                     >
                       <AuthenticatedMediaImage
                         src={item.url}
                         alt={item.label || `Product ${idx + 1}`}
-                        className="h-24 w-full rounded object-cover"
+                        className={`h-24 w-full rounded object-cover ${
+                          item.active === false ? "opacity-60" : ""
+                        }`}
                       />
                       <div className="mt-1.5 space-y-1">
                         <label className="flex items-center gap-1.5 cursor-pointer text-[10px] font-semibold text-slate-800">
@@ -5194,8 +5197,17 @@ export function StagedCheckpointReviewPanel(props: {
                             </button>
                             <VStack gap={0} className="min-w-0">
                               <Text as="p" type="label">ภาพสินค้าหลัก</Text>
-                              <Text as="p" type="supporting">ใช้ @Image1 เป็นภาพอ้างอิง · ปรับได้ในรายการภาพสินค้า</Text>
+                              <Text as="p" type="supporting">ช็อตนี้ใช้ @Image1 · เปลี่ยนภาพหลักสำหรับการสร้างภาพครั้งถัดไปได้จากรายการภาพสินค้า</Text>
                             </VStack>
+                            <Link
+                              href="#staged-product-references"
+                              isStandalone
+                              type="label"
+                              size="sm"
+                              weight="semibold"
+                            >
+                              เปลี่ยนภาพหลัก
+                            </Link>
                           </HStack>
                         ) : null}
                         {shot.productFidelity && productFidelityHeld ? (
