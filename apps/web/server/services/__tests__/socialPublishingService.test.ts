@@ -36,6 +36,9 @@ import {
   listPublishingPages,
   listPublishingPosts,
   publishPublishingPostNow,
+  getPublishingHistorySummary,
+  resolveSocialPublishingPostStatus,
+  listPublishingHistoryPages,
   schedulePublishingPost,
 } from "../socialPublishingService";
 
@@ -96,6 +99,116 @@ describe("socialPublishingService", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("aggregates confirmed Auto Review reels and photo posts by date and page", async () => {
+    const db = {
+      execute: vi.fn()
+        .mockResolvedValueOnce([
+          { page_id: 7, page_name: "Main Page", video_count: "2", image_count: "1" },
+          { page_id: 8, page_name: "Support Page", video_count: "1", image_count: "0" },
+        ])
+        .mockResolvedValueOnce([
+          { post_day: "2026-03-24", page_id: 7, page_name: "Main Page", video_count: "1", image_count: "1" },
+          { post_day: "2026-03-24", page_id: 8, page_name: "Support Page", video_count: "1", image_count: "0" },
+        ])
+        .mockResolvedValueOnce([{
+          history_total: "12",
+          draft_count: "2",
+          scheduled_count: "2",
+          publishing_count: "1",
+          reconciling_count: "1",
+          needs_action_count: "1",
+          manual_handoff_count: "0",
+          published_count: "4",
+          failed_count: "1",
+        }]),
+    };
+    mocks.mockGetDb.mockReturnValue(db);
+
+    const result = await getPublishingHistorySummary({
+      tenantId: "tenant-1",
+      dateFrom: "2026-03-01",
+      dateTo: "2026-03-31",
+      timezone: "Asia/Bangkok",
+    });
+
+    expect(result.allTime).toEqual({ videoCount: 3, imageCount: 1, total: 4 });
+    expect(result.historyTotalCount).toBe(12);
+    expect(result.statusCounts).toEqual({
+      draft: 2,
+      scheduled: 2,
+      publishing: 1,
+      reconciling: 1,
+      needs_action: 1,
+      manual_handoff: 0,
+      published: 4,
+      failed: 1,
+    });
+    expect(result.period).toEqual({ videoCount: 2, imageCount: 1, total: 3 });
+    expect(result.allTimeByPage).toEqual([
+      { pageId: 7, pageName: "Main Page", videoCount: 2, imageCount: 1, total: 3 },
+      { pageId: 8, pageName: "Support Page", videoCount: 1, imageCount: 0, total: 1 },
+    ]);
+    expect(result.daily).toEqual([
+      {
+        date: "2026-03-24",
+        videoCount: 2,
+        imageCount: 1,
+        total: 3,
+        byPage: [
+          { pageId: 7, pageName: "Main Page", videoCount: 1, imageCount: 1, total: 2 },
+          { pageId: 8, pageName: "Support Page", videoCount: 1, imageCount: 0, total: 1 },
+        ],
+      },
+    ]);
+    expect(db.execute).toHaveBeenCalledTimes(3);
+  });
+
+  it("rejects invalid dates and timezones before querying history", async () => {
+    const db = { execute: vi.fn() };
+    mocks.mockGetDb.mockReturnValue(db);
+
+    await expect(getPublishingHistorySummary({
+      tenantId: "tenant-1",
+      dateFrom: "2026-02-30",
+      dateTo: "2026-03-01",
+      timezone: "Asia/Bangkok",
+    })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(getPublishingHistorySummary({
+      tenantId: "tenant-1",
+      dateFrom: "2026-03-01",
+      dateTo: "2026-03-31",
+      timezone: "Not/A-Timezone",
+    })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(db.execute).not.toHaveBeenCalled();
+  });
+
+  it("does not display unconfirmed Auto Review delivery as published", () => {
+    expect(resolveSocialPublishingPostStatus({
+      status: "draft",
+      providerPostId: null,
+      metadata: { source: "marketplace_auto_review_reels", videoPublicationStatus: "processing" },
+    })).toBe("publishing");
+    expect(resolveSocialPublishingPostStatus({
+      status: "draft",
+      providerPostId: null,
+      metadata: { source: "marketplace_auto_review_photo_post", photoPublicationStatus: "needs_user_action" },
+    })).toBe("needs_action");
+    expect(resolveSocialPublishingPostStatus({
+      status: "published",
+      providerPostId: null,
+      metadata: { source: "marketplace_auto_review_reels" },
+    })).toBe("reconciling");
+    expect(resolveSocialPublishingPostStatus({
+      status: "published",
+      providerPostId: "fb-post-1",
+      metadata: {
+        source: "marketplace_auto_review_reels",
+        snapshot: { affiliateMode: "first_comment" },
+        affiliateLinkStatus: "manual_handoff",
+      },
+    })).toBe("published");
   });
 
   it("createPublishingDraft inserts a draft for the tenant and logs the action", async () => {
@@ -479,7 +592,64 @@ describe("socialPublishingService", () => {
     expect(result.items).toHaveLength(1);
     expect(result.items[0].status).toBe("published");
     expect(result.hasMore).toBe(true);
-    expect(result.nextCursor).toBe("2026-03-24T12:00:00.000Z");
+    expect(result.nextCursor).toBe("2026-03-24T12:00:00.000Z|44");
+  });
+
+  it("lists historical Facebook pages independently of current publish readiness", async () => {
+    const db = {
+      selectDistinct: vi.fn(() => createSelectChain([
+        { id: 7, pageName: "Main Page", providerPageId: "page-7" },
+        { id: 9, pageName: null, providerPageId: "page-9" },
+      ])),
+    };
+    mocks.mockGetDb.mockReturnValue(db);
+
+    const result = await listPublishingHistoryPages("tenant-1");
+
+    expect(result).toEqual([
+      { id: 7, pageName: "Main Page", label: "Main Page" },
+      { id: 9, pageName: null, label: "Page page-9" },
+    ]);
+  });
+
+  it("projects Auto Review photo posts with safe previews and Facebook permalinks", async () => {
+    const db = {
+      select: vi.fn(() => createSelectChain([{
+        id: 45,
+        pageId: 7,
+        pageName: "Main Page",
+        provider: "meta",
+        status: "published",
+        metadata: {
+          source: "marketplace_auto_review_photo_post",
+          autoReviewRunId: "run-1",
+          selectedPhotoVariant: "caption_source",
+          imageStorageKey: "marketplace-auto-review/tenant-1/run-1/media/image/social-post-run-1-caption_source-" + "a".repeat(64) + ".png",
+          permalink: "https://www.facebook.com/story/123",
+        },
+        pageTenantId: "tenant-1",
+        contentText: "Photo caption",
+        contentLink: null,
+        mediaRefs: null,
+        providerPostId: "story-123",
+        scheduledAt: null,
+        publishedAt: new Date("2026-03-24T12:00:00.000Z"),
+        errorMessage: null,
+        createdAt: new Date("2026-03-24T12:00:00.000Z"),
+        updatedAt: new Date("2026-03-24T12:00:00.000Z"),
+      }])),
+    };
+    mocks.mockGetDb.mockReturnValue(db);
+
+    const result = await listPublishingPosts({ tenantId: "tenant-1", limit: 10 });
+
+    expect(result.items[0]).toMatchObject({
+      mediaType: "image",
+      source: "marketplace_auto_review_photo_post",
+      autoReviewRunId: "run-1",
+      permalink: "https://www.facebook.com/story/123",
+      mediaPreviewUrl: "/api/storage/files/marketplace-auto-review/tenant-1/run-1/media/image/social-post-run-1-caption_source-" + "a".repeat(64) + ".png",
+    });
   });
 
   it("cancelScheduledPublishingPost resets a scheduled post back to draft", async () => {

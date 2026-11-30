@@ -12,6 +12,8 @@ import { getTenantFeatureFlag } from "../services/featureFlags";
 import {
   cancelScheduledPublishingPost,
   createPublishingDraft,
+  getPublishingHistorySummary,
+  listPublishingHistoryPages,
   listPublishingPages,
   listPublishingPosts,
   publishPublishingPostNow,
@@ -44,12 +46,31 @@ const socialPublishingProcedure = protectedProcedure.use(async ({ ctx, next }) =
   });
 });
 
-const publishingStatusSchema = z.enum(["draft", "scheduled", "published", "failed"]);
+const publishingStatusSchema = z.enum(["draft", "scheduled", "publishing", "reconciling", "needs_action", "manual_handoff", "published", "failed"]);
 
 export const socialPublishingRouter = router({
   listPages: socialPublishingProcedure.query(async ({ ctx }) => {
     return listPublishingPages(ctx.tenantId, ctx.user.id);
   }),
+
+  listHistoryPages: socialPublishingProcedure.query(async ({ ctx }) => {
+    return listPublishingHistoryPages(ctx.tenantId);
+  }),
+
+  historySummary: socialPublishingProcedure
+    .input(z.object({
+      pageId: z.number().int().positive().optional(),
+      dateFrom: z.string(),
+      dateTo: z.string(),
+      timezone: z.string().min(1).max(100).default("Asia/Bangkok"),
+    }))
+    .query(async ({ ctx, input }) => getPublishingHistorySummary({
+      tenantId: ctx.tenantId,
+      pageId: input.pageId,
+      dateFrom: input.dateFrom,
+      dateTo: input.dateTo,
+      timezone: input.timezone,
+    })),
 
   createDraft: socialPublishingProcedure
     .input(z.object({

@@ -256,6 +256,10 @@ export function mapAutomationApprovalFilterToBackendStatus(
 export type SocialPublishingStatus =
   | "draft"
   | "scheduled"
+  | "publishing"
+  | "reconciling"
+  | "needs_action"
+  | "manual_handoff"
   | "published"
   | "failed";
 
@@ -279,6 +283,12 @@ export interface SocialPublishingPageOption {
     | "missing_provider_access"
     | "expired_provider_access";
   publishingIssue?: string | null;
+}
+
+export interface SocialPublishingHistoryPageOption {
+  id: number;
+  label: string;
+  pageName: string | null;
 }
 
 export function formatPublishingReadiness(
@@ -344,6 +354,11 @@ export interface SocialPublishingPostSummary {
   pageName: string | null;
   provider: string;
   status: SocialPublishingStatus;
+  mediaType: "video" | "image" | "other";
+  source: string | null;
+  autoReviewRunId: string | null;
+  permalink: string | null;
+  mediaPreviewUrl: string | null;
   contentText: string | null;
   contentLink: string | null;
   mediaRefs: string[] | null;
@@ -366,6 +381,10 @@ export function normalizePublishingStatus(
 ): SocialPublishingStatus {
   switch (status) {
     case "scheduled":
+    case "publishing":
+    case "reconciling":
+    case "needs_action":
+    case "manual_handoff":
     case "published":
     case "failed":
       return status;
@@ -383,6 +402,14 @@ export function formatPublishingStatus(
       return socialT("publishing.status.draft", "Draft");
     case "scheduled":
       return socialT("publishing.status.scheduled", "Scheduled");
+    case "publishing":
+      return socialT("publishing.status.publishing", "Publishing");
+    case "reconciling":
+      return socialT("publishing.status.reconciling", "Checking Facebook status");
+    case "needs_action":
+      return socialT("publishing.status.needsAction", "Needs action");
+    case "manual_handoff":
+      return socialT("publishing.status.manualHandoff", "Manual Facebook publishing");
     case "published":
       return socialT("publishing.status.published", "Published");
     case "failed":
@@ -398,6 +425,13 @@ export function getPublishingStatusTone(
       return "bg-slate-100 text-slate-700 border-slate-200";
     case "scheduled":
       return "bg-amber-100 text-amber-700 border-amber-200";
+    case "publishing":
+      return "bg-blue-100 text-blue-700 border-blue-200";
+    case "reconciling":
+    case "needs_action":
+      return "bg-orange-100 text-orange-700 border-orange-200";
+    case "manual_handoff":
+      return "bg-violet-100 text-violet-700 border-violet-200";
     case "published":
       return "bg-emerald-100 text-emerald-700 border-emerald-200";
     case "failed":

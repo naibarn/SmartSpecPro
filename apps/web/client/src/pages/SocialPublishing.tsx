@@ -25,8 +25,22 @@ import {
 } from "@/types/social";
 import type { UploadPostPlatform } from "@shared/uploadPost";
 
-const POST_LIMIT = 12;
+const POST_LIMIT = 50;
 const DRAFT_CHARACTER_LIMIT = 2000;
+
+function localDateValue(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function defaultHistoryDateRange(): { from: string; to: string } {
+  const now = new Date();
+  const from = new Date(now);
+  from.setDate(from.getDate() - 29);
+  return { from: localDateValue(from), to: localDateValue(now) };
+}
 
 function toDatetimeLocalValue(date: Date): string {
   const year = date.getFullYear();
@@ -57,7 +71,16 @@ export default function SocialPublishing() {
   const utils = trpc.useUtils();
   const [publishGateway, setPublishGateway] = useState<"native" | "upload_post">("native");
   const [selectedPageId, setSelectedPageId] = useState<number | undefined>(undefined);
+  const [historyPageId, setHistoryPageId] = useState<number | undefined>(undefined);
   const [statusFilter, setStatusFilter] = useState<SocialPublishingFilterStatus>("all");
+  const [historyDateRange, setHistoryDateRange] = useState(defaultHistoryDateRange);
+  const [historyTimezone] = useState(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Bangkok";
+    } catch {
+      return "Asia/Bangkok";
+    }
+  });
   const [contentText, setContentText] = useState("");
   const [contentLink, setContentLink] = useState("");
   const [mediaRefsText, setMediaRefsText] = useState("");
@@ -66,11 +89,23 @@ export default function SocialPublishing() {
   const [uploadPostPlatform, setUploadPostPlatform] = useState<UploadPostPlatform>("facebook");
 
   const pagesQuery = trpc.socialPublishing.listPages.useQuery();
+  const historyPagesQuery = trpc.socialPublishing.listHistoryPages.useQuery();
   const backendStatus = mapPublishingFilterToBackendStatus(statusFilter);
+  const historyDateRangeValid = historyDateRange.from <= historyDateRange.to;
+
+  const historySummaryQuery = trpc.socialPublishing.historySummary.useQuery({
+    pageId: historyPageId,
+    dateFrom: historyDateRange.from,
+    dateTo: historyDateRange.to,
+    timezone: historyTimezone,
+  }, {
+    enabled: historyDateRangeValid,
+    refetchInterval: 60_000,
+  });
 
   const postsQuery = trpc.socialPublishing.listPosts.useInfiniteQuery(
     {
-      pageId: selectedPageId,
+      pageId: historyPageId,
       status: backendStatus,
       limit: POST_LIMIT,
     },
@@ -92,7 +127,9 @@ export default function SocialPublishing() {
     onSuccess: async () => {
       await Promise.all([
         utils.socialPublishing.listPages.invalidate(),
+        utils.socialPublishing.listHistoryPages.invalidate(),
         utils.socialPublishing.listPosts.invalidate(),
+        utils.socialPublishing.historySummary.invalidate(),
       ]);
     },
     onError: (error) => {
@@ -104,7 +141,9 @@ export default function SocialPublishing() {
     onSuccess: async () => {
       await Promise.all([
         utils.socialPublishing.listPages.invalidate(),
+        utils.socialPublishing.listHistoryPages.invalidate(),
         utils.socialPublishing.listPosts.invalidate(),
+        utils.socialPublishing.historySummary.invalidate(),
       ]);
     },
     onError: (error) => {
@@ -117,6 +156,7 @@ export default function SocialPublishing() {
       await Promise.all([
         utils.socialPublishing.listPages.invalidate(),
         utils.socialPublishing.listPosts.invalidate(),
+        utils.socialPublishing.historySummary.invalidate(),
       ]);
     },
     onError: (error) => {
@@ -144,6 +184,7 @@ export default function SocialPublishing() {
   });
 
   const pages = useMemo<SocialPublishingPageOption[]>(() => pagesQuery.data ?? [], [pagesQuery.data]);
+  const historyPages = historyPagesQuery.data ?? [];
 
   useEffect(() => {
     if (selectedPageId !== undefined) return;
@@ -174,6 +215,7 @@ export default function SocialPublishing() {
     [postsQuery.data?.pages],
   );
   const selectedPage = pages.find((page) => page.id === selectedPageId) ?? null;
+  const selectedHistoryPage = historyPages.find((page) => page.id === historyPageId) ?? null;
   const mediaRefs = useMemo(
     () => mediaRefsText
       .split(/[\n,]/)
@@ -199,13 +241,18 @@ export default function SocialPublishing() {
               ? t("publishing.issues.pageInactive")
               : t("publishing.issues.notReady");
 
-  const draftCount = posts.filter((post) => post.status === "draft").length;
-  const scheduledCount = posts.filter((post) => post.status === "scheduled").length;
-  const publishedCount = posts.filter((post) => post.status === "published").length;
-  const failedCount = posts.filter((post) => post.status === "failed").length;
+  const statusCounts = historySummaryQuery.data?.statusCounts;
+  const draftCount = statusCounts?.draft ?? 0;
+  const scheduledCount = statusCounts?.scheduled ?? 0;
+  const publishedCount = statusCounts?.published ?? 0;
+  const failedCount = statusCounts?.failed ?? 0;
   const publishingStats = [
     { label: t("publishing.status.draft"), value: draftCount, color: "bg-slate-500" },
     { label: t("publishing.status.scheduled"), value: scheduledCount, color: "bg-amber-500" },
+    { label: t("publishing.status.publishing"), value: statusCounts?.publishing ?? 0, color: "bg-cyan-500" },
+    { label: t("publishing.status.reconciling"), value: statusCounts?.reconciling ?? 0, color: "bg-indigo-500" },
+    { label: t("publishing.status.needsAction"), value: statusCounts?.needs_action ?? 0, color: "bg-orange-500" },
+    { label: t("publishing.status.manualHandoff"), value: statusCounts?.manual_handoff ?? 0, color: "bg-violet-500" },
     { label: t("publishing.status.published"), value: publishedCount, color: "bg-emerald-500" },
     { label: t("publishing.status.failed"), value: failedCount, color: "bg-rose-500" },
   ];
@@ -222,14 +269,14 @@ export default function SocialPublishing() {
           </p>
         </div>
         <p className="mt-2 text-2xl font-semibold text-slate-900">
-          {t("publishing.postsInHistory", { count: posts.length })}
+          {t("publishing.postsInHistory", { count: historySummaryQuery.data?.historyTotalCount ?? 0 })}
         </p>
         <p className="mt-2 max-w-2xl text-sm text-slate-600">
           {t("publishing.heroDescription")}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Badge className="rounded-full bg-white/80 text-slate-700 hover:bg-white/80">
-            {selectedPage?.label ?? t("publishing.noPageSelected")}
+            {selectedHistoryPage?.label ?? t("publishing.history.allPages")}
           </Badge>
           <Badge className="rounded-full bg-white/80 text-slate-700 hover:bg-white/80">
             {t("publishing.draftLimit", { count: DRAFT_CHARACTER_LIMIT })}
@@ -459,7 +506,9 @@ export default function SocialPublishing() {
           className="gap-2 rounded-xl border-slate-200 bg-white"
           onClick={() => {
             void pagesQuery.refetch();
+            void historyPagesQuery.refetch();
             void postsQuery.refetch();
+            void historySummaryQuery.refetch();
           }}
         >
           <RefreshCcw className="h-4 w-4" />
@@ -468,14 +517,14 @@ export default function SocialPublishing() {
       }
       hero={hero}
     >
-        {pagesQuery.error || postsQuery.error ? (
+        {pagesQuery.error || historyPagesQuery.error || postsQuery.error || historySummaryQuery.error ? (
           <DashboardCard className="border-rose-200 bg-rose-50/90 text-rose-900 shadow-sm">
             <div className="flex items-start gap-3 p-4">
               <AlertCircle className="mt-0.5 h-5 w-5" />
               <div>
                 <p className="font-semibold">{t("publishing.errors.loadDataTitle")}</p>
                 <p className="text-sm">
-                  {(pagesQuery.error || postsQuery.error)?.message || t("publishing.errors.loadDataMessage")}
+                  {(pagesQuery.error || historyPagesQuery.error || postsQuery.error || historySummaryQuery.error)?.message || t("publishing.errors.loadDataMessage")}
                 </p>
               </div>
             </div>
@@ -631,6 +680,141 @@ export default function SocialPublishing() {
               </div>
             )}
           </div>
+        </DashboardCard>
+
+        <DashboardCard className="border-cyan-100 bg-cyan-50/40 shadow-lg shadow-slate-200/60 backdrop-blur">
+            <section className="space-y-4 border border-cyan-100 rounded-2xl bg-cyan-50/50 p-4 sm:p-5" aria-label={t("publishing.history.autoReviewTotals")}>
+              <header>
+                <h3 className="text-lg font-semibold text-slate-900">{t("publishing.history.autoReviewTotals")}</h3>
+                <p className="mt-1 text-sm text-slate-600">
+                  {t("publishing.history.metricsDescription")} · {t("publishing.history.timezone")}: {historyTimezone}
+                </p>
+              </header>
+              <form className="grid gap-3 sm:grid-cols-3" onSubmit={(event) => event.preventDefault()}>
+                <label className="space-y-1 text-xs font-medium text-slate-600">
+                  <span>{t("publishing.history.pageFilter")}</span>
+                  <select
+                    aria-label={t("publishing.history.pageFilter")}
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900"
+                    value={historyPageId ?? "all"}
+                    onChange={(event) => setHistoryPageId(event.target.value === "all" ? undefined : Number(event.target.value))}
+                  >
+                    <option value="all">{t("publishing.history.allPages")}</option>
+                    {historyPages.map((page) => (
+                      <option key={page.id} value={page.id}>{page.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="space-y-1 text-xs font-medium text-slate-600">
+                  <span>{t("publishing.history.fromDate")}</span>
+                  <Input
+                    aria-label={t("publishing.history.fromDate")}
+                    type="date"
+                    value={historyDateRange.from}
+                    onChange={(event) => setHistoryDateRange((current) => ({ ...current, from: event.target.value }))}
+                  />
+                </label>
+                <label className="space-y-1 text-xs font-medium text-slate-600">
+                  <span>{t("publishing.history.toDate")}</span>
+                  <Input
+                    aria-label={t("publishing.history.toDate")}
+                    type="date"
+                    value={historyDateRange.to}
+                    onChange={(event) => setHistoryDateRange((current) => ({ ...current, to: event.target.value }))}
+                  />
+                </label>
+              </form>
+              {!historyDateRangeValid ? (
+                <p role="alert" className="text-sm text-rose-700">{t("publishing.history.invalidDateRange")}</p>
+              ) : null}
+              <section className="grid gap-3 sm:grid-cols-2">
+                {[
+                  { label: t("publishing.history.allTime"), counts: historySummaryQuery.data?.allTime },
+                  { label: t("publishing.history.selectedPeriod"), counts: historySummaryQuery.data?.period },
+                ].map((item) => (
+                  <article key={item.label} className="rounded-xl border border-white bg-white/90 p-3 shadow-sm">
+                    <h5 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{item.label}</h5>
+                    <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-slate-700">
+                      <span>{t("publishing.history.videoCount")}: <strong>{item.counts?.videoCount ?? 0}</strong></span>
+                      <span>{t("publishing.history.imageCount")}: <strong>{item.counts?.imageCount ?? 0}</strong></span>
+                      <span>{t("publishing.history.totalCount")}: <strong>{item.counts?.total ?? 0}</strong></span>
+                    </p>
+                  </article>
+                ))}
+              </section>
+
+              {historySummaryQuery.data?.allTimeByPage.length ? (
+                <details open className="rounded-xl border border-cyan-100 bg-white/80 px-3 py-2">
+                  <summary className="cursor-pointer text-sm font-medium text-slate-700">{t("publishing.history.allTimePageBreakdown")}</summary>
+                  <table className="mt-2 w-full text-left text-sm">
+                    <thead className="text-xs text-slate-500">
+                      <tr>
+                        <th className="py-2">{t("publishing.history.columns.page")}</th>
+                        <th className="py-2">{t("publishing.history.videoCount")}</th>
+                        <th className="py-2">{t("publishing.history.imageCount")}</th>
+                        <th className="py-2">{t("publishing.history.totalCount")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {historySummaryQuery.data.allTimeByPage.map((page) => (
+                        <tr key={page.pageId}>
+                          <th scope="row" className="py-2 font-medium text-slate-800">{page.pageName}</th>
+                          <td className="py-2">{page.videoCount}</td>
+                          <td className="py-2">{page.imageCount}</td>
+                          <td className="py-2 font-semibold">{page.total}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              ) : null}
+
+              <section className="space-y-2" aria-label={t("publishing.history.dailyBreakdown")}>
+                <h4 className="text-sm font-semibold text-slate-800">{t("publishing.history.dailyBreakdown")}</h4>
+                {historySummaryQuery.isLoading ? (
+                  <p className="text-sm text-slate-500">{t("publishing.history.loading")}</p>
+                ) : historySummaryQuery.data?.daily.length ? (
+                  <ol className="space-y-2">
+                    {historySummaryQuery.data.daily.map((day) => (
+                      <li key={day.date}>
+                        <details open className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+                          <summary className="cursor-pointer text-sm text-slate-700">
+                            <time dateTime={day.date} className="font-semibold text-slate-900">{day.date}</time>
+                            <span className="ml-3">{t("publishing.history.videoCount")}: <strong>{day.videoCount}</strong></span>
+                            <span className="ml-3">{t("publishing.history.imageCount")}: <strong>{day.imageCount}</strong></span>
+                            <span className="ml-3">{t("publishing.history.totalCount")}: <strong>{day.total}</strong></span>
+                          </summary>
+                          <table className="mt-2 w-full text-left text-sm">
+                            <thead className="text-xs text-slate-500">
+                              <tr>
+                                <th className="py-2">{t("publishing.history.columns.page")}</th>
+                                <th className="py-2">{t("publishing.history.videoCount")}</th>
+                                <th className="py-2">{t("publishing.history.imageCount")}</th>
+                                <th className="py-2">{t("publishing.history.totalCount")}</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {day.byPage.map((page) => (
+                                <tr key={page.pageId}>
+                                  <th scope="row" className="py-2 font-medium text-slate-800">{page.pageName}</th>
+                                  <td className="py-2">{page.videoCount}</td>
+                                  <td className="py-2">{page.imageCount}</td>
+                                  <td className="py-2 font-semibold">{page.total}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </details>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-slate-300 bg-white/70 px-3 py-4 text-sm text-slate-500">
+                    {t("publishing.history.dailyEmpty")}
+                  </p>
+                )}
+              </section>
+            </section>
         </DashboardCard>
 
         <div className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
@@ -861,10 +1045,12 @@ export default function SocialPublishing() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 className="text-lg text-slate-900">{t("publishing.history.title")}</h3>
-                  <p className="mt-1 text-sm text-slate-500">{t("publishing.history.description")}</p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {t("publishing.history.description")} · {selectedHistoryPage?.label ?? t("publishing.history.allPages")}
+                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {(["all", "draft", "scheduled", "published", "failed"] as const).map((status) => (
+                  {(["all", "draft", "scheduled", "publishing", "reconciling", "needs_action", "manual_handoff", "published", "failed"] as const).map((status) => (
                     <Button
                       key={status}
                       type="button"
@@ -889,6 +1075,7 @@ export default function SocialPublishing() {
                   <thead className="border-b border-slate-200 bg-slate-50/90 text-xs uppercase tracking-[0.18em] text-slate-500">
                     <tr>
                       <th className="px-4 py-3">{t("publishing.history.columns.status")}</th>
+                      <th className="px-4 py-3">{t("publishing.history.mediaType")}</th>
                       <th className="px-4 py-3">{t("publishing.history.columns.content")}</th>
                       <th className="px-4 py-3">{t("publishing.history.columns.page")}</th>
                       <th className="px-4 py-3">{t("publishing.history.columns.provider")}</th>
@@ -900,7 +1087,7 @@ export default function SocialPublishing() {
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {posts.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="px-4 py-10 text-center text-sm text-slate-500">
+                        <td colSpan={8} className="px-4 py-10 text-center text-sm text-slate-500">
                           {postsQuery.isLoading ? t("publishing.history.loading") : t("publishing.history.empty")}
                         </td>
                       </tr>
@@ -916,12 +1103,34 @@ export default function SocialPublishing() {
                           ) : null}
                         </td>
                         <td className="px-4 py-4">
+                          <Badge className="rounded-full bg-cyan-50 text-cyan-800 hover:bg-cyan-50">
+                            {post.mediaType === "video" ? t("publishing.history.videoCount") : post.mediaType === "image" ? t("publishing.history.imageCount") : t("publishing.history.otherSource")}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-4">
                           <div className="max-w-[320px] space-y-1">
+                            {post.mediaPreviewUrl ? (
+                              <img
+                                src={post.mediaPreviewUrl}
+                                alt={t("publishing.history.photoPreviewAlt")}
+                                loading="lazy"
+                                className="mb-2 max-h-32 max-w-28 rounded-lg border border-slate-200 object-cover"
+                              />
+                            ) : null}
                             <p className="text-sm font-medium text-slate-900">
                               {truncateText(post.contentText || post.contentLink || t("publishing.history.untitledPost"), 90)}
                             </p>
                             {post.contentLink ? (
                               <p className="text-xs text-slate-500">{truncateText(post.contentLink, 70)}</p>
+                            ) : null}
+                            <p className="text-xs text-slate-500">
+                              {post.mediaType !== "other" ? t("publishing.history.autoReview") : t("publishing.history.otherSource")}
+                              {post.autoReviewRunId ? ` · ${t("publishing.history.runId")}: ${post.autoReviewRunId}` : ""}
+                            </p>
+                            {post.permalink ? (
+                              <a href={post.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 underline">
+                                {t("publishing.history.openFacebookPost")}
+                              </a>
                             ) : null}
                           </div>
                         </td>

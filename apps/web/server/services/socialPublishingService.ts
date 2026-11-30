@@ -6,7 +6,7 @@
  */
 
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, lt } from "drizzle-orm";
+import { and, asc, desc, eq, lt, or, sql } from "drizzle-orm";
 
 import { socialPages, socialPosts, socialProviderConnections } from "../../drizzle/schema";
 import { type DrizzleDB, getDb } from "../db";
@@ -15,7 +15,17 @@ import { auditLogger } from "./auditLogger";
 import { verifyPageAccess } from "./socialAccessService";
 import { publishSocialContentViaPythonBackend, readPythonBackendError } from "./socialPublishGateway";
 
-export type SocialPublishingStatus = "draft" | "scheduled" | "published" | "failed";
+export type SocialPublishingStatus =
+  | "draft"
+  | "scheduled"
+  | "publishing"
+  | "reconciling"
+  | "needs_action"
+  | "manual_handoff"
+  | "published"
+  | "failed";
+
+export type SocialPublishingMediaType = "video" | "image" | "other";
 
 export type SocialPublishingReadinessCode =
   | "ready"
@@ -52,6 +62,11 @@ export interface SocialPublishingPostSummary {
   pageName: string | null;
   provider: string;
   status: SocialPublishingStatus;
+  mediaType: SocialPublishingMediaType;
+  source: string | null;
+  autoReviewRunId: string | null;
+  permalink: string | null;
+  mediaPreviewUrl: string | null;
   contentText: string | null;
   contentLink: string | null;
   mediaRefs: string[] | null;
@@ -117,12 +132,75 @@ function normalizePublishingStatus(status: string | null | undefined): SocialPub
   }
 }
 
+const AUTO_REVIEW_SOURCES = [
+  "marketplace_auto_review_reels",
+  "marketplace_auto_review_photo_post",
+] as const;
+
+function jsonText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function safeFacebookPermalink(value: unknown): string | null {
+  const candidate = jsonText(value);
+  if (!candidate) return null;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "https:" || !["facebook.com", "www.facebook.com", "m.facebook.com", "fb.watch"].includes(url.hostname)) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function photoPreviewUrl(metadata: Record<string, unknown>, tenantId: string): string | null {
+  const runId = jsonText(metadata.autoReviewRunId);
+  const storageKey = jsonText(metadata.imageStorageKey);
+  const variant = jsonText(metadata.selectedPhotoVariant);
+  if (!runId || !storageKey || !["caption_source", "character_reference", "product_reference"].includes(variant ?? "")) return null;
+  const safePart = (value: string) => value.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 100);
+  const prefix = `marketplace-auto-review/${safePart(tenantId)}/${safePart(runId)}/media/image/`;
+  const name = storageKey.startsWith(prefix) ? storageKey.slice(prefix.length) : "";
+  if (!/^social-post-[a-zA-Z0-9_-]+-[a-z_]+-[a-f0-9]{64}\.png$/.test(name) || !name.includes(`-${variant}-`)) return null;
+  return `/api/storage/files/${storageKey.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+export function resolveSocialPublishingPostStatus(input: {
+  status: string | null | undefined;
+  providerPostId: string | null;
+  metadata: unknown;
+}): SocialPublishingStatus {
+  const metadata = input.metadata && typeof input.metadata === "object" && !Array.isArray(input.metadata)
+    ? input.metadata as Record<string, unknown>
+    : {};
+  const source = jsonText(metadata.source);
+  const isAutoReview = AUTO_REVIEW_SOURCES.includes(source as typeof AUTO_REVIEW_SOURCES[number]);
+  const publicationState = jsonText(metadata.videoPublicationStatus) ?? jsonText(metadata.photoPublicationStatus);
+
+  const snapshot = metadata.snapshot && typeof metadata.snapshot === "object" && !Array.isArray(metadata.snapshot)
+    ? metadata.snapshot as Record<string, unknown>
+    : {};
+  const isManualHandoff = (metadata.manualHandoff && typeof metadata.manualHandoff === "object") ||
+    (isAutoReview && snapshot.affiliateMode === "manual_native") ||
+    (input.status !== "published" && metadata.affiliateLinkStatus === "manual_handoff");
+  if (isManualHandoff) {
+    return "manual_handoff";
+  }
+  if (isAutoReview && (publicationState === "needs_connection" || publicationState === "needs_user_action")) return "needs_action";
+  if (isAutoReview && publicationState === "reconciling") return "reconciling";
+  if (isAutoReview && ["queued", "preflight", "token_check", "uploading", "processing", "publish_requested"].includes(publicationState ?? "")) return "publishing";
+  if (isAutoReview && input.status === "published" && !input.providerPostId) return "reconciling";
+  return normalizePublishingStatus(input.status);
+}
+
 function toSummaryRow(row: {
   id: number;
   pageId: number;
   pageName: string | null;
   provider: string | null;
   status: string;
+  metadata?: Record<string, unknown> | null;
+  pageTenantId?: string | null;
   contentText: string | null;
   contentLink: string | null;
   mediaRefs: string[] | null;
@@ -133,12 +211,24 @@ function toSummaryRow(row: {
   createdAt: Date;
   updatedAt: Date;
 }): SocialPublishingPostSummary {
+  const metadata = row.metadata ?? {};
+  const source = jsonText(metadata.source);
+  const mediaType: SocialPublishingMediaType = source === "marketplace_auto_review_reels"
+    ? "video"
+    : source === "marketplace_auto_review_photo_post"
+      ? "image"
+      : "other";
   return {
     id: row.id,
     pageId: row.pageId,
     pageName: row.pageName,
     provider: row.provider ?? "meta",
-    status: normalizePublishingStatus(row.status),
+    status: resolveSocialPublishingPostStatus({ status: row.status, providerPostId: row.providerPostId, metadata }),
+    mediaType,
+    source,
+    autoReviewRunId: jsonText(metadata.autoReviewRunId),
+    permalink: safeFacebookPermalink(metadata.permalink),
+    mediaPreviewUrl: mediaType === "image" && row.pageTenantId ? photoPreviewUrl(metadata, row.pageTenantId) : null,
     contentText: row.contentText,
     contentLink: row.contentLink,
     mediaRefs: row.mediaRefs,
@@ -151,16 +241,23 @@ function toSummaryRow(row: {
   };
 }
 
-function parseCursorDate(cursor?: string | null): Date | null {
+function parsePublishingPostCursor(cursor?: string | null): { createdAt: Date; id: number | null } | null {
   if (!cursor) return null;
-  const parsed = new Date(cursor);
+  const separator = cursor.lastIndexOf("|");
+  const hasId = separator > 0;
+  const datePart = hasId ? cursor.slice(0, separator) : cursor;
+  const parsed = new Date(datePart);
   if (Number.isNaN(parsed.getTime())) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Invalid cursor value",
     });
   }
-  return parsed;
+  const id = hasId ? Number(cursor.slice(separator + 1)) : null;
+  if (hasId && (!Number.isSafeInteger(id) || Number(id) <= 0)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid cursor value" });
+  }
+  return { createdAt: parsed, id };
 }
 
 function parseScheduledAt(scheduledAt: string): Date {
@@ -477,6 +574,230 @@ export async function listPublishingPages(tenantId: string, userId: number): Pro
       publishingIssue: readiness.message,
     };
   });
+}
+
+export async function listPublishingHistoryPages(tenantId: string): Promise<Array<{ id: number; label: string; pageName: string | null }>> {
+  const db = await resolveDb();
+  if (!db) {
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database not available" });
+  }
+  const rows = await db
+    .selectDistinct({ id: socialPages.id, pageName: socialPages.pageName, providerPageId: socialPages.providerPageId })
+    .from(socialPosts)
+    .innerJoin(socialPages, eq(socialPosts.pageId, socialPages.id))
+    .innerJoin(socialProviderConnections, eq(socialPages.connectionId, socialProviderConnections.id))
+    .where(and(
+      eq(socialPosts.tenantId, tenantId),
+      eq(socialPages.tenantId, tenantId),
+      eq(socialProviderConnections.tenantId, tenantId),
+      eq(socialProviderConnections.provider, "meta"),
+    ))
+    .orderBy(asc(socialPages.pageName), asc(socialPages.id));
+  return rows.map(row => ({
+    id: row.id,
+    pageName: row.pageName,
+    label: row.pageName || `Page ${row.providerPageId}`,
+  }));
+}
+
+export interface PublishingHistoryCount {
+  videoCount: number;
+  imageCount: number;
+  total: number;
+}
+
+export interface PublishingHistoryPageCount extends PublishingHistoryCount {
+  pageId: number;
+  pageName: string;
+}
+
+export interface PublishingHistoryDailyCount extends PublishingHistoryCount {
+  date: string;
+  byPage: PublishingHistoryPageCount[];
+}
+
+export interface PublishingHistorySummary {
+  historyTotalCount: number;
+  statusCounts: Record<SocialPublishingStatus, number>;
+  allTime: PublishingHistoryCount;
+  allTimeByPage: PublishingHistoryPageCount[];
+  period: PublishingHistoryCount;
+  daily: PublishingHistoryDailyCount[];
+}
+
+type PublishingHistoryRawCount = {
+  page_id: number;
+  page_name: string | null;
+  video_count: string | number;
+  image_count: string | number;
+};
+
+function parseHistoryDate(value: string, fieldName: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Invalid ${fieldName} value` });
+  }
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Invalid ${fieldName} value` });
+  }
+  return value;
+}
+
+function historyCount(videoValue: string | number, imageValue: string | number): PublishingHistoryCount {
+  const videoCount = Math.max(0, Number(videoValue) || 0);
+  const imageCount = Math.max(0, Number(imageValue) || 0);
+  return { videoCount, imageCount, total: videoCount + imageCount };
+}
+
+export async function getPublishingHistorySummary(input: {
+  tenantId: string;
+  pageId?: number;
+  dateFrom: string;
+  dateTo: string;
+  timezone: string;
+}): Promise<PublishingHistorySummary> {
+  const dateFrom = parseHistoryDate(input.dateFrom, "dateFrom");
+  const dateTo = parseHistoryDate(input.dateTo, "dateTo");
+  if (dateFrom > dateTo) throw new TRPCError({ code: "BAD_REQUEST", message: "dateFrom must not be after dateTo" });
+  if ((new Date(`${dateTo}T00:00:00.000Z`).getTime() - new Date(`${dateFrom}T00:00:00.000Z`).getTime()) / 86_400_000 > 365) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "History date range cannot exceed 366 days" });
+  }
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: input.timezone }).format(new Date());
+  } catch {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid timezone value" });
+  }
+
+  const db = await resolveDb();
+  if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database not available" });
+  const pageFilter = input.pageId ? sql`AND p."pageId" = ${input.pageId}` : sql``;
+  const sourceWhere = sql`p."tenantId" = ${input.tenantId}
+    AND sp."tenantId" = p."tenantId"
+    AND pc."tenantId" = p."tenantId"
+    AND pc."provider" = 'meta'
+    AND p."status" = 'published'
+    AND p."providerPostId" IS NOT NULL
+    AND p."publishedAt" IS NOT NULL
+    AND p."metadata"->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')
+    ${pageFilter}`;
+  const allTimeRows = await db.execute(sql<PublishingHistoryRawCount[]>`
+    SELECT p."pageId" AS page_id,
+      COALESCE(sp."pageName", 'Page ' || p."pageId"::text) AS page_name,
+      COUNT(*) FILTER (WHERE p."metadata"->>'source' = 'marketplace_auto_review_reels')::text AS video_count,
+      COUNT(*) FILTER (WHERE p."metadata"->>'source' = 'marketplace_auto_review_photo_post')::text AS image_count
+    FROM "social_posts" p
+    JOIN "social_pages" sp ON sp.id = p."pageId"
+    JOIN "social_provider_connections" pc ON pc.id = sp."connectionId"
+    WHERE ${sourceWhere}
+    GROUP BY p."pageId", sp."pageName"
+    ORDER BY sp."pageName" ASC, p."pageId" ASC
+  `);
+  const dailyRows = await db.execute(sql<Array<PublishingHistoryRawCount & { post_day: string }>>`
+    SELECT TO_CHAR(p."publishedAt" AT TIME ZONE ${input.timezone}, 'YYYY-MM-DD') AS post_day,
+      p."pageId" AS page_id,
+      COALESCE(sp."pageName", 'Page ' || p."pageId"::text) AS page_name,
+      COUNT(*) FILTER (WHERE p."metadata"->>'source' = 'marketplace_auto_review_reels')::text AS video_count,
+      COUNT(*) FILTER (WHERE p."metadata"->>'source' = 'marketplace_auto_review_photo_post')::text AS image_count
+    FROM "social_posts" p
+    JOIN "social_pages" sp ON sp.id = p."pageId"
+    JOIN "social_provider_connections" pc ON pc.id = sp."connectionId"
+    WHERE ${sourceWhere}
+      AND p."publishedAt" >= (${dateFrom}::date::timestamp AT TIME ZONE ${input.timezone})
+      AND p."publishedAt" < ((${dateTo}::date + 1)::timestamp AT TIME ZONE ${input.timezone})
+    GROUP BY post_day, p."pageId", sp."pageName"
+    ORDER BY post_day DESC, sp."pageName" ASC, p."pageId" ASC
+  `);
+  const historyRows = await db.execute(sql<Array<{
+    history_total: string | number;
+    draft_count: string | number;
+    scheduled_count: string | number;
+    publishing_count: string | number;
+    reconciling_count: string | number;
+    needs_action_count: string | number;
+    manual_handoff_count: string | number;
+    published_count: string | number;
+    failed_count: string | number;
+  }>>`
+    WITH tenant_posts AS (
+      SELECT p."status", p."providerPostId", p."metadata",
+        CASE
+          WHEN p."metadata"->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')
+            AND (
+              json_typeof(p."metadata"->'manualHandoff') = 'object'
+              OR p."metadata"->'snapshot'->>'affiliateMode' = 'manual_native'
+              OR (p."status" <> 'published' AND p."metadata"->>'affiliateLinkStatus' = 'manual_handoff')
+            ) THEN 'manual_handoff'
+          WHEN p."metadata"->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')
+            AND COALESCE(p."metadata"->>'videoPublicationStatus', p."metadata"->>'photoPublicationStatus') IN ('needs_connection', 'needs_user_action') THEN 'needs_action'
+          WHEN p."metadata"->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')
+            AND (
+              COALESCE(p."metadata"->>'videoPublicationStatus', p."metadata"->>'photoPublicationStatus') = 'reconciling'
+              OR (p."status" = 'published' AND p."providerPostId" IS NULL)
+            ) THEN 'reconciling'
+          WHEN p."metadata"->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')
+            AND COALESCE(p."metadata"->>'videoPublicationStatus', p."metadata"->>'photoPublicationStatus') IN ('queued', 'preflight', 'token_check', 'uploading', 'processing', 'publish_requested') THEN 'publishing'
+          WHEN p."status" IN ('draft', 'scheduled', 'published', 'failed') THEN p."status"
+          ELSE 'draft'
+        END AS display_status
+      FROM "social_posts" p
+      WHERE p."tenantId" = ${input.tenantId}
+        ${input.pageId ? sql`AND p."pageId" = ${input.pageId}` : sql``}
+    )
+    SELECT COUNT(*)::text AS history_total,
+      COUNT(*) FILTER (WHERE display_status = 'draft')::text AS draft_count,
+      COUNT(*) FILTER (WHERE display_status = 'scheduled')::text AS scheduled_count,
+      COUNT(*) FILTER (WHERE display_status = 'publishing')::text AS publishing_count,
+      COUNT(*) FILTER (WHERE display_status = 'reconciling')::text AS reconciling_count,
+      COUNT(*) FILTER (WHERE display_status = 'needs_action')::text AS needs_action_count,
+      COUNT(*) FILTER (WHERE display_status = 'manual_handoff')::text AS manual_handoff_count,
+      COUNT(*) FILTER (WHERE display_status = 'published')::text AS published_count,
+      COUNT(*) FILTER (WHERE display_status = 'failed')::text AS failed_count
+    FROM tenant_posts
+  `);
+
+  const allTimeByPage = allTimeRows.map(row => {
+    const counts = historyCount(row.video_count, row.image_count);
+    return { pageId: row.page_id, pageName: row.page_name || `Page ${row.page_id}`, ...counts };
+  });
+  const dailyMap = new Map<string, PublishingHistoryDailyCount>();
+  for (const row of dailyRows) {
+    const pageCounts = historyCount(row.video_count, row.image_count);
+    let day = dailyMap.get(row.post_day);
+    if (!day) {
+      day = { date: row.post_day, videoCount: 0, imageCount: 0, total: 0, byPage: [] };
+      dailyMap.set(row.post_day, day);
+    }
+    day.videoCount += pageCounts.videoCount;
+    day.imageCount += pageCounts.imageCount;
+    day.total += pageCounts.total;
+    day.byPage.push({ pageId: row.page_id, pageName: row.page_name || `Page ${row.page_id}`, ...pageCounts });
+  }
+  const history = historyRows[0];
+  return {
+    historyTotalCount: Math.max(0, Number(history?.history_total) || 0),
+    statusCounts: {
+      draft: Math.max(0, Number(history?.draft_count) || 0),
+      scheduled: Math.max(0, Number(history?.scheduled_count) || 0),
+      publishing: Math.max(0, Number(history?.publishing_count) || 0),
+      reconciling: Math.max(0, Number(history?.reconciling_count) || 0),
+      needs_action: Math.max(0, Number(history?.needs_action_count) || 0),
+      manual_handoff: Math.max(0, Number(history?.manual_handoff_count) || 0),
+      published: Math.max(0, Number(history?.published_count) || 0),
+      failed: Math.max(0, Number(history?.failed_count) || 0),
+    },
+    allTime: allTimeByPage.reduce((total, page) => ({
+      videoCount: total.videoCount + page.videoCount,
+      imageCount: total.imageCount + page.imageCount,
+      total: total.total + page.total,
+    }), { videoCount: 0, imageCount: 0, total: 0 }),
+    allTimeByPage,
+    period: Array.from(dailyMap.values()).reduce((total, day) => ({
+      videoCount: total.videoCount + day.videoCount,
+      imageCount: total.imageCount + day.imageCount,
+      total: total.total + day.total,
+    }), { videoCount: 0, imageCount: 0, total: 0 }),
+    daily: Array.from(dailyMap.values()),
+  };
 }
 
 export async function createPublishingDraft(params: {
@@ -897,17 +1218,52 @@ export async function listPublishingPosts(params: {
     });
   }
 
-  const cursorDate = parseCursorDate(params.cursor);
+  const cursor = parsePublishingPostCursor(params.cursor);
   const limit = params.limit ?? 20;
   const conditions = [eq(socialPosts.tenantId, params.tenantId)];
   if (params.pageId !== undefined) {
     conditions.push(eq(socialPosts.pageId, params.pageId));
   }
   if (params.status) {
-    conditions.push(eq(socialPosts.status, params.status));
+    const publicationState = sql`COALESCE(${socialPosts.metadata}->>'videoPublicationStatus', ${socialPosts.metadata}->>'photoPublicationStatus')`;
+    const autoReviewSource = sql`${socialPosts.metadata}->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')`;
+    const manualHandoff = sql`(
+      json_typeof(${socialPosts.metadata}->'manualHandoff') = 'object'
+      OR (${autoReviewSource} AND ${socialPosts.metadata}->'snapshot'->>'affiliateMode' = 'manual_native')
+      OR (${socialPosts.status} <> 'published' AND ${autoReviewSource} AND ${socialPosts.metadata}->>'affiliateLinkStatus' = 'manual_handoff')
+    )`;
+    switch (params.status) {
+      case "publishing":
+        conditions.push(sql`${autoReviewSource} AND ${publicationState} IN ('queued', 'preflight', 'token_check', 'uploading', 'processing', 'publish_requested')`);
+        break;
+      case "reconciling":
+        conditions.push(sql`${autoReviewSource} AND (${publicationState} = 'reconciling' OR (${socialPosts.status} = 'published' AND ${socialPosts.providerPostId} IS NULL)) AND NOT ${manualHandoff}`);
+        break;
+      case "needs_action":
+        conditions.push(sql`${autoReviewSource} AND ${publicationState} IN ('needs_connection', 'needs_user_action') AND NOT ${manualHandoff}`);
+        break;
+      case "manual_handoff":
+        conditions.push(manualHandoff);
+        break;
+      case "draft":
+        conditions.push(and(
+          eq(socialPosts.status, "draft"),
+          sql`NOT COALESCE(${autoReviewSource} AND ${publicationState} IN ('queued', 'preflight', 'token_check', 'uploading', 'processing', 'publish_requested', 'reconciling', 'needs_connection', 'needs_user_action'), FALSE)`,
+          sql`NOT COALESCE(${manualHandoff}, FALSE)`,
+        )!);
+        break;
+      default:
+        conditions.push(eq(socialPosts.status, params.status));
+        break;
+    }
   }
-  if (cursorDate) {
-    conditions.push(lt(socialPosts.createdAt, cursorDate));
+  if (cursor) {
+    conditions.push(cursor.id === null
+      ? lt(socialPosts.createdAt, cursor.createdAt)
+      : or(
+        lt(socialPosts.createdAt, cursor.createdAt),
+        and(eq(socialPosts.createdAt, cursor.createdAt), lt(socialPosts.id, cursor.id)),
+      )!);
   }
 
   const rows = await db
@@ -917,6 +1273,8 @@ export async function listPublishingPosts(params: {
       pageName: socialPages.pageName,
       provider: socialProviderConnections.provider,
       status: socialPosts.status,
+      metadata: socialPosts.metadata,
+      pageTenantId: socialPages.tenantId,
       contentText: socialPosts.contentText,
       contentLink: socialPosts.contentLink,
       mediaRefs: socialPosts.mediaRefs,
@@ -930,13 +1288,18 @@ export async function listPublishingPosts(params: {
     .from(socialPosts)
     .leftJoin(socialPages, eq(socialPosts.pageId, socialPages.id))
     .leftJoin(socialProviderConnections, eq(socialPages.connectionId, socialProviderConnections.id))
-    .where(and(...conditions))
+    .where(and(
+      ...conditions,
+      eq(socialPages.tenantId, params.tenantId),
+      eq(socialProviderConnections.tenantId, params.tenantId),
+    ))
     .orderBy(desc(socialPosts.createdAt), desc(socialPosts.id))
     .limit(limit + 1);
 
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
-  const nextCursor = hasMore && pageRows.length > 0 ? pageRows[pageRows.length - 1]?.createdAt.toISOString() ?? null : null;
+  const lastRow = hasMore && pageRows.length > 0 ? pageRows[pageRows.length - 1] : null;
+  const nextCursor = lastRow ? `${lastRow.createdAt.toISOString()}|${lastRow.id}` : null;
 
   return {
     items: pageRows.map(toSummaryRow),

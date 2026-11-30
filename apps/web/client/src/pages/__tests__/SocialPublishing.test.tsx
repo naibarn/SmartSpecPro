@@ -9,6 +9,8 @@ import userEvent from "@testing-library/user-event";
 const mocks = vi.hoisted(() => ({
   mockUseUtils: vi.fn(),
   mockListPagesQuery: vi.fn(),
+  mockListHistoryPagesQuery: vi.fn(),
+  mockHistorySummaryQuery: vi.fn(),
   mockListPostsQuery: vi.fn(),
   mockCreateDraftMutation: vi.fn(),
   mockPublishNowMutation: vi.fn(),
@@ -24,6 +26,8 @@ vi.mock("@/lib/trpc", () => ({
     useUtils: mocks.mockUseUtils,
     socialPublishing: {
       listPages: { useQuery: mocks.mockListPagesQuery },
+      listHistoryPages: { useQuery: mocks.mockListHistoryPagesQuery },
+      historySummary: { useQuery: mocks.mockHistorySummaryQuery },
       listPosts: { useInfiniteQuery: mocks.mockListPostsQuery },
       createDraft: { useMutation: mocks.mockCreateDraftMutation },
       publishNow: { useMutation: mocks.mockPublishNowMutation },
@@ -59,12 +63,38 @@ const posts = [
     pageName: "Main Page",
     provider: "meta",
     status: "scheduled",
+    mediaType: "other",
+    source: null,
+    autoReviewRunId: null,
+    permalink: null,
+    mediaPreviewUrl: null,
     contentText: "A scheduled announcement",
     contentLink: "https://example.com",
     mediaRefs: null,
     providerPostId: null,
     scheduledAt: "2026-03-24T12:15:00.000Z",
     publishedAt: null,
+    errorMessage: null,
+    createdAt: "2026-03-24T12:00:00.000Z",
+    updatedAt: "2026-03-24T12:00:00.000Z",
+  },
+  {
+    id: 45,
+    pageId: 8,
+    pageName: "Support Page",
+    provider: "meta",
+    status: "published",
+    mediaType: "video",
+    source: "marketplace_auto_review_reels",
+    autoReviewRunId: "run-abc",
+    permalink: "https://www.facebook.com/watch/123",
+    mediaPreviewUrl: null,
+    contentText: "Auto Review reel caption",
+    contentLink: null,
+    mediaRefs: null,
+    providerPostId: "reel-post-123",
+    scheduledAt: null,
+    publishedAt: "2026-03-24T12:00:00.000Z",
     errorMessage: null,
     createdAt: "2026-03-24T12:00:00.000Z",
     updatedAt: "2026-03-24T12:00:00.000Z",
@@ -88,6 +118,7 @@ function setup() {
     socialPublishing: {
       listPages: { invalidate },
       listPosts: { invalidate },
+      historySummary: { invalidate },
     },
   });
   mocks.mockListPagesQuery.mockReturnValue({
@@ -95,6 +126,42 @@ function setup() {
     isLoading: false,
     error: null,
     refetch: refetchPages,
+  });
+  mocks.mockListHistoryPagesQuery.mockReturnValue({
+    data: [
+      { id: 7, label: "Main Page", pageName: "Main Page" },
+      { id: 8, label: "Support Page", pageName: "Support Page" },
+    ],
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  });
+  mocks.mockHistorySummaryQuery.mockReturnValue({
+    data: {
+      historyTotalCount: 12,
+      statusCounts: { draft: 3, scheduled: 2, published: 6, failed: 1 },
+      allTime: { videoCount: 3, imageCount: 2, total: 5 },
+      allTimeByPage: [
+        { pageId: 7, pageName: "Main Page", videoCount: 2, imageCount: 1, total: 3 },
+        { pageId: 8, pageName: "Support Page", videoCount: 1, imageCount: 1, total: 2 },
+      ],
+      period: { videoCount: 2, imageCount: 1, total: 3 },
+      daily: [
+        {
+          date: "2026-11-29",
+          videoCount: 2,
+          imageCount: 1,
+          total: 3,
+          byPage: [
+            { pageId: 7, pageName: "Main Page", videoCount: 1, imageCount: 1, total: 2 },
+            { pageId: 8, pageName: "Support Page", videoCount: 1, imageCount: 0, total: 1 },
+          ],
+        },
+      ],
+    },
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
   });
   mocks.mockListPostsQuery.mockReturnValue({
       data: { pages: [{ items: posts, nextCursor: null, hasMore: false }] },
@@ -165,6 +232,31 @@ describe("SocialPublishing", () => {
     expect(screen.getByText("Connected pages")).toBeTruthy();
   });
 
+  it("shows all-time and daily Auto Review totals with per-page breakdowns", async () => {
+    render(<SocialPublishing />);
+
+    expect(await screen.findByText("Confirmed Auto Review posts")).toBeTruthy();
+    expect(screen.getByText("All-time totals by page")).toBeTruthy();
+    expect(screen.getByText("Daily totals by page")).toBeTruthy();
+    expect(screen.getByText("2026-11-29")).toBeTruthy();
+    expect(screen.getByRole("option", { name: "All pages" })).toBeTruthy();
+    expect(screen.getByText(/12 post in history/)).toBeTruthy();
+    expect(screen.getByText(/run-abc/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Facebook post" }).getAttribute("href")).toBe("https://www.facebook.com/watch/123");
+  });
+
+  it("filters history and totals by page without changing the composer page", async () => {
+    const user = userEvent.setup();
+    render(<SocialPublishing />);
+
+    const historyPageSelect = await screen.findByRole("combobox", { name: "History page" });
+    await user.selectOptions(historyPageSelect, "8");
+
+    expect(mocks.mockHistorySummaryQuery).toHaveBeenLastCalledWith(expect.objectContaining({ pageId: 8 }), expect.anything());
+    expect(mocks.mockListPostsQuery).toHaveBeenLastCalledWith(expect.objectContaining({ pageId: 8 }), expect.anything());
+    expect(screen.getByRole("combobox", { name: "Page" })).toHaveValue("7");
+  });
+
   it("shows a readiness warning when page access is missing", async () => {
     const setupState = setup();
     mocks.mockListPagesQuery.mockReturnValue({
@@ -192,7 +284,7 @@ describe("SocialPublishing", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(/facebook page access is missing/i);
     expect(alert).toHaveTextContent(/reconnect the page or refresh the account access before using auto-post/i);
-    expect(screen.getByText("Page access missing")).toBeTruthy();
+    expect(screen.getAllByText("Facebook Page access is missing").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: /publish now/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: /^Schedule$/i })).toBeDisabled();
     expect(setupState.publishNow).toHaveBeenCalledTimes(0);

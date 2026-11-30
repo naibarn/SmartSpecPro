@@ -4,6 +4,8 @@ const {
   mockGetTenantFeatureFlag,
   mockResolveTenantIdVarchar,
   mockListPublishingPages,
+  mockListPublishingHistoryPages,
+  mockGetPublishingHistorySummary,
   mockCreatePublishingDraft,
   mockPublishPublishingPostNow,
   mockSchedulePublishingPost,
@@ -15,6 +17,8 @@ const {
     mockGetTenantFeatureFlag: vi.fn(),
     mockResolveTenantIdVarchar: vi.fn(() => "tenant-1"),
     mockListPublishingPages: vi.fn(),
+    mockListPublishingHistoryPages: vi.fn(),
+    mockGetPublishingHistorySummary: vi.fn(),
     mockCreatePublishingDraft: vi.fn(),
     mockPublishPublishingPostNow: vi.fn(),
     mockSchedulePublishingPost: vi.fn(),
@@ -33,6 +37,8 @@ vi.mock("../../services/tenantContext", () => ({
 
 vi.mock("../../services/socialPublishingService", () => ({
   listPublishingPages: mockListPublishingPages,
+  listPublishingHistoryPages: mockListPublishingHistoryPages,
+  getPublishingHistorySummary: mockGetPublishingHistorySummary,
   createPublishingDraft: mockCreatePublishingDraft,
   publishPublishingPostNow: mockPublishPublishingPostNow,
   schedulePublishingPost: mockSchedulePublishingPost,
@@ -74,6 +80,8 @@ describe("socialPublishingRouter", () => {
     mockGetTenantFeatureFlag.mockResolvedValue(true);
     mockResolveTenantIdVarchar.mockReturnValue("tenant-1");
     mockListPublishingPages.mockResolvedValue([]);
+    mockListPublishingHistoryPages.mockResolvedValue([]);
+    mockGetPublishingHistorySummary.mockResolvedValue({ historyTotalCount: 0, statusCounts: {}, allTime: {}, allTimeByPage: [], period: {}, daily: [] });
     mockCreatePublishingDraft.mockResolvedValue({ id: 44, status: "draft" });
     mockPublishPublishingPostNow.mockResolvedValue({ id: 44, status: "published" });
     mockSchedulePublishingPost.mockResolvedValue({ id: 44, status: "scheduled" });
@@ -86,6 +94,21 @@ describe("socialPublishingRouter", () => {
     await caller.listPages();
 
     expect(mockListPublishingPages).toHaveBeenCalledWith("tenant-1", 42);
+  });
+
+  it("loads tenant-scoped history pages and daily publishing totals", async () => {
+    const caller = createCaller();
+    await caller.listHistoryPages();
+    await caller.historySummary({ dateFrom: "2026-11-01", dateTo: "2026-11-30", timezone: "Asia/Bangkok" });
+
+    expect(mockListPublishingHistoryPages).toHaveBeenCalledWith("tenant-1");
+    expect(mockGetPublishingHistorySummary).toHaveBeenCalledWith({
+      tenantId: "tenant-1",
+      pageId: undefined,
+      dateFrom: "2026-11-01",
+      dateTo: "2026-11-30",
+      timezone: "Asia/Bangkok",
+    });
   });
 
   it("creates drafts with tenant-scoped identity", async () => {
@@ -102,6 +125,7 @@ describe("socialPublishingRouter", () => {
       pageId: 7,
       contentText: "Hello world",
       contentLink: "https://example.com",
+      mediaRefs: null,
     });
   });
 
@@ -143,6 +167,19 @@ describe("socialPublishingRouter", () => {
       tenantId: "tenant-1",
       pageId: 7,
       status: "published",
+      cursor: undefined,
+      limit: 10,
+    });
+  });
+
+  it("accepts Auto Review lifecycle statuses in history filters", async () => {
+    const caller = createCaller();
+    await caller.listPosts({ status: "reconciling", limit: 10 });
+
+    expect(mockListPublishingPosts).toHaveBeenCalledWith({
+      tenantId: "tenant-1",
+      pageId: undefined,
+      status: "reconciling",
       cursor: undefined,
       limit: 10,
     });
