@@ -143,6 +143,10 @@ export function StagedCheckpointReviewSurface(props: {
         promptOnly?: boolean;
       }> } | null)?.targets;
       const target = targets?.length === 1 ? targets[0] : null;
+      const referenceManifestChanged = Array.isArray(
+        (rawVariables as { referenceManifest?: unknown } | null)
+          ?.referenceManifest
+      );
       const promptRequest = rawVariables as {
         stage?: "image" | "video";
         shotId?: number;
@@ -161,7 +165,10 @@ export function StagedCheckpointReviewSurface(props: {
       setActionNotice(
         target && !target.promptOnly
           ? `ส่งงานสร้าง${target.stage === "image" ? "ภาพ" : "วิดีโอ"}ช็อตที่ ${target.shotId} เข้า Worker แล้ว — สถานะจะอัปเดตอัตโนมัติ`
-          : queuedPromptNotice
+          : queuedPromptNotice ??
+              (referenceManifestChanged
+                ? "บันทึกรายการภาพสินค้าแล้ว"
+                : null)
       );
       await stateQuery.refetch();
       if (selectedConcept) await props.onStoryConceptConfirmed?.();

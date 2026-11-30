@@ -7,7 +7,6 @@ import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Link } from "@astryxdesign/core/Link";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -4038,7 +4037,7 @@ export function StagedCheckpointReviewPanel(props: {
                 </details>
 
                 {/* Product Images Grid */}
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <Grid columns={{ minWidth: 180, max: 3 }} gap={2}>
                   {productManifest.map((item, idx) => (
                     <div
                       key={`prod-${idx}`}
@@ -4071,9 +4070,14 @@ export function StagedCheckpointReviewPanel(props: {
                         {item.url === primaryProductReference?.url ? (
                           <Text type="supporting">@Image1 · {item.productBundle ? "สินค้าทั้งชุด" : "ภาพหลัก"}</Text>
                         ) : props.onUpdateReferenceManifest ? (
-                          <Button type="button" size="sm" variant="secondary" isDisabled={productReferenceChangePending}
+                          <Button
+                            type="button"
+                            label="ใช้ภาพนี้เป็นภาพหลัก (@Image1)"
+                            size="sm"
+                            variant="primary"
+                            isLoading={productReferenceChangePending}
                             onClick={() => choosePrimaryProduct(item.url)}>
-                            ใช้ภาพนี้เป็นภาพหลัก
+                            ใช้ภาพนี้เป็นภาพหลัก (@Image1)
                           </Button>
                         ) : null}
                         <div className="flex items-center justify-between">
@@ -4096,7 +4100,7 @@ export function StagedCheckpointReviewPanel(props: {
                       </div>
                     </div>
                   ))}
-                </div>
+                </Grid>
 
                 {/* Dropzone & Upload Button for Product */}
                 <div
@@ -5175,6 +5179,7 @@ export function StagedCheckpointReviewPanel(props: {
                           <HStack
                             as="aside"
                             gap={2}
+                            wrap="wrap"
                             vAlign="center"
                             className="min-w-0 border-b border-border bg-muted/30 px-3 py-2"
                             aria-label="ภาพสินค้าอ้างอิงของช็อตนี้"
@@ -5199,15 +5204,20 @@ export function StagedCheckpointReviewPanel(props: {
                               <Text as="p" type="label">ภาพสินค้าหลัก</Text>
                               <Text as="p" type="supporting">ช็อตนี้ใช้ @Image1 · เปลี่ยนภาพหลักสำหรับการสร้างภาพครั้งถัดไปได้จากรายการภาพสินค้า</Text>
                             </VStack>
-                            <Link
-                              href="#staged-product-references"
-                              isStandalone
-                              type="label"
+                            <Button
+                              type="button"
+                              label="เปลี่ยนภาพหลัก"
                               size="sm"
-                              weight="semibold"
+                              variant="primary"
+                              aria-controls="staged-product-references"
+                              onClick={() => {
+                                document
+                                  .getElementById("staged-product-references")
+                                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                              }}
                             >
                               เปลี่ยนภาพหลัก
-                            </Link>
+                            </Button>
                           </HStack>
                         ) : null}
                         {shot.productFidelity && productFidelityHeld ? (
