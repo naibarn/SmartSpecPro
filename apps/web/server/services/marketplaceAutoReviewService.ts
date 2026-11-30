@@ -37104,7 +37104,7 @@ async function reconcileStagedRemotionFinalRender(params: {
       ? "เรนเดอร์เสร็จแล้ว แต่ยังไม่เปิดเข้าคลังเพราะหลักฐาน Audio QA ไม่ครบ ระบบเก็บผลเรนเดอร์ไว้และหยุดส่งงานซ้ำ"
       : "เรนเดอร์เสร็จแล้ว แต่หลักฐานก่อนเข้าคลังยังไม่ครบ ระบบเก็บผลเรนเดอร์ไว้และหยุดส่งงานซ้ำ";
     const blockedMetadata = withUpdatedCreditSummary({
-      ...metadataWithProbe,
+      ...clearStagedRenderRefsFromMetadataForTest(metadataWithProbe),
       stagedRenderFinalizationBlocker: {
         state: "evidence_blocked",
         reasonCode,
@@ -37116,7 +37116,8 @@ async function reconcileStagedRemotionFinalRender(params: {
     await updateRun({
       db: params.db,
       runId: params.run.id,
-      status: "failed",
+      renderJobId: null,
+      status: "blocked_needs_user",
       currentStage: "render",
       errorMessage: `STAGED_RENDER_FINALIZATION_BLOCKED:${reasonCode}`,
       resultJson: {
@@ -37334,18 +37335,18 @@ export async function submitStagedAutoReviewFinalRender(input: {
     }
     staleRenderReferenceFound = true;
   }
+  if (
+    asRecord(metadata.stagedRenderFinalizationBlocker).state ===
+    "evidence_blocked"
+  ) {
+    // Keep the previous worker row as history; a new attempt must not inherit
+    // its reconciliation blocker.
+    staleRenderReferenceFound = true;
+  }
   if (staleRenderReferenceFound) {
     metadata = withUpdatedCreditSummary(
       clearStagedRenderRefsFromMetadataForTest(metadata)
     );
-    await updateRun({
-      db,
-      runId: run.id,
-      renderJobId: null,
-      resultLibraryItemId: null,
-      resultJson: clearStagedRenderRefsFromResultJsonForTest(run.resultJson),
-      metadataJson: metadata,
-    });
   }
   const renderAttempt = Math.max(0, toNumber(metadata.stagedRenderAttempt)) + 1;
   const renderManifest = stagedRemotionFinalRenderManifest(metadata);
