@@ -84,7 +84,7 @@ export function StagedCheckpointReviewSurface(props: {
       return "ตรวจภาพสินค้าในช็อตนี้ หรือสร้างภาพใหม่หากสินค้าไม่ตรง ก่อนสร้างวิดีโอ";
     }
     if (message === "staged_product_reference_selection_required") {
-      return "เลือกภาพอ้างอิงของสูตรหรือชุดสินค้าที่ต้องการในงานนี้ก่อนสร้างภาพ";
+      return "ระบบจะใช้ภาพหลักและทำงานต่ออัตโนมัติแล้ว กรุณารอสถานะคิวงานอัปเดต";
     }
     if (message === "staged_image_prompt_missing") {
       return 'ช็อตนี้ยังไม่มี Prompt ภาพ — กรุณากดปุ่ม "สร้าง Prompt ภาพ" ของช็อตนี้ก่อน แล้วค่อยกดสร้างภาพ';

@@ -2213,7 +2213,7 @@ export function StagedCheckpointReviewPanel(props: {
   }, [props.state?.shots, props.state?.runStatus, promptModel]);
   const bulkImageGenerationTargets = useMemo<StagedBulkGenerateTarget[]>(() => {
     if (!props.state || !isRunEditable(props.state)) return [];
-    return props.state.shots.filter(shot => !shot.productReferenceNeedsSelection).map(shot => ({
+    return props.state.shots.map(shot => ({
       shotId: shot.shotId,
       stage: "image" as const,
       model: selectedImageModel,
@@ -4063,8 +4063,8 @@ export function StagedCheckpointReviewPanel(props: {
                   <VStack gap={2}>
                     <Text as="p" type="label" role="alert">
                       {props.state.productReferenceIssue === "multiple_products"
-                        ? "ภาพหลักมีหลายสูตรหรือหลายชิ้น เลือกภาพสูตรเดียว หรือยืนยันว่ารีวิวทั้งชุด"
-                        : "ภาพอ้างอิงมีสินค้าคนละสูตรหรือคนละรุ่น เลือกภาพหลักและแนบเพิ่มเฉพาะมุมของสินค้าชิ้นเดียวกัน"}
+                        ? "ภาพหลักมีหลายสูตรหรือหลายชิ้น ระบบจะทำงานต่อโดยอัตโนมัติ คุณเลือกสูตรหรือยืนยันทั้งชุดได้เพื่อกำหนดผลให้ชัดขึ้น"
+                        : "พบภาพอ้างอิงบางภาพต่างจากภาพหลัก ระบบจะทำงานต่อโดยยึดภาพหลัก คุณปิดภาพที่ไม่ใช่มุมของสินค้าชิ้นเดียวกันได้"}
                     </Text>
                     <HStack gap={2} wrap="wrap">
                       {props.state.productReferenceCrops?.map((crop, index) => (
@@ -4592,7 +4592,7 @@ export function StagedCheckpointReviewPanel(props: {
                   {bulkImageGenerationTargets.length > 0 && props.onBulkGenerate
                     ? action(
                         "bulk-image-generation",
-                        `สร้างภาพ${props.state!.productReferenceIssue ? "ช็อตที่พร้อม" : "ทุกช็อต"} (${bulkImageGenerationTargets.length})`,
+                        `สร้างภาพทุกช็อต (${bulkImageGenerationTargets.length})`,
                         () => props.onBulkGenerate!(bulkImageGenerationTargets),
                         "rounded-lg border border-violet-500 bg-white px-3.5 py-1.5 text-xs font-bold text-violet-900 shadow-xs transition hover:bg-violet-50 disabled:border-slate-400 disabled:bg-slate-200 disabled:text-slate-700 disabled:opacity-100",
                         {
@@ -4606,14 +4606,14 @@ export function StagedCheckpointReviewPanel(props: {
                             bulkImageGenerationHasInFlight ||
                             !storyPlanApproved ||
                             props.state!.shots.some(
-                              shot => !shot.productReferenceNeedsSelection && (
+                              shot =>
                                 !shot.imagePrompt?.trim() ||
                                 !props.state!.checkpoints.some(
                                   checkpoint =>
                                     checkpoint.shotId === shot.shotId &&
                                     checkpoint.kind === "image_prompt" &&
                                     checkpoint.state === "approved"
-                                ))
+                                )
                             ),
                           confirmation: {
                             title: "ยืนยันสร้างภาพทุกช็อต",
@@ -5239,7 +5239,7 @@ export function StagedCheckpointReviewPanel(props: {
                             {shot.productReferenceNeedsSelection ? (
                               <Button size="sm" variant="secondary" type="button" onClick={() =>
                                 document.getElementById("staged-product-references")?.scrollIntoView({ block: "start" })}>
-                                เลือกสูตรหรือชุดสินค้า
+                                ปรับสูตร/ชุดสินค้า (ไม่บังคับ)
                               </Button>
                             ) : null}
                           </HStack>
@@ -5782,7 +5782,6 @@ export function StagedCheckpointReviewPanel(props: {
                               // this recovery action.
                               disabled:
                                 !shot.imagePrompt?.trim() ||
-                                Boolean(shot.productReferenceNeedsSelection) ||
                                 productReferenceChangePending ||
                                 isThisActionRunning(
                                   `generate-prompt-image-${shot.shotId}`
@@ -5814,7 +5813,7 @@ export function StagedCheckpointReviewPanel(props: {
                               }]),
                               undefined,
                               {
-                                disabled: productReferenceChangePending || Boolean(shot.productReferenceNeedsSelection) ||
+                                disabled: productReferenceChangePending ||
                                   isShotPromptPipelineBusy(shot.shotId) || shotHasInFlightMedia,
                                 confirmation: {
                                   title: `สร้างภาพช็อต ${shot.shotId} ใหม่`,

@@ -250,21 +250,6 @@ function assertStagedBulkGenerationAllowed(
   assertTerminalImageDispatchAllowed(run, metadata, targets);
 }
 
-function assertStagedProductReferenceSelection(
-  metadata: ReturnType<typeof parseStagedMetadata>,
-  targets: Array<{ shotId: number; stage: string; promptOnly?: boolean }>
-) {
-  const refs = currentStagedProductReferenceAssessment(metadata);
-  if (!stagedProductReferenceNeedsSelection(refs.status, refs.bundle)) return;
-  const plan = (metadata as Record<string, any>).stagedPipeline?.plan as StagedStoryArcPlan | undefined;
-  if (plan?.shots.some(shot =>
-    targets.some(target => target.shotId === shot.shotId && target.stage === "image" && !target.promptOnly) &&
-    isStagedProductVisibleInShot(shot, plan.product.productName)
-  )) {
-    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "staged_product_reference_selection_required" });
-  }
-}
-
 function isStagedCheckpointConsumed(
   checkpoint:
     | { consumedAt?: string | null; consumedByOperationId?: string | null }
@@ -3072,7 +3057,6 @@ export async function startStagedAutoReviewBulkGeneration(input: {
   const metadata = parseStagedMetadata(run);
   assertSavedImagePromptsAvailable(metadata, input.targets);
   assertStagedBulkGenerationAllowed(run, metadata, input.targets);
-  assertStagedProductReferenceSelection(metadata, input.targets);
   assertStagedVideoPromptSpeakerBindingsComplete({
     metadata: metadata as unknown as Record<string, any>,
     plan: planAndMetadataFromRun(run).plan,
@@ -3246,7 +3230,6 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
   let metadata = parseStagedMetadata(run);
   assertSavedImagePromptsAvailable(metadata, input.targets);
   assertStagedBulkGenerationAllowed(run, metadata, input.targets);
-  assertStagedProductReferenceSelection(metadata, input.targets);
   assertStoryPlanApprovedForPromptRefresh(metadata, input.targets);
   assertStagedVideoPromptSpeakerBindingsComplete({
     metadata: metadata as unknown as Record<string, any>,
@@ -3292,7 +3275,6 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
     if (!updated) throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
     run = updated;
     metadata = parseStagedMetadata(run);
-    assertStagedProductReferenceSelection(metadata, input.targets);
   }
   const stagedPipeline = record(metadata.stagedPipeline);
 
@@ -6983,7 +6965,6 @@ export async function retryStagedAutoReviewShot(input: {
     auth: input.auth,
     targetShotIds: [input.shotId],
     mutate(metadata, operationId) {
-      assertStagedProductReferenceSelection(metadata, [input]);
       const shot = metadata.stagedSequentialStoryboard.shots.find(
         item => item.shotId === input.shotId
       );

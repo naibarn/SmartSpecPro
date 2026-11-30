@@ -18,7 +18,6 @@ import { createMarketplaceDraftQcState } from "@shared/marketplaceAutoReview/dra
 import {
   getStagedProductFidelity,
   isStagedProductFrameBlocked,
-  stagedProductReferenceNeedsSelection,
 } from "@shared/marketplaceAutoReview/stagedProductFidelity";
 import {
   assessStagedProductReferenceImages,
@@ -2212,7 +2211,7 @@ async function reconcileImageProvider(params: {
     latestMetadata = parsed.data;
     expectedUpdatedAt = freshRun.updatedAt;
   }
-  const autoApproveImage = !productFidelity || productFidelity.verdict === "matched";
+  const autoApproveImage = !productFidelity || productFidelity.verdict !== "mismatch";
   let next = updateShot(latestMetadata, params.shotId, {
     state: autoApproveImage ? "image_result_approved" : "image_result_awaiting",
     imageArtifactHash: artifactHash,
@@ -2810,7 +2809,6 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
     });
     productReferences = { ...productReferences, ...assessment };
   }
-  const referenceNeedsSelection = stagedProductReferenceNeedsSelection(productReferences.status, productReferences.bundle);
   for (const shot of advanceShots) {
     const imageTask = taskRecord(metadata, shot.shotId, "image");
     if (
@@ -2881,7 +2879,6 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
       !shotState?.imageArtifactHash &&
       !imageCheckpointConsumed
     ) {
-      if (referenceNeedsSelection && isStagedProductVisibleInShot(shot, plan.product.productName)) continue;
       try {
         metadata = (await handleImageProvider({
           ...params,
@@ -2991,7 +2988,6 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
       if (shotState.imageArtifactHash && imageResult && !getStagedProductFidelity(shotState) &&
           isStagedProductVisibleInShot(shot, plan.product.productName) &&
           hasGeneratedStagedImage(metadata, shot.shotId, shotState.imageArtifactUrl)) {
-        if (referenceNeedsSelection) continue;
         // Recorded pre-upgrade generated frames get one check on their first
         // video request. Uploaded frames already carry explicit user approval.
         const [beforeInspection] = await params.db.select().from(marketplaceAutoReviewRuns)
@@ -3010,9 +3006,9 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
         });
         metadata = updateShot(metadata, shot.shotId, {
           productFidelity: fidelity,
-          ...(fidelity.verdict === "matched" ? {} : { state: "image_result_awaiting" }),
+          ...(fidelity.verdict === "mismatch" ? { state: "image_result_awaiting" } : {}),
         });
-        if (fidelity.verdict !== "matched") {
+        if (fidelity.verdict === "mismatch") {
           metadata = replaceCheckpoint(metadata, {
             ...imageResult, state: "awaiting", approvedHash: null, approvedByUserId: null, approvedAt: null,
           });

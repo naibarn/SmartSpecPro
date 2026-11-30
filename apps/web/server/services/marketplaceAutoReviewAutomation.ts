@@ -627,6 +627,23 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   if (!run) return;
   const automation = continuationFromRun(run);
   if (!automation) return;
+  const previousImageJobId = text(record(automation.workerJobIds).images);
+  const previousImageJob =
+    automation.status === "paused_error" &&
+    automation.stage === "images" &&
+    automation.errorCode === "image_generation_failed" &&
+    previousImageJobId
+      ? await getJobById(db, input.tenantId, previousImageJobId)
+      : null;
+  const pausedAtProductReferenceSelection = Boolean(
+    previousImageJob?.status === "failed" &&
+    previousImageJob.errorMessage ===
+      "staged_product_reference_selection_required" &&
+    Number(
+      record(automation.workerJobIds)
+        .productReferenceSelectionRecoveryAttempts ?? 0
+    ) < 1
+  );
   const pausedAtImageResults =
     automation.status === "paused_error" &&
     automation.stage === "images" &&
@@ -643,6 +660,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     } else if (
       !pausedAtImageResults &&
       !pausedAtVideoPrompts &&
+      !pausedAtProductReferenceSelection &&
       !canAutoResumeContinuation(automation) &&
       !(
         automation.status === "paused_error" &&
@@ -683,7 +701,9 @@ export async function reconcileStagedAutoReviewAutomation(input: {
 
   if (
     automation.stage === "images" &&
-    (automation.status === "running" || pausedAtImageResults)
+    (automation.status === "running" ||
+      pausedAtImageResults ||
+      pausedAtProductReferenceSelection)
   ) {
     const currentStoryboard = metadata.stagedSequentialStoryboard;
     const revision = currentStoryboard.planRevision;
@@ -963,7 +983,90 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     }
 
     if (automation.stage === "images") {
-      const taskStates = imageTaskStates(rawMetadata, shots);
+      if (pausedAtProductReferenceSelection) {
+        const recoveryAttempt = 1;
+        const key = continuationKey(
+          input.runId,
+          automation.planRevision,
+          `images-product-reference-recovery-${recoveryAttempt}`
+        );
+        const existingRecoveryJob = await getJobByKey(
+          db,
+          input.tenantId,
+          key
+        );
+        if (existingRecoveryJob && isFailedJob(existingRecoveryJob.status)) {
+          await updateContinuation(
+            db,
+            input,
+            () => ({
+              errorCode: "image_generation_failed",
+              workerJobIds: {
+                productReferenceSelectionRecoveryAttempts: recoveryAttempt,
+              },
+            }),
+            { allowPaused: true }
+          );
+          return;
+        }
+
+        const missingImageShots = shots.filter(shot =>
+          !text(shot.imageArtifactHash) || !text(shot.imageArtifactUrl)
+        );
+        if (missingImageShots.length === 0) {
+          await updateContinuation(
+            db,
+            input,
+            () => ({
+              errorCode: "image_results_incomplete",
+              workerJobIds: {
+                productReferenceSelectionRecoveryAttempts: recoveryAttempt,
+              },
+            }),
+            { allowPaused: true }
+          );
+          return;
+        }
+
+        const recoveryJob =
+          existingRecoveryJob ??
+          (await startStagedAutoReviewBulkGeneration({
+            runId: input.runId,
+            expectedStateDigest: stagedMetadataStateDigest(metadata),
+            idempotencyKey: key,
+            targets: missingImageShots.map(shot => ({
+              shotId: Number(shot.shotId),
+              stage: "image" as const,
+              model: automation.imageModel,
+            })),
+            auth: { userId: input.userId, tenantId: input.tenantId },
+          }));
+        const workerJobId =
+          "workerJobId" in recoveryJob
+            ? recoveryJob.workerJobId
+            : recoveryJob.id;
+        await updateContinuation(
+          db,
+          input,
+          () => ({
+            status: "running",
+            stage: "images",
+            errorCode: undefined,
+            failedAt: undefined,
+            workerJobIds: {
+              images: workerJobId,
+              productReferenceSelectionRecoveryAttempts: recoveryAttempt,
+            },
+          }),
+          { allowPaused: true }
+        );
+        return;
+      }
+
+      const missingImageShots = shots.filter(shot =>
+        !text(shot.imageArtifactHash) || !text(shot.imageArtifactUrl)
+      );
+      const taskStates = imageTaskStates(rawMetadata, missingImageShots);
       if (
         taskStates.some(({ task }) =>
           ["failed", "cancelled", "canceled", "expired"].includes(
@@ -974,10 +1077,16 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         await pauseContinuation(db, input, "image_generation_failed");
         return;
       }
+      const recoveryAttempt = Number(
+        record(automation.workerJobIds)
+          .productReferenceSelectionRecoveryAttempts ?? 0
+      );
       const key = continuationKey(
         input.runId,
         automation.planRevision,
-        "images"
+        recoveryAttempt > 0
+          ? `images-product-reference-recovery-${recoveryAttempt}`
+          : "images"
       );
       const imageJob = await getJobByKey(db, input.tenantId, key);
       if (imageJob && isFailedJob(imageJob.status)) {
@@ -1000,11 +1109,15 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         await pauseContinuation(db, input, "image_results_incomplete");
         return;
       }
+      if (missingImageShots.length === 0) {
+        await pauseContinuation(db, input, "image_results_incomplete");
+        return;
+      }
       const result = await startStagedAutoReviewBulkGeneration({
         runId: input.runId,
         expectedStateDigest: stagedMetadataStateDigest(metadata),
         idempotencyKey: key,
-        targets: shots.map(shot => ({
+        targets: missingImageShots.map(shot => ({
           shotId: Number(shot.shotId),
           stage: "image" as const,
           model: automation.imageModel,

@@ -111,7 +111,9 @@ export function canAutoApproveStagedProductFrame(
   shot: Parameters<typeof getStagedProductFidelity>[0]
 ): boolean {
   const fidelity = getStagedProductFidelity(shot);
-  return !fidelity || fidelity.verdict === "matched";
+  // Inconclusive vision QA is advisory. Keep automatic storyboard work
+  // moving; only a clear mismatch needs a review decision.
+  return !fidelity || fidelity.verdict !== "mismatch";
 }
 
 export function isStagedProductFrameBlocked(
@@ -119,8 +121,5 @@ export function isStagedProductFrameBlocked(
   imageAccepted: boolean
 ): boolean {
   const fidelity = getStagedProductFidelity(shot);
-  return (
-    fidelity?.verdict === "mismatch" ||
-    (fidelity?.verdict === "review" && !imageAccepted)
-  );
+  return fidelity?.verdict === "mismatch" && !imageAccepted;
 }
