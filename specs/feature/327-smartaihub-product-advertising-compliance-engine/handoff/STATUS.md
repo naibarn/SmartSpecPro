@@ -5,8 +5,8 @@
 - Lifecycle: `PARTIAL_INTEGRATED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 52 unresolved of 52
-- Next action: Implement consent-bound tenant-owned media scans through worker_jobs/outbox and connect exact digest receipts to final publish validation; then close universal generation-stage checks, operational recovery actions, and authenticated tenant-isolation UAT.
-- Manifest generation: 10
+- Next action: Implement universal shared checks at remaining Auto Review and Mini App generation stages, complete applicable recovery controls, obtain authorized policy review, and run authenticated tenant-isolation UAT.
+- Manifest generation: 11
 
 ## Source-declared status and relationship claims
 

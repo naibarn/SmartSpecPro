@@ -1,6 +1,43 @@
 {
-  "record_count": 349,
+  "record_count": 361,
   "records": [
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": null,
+      "disposition": "DORMANT_UNRESOLVED",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "NOT_A_CANONICAL_SPEC",
+      "next_action": "Keep this configured-root candidate visible as malformed; locate its normative spec.md or record why it is intentionally absent before initializing a handoff.",
+      "path": "specs/feature/312-modular-saas-core",
+      "primary_blocker": "MISSING_SPEC_MD",
+      "problem": "MISSING_SPEC_MD",
+      "record_key": "canonical:specs/feature/312-modular-saas-core",
+      "record_kind": "MALFORMED_CANDIDATE",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R0_DATA_INTEGRITY",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "312-modular-saas-core",
+      "spec_id": "312",
+      "spec_path": null,
+      "successors": [],
+      "title": "312-modular-saas-core",
+      "verification": "UNKNOWN"
+    },
     {
       "acceptance": "UNKNOWN",
       "authority": "UNRESOLVED",
@@ -4982,7 +5019,7 @@
         }
       ],
       "deployment": "UNKNOWN",
-      "digest": "f997c87965c6a257ddae8fd0aba8b7bf231840dfbcef74788c89f007254aeb14",
+      "digest": "a5bb71b6fc6b9c78ad6dc85a139e9f774fa32393035a6e8d98f9748e69aec056",
       "disposition": "DORMANT_UNRESOLVED",
       "evidence_freshness": "UNKNOWN",
       "implementation_last_touched_at": null,
@@ -90580,17 +90617,17 @@
         "requirement REQ-D7C9C53FFA39 is OPEN",
         "requirement REQ-9A7251ADC009 is OPEN",
         "requirement REQ-15C60011CC32 is OPEN",
-        "requirement REQ-C5F1D04B2D12 is OPEN",
+        "requirement REQ-6DC1F6585573 is OPEN",
         "requirement REQ-34BCF6C813AC is OPEN",
         "requirement REQ-E68E8FFFE188 is OPEN",
         "requirement REQ-6837FD2B726B is OPEN",
-        "requirement REQ-A0F0BAF7CCBC is OPEN",
+        "requirement REQ-2DF1AE86A7D0 is OPEN",
         "requirement REQ-C76F06DBF555 is OPEN",
         "requirement REQ-6A061137F54B is OPEN",
         "requirement REQ-EB0F3B2F360B is OPEN",
         "requirement REQ-D7120FF1181D is OPEN",
         "requirement REQ-AF98DBC356B7 is OPEN",
-        "requirement REQ-76A6D6F3D66F is OPEN",
+        "requirement REQ-128D25F0DFDE is OPEN",
         "requirement REQ-E7F4A1069BE1 is OPEN",
         "requirement REQ-A0E00A95FC49 is OPEN",
         "requirement REQ-8A7BE5E7EE70 is OPEN",
@@ -90609,7 +90646,7 @@
         "requirement REQ-1EF29BFAFF2F is OPEN",
         "requirement REQ-889F2114ACCB is OPEN",
         "requirement REQ-DFC700D9E944 is OPEN",
-        "requirement REQ-F7C4CA19DFDE is OPEN",
+        "requirement REQ-99507FA661F1 is OPEN",
         "requirement REQ-3DF997A36E76 is OPEN",
         "requirement REQ-1F16F3B5D5CE is OPEN",
         "requirement REQ-08AEE036EC3D is OPEN",
@@ -90648,7 +90685,7 @@
         "requirement REQ-110C0D74CED5 is OPEN",
         "requirement REQ-B4F0CEF60062 is OPEN",
         "requirement REQ-25E97A667810 is OPEN",
-        "requirement REQ-E4AC79300FD0 is OPEN",
+        "requirement REQ-0A3D8862E18A is OPEN",
         "requirement REQ-C66BE84F36D4 is OPEN",
         "requirement REQ-6756F1354C91 is OPEN",
         "requirement REQ-3C530CCB631E is OPEN",
@@ -90680,6 +90717,7 @@
         "requirement REQ-9BA84C66E792 is OPEN",
         "requirement REQ-72283625BDEB is OPEN",
         "requirement REQ-95436380BE3D is OPEN",
+        "requirement REQ-C89D0F93FF33 is OPEN",
         "requirement REQ-481E92383CC2 is OPEN",
         "requirement REQ-3ECB83EDB93D is OPEN",
         "requirement REQ-95CBC1EF9973 is OPEN",
@@ -91376,7 +91414,12 @@
         "requirement REQ-3D193E44D0CA is OPEN",
         "requirement REQ-D094A292C89C is OPEN",
         "requirement REQ-D94C603C4313 is OPEN",
-        "requirement REQ-C581133E6AED is OPEN"
+        "requirement REQ-C581133E6AED is OPEN",
+        "requirement REQ-224-WORKERS-CORE is OPEN",
+        "requirement REQ-224-WORKERS-JOBS is OPEN",
+        "requirement REQ-224-WORKERS-RUNNER is OPEN",
+        "requirement REQ-224-WORKERS-AVAILABILITY is OPEN",
+        "requirement REQ-224-WORKERS-ACCEPTANCE is OPEN"
       ],
       "confidence": "LOW",
       "configured_root": "specs/feature",
@@ -91433,7 +91476,7 @@
           "excerpt": "**Status:** Durable DevelopmentRun projection/phase controller, bounded closure and Runner-continuation reconciliation slices implemented; canonical SmartAIHub Internet-first Mini-App delivery is the current default and remains under implem",
           "line": 4,
           "source": "specs/feature/224-Autonomous Development Orchestrator Runtime/spec.md",
-          "source_digest": "812d1c411d30d959e09a5c1587bda47cb499df1a6dee30a71ec815e13e094a66",
+          "source_digest": "73d02e4351ee2e23b290ba1d0cab701a0a48ea2b0eb48a515c2e5b51b0f6e7b3",
           "value": "Durable DevelopmentRun projection/phase controller, bounded closure and Runner-continuation reconciliation slices implemented; canonical SmartAIHub Internet-first Mini-App delivery is the current default and remains under implementation and acceptance"
         }
       ],
@@ -91446,16 +91489,16 @@
           "excerpt": "**Status:** Durable DevelopmentRun projection/phase controller, bounded closure and Runner-continuation reconciliation slices implemented; canonical SmartAIHub Internet-first Mini-App delivery is the current default and remains under implem",
           "line": 4,
           "source": "specs/feature/224-Autonomous Development Orchestrator Runtime/spec.md",
-          "source_digest": "812d1c411d30d959e09a5c1587bda47cb499df1a6dee30a71ec815e13e094a66",
+          "source_digest": "73d02e4351ee2e23b290ba1d0cab701a0a48ea2b0eb48a515c2e5b51b0f6e7b3",
           "value": "Durable DevelopmentRun projection/phase controller, bounded closure and Runner-continuation reconciliation slices implemented; canonical SmartAIHub Internet-first Mini-App delivery is the current default and remains under implementation and acceptance"
         }
       ],
       "deployment": "PASS",
-      "digest": "812d1c411d30d959e09a5c1587bda47cb499df1a6dee30a71ec815e13e094a66",
+      "digest": "73d02e4351ee2e23b290ba1d0cab701a0a48ea2b0eb48a515c2e5b51b0f6e7b3",
       "disposition": "ACTIVE_CANONICAL",
       "evidence_freshness": "FRESH",
       "implementation_last_touched_at": null,
-      "last_reconciled": "2026-10-29T16:43:52.766793Z",
+      "last_reconciled": "2026-11-22T01:11:41.794819Z",
       "lifecycle": "CONTINUATION_REQUIRED",
       "next_action": "Provision or register a separate trusted Runner/workspace authority for the Modular Core repository smartaihub-platform, confirm its exact source snapshot, and bind the conversation to it before submitting another Goal. Do not retry against the legacy SmartSpecPro Runner.",
       "path": "specs/feature/224-Autonomous Development Orchestrator Runtime",
@@ -92395,14 +92438,14 @@
             "excerpt": "**Status:** Durable DevelopmentRun projection/phase controller, bounded closure and Runner-continuation reconciliation slices implemented; canonical SmartAIHub Internet-first Mini-App delivery is the current default and remains under implem",
             "line": 4,
             "source": "specs/feature/224-Autonomous Development Orchestrator Runtime/spec.md",
-            "source_digest": "812d1c411d30d959e09a5c1587bda47cb499df1a6dee30a71ec815e13e094a66",
+            "source_digest": "73d02e4351ee2e23b290ba1d0cab701a0a48ea2b0eb48a515c2e5b51b0f6e7b3",
             "value": "Durable DevelopmentRun projection/phase controller, bounded closure and Runner-continuation reconciliation slices implemented; canonical SmartAIHub Internet-first Mini-App delivery is the current default and remains under implementation and acceptance"
           }
         ],
         "deployment_reality": "UNVERIFIED",
         "evidence": [
           {
-            "digest": "812d1c411d30d959e09a5c1587bda47cb499df1a6dee30a71ec815e13e094a66",
+            "digest": "73d02e4351ee2e23b290ba1d0cab701a0a48ea2b0eb48a515c2e5b51b0f6e7b3",
             "kind": "NORMATIVE_SPEC",
             "path": "specs/feature/224-Autonomous Development Orchestrator Runtime/spec.md"
           },
@@ -92463,9 +92506,9 @@
         "successor_or_supersession": "UNASSESSED"
       },
       "requirements": {
-        "open": 1304,
+        "open": 1310,
         "pass": 0,
-        "total": 1305
+        "total": 1311
       },
       "review_priority": "R4_STATUS_CLAIM",
       "revision": "24",
@@ -113448,7 +113491,7 @@
     {
       "acceptance": "PARTIAL",
       "authority": "UNRESOLVED",
-      "canonical_sha": "430d4553eb58335e57cbe41ba5e8f4cf22f52b4f",
+      "canonical_sha": "fa13dad21fd46cd1ca4dae258b96394475ae09f7",
       "completion_eligible": false,
       "completion_reasons": [
         "reconciliation confidence is LOW or UNRESOLVED",
@@ -114002,6 +114045,30 @@
         "requirement REQ-F9FC7C8E768D is OPEN",
         "requirement REQ-4733A8928E95 is OPEN",
         "requirement REQ-4A3AB1FDBDFB is OPEN",
+        "requirement R1.21 is OPEN",
+        "requirement REQ-EDF2FEB2DC5E is OPEN",
+        "requirement REQ-9DE519DCC2F1 is OPEN",
+        "requirement R1.22 is OPEN",
+        "requirement REQ-294-R032-01 is PARTIAL",
+        "requirement REQ-294-R032-02 is PARTIAL",
+        "requirement REQ-294-R032-03 is PARTIAL",
+        "requirement REQ-294-R032-04 is PARTIAL",
+        "requirement REQ-294-R032-05 is PARTIAL",
+        "requirement REQ-294-R032-06 is PARTIAL",
+        "requirement R03.3 is PARTIAL",
+        "requirement REQ-294-R033-01 is PARTIAL",
+        "requirement REQ-294-R033-02 is PARTIAL",
+        "requirement REQ-294-R033-03 is PARTIAL",
+        "requirement REQ-294-R033-04 is PARTIAL",
+        "requirement REQ-294-R033-05 is OPEN",
+        "requirement R03.3-4250 is OPEN",
+        "requirement R03.4 is OPEN",
+        "requirement REQ-294-R034-01 is OPEN",
+        "requirement REQ-294-R034-02 is OPEN",
+        "requirement REQ-294-R034-03 is OPEN",
+        "requirement REQ-294-R034-04 is OPEN",
+        "requirement REQ-294-R034-05 is OPEN",
+        "requirement REQ-294-R034-06 is OPEN",
         "required verification evidence is missing"
       ],
       "confidence": "LOW",
@@ -114058,11 +114125,258 @@
           "commit_hash": null,
           "commit_hash_length": 0,
           "confidence": "LOW",
+          "excerpt": "sections_state.section-01-shell-routing: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-shell-routing",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+          "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-task-workbench: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-task-workbench",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+          "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-mission-fleet: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-mission-fleet",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+          "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-validation-handoff: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-validation-handoff",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+          "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-core-mission-read-api: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-core-mission-read-api",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/deep_implement_config.json",
+          "source_digest": "9e77884694a42c7129d7e3ad3acfe6a6ca77b3ff88036248ab05e0f32d32ce92",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-live-mission-control-route: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-live-mission-control-route",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/deep_implement_config.json",
+          "source_digest": "9e77884694a42c7129d7e3ad3acfe6a6ca77b3ff88036248ab05e0f32d32ce92",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-validation-deploy-traceability: in_progress; commit_hash=missing",
+          "line": null,
+          "section": "section-03-validation-deploy-traceability",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/deep_implement_config.json",
+          "source_digest": "9e77884694a42c7129d7e3ad3acfe6a6ca77b3ff88036248ab05e0f32d32ce92",
+          "value": "in_progress"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-db-correlation-read-model: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-db-correlation-read-model",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/implementation/deep_implement_config.json",
+          "source_digest": "b1cc39fc96313b141efe436550ddeab8caac1924f040e820e72260b295f5998f",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-runner-harness-contract: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-runner-harness-contract",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+          "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-canonical-binding-and-read-model: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-canonical-binding-and-read-model",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+          "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-core-api-and-live-integration: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-core-api-and-live-integration",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+          "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-proof-dev-deploy-and-handoff: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-proof-dev-deploy-and-handoff",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+          "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-modular-runner-runtime: in_progress; commit_hash=missing",
+          "line": null,
+          "section": "section-01-modular-runner-runtime",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/deep_implement_config.json",
+          "source_digest": "1b94201865be87b3971bb9b2294eafed00e2fbc9cce9b4f653b0d973454603f0",
+          "value": "in_progress"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-explicit-mission-job-binding: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-explicit-mission-job-binding",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/deep_implement_config.json",
+          "source_digest": "1b94201865be87b3971bb9b2294eafed00e2fbc9cce9b4f653b0d973454603f0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-live-verification-release-handoff: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-live-verification-release-handoff",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/deep_implement_config.json",
+          "source_digest": "1b94201865be87b3971bb9b2294eafed00e2fbc9cce9b4f653b0d973454603f0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-contract-and-installation: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-contract-and-installation",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+          "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-enrollment-and-proof: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-enrollment-and-proof",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+          "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-canonical-runner-control: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-canonical-runner-control",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+          "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-live-ux-deploy-and-uat: pending; commit_hash=missing",
+          "line": null,
+          "section": "section-04-live-ux-deploy-and-uat",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+          "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+          "value": "pending"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
           "excerpt": "sections_state.event-projection: checkpointed; commit_hash=missing",
           "line": null,
           "section": "event-projection",
           "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/implementation/deep_implement_config.json",
-          "source_digest": "a97ef483c382d64729445ae2adb1f60fc0584acc1dc3701ecea6bb6c52ecff06",
+          "source_digest": "70b902d56ac3485ee43a81b365f5d7eb7b6ef3b2e1325ee591fd2d8a89826d17",
           "value": "checkpointed"
         },
         {
@@ -114075,7 +114389,7 @@
           "line": null,
           "section": "section-03-unified-experience",
           "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/implementation/deep_implement_config.json",
-          "source_digest": "a97ef483c382d64729445ae2adb1f60fc0584acc1dc3701ecea6bb6c52ecff06",
+          "source_digest": "70b902d56ac3485ee43a81b365f5d7eb7b6ef3b2e1325ee591fd2d8a89826d17",
           "value": "checkpointed"
         },
         {
@@ -114085,7 +114399,7 @@
           "excerpt": "**Status:** Proposed / Additive implementation-ready specification",
           "line": 4,
           "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/spec.md",
-          "source_digest": "c6e2c49052a2c008a2bf9d19cca47f4a43a07909dc559d52798e45c7d0c2d18b",
+          "source_digest": "de0579784d813f5b24a73be97d97256c9700f6fd2c8eef16baece8fdaab5985e",
           "value": "Proposed / Additive implementation-ready specification"
         }
       ],
@@ -114098,16 +114412,16 @@
           "excerpt": "**Status:** Proposed / Additive implementation-ready specification",
           "line": 4,
           "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/spec.md",
-          "source_digest": "c6e2c49052a2c008a2bf9d19cca47f4a43a07909dc559d52798e45c7d0c2d18b",
+          "source_digest": "de0579784d813f5b24a73be97d97256c9700f6fd2c8eef16baece8fdaab5985e",
           "value": "Proposed / Additive implementation-ready specification"
         }
       ],
       "deployment": "PASS",
-      "digest": "c6e2c49052a2c008a2bf9d19cca47f4a43a07909dc559d52798e45c7d0c2d18b",
+      "digest": "de0579784d813f5b24a73be97d97256c9700f6fd2c8eef16baece8fdaab5985e",
       "disposition": "DORMANT_UNRESOLVED",
       "evidence_freshness": "FRESH",
       "implementation_last_touched_at": null,
-      "last_reconciled": "2026-10-30T04:37:49.198658Z",
+      "last_reconciled": "2026-11-17T04:06:20.612965Z",
       "lifecycle": "PARTIAL_INTEGRATED",
       "next_action": "Authenticated Workspace 2.0 UAT remains open: public dev browser acceptance stopped on tenant Home/logo 404 and synthetic dev Admin login returned 401. Restore an authorized dev login, then verify Chat, Task Control and Mission Control at desktop/mobile widths. Afterwards validate live lifecycle evidence, multi-Harness targeting, and execution tabs from canonical records. SPEC-224 Child 1/2 receipts, settlement, automatic continuation and Independent Final Verify remain separate required evidence.",
       "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub",
@@ -114172,11 +114486,258 @@
             "commit_hash": null,
             "commit_hash_length": 0,
             "confidence": "LOW",
+            "excerpt": "sections_state.section-01-shell-routing: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-01-shell-routing",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+            "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-02-task-workbench: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-02-task-workbench",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+            "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-03-mission-fleet: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-03-mission-fleet",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+            "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-04-validation-handoff: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-04-validation-handoff",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+            "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-01-core-mission-read-api: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-01-core-mission-read-api",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/deep_implement_config.json",
+            "source_digest": "9e77884694a42c7129d7e3ad3acfe6a6ca77b3ff88036248ab05e0f32d32ce92",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-02-live-mission-control-route: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-02-live-mission-control-route",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/deep_implement_config.json",
+            "source_digest": "9e77884694a42c7129d7e3ad3acfe6a6ca77b3ff88036248ab05e0f32d32ce92",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-03-validation-deploy-traceability: in_progress; commit_hash=missing",
+            "line": null,
+            "section": "section-03-validation-deploy-traceability",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/deep_implement_config.json",
+            "source_digest": "9e77884694a42c7129d7e3ad3acfe6a6ca77b3ff88036248ab05e0f32d32ce92",
+            "value": "in_progress"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-01-db-correlation-read-model: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-01-db-correlation-read-model",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/implementation/deep_implement_config.json",
+            "source_digest": "b1cc39fc96313b141efe436550ddeab8caac1924f040e820e72260b295f5998f",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-01-runner-harness-contract: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-01-runner-harness-contract",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+            "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-02-canonical-binding-and-read-model: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-02-canonical-binding-and-read-model",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+            "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-03-core-api-and-live-integration: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-03-core-api-and-live-integration",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+            "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-04-proof-dev-deploy-and-handoff: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-04-proof-dev-deploy-and-handoff",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+            "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-01-modular-runner-runtime: in_progress; commit_hash=missing",
+            "line": null,
+            "section": "section-01-modular-runner-runtime",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/deep_implement_config.json",
+            "source_digest": "1b94201865be87b3971bb9b2294eafed00e2fbc9cce9b4f653b0d973454603f0",
+            "value": "in_progress"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-02-explicit-mission-job-binding: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-02-explicit-mission-job-binding",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/deep_implement_config.json",
+            "source_digest": "1b94201865be87b3971bb9b2294eafed00e2fbc9cce9b4f653b0d973454603f0",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-03-live-verification-release-handoff: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-03-live-verification-release-handoff",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/deep_implement_config.json",
+            "source_digest": "1b94201865be87b3971bb9b2294eafed00e2fbc9cce9b4f653b0d973454603f0",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-01-contract-and-installation: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-01-contract-and-installation",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+            "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-02-enrollment-and-proof: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-02-enrollment-and-proof",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+            "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-03-canonical-runner-control: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-03-canonical-runner-control",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+            "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-04-live-ux-deploy-and-uat: pending; commit_hash=missing",
+            "line": null,
+            "section": "section-04-live-ux-deploy-and-uat",
+            "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+            "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+            "value": "pending"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
             "excerpt": "sections_state.event-projection: checkpointed; commit_hash=missing",
             "line": null,
             "section": "event-projection",
             "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/implementation/deep_implement_config.json",
-            "source_digest": "a97ef483c382d64729445ae2adb1f60fc0584acc1dc3701ecea6bb6c52ecff06",
+            "source_digest": "70b902d56ac3485ee43a81b365f5d7eb7b6ef3b2e1325ee591fd2d8a89826d17",
             "value": "checkpointed"
           },
           {
@@ -114189,7 +114750,7 @@
             "line": null,
             "section": "section-03-unified-experience",
             "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/implementation/deep_implement_config.json",
-            "source_digest": "a97ef483c382d64729445ae2adb1f60fc0584acc1dc3701ecea6bb6c52ecff06",
+            "source_digest": "70b902d56ac3485ee43a81b365f5d7eb7b6ef3b2e1325ee591fd2d8a89826d17",
             "value": "checkpointed"
           },
           {
@@ -114199,14 +114760,14 @@
             "excerpt": "**Status:** Proposed / Additive implementation-ready specification",
             "line": 4,
             "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/spec.md",
-            "source_digest": "c6e2c49052a2c008a2bf9d19cca47f4a43a07909dc559d52798e45c7d0c2d18b",
+            "source_digest": "de0579784d813f5b24a73be97d97256c9700f6fd2c8eef16baece8fdaab5985e",
             "value": "Proposed / Additive implementation-ready specification"
           }
         ],
         "deployment_reality": "UNVERIFIED",
         "evidence": [
           {
-            "digest": "c6e2c49052a2c008a2bf9d19cca47f4a43a07909dc559d52798e45c7d0c2d18b",
+            "digest": "de0579784d813f5b24a73be97d97256c9700f6fd2c8eef16baece8fdaab5985e",
             "kind": "NORMATIVE_SPEC",
             "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/spec.md"
           },
@@ -114261,6 +114822,321 @@
             "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/mission-control-multi-harness-r01/sections/section-03-controls-tests-and-handoff.md"
           },
           {
+            "digest": "cb450dbef52f9dd7276e0a8bedf831e2f21a263196129b90379d3e04c0ebbd2d",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/claude-plan.md"
+          },
+          {
+            "digest": "b854cf7ecee305dca4b30f9f9667c2792b7054f7f7b67349041f592356e1d734",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/claude-spec.md"
+          },
+          {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/.deep_implement_state.lock"
+          },
+          {
+            "digest": "a347dfab6ae30b41fc2a3ba1cab04cc99f31cf1e7c5df4b733f54989d240625b",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json"
+          },
+          {
+            "digest": "82973a0c07008f4516ff5fc9f797ac6371e768c3dd93f8ca128ff869d518bee5",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "469b7736281db38c2672925f9866dce492547f2e463e3606a979c3737d30e1c8",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/claude-plan.md"
+          },
+          {
+            "digest": "c7963f6070028ceb7f3995bd29bccdc7d9abdbdb6c893d35f07111b7090fbb72",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/claude-spec.md"
+          },
+          {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/.deep_implement_state.lock"
+          },
+          {
+            "digest": "8307f116aabf0c9205ba50df1498f2d13565bd8993f786fe155af7a2c88e51fd",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "9e77884694a42c7129d7e3ad3acfe6a6ca77b3ff88036248ab05e0f32d32ce92",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/deep_implement_config.json"
+          },
+          {
+            "digest": "e9a68bbde56accc7fc119feb93371903a6039cc2c35c7de3ee7b4d7bc717931b",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "e2c15c174815e0661990675ef1aea66b8d026b88ce961e520bbe3a3c68d8276a",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/sections/index.md"
+          },
+          {
+            "digest": "b6500c3a4dc6d093f5cf0deac0553fc513b8aa0521874a6dfa7733a51981a84b",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/sections/section-01-core-mission-read-api.md"
+          },
+          {
+            "digest": "0144db2de1e9ff416bd299bb4b4f2f07bc4513005aa2978db58e35705323cd1e",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/sections/section-02-live-mission-control-route.md"
+          },
+          {
+            "digest": "ba966d39d86d0312790293ea72bb1665fbd0e990579f023cbb3efef8a141e826",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/sections/section-03-validation-deploy-traceability.md"
+          },
+          {
+            "digest": "409dd97de98442fa48a900012334fde3a9b83eafbcb3b2265518cfd971dc112a",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/claude-plan.md"
+          },
+          {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/implementation/.deep_implement_state.lock"
+          },
+          {
+            "digest": "4e9c7adb33d9ce192e82056e9ea904446d6fbe96f4ff8aeb02366dfbc3ced021",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "b1cc39fc96313b141efe436550ddeab8caac1924f040e820e72260b295f5998f",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/implementation/deep_implement_config.json"
+          },
+          {
+            "digest": "a2e804f985dad0f9bff9a69c988690065d0c3a6d275cc69a97d6d77abc6b9b68",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "a6028f14e1be8633838d32bfbd3126478616cb0602e7c91125bd9203de845636",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/sections/index.md"
+          },
+          {
+            "digest": "f0bb35d76008a4861affe00b06734e3460207de0f11242b3ad37647376f1400e",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/sections/section-01-db-correlation-read-model.md"
+          },
+          {
+            "digest": "0d0bf048d766983b737f7f9092a164d9c5cfd0a581db6759b40f11fdc4dabbf0",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/sections/section-02-core-api-contracts.md"
+          },
+          {
+            "digest": "008422286c8fadd2a0db89e5ef865e4fd32d44598becb8f18e550b8d991bc4d2",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/sections/section-03-live-ui-integration.md"
+          },
+          {
+            "digest": "b9ffe5dadf09bcd1de17783a3d95c8abcf46a660c7f3d2d22fbf26407a6b9877",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/sections/section-04-proof-deploy-handoff.md"
+          },
+          {
+            "digest": "12800359b3bcbde0d6f0f4b423291037561c76e192d761676acc5a13a3663105",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/claude-plan.md"
+          },
+          {
+            "digest": "a398f8e965216efbb1033426e10c651447e44c27ba98c4f8eb711af2da08a814",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/claude-spec.md"
+          },
+          {
+            "digest": "13a8f6e577ab9658fd8a653ebaa8d6c49f95a20eb7a756f128dc0e6038f70a5d",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "39cd5fbb81b5cb32374e1f2d67d21cbaf83b88d8704a8906cd26089cb9ecb6e9",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/IMPLEMENTATION_TRACEABILITY.md"
+          },
+          {
+            "digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json"
+          },
+          {
+            "digest": "8eab38286aeb53b1d90fab9cab58afef05336b975d121e3bd8b4625b7208be2d",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/evidence/r035-modular-debian-dev-20261116.md"
+          },
+          {
+            "digest": "323d199c0acfd01ed6d5b1320d1e6657b41c9f787b521e8fb457e372483c28b9",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "c889415be6a4bffc0fd7cb36535431e1ca018534f45a25af0aa536000223af05",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/sections/index.md"
+          },
+          {
+            "digest": "1bb852617c015ff569c66aa75fef3030c34ab7d2b7eb0411dd8cc98a3cec05ff",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/sections/section-01-runner-harness-contract.md"
+          },
+          {
+            "digest": "37a143359fd38396301badf755302e5d2c516ef554a9be6c471b7fb71304ae7f",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/sections/section-02-canonical-binding-and-read-model.md"
+          },
+          {
+            "digest": "ab90b0e2ef989f603f87e673a9955dbe9d54cc71ec7430db07e488597dce4c67",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/sections/section-03-core-api-and-live-integration.md"
+          },
+          {
+            "digest": "2c005db500a09300a253847852b419ef90414b6bb1943b4ed9c3bf9210d2a8cb",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/sections/section-04-proof-dev-deploy-and-handoff.md"
+          },
+          {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/.deep_implement_state.lock"
+          },
+          {
+            "digest": "2eb536eea73117f0e0977c97d7c960c7da9e0e9099d9e630ae630052e0b92a0f",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "87bd9b5aaad0ca15427b5c92fb878703bc15dbc05e98e5e8bac2217515ceb78d",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/IMPLEMENTATION_TRACEABILITY.md"
+          },
+          {
+            "digest": "1b94201865be87b3971bb9b2294eafed00e2fbc9cce9b4f653b0d973454603f0",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/deep_implement_config.json"
+          },
+          {
+            "digest": "9d7f2175fbd97495811a0fc1eeea9fb120ab656c9129c3b6075ea4d7a5c05e12",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "ddb12553f65af558bb25f3a1c67ad9c765b93b927c4a48b215a65da4570f4c59",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/sections/index.md"
+          },
+          {
+            "digest": "dc0897bef379b13952156c4778f2df3c393a1b74142bbec5529a0f308e57a7de",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/sections/section-01-modular-runner-runtime.md"
+          },
+          {
+            "digest": "5822c02280507af15e732e0280bacd6534684f0d8707bbc30fb74464f1a65eee",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/sections/section-02-explicit-mission-job-binding.md"
+          },
+          {
+            "digest": "4d65efc3f84cccc30f58f15a94420f0ae7f772c8dbe0c35416d7404cbe26dfa2",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/sections/section-03-live-verification-release-handoff.md"
+          },
+          {
+            "digest": "fb8a41193556bd65c2a12a05b626b12aacc7fc2b6a1288968b00bcc62dbc2a8e",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/claude-plan.md"
+          },
+          {
+            "digest": "57820bcec0c83e3502f75f9b38796b2a8296849d202facf52348844b63b5bf35",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/claude-spec.md"
+          },
+          {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/.deep_implement_state.lock"
+          },
+          {
+            "digest": "62b8294a6377003cda42efe00fa2b3cabd8060d8292c2e08833c107f2c233ca7",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json"
+          },
+          {
+            "digest": "18a97a70fb64d6da11f5ab9a0f491bc676674e098b93f8f08b496a95c26928d5",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "62a5a2ee11bc2cb403231ce8e915910e81db3297b126d8ab17f10ce823f389fc",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/sections/index.md"
+          },
+          {
+            "digest": "d7b830e29f41d1e605db02cd50e604767964c7410aa51c23e61515fe4b1cdf1c",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/sections/section-01-contract-and-installation.md"
+          },
+          {
+            "digest": "fe1d800a5d5e3d210591953e6a1a8a316dba4839ab8363be594b364fc25f86d4",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/sections/section-02-enrollment-and-proof.md"
+          },
+          {
+            "digest": "3d61ce9b09713421e081dcc1ed2ce8744f2b64008f5553283b8fcc81bf63a7a7",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/sections/section-03-canonical-runner-control.md"
+          },
+          {
+            "digest": "ab88f772ec983492df27f85cd0c0b821fb17fc8a14b23c00adef313bae596325",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/sections/section-04-live-ux-deploy-and-uat.md"
+          },
+          {
+            "digest": "09cdc2e2a496ec86c9f582208c61e3393c0bce5c74da250428eae3eda590e74d",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/sections/index.md"
+          },
+          {
+            "digest": "99824b097606cada01ef6d2c0cd582f0ccf265b2fd759c85f087d97e58a6cb12",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/sections/section-01-shell-routing.md"
+          },
+          {
+            "digest": "89c10ffa468e1cf6da643c3d54bc934e44c14804d655055c19b486e97fd0eae6",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/sections/section-02-task-workbench.md"
+          },
+          {
+            "digest": "1f04e52377fd0b932e07ed52b2b90587bc8105347e44c2e812b859c07fb599c2",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/sections/section-03-mission-fleet.md"
+          },
+          {
+            "digest": "c651e3ea03eeb0990cc79b693f261bafac2c9632179e7cb0c8b54833fc22dffc",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/sections/section-04-validation-handoff.md"
+          },
+          {
             "digest": "a84a76a4d407d11b82a4938254086cb4b847e9f18a01b323ec35bf1e656a9ee2",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/claude-plan.md"
@@ -114276,17 +115152,17 @@
             "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/implementation/.deep_implement_state.lock"
           },
           {
-            "digest": "c7bcf20b3151e9f8c6f3e26931dec773ed3c588c8183c00be7d204b41d817b51",
+            "digest": "79ee09752fac9635bb7289da7c15348c0a70b658a81b1d2432a11134faeaf865",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/implementation/HANDOFF.md"
           },
           {
-            "digest": "a97ef483c382d64729445ae2adb1f60fc0584acc1dc3701ecea6bb6c52ecff06",
+            "digest": "70b902d56ac3485ee43a81b365f5d7eb7b6ef3b2e1325ee591fd2d8a89826d17",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/implementation/deep_implement_config.json"
           },
           {
-            "digest": "3adbe74be349b8aef9585278a0b0b6cb67025c646351097c500d5d3a5eae481e",
+            "digest": "4c6bee0aea5db0e66f96e12c82a0f2f3c566ce127ab5815a91be2aaed92695bf",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/implementation/handoff_history.jsonl"
           },
@@ -114352,9 +115228,9 @@
         "successor_or_supersession": "UNASSESSED"
       },
       "requirements": {
-        "open": 547,
+        "open": 571,
         "pass": 0,
-        "total": 547
+        "total": 571
       },
       "review_priority": "R4_STATUS_CLAIM",
       "revision": "2.0",
@@ -114405,11 +115281,258 @@
           "commit_hash": null,
           "commit_hash_length": 0,
           "confidence": "LOW",
+          "excerpt": "sections_state.section-01-shell-routing: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-shell-routing",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+          "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-task-workbench: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-task-workbench",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+          "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-mission-fleet: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-mission-fleet",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+          "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-validation-handoff: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-validation-handoff",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/implementation/deep_implement_config.json",
+          "source_digest": "07d202d60d23f34451c9467be4b617b2b9543f3b72ff8adb43d08e82ed91abd0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-core-mission-read-api: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-core-mission-read-api",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/deep_implement_config.json",
+          "source_digest": "9e77884694a42c7129d7e3ad3acfe6a6ca77b3ff88036248ab05e0f32d32ce92",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-live-mission-control-route: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-live-mission-control-route",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/deep_implement_config.json",
+          "source_digest": "9e77884694a42c7129d7e3ad3acfe6a6ca77b3ff88036248ab05e0f32d32ce92",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-validation-deploy-traceability: in_progress; commit_hash=missing",
+          "line": null,
+          "section": "section-03-validation-deploy-traceability",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.3/implementation/deep_implement_config.json",
+          "source_digest": "9e77884694a42c7129d7e3ad3acfe6a6ca77b3ff88036248ab05e0f32d32ce92",
+          "value": "in_progress"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-db-correlation-read-model: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-db-correlation-read-model",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.4/implementation/deep_implement_config.json",
+          "source_digest": "b1cc39fc96313b141efe436550ddeab8caac1924f040e820e72260b295f5998f",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-runner-harness-contract: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-runner-harness-contract",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+          "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-canonical-binding-and-read-model: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-canonical-binding-and-read-model",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+          "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-core-api-and-live-integration: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-core-api-and-live-integration",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+          "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-proof-dev-deploy-and-handoff: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-proof-dev-deploy-and-handoff",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/implementation/deep_implement_config.json",
+          "source_digest": "01ba8e894a077251bf894081a5298835f6b53d6e662e4644abb4cdbc9d356475",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-modular-runner-runtime: in_progress; commit_hash=missing",
+          "line": null,
+          "section": "section-01-modular-runner-runtime",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/deep_implement_config.json",
+          "source_digest": "1b94201865be87b3971bb9b2294eafed00e2fbc9cce9b4f653b0d973454603f0",
+          "value": "in_progress"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-explicit-mission-job-binding: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-explicit-mission-job-binding",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/deep_implement_config.json",
+          "source_digest": "1b94201865be87b3971bb9b2294eafed00e2fbc9cce9b4f653b0d973454603f0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-live-verification-release-handoff: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-live-verification-release-handoff",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/implementation/deep_implement_config.json",
+          "source_digest": "1b94201865be87b3971bb9b2294eafed00e2fbc9cce9b4f653b0d973454603f0",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-contract-and-installation: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-contract-and-installation",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+          "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-enrollment-and-proof: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-enrollment-and-proof",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+          "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-canonical-runner-control: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-canonical-runner-control",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+          "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-live-ux-deploy-and-uat: pending; commit_hash=missing",
+          "line": null,
+          "section": "section-04-live-ux-deploy-and-uat",
+          "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/implementation/deep_implement_config.json",
+          "source_digest": "9ba053e583c01031f6988d60ae632bd5b677508f1782c459f37cae05e18360a8",
+          "value": "pending"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
           "excerpt": "sections_state.event-projection: checkpointed; commit_hash=missing",
           "line": null,
           "section": "event-projection",
           "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/implementation/deep_implement_config.json",
-          "source_digest": "a97ef483c382d64729445ae2adb1f60fc0584acc1dc3701ecea6bb6c52ecff06",
+          "source_digest": "70b902d56ac3485ee43a81b365f5d7eb7b6ef3b2e1325ee591fd2d8a89826d17",
           "value": "checkpointed"
         },
         {
@@ -114422,7 +115545,7 @@
           "line": null,
           "section": "section-03-unified-experience",
           "source": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/uwac-r06/implementation/deep_implement_config.json",
-          "source_digest": "a97ef483c382d64729445ae2adb1f60fc0584acc1dc3701ecea6bb6c52ecff06",
+          "source_digest": "70b902d56ac3485ee43a81b365f5d7eb7b6ef3b2e1325ee591fd2d8a89826d17",
           "value": "checkpointed"
         }
       ],
@@ -116960,83 +118083,124 @@
     {
       "acceptance": "PARTIAL",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "137dc60748aa88cfc19c23ae3e0b09bce60fcb91",
+      "canonical_sha": "847ed7baca5baf1c16817d65575fe0dea71f94dd",
       "completion_eligible": false,
       "completion_reasons": [
         "reconciliation confidence is LOW or UNRESOLVED",
         "lifecycle has not reached implementation completion",
-        "requirement REQ-BB2A910023B8 is OPEN",
-        "requirement REQ-2DB2B6A11BD8 is OPEN",
-        "requirement REQ-A46558127F87 is OPEN",
-        "requirement REQ-C09632845210 is OPEN",
-        "requirement REQ-DC2F1A8516A0 is OPEN",
-        "requirement REQ-0BAC939D5F17 is OPEN",
-        "requirement REQ-D80BDD46DD5F is OPEN",
-        "requirement REQ-167F498E8E04 is OPEN",
-        "requirement REQ-D8BB78290DDE is OPEN",
-        "requirement REQ-5EA2D59BCA70 is OPEN",
-        "requirement REQ-0EFDFE79A430 is OPEN",
-        "requirement REQ-29B718963E5E is OPEN",
-        "requirement REQ-E13A9E34BFC9 is OPEN",
-        "requirement REQ-CF5B579A0168 is OPEN",
+        "requirement R1.18 is OPEN",
+        "requirement REQ-312-R122-01 is STALE_EVIDENCE",
+        "requirement REQ-312-R122-02 is PARTIAL",
+        "requirement REQ-312-R122-03 is PARTIAL",
+        "requirement REQ-312-R122-04 is PARTIAL",
+        "requirement REQ-312-R122-05 is PARTIAL",
+        "requirement REQ-312-R122-06 is PARTIAL",
+        "requirement REQ-312-R123-01 is BLOCKED_TRUE_EXTERNAL",
+        "requirement REQ-312-R123-02 is STALE_EVIDENCE",
+        "requirement REQ-312-R123-03 is STALE_EVIDENCE",
+        "requirement REQ-312-R123-04 is BLOCKED_TRUE_EXTERNAL",
+        "requirement REQ-312-R123-05 is OPEN",
+        "requirement REQ-3F260D3132E6 is OPEN",
+        "requirement REQ-0F3D7C338781 is OPEN",
+        "requirement REQ-176D27402AAE is OPEN",
+        "requirement REQ-3DB192D59F6B is OPEN",
+        "requirement REQ-BB69855328A9 is OPEN",
+        "requirement REQ-17ED99ED0FB4 is OPEN",
+        "requirement REQ-6D331A08E195 is OPEN",
+        "requirement REQ-D4EBADCCBC96 is OPEN",
+        "requirement REQ-C6BD39A4A4BB is OPEN",
+        "requirement REQ-97637DEF85E6 is OPEN",
+        "requirement REQ-20D617AA5B0B is OPEN",
+        "requirement REQ-074D04F67864 is OPEN",
+        "requirement REQ-DC448A961050 is OPEN",
+        "requirement REQ-E3D521ACCC17 is OPEN",
         "requirement R1.4 is OPEN",
-        "requirement REQ-088EB84317A9 is OPEN",
-        "requirement REQ-11BDE28B61A3 is OPEN",
-        "requirement REQ-AEB8CB86FDAE is OPEN",
-        "requirement REQ-9243A49EB447 is PARTIAL",
-        "requirement REQ-5FDF8CE72332 is OPEN",
-        "requirement REQ-306C2EAF8016 is OPEN",
-        "requirement REQ-78BB9E3B7A83 is OPEN",
-        "requirement REQ-83BA6F65A95A is OPEN",
-        "requirement REQ-9352CD8A515B is OPEN",
-        "requirement REQ-078D75C9DFB8 is OPEN",
-        "requirement REQ-C81078458FFE is OPEN",
-        "requirement REQ-61DD767ED6C7 is STALE_EVIDENCE",
-        "requirement REQ-46847581892C is PARTIAL",
-        "requirement REQ-C7C0E67BDE2B is PARTIAL",
-        "requirement REQ-4F88475454B1 is PARTIAL",
-        "requirement REQ-B6FD5A53E627 is PARTIAL",
-        "requirement REQ-FB597F9F6A31 is PARTIAL",
-        "requirement REQ-5BEC18A71622 is PARTIAL",
-        "requirement REQ-2D598487C0BB is PARTIAL",
-        "requirement REQ-4909DB4DF5C7 is OPEN",
-        "requirement REQ-4C95C338D3DC is OPEN",
-        "requirement REQ-FFDF32DCAF54 is OPEN",
-        "requirement REQ-9B5D8CE22686 is OPEN",
-        "requirement REQ-98B30E4A4A11 is PARTIAL",
-        "requirement REQ-272D8958200D is PARTIAL",
+        "requirement REQ-E145D5498B2F is OPEN",
+        "requirement REQ-9A2A7C1F252C is OPEN",
+        "requirement REQ-2ABA0AC64B78 is OPEN",
+        "requirement REQ-F8E13F9A0C09 is PARTIAL",
+        "requirement REQ-612738140496 is OPEN",
+        "requirement REQ-E12F042E9FF1 is OPEN",
+        "requirement REQ-6D96D5A8846A is OPEN",
+        "requirement REQ-4FF97B6E77DE is OPEN",
+        "requirement REQ-8DADF2FFBCF9 is OPEN",
+        "requirement REQ-0DD0E8721385 is OPEN",
+        "requirement REQ-150B35F6AFA2 is OPEN",
+        "requirement REQ-1ABA4998CBF1 is STALE_EVIDENCE",
+        "requirement REQ-724B6ED79A43 is PARTIAL",
+        "requirement REQ-2E4A873794D7 is PARTIAL",
+        "requirement REQ-CC8F4F1FD418 is PARTIAL",
+        "requirement REQ-32AFAFDEA999 is PARTIAL",
+        "requirement REQ-B7E447988B35 is PARTIAL",
+        "requirement REQ-46C3106086AD is PARTIAL",
+        "requirement REQ-2FA3E892391D is PARTIAL",
+        "requirement REQ-629ADB9BEB13 is OPEN",
+        "requirement REQ-1870DDC89A84 is OPEN",
+        "requirement REQ-22F7B957332A is OPEN",
+        "requirement REQ-95BAF7D794DE is OPEN",
+        "requirement REQ-3DA3AC678994 is PARTIAL",
+        "requirement REQ-1FD84CEEED52 is PARTIAL",
         "requirement R1.7 is PARTIAL",
-        "requirement REQ-535E17894984 is PARTIAL",
-        "requirement REQ-384BD5AE0734 is PARTIAL",
-        "requirement REQ-2DC951F22CC2 is PARTIAL",
-        "requirement REQ-E5B5C6C20C76 is PARTIAL",
-        "requirement REQ-753B40F87552 is PARTIAL",
-        "requirement REQ-638A23EE0D17 is PARTIAL",
-        "requirement REQ-BA91299B7E6E is PARTIAL",
-        "requirement REQ-5FC5D69C02EE is PARTIAL",
-        "requirement REQ-248CA98C0DEA is PARTIAL",
-        "requirement REQ-96589EFC5C80 is PARTIAL",
-        "requirement REQ-92B091408D3D is PARTIAL",
-        "requirement REQ-0CA74E69BF98 is PARTIAL",
-        "requirement REQ-D4E61B7642C0 is PARTIAL",
-        "requirement REQ-D17E7B43470B is PARTIAL",
-        "requirement REQ-1147B298B5F9 is PARTIAL",
-        "requirement REQ-0BF02EAE0CE5 is PARTIAL",
-        "requirement REQ-5DCD6E80443A is PARTIAL",
-        "requirement REQ-63FAA80C0131 is PARTIAL",
-        "requirement REQ-6D79BA4D5C04 is PARTIAL",
-        "requirement REQ-B87850387915 is PARTIAL",
-        "requirement REQ-10502EC1FA83 is PARTIAL",
-        "requirement REQ-31B82DBC9983 is PARTIAL",
-        "requirement REQ-25B63B857B2A is PARTIAL",
-        "requirement REQ-C9DA6B43F8F5 is PARTIAL",
-        "requirement REQ-4B0F359717F0 is PARTIAL",
-        "requirement REQ-C444B27F6E69 is PARTIAL",
-        "requirement REQ-B270C2B89DC1 is PARTIAL",
-        "requirement REQ-658F79849F95 is PARTIAL",
-        "requirement REQ-67C0F3BC54B4 is PARTIAL",
-        "requirement REQ-D6D2D320C26F is PARTIAL",
-        "required verification evidence is missing"
+        "requirement REQ-F15BBD82BFBD is PARTIAL",
+        "requirement REQ-F3B69AD76F1E is PARTIAL",
+        "requirement REQ-212F8348C652 is PARTIAL",
+        "requirement REQ-871AE9E45B39 is PARTIAL",
+        "requirement REQ-94A9B4BA2A2E is PARTIAL",
+        "requirement REQ-CAE87B060858 is PARTIAL",
+        "requirement REQ-2124B04EA926 is PARTIAL",
+        "requirement REQ-E049F7B6F08B is PARTIAL",
+        "requirement REQ-02E919DA3751 is PARTIAL",
+        "requirement REQ-AB3B3E6329C8 is PARTIAL",
+        "requirement REQ-09140A950518 is PARTIAL",
+        "requirement REQ-E70FA09103C3 is PARTIAL",
+        "requirement REQ-38AA1EBC9170 is PARTIAL",
+        "requirement REQ-2EBF267DDFEA is PARTIAL",
+        "requirement REQ-FF71723C2AFC is PARTIAL",
+        "requirement REQ-7DBA7803631C is PARTIAL",
+        "requirement REQ-7783114A9957 is PARTIAL",
+        "requirement REQ-7CE5C0001E2E is PARTIAL",
+        "requirement REQ-F68E22111319 is PARTIAL",
+        "requirement REQ-C36B3CAB3081 is PARTIAL",
+        "requirement REQ-76D49443FE79 is PARTIAL",
+        "requirement REQ-00CD6BC34D35 is PARTIAL",
+        "requirement REQ-834FB041AEAC is PARTIAL",
+        "requirement REQ-99AF938B4B7B is PARTIAL",
+        "requirement REQ-3A6F04C2B9BB is PARTIAL",
+        "requirement REQ-114945724410 is PARTIAL",
+        "requirement REQ-3D430372CDE5 is PARTIAL",
+        "requirement REQ-ABB91972131B is PARTIAL",
+        "requirement REQ-4EF511EE33C3 is PARTIAL",
+        "requirement REQ-6CF54D07E71A is PARTIAL",
+        "requirement REQ-F205BDC7BE0F is PARTIAL",
+        "requirement REQ-BD7D1D318F37 is PARTIAL",
+        "requirement R2 is OPEN",
+        "requirement REQ-B62C8A86F721 is PARTIAL",
+        "requirement REQ-AD099FB276A4 is PARTIAL",
+        "requirement REQ-C463C242F59D is PARTIAL",
+        "requirement REQ-80631835FF73 is PARTIAL",
+        "requirement REQ-19FE31090986 is PARTIAL",
+        "requirement REQ-D58834394C90 is OPEN",
+        "requirement REQ-4C813E6345CF is OPEN",
+        "requirement REQ-F7FA0BB8215C is OPEN",
+        "requirement REQ-62E9DA714C2A is OPEN",
+        "requirement REQ-0EBA8716B7BF is OPEN",
+        "requirement REQ-0A8808EC6965 is OPEN",
+        "requirement REQ-595E56613A66 is OPEN",
+        "requirement REQ-5BAD2E5A9162 is PARTIAL",
+        "requirement REQ-3B293C6A0DAE is PARTIAL",
+        "requirement REQ-5705996DA4E0 is PARTIAL",
+        "requirement REQ-1AAD6F79A9B7 is PARTIAL",
+        "requirement REQ-64448A788471 is PARTIAL",
+        "requirement REQ-324D59484544 is PARTIAL",
+        "requirement REQ-4A6329792187 is OPEN",
+        "requirement REQ-F17F4C607F00 is PARTIAL",
+        "requirement REQ-7BE67C018F87 is OPEN",
+        "requirement R1.20 is STALE_EVIDENCE",
+        "requirement REQ-312-WORKERS-SPEC224 is OPEN",
+        "requirement REQ-312-WORKERS-PLACEMENT is OPEN",
+        "requirement REQ-312-WORKERS-VALIDATION is OPEN",
+        "required deployment evidence is missing",
+        "required acceptance evidence is missing"
       ],
       "confidence": "LOW",
       "configured_root": "specs/feature",
@@ -117053,11 +118217,167 @@
           "commit_hash": null,
           "commit_hash_length": 0,
           "confidence": "LOW",
+          "excerpt": "sections_state.section-01-pin-assistant-ui-and-adapter-contract: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-pin-assistant-ui-and-adapter-contract",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-canonical-thread-message-runtime: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-canonical-thread-message-runtime",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-transcript-composer-and-attachment-rendering: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-transcript-composer-and-attachment-rendering",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-responsive-shell-and-truthful-inspector: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-responsive-shell-and-truthful-inspector",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-05-integration-tests-and-regression-proof: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-05-integration-tests-and-regression-proof",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-06-development-release-and-spec-handoff: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-06-development-release-and-spec-handoff",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-contracts-and-persisted-events: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-contracts-and-persisted-events",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-sse-replay-and-job-correlation: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-sse-replay-and-job-correlation",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-private-artifacts: in_progress; commit_hash=missing",
+          "line": null,
+          "section": "section-03-private-artifacts",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "in_progress"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-inspector-task-and-mission-links: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-inspector-task-and-mission-links",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-05-assistant-ui-responsive-integration: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-05-assistant-ui-responsive-integration",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-06-spec-dev-release-and-uat-handoff: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-06-spec-dev-release-and-uat-handoff",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
           "excerpt": "sections_state.section-01-environment-database-boundary: checkpointed; commit_hash=missing",
           "line": null,
           "section": "section-01-environment-database-boundary",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117070,7 +118390,7 @@
           "line": null,
           "section": "section-02-password-mfa-compatibility",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117083,7 +118403,7 @@
           "line": null,
           "section": "section-03-session-membership-routes",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117096,7 +118416,7 @@
           "line": null,
           "section": "section-04-worker-proof-and-handoff",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117109,7 +118429,7 @@
           "line": null,
           "section": "section-05-chat-canonical-job-and-queue-admission",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117122,7 +118442,7 @@
           "line": null,
           "section": "section-06-provider-admission-and-queue-consumer",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117135,7 +118455,7 @@
           "line": null,
           "section": "section-07-chat-job-status-ui-and-runtime-proof",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117148,7 +118468,7 @@
           "line": null,
           "section": "section-08-chat-sidebar-tabs-and-collapse",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117161,7 +118481,20 @@
           "line": null,
           "section": "section-09-sidebar-footer-language-and-astryx-themes",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-10-authenticated-chat-attachments: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-10-authenticated-chat-attachments",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117171,7 +118504,7 @@
           "excerpt": "status: PARTIALLY_IMPLEMENTED",
           "line": 7,
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/spec.md",
-          "source_digest": "096cde840f18f9e2015181192c565677d92bf0fbadd931bfcb6120a2e0b3a2e9",
+          "source_digest": "5829c8b4ce86253ea82b019cffee796afef317efcb8044390fe161f7fc0f16ce",
           "value": "PARTIALLY_IMPLEMENTED"
         }
       ],
@@ -117184,40 +118517,27 @@
           "excerpt": "status: PARTIALLY_IMPLEMENTED",
           "line": 7,
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/spec.md",
-          "source_digest": "096cde840f18f9e2015181192c565677d92bf0fbadd931bfcb6120a2e0b3a2e9",
+          "source_digest": "5829c8b4ce86253ea82b019cffee796afef317efcb8044390fe161f7fc0f16ce",
           "value": "PARTIALLY_IMPLEMENTED"
         }
       ],
-      "deployment": "PASS",
-      "digest": "096cde840f18f9e2015181192c565677d92bf0fbadd931bfcb6120a2e0b3a2e9",
+      "deployment": "PARTIAL",
+      "digest": "5829c8b4ce86253ea82b019cffee796afef317efcb8044390fe161f7fc0f16ce",
       "disposition": "ACTIVE_CANONICAL",
       "evidence_freshness": "FRESH",
       "implementation_last_touched_at": null,
-      "last_reconciled": "2026-11-14T00:40:41.807399Z",
+      "last_reconciled": "2026-11-22T01:09:06.026196Z",
       "lifecycle": "CONTINUATION_REQUIRED",
-      "next_action": "Hard reload the current https://aimarkethubs.com/chat release, verify all seven theme choices on desktop and compact layouts and confirm resize flipping, then complete authenticated mobile/tablet/desktop Chat visual acceptance. Continue the existing upload, Cloud Execution status, Queue/DO recovery and matched benchmark gaps.",
+      "next_action": "Provision/bind the approved least-privilege DEV migration identity and rotate the surfaced credential, then apply 0441 through the registered runner and complete the target-gated DEV release and authenticated runtime/UAT checks.",
       "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan",
       "primary_blocker": {
-        "class": "HUMAN_UAT_PENDING",
-        "description": "Authenticated responsive visual and full Chat acceptance has not been recorded against development release 137dc60748aa88cfc19c23ae3e0b09bce60fcb91. The release is deployed and its assets match the build, but rendered mobile/tablet/desktop and theme-menu interaction review remains open.",
-        "id": "authenticated-chat-uat",
-        "next_action": "Open https://aimarkethubs.com/chat using the normal signed-in MFA session on release 137dc60748aa88cfc19c23ae3e0b09bce60fcb91. Hard reload; verify the lower-right theme menu at desktop and compact widths, all seven choices, and resize/flip. Then review responsive layout and existing Chat acceptance. Record results without credentials.",
+        "class": "DEV_MIGRATION_CREDENTIAL_MISSING",
+        "description": "The exposed smartspec_dev principal must not be reused. No approved remote DBA/credential rotation path or dedicated smartspec_migrator_dev identity/binding is available. The registered shared-tenant migration runner must not use the application-runtime superuser.",
+        "id": "r124-dev-migration-authority",
+        "next_action": "Authorized DBA audits and rotates/revokes the exposed credential, provisions the no-superuser migration identity and approved secret binding, verifies target/ledger/owner state, runs registered migration, reads back 0441 ACL/schema evidence, then revokes temporary grants.",
         "requirements": [
-          "REQ-98B30E4A4A11",
-          "REQ-FB597F9F6A31",
-          "REQ-272D8958200D",
-          "REQ-BA91299B7E6E",
-          "REQ-10502EC1FA83",
-          "REQ-63FAA80C0131",
-          "REQ-6D79BA4D5C04",
-          "REQ-B87850387915",
-          "REQ-D17E7B43470B",
-          "REQ-31B82DBC9983",
-          "REQ-25B63B857B2A",
-          "REQ-C9DA6B43F8F5",
-          "REQ-4B0F359717F0",
-          "REQ-C444B27F6E69",
-          "REQ-B270C2B89DC1"
+          "REQ-312-R123-01",
+          "REQ-312-R123-04"
         ]
       },
       "problem": null,
@@ -117241,11 +118561,167 @@
             "commit_hash": null,
             "commit_hash_length": 0,
             "confidence": "LOW",
+            "excerpt": "sections_state.section-01-pin-assistant-ui-and-adapter-contract: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-01-pin-assistant-ui-and-adapter-contract",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+            "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-02-canonical-thread-message-runtime: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-02-canonical-thread-message-runtime",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+            "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-03-transcript-composer-and-attachment-rendering: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-03-transcript-composer-and-attachment-rendering",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+            "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-04-responsive-shell-and-truthful-inspector: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-04-responsive-shell-and-truthful-inspector",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+            "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-05-integration-tests-and-regression-proof: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-05-integration-tests-and-regression-proof",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+            "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-06-development-release-and-spec-handoff: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-06-development-release-and-spec-handoff",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+            "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-01-contracts-and-persisted-events: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-01-contracts-and-persisted-events",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+            "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-02-sse-replay-and-job-correlation: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-02-sse-replay-and-job-correlation",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+            "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-03-private-artifacts: in_progress; commit_hash=missing",
+            "line": null,
+            "section": "section-03-private-artifacts",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+            "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+            "value": "in_progress"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-04-inspector-task-and-mission-links: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-04-inspector-task-and-mission-links",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+            "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-05-assistant-ui-responsive-integration: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-05-assistant-ui-responsive-integration",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+            "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-06-spec-dev-release-and-uat-handoff: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-06-spec-dev-release-and-uat-handoff",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+            "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
             "excerpt": "sections_state.section-01-environment-database-boundary: checkpointed; commit_hash=missing",
             "line": null,
             "section": "section-01-environment-database-boundary",
             "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-            "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+            "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
             "value": "checkpointed"
           },
           {
@@ -117258,7 +118734,7 @@
             "line": null,
             "section": "section-02-password-mfa-compatibility",
             "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-            "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+            "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
             "value": "checkpointed"
           },
           {
@@ -117271,7 +118747,7 @@
             "line": null,
             "section": "section-03-session-membership-routes",
             "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-            "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+            "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
             "value": "checkpointed"
           },
           {
@@ -117284,7 +118760,7 @@
             "line": null,
             "section": "section-04-worker-proof-and-handoff",
             "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-            "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+            "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
             "value": "checkpointed"
           },
           {
@@ -117297,7 +118773,7 @@
             "line": null,
             "section": "section-05-chat-canonical-job-and-queue-admission",
             "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-            "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+            "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
             "value": "checkpointed"
           },
           {
@@ -117310,7 +118786,7 @@
             "line": null,
             "section": "section-06-provider-admission-and-queue-consumer",
             "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-            "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+            "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
             "value": "checkpointed"
           },
           {
@@ -117323,7 +118799,7 @@
             "line": null,
             "section": "section-07-chat-job-status-ui-and-runtime-proof",
             "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-            "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+            "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
             "value": "checkpointed"
           },
           {
@@ -117336,7 +118812,7 @@
             "line": null,
             "section": "section-08-chat-sidebar-tabs-and-collapse",
             "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-            "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+            "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
             "value": "checkpointed"
           },
           {
@@ -117349,7 +118825,20 @@
             "line": null,
             "section": "section-09-sidebar-footer-language-and-astryx-themes",
             "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-            "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+            "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-10-authenticated-chat-attachments: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-10-authenticated-chat-attachments",
+            "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
+            "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
             "value": "checkpointed"
           },
           {
@@ -117359,16 +118848,286 @@
             "excerpt": "status: PARTIALLY_IMPLEMENTED",
             "line": 7,
             "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/spec.md",
-            "source_digest": "096cde840f18f9e2015181192c565677d92bf0fbadd931bfcb6120a2e0b3a2e9",
+            "source_digest": "5829c8b4ce86253ea82b019cffee796afef317efcb8044390fe161f7fc0f16ce",
             "value": "PARTIALLY_IMPLEMENTED"
           }
         ],
         "deployment_reality": "UNVERIFIED",
         "evidence": [
           {
-            "digest": "096cde840f18f9e2015181192c565677d92bf0fbadd931bfcb6120a2e0b3a2e9",
+            "digest": "5829c8b4ce86253ea82b019cffee796afef317efcb8044390fe161f7fc0f16ce",
             "kind": "NORMATIVE_SPEC",
             "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/spec.md"
+          },
+          {
+            "digest": "fea8b245d9932890e58a2f15fff9da15774f9dd3cfe10aabb961a6a807c90b05",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/claude-plan.md"
+          },
+          {
+            "digest": "555c6eaf36f8798dd387b03abc28169ae9a3e46ead43dfbd2ad51d579217b231",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/claude-spec.md"
+          },
+          {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/.deep_implement_state.lock"
+          },
+          {
+            "digest": "f442b134656e326f19a377a27b024c76cb1e2ac027cbd8f4a997a5cfa5a275d0",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/ARCHITECTURE_AUDIT.md"
+          },
+          {
+            "digest": "91f54534570bf753a0fc40632117467fa7e0675fffae40e0cec03ee8f302f3af",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/ASSISTANT_UI_COMPLETENESS_AUDIT.md"
+          },
+          {
+            "digest": "e80b6f3d49a8bca8c5130d174ef8b1b8772768a8a94da4e243fe28a8dea6d90b",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "646e71a6253529f65164687dbfe9d9485e5a33a71760493b02223ecbb87c851d",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/IMPLEMENTATION_TRACEABILITY.md"
+          },
+          {
+            "digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json"
+          },
+          {
+            "digest": "9d5675de26fd96c971a1bd6a1711c8eb982073af551cb8620efad09b8ab3258d",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/evidence/authenticated-uat-20261115.md"
+          },
+          {
+            "digest": "36a91366a00938ae3fffd0f0370e92f5293f9fbfef138fbdd93fff29869e612e",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/evidence/chat-manifest-authority-checks-20261115.md"
+          },
+          {
+            "digest": "1afe707863318ed67dfb1a7e79f9adf28cc2e313465e357853a951890a339338",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/evidence/chat-shell-audit-checks-20261115.md"
+          },
+          {
+            "digest": "19d99cab67c4e55c46dc30b2e86bed4bb85d112bbf97c37c1147be348454052c",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/evidence/modular-debian-dev-release-48708cc.md"
+          },
+          {
+            "digest": "d15ebb57c18057e7c093c42f83ebd53ef489f1cbc69333386613a6a651ec657c",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/evidence/modular-debian-dev-release-ad04c24.md"
+          },
+          {
+            "digest": "a96b7e196a6ab4d7cee178670eeea73382745ccd005978be3f996e7df9dd11dd",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/evidence/modular-debian-dev-release-e31402e.md"
+          },
+          {
+            "digest": "af0166f4ae3ead707c43eafea75d5cacaf746cff220562d45e03d292c7c21a11",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "3befe47ad6b6a6361204a9d2b4ee7291798ed32894dbead3dfa4cc327d9df0b0",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/claude-plan.md"
+          },
+          {
+            "digest": "e08ab427faf766b03963d2a7c4bf08046cf1701278b3ab0376d9dd4a59cf7358",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/claude-spec.md"
+          },
+          {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/.deep_implement_state.lock"
+          },
+          {
+            "digest": "9a43189395a269a1bae8c365a50e4206d49fccfde4b37b86e394886283642c0f",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/ARCHITECTURE_AUDIT.md"
+          },
+          {
+            "digest": "89bcb8181189bc49921736fff7462d1e020f891e7fc5305bceb34708f025ce15",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "d0fe0d007cd69694f2f40a72d898ca717d19d3b7cc42ab2cfffdb14a1be9aaa5",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/IMPLEMENTATION_TRACEABILITY.md"
+          },
+          {
+            "digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json"
+          },
+          {
+            "digest": "9057da2cf57b56ef9241d28762305121175bf21a1cd61090550ff08dad342ae2",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "21028ecd03b08727edb7dcaf6f7ab84160d7d57a72bed2e5e1a0df2fda68af09",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/r1.19-dev-release-20261115-3c518de.md"
+          },
+          {
+            "digest": "14a780ed37951474a806fa26fb8594db6f39e39eebbe84cb8ab7a3bd05addbf8",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/r1.19-dev-release-20261115-4ef0c8f.md"
+          },
+          {
+            "digest": "8b084f72b16db9ac8cb760c6c27f6dde0d2d8485354dbf3447d1c5edf8c6cb59",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/r1.19-dev-release-20261115-691c9cd.md"
+          },
+          {
+            "digest": "674b7105ca947392b139fb6324f6608d72ebaf036d67649aed335e6d9b7150c5",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/r1.19-dev-release-20261115-921553a.md"
+          },
+          {
+            "digest": "3b2bf7b3b9eba92a9b7844c59d507a3f7a354d8af60abe792a8ba9cd9982992f",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/r1.19-dev-release-20261115.md"
+          },
+          {
+            "digest": "3b0d04991ba5950a96de6994ab955969ab4a45f7366e2e76316cece87e748256",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/sections/index.md"
+          },
+          {
+            "digest": "de982c5ae5e7d424b8f9f31292d0ea1eca3311222922568af45dd7e4428c0816",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/sections/section-01-contracts-and-persisted-events.md"
+          },
+          {
+            "digest": "f307bdc7a5df7b40caa249745cfb1a6b2939422ac3b807a8d25ebc43dbfa790b",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/sections/section-02-sse-replay-and-job-correlation.md"
+          },
+          {
+            "digest": "78371ed503d12381352fb78ce8b13ed5bc374f8866497a12a8f230c35c6bf7c1",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/sections/section-03-private-artifacts.md"
+          },
+          {
+            "digest": "3687c40c28da49904de8080d5f217954c0754fc9bf45c59f6d43e2ca89864a07",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/sections/section-04-inspector-task-and-mission-links.md"
+          },
+          {
+            "digest": "5846584a0b52140cd2030225de0544b2098f284db0ef4f28ee5d482f9ac3e914",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/sections/section-05-assistant-ui-responsive-integration.md"
+          },
+          {
+            "digest": "32e2a51add2f5fa482748cf2700722afae2eb3d39988110ab8fa866be17069c5",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/sections/section-06-spec-dev-release-and-uat-handoff.md"
+          },
+          {
+            "digest": "8411ec2a9e76cef398002d40662da12618cb96fffa4d4df277a8b307d39645b5",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.20/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "383a85ba8a00b8f6351603ee53869dd6e141e5a43dd93859ad348dbc089d916c",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.20/implementation/IMPLEMENTATION_TRACEABILITY.md"
+          },
+          {
+            "digest": "80e15d74f41d3ce012c03c05faee4cec638bdbb9ae7adb98ddc595733492827a",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.20/implementation/r1.20-dev-release-20261115-dfa5eaf.md"
+          },
+          {
+            "digest": "a74582da019571393c99766026c67220637da3c909077593a3b92329e35c6861",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.21/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "50bfb1cdbda18f76c2caad4e1e7eb51910fc545f680c5a0abbdee23274ac09e2",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.21/implementation/IMPLEMENTATION_TRACEABILITY.md"
+          },
+          {
+            "digest": "1570f52cb8658cf40c43e1003d4facd5b94a2b4155babb4b201c504316b74ae2",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.21/implementation/r1.21-dev-release.md"
+          },
+          {
+            "digest": "905be874159ea4962a7b05f34d2384f8b89ecf86157f588c2db3f4639ae4c3d4",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.22/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "552ab15eb84c7449fce7feb4e3384c5a62abcf6734be8b1acc69e4419cebbfbc",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.22/implementation/IMPLEMENTATION_TRACEABILITY.md"
+          },
+          {
+            "digest": "d48d593bd1efab191d082194bfe931819ad4fa8fafbcfa379a949b69fb7f42f3",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.23/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "bc58ced535d7a48b19e8bfdca0fff9027332c52ab1504e1c4ab2492a579740e3",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.23/implementation/IMPLEMENTATION_TRACEABILITY.md"
+          },
+          {
+            "digest": "14b8ac879d83939bd053cd2b86cee8fe4ad6d8ab2a9dd802c28b0a9cf78699e4",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.24/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "6d96a635d885160929a518e244ea31c7d85c27d9ebbdb653c1f6e16f0116e60a",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.24/implementation/IMPLEMENTATION_TRACEABILITY.md"
+          },
+          {
+            "digest": "8a2564930bb8fa9f24955e69c476b96d6334b353659883c344b9d510a70aa0ee",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/sections/index.md"
+          },
+          {
+            "digest": "29fbfcc379f325cfdf171d1f0d58aac82290bd46081a4056b9e15b375581917d",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/sections/section-01-pin-assistant-ui-and-adapter-contract.md"
+          },
+          {
+            "digest": "9ee1716b9ec781e64816b9d8f9fdf22fd6f775085268918cf89dece433516984",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/sections/section-02-canonical-thread-message-runtime.md"
+          },
+          {
+            "digest": "917deb681913aff5f915994e9ad3e78dfef07be8c5c1a655efe980cf1edb3d85",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/sections/section-03-transcript-composer-and-attachment-rendering.md"
+          },
+          {
+            "digest": "86e3c7e8e305ffe399250aadc34462070ce6e09df22fb742464e41f97807101f",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/sections/section-04-responsive-shell-and-truthful-inspector.md"
+          },
+          {
+            "digest": "deef6721f0f76e9ee0bc0c956271f1547db60841a77e8536c236c01c7c11c105",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/sections/section-05-integration-tests-and-regression-proof.md"
+          },
+          {
+            "digest": "573afc06a7bd94da33678ba3f8027cbeb0e3af9e94ba2cda4618e055fb6ee767",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/sections/section-06-development-release-and-spec-handoff.md"
           },
           {
             "digest": "9499259345f439e863e71c91366b2e398e3d74ee3224466d3b03419ffadd4951",
@@ -117381,22 +119140,27 @@
             "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/claude-spec.md"
           },
           {
-            "digest": "82a1d7033dd98bbde124c41fe8642fb357eefb76fa8071f31ff4f81f36534912",
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/.deep_implement_state.lock"
+          },
+          {
+            "digest": "d3a5980aa25173d2e8baf8266bfa3091e867647cd4ff03bea2c46679e25f2fe1",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/HANDOFF.md"
           },
           {
-            "digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+            "digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json"
           },
           {
-            "digest": "b1449dce3f69b1d793bb5d6503b48530db962b000da0623d058a58d0d4a75d0f",
+            "digest": "6887ff707c45d2e2b952412cd53f330d209324cb0405ab702b7050e60a1077ce",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/handoff_history.jsonl"
           },
           {
-            "digest": "02ebd30827ad69058faa05c5740ce3ebdc98347f2a94c1d75973b584e01e947f",
+            "digest": "1ccc961c1e6cd9e675f6c14940f295206674b70a8e247861d9ec8ac961ab10a4",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/sections/index.md"
           },
@@ -117444,6 +119208,11 @@
             "digest": "d08ba426fcdf0922b9905aa97b352dc19b09dd0daadf64060925f0affa0a19bc",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/sections/section-09-sidebar-footer-language-and-astryx-themes.md"
+          },
+          {
+            "digest": "a00a6b99cef6fb2e85ce0f81f5e42dd0323995ff996c1a4949dd600fbe1f5301",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/sections/section-10-authenticated-chat-attachments.md"
           }
         ],
         "implementation_equivalence": "UNASSESSED",
@@ -117452,14 +119221,170 @@
         "successor_or_supersession": "UNASSESSED"
       },
       "requirements": {
-        "open": 71,
+        "open": 109,
         "pass": 0,
-        "total": 72
+        "total": 112
       },
       "review_priority": "R4_STATUS_CLAIM",
-      "revision": "1.15",
+      "revision": "1.23",
       "root_kind": "CANONICAL",
       "section_status_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-pin-assistant-ui-and-adapter-contract: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-pin-assistant-ui-and-adapter-contract",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-canonical-thread-message-runtime: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-canonical-thread-message-runtime",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-transcript-composer-and-attachment-rendering: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-transcript-composer-and-attachment-rendering",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-responsive-shell-and-truthful-inspector: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-responsive-shell-and-truthful-inspector",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-05-integration-tests-and-regression-proof: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-05-integration-tests-and-regression-proof",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-06-development-release-and-spec-handoff: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-06-development-release-and-spec-handoff",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/implementation/deep_implement_config.json",
+          "source_digest": "7d5ebb886734725eb00ef4a2da7e6fc616871a54bb51d67133000cfb9a41d0be",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-contracts-and-persisted-events: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-contracts-and-persisted-events",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-sse-replay-and-job-correlation: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-sse-replay-and-job-correlation",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-private-artifacts: in_progress; commit_hash=missing",
+          "line": null,
+          "section": "section-03-private-artifacts",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "in_progress"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-inspector-task-and-mission-links: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-inspector-task-and-mission-links",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-05-assistant-ui-responsive-integration: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-05-assistant-ui-responsive-integration",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-06-spec-dev-release-and-uat-handoff: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-06-spec-dev-release-and-uat-handoff",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/implementation/deep_implement_config.json",
+          "source_digest": "1afb2076a9bc35c91065ad7a14a0268636ec4e61769b7dec94367a771796fa46",
+          "value": "checkpointed"
+        },
         {
           "authority": "AUTHOR_ASSERTION_CANDIDATE",
           "claim_kind": "SECTION_STATUS_ASSERTION",
@@ -117470,7 +119395,7 @@
           "line": null,
           "section": "section-01-environment-database-boundary",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117483,7 +119408,7 @@
           "line": null,
           "section": "section-02-password-mfa-compatibility",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117496,7 +119421,7 @@
           "line": null,
           "section": "section-03-session-membership-routes",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117509,7 +119434,7 @@
           "line": null,
           "section": "section-04-worker-proof-and-handoff",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117522,7 +119447,7 @@
           "line": null,
           "section": "section-05-chat-canonical-job-and-queue-admission",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117535,7 +119460,7 @@
           "line": null,
           "section": "section-06-provider-admission-and-queue-consumer",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117548,7 +119473,7 @@
           "line": null,
           "section": "section-07-chat-job-status-ui-and-runtime-proof",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117561,7 +119486,7 @@
           "line": null,
           "section": "section-08-chat-sidebar-tabs-and-collapse",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         },
         {
@@ -117574,7 +119499,20 @@
           "line": null,
           "section": "section-09-sidebar-footer-language-and-astryx-themes",
           "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
-          "source_digest": "e36e4338d3250e60b76d961100f0fa0ab9b2faded8b26254064346c8fb0ed57c",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-10-authenticated-chat-attachments: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-10-authenticated-chat-attachments",
+          "source": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/implementation/deep_implement_config.json",
+          "source_digest": "f428cadec906a418d19e01241b3c2c02140f6ddb39e96dc80264211ddf889e07",
           "value": "checkpointed"
         }
       ],
@@ -117586,7 +119524,7 @@
       "successors": [],
       "title": "SmartAIHub Modular SaaS Rebuild Master Program & Full-System Inventory",
       "true_blockers": 0,
-      "verification": "PARTIAL"
+      "verification": "PASS"
     },
     {
       "acceptance": "UNKNOWN",
@@ -134121,6 +136059,8 @@
         "requirement REQ-277-THR-01 is OPEN",
         "requirement REQ-277-THR-02 is OPEN",
         "requirement REQ-277-THR-03 is OPEN",
+        "requirement R1.21 is OPEN",
+        "requirement REQ-90E399320F5F is OPEN",
         "required verification evidence is missing"
       ],
       "confidence": "LOW",
@@ -134135,11 +136075,11 @@
       "declared_relationship_claims": [],
       "declared_status_claims": [],
       "deployment": "UNKNOWN",
-      "digest": "9fff0b3594558231e3eca9607ac9be41ecc4ff63a3396c8ad3cd5cb2a0696f8d",
+      "digest": "534166974ef695b1ece7df4e14591ad70f247af5ea8132e27a06180b8085b873",
       "disposition": "DORMANT_UNRESOLVED",
       "evidence_freshness": "PARTIAL",
       "implementation_last_touched_at": null,
-      "last_reconciled": "2026-10-29T09:41:47.777449Z",
+      "last_reconciled": "2026-11-15T09:33:16.462595Z",
       "lifecycle": "CONTINUATION_REQUIRED",
       "next_action": "Continue direct acceptance for provider receipt/outbox consistency within the existing worker_jobs/outbox authority; keep durable receipt schema work waiting for explicit SPEC-302 ownership and migration authorization. Continue remaining callback-producer attempt-correlation review where producers can supply attempt metadata. Keep SPEC-277 PARTIAL until all applicable authority and end-to-end requirements pass.",
       "path": "specs/feature/277-task-control-experience-r1-6",
@@ -134162,7 +136102,7 @@
         "deployment_reality": "UNVERIFIED",
         "evidence": [
           {
-            "digest": "9fff0b3594558231e3eca9607ac9be41ecc4ff63a3396c8ad3cd5cb2a0696f8d",
+            "digest": "2625ef9d6176405a6a4a954e55ac4a5f1830ee715004155d6aea043d11b8f4a9",
             "kind": "NORMATIVE_SPEC",
             "path": "specs/feature/277-task-control-experience-r1-6/spec.md"
           }
@@ -134173,9 +136113,9 @@
         "successor_or_supersession": "UNASSESSED"
       },
       "requirements": {
-        "open": 448,
+        "open": 450,
         "pass": 0,
-        "total": 448
+        "total": 450
       },
       "review_priority": "R5_NO_DIRECT_EVIDENCE",
       "revision": "1.8",
@@ -134190,6 +136130,154 @@
       "title": "CURRENT CUMULATIVE REVISION — R1.8",
       "true_blockers": 0,
       "verification": "PARTIAL"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "4f372b2bfbfcb02bcd97d8a055686d9ab535841d11aade3c8472844088ec75a3",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "unified-workspace-ux-r03",
+      "spec_id": null,
+      "spec_path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/spec.md",
+      "successors": [],
+      "title": "SPEC-294 Amendment — Unified Workspace UX Re-architecture R03",
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "9fc2008762fa49cb874b5dfd49db441fe1103327acd0af4b02989bcc25ef0baa",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "r03.5",
+      "spec_id": null,
+      "spec_path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5/spec.md",
+      "successors": [],
+      "title": "SPEC-294 R03.5 — Native Harness Registration Producer",
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "55e5b744a1573001bf74c0d5c1e0df5e63c76933f042b36464cc1a7190e1042e",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "r03.6",
+      "spec_id": null,
+      "spec_path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6/spec.md",
+      "successors": [],
+      "title": "R03.6 — Modular DEV Runtime Completion",
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "d24d405fdf7559c5655325fe4fa40fb18733dbcf667c93f10ab0dcf9ec06e709",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "r03.7",
+      "spec_id": null,
+      "spec_path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7/spec.md",
+      "successors": [],
+      "title": "SPEC-294 R03.7 — Existing Debian Runner and Modular Codex Execution",
+      "verification": "UNKNOWN"
     },
     {
       "acceptance": "UNKNOWN",
@@ -134469,6 +136557,265 @@
       "successors": [],
       "title": "Feature 300: Remove JWT from Celery Task Arguments",
       "true_blockers": 0,
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "472a7068ed45982082645b357661c0f3ea9f96d2bc23276e02f73575d1f1c9fa",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "assistant-ui-chat-shell",
+      "spec_id": null,
+      "spec_path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/spec.md",
+      "successors": [],
+      "title": "SPEC-312 Amendment R1.18 — assistant-ui Chat presentation foundation",
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "23872c81acac0cd0925053d9da964c45857360df9ce10c499439f4e7575a5616",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "r1.19",
+      "spec_id": null,
+      "spec_path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19/spec.md",
+      "successors": [],
+      "title": "SPEC-312 Amendment R1.19 — Chat execution, event, artifact and control-plane integration",
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "d9341bd13e36d53618a2499f0573af43c7ae173a8a981efe2d764fa29f232a0c",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.20",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.20",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "r1.20",
+      "spec_id": null,
+      "spec_path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.20/spec.md",
+      "successors": [],
+      "title": "SPEC-312 Amendment R1.20 — Canonical execution projection and gap closure",
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "461185f94a1ee3a7eb46c46695c01783f2611c720d29a78953cc89d6aa378d18",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.21",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.21",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "r1.21",
+      "spec_id": null,
+      "spec_path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.21/spec.md",
+      "successors": [],
+      "title": "SPEC-312 R1.21 — Chat outputs and control projections",
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "c7992f69ee075bac32d763bbf66a8f776a6586af4bb89839780db8886ba57115",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.22",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.22",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "r1.22",
+      "spec_id": null,
+      "spec_path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.22/spec.md",
+      "successors": [],
+      "title": "SPEC-312 R1.22 — Tenant Mission source and Core integration",
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "1d681a96f7d10b8cdc73bda7df6399ff828339ba3e761c8d912e2adb0aab9446",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.23",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.23",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "r1.23",
+      "spec_id": null,
+      "spec_path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.23/spec.md",
+      "successors": [],
+      "title": "SPEC-312 R1.23 — Modular DEV migration recovery and runtime verification",
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "configured_root": "specs/feature",
+      "continuation": "RECONCILIATION_REQUIRED",
+      "deployment": "UNKNOWN",
+      "digest": "f4a0728e9ac47c78b79b641734045a9fc43da5e31eef3c02ecc7bfc238e054d8",
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "DISCOVERING",
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.24",
+      "primary_blocker": "HANDOFF_REQUIRED",
+      "problem": null,
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.24",
+      "record_kind": "CANONICAL_SPEC",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "review_priority": "R5_NO_DIRECT_EVIDENCE",
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "r1.24",
+      "spec_id": null,
+      "spec_path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.24/spec.md",
+      "successors": [],
+      "title": "SPEC-312 R1.24 — Single-owner DEV migration and PostgreSQL 15 recovery",
       "verification": "UNKNOWN"
     },
     {

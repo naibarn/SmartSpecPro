@@ -13,6 +13,17 @@
   "reconciliation_review": [
     {
       "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Keep this configured-root candidate visible as malformed; locate its normative spec.md or record why it is intentionally absent before initializing a handoff.",
+      "path": "specs/feature/312-modular-saas-core",
+      "priority": "R0_DATA_INTEGRITY",
+      "record_key": "canonical:specs/feature/312-modular-saas-core",
+      "reference_counts": {},
+      "spec_id": "312"
+    },
+    {
+      "authority": "UNRESOLVED",
       "confidence": "LOW",
       "declared_claim_count": 1,
       "next_action": "Review consolidated ambiguity evidence and assess current relevance.",
@@ -3779,7 +3790,7 @@
     {
       "authority": "UNRESOLVED",
       "confidence": "LOW",
-      "declared_claim_count": 6,
+      "declared_claim_count": 25,
       "next_action": "Authenticated Workspace 2.0 UAT remains open: public dev browser acceptance stopped on tenant Home/logo 404 and synthetic dev Admin login returned 401. Restore an authorized dev login, then verify Chat, Task Control and Mission Control at desktop/mobile widths. Afterwards validate live lifecycle evidence, multi-Harness targeting, and execution tabs from canonical records. SPEC-224 Child 1/2 receipts, settlement, automatic continuation and Independent Final Verify remain separate required evidence.",
       "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub",
       "priority": "R4_STATUS_CLAIM",
@@ -3929,8 +3940,8 @@
     {
       "authority": "ACTIVE_CANONICAL",
       "confidence": "LOW",
-      "declared_claim_count": 10,
-      "next_action": "Hard reload the current https://aimarkethubs.com/chat release, verify all seven theme choices on desktop and compact layouts and confirm resize flipping, then complete authenticated mobile/tablet/desktop Chat visual acceptance. Continue the existing upload, Cloud Execution status, Queue/DO recovery and matched benchmark gaps.",
+      "declared_claim_count": 23,
+      "next_action": "Provision/bind the approved least-privilege DEV migration identity and rotate the surfaced credential, then apply 0441 through the registered runner and complete the target-gated DEV release and authenticated runtime/UAT checks.",
       "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan",
       "priority": "R4_STATUS_CLAIM",
       "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan",
@@ -5034,6 +5045,50 @@
       "spec_id": "277"
     },
     {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03",
+      "reference_counts": {},
+      "spec_id": null
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.5",
+      "reference_counts": {},
+      "spec_id": null
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.6",
+      "reference_counts": {},
+      "spec_id": null
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/294-SmartAIHub-Development-Mission-Control-Conversational-Project-Ops-Multi-GitHub/amendments/unified-workspace-ux-r03/r03.7",
+      "reference_counts": {},
+      "spec_id": null
+    },
+    {
       "authority": "ACTIVE_CANONICAL",
       "confidence": "LOW",
       "declared_claim_count": 4,
@@ -5047,6 +5102,83 @@
         "TEST": 0
       },
       "spec_id": "300"
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell",
+      "reference_counts": {},
+      "spec_id": null
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.19",
+      "reference_counts": {},
+      "spec_id": null
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.20",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.20",
+      "reference_counts": {},
+      "spec_id": null
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.21",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.21",
+      "reference_counts": {},
+      "spec_id": null
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.22",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.22",
+      "reference_counts": {},
+      "spec_id": null
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.23",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.23",
+      "reference_counts": {},
+      "spec_id": null
+    },
+    {
+      "authority": "UNRESOLVED",
+      "confidence": "UNRESOLVED",
+      "declared_claim_count": 0,
+      "next_action": "Initialize and reconcile canonical handoff.",
+      "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.24",
+      "priority": "R5_NO_DIRECT_EVIDENCE",
+      "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan/amendments/assistant-ui-chat-shell/r1.24",
+      "reference_counts": {},
+      "spec_id": null
     },
     {
       "authority": "ACTIVE_CANONICAL",
@@ -5140,6 +5272,15 @@
     }
   ],
   "records": [
+    {
+      "confidence": "HIGH",
+      "decision": "CONTINUE_REQUIRED",
+      "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine",
+      "priority": "P0",
+      "rationale": "Implement universal shared checks at remaining Auto Review and Mini App generation stages, complete applicable recovery controls, obtain authorized policy review, and run authenticated tenant-isolation UAT.",
+      "record_key": "canonical:specs/feature/327-smartaihub-product-advertising-compliance-engine",
+      "spec_id": "327"
+    },
     {
       "confidence": "LOW",
       "decision": "CONTINUE_REQUIRED",
@@ -5244,7 +5385,7 @@
       "decision": "CONTINUE_REQUIRED",
       "path": "specs/feature/312-smartaihub-modular-saas-rebuild-master-plan",
       "priority": "P1",
-      "rationale": "Hard reload the current https://aimarkethubs.com/chat release, verify all seven theme choices on desktop and compact layouts and confirm resize flipping, then complete authenticated mobile/tablet/desktop Chat visual acceptance. Continue the existing upload, Cloud Execution status, Queue/DO recovery and matched benchmark gaps.",
+      "rationale": "Provision/bind the approved least-privilege DEV migration identity and rotate the surfaced credential, then apply 0441 through the registered runner and complete the target-gated DEV release and authenticated runtime/UAT checks.",
       "record_key": "canonical:specs/feature/312-smartaihub-modular-saas-rebuild-master-plan",
       "spec_id": "312"
     },
