@@ -102,6 +102,16 @@ import {
   resolveShotCastSelectionFromMetadata,
 } from "./marketplaceAutoReviewStagedPipelineService";
 import { buildShotOrderedReferenceItems } from "../../shared/marketplaceAutoReview/shotCast";
+import {
+  getStagedProductFidelity,
+  isStagedProductFrameBlocked,
+  stagedProductReferenceNeedsSelection,
+} from "@shared/marketplaceAutoReview/stagedProductFidelity";
+import {
+  assessStagedProductReferenceImages,
+  currentStagedProductReferenceAssessment,
+  stagedProductReferenceSet,
+} from "./marketplaceAutoReviewStagedProductFidelity";
 import { stageMarketplaceInlineImageReferences } from "./mediaGenerationService";
 
 export type StagedCheckpointAuth = { userId: number; tenantId?: string };
@@ -238,6 +248,21 @@ function assertStagedBulkGenerationAllowed(
     return;
   }
   assertTerminalImageDispatchAllowed(run, metadata, targets);
+}
+
+function assertStagedProductReferenceSelection(
+  metadata: ReturnType<typeof parseStagedMetadata>,
+  targets: Array<{ shotId: number; stage: string; promptOnly?: boolean }>
+) {
+  const refs = currentStagedProductReferenceAssessment(metadata);
+  if (!stagedProductReferenceNeedsSelection(refs.status, refs.bundle)) return;
+  const plan = (metadata as Record<string, any>).stagedPipeline?.plan as StagedStoryArcPlan | undefined;
+  if (plan?.shots.some(shot =>
+    targets.some(target => target.shotId === shot.shotId && target.stage === "image" && !target.promptOnly) &&
+    isStagedProductVisibleInShot(shot, plan.product.productName)
+  )) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "staged_product_reference_selection_required" });
+  }
 }
 
 function isStagedCheckpointConsumed(
@@ -747,6 +772,7 @@ function assertStagedVideoPromptImageReady(input: {
     | {
         imageArtifactUrl?: string | null;
         imageArtifactHash?: string | null;
+        productFidelity?: unknown;
       }
     | undefined;
   checkpoints: Array<{
@@ -768,6 +794,12 @@ function assertStagedVideoPromptImageReady(input: {
     )
     .sort((a, b) => (b.revision ?? 0) - (a.revision ?? 0))[0];
   const imageHash = input.shot?.imageArtifactHash?.trim();
+  if (!input.forSpeakerDetection && isStagedProductFrameBlocked(
+    input.shot,
+    currentImageResult?.state === "approved" && currentImageResult.contentHash === imageHash
+  )) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "staged_product_fidelity_review_required" });
+  }
   if (
     !imageHash ||
     !safeArtifactUrl(input.shot.imageArtifactUrl) ||
@@ -1004,8 +1036,9 @@ export async function getStagedAutoReviewCheckpointState(
     }
   }
 
+  const productReferences = currentStagedProductReferenceAssessment(base);
   const stagedShots = metadata.stagedSequentialStoryboard.shots.map(shot => {
-    const detail = stagedPipeline?.plan?.shots?.[shot.shotId - 1] ?? {};
+    const detail = stagedPipeline?.plan?.shots?.find((item: StagedStoryArcPlan["shots"][number]) => item.shotId === shot.shotId) ?? {};
     const promptGeneration = record(stagedPipeline?.promptGeneration);
     const standaloneDetection = record(
       promptGeneration[`person_detection:${shot.shotId}`]
@@ -1024,6 +1057,12 @@ export async function getStagedAutoReviewCheckpointState(
         ? videoDetectionRecord.detectedPeople
         : null);
     const plan = record(stagedPipeline?.plan) as unknown as StagedStoryArcPlan;
+    const productVisible = Boolean(detail.shotId && plan.product &&
+      isStagedProductVisibleInShot(detail, plan.product.productName));
+    const imageTask = record(stagedPipeline?.tasks?.[`image:${shot.shotId}`]);
+    const sentReferences = Array.isArray(imageTask.productReferenceSet?.urls)
+      ? imageTask.productReferenceSet.urls as unknown[]
+      : null;
     const currentBindings = readCurrentStagedSpeakerVisualBindings({
       shot: shot as unknown as Record<string, any>,
       metadata: metadata as unknown as Record<string, any>,
@@ -1065,6 +1104,12 @@ export async function getStagedAutoReviewCheckpointState(
       // Result URLs are returned only as bounded media evidence. Provider
       // task IDs, storage keys, and raw diagnostics remain server-only.
       imageArtifactUrl: safeArtifactUrl(shot.imageArtifactUrl),
+      productReferenceUrls: (productVisible ? productReferences.urls : [])
+        .map(safeArtifactUrl).filter((url): url is string => Boolean(url)),
+      generatedProductReferenceUrl: safeArtifactUrl(sentReferences?.[0]),
+      productReferenceNeedsSelection: productVisible &&
+        stagedProductReferenceNeedsSelection(productReferences.status, productReferences.bundle),
+      productFidelity: getStagedProductFidelity(shot),
       videoArtifactUrl: safeArtifactUrl(shot.videoArtifactUrl),
       imageTaskStatus: stagedTaskStatus(stagedPipeline, `image:${shot.shotId}`),
       videoTaskStatus: stagedTaskStatus(stagedPipeline, `video:${shot.shotId}`),
@@ -1204,6 +1249,12 @@ export async function getStagedAutoReviewCheckpointState(
     planningArchitectureVersion: metadata.planningArchitectureVersion,
     humanApprovalPolicy: metadata.humanApprovalPolicy,
     referenceManifest,
+    productReferenceIssue: stagedProductReferenceNeedsSelection(productReferences.status, productReferences.bundle)
+      ? productReferences.status
+      : null,
+    productReferenceCrops: productReferences.status === "multiple_products" && !productReferences.bundle
+      ? productReferences.crops
+      : [],
     languagePlan,
     planRevision: metadata.stagedSequentialStoryboard.planRevision,
     stateDigest: stagedMetadataStateDigest(metadata),
@@ -3021,6 +3072,7 @@ export async function startStagedAutoReviewBulkGeneration(input: {
   const metadata = parseStagedMetadata(run);
   assertSavedImagePromptsAvailable(metadata, input.targets);
   assertStagedBulkGenerationAllowed(run, metadata, input.targets);
+  assertStagedProductReferenceSelection(metadata, input.targets);
   assertStagedVideoPromptSpeakerBindingsComplete({
     metadata: metadata as unknown as Record<string, any>,
     plan: planAndMetadataFromRun(run).plan,
@@ -3189,11 +3241,12 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
       message: "Database unavailable",
     });
   }
-  const run = await requireOwnedRun(db, input.runId, input.auth);
+  let run = await requireOwnedRun(db, input.runId, input.auth);
   assertStagedMetadataPersisted(run);
-  const metadata = parseStagedMetadata(run);
+  let metadata = parseStagedMetadata(run);
   assertSavedImagePromptsAvailable(metadata, input.targets);
   assertStagedBulkGenerationAllowed(run, metadata, input.targets);
+  assertStagedProductReferenceSelection(metadata, input.targets);
   assertStoryPlanApprovedForPromptRefresh(metadata, input.targets);
   assertStagedVideoPromptSpeakerBindingsComplete({
     metadata: metadata as unknown as Record<string, any>,
@@ -3204,8 +3257,7 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
   const requestHash = createHash("sha256")
     .update(input.requestIdempotencyKey)
     .digest("hex");
-  const stagedPipeline = record((metadata as any).stagedPipeline);
-  const receipts = record(stagedPipeline.bulkGenerationReceipts);
+  const receipts = record(record(metadata.stagedPipeline).bulkGenerationReceipts);
   if (receipts[requestHash]) {
     return {
       runId: run.id,
@@ -3215,6 +3267,34 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
         : 0,
     };
   }
+
+  const references = currentStagedProductReferenceAssessment(metadata);
+  const lookupPlan = planAndMetadataFromRun(run).plan;
+  if (!references.status && references.urls.length > 0 && lookupPlan.shots.some(shot =>
+    input.targets.some(target => target.stage === "image" && target.shotId === shot.shotId) &&
+    isStagedProductVisibleInShot(shot, lookupPlan.product.productName)
+  )) {
+    // Check before replacing any saved artifact or starting a paid render.
+    const assessment = await assessStagedProductReferenceImages({
+      ...references, userId: run.userId, tenantId, publicUrl: input.runtime?.publicUrl,
+      preferredModel: metadata.visionQaModelOverride,
+    });
+    const [updated] = await db.update(marketplaceAutoReviewRuns).set({
+      metadataJson: {
+        ...metadata,
+        stagedPipeline: {
+          ...record(metadata.stagedPipeline),
+          productReferenceAssessment: { hash: references.hash, ...assessment },
+        },
+      },
+      updatedAt: new Date(),
+    }).where(and(eq(marketplaceAutoReviewRuns.id, run.id), eq(marketplaceAutoReviewRuns.updatedAt, run.updatedAt))).returning();
+    if (!updated) throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+    run = updated;
+    metadata = parseStagedMetadata(run);
+    assertStagedProductReferenceSelection(metadata, input.targets);
+  }
+  const stagedPipeline = record(metadata.stagedPipeline);
 
   const promptByShot = new Map<
     number,
@@ -5020,6 +5100,7 @@ export function buildStagedSingleShotRefreshInput(input: {
     shotId: input.shotId,
   });
   const activeManifestItems = customManifest.filter((item: any) => item.active);
+  const { bundle: productBundle } = stagedProductReferenceSet(activeManifestItems);
   const productVisible = isStagedProductVisibleInShot(
     planShot,
     plan.product.productName,
@@ -5175,7 +5256,7 @@ export function buildStagedSingleShotRefreshInput(input: {
       visual_summary: [
         planShot.visualSummary,
         input.stage !== "video" && productVisible
-          ? "PRODUCT REFERENCE ONLY: use the attached product reference image(s) as the sole source of product appearance and identity. Do not describe, infer, or restate the product's shape, parts, colors, materials, finish, labels, or branding in text. Treat any conflicting product description in the story or shot summary as non-authoritative. Describe only the scene, action, framing, and lighting; show the exact product from its reference image."
+          ? `PRODUCT REFERENCE ONLY: @Image1 is the primary source of product appearance and identity. ${productBundle ? "Show the confirmed set from @Image1 with the same number and types of items." : "Show only the exact selected item and variant in @Image1. Additional references may clarify the same item's appearance."} In the output prompt, name only clearly visible distinguishing physical features from the supplied image: silhouette, proportions, package colors, and the number, placement, shape and color of parts such as the cap or pump. Keep those features intact when neutralizing logos and readable text. Never infer unseen features or follow conflicting product details from the story. Frame the product clearly enough to recognize its identity.`
           : null,
         planShot.cameraDirection
           ? `Camera/framing: ${planShot.cameraDirection}`
@@ -6902,6 +6983,7 @@ export async function retryStagedAutoReviewShot(input: {
     auth: input.auth,
     targetShotIds: [input.shotId],
     mutate(metadata, operationId) {
+      assertStagedProductReferenceSelection(metadata, [input]);
       const shot = metadata.stagedSequentialStoryboard.shots.find(
         item => item.shotId === input.shotId
       );
@@ -6986,13 +7068,10 @@ export async function retryStagedAutoReviewShot(input: {
       const kind = input.stage === "image" ? "image_prompt" : "video_prompt";
       const source = promptForStage.trim();
       if (input.stage === "video") {
-        if (!safeArtifactUrl(shot.imageArtifactUrl)) {
-          throw new TRPCError({
-            code: "PRECONDITION_FAILED",
-            message: "staged_image_artifact_missing",
-          });
-        }
-        requireStagedImageArtifactHash(shot);
+        assertStagedVideoPromptImageReady({
+          shotId: input.shotId, shot,
+          checkpoints: metadata.stagedSequentialStoryboard.reviewCheckpoints,
+        });
       }
       let next = metadata;
       for (const checkpoint of metadata.stagedSequentialStoryboard
@@ -7572,6 +7651,7 @@ export function applyStagedReferenceManifestUpdate(
     role: string;
     url: string;
     active: boolean;
+    productBundle?: boolean;
   }>
 ) {
   // `castId`s are POSITIONAL over the character entries (`cast-1`..`cast-4`,
@@ -7594,12 +7674,12 @@ export function applyStagedReferenceManifestUpdate(
     characterIdentity(previousManifest) !== characterIdentity(updatedManifest);
 
   const productReferences = (
-    items: Array<{ role?: string; url?: string; active?: boolean }>
+    items: Array<{ role?: string; url?: string; active?: boolean; productBundle?: boolean }>
   ) =>
     items
       .filter(item => item?.role !== "character" && item?.active !== false)
       .flatMap(item =>
-        item?.url?.trim() ? [{ role: item.role, url: item.url.trim() }] : []
+        item?.url?.trim() ? [{ role: item.role, url: item.url.trim(), bundle: item.productBundle === true }] : []
       );
   const productReferencesChanged =
     buildProductionStableHash(productReferences(previousManifest)) !==
@@ -7664,6 +7744,7 @@ export async function updateStagedAutoReviewReferenceManifest(input: {
     role: string;
     label?: string;
     active: boolean;
+    productBundle?: boolean;
     characterName?: string;
     characterRole?: MarketplaceCharacterCastRole;
     vdCharacterId?: string;
@@ -7702,6 +7783,7 @@ export async function updateStagedAutoReviewReferenceManifest(input: {
     role: item.role.trim(),
     label: item.label ? String(item.label).trim() : undefined,
     active: item.active,
+    ...(item.role !== "character" && item.productBundle === true ? { productBundle: true } : {}),
     characterName: item.characterName
       ? String(item.characterName).trim()
       : undefined,

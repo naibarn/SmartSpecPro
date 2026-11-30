@@ -4,6 +4,7 @@ export type StagedReferenceManifestProjectionInput = {
   role: string;
   label?: unknown;
   active: boolean;
+  productBundle?: unknown;
   characterName?: unknown;
   characterRole?: unknown;
   vdCharacterId?: unknown;
@@ -23,6 +24,7 @@ export function projectStagedReferenceManifestEntry(
     role: entry.role,
     label: entry.label ? String(entry.label).trim() : undefined,
     active: entry.active,
+    ...(entry.role !== "character" && entry.productBundle === true ? { productBundle: true } : {}),
     characterName: entry.characterName
       ? String(entry.characterName).trim()
       : undefined,

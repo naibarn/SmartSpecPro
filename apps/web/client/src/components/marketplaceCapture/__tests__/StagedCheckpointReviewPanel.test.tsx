@@ -142,6 +142,47 @@ function clickAndConfirmGeneration(button: HTMLElement) {
 }
 
 describe("StagedCheckpointReviewPanel", () => {
+  it("reports a wrong product on its own shot and keeps the other shot available for video", () => {
+    const input = props();
+    const shot = {
+      ...input.state.shots[0],
+      imageArtifactUrl: "/uploads/frame.png",
+      imageArtifactHash: "frame",
+      productReferenceUrls: ["/uploads/green-pump.png"],
+      speakerVisualBindingsComplete: true,
+    };
+    render(<StagedCheckpointReviewPanel {...input} state={{
+      ...input.state,
+      shots: [
+        { ...shot, productFidelity: { verdict: "mismatch", reason: "components", imageArtifactHash: "frame" } },
+        { ...shot, shotId: 2, productFidelity: { verdict: "matched", reason: null, imageArtifactHash: "frame" } },
+      ],
+    }} />);
+    expect(screen.getAllByRole("button", { name: "@Image1 · ภาพสินค้าหลัก" })).toHaveLength(2);
+    expect(screen.getByText("ชิ้นส่วนของสินค้า เช่น ฝาหรือหัวปั๊ม ไม่ตรง")).toBeVisible();
+    expect(screen.getByRole("button", { name: "สร้าง Prompt วิดีโอช็อตที่ 1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "สร้าง Prompt วิดีโอช็อตที่ 2" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "ตรวจแล้ว ใช้ภาพนี้" })).toBeNull();
+  });
+
+  it("asks for an image confirmation only when the fidelity check is inconclusive", () => {
+    const input = props();
+    const checkpoint = { ...baseCheckpoint, kind: "image_result", contentHash: "frame", estimatedCredits: 0 };
+    render(<StagedCheckpointReviewPanel {...input} state={{
+      ...input.state,
+      checkpoints: [checkpoint],
+      shots: [{
+        ...input.state.shots[0],
+        imageArtifactUrl: "/uploads/frame.png",
+        imageArtifactHash: "frame",
+        productReferenceUrls: ["/uploads/green-pump.png"],
+        productFidelity: { verdict: "review", reason: "occluded", imageArtifactHash: "frame" },
+      }],
+    }} />);
+    fireEvent.click(screen.getByRole("button", { name: "ตรวจแล้ว ใช้ภาพนี้" }));
+    expect(input.onApprove).toHaveBeenCalledWith(expect.objectContaining({ checkpoint }));
+  });
+
   it("uses the server speaker-binding completeness status when reporting manual matches", () => {
     const input = props();
     input.state = {

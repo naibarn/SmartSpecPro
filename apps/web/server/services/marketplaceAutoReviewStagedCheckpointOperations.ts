@@ -7,6 +7,7 @@ import {
   type StagedCheckpointApprovalExpectationV1,
   type StagedSequentialStoryboardMetadataV1,
 } from "@shared/marketplaceAutoReview/stagedContracts";
+import { getStagedProductFidelity } from "@shared/marketplaceAutoReview/stagedProductFidelity";
 import {
   buildStagedOperationEnvelope,
   transitionStagedCheckpoint,
@@ -94,6 +95,15 @@ export function mutateStagedCheckpointMetadata(input: {
   const currentDigest = stagedMetadataStateDigest(input.metadata);
   if (currentDigest !== input.expectedStateDigest) {
     return { ok: false, reasonCode: "staged_state_drift" };
+  }
+  if (input.mutation.type === "approve") {
+    const checkpoint = input.metadata.stagedSequentialStoryboard.reviewCheckpoints.find(
+      item => item.checkpointId === input.checkpointId && item.kind === "image_result"
+    );
+    const shot = checkpoint && input.metadata.stagedSequentialStoryboard.shots.find(item => item.shotId === checkpoint.shotId);
+    if (getStagedProductFidelity(shot)?.verdict === "mismatch") {
+      return { ok: false, reasonCode: "staged_product_fidelity_review_required" };
+    }
   }
   const result = updateStagedCheckpointById(
     input.metadata.stagedSequentialStoryboard.reviewCheckpoints,

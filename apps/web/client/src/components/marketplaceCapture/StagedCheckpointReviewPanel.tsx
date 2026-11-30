@@ -36,7 +36,14 @@ import {
 } from "@/services/marketplaceSpeakerOverlay";
 import { useTenantFeatureFlag } from "@/hooks/useTenantFeatureFlag";
 import { MarketplaceDramaCharacterPickerDialog } from "./MarketplaceDramaCharacterPickerDialog";
-import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
+import { AuthenticatedMediaImage, fetchAuthenticatedMedia } from "@/components/media/AuthenticatedMediaImage";
+import {
+  isStagedProductFrameBlocked,
+  isStagedProductReference,
+  selectStagedPrimaryProductReference,
+  type StagedProductCrop,
+  type StagedProductFidelity,
+} from "@shared/marketplaceAutoReview/stagedProductFidelity";
 import { MarketplaceDraftQualityQcPanel } from "./MarketplaceDraftQualityQcPanel";
 import { StagedSocialCaptionComposer } from "./StagedSocialCaptionComposer";
 import { FacebookReelsPublishCard } from "./FacebookReelsPublishCard";
@@ -89,6 +96,7 @@ export type ReferenceManifestItem = {
   role: string;
   label?: string;
   active: boolean;
+  productBundle?: boolean;
   // Two-character-conversation additions (planning/marketplace-two-character-
   // conversation/plan.md §3.7/§3.8) — all additive/optional. Omitting every
   // field below keeps a run's behavior byte-identical to before this feature
@@ -250,6 +258,8 @@ export type StagedReviewState = {
     planRevision?: number;
   } | null;
   referenceManifest?: ReferenceManifestItem[];
+  productReferenceIssue?: "multiple_products" | "conflicting_angles" | null;
+  productReferenceCrops?: StagedProductCrop[];
   audioPlan?: {
     text?: string;
     language?: string;
@@ -311,6 +321,10 @@ export type StagedReviewState = {
     videoPrompt?: string | null;
     imageArtifactUrl?: string | null;
     imageArtifactHash?: string | null;
+    productReferenceUrls?: string[];
+    generatedProductReferenceUrl?: string | null;
+    productReferenceNeedsSelection?: boolean;
+    productFidelity?: StagedProductFidelity | null;
     videoArtifactUrl?: string | null;
     videoArtifactHash?: string | null;
     imageTaskStatus?: string | null;
@@ -878,6 +892,36 @@ function correctionSafeMessage(
   }
 }
 
+const productFidelityReasonLabels = {
+  shape: "ทรงหรือสัดส่วนสินค้าไม่ตรง",
+  color: "สีบรรจุภัณฑ์ไม่ตรง",
+  components: "ชิ้นส่วนของสินค้า เช่น ฝาหรือหัวปั๊ม ไม่ตรง",
+  count: "จำนวนสินค้าในภาพไม่ตรง",
+  missing: "ไม่เห็นสินค้าที่ควรอยู่ในภาพ",
+  occluded: "สินค้าในภาพถูกบังหรือตรวจรายละเอียดได้ไม่ครบ",
+  uncertain: "ระบบยังยืนยันความตรงของสินค้าไม่ได้",
+  unavailable: "ระบบตรวจภาพอัตโนมัติไม่สำเร็จ",
+} satisfies Record<NonNullable<StagedProductFidelity["reason"]>, string>;
+
+async function cropStagedProductPhoto(url: string, crop: StagedProductCrop) {
+  const image = await createImageBitmap(await fetchAuthenticatedMedia(url));
+  try {
+    const width = Math.min(image.width * crop.width, image.width * (1 - crop.x));
+    const height = Math.min(image.height * crop.height, image.height * (1 - crop.y));
+    const scale = Math.min(1, 1600 / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Crop is unavailable");
+    context.drawImage(image, image.width * crop.x, image.height * crop.y, width, height,
+      0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/png");
+  } finally {
+    image.close();
+  }
+}
+
 function isRunEditable(state: StagedReviewState) {
   return !["completed", "failed", "cancelled"].includes(
     String(state.runStatus ?? "")
@@ -1366,6 +1410,8 @@ export function StagedCheckpointReviewPanel(props: {
   const [manifestOverride, setManifestOverride] = useState<
     ReferenceManifestItem[] | null
   >(null);
+  const manifestOverrideRef = useRef<ReferenceManifestItem[]>([]);
+  const [croppingProduct, setCroppingProduct] = useState(false);
   const seededRunIdRef = useRef<string | null>(null);
   useEffect(() => {
     // `state` is still undefined on the very first render (the query hasn't
@@ -1376,11 +1422,9 @@ export function StagedCheckpointReviewPanel(props: {
     if (seededRunIdRef.current === props.runId) return;
     seededRunIdRef.current = props.runId;
     setSilenceTrimDraft(null);
-    setManifestOverride(
-      Array.isArray(props.state.referenceManifest)
-        ? props.state.referenceManifest
-        : []
-    );
+    const manifest = Array.isArray(props.state.referenceManifest) ? props.state.referenceManifest : [];
+    manifestOverrideRef.current = manifest;
+    setManifestOverride(manifest);
   }, [props.runId, props.state]);
 
   const rawManifest: ReferenceManifestItem[] = manifestOverride ?? [];
@@ -1393,6 +1437,8 @@ export function StagedCheckpointReviewPanel(props: {
     () => rawManifest.filter(item => item.role !== "character"),
     [rawManifest]
   );
+  const primaryProductReference = productManifest.find(isStagedProductReference);
+  const productReferenceChangePending = croppingProduct || props.pendingAction === "update-manifest";
   // Two-character-conversation cap (planning/marketplace-two-character-
   // conversation/plan.md §3.8): the backend derives `conversationMode` from
   // `cast.length >= 2` off exactly these `role === "character"` manifest
@@ -1581,12 +1627,38 @@ export function StagedCheckpointReviewPanel(props: {
   const applyManifestUpdate = (
     updater: (current: ReferenceManifestItem[]) => ReferenceManifestItem[]
   ) => {
-    setManifestOverride(current => {
-      const next = updater(current ?? []);
-      if (next === current) return current;
-      props.onUpdateReferenceManifest?.(next);
-      return next;
-    });
+    const current = manifestOverrideRef.current;
+    const next = updater(current);
+    if (next === current) return;
+    manifestOverrideRef.current = next;
+    setManifestOverride(next);
+    props.onUpdateReferenceManifest?.(next);
+  };
+
+  const choosePrimaryProduct = (url: string, bundle = false) => {
+    applyManifestUpdate(current => selectStagedPrimaryProductReference(current, url, bundle)
+      .map((item, index) => ({ ...item, index: index + 1 })));
+  };
+
+  const chooseProductCrop = async (crop: StagedProductCrop) => {
+    const source = primaryProductReference?.url;
+    if (!source || productReferenceChangePending) return;
+    const runId = props.runId;
+    setCroppingProduct(true);
+    try {
+      const url = await cropStagedProductPhoto(source, crop);
+      if (seededRunIdRef.current !== runId) return;
+      applyManifestUpdate(current => {
+        if (current.find(isStagedProductReference)?.url !== source) return current;
+        const item = { index: 1, role: "product", url, label: crop.label, active: true };
+        return selectStagedPrimaryProductReference([item, ...current], url)
+          .map((reference, index) => ({ ...reference, index: index + 1 }));
+      });
+    } catch {
+      toast.error("ครอปภาพไม่ได้ กรุณาอัปโหลดภาพสินค้าเดี่ยว");
+    } finally {
+      setCroppingProduct(false);
+    }
   };
 
   const handleFileInputs = (
@@ -1639,7 +1711,11 @@ export function StagedCheckpointReviewPanel(props: {
               }
               itemsToAdd = newItems;
             }
-            return [...current, ...itemsToAdd].map((item, idx) => ({
+            const references = [...current, ...itemsToAdd];
+            const selected = type === "product" && props.state?.productReferenceIssue && itemsToAdd.length === 1
+              ? selectStagedPrimaryProductReference(references, itemsToAdd[0].url)
+              : references;
+            return selected.map((item, idx) => ({
               ...item,
               index: idx + 1,
             }));
@@ -2137,23 +2213,30 @@ export function StagedCheckpointReviewPanel(props: {
   }, [props.state?.shots, props.state?.runStatus, promptModel]);
   const bulkImageGenerationTargets = useMemo<StagedBulkGenerateTarget[]>(() => {
     if (!props.state || !isRunEditable(props.state)) return [];
-    return props.state.shots.map(shot => ({
+    return props.state.shots.filter(shot => !shot.productReferenceNeedsSelection).map(shot => ({
       shotId: shot.shotId,
       stage: "image" as const,
       model: selectedImageModel,
       replaceExisting: true,
     }));
   }, [props.state?.shots, props.state?.runStatus, selectedImageModel]);
+  const productFidelityHeldShots = useMemo(() => new Set(
+    props.state?.shots.filter(shot => isStagedProductFrameBlocked(shot,
+      props.state?.checkpoints.some(checkpoint => checkpoint.kind === "image_result" &&
+        checkpoint.shotId === shot.shotId && checkpoint.state === "approved" &&
+        checkpoint.contentHash === shot.imageArtifactHash) ?? false
+    )).map(shot => shot.shotId)
+  ), [props.state?.shots, props.state?.checkpoints]);
   const bulkVideoPromptTargets = useMemo<StagedBulkGenerateTarget[]>(() => {
     if (!props.state || !isRunEditable(props.state)) return [];
-    return props.state.shots.map(shot => ({
+    return props.state.shots.filter(shot => !productFidelityHeldShots.has(shot.shotId)).map(shot => ({
       shotId: shot.shotId,
       stage: "video" as const,
       promptModel,
       refreshPrompt: true,
       promptOnly: true,
     }));
-  }, [props.state?.shots, props.state?.runStatus, promptModel]);
+  }, [props.state?.shots, props.state?.runStatus, promptModel, productFidelityHeldShots]);
   const bulkImageGenerationHasInFlight =
     props.state?.shots.some(
       shot =>
@@ -2162,11 +2245,11 @@ export function StagedCheckpointReviewPanel(props: {
     ) ?? false;
   const videoPromptShotsWithoutImageArtifact =
     props.state?.shots.filter(
-      shot => !shot.imageArtifactHash || !shot.imageArtifactUrl
+      shot => !productFidelityHeldShots.has(shot.shotId) && (!shot.imageArtifactHash || !shot.imageArtifactUrl)
     ).length ?? 0;
   const videoPromptShotsMissingSpeakerBindings =
     props.state?.shots.filter(
-      shot => shot.speakerVisualBindingsComplete === false
+      shot => !productFidelityHeldShots.has(shot.shotId) && shot.speakerVisualBindingsComplete === false
     ).length ?? 0;
   const activeWorkerStatuses = [
     "pending",
@@ -2215,16 +2298,16 @@ export function StagedCheckpointReviewPanel(props: {
   );
   const bulkVideoGenerationTargets = useMemo<StagedBulkGenerateTarget[]>(() => {
     if (!props.state || !isRunEditable(props.state)) return [];
-    return props.state.shots.map(shot => ({
+    return props.state.shots.filter(shot => !productFidelityHeldShots.has(shot.shotId)).map(shot => ({
       shotId: shot.shotId,
       stage: "video" as const,
       model: selectedVideoModel,
       replaceExisting: true,
     }));
-  }, [props.state?.shots, props.state?.runStatus, selectedVideoModel]);
+  }, [props.state?.shots, props.state?.runStatus, selectedVideoModel, productFidelityHeldShots]);
   const videoGenerationShotsNotReady =
     props.state?.shots.filter(
-      shot =>
+      shot => !productFidelityHeldShots.has(shot.shotId) && (
         !shot.imageArtifactHash ||
         !shot.imageArtifactUrl ||
         !shot.videoPrompt?.trim() ||
@@ -2233,7 +2316,7 @@ export function StagedCheckpointReviewPanel(props: {
             checkpoint.shotId === shot.shotId &&
             checkpoint.kind === "video_prompt" &&
             checkpoint.state === "approved"
-        )
+        ))
     ).length ?? 0;
   const isShotPromptPipelineBusy = (shotId: number) =>
     props.state?.workerOperations?.some(job => {
@@ -3962,7 +4045,7 @@ export function StagedCheckpointReviewPanel(props: {
               </div>
 
               {/* Section 2: Product Reference Images */}
-              <div className="rounded-xl border border-sky-200 bg-sky-50/40 p-3.5 shadow-2xs space-y-3">
+              <div id="staged-product-references" className="rounded-xl border border-sky-200 bg-sky-50/40 p-3.5 shadow-2xs space-y-3">
                 <div className="flex items-center justify-between gap-2 border-b border-sky-100 pb-2">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-sky-900 flex items-center gap-1.5">
                     <span>🛍️ ภาพสินค้าอ้างอิง (Product Reference Images)</span>
@@ -3976,6 +4059,32 @@ export function StagedCheckpointReviewPanel(props: {
                   เพิ่มภาพอ้างอิงได้หลายมุม แล้วติ๊กเลือกภาพที่ต้องการส่งให้ AI
                   เพื่อให้ยึดสินค้าจากภาพจริงแทนคำบรรยาย
                 </p>
+                {props.state.productReferenceIssue && primaryProductReference ? (
+                  <VStack gap={2}>
+                    <Text as="p" type="label" role="alert">
+                      {props.state.productReferenceIssue === "multiple_products"
+                        ? "ภาพหลักมีหลายสูตรหรือหลายชิ้น เลือกภาพสูตรเดียว หรือยืนยันว่ารีวิวทั้งชุด"
+                        : "ภาพอ้างอิงมีสินค้าคนละสูตรหรือคนละรุ่น เลือกภาพหลักและแนบเพิ่มเฉพาะมุมของสินค้าชิ้นเดียวกัน"}
+                    </Text>
+                    <HStack gap={2} wrap="wrap">
+                      {props.state.productReferenceCrops?.map((crop, index) => (
+                        <Button key={`${crop.label}-${index}`} type="button" size="sm" variant="secondary"
+                          isDisabled={productReferenceChangePending || !props.onUpdateReferenceManifest}
+                          onClick={() => void chooseProductCrop(crop)}>
+                          ใช้เฉพาะ {crop.label}
+                        </Button>
+                      ))}
+                      <Button type="button" size="sm" variant="secondary"
+                        isDisabled={productReferenceChangePending || !props.onUpdateReferenceManifest}
+                        onClick={() => choosePrimaryProduct(primaryProductReference.url,
+                          props.state?.productReferenceIssue === "multiple_products" || primaryProductReference.productBundle)}>
+                        {props.state.productReferenceIssue === "multiple_products"
+                          ? "ใช้สินค้าทั้งชุดในภาพหลัก"
+                          : "ใช้เฉพาะภาพหลัก"}
+                      </Button>
+                    </HStack>
+                  </VStack>
+                ) : null}
 
                 <details className="rounded-lg border border-sky-200 bg-white/80 px-3 py-2">
                   <summary className="cursor-pointer select-none text-xs font-semibold text-sky-900">
@@ -4007,6 +4116,7 @@ export function StagedCheckpointReviewPanel(props: {
                         <label className="flex items-center gap-1.5 cursor-pointer text-[10px] font-semibold text-slate-800">
                           <input
                             type="checkbox"
+                            disabled={productReferenceChangePending}
                             checked={item.active !== false}
                             onChange={() => toggleReferenceItemActive(item.url)}
                             className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
@@ -4015,6 +4125,14 @@ export function StagedCheckpointReviewPanel(props: {
                             {item.label || `ภาพสินค้าที่ ${idx + 1}`}
                           </span>
                         </label>
+                        {item.url === primaryProductReference?.url ? (
+                          <Text type="supporting">@Image1 · {item.productBundle ? "สินค้าทั้งชุด" : "ภาพหลัก"}</Text>
+                        ) : props.onUpdateReferenceManifest ? (
+                          <Button type="button" size="sm" variant="secondary" isDisabled={productReferenceChangePending}
+                            onClick={() => choosePrimaryProduct(item.url)}>
+                            ใช้ภาพนี้เป็นภาพหลัก
+                          </Button>
+                        ) : null}
                         <div className="flex items-center justify-between">
                           <span className="text-[9px] text-slate-500">
                             {item.active !== false
@@ -4023,6 +4141,7 @@ export function StagedCheckpointReviewPanel(props: {
                           </span>
                           <button
                             type="button"
+                            disabled={productReferenceChangePending}
                             onClick={() => removeReferenceItem(item.url)}
                             className="text-slate-600 hover:text-rose-600 transition p-0.5"
                             title="ลบภาพสินค้า"
@@ -4049,7 +4168,7 @@ export function StagedCheckpointReviewPanel(props: {
                   onDrop={e => {
                     e.preventDefault();
                     setIsDraggingProd(false);
-                    handleFileInputs(e.dataTransfer.files, "product");
+                    if (!productReferenceChangePending) handleFileInputs(e.dataTransfer.files, "product");
                   }}
                   className={`relative flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-3 text-center transition cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sky-500 has-[:focus-visible]:ring-offset-2 ${
                     isDraggingProd
@@ -4061,6 +4180,7 @@ export function StagedCheckpointReviewPanel(props: {
                     type="file"
                     accept="image/*"
                     multiple
+                    disabled={productReferenceChangePending}
                     aria-label="อัปโหลดภาพสินค้า"
                     className="absolute inset-0 opacity-0 cursor-pointer"
                     onChange={e => handleFileInputs(e.target.files, "product")}
@@ -4434,6 +4554,11 @@ export function StagedCheckpointReviewPanel(props: {
                 <p className="mt-0.5 text-xs text-violet-800">
                   เลือกงานชุดที่จะทำกับช็อตทั้งหมด
                 </p>
+                {productFidelityHeldShots.size > 0 ? (
+                  <Text as="p" type="supporting">
+                    งานชุดวิดีโอจะข้ามช็อตที่รอตรวจหรือแก้ภาพสินค้า ({Array.from(productFidelityHeldShots).join(", ")})
+                  </Text>
+                ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                   {bulkImagePromptTargets.length > 0 && props.onBulkGenerate
@@ -4467,12 +4592,13 @@ export function StagedCheckpointReviewPanel(props: {
                   {bulkImageGenerationTargets.length > 0 && props.onBulkGenerate
                     ? action(
                         "bulk-image-generation",
-                        `สร้างภาพทุกช็อต (${bulkImageGenerationTargets.length})`,
+                        `สร้างภาพ${props.state!.productReferenceIssue ? "ช็อตที่พร้อม" : "ทุกช็อต"} (${bulkImageGenerationTargets.length})`,
                         () => props.onBulkGenerate!(bulkImageGenerationTargets),
                         "rounded-lg border border-violet-500 bg-white px-3.5 py-1.5 text-xs font-bold text-violet-900 shadow-xs transition hover:bg-violet-50 disabled:border-slate-400 disabled:bg-slate-200 disabled:text-slate-700 disabled:opacity-100",
                         {
                           disabled:
                             activeBulkGeneration ||
+                            productReferenceChangePending ||
                             Boolean(activeImagePromptWorkerOperation) ||
                             bulkImageGenerationTargets.some(target =>
                               isImagePromptRefreshPending(target.shotId)
@@ -4480,14 +4606,14 @@ export function StagedCheckpointReviewPanel(props: {
                             bulkImageGenerationHasInFlight ||
                             !storyPlanApproved ||
                             props.state!.shots.some(
-                              shot =>
+                              shot => !shot.productReferenceNeedsSelection && (
                                 !shot.imagePrompt?.trim() ||
                                 !props.state!.checkpoints.some(
                                   checkpoint =>
                                     checkpoint.shotId === shot.shotId &&
                                     checkpoint.kind === "image_prompt" &&
                                     checkpoint.state === "approved"
-                                )
+                                ))
                             ),
                           confirmation: {
                             title: "ยืนยันสร้างภาพทุกช็อต",
@@ -4504,7 +4630,7 @@ export function StagedCheckpointReviewPanel(props: {
                   {bulkVideoPromptTargets.length > 0 && props.onBulkGenerate
                     ? action(
                         "bulk-video-prompt-generate",
-                        `สร้าง Prompt วิดีโอทุกช็อต (${bulkVideoPromptTargets.length})`,
+                        `สร้าง Prompt วิดีโอ${productFidelityHeldShots.size > 0 ? "ช็อตที่พร้อม" : "ทุกช็อต"} (${bulkVideoPromptTargets.length})`,
                         () => props.onBulkGenerate!(bulkVideoPromptTargets),
                         "rounded-lg border border-slate-900 bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 disabled:border-slate-400 disabled:bg-slate-200 disabled:text-slate-700 disabled:opacity-100",
                         {
@@ -4530,7 +4656,7 @@ export function StagedCheckpointReviewPanel(props: {
                   {bulkVideoGenerationTargets.length > 0 && props.onBulkGenerate
                     ? action(
                         "bulk-video-generation",
-                        `สร้างวิดีโอทุกช็อต (${bulkVideoGenerationTargets.length})`,
+                        `สร้างวิดีโอ${productFidelityHeldShots.size > 0 ? "ช็อตที่พร้อม" : "ทุกช็อต"} (${bulkVideoGenerationTargets.length})`,
                         () => props.onBulkGenerate!(bulkVideoGenerationTargets),
                         "rounded-lg border border-sky-800 bg-sky-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-sky-800 disabled:border-slate-400 disabled:bg-slate-200 disabled:text-slate-700 disabled:opacity-100",
                         {
@@ -4621,6 +4747,9 @@ export function StagedCheckpointReviewPanel(props: {
                 const imageResultCheckpoint = activeCheckpointByKey.get(
                   `image_result:${shot.shotId}`
                 );
+                const productFidelityHeld = productFidelityHeldShots.has(shot.shotId);
+                const nextProductReference = shot.productReferenceUrls?.[0];
+                const reviewedProductReference = shot.generatedProductReferenceUrl ?? nextProductReference;
                 const imageCorrection = props.state.correctionRequired;
                 const imageCorrectionApplies =
                   imageCorrection?.stageKey === "image_generation" &&
@@ -5099,6 +5228,43 @@ export function StagedCheckpointReviewPanel(props: {
                             />
                           </span>
                         </div>
+                        {nextProductReference ? (
+                          <HStack gap={2} wrap="wrap" vAlign="center">
+                            <Button size="sm" variant="secondary" type="button"
+                              onClick={() => setLightboxUrl(nextProductReference)}>
+                              <AuthenticatedMediaImage src={nextProductReference} alt=""
+                                style={{ inlineSize: "var(--spacing-6)", blockSize: "var(--spacing-6)", objectFit: "contain" }} />
+                              @Image1 · ภาพสินค้าหลัก
+                            </Button>
+                            {shot.productReferenceNeedsSelection ? (
+                              <Button size="sm" variant="secondary" type="button" onClick={() =>
+                                document.getElementById("staged-product-references")?.scrollIntoView({ block: "start" })}>
+                                เลือกสูตรหรือชุดสินค้า
+                              </Button>
+                            ) : null}
+                          </HStack>
+                        ) : null}
+                        {shot.productFidelity && productFidelityHeld ? (
+                          <VStack gap={2}>
+                            <Text as="p" type="label" role="status">
+                              {productFidelityReasonLabels[shot.productFidelity.reason ?? "uncertain"]}
+                            </Text>
+                            <HStack gap={2} wrap="wrap" vAlign="center">
+                              {reviewedProductReference ? (
+                                <Button size="sm" variant="secondary" type="button" onClick={() => setLightboxUrl(reviewedProductReference)}>
+                                  เปิดภาพอ้างอิงเทียบกับผล
+                                </Button>
+                              ) : null}
+                              {shot.productFidelity.verdict === "review" && imageResultCheckpoint?.state === "awaiting" ? (
+                                <Button size="sm" variant="secondary" type="button"
+                                  isDisabled={isThisActionRunning(`approve-image-result-${shot.shotId}`)}
+                                  onClick={() => props.onApprove({ checkpoint: imageResultCheckpoint, expected: expected(imageResultCheckpoint) })}>
+                                  ตรวจแล้ว ใช้ภาพนี้
+                                </Button>
+                              ) : null}
+                            </HStack>
+                          </VStack>
+                        ) : null}
                         <div className="relative">
                           {shot.imageArtifactUrl &&
                           !failedMediaUrls[shot.imageArtifactUrl] ? (
@@ -5616,6 +5782,8 @@ export function StagedCheckpointReviewPanel(props: {
                               // this recovery action.
                               disabled:
                                 !shot.imagePrompt?.trim() ||
+                                Boolean(shot.productReferenceNeedsSelection) ||
+                                productReferenceChangePending ||
                                 isThisActionRunning(
                                   `generate-prompt-image-${shot.shotId}`
                                 ) ||
@@ -5636,6 +5804,24 @@ export function StagedCheckpointReviewPanel(props: {
                                   : undefined,
                             }
                           )}
+                          {props.onBulkGenerate && shot.imageArtifactUrl &&
+                            (productFidelityHeld || (!shot.imagePrompt?.trim() && nextProductReference)) ? action(
+                              `repair-product-image-${shot.shotId}`,
+                              `สร้าง Prompt และภาพใหม่เฉพาะช็อต ${shot.shotId}`,
+                              () => props.onBulkGenerate!([{
+                                shotId: shot.shotId, stage: "image", model: selectedImageModel,
+                                promptModel, refreshPrompt: true, replaceExisting: true,
+                              }]),
+                              undefined,
+                              {
+                                disabled: productReferenceChangePending || Boolean(shot.productReferenceNeedsSelection) ||
+                                  isShotPromptPipelineBusy(shot.shotId) || shotHasInFlightMedia,
+                                confirmation: {
+                                  title: `สร้างภาพช็อต ${shot.shotId} ใหม่`,
+                                  description: "ระบบจะสร้าง Prompt และภาพใหม่จากภาพอ้างอิงที่เลือก อาจใช้เครดิตตามโมเดลที่เลือก",
+                                },
+                              }
+                            ) : null}
                           {/* image_prompt now auto-approves at construction —
                             no approve click left to trigger; reject stays. */}
                           {imageCheckpoint?.state === "awaiting"
@@ -5705,6 +5891,7 @@ export function StagedCheckpointReviewPanel(props: {
                           {
                             disabled:
                               isShotPromptPipelineBusy(shot.shotId) ||
+                              productFidelityHeld ||
                               !shot.imageArtifactHash ||
                               !shot.imageArtifactUrl ||
                               shot.speakerVisualBindingsComplete === false,
@@ -5736,6 +5923,7 @@ export function StagedCheckpointReviewPanel(props: {
                             {
                               disabled:
                                 isShotPromptPipelineBusy(shot.shotId) ||
+                                productFidelityHeld ||
                                 shot.speakerVisualBindingsComplete === false,
                             }
                           )}
@@ -5755,6 +5943,7 @@ export function StagedCheckpointReviewPanel(props: {
                             {
                               disabled:
                                 !selectedVideoModelAvailable ||
+                                productFidelityHeld ||
                                 !shot.videoPrompt?.trim() ||
                                 !shot.imageArtifactHash ||
                                 !shot.imageArtifactUrl ||

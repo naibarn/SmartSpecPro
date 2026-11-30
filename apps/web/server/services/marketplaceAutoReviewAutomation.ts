@@ -22,6 +22,7 @@ import {
 } from "./marketplaceAutoReviewStagedCheckpointRouterService";
 import { findMarketplaceAutoReviewWorkerJobByIdempotencyKey } from "./marketplaceAutoReviewWorkerJob";
 import { removeMarketplaceViewerSideLabels } from "./marketplaceAutoReviewVideoPromptSkillRunner";
+import { canAutoApproveStagedProductFrame, isStagedProductFrameBlocked } from "@shared/marketplaceAutoReview/stagedProductFidelity";
 
 const ACTIVE_WORKER_STATUSES = [
   "pending",
@@ -329,7 +330,8 @@ function imageResultApproved(
   return Boolean(
     text(shot.imageArtifactHash) &&
     text(shot.imageArtifactUrl) &&
-    checkpoint?.contentHash === shot.imageArtifactHash
+    checkpoint?.contentHash === shot.imageArtifactHash &&
+    !isStagedProductFrameBlocked(shot, true)
   );
 }
 
@@ -391,6 +393,8 @@ function prepareAutomaticImageResults(
     if (!contentHash || !text(shot.imageArtifactUrl) || checkpoint?.contentHash !== contentHash) {
       return null;
     }
+    if (checkpoint.state !== "approved" && !canAutoApproveStagedProductFrame(shot)) return null;
+    if (isStagedProductFrameBlocked(shot, checkpoint.state === "approved")) return null;
     const approved = approveAutomaticResult(
       checkpoint, storyboard.referenceManifestHash, userId, approvedAt
     );

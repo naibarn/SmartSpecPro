@@ -80,6 +80,12 @@ export function StagedCheckpointReviewSurface(props: {
     if (message.startsWith("staged_video_prompt_requires_approved_image")) {
       return "ต้องมีภาพเริ่มต้นที่สร้างเสร็จก่อนจึงจะตรวจจับคนหรือจับคู่ผู้พูดได้";
     }
+    if (message === "staged_product_fidelity_review_required") {
+      return "ตรวจภาพสินค้าในช็อตนี้ หรือสร้างภาพใหม่หากสินค้าไม่ตรง ก่อนสร้างวิดีโอ";
+    }
+    if (message === "staged_product_reference_selection_required") {
+      return "เลือกภาพอ้างอิงของสูตรหรือชุดสินค้าที่ต้องการในงานนี้ก่อนสร้างภาพ";
+    }
     if (message === "staged_image_prompt_missing") {
       return 'ช็อตนี้ยังไม่มี Prompt ภาพ — กรุณากดปุ่ม "สร้าง Prompt ภาพ" ของช็อตนี้ก่อน แล้วค่อยกดสร้างภาพ';
     }

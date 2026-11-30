@@ -16,6 +16,17 @@ import {
 } from "@shared/marketplaceAutoReview/stagedContracts";
 import { createMarketplaceDraftQcState } from "@shared/marketplaceAutoReview/draftQualityQc";
 import {
+  getStagedProductFidelity,
+  isStagedProductFrameBlocked,
+  stagedProductReferenceNeedsSelection,
+} from "@shared/marketplaceAutoReview/stagedProductFidelity";
+import {
+  assessStagedProductReferenceImages,
+  currentStagedProductReferenceAssessment,
+  stagedProductReferenceSet,
+  verifyStagedProductImage,
+} from "./marketplaceAutoReviewStagedProductFidelity";
+import {
   assessStagedPlanAdherence,
   buildStagedCheckpoint,
   buildStagedPlanView,
@@ -828,6 +839,13 @@ async function consumeCheckpoint(params: {
   if (!freshRow || !freshParsed?.success || !freshCheckpoint) {
     throw new Error("checkpoint_revision_mismatch");
   }
+  if (freshCheckpoint.kind === "video_prompt") {
+    const shot = freshParsed.data.stagedSequentialStoryboard.shots.find(item => item.shotId === freshCheckpoint.shotId);
+    const imageResult = checkpointFor(freshParsed.data, "image_result", freshCheckpoint.shotId ?? undefined);
+    if (isStagedProductFrameBlocked(shot, imageResult?.state === "approved" && imageResult.contentHash === shot?.imageArtifactHash)) {
+      throw new Error("staged_product_fidelity_review_required");
+    }
+  }
   const freshGuard = assertStagedProviderSpendAllowed(
     freshCheckpoint,
     expected
@@ -974,6 +992,14 @@ function taskRecord(
   return record(record(metadata.stagedPipeline).tasks)[
     `${mediaType}:${shotId}`
   ];
+}
+
+function hasGeneratedStagedImage(metadata: Record<string, any>, shotId: number, imageUrl: string) {
+  const pipeline = record(metadata.stagedPipeline);
+  return Array.isArray(pipeline.taskHistory) && pipeline.taskHistory.some((task: unknown) => {
+    const entry = record(task);
+    return entry.stagedTaskKey === `image:${shotId}` && entry.resultUrl === imageUrl;
+  });
 }
 
 function setTaskRecord(
@@ -1898,6 +1924,10 @@ async function handleImageProvider(params: {
   ) {
     throw new Error(`checkpoint_hash_mismatch:shot:${params.shotId}`);
   }
+  const productVisible = isStagedProductVisibleInShot(shot, params.plan.product.productName);
+  if (productVisible && stagedProductReferenceSet(metadata.customReferenceManifest).urls.length === 0) {
+    throw new Error("STAGED_ACTIVE_PRODUCT_REFERENCE_REQUIRED");
+  }
   const operationId = `staged-image-${params.run.id}-${params.shotId}-${nanoid(8)}`;
   const consumed = await consumeCheckpoint({
     db: params.db,
@@ -1945,10 +1975,7 @@ async function handleImageProvider(params: {
     });
     const { ordered: orderedItems, shotCharacterItems } =
       buildShotOrderedReferenceItems({
-        productItems: isStagedProductVisibleInShot(
-          shot,
-          params.plan.product.productName,
-        ) ? productItems : [],
+        productItems: productVisible ? productItems : [],
         characterItems: allCharacterItems,
         castInShot: shotCastSelection.castInShot,
         castLooks: shotCastSelection.castLooks,
@@ -1977,7 +2004,7 @@ async function handleImageProvider(params: {
   // dispatched to the provider is `prompt`, byte-identical to the skill output.
   const missingCharacterReferenceTags: string[] = [];
   if (characterItems.length > 0) {
-    const productCount = productItems.length > 0 ? productItems.length : 1;
+    const productCount = productVisible ? productItems.length : 0;
     for (let i = 0; i < characterItems.length; i += 1) {
       const charTag = `@Image${productCount + i + 1}`;
       if (!prompt.includes(charTag))
@@ -2044,6 +2071,7 @@ async function handleImageProvider(params: {
       // it with "completed" on success, and the provider-failure path clears
       // the whole record, so this only ever describes a live task.
       status: "submitted",
+      productReferenceSet: stagedProductReferenceSet(productVisible ? productItems : []),
       submittedAt: new Date().toISOString(),
       creditAmount: submitted.amount,
       creditTransactionId: submitted.transactionId,
@@ -2148,10 +2176,38 @@ async function reconcileImageProvider(params: {
   if (!url)
     throw new Error(`staged_image_artifact_missing:shot:${params.shotId}`);
   const artifactHash = buildProductionStableHash({ taskId: task.id, url });
-  let next = updateShot(params.metadata, params.shotId, {
-    state: "image_result_awaiting",
+  const shot = params.plan.shots.find(item => item.shotId === params.shotId);
+  const references = taskInfo.productReferenceSet ?? stagedProductReferenceSet(params.metadata.customReferenceManifest);
+  const productFidelity = shot && isStagedProductVisibleInShot(shot, params.plan.product.productName)
+    ? await verifyStagedProductImage({
+        ...references,
+        imageUrl: url,
+        imageArtifactHash: artifactHash,
+        userId: params.auth.userId,
+        tenantId: requireStagedTenantId(params.auth.tenantId, params.run.tenantId),
+        publicUrl: params.runtime.publicUrl,
+        preferredModel: params.metadata.visionQaModelOverride,
+      })
+    : null;
+  let latestMetadata = params.metadata;
+  let expectedUpdatedAt: Date | undefined;
+  if (productFidelity) {
+    const [freshRun] = await params.db.select().from(marketplaceAutoReviewRuns)
+      .where(eq(marketplaceAutoReviewRuns.id, params.run.id)).limit(1);
+    const parsed = StagedSequentialStoryboardMetadataV1Schema.safeParse(freshRun?.metadataJson);
+    if (!freshRun || !parsed.success || taskRecord(parsed.data, params.shotId, "image")?.taskId !== taskInfo.taskId ||
+        parsed.data.stagedSequentialStoryboard.shots.find(item => item.shotId === params.shotId)?.imageArtifactHash) {
+      throw new MarketplaceAutoReviewStateWriteConflict();
+    }
+    latestMetadata = parsed.data;
+    expectedUpdatedAt = freshRun.updatedAt;
+  }
+  const autoApproveImage = !productFidelity || productFidelity.verdict === "matched";
+  let next = updateShot(latestMetadata, params.shotId, {
+    state: autoApproveImage ? "image_result_approved" : "image_result_awaiting",
     imageArtifactHash: artifactHash,
     imageArtifactUrl: url,
+    productFidelity,
   });
   next = updateTaskRecord(next, `image:${params.shotId}`, {
     status: "completed",
@@ -2179,7 +2235,8 @@ async function reconcileImageProvider(params: {
     model: requireStagedModel(imagePrompt?.approvedModel, "image"),
     provider: text(imagePrompt?.approvedProvider),
     estimatedCredits: 0,
-    referenceManifestHash: params.plan.referenceManifestHash,
+    referenceManifestHash: imagePrompt?.approvedReferenceManifestHash ?? params.plan.referenceManifestHash,
+    ...(autoApproveImage ? { autoApprove: { userId: params.auth.userId } } : {}),
   });
   if (!imageResultCheckpoint.approvedProvider) {
     throw new Error("STAGED_IMAGE_RESULT_PROVIDER_MISSING");
@@ -2192,20 +2249,22 @@ async function reconcileImageProvider(params: {
     status: "running",
     currentStage: "storyboard_review",
     stageIndex: 6,
+    expectedUpdatedAt,
   });
   await upsertStage({
     db: params.db,
     runId: params.run.id,
     stageKey: "storyboard_review",
-    status: "blocked_needs_user",
+    status: autoApproveImage ? "completed" : "blocked_needs_user",
     output: {
       shotId: params.shotId,
       statusDetail: {
-        state: "image_result_awaiting",
+        state: autoApproveImage ? "image_result_approved" : "image_result_awaiting",
         severity: "info",
-        safeMessage: `ภาพช็อตที่ ${params.shotId} สร้างเสร็จแล้ว โปรดตรวจเทียบกับภาพสินค้าอ้างอิงก่อนอนุมัติ`,
-        nextAction: "ตรวจและอนุมัติภาพ",
-        userActionRequired: true,
+        safeMessage: autoApproveImage
+          ? `ภาพช็อตที่ ${params.shotId} พร้อมใช้งาน`
+          : `ตรวจเทียบภาพช็อตที่ ${params.shotId} กับภาพสินค้าอ้างอิงก่อนสร้างวิดีโอ`,
+        userActionRequired: !autoApproveImage,
       },
     },
   });
@@ -2502,8 +2561,11 @@ function allShotsHaveImageArtifacts(
   metadata: StagedSequentialStoryboardMetadataV1
 ) {
   return metadata.stagedSequentialStoryboard.shots.every(
-    shot =>
-      Boolean(shot.imageArtifactHash?.trim() && shot.imageArtifactUrl?.trim())
+    shot => {
+      const result = checkpointFor(metadata, "image_result", shot.shotId);
+      return Boolean(shot.imageArtifactHash?.trim() && shot.imageArtifactUrl?.trim()) &&
+        !isStagedProductFrameBlocked(shot, result?.state === "approved" && result.contentHash === shot.imageArtifactHash);
+    }
   );
 }
 
@@ -2704,6 +2766,41 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
     return { run: params.run, finalAssemblyApproved: false };
   }
 
+  let productReferences = currentStagedProductReferenceAssessment(metadata);
+  if (!params.reconcileOnly && !productReferences.status && productReferences.urls.length > 0 &&
+      advanceShots.some(shot => {
+        const checkpoint = checkpointFor(metadata, "image_prompt", shot.shotId);
+        const state = metadata.stagedSequentialStoryboard.shots.find(item => item.shotId === shot.shotId);
+        if (!isStagedProductVisibleInShot(shot, plan.product.productName)) return false;
+        const video = checkpointFor(metadata, "video_prompt", shot.shotId);
+        const newImageRequested = !state?.imageArtifactHash && !taskRecord(metadata, shot.shotId, "image")?.taskId &&
+          checkpoint?.state === "approved" && hasExplicitStagedMediaDispatchIntent(checkpoint) &&
+          !checkpoint.consumedAt && !checkpoint.consumedByOperationId;
+        const legacyFrameNeedsReview = state?.imageArtifactUrl && !state.videoArtifactHash &&
+          !getStagedProductFidelity(state) && hasGeneratedStagedImage(metadata, shot.shotId, state.imageArtifactUrl) &&
+          video?.state === "approved" && hasExplicitStagedMediaDispatchIntent(video) && !video.consumedAt;
+        return newImageRequested || legacyFrameNeedsReview;
+      })) {
+    const assessment = await assessStagedProductReferenceImages({
+      ...productReferences,
+      userId: params.auth.userId,
+      tenantId: requireStagedTenantId(params.auth.tenantId, params.run.tenantId),
+      publicUrl: params.runtime.publicUrl,
+      preferredModel: metadata.visionQaModelOverride,
+    });
+    metadata = {
+      ...metadata,
+      stagedPipeline: {
+        ...record(metadata.stagedPipeline),
+        productReferenceAssessment: { hash: productReferences.hash, ...assessment },
+      },
+    };
+    currentRun = await persistRun({
+      db: params.db, run: currentRun, metadata, expectedUpdatedAt: currentRun.updatedAt,
+    });
+    productReferences = { ...productReferences, ...assessment };
+  }
+  const referenceNeedsSelection = stagedProductReferenceNeedsSelection(productReferences.status, productReferences.bundle);
   for (const shot of advanceShots) {
     const imageTask = taskRecord(metadata, shot.shotId, "image");
     if (
@@ -2774,6 +2871,7 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
       !shotState?.imageArtifactHash &&
       !imageCheckpointConsumed
     ) {
+      if (referenceNeedsSelection && isStagedProductVisibleInShot(shot, plan.product.productName)) continue;
       try {
         metadata = (await handleImageProvider({
           ...params,
@@ -2860,6 +2958,8 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
       !shotState?.videoArtifactHash &&
       !videoCheckpointConsumed
     ) {
+      const imageResult = checkpointFor(metadata, "image_result", shot.shotId);
+      if (isStagedProductFrameBlocked(shotState, imageResult?.state === "approved" && imageResult.contentHash === shotState?.imageArtifactHash)) continue;
       if (!shotState?.imageArtifactUrl) {
         await upsertStage({
           db: params.db,
@@ -2877,6 +2977,38 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
           },
         });
         continue;
+      }
+      if (shotState.imageArtifactHash && imageResult && !getStagedProductFidelity(shotState) &&
+          isStagedProductVisibleInShot(shot, plan.product.productName) &&
+          hasGeneratedStagedImage(metadata, shot.shotId, shotState.imageArtifactUrl)) {
+        if (referenceNeedsSelection) continue;
+        // Recorded pre-upgrade generated frames get one check on their first
+        // video request. Uploaded frames already carry explicit user approval.
+        const [beforeInspection] = await params.db.select().from(marketplaceAutoReviewRuns)
+          .where(eq(marketplaceAutoReviewRuns.id, params.run.id)).limit(1);
+        if (!beforeInspection || buildProductionStableHash(beforeInspection.metadataJson) !== buildProductionStableHash(metadata)) {
+          throw new MarketplaceAutoReviewStateWriteConflict();
+        }
+        const fidelity = await verifyStagedProductImage({
+          ...productReferences,
+          imageUrl: shotState.imageArtifactUrl,
+          imageArtifactHash: shotState.imageArtifactHash,
+          userId: params.auth.userId,
+          tenantId: requireStagedTenantId(params.auth.tenantId, params.run.tenantId),
+          publicUrl: params.runtime.publicUrl,
+          preferredModel: metadata.visionQaModelOverride,
+        });
+        metadata = updateShot(metadata, shot.shotId, {
+          productFidelity: fidelity,
+          ...(fidelity.verdict === "matched" ? {} : { state: "image_result_awaiting" }),
+        });
+        if (fidelity.verdict !== "matched") {
+          metadata = replaceCheckpoint(metadata, {
+            ...imageResult, state: "awaiting", approvedHash: null, approvedByUserId: null, approvedAt: null,
+          });
+        }
+        await persistRun({ db: params.db, run: beforeInspection, metadata, expectedUpdatedAt: beforeInspection.updatedAt });
+        if (fidelity.verdict !== "matched") continue;
       }
       try {
         metadata = (await handleVideoProvider({

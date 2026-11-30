@@ -2645,6 +2645,7 @@ export const marketplaceCaptureRouter = router({
             role: z.string().trim().min(1),
             label: z.string().optional(),
             active: z.boolean(),
+            productBundle: z.boolean().optional(),
             characterName: z.string().max(120).optional(),
             characterRole: z.enum(MARKETPLACE_CHARACTER_CAST_ROLES).optional(),
             vdCharacterId: z.string().max(64).optional(),
