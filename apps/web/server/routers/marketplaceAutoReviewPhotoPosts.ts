@@ -12,10 +12,12 @@ import {
   confirmMarketplaceAutoReviewPhotoPostAbsent,
   reconcileMarketplaceAutoReviewPhotoPost,
   resolveUnstartedPhotoPublicationStatus,
+  saveMarketplaceAutoReviewPhotoPostDraft,
   startMarketplaceAutoReviewPhotoPost,
   MARKETPLACE_AUTO_REVIEW_PHOTO_POST_JOB_TYPE,
 } from "../services/marketplaceAutoReviewPhotoPostService";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
+import { getMarketplaceAutoReviewUnpublishedDraft } from "../services/marketplaceAutoReviewDraftService";
 import { getDb } from "../db";
 import { postAffiliateCommentOnPublishedAutoReview } from "../services/marketplaceAutoReviewAffiliateCommentService";
 import {
@@ -68,6 +70,24 @@ export const marketplaceAutoReviewPhotoPostsRouter = router({
     .query(async ({ ctx, input }) => ({
       ...await getMarketplaceAutoReviewPhotoPostReadiness({ tenantId: ctx.tenantId, userId: ctx.user.id, runId: input.runId }),
       featureEnabled: await getTenantFeatureFlag("META_CHANNELS_ENABLED", ctx.tenantId),
+    })),
+
+  saveDraft: tenantPhotoPostProcedure.input(z.object({
+    runId: z.string().trim().min(1).max(64),
+    snapshot: publishSnapshotSchema,
+  }).strict()).mutation(({ ctx, input }) => saveMarketplaceAutoReviewPhotoPostDraft({
+    tenantId: ctx.tenantId,
+    userId: ctx.user.id,
+    runId: input.runId,
+    snapshot: input.snapshot,
+  })),
+
+  draft: tenantPhotoPostProcedure.input(z.object({ runId: z.string().trim().min(1).max(64) }).strict())
+    .query(({ ctx, input }) => getMarketplaceAutoReviewUnpublishedDraft({
+      tenantId: ctx.tenantId,
+      userId: ctx.user.id,
+      runId: input.runId,
+      format: "facebook_photo_post",
     })),
 
   publish: photoPostPublishProcedure.input(z.object({

@@ -24,6 +24,9 @@ import { publishFacebookPagePhoto, readFacebookPagePhoto } from "./facebookPhoto
 import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
 import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
 import { validateLegacyCommercialPublish } from "./legacyComplianceService";
+import {
+  saveMarketplaceAutoReviewUnpublishedDraft,
+} from "./marketplaceAutoReviewDraftService";
 
 export const MARKETPLACE_AUTO_REVIEW_PHOTO_POST_JOB_TYPE = "social.facebook.photo.publish";
 const PHOTO_POST_CONTRACT_VERSION = "feature-187-v1";
@@ -366,6 +369,22 @@ async function verifySelectedPage(input: { tenantId: string; userId: number; pag
   const selected = pages.find(page => page.id === input.pageId);
   if (!selected?.publishingReady || selected.provider !== "meta") fail("FACEBOOK_PAGE_NOT_READY", selected?.publishingIssue ?? "Select an active Facebook Page with verified publishing permission");
   return selected;
+}
+
+export async function saveMarketplaceAutoReviewPhotoPostDraft(input: {
+  tenantId: string;
+  userId: number;
+  runId: string;
+  snapshot: z.infer<typeof snapshotSchema>;
+}) {
+  const snapshot = snapshotSchema.parse(input.snapshot);
+  return saveMarketplaceAutoReviewUnpublishedDraft({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    runId: input.runId,
+    format: "facebook_photo_post",
+    snapshot,
+  });
 }
 
 export async function startMarketplaceAutoReviewPhotoPost(input: {

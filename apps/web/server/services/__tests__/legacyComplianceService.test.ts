@@ -75,23 +75,22 @@ describe("Legacy compliance publishing enforcement", () => {
     expect(submissions.every((item) => item.checkpoint === "FINAL_PUBLISH" && item.action === "PUBLISH_COMMERCIAL")).toBe(true);
   });
 
-  it("keeps media bytes and claim text out of the Core request", async () => {
-    let captured: LegacyComplianceSubmission | null = null;
+  it("fails closed for commercial media until stored bytes have a real multimodal scan", async () => {
     const publishValidation = vi.fn(async (_tenantId: string, submission: LegacyComplianceSubmission) => {
-      captured = submission;
       return baseResponse(submission);
     });
-    await validateLegacyCommercialPublish({
+    await expect(validateLegacyCommercialPublish({
       tenantId: "tenant-1",
       entityRef: "social-post:14",
       platform: "facebook",
       contentText: "Specific claim text",
       mediaRefs: ["https://cdn.example/final.mp4"],
       metadata: { source: "marketplace_auto_review_photo_post" },
-    }, { client: { publishValidation } as any });
-    expect(captured).not.toHaveProperty("contentText");
-    expect(captured).not.toHaveProperty("mediaRefs");
-    expect(captured?.contentDigest).toMatch(/^[a-f0-9]{64}$/);
+    }, { client: { publishValidation } as any })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: expect.stringContaining("ยังตรวจวิเคราะห์ภาพและเสียงในสื่อโฆษณาโดยตรงไม่ได้"),
+    });
+    expect(publishValidation).not.toHaveBeenCalled();
   });
 
   it("sends pattern matches as advisory candidates and fails closed at commercial publish", async () => {
@@ -120,24 +119,20 @@ describe("Legacy compliance publishing enforcement", () => {
     expect(JSON.stringify(submissions[0])).not.toContain("รับประกันผล");
   });
 
-  it("runs an advisory generated-media scan before the required final publish check", async () => {
-    const mediaSubmissions: LegacyComplianceSubmission[] = [];
+  it("does not treat metadata-only media scan receipts as multimodal evidence", async () => {
     const publishValidation = vi.fn(async (_tenantId: string, submission: LegacyComplianceSubmission) => baseResponse(submission));
     const mediaScan = vi.fn(async (_tenantId: string, submission: LegacyComplianceSubmission) => {
-      mediaSubmissions.push(submission);
       return baseResponse(submission);
     });
-    const result = await validateLegacyCommercialPublish({
+    await expect(validateLegacyCommercialPublish({
       tenantId: "tenant-1",
       entityRef: "social-post:15",
       platform: "facebook",
       contentText: "Commercial post",
       mediaRefs: ["https://cdn.example/final.mp4"],
       metadata: { source: "marketplace_auto_review_reels" },
-    }, { client: { publishValidation, mediaScan } as any });
-    expect(mediaScan).toHaveBeenCalledOnce();
-    expect(mediaSubmissions[0]).toMatchObject({ action: "CONTINUE_STORY", checkpoint: "GENERATED_MEDIA", mediaType: "video" });
-    expect(result.mediaChecks).toHaveLength(1);
-    expect(result.checks).toHaveLength(1);
+    }, { client: { publishValidation, mediaScan } as any })).rejects.toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(mediaScan).not.toHaveBeenCalled();
+    expect(publishValidation).not.toHaveBeenCalled();
   });
 });

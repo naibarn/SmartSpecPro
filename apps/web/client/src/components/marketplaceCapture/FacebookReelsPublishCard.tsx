@@ -65,7 +65,35 @@ function normalizedHashtags(value: string): string[] {
   return value.split(/\s+/).filter(Boolean).map(tag => `#${tag.replace(/^#+/, "")}`);
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function savedDraftHashtags(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > AUTO_REVIEW_PUBLISH_MAX_HASHTAGS || value.some(tag => typeof tag !== "string")) return null;
+  const hashtags = (value as string[]).map(tag => `#${tag.replace(/^#+/, "")}`);
+  return hashtags.every(tag => AUTO_REVIEW_PUBLISH_HASHTAG.test(tag)) ? hashtags : null;
+}
+
+function isAffiliateMode(value: unknown): value is AffiliateMode {
+  return value === "description" || value === "first_comment" || value === "manual_native" || value === "none";
+}
+
 function publishErrorMessage(message: string, minimumScheduleMinutes = 30): string {
+  if (message.includes("ยังตรวจวิเคราะห์ภาพและเสียงในสื่อโฆษณาโดยตรงไม่ได้")) {
+    return "ระบบยังตรวจภาพและเสียงในสื่อโฆษณาโดยตรงไม่ได้ บันทึกฉบับร่างไว้ได้ แต่ยังส่งเผยแพร่ไม่ได้จนกว่าจะตรวจสื่อครบ";
+  }
+  if (message.includes("ยังตรวจสอบข้อมูลการอนุญาตของสินค้าไม่ได้")) {
+    return "ยังยืนยันข้อมูลการอนุญาตของสินค้าไม่ได้ บันทึกฉบับร่างไว้ก่อน แล้วลองตรวจอีกครั้งเมื่อบริการพร้อม";
+  }
+  if (message.includes("ยังตรวจสอบการโฆษณาสินค้าไม่ได้")) {
+    return "ยังตรวจเนื้อหาและสื่อกับนโยบายไม่ได้ บันทึกเป็นฉบับร่างได้ และจะยังไม่มีการส่งไป Facebook";
+  }
+  if (message.includes("ผลตรวจไม่ตรงกับเนื้อหาฉบับปัจจุบัน")) {
+    return "เนื้อหาเปลี่ยนหลังการตรวจ กรุณาตรวจใหม่ก่อนเผยแพร่ หรือบันทึกเป็นฉบับร่างไว้ก่อน";
+  }
   switch (message.split(":")[0]) {
     case "AUTO_REVIEW_FACEBOOK_SERIES_PAGE_CHANGED":
       return "เพจของซีรีส์เปลี่ยนแล้ว กรุณาตรวจเพจปลายทางก่อนกดเผยแพร่อีกครั้ง";
@@ -140,11 +168,14 @@ export function FacebookReelsPublishCard(props: {
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
   const [scheduleAt, setScheduleAt] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  const [reelDraftOverride, setReelDraftOverride] = useState<{ caption: string; hashtags: string[] } | null>(null);
   const scheduleMinimumMinutes = format === "reel" ? 30 : 10;
   const readiness = trpc.marketplaceAutoReviewReels.readiness.useQuery({ runId: props.runId }, {
     retry: false,
     refetchInterval: query => /^(FINAL_VIDEO_NOT_READY|PRIVATE_RENDER_ARTIFACT_UNAVAILABLE):/.test(query.state.data?.reason ?? "") ? 5_000 : false,
   });
+  const reelDraftQuery = trpc.marketplaceAutoReviewReels.draft.useQuery({ runId: props.runId }, { retry: false });
   const history = trpc.marketplaceAutoReviewReels.history.useQuery({ runId: props.runId }, {
     retry: false,
     refetchInterval: query => (query.state.data ?? []).some(item => IN_PROGRESS.has(String(item.status))) ? 5_000 : false,
@@ -159,6 +190,14 @@ export function FacebookReelsPublishCard(props: {
       if (error.message === "AUTO_REVIEW_FACEBOOK_SERIES_PAGE_CHANGED") void pagePreference.refetch();
     },
   });
+  const saveReelDraft = trpc.marketplaceAutoReviewReels.saveDraft.useMutation({
+    onSuccess: async result => {
+      setError(null);
+      setDraftSavedAt(result.savedAt);
+      await reelDraftQuery.refetch();
+    },
+    onError: () => setError("บันทึกฉบับร่าง Reel ไม่สำเร็จ งานยังไม่ถูกเผยแพร่ กรุณาลองอีกครั้ง"),
+  });
   const reconcile = trpc.marketplaceAutoReviewReels.reconcile.useMutation({
     onSuccess: async () => { await history.refetch(); },
     onError: () => setError("ตรวจสถานะ Reel กับ Facebook ไม่สำเร็จ กรุณาลองใหม่ภายหลัง"),
@@ -172,6 +211,7 @@ export function FacebookReelsPublishCard(props: {
     onError: () => setError("โพสต์ Affiliate Link ในคอมเมนต์ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์เพจและสถานะโพสต์ก่อน"),
   });
   const photoReadiness = trpc.marketplaceAutoReviewPhotoPosts.readiness.useQuery({ runId: props.runId }, { retry: false });
+  const photoDraftQuery = trpc.marketplaceAutoReviewPhotoPosts.draft.useQuery({ runId: props.runId }, { retry: false });
   const { refetch: refetchPhotoReadiness } = photoReadiness;
   const pagePreference = trpc.marketplaceAutoReviewPhotoPosts.pagePreference.useQuery(
     { runId: props.runId },
@@ -202,6 +242,14 @@ export function FacebookReelsPublishCard(props: {
       if (error.message === "AUTO_REVIEW_FACEBOOK_SERIES_PAGE_CHANGED") void pagePreference.refetch();
     },
   });
+  const savePhotoDraft = trpc.marketplaceAutoReviewPhotoPosts.saveDraft.useMutation({
+    onSuccess: async result => {
+      setError(null);
+      setDraftSavedAt(result.savedAt);
+      await photoDraftQuery.refetch();
+    },
+    onError: () => setError("บันทึกฉบับร่าง Photo Post ไม่สำเร็จ งานยังไม่ถูกเผยแพร่ กรุณาลองอีกครั้ง"),
+  });
   const reconcilePhoto = trpc.marketplaceAutoReviewPhotoPosts.reconcile.useMutation({
     onSuccess: async () => { await photoHistory.refetch(); },
     onError: () => setError("ตรวจสถานะ Photo Post กับ Facebook ไม่สำเร็จ กรุณาลองใหม่ภายหลัง"),
@@ -215,12 +263,12 @@ export function FacebookReelsPublishCard(props: {
     onError: () => setError("โพสต์ Affiliate Link ในคอมเมนต์ไม่สำเร็จ กรุณาตรวจสอบสิทธิ์เพจและสถานะโพสต์ก่อน"),
   });
 
-  const reelCaption = props.initialCaption?.trim()
+  const reelCaption = reelDraftOverride?.caption ?? (props.initialCaption?.trim()
     ? props.initialCaption
-    : readiness.data?.savedCaption ?? photoReadiness.data?.savedCaption ?? props.initialCaption ?? "";
-  const sourceHashtags = props.initialHashtags?.length
+    : readiness.data?.savedCaption ?? photoReadiness.data?.savedCaption ?? props.initialCaption ?? "");
+  const sourceHashtags = reelDraftOverride?.hashtags ?? (props.initialHashtags?.length
     ? props.initialHashtags
-    : readiness.data?.savedHashtags ?? photoReadiness.data?.savedHashtags ?? props.initialHashtags ?? [];
+    : readiness.data?.savedHashtags ?? photoReadiness.data?.savedHashtags ?? props.initialHashtags ?? []);
   const reelHashtags = sourceHashtags.map(tag => `#${tag.replace(/^#+/, "")}`).join(" ");
   const selectedPhotoVariant = photoVariant as PhotoVariant;
   const savedPhotoCaption = props.initialPhotoCaptions?.[selectedPhotoVariant];
@@ -243,6 +291,8 @@ export function FacebookReelsPublishCard(props: {
     setScheduleEnabled(false);
     setScheduleAt("");
     setError(null);
+    setDraftSavedAt(null);
+    setReelDraftOverride(null);
   }, [props.runId]);
 
   useEffect(() => {
@@ -472,8 +522,13 @@ export function FacebookReelsPublishCard(props: {
             <TextArea label="ข้อความเปิดเผยความสัมพันธ์เชิงพาณิชย์ (ถ้ามี)" value={commercialDisclosure} onChange={setCommercialDisclosure} rows={2} maxLength={500} width="100%" placeholder="เว้นว่างได้ หากระบุไว้ใน Caption แล้วหรือไม่มีข้อความเพิ่มเติม" />
             <Banner title="ภาพนี้สร้างด้วย AI" collapsible={false}><Text>กรุณาตรวจและเปิดเผยตามข้อกำหนดของ Facebook ก่อนเผยแพร่ การเผยแพร่ภาพผ่าน API นี้ไม่มีช่องส่งค่า is_ai_generated โดยเฉพาะ</Text></Banner>
             {photoHistoryHasUncertain ? <Banner title={selectedPhotoAlreadyPublished ? "ภาพนี้เผยแพร่แล้ว" : "ต้องตรวจสอบสถานะก่อนส่งซ้ำ"} collapsible={false}><Text>{selectedPhotoAlreadyPublished ? "ภาพที่เลือกนี้มีประวัติ Facebook ยืนยันเผยแพร่แล้ว เลือกภาพอื่นเพื่อสร้างโพสต์ใหม่" : "Facebook อาจได้รับคำขอของภาพที่เลือกแล้ว กรุณาตรวจประวัติก่อนส่งภาพเดิมซ้ำ"}</Text></Banner> : null}
+            {photoDraftQuery.data ? <Banner title="มีฉบับร่าง Photo Post ที่ยังไม่เผยแพร่" collapsible={false}><Text>บันทึกเมื่อ {formatScheduledAt(photoDraftQuery.data.savedAt) ?? photoDraftQuery.data.savedAt}</Text><Button label="โหลดฉบับร่าง" variant="secondary" onClick={restorePhotoDraft} /></Banner> : null}
+            {draftSavedAt ? <Banner title="บันทึกฉบับร่างแล้ว" collapsible={false}><Text>ฉบับร่างนี้ยังไม่ถูกส่งไป Facebook</Text></Banner> : null}
             {error ? <Banner title="ส่งงานไม่สำเร็จ" collapsible={false}><Text>{error}</Text></Banner> : null}
-            <HStack hAlign="end"><Button label={affiliateMode === "manual_native" ? "เตรียมข้อความและภาพสำหรับติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Photo Post" : "เผยแพร่ Photo Post"} variant="primary" isLoading={publishPhoto.isPending} isDisabled={!photoCanPublish || (scheduleEnabled && (!scheduleAt || affiliateMode === "manual_native"))} onClick={publishSelectedPhoto} /></HStack>
+            <HStack hAlign="end">
+              <Button label="บันทึกฉบับร่าง Photo Post" variant="secondary" isLoading={savePhotoDraft.isPending} isDisabled={!caption.trim() || invalidHashtags} onClick={savePhotoUnpublishedDraft} />
+              <Button label={affiliateMode === "manual_native" ? "เตรียมข้อความและภาพสำหรับติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Photo Post" : "เผยแพร่ Photo Post"} variant="primary" isLoading={publishPhoto.isPending} isDisabled={!photoCanPublish || (scheduleEnabled && (!scheduleAt || affiliateMode === "manual_native"))} onClick={publishSelectedPhoto} />
+            </HStack>
             <Heading level={4}>สถานะและประวัติ Photo Post</Heading>
             {photoHistory.isLoading ? <Text>กำลังโหลดประวัติ</Text> : null}
             {photoHistory.isError ? <Text>โหลดประวัติไม่สำเร็จ กรุณาลองใหม่ก่อนส่งงาน</Text> : null}
@@ -537,6 +592,68 @@ export function FacebookReelsPublishCard(props: {
       },
     });
   };
+
+  const saveReelUnpublishedDraft = () => {
+    if (!caption.trim() || invalidHashtags) return;
+    saveReelDraft.mutate({
+      runId: props.runId,
+      snapshot: {
+        caption,
+        hashtags: parsedHashtags,
+        affiliateMode,
+        aiGenerated,
+        commercialDisclosure,
+        ...(affiliateMode === "none" ? { allowNoAffiliate } : {}),
+      },
+    });
+  };
+
+  function savePhotoUnpublishedDraft() {
+    if (!caption.trim() || invalidHashtags) return;
+    savePhotoDraft.mutate({
+      runId: props.runId,
+      snapshot: {
+        variant: selectedPhotoVariant,
+        caption,
+        hashtags: parsedHashtags,
+        affiliateMode,
+        commercialDisclosure,
+        ...(affiliateMode === "none" ? { allowNoAffiliate } : {}),
+      },
+    });
+  }
+
+  const restoreReelDraft = () => {
+    const snapshot = asRecord(reelDraftQuery.data?.snapshot);
+    const hashtags = savedDraftHashtags(snapshot?.hashtags);
+    if (!snapshot || typeof snapshot.caption !== "string" || !snapshot.caption.trim() || !hashtags || !isAffiliateMode(snapshot.affiliateMode)) return;
+    setReelDraftOverride({ caption: snapshot.caption, hashtags });
+    setAffiliateMode(snapshot.affiliateMode);
+    setAiGenerated(typeof snapshot.aiGenerated === "boolean" ? snapshot.aiGenerated : true);
+    setCommercialDisclosure(typeof snapshot.commercialDisclosure === "string" ? snapshot.commercialDisclosure : "");
+    setAllowNoAffiliate(snapshot.allowNoAffiliate === true);
+    setScheduleEnabled(false);
+    setScheduleAt("");
+    setDraftSavedAt(null);
+    setError(null);
+  };
+
+  function restorePhotoDraft() {
+    const snapshot = asRecord(photoDraftQuery.data?.snapshot);
+    const hashtags = savedDraftHashtags(snapshot?.hashtags);
+    if (!snapshot || typeof snapshot.caption !== "string" || !snapshot.caption.trim() || !hashtags || !isAffiliateMode(snapshot.affiliateMode) ||
+        typeof snapshot.variant !== "string" || !Object.hasOwn(PHOTO_VARIANT_LABELS, snapshot.variant)) return;
+    const variant = snapshot.variant as PhotoVariant;
+    setPhotoVariant(variant);
+    setPhotoDrafts(current => ({ ...current, [variant]: { caption: snapshot.caption as string, hashtags: hashtags.join(" ") } }));
+    setAffiliateMode(snapshot.affiliateMode);
+    setCommercialDisclosure(typeof snapshot.commercialDisclosure === "string" ? snapshot.commercialDisclosure : "");
+    setAllowNoAffiliate(snapshot.allowNoAffiliate === true);
+    setScheduleEnabled(false);
+    setScheduleAt("");
+    setDraftSavedAt(null);
+    setError(null);
+  }
 
   return (
     <Card>
@@ -621,8 +738,11 @@ export function FacebookReelsPublishCard(props: {
         />
         <CheckboxInput label="วิดีโอนี้สร้างหรือดัดแปลงด้วย AI" value={aiGenerated} onChange={setAiGenerated} />
         <Text type="supporting" color="secondary">การระบุ AI แยกจากการเปิดเผยความสัมพันธ์เชิงพาณิชย์</Text>
+        {reelDraftQuery.data ? <Banner title="มีฉบับร่าง Reel ที่ยังไม่เผยแพร่" collapsible={false}><Text>บันทึกเมื่อ {formatScheduledAt(reelDraftQuery.data.savedAt) ?? reelDraftQuery.data.savedAt}</Text><Button label="โหลดฉบับร่าง" variant="secondary" onClick={restoreReelDraft} /></Banner> : null}
+        {draftSavedAt ? <Banner title="บันทึกฉบับร่างแล้ว" collapsible={false}><Text>ฉบับร่างนี้ยังไม่ถูกส่งไป Facebook</Text></Banner> : null}
         {error ? <Banner title="ส่งงานไม่สำเร็จ" collapsible={false}><Text>{error}</Text></Banner> : null}
         <HStack hAlign="end">
+          <Button label="บันทึกฉบับร่าง Reel" variant="secondary" isLoading={saveReelDraft.isPending} isDisabled={!caption.trim() || invalidHashtags} onClick={saveReelUnpublishedDraft} />
           <Button label={affiliateMode === "manual_native" ? "เตรียมส่งต่อให้ติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Reel" : "เผยแพร่ Reel"} variant="primary" isLoading={publish.isPending} isDisabled={(!canPublish && !canPrepareManualHandoff) || (scheduleEnabled && (!scheduleAt || affiliateMode === "manual_native"))} onClick={submit} />
         </HStack>
         <Heading level={4}>สถานะและประวัติการเผยแพร่</Heading>

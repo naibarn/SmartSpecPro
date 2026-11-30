@@ -49,6 +49,13 @@ export function validateLegacyCommercialPublish(
   const commercialSignals = deriveCommercialSignals(context);
   if (!commercialSignals.commercial) return Promise.resolve({ commercial: false, checks: [] });
 
+  if ((context.mediaRefs?.length ?? 0) > 0) {
+    return Promise.reject(new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "ยังตรวจวิเคราะห์ภาพและเสียงในสื่อโฆษณาโดยตรงไม่ได้ กรุณาบันทึกฉบับร่างและตรวจอีกครั้งเมื่อระบบตรวจสื่อพร้อม",
+    }));
+  }
+
   const client = options.client ?? new LegacyComplianceClient();
   const contentDigest = digestArtifact(context);
   const contentVersion = buildContentVersion(context);

@@ -17,6 +17,10 @@ const mocks = vi.hoisted(() => ({
   history: [] as any[],
   historyError: false,
   photoMutate: vi.fn(),
+  saveReelDraft: vi.fn(),
+  savePhotoDraft: vi.fn(),
+  reelDraft: null as any,
+  photoDraft: null as any,
   confirmPhotoMutate: vi.fn(),
   refetchPhotos: vi.fn(),
   savePagePreference: vi.fn(),
@@ -45,8 +49,10 @@ vi.mock("@/lib/trpc", () => ({
     },
     marketplaceAutoReviewReels: {
       readiness: { useQuery: () => ({ data: mocks.readiness, isLoading: false, isError: false }) },
+      draft: { useQuery: () => ({ data: mocks.reelDraft, refetch: mocks.refetch }) },
       history: { useQuery: () => ({ data: mocks.history, isLoading: false, isError: mocks.historyError, refetch: mocks.refetch }) },
       publish: { useMutation: () => ({ mutate: mocks.mutate, isPending: false }) },
+      saveDraft: { useMutation: () => ({ mutate: mocks.saveReelDraft, isPending: false }) },
       reconcile: { useMutation: () => ({ mutate: mocks.mutate, isPending: false }) },
       resume: { useMutation: () => ({ mutate: mocks.mutate, isPending: false }) },
       postAffiliateComment: { useMutation: () => ({ mutate: mocks.mutate, isPending: false }) },
@@ -55,8 +61,10 @@ vi.mock("@/lib/trpc", () => ({
       pagePreference: { useQuery: () => ({ data: mocks.pagePreference, refetch: vi.fn() }) },
       savePagePreference: { useMutation: () => ({ mutate: mocks.savePagePreference, isPending: false }) },
       readiness: { useQuery: () => ({ data: mocks.photoReadiness, isLoading: false, isError: false, refetch: mocks.refetchPhotos }) },
+      draft: { useQuery: () => ({ data: mocks.photoDraft, refetch: mocks.refetchPhotos }) },
       history: { useQuery: () => ({ data: mocks.photoHistory, isLoading: false, isError: false, refetch: mocks.refetch }) },
       publish: { useMutation: () => ({ mutate: mocks.photoMutate, isPending: false }) },
+      saveDraft: { useMutation: () => ({ mutate: mocks.savePhotoDraft, isPending: false }) },
       reconcile: { useMutation: () => ({ mutate: mocks.photoMutate, isPending: false }) },
       confirmAbsentAndAllowRetry: { useMutation: () => ({ mutate: mocks.confirmPhotoMutate, isPending: false }) },
       postAffiliateComment: { useMutation: () => ({ mutate: mocks.photoMutate, isPending: false }) },
@@ -105,6 +113,10 @@ describe("FacebookReelsPublishCard", () => {
     mocks.history = [];
     mocks.historyError = false;
     mocks.photoMutate.mockReset();
+    mocks.saveReelDraft.mockReset();
+    mocks.savePhotoDraft.mockReset();
+    mocks.reelDraft = null;
+    mocks.photoDraft = null;
     mocks.confirmPhotoMutate.mockReset();
     mocks.refetchPhotos.mockReset();
     mocks.savePagePreference.mockReset();
@@ -178,6 +190,106 @@ describe("FacebookReelsPublishCard", () => {
       runId: "run-1", pageId: 12,
       snapshot: { caption: "Saved caption", hashtags: ["#saved"], affiliateMode: "description", aiGenerated: true, commercialDisclosure: "Affiliate disclosure" },
     });
+  });
+
+  it("saves a Reel snapshot as an unpublished draft without starting publication", () => {
+    render(<FacebookReelsPublishCard runId="run-1" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "บันทึกฉบับร่าง Reel" }));
+
+    expect(mocks.saveReelDraft).toHaveBeenCalledWith({
+      runId: "run-1",
+      snapshot: {
+        caption: "Saved caption",
+        hashtags: ["#saved"],
+        affiliateMode: "description",
+        aiGenerated: true,
+        commercialDisclosure: "",
+      },
+    });
+    expect(mocks.mutate).not.toHaveBeenCalled();
+  });
+
+  it("restores a saved Reel draft into the publishing snapshot for a fresh final check", () => {
+    mocks.reelDraft = {
+      schemaVersion: 1,
+      format: "facebook_reel",
+      savedAt: "2026-11-30T12:00:00.000Z",
+      contentDigest: "a".repeat(64),
+      snapshot: {
+        caption: "Saved draft copy",
+        hashtags: ["#draft"],
+        affiliateMode: "first_comment",
+        aiGenerated: true,
+        commercialDisclosure: "Draft disclosure",
+      },
+    };
+    render(<FacebookReelsPublishCard runId="run-1" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "โหลดฉบับร่าง" }));
+    fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Reel" }));
+
+    expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({
+      runId: "run-1",
+      snapshot: expect.objectContaining({
+        caption: "Saved draft copy",
+        hashtags: ["#draft"],
+        affiliateMode: "first_comment",
+        commercialDisclosure: "Draft disclosure",
+      }),
+    }));
+  });
+
+  it("saves a Photo Post snapshot without starting publication", () => {
+    render(<FacebookReelsPublishCard runId="run-1" initialPhotoCaptions={{
+      caption_source: { status: "completed", caption: "Photo draft", hashtags: ["photo_tag"] },
+    }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
+    fireEvent.click(screen.getByRole("button", { name: "บันทึกฉบับร่าง Photo Post" }));
+
+    expect(mocks.savePhotoDraft).toHaveBeenCalledWith({
+      runId: "run-1",
+      snapshot: expect.objectContaining({
+        variant: "caption_source",
+        caption: "Photo draft",
+        hashtags: ["#photo_tag"],
+        affiliateMode: "description",
+      }),
+    });
+    expect(mocks.photoMutate).not.toHaveBeenCalled();
+  });
+
+  it("restores a saved Photo Post draft for editing before the final publish check", () => {
+    mocks.photoDraft = {
+      schemaVersion: 1,
+      format: "facebook_photo_post",
+      savedAt: "2026-11-30T12:00:00.000Z",
+      contentDigest: "b".repeat(64),
+      snapshot: {
+        variant: "product_reference",
+        caption: "Saved photo draft",
+        hashtags: ["#product"],
+        affiliateMode: "description",
+        commercialDisclosure: "Photo disclosure",
+      },
+    };
+    render(<FacebookReelsPublishCard runId="run-1" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
+    fireEvent.click(screen.getByRole("button", { name: "โหลดฉบับร่าง" }));
+    expect(screen.getByLabelText("Caption สำหรับภาพนี้")).toHaveValue("Saved photo draft");
+    expect(screen.getByLabelText("Hashtag สำหรับภาพนี้")).toHaveValue("#product");
+    fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Photo Post" }));
+
+    expect(mocks.photoMutate).toHaveBeenCalledWith(expect.objectContaining({
+      runId: "run-1",
+      snapshot: expect.objectContaining({
+        variant: "product_reference",
+        caption: "Saved photo draft",
+        hashtags: ["#product"],
+        commercialDisclosure: "Photo disclosure",
+      }),
+    }));
   });
 
   it("uses a separate editable caption and hashtags for each photo while keeping the Reel caption", () => {

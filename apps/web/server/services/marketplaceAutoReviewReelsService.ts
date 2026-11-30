@@ -36,6 +36,9 @@ import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAff
 import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
 import { storageStreamFile } from "../storage";
 import { validateLegacyCommercialPublish } from "./legacyComplianceService";
+import {
+  saveMarketplaceAutoReviewUnpublishedDraft,
+} from "./marketplaceAutoReviewDraftService";
 
 export const MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE = "social.facebook.reels.publish";
 const MARKETPLACE_REELS_CONTRACT_VERSION = "feature-186-v1";
@@ -282,6 +285,22 @@ export async function getMarketplaceAutoReviewReelsReadiness(input: {
     hasAffiliateLink: Boolean(pkg.affiliateUrl),
     finalArtifactId: pkg.artifact.id,
   };
+}
+
+export async function saveMarketplaceAutoReviewReelsDraft(input: {
+  tenantId: string;
+  userId: number;
+  runId: string;
+  snapshot: z.infer<typeof publishSnapshotSchema>;
+}) {
+  const snapshot = publishSnapshotSchema.parse(input.snapshot);
+  return saveMarketplaceAutoReviewUnpublishedDraft({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    runId: input.runId,
+    format: "facebook_reel",
+    snapshot,
+  });
 }
 
 export async function startMarketplaceAutoReviewReelsPublish(input: {

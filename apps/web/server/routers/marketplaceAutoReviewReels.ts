@@ -11,6 +11,7 @@ import {
   reconcileMarketplaceAutoReviewReelsPublication,
   resolveUnstartedReelsPublicationStatus,
   resumeMarketplaceAutoReviewReelsUpload,
+  saveMarketplaceAutoReviewReelsDraft,
   startMarketplaceAutoReviewReelsPublish,
   MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE,
 } from "../services/marketplaceAutoReviewReelsService";
@@ -18,14 +19,20 @@ import { resolveTenantIdVarchar } from "../services/tenantContext";
 import { getDb } from "../db";
 import { postAffiliateCommentOnPublishedAutoReview } from "../services/marketplaceAutoReviewAffiliateCommentService";
 import { assertMarketplaceAutoReviewSeriesFacebookPage } from "../services/marketplaceAutoReviewFacebookPagePreferenceService";
+import { getMarketplaceAutoReviewUnpublishedDraft } from "../services/marketplaceAutoReviewDraftService";
 
-const reelsProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+const reelsTenantProcedure = protectedProcedure.use(async ({ ctx, next }) => {
   const tenantId = resolveTenantIdVarchar(ctx.tenantId, ctx.user.currentTenantId);
   if (!tenantId) throw new TRPCError({ code: "BAD_REQUEST", message: "Tenant context is required" });
+  return next({ ctx: { ...ctx, tenantId } });
+});
+
+const reelsProcedure = reelsTenantProcedure.use(async ({ ctx, next }) => {
+  const tenantId = ctx.tenantId;
   if (!await getTenantFeatureFlag("META_CHANNELS_ENABLED", tenantId)) {
     throw new TRPCError({ code: "FORBIDDEN", message: "Meta Channels are disabled for this tenant" });
   }
-  return next({ ctx: { ...ctx, tenantId } });
+  return next({ ctx });
 });
 
 const snapshotSchema = z.object({
@@ -40,6 +47,24 @@ const snapshotSchema = z.object({
 export const marketplaceAutoReviewReelsRouter = router({
   readiness: reelsProcedure.input(z.object({ runId: z.string().trim().min(1).max(64) }).strict())
     .query(({ ctx, input }) => getMarketplaceAutoReviewReelsReadiness({ tenantId: ctx.tenantId, userId: ctx.user.id, runId: input.runId })),
+
+  saveDraft: reelsTenantProcedure.input(z.object({
+    runId: z.string().trim().min(1).max(64),
+    snapshot: snapshotSchema,
+  }).strict()).mutation(({ ctx, input }) => saveMarketplaceAutoReviewReelsDraft({
+    tenantId: ctx.tenantId,
+    userId: ctx.user.id,
+    runId: input.runId,
+    snapshot: input.snapshot,
+  })),
+
+  draft: reelsTenantProcedure.input(z.object({ runId: z.string().trim().min(1).max(64) }).strict())
+    .query(({ ctx, input }) => getMarketplaceAutoReviewUnpublishedDraft({
+      tenantId: ctx.tenantId,
+      userId: ctx.user.id,
+      runId: input.runId,
+      format: "facebook_reel",
+    })),
 
   publish: reelsProcedure.input(z.object({
     runId: z.string().trim().min(1).max(64),
