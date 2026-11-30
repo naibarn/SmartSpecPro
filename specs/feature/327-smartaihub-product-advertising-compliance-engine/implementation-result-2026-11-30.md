@@ -5,8 +5,10 @@
 ## Incremental checkpoint — 2026-11-30
 
 - Legacy source checkpoint `c410d9709e2822ff7623a3098767fef426074fb6` adds a product-compliance summary to the authenticated Auto Review setup route. It shows category/classification, product authorization, advertising-license and assessment states, scoped findings and policy sources; it offers a server-backed recheck and evidence-review navigation while preserving draft generation on lookup failure.
-- Focused UI verification: `MarketplaceAutoReviewCompliancePanel.test.tsx` and `MarketplaceAutoReviewSetupPage.test.tsx`, **2 files / 5 tests passed**. These tests establish the component and route composition only; this checkpoint has not yet been built or deployed, and is not browser-UAT evidence.
+- Focused UI verification: `MarketplaceAutoReviewCompliancePanel.test.tsx` and `MarketplaceAutoReviewSetupPage.test.tsx`, **2 files / 5 tests passed**. These tests establish the component and route composition only; the browser route check below does not replace authenticated workflow UAT.
 - Code inspection confirms scheduled Upload-Post dispatch calls `validateLegacyCommercialPublish` after it claims the due row and before it resolves the provider connection or calls the provider (`apps/web/server/services/uploadPostService.ts:1258`). The earlier gap claiming the due-time check was absent is incorrect and is removed below.
+- Canonical build passed for source `848850db05cedc770646ccc3cdf8912ed35b847c`, artifact digest `sha256:55f861435e08637cbb0d269cef07affa313a9dd066dc64b3ff6dcc93e9806326`; Cloudflare staging publication was skipped for the legacy Debian target.
+- The immutable `legacy-debian-dev` controller deployed release `smartspec-web-848850db05cedc770646ccc3cdf8912ed35b847c-dd275ba2408b` to `smartaihub.app`, with `smartspec-web.service` and its Node worker reporting runtime revision `848850db05cedc770646ccc3cdf8912ed35b847c`, `HEALTHY`, and health HTTP 200. Public `/`, `/health`, and `/marketplace/auto-review/new/compliance-uat` returned 200; `MarketplaceAutoReviewSetupPage-D39zLGRw.js` returned 200. Anonymous diagnostics correctly returned 403. No authenticated user session was available for browser UAT.
 
 The discovery, repository mapping, regulatory source survey, API/DB/UI proposals, governance model, and implementation roadmap remain in [`docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md`](../../../../docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md). This file records implementation and runtime evidence discovered after approval.
 
@@ -15,7 +17,7 @@ The discovery, repository mapping, regulatory source survey, API/DB/UI proposals
 | Repository | Integrated source | Result |
 |---|---|---|
 | `smartaihub-platform` | `79822daa2fb36bf794ce221453dacb6cc32e53ab` | Core policy API, deterministic evaluator, source-freshness monitor, SDK client, regression/activation controls |
-| `SmartSpecPro` | `9079aca25c5e777b5287a0c558fd5426fbfd8d56` | Legacy adapter, product evidence data plane, Vertical Drama tie-in check, publishing gates, admin/product UI, additive migrations |
+| `SmartSpecPro` | `848850db05cedc770646ccc3cdf8912ed35b847c` | Legacy adapter, product evidence data plane, Vertical Drama tie-in check, publishing gates, Auto Review product compliance UI, admin/product UI, additive migrations |
 
 - Modular DEV controller: `modular-debian-dev`, `aimarkethubs.com`, Core 3200. Result `DEPLOYED_AND_VERIFIED`; Core/Chat/Shell local health returned 200; public shell/login/chat health/module manifest returned 200; anonymous Chat session returned 401. Rollback service/config were retained by the controller.
 - Legacy DEV controller: `legacy-debian-dev`, `smartaihub.app`, `smartspec-web.service` on port 3000. Result `DEPLOYED_VERIFIED`; runtime revision matched the integrated source; health returned 200 and anonymous diagnostics returned 403. Public `/`, `/health`, `/healthz`, and the emitted JavaScript entry returned 200; the deployed entry contains the product and admin compliance routes.
