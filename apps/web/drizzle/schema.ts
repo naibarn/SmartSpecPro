@@ -32924,3 +32924,155 @@ export const commercialPaymentRefunds = pgTable(
   },
   t => [check("commercial_refund_amount_positive", sql`${t.amountMinor} > 0`)]
 );
+
+/** SPEC-327 shared legal/platform policy source snapshots. Source evidence is append-only. */
+export const compliancePolicySources = pgTable(
+  "compliance_policy_sources",
+  {
+    sourceId: varchar("source_id", { length: 128 }).primaryKey(),
+    sourceUrl: text("source_url").notNull(),
+    authority: varchar("authority", { length: 64 }).notNull(),
+    legalReference: text("legal_reference"),
+    sourceDigest: varchar("source_digest", { length: 64 }),
+    jurisdiction: varchar("jurisdiction", { length: 16 }).notNull(),
+    fetchedAt: timestamp("fetched_at", { withTimezone: true }).notNull(),
+    lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
+    metadataJson: jsonb("metadata_json").$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => [check("compliance_source_digest_check", sql`${t.sourceDigest} IS NULL OR ${t.sourceDigest} ~ '^[a-f0-9]{64}$'`)],
+);
+
+export const compliancePolicyVersions = pgTable(
+  "compliance_policy_versions",
+  {
+    packId: varchar("pack_id", { length: 96 }).notNull(),
+    version: varchar("version", { length: 64 }).notNull(),
+    scope: varchar("scope", { length: 24 }).notNull(),
+    status: varchar("status", { length: 24 }).notNull(),
+    verificationStatus: varchar("verification_status", { length: 24 }).notNull(),
+    jurisdiction: varchar("jurisdiction", { length: 16 }).notNull(),
+    applicableCategoriesJson: jsonb("applicable_categories_json").$type<string[]>().notNull(),
+    applicablePlatformsJson: jsonb("applicable_platforms_json").$type<string[]>().notNull(),
+    effectiveFrom: timestamp("effective_from", { withTimezone: true }),
+    effectiveUntil: timestamp("effective_until", { withTimezone: true }),
+    lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
+    sourceUrl: text("source_url"),
+    sourceId: varchar("source_id", { length: 128 }).references(() => compliancePolicySources.sourceId, { onDelete: "restrict" }),
+    legalReference: text("legal_reference"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.packId, t.version], name: "compliance_policy_versions_pk" }),
+    check("compliance_policy_scope_check", sql`${t.scope} IN ('LEGAL', 'PLATFORM', 'INTERNAL_RISK')`),
+    check("compliance_policy_status_check", sql`${t.status} IN ('CANDIDATE', 'ACTIVE', 'SUPERSEDED')`),
+    check("compliance_policy_verification_check", sql`${t.verificationStatus} IN ('UNVERIFIED', 'VERIFIED')`),
+  ],
+);
+
+export const compliancePolicyRules = pgTable(
+  "compliance_policy_rules",
+  {
+    packId: varchar("pack_id", { length: 96 }).notNull(),
+    version: varchar("version", { length: 64 }).notNull(),
+    ruleId: varchar("rule_id", { length: 128 }).notNull(),
+    applicabilityJson: jsonb("applicability_json").$type<Record<string, unknown>>().notNull(),
+    predicateJson: jsonb("predicate_json").$type<Record<string, unknown>>().notNull(),
+    requiredEvidenceJson: jsonb("required_evidence_json").$type<string[]>().notNull(),
+    exceptionsJson: jsonb("exceptions_json").$type<readonly Record<string, unknown>[]>().notNull(),
+    decision: varchar("decision", { length: 24 }).notNull(),
+    reasonCode: varchar("reason_code", { length: 128 }).notNull(),
+    allowedRecoveryActionsJson: jsonb("allowed_recovery_actions_json").$type<string[]>().notNull(),
+    sourceId: varchar("source_id", { length: 128 }).references(() => compliancePolicySources.sourceId, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.packId, t.version, t.ruleId], name: "compliance_policy_rules_pk" }),
+    foreignKey({ columns: [t.packId, t.version], foreignColumns: [compliancePolicyVersions.packId, compliancePolicyVersions.version], name: "compliance_policy_rules_version_fk" }).onDelete("restrict"),
+    check("compliance_policy_decision_check", sql`${t.decision} IN ('ALLOW', 'WARN', 'RESTRICT', 'LICENSE_REQUIRED', 'BLOCK')`),
+  ],
+);
+
+export const complianceRegressionCases = pgTable(
+  "compliance_regression_cases",
+  {
+    caseId: uuid("case_id").defaultRandom().primaryKey(),
+    packId: varchar("pack_id", { length: 96 }).notNull(),
+    version: varchar("version", { length: 64 }).notNull(),
+    ruleId: varchar("rule_id", { length: 128 }),
+    caseName: varchar("case_name", { length: 160 }).notNull(),
+    inputJson: jsonb("input_json").$type<Record<string, unknown>>().notNull(),
+    expectedDecision: varchar("expected_decision", { length: 24 }).notNull(),
+    expectedVerificationStatus: varchar("expected_verification_status", { length: 24 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.packId, t.version], foreignColumns: [compliancePolicyVersions.packId, compliancePolicyVersions.version], name: "compliance_regression_cases_version_fk" }).onDelete("restrict"),
+    index("compliance_regression_cases_pack_idx").on(t.packId, t.version),
+  ],
+);
+
+export const compliancePolicyActivationEvents = pgTable(
+  "compliance_policy_activation_events",
+  {
+    eventId: uuid("event_id").defaultRandom().primaryKey(),
+    packId: varchar("pack_id", { length: 96 }).notNull(),
+    version: varchar("version", { length: 64 }).notNull(),
+    operation: varchar("operation", { length: 24 }).notNull(),
+    previousVersion: varchar("previous_version", { length: 64 }),
+    actorRef: varchar("actor_ref", { length: 160 }).notNull(),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    foreignKey({ columns: [t.packId, t.version], foreignColumns: [compliancePolicyVersions.packId, compliancePolicyVersions.version], name: "compliance_policy_activation_version_fk" }).onDelete("restrict"),
+    index("compliance_policy_activation_pack_idx").on(t.packId, t.createdAt),
+    check("compliance_policy_activation_operation_check", sql`${t.operation} IN ('ACTIVATE', 'SUPERSEDE', 'ROLLBACK')`),
+  ],
+);
+
+export const complianceDecisionReceipts = pgTable(
+  "compliance_decision_receipts",
+  {
+    receiptId: uuid("receipt_id").defaultRandom().primaryKey(),
+    tenantId: varchar("tenant_id", { length: 128 }).notNull(),
+    appId: varchar("app_id", { length: 96 }).notNull(),
+    action: varchar("action", { length: 32 }).notNull(),
+    checkpoint: varchar("checkpoint", { length: 48 }).notNull(),
+    productRef: varchar("product_ref", { length: 192 }),
+    contentDigest: varchar("content_digest", { length: 64 }).notNull(),
+    contentVersion: varchar("content_version", { length: 128 }).notNull(),
+    platform: varchar("platform", { length: 64 }).notNull(),
+    jurisdiction: varchar("jurisdiction", { length: 16 }).notNull(),
+    decision: varchar("decision", { length: 24 }).notNull(),
+    verificationStatus: varchar("verification_status", { length: 32 }).notNull(),
+    policyVersionsJson: jsonb("policy_versions_json").$type<readonly Record<string, string>[]>().notNull(),
+    evidenceRefsJson: jsonb("evidence_refs_json").$type<readonly Record<string, string>[]>().notNull(),
+    findingsSummaryJson: jsonb("findings_summary_json").$type<readonly Record<string, string>[]>().notNull(),
+    workerJobId: varchar("worker_job_id", { length: 36 }).references(() => workerJobs.id, { onDelete: "set null" }),
+    idempotencyKey: varchar("idempotency_key", { length: 160 }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("compliance_decision_receipts_idempotency_uq").on(t.tenantId, t.appId, t.idempotencyKey),
+    index("compliance_decision_receipts_scope_idx").on(t.tenantId, t.appId, t.createdAt),
+    check("compliance_receipt_digest_check", sql`${t.contentDigest} ~ '^[a-f0-9]{64}$'`),
+    check("compliance_receipt_decision_check", sql`${t.decision} IN ('ALLOW', 'WARN', 'RESTRICT', 'LICENSE_REQUIRED', 'BLOCK')`),
+  ],
+);
+
+export const complianceAuditEvents = pgTable(
+  "compliance_audit_events",
+  {
+    eventId: uuid("event_id").defaultRandom().primaryKey(),
+    tenantId: varchar("tenant_id", { length: 128 }),
+    appId: varchar("app_id", { length: 96 }),
+    actorRef: varchar("actor_ref", { length: 160 }).notNull(),
+    eventType: varchar("event_type", { length: 64 }).notNull(),
+    subjectRef: varchar("subject_ref", { length: 192 }).notNull(),
+    evidenceDigest: varchar("evidence_digest", { length: 64 }),
+    metadataJson: jsonb("metadata_json").$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("compliance_audit_scope_idx").on(t.tenantId, t.appId, t.createdAt)],
+);
