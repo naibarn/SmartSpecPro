@@ -148716,7 +148716,7 @@
     {
       "acceptance": "PARTIAL",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+      "canonical_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
       "completion_eligible": false,
       "completion_reasons": [
         "lifecycle has not reached implementation completion",
@@ -148734,7 +148734,7 @@
         "requirement REQ-A451CE79BC51 is PARTIAL",
         "requirement REQ-EB52597C5F61 is PARTIAL",
         "requirement REQ-EBB72FA5325D is PARTIAL",
-        "requirement REQ-45519EB64D30 is OPEN",
+        "requirement REQ-45519EB64D30 is PARTIAL",
         "requirement REQ-B5296BC3EBE3 is PARTIAL",
         "requirement REQ-9F58D61780FD is PARTIAL",
         "requirement REQ-C5B8603E0C03 is PARTIAL",
@@ -148772,7 +148772,8 @@
         "requirement REQ-67A86382413F is PARTIAL",
         "requirement REQ-3D95DB408DB3 is PARTIAL",
         "requirement REQ-85A2DD68A4BA is PARTIAL",
-        "required acceptance evidence is missing"
+        "required acceptance evidence is missing",
+        "verification evidence is not bound to the canonical SHA"
       ],
       "confidence": "HIGH",
       "configured_root": "specs/feature",
@@ -148814,7 +148815,7 @@
       "implementation_last_touched_at": null,
       "last_reconciled": "2026-11-30T11:48:55.946950Z",
       "lifecycle": "PARTIAL_INTEGRATED",
-      "next_action": "Implement remaining Auto Review and Mini App generation checks, complete scoped recovery and media compliance coverage, then pursue authorized legal-source review and authenticated tenant-isolation UAT. Upload-Post product-reference preservation is implemented and deployed.",
+      "next_action": "Extend compliance and recovery UI across remaining Auto Review/Mini App surfaces, then complete authorized legal-source review and authenticated tenant-isolation UAT. Keep the SPEC PARTIAL until each applicable acceptance test is evidenced.",
       "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine",
       "primary_blocker": null,
       "problem": null,

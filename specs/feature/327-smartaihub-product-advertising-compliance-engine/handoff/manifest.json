@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+    "expected_canonical_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
-    "next_action": "Continue remaining generation-stage coverage: map clean legacy and Modular seams for script/storyboard and generated media, then implement one shared adapter/checkpoint without editing unrelated in-flight pipeline changes. Keep open the generated-media, scoped recovery, legal-source review, cross-app isolation and authenticated UAT requirements.",
+    "next_action": "Extend consent-bound media compliance and recovery UX to remaining Auto Review/Mini App surfaces without touching separately owned dirty work; then complete authorized legal-pack review and authenticated tenant-isolation UAT while keeping overall SPEC PARTIAL.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Source ab187e3bdea63717a493683b514989379ba62d0c is integrated and deployed to legacy-debian-dev. Migration 0467 is applied on smartspec and ledger hash matches. Web and Node worker report HEALTHY at the exact SHA; health 200, anonymous diagnostics 403, public /social/publishing 200 and SocialPublishing-XMUsWgKH.js 200 with product selector/search and productRef lookup identifiers. Upload-Post drafts retain complianceProductRef and publish/schedule metadata reaches the shared final validator. Next: resume with clean generation-stage integration seams; preserve other in-flight Auto Review changes.",
+    "resume_point": "Source 15e0fec63d1740aa1e4125ce57f52f5a126bec2c is integrated and deployed to legacy-debian-dev. Vertical Drama now presents persistent script/storyboard status plus a consent-bound scan for approved product-tied frames using the existing shared scan service. Receipt verifies the exact web/Node worker SHA and HEALTHY; health and public episode route/asset return 200. Artifact digest sha256:c2bee4e13b9bbc97c34b5210d351b84652957c04c47a154b75fb8b6292a02da9. Legal/policy source review, authenticated UAT, universal Auto Review/Mini App coverage, and broader recovery remain open.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -50,8 +50,8 @@
       "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
       "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md"
     ],
-    "next_action": "Implement remaining Auto Review and Mini App generation checks, complete scoped recovery and media compliance coverage, then pursue authorized legal-source review and authenticated tenant-isolation UAT. Upload-Post product-reference preservation is implemented and deployed.",
-    "rationale": "Upload-Post product-reference preservation is now implemented additively and deployed, including owner checks, draft load/save and final validation metadata for immediate and scheduled dispatch. The SPEC remains open because Auto Review/Mini App generation coverage and scoped recovery are incomplete; authorized source/legal review, cross-app isolation evidence and authenticated UAT remain outstanding.",
+    "next_action": "Extend compliance and recovery UI across remaining Auto Review/Mini App surfaces, then complete authorized legal-source review and authenticated tenant-isolation UAT. Keep the SPEC PARTIAL until each applicable acceptance test is evidenced.",
+    "rationale": "Exact-source UI and runtime evidence now covers persistent Vertical Drama script/storyboard compliance status, consent-bound generated-media scans, and prior social publishing product handoff. This improves operability but does not close universal Mini App/Auto Review coverage, legal source verification, cross-tenant review, broad recovery, or authenticated browser UAT.",
     "residual_requirements": [
       "REQ-45519EB64D30",
       "REQ-EBB72FA5325D",
@@ -99,8 +99,8 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:34e44837e7c8d41207d6ddb767be5d1e625f364b03cb4dcc8e2f11179a8b51d9",
-    "environment": "DEV (legacy-debian-dev; modular-debian-dev remains on its verified release)",
+    "artifact_digest": "sha256:c2bee4e13b9bbc97c34b5210d351b84652957c04c47a154b75fb8b6292a02da9",
+    "environment": "DEV (legacy-debian-dev; modular-debian-dev unchanged)",
     "evidence": [
       {
         "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
@@ -137,10 +137,28 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
         "target": "legacy-debian-dev"
+      },
+      {
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-0668c8203b1d4498c0e767df88709b69af621ffd-2725dd47e1b8-762.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+        "target": "legacy-debian-dev"
+      },
+      {
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713-574349a50a38-763.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
+        "target": "legacy-debian-dev"
+      },
+      {
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-15e0fec63d1740aa1e4125ce57f52f5a126bec2c-688db6bc68a8-764.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
-    "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+    "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
     "status": "PASS"
   },
   "disposition": {
@@ -159,7 +177,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 17,
+  "generation": 25,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -185,7 +203,10 @@
       "a15eac2e9069fd011f3fbff7869f90a95a8c81b7",
       "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
       "a953bb274fc6f532223a10df536174fc66d63791",
-      "ab187e3bdea63717a493683b514989379ba62d0c"
+      "ab187e3bdea63717a493683b514989379ba62d0c",
+      "ac2e5c3be11624ae9eef0df67f542c562c1af051",
+      "0668c8203b1d4498c0e767df88709b69af621ffd",
+      "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713"
     ],
     "mapping": [
       {
@@ -221,10 +242,10 @@
     "status": "PARTIAL_INTEGRATED"
   },
   "integration": {
-    "canonical_ref": "SmartSpecPro origin/main + smartaihub-platform origin/main",
-    "canonical_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+    "canonical_ref": "refs/heads/main",
+    "canonical_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
     "integrated": true,
-    "integrated_at": "2026-11-30T20:06:49Z"
+    "integrated_at": "2026-12-01T04:18:32+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -240,7 +261,9 @@
       "a15eac2e9069fd011f3fbff7869f90a95a8c81b7",
       "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
       "a953bb274fc6f532223a10df536174fc66d63791",
-      "ab187e3bdea63717a493683b514989379ba62d0c"
+      "ab187e3bdea63717a493683b514989379ba62d0c",
+      "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+      "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713"
     ]
   },
   "manual_decisions": {
@@ -275,8 +298,8 @@
         "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
         "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md"
       ],
-      "next_action": "Implement remaining Auto Review and Mini App generation checks, complete scoped recovery and media compliance coverage, then pursue authorized legal-source review and authenticated tenant-isolation UAT. Upload-Post product-reference preservation is implemented and deployed.",
-      "rationale": "Upload-Post product-reference preservation is now implemented additively and deployed, including owner checks, draft load/save and final validation metadata for immediate and scheduled dispatch. The SPEC remains open because Auto Review/Mini App generation coverage and scoped recovery are incomplete; authorized source/legal review, cross-app isolation evidence and authenticated UAT remain outstanding.",
+      "next_action": "Extend compliance and recovery UI across remaining Auto Review/Mini App surfaces, then complete authorized legal-source review and authenticated tenant-isolation UAT. Keep the SPEC PARTIAL until each applicable acceptance test is evidenced.",
+      "rationale": "Exact-source UI and runtime evidence now covers persistent Vertical Drama script/storyboard compliance status, consent-bound generated-media scans, and prior social publishing product handoff. This improves operability but does not close universal Mini App/Auto Review coverage, legal source verification, cross-tenant review, broad recovery, or authenticated browser UAT.",
       "residual_requirements": [
         "REQ-45519EB64D30",
         "REQ-EBB72FA5325D",
@@ -316,7 +339,9 @@
         "a15eac2e9069fd011f3fbff7869f90a95a8c81b7",
         "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
         "a953bb274fc6f532223a10df536174fc66d63791",
-        "ab187e3bdea63717a493683b514989379ba62d0c"
+        "ab187e3bdea63717a493683b514989379ba62d0c",
+        "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+        "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713"
       ]
     },
     "reconciliation_confidence": {
@@ -583,7 +608,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+        "evidence_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -595,10 +620,20 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
             "summary": "Modular Core and SDK implementation evidence."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
+            "summary": "Added persistent Thai/English shared script/storyboard compliance status in the Vertical Drama episode workspace with a link to product tie-in review."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+            "summary": "Added a localized consent-bound scan panel for approved product-tied Vertical Drama frames using the shared scan routes; scan findings remain advisory."
           }
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Close the specific remaining acceptance gap listed in the implementation report, then rerun requirement-scoped verification.",
+        "next_action": "Complete remaining product-intake, Auto Review, Mini App and final-publishing compliance panels and recovery controls; perform authenticated tenant-isolation UAT and policy-owner review before closure.",
         "requirement_digest": "d78f8b268da88d0ed5b2b73d608a5bb34a63d4ae2bfc4eb7e7c2a50703a8693c",
         "requirement_id": "REQ-3D95DB408DB3",
         "requirement_text": "Add a Thai-language Compliance Panel at product intake, Auto Review, Product Tie-in, Vertical Drama tie-in, and final publishing. It shows likely category and uncertainty, risk/decision by scope, evidence status, applicable restrictions, required documents, permitted/prohibited claim scope, platform state, source/version, and next actions. Offer upload/recheck, safe rewrite, claim removal, product replacement, remove commercial placement, continue story-only generation, and save unpublished draft when allowed. Show relevant limits before high-credit generation; do not block unrelated content.",
@@ -609,6 +644,16 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
             "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
+            "summary": "5 focused UI tests passed; exact-source canonical build and legacy-debian-dev runtime/bundle verification passed. Authenticated browser UAT and cross-surface product intake/Auto Review/final publishing UI evidence remain open."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+            "summary": "3 focused files / 11 tests passed; exact-source Legacy DEV web/Node runtime healthy, health and public episode route/asset returned 200. Cross-surface UI, authenticated UAT and overall acceptance remain open."
           }
         ],
         "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
@@ -651,6 +696,51 @@
           }
         ],
         "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+      },
+      "REQ-45519EB64D30": {
+        "applicability": "APPLICABLE",
+        "applicability_rationale": "A consent-bound generated-media scan exists and is reused during final publish validation, but it is not automatically surfaced in every generation/Mini App flow and does not yet establish universal artifact coverage.",
+        "authority_refs": [
+          "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md#L108"
+        ],
+        "authority_source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md#L108",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          {
+            "path": "apps/web/server/services/legacyComplianceMediaScanService.ts",
+            "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+            "summary": "Consent-bound media scan uses existing control-plane jobs, digest-bound asset ownership, image OCR/vision, sampled video frames, and ASR/transcript analysis."
+          },
+          {
+            "path": "apps/web/server/services/legacyComplianceService.ts",
+            "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+            "summary": "Final publish validation reuses media scan candidates and sends generated-media advisory checks before the authoritative final publish check."
+          }
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Surface consent-bound scan and completion/failure state for generated media in each Mini App and Auto Review flow, preserving existing assets and unrelated jobs.",
+        "requirement_digest": "491de1b9c8ada79c40a2eca093a60108e952e02773406b58eefe0796441a7114",
+        "requirement_id": "REQ-45519EB64D30",
+        "requirement_text": "Evaluate final composed images/video with available OCR, frame sampling, ASR/transcript, captions/hashtags and media metadata. Heavy work SHALL reuse canonical `worker_jobs` + outbox/Queue and existing asset refs. A failed media item SHALL not cancel unrelated story stages or remove previous artifacts.",
+        "source_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+        "successor_mapping": [],
+        "verification_evidence": [
+          {
+            "path": "apps/web/server/services/__tests__/legacyComplianceMediaScanService.test.ts",
+            "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+            "summary": "Consent, asset ownership, dedupe and scan enqueue behavior covered by focused media scan service tests."
+          },
+          {
+            "path": "apps/web/server/services/__tests__/legacyComplianceService.test.ts",
+            "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+            "summary": "Final publish media advisory integration and fail-closed publish validation covered by focused service tests."
+          }
+        ],
+        "verification_method": "Focused media scan and final compliance service tests: legacyComplianceMediaScanService.test.ts plus legacyComplianceService.test.ts (12/12 combined). Vertical Drama generation checks are verified separately; universal generated-media integration remains open."
       },
       "REQ-4ED3798FE574": {
         "applicability": "APPLICABLE",
@@ -1651,7 +1741,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+        "evidence_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -1663,10 +1753,15 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
             "summary": "Modular Core and SDK implementation evidence."
+          },
+          {
+            "path": "apps/web/server/services/verticalDramaEpisodePipeline.ts",
+            "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+            "summary": "Vertical Drama compliance outage/restriction preserves the generated story artifact and allows story repair to complete; final commercial publish continues to use the independent fail-closed validator."
           }
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Close the specific remaining acceptance gap listed in the implementation report, then rerun requirement-scoped verification.",
+        "next_action": "Complete tenant-scoped outage and publish-gate UAT across all app lanes; keep final commercial dispatch fail-closed when the shared check is unavailable.",
         "requirement_digest": "7c5c770edb47e806aff8a469413c2a1936543ba49c64d57ae0a5ca8d616fbca1",
         "requirement_id": "REQ-C5B8603E0C03",
         "requirement_text": "Compliance failure/outage SHALL preserve source artifacts and continue unaffected generation/draft paths. It SHALL fail closed only for the affected commercial publish action when an applicable required check cannot be obtained.",
@@ -1677,9 +1772,19 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
             "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+          },
+          {
+            "path": "apps/web/server/services/__tests__/verticalDramaEpisodePipeline.repairStage.test.ts",
+            "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+            "summary": "12 repair-stage tests pass, including restricted generated script/storyboard and Compliance Core outage cases."
+          },
+          {
+            "path": "apps/web/server/services/__tests__/legacyComplianceClient.test.ts",
+            "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+            "summary": "Legacy shared-client contract suite passes (9 tests)."
           }
         ],
-        "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+        "verification_method": "Focused Vitest: VerticalDramaEpisodePipeline.repairStage.test.ts (12/12) plus legacyComplianceClient.test.ts (9/9); legacyComplianceService.test.ts and legacyComplianceMediaScanService.test.ts also pass (12/12 combined). Evidence is exact-source and does not close remaining storyboard/media coverage outside Vertical Drama or safe-rewrite artifact creation."
       },
       "REQ-CD04C57A6BBE": {
         "applicability": "APPLICABLE",
@@ -1924,7 +2029,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+        "evidence_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -1936,10 +2041,15 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
             "summary": "Modular Core and SDK implementation evidence."
+          },
+          {
+            "path": "apps/web/server/services/verticalDramaEpisodePipeline.ts",
+            "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+            "summary": "Generated script and storyboard checkpoints call shared Compliance Core; restriction and outage preserve source content and store review state on immutable run artifacts."
           }
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Close the specific remaining acceptance gap listed in the implementation report, then rerun requirement-scoped verification.",
+        "next_action": "Add structured safe rewrite/claim-removal artifact flows and complete all Auto Review/Mini App generation checkpoints; keep commercial publishing fail-closed.",
         "requirement_digest": "aaf97d252fb4d716e6d866107507e3ba8f753980d4ff62888960f06d996c8d63",
         "requirement_id": "REQ-EBB72FA5325D",
         "requirement_text": "Evaluate claims, product truth refs, disclosure placement, CTA, platform and jurisdiction at existing script/storyboard stages. LLM claim extraction may produce candidate findings but not legal verdicts. Safe rewrite SHALL create a new artifact/version and trigger reevaluation.",
@@ -1950,9 +2060,19 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
             "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+          },
+          {
+            "path": "apps/web/server/services/__tests__/verticalDramaEpisodePipeline.repairStage.test.ts",
+            "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+            "summary": "12 repair-stage tests pass, including restricted generated script/storyboard and Compliance Core outage cases."
+          },
+          {
+            "path": "apps/web/server/services/__tests__/legacyComplianceClient.test.ts",
+            "source_sha": "0668c8203b1d4498c0e767df88709b69af621ffd",
+            "summary": "Legacy shared-client contract suite passes (9 tests)."
           }
         ],
-        "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+        "verification_method": "Focused Vitest: VerticalDramaEpisodePipeline.repairStage.test.ts (12/12) plus legacyComplianceClient.test.ts (9/9); legacyComplianceService.test.ts and legacyComplianceMediaScanService.test.ts also pass (12/12 combined). Evidence is exact-source and does not close remaining storyboard/media coverage outside Vertical Drama or safe-rewrite artifact creation."
       },
       "REQ-EBE7884FFEEF": {
         "applicability": "APPLICABLE",
@@ -2198,7 +2318,7 @@
     "successor_or_supersession": "NO_REPLACEMENT_SPEC; ADDS_SHARED_SERVICE"
   },
   "requirements_summary": {
-    "applicable": 44,
+    "applicable": 45,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
@@ -2207,7 +2327,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-11-30T20:18:19.161447Z",
+  "updated_at": "2026-11-30T21:25:39.222672Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -2240,6 +2360,11 @@
         "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
         "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
         "summary": "Upload-Post product-ref draft persistence, owner/tenant validation and immediate/scheduled final-check handoff; migration 0467 applied and verified, 7 focused files / 56 tests, canonical build, exact-source legacy-debian-dev release, runtime health and public route/bundle checks."
+      },
+      {
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+        "source_sha": "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
+        "summary": "Vertical Drama compliance status UI: focused component/workspace tests, exact-source canonical build, deployed public bundle and legacy-debian-dev runtime receipt; authenticated UAT remains pending."
       }
     ],
     "freshness": "FRESH",
@@ -2247,7 +2372,7 @@
       "package",
       "integration"
     ],
-    "sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+    "sha": "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
     "status": "PASS",
     "task_regressions": []
   }
