@@ -6632,6 +6632,33 @@ const SERIES_STATUSES = [
   "archived",
 ] as const;
 
+const complianceRecoveryHistoryEntrySchema = z.object({
+  action: z.enum(["SAFE_REWRITE", "REMOVE_CLAIM"]),
+  sourceCaption: z.string().max(2_000),
+  candidateCaption: z.string().max(2_000),
+  savedAt: z.string().datetime(),
+}).strict();
+
+/**
+ * Keep the existing extensible productTieIn contract while bounding the new
+ * user-authored recovery history. Entries are provenance only; they never
+ * authorize a product, claim, or commercial publish.
+ */
+export const verticalDramaProductTieInInputSchema = z
+  .record(z.string(), z.unknown())
+  .superRefine((productTieIn, ctx) => {
+    if (productTieIn.complianceRecoveryHistory === undefined) return;
+    const parsed = z.array(complianceRecoveryHistoryEntrySchema).max(10)
+      .safeParse(productTieIn.complianceRecoveryHistory);
+    if (!parsed.success) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["complianceRecoveryHistory"],
+        message: "Product tie-in compliance recovery history is invalid or exceeds its storage limits.",
+      });
+    }
+  });
+
 /**
  * Exported (in addition to being used inline below) so tests can assert this
  * schema's length limits stay in lockstep with `CREATE_SERIES_FIELD_LIMITS`
@@ -6690,7 +6717,7 @@ export const createSeriesInput = z
     /** The exact applied transient candidate used to bind the receipt fingerprint. Never used as an authority without the server job record. */
     draftQualityQcCandidate: z.record(z.string(), z.unknown()).optional(),
     memory: z.record(z.string(), z.unknown()).optional(),
-    productTieIn: z.record(z.string(), z.unknown()).optional(),
+    productTieIn: verticalDramaProductTieInInputSchema.optional(),
     policy: z.record(z.string(), z.unknown()).optional(),
     /**
      * Additive (spec §8.2.2, section-15 change C) — the genre preset id the
@@ -6962,7 +6989,7 @@ const updateSeriesInput = z.object({
   // Wizard shell payloads — stored losslessly, validated by their own contracts.
   bible: z.record(z.string(), z.unknown()).optional(),
   policy: z.record(z.string(), z.unknown()).optional(),
-  productTieIn: z.record(z.string(), z.unknown()).optional(),
+  productTieIn: verticalDramaProductTieInInputSchema.optional(),
 });
 
 /**

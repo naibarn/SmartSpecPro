@@ -94,7 +94,7 @@ describe("VerticalDramaProductTieInTab compliance status", () => {
     });
   });
 
-  it("turns supported recovery options into contextual actions and does not expose unsupported claim actions here", async () => {
+  it("creates and applies a neutral rewrite only after the user accepts it and saves", async () => {
     const user = userEvent.setup();
     mocks.getProfile.mockReturnValue({
       data: {
@@ -103,12 +103,7 @@ describe("VerticalDramaProductTieInTab compliance status", () => {
           verificationStatus: "UNVERIFIED",
           commercialPublishAllowed: false,
           allowedActions: [
-            "REPLACE_PRODUCT",
-            "REMOVE_COMMERCIAL_TIE_IN",
-            "CONTINUE_STORY_GENERATION",
-            "SAVE_UNPUBLISHED_DRAFT",
             "SAFE_REWRITE",
-            "REMOVE_CLAIM",
           ],
           findingsSummary: [],
           policyVersions: [],
@@ -121,16 +116,91 @@ describe("VerticalDramaProductTieInTab compliance status", () => {
     render(<VerticalDramaProductTieInTab
       lang="en"
       seriesId="series-1"
-      productTieIn={{ enabled: true, productId: "product-1", productName: "Herbal balm" }}
+      productTieIn={{
+        enabled: true,
+        productId: "product-1",
+        productName: "Cure Eczema Herbal Balm",
+        videoNarrationCaption: "This balm cures eczema and restores skin overnight.",
+      }}
       readOnly={false}
     />);
 
-    const replaceButton = screen.getByRole("button", { name: "Replace product" });
-    await user.click(replaceButton);
-    const productSelect = screen.getByRole("combobox", { name: "Marketplace product used for compliance review" });
-    expect(productSelect).toHaveFocus();
-    expect(screen.getByText(/you can continue the script and storyboard/i)).toBeInTheDocument();
-    expect(screen.getByText(/keep the work as an unpublished draft/i)).toBeInTheDocument();
-    expect(screen.queryByText(/safe rewrite|remove affected claim/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Create neutral rewrite" }));
+    const draft = screen.getByRole("textbox", { name: "Safe rewrite draft" });
+    expect((draft as HTMLTextAreaElement).value).not.toContain("cures eczema");
+    expect((draft as HTMLTextAreaElement).value).not.toContain("Cure Eczema");
+    expect(mocks.mutateUpdateSeries).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Use this draft" }));
+    const narration = screen.getByRole("textbox", { name: "Video narration caption" });
+    const narrationValue = (narration as HTMLTextAreaElement).value;
+    expect(narrationValue).toBeTruthy();
+    expect(mocks.mutateUpdateSeries).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(mocks.mutateUpdateSeries).toHaveBeenCalledWith(expect.objectContaining({
+      seriesId: "series-1",
+      productTieIn: expect.objectContaining({
+        videoNarrationCaption: narrationValue,
+        complianceRecoveryHistory: [expect.objectContaining({
+          action: "SAFE_REWRITE",
+          sourceCaption: "This balm cures eczema and restores skin overnight.",
+          candidateCaption: narrationValue,
+        })],
+      }),
+    }));
+    expect(screen.getByText(/recheck the script, media, and platform before publishing/i)).toBeInTheDocument();
+  });
+
+  it("removes the narration claim as an unpublished candidate while preserving its source", async () => {
+    const user = userEvent.setup();
+    mocks.getProfile.mockReturnValue({
+      data: {
+        latestAssessment: {
+          decision: "RESTRICT",
+          verificationStatus: "UNVERIFIED",
+          commercialPublishAllowed: false,
+          allowedActions: ["REMOVE_CLAIM"],
+          findingsSummary: [],
+          policyVersions: [],
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    render(<VerticalDramaProductTieInTab
+      lang="en"
+      seriesId="series-1"
+      productTieIn={{ enabled: true, productId: "product-1", productName: "Herbal balm", videoNarrationCaption: "This balm cures eczema." }}
+      readOnly={false}
+    />);
+
+    await user.click(screen.getByRole("button", { name: "Remove affected claim" }));
+    expect(screen.getByRole("textbox", { name: "Safe rewrite draft" })).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: "Use this draft" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(mocks.mutateUpdateSeries).toHaveBeenCalledWith(expect.objectContaining({
+      productTieIn: expect.objectContaining({
+        videoNarrationCaption: undefined,
+        complianceRecoveryHistory: [expect.objectContaining({
+          action: "REMOVE_CLAIM",
+          sourceCaption: "This balm cures eczema.",
+          candidateCaption: "",
+        })],
+      }),
+    }));
+  });
+
+  it("does not offer claim recovery actions when the assessment does not allow them", () => {
+    render(<VerticalDramaProductTieInTab
+      lang="en"
+      seriesId="series-1"
+      productTieIn={{ enabled: true, productId: "product-1", productName: "Herbal balm" }}
+      readOnly={false}
+    />);
+    expect(screen.queryByRole("button", { name: "Create neutral rewrite" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove affected claim" })).not.toBeInTheDocument();
   });
 });

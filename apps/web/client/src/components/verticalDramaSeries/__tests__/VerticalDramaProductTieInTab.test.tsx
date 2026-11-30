@@ -38,6 +38,8 @@ vi.mock("@/lib/trpc", () => ({
     },
     marketplaceCapture: {
       listCaptures: { useQuery: () => mockListCapturesQuery() },
+      listProducts: { useQuery: () => ({ data: [], isLoading: false, isError: false }) },
+      getProductComplianceProfile: { useQuery: () => ({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() }) },
       getStorytellingHandoff: {
         useQuery: () => mockGetStorytellingHandoffQuery(),
       },

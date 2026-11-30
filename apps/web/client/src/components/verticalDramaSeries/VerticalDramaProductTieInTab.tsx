@@ -47,6 +47,10 @@ import {
  */
 import { useTenantFeatureFlag } from "@/hooks/useTenantFeatureFlag";
 import { VerticalDramaAdBannerStudio } from "@/components/verticalDramaSeries/VerticalDramaAdBannerStudio";
+import {
+  VerticalDramaComplianceRecoveryComposer,
+  type ProductTieInRecoveryAction,
+} from "@/components/verticalDramaSeries/VerticalDramaComplianceRecoveryComposer";
 
 /**
  * Loose shape for the `productTieIn` JSON column — wider than the parent
@@ -80,8 +84,16 @@ export interface VerticalDramaProductTieIn {
    * `@shared/verticalDramaSeries/thaiAdCompliance.ts`.
    */
   productCategory?: VerticalDramaProductCategory;
+  /** Bounded user-authored copy recovery history; entries never confer clearance. */
+  complianceRecoveryHistory?: unknown[];
   [key: string]: unknown;
 }
+
+type PendingComplianceRecovery = {
+  action: ProductTieInRecoveryAction;
+  sourceCaption: string;
+  candidateCaption: string;
+};
 export interface VerticalDramaProductTieInTabProps {
   lang: "th" | "en";
   seriesId: string;
@@ -115,6 +127,7 @@ export function VerticalDramaProductTieInTab({
     productTieIn?.productCategory ?? "",
   );
   const [productId, setProductId] = useState(productTieIn?.productId ?? "");
+  const [pendingComplianceRecovery, setPendingComplianceRecovery] = useState<PendingComplianceRecovery | null>(null);
   const productSelectTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -164,6 +177,7 @@ export function VerticalDramaProductTieInTab({
         ? lang === "th" ? "นำการเชื่อมโยงเชิงพาณิชย์ออกแล้ว" : "Commercial tie-in removed"
         : lang === "th" ? "บันทึกสินค้าผูกเรื่องแล้ว" : "Product tie-in saved");
       void utils.verticalDramaSeries.get.invalidate();
+      setPendingComplianceRecovery(null);
       onSaved?.();
     },
     onError: (err: { message?: string }) => {
@@ -189,6 +203,18 @@ export function VerticalDramaProductTieInTab({
       videoNarrationCaption: videoNarrationCaption.trim() || undefined,
       productCategory: productCategory || undefined,
     };
+    if (pendingComplianceRecovery) {
+      const priorHistory = Array.isArray(productTieIn?.complianceRecoveryHistory)
+        ? productTieIn.complianceRecoveryHistory.slice(-9)
+        : [];
+      merged.complianceRecoveryHistory = [
+        ...priorHistory,
+        {
+          ...pendingComplianceRecovery,
+          savedAt: new Date().toISOString(),
+        },
+      ];
+    }
     updateMutation.mutate({ seriesId, productTieIn: merged });
   };
 
@@ -200,7 +226,8 @@ export function VerticalDramaProductTieInTab({
     forbiddenClaims !== (productTieIn?.forbiddenClaims ?? []).join(", ") ||
     marketplaceCaptureId !== (productTieIn?.marketplaceCaptureId ?? "") ||
     videoNarrationCaption !== (productTieIn?.videoNarrationCaption ?? "") ||
-    productCategory !== (productTieIn?.productCategory ?? "");
+    productCategory !== (productTieIn?.productCategory ?? "") ||
+    pendingComplianceRecovery !== null;
 
   // Ad Banner Overlay (F131W, #30-A) — series-level banner design studio,
   // rendered as its own section below this tab's existing tie-in config.
@@ -666,6 +693,16 @@ export function VerticalDramaProductTieInTab({
                     ? "อธิบายว่าสินค้านี้เชื่อมโยงกับเนื้อเรื่อง/แนวเรื่องอย่างไร สำหรับใช้เล่าเรื่องในวิดีโอ"
                     : "Describe how this product ties into the story/genre, for use in video narration"
                 }
+              />
+              <VerticalDramaComplianceRecoveryComposer
+                lang={lang}
+                sourceCaption={videoNarrationCaption}
+                allowedActions={complianceAssessment?.allowedActions ?? []}
+                disabled={readOnly || updateMutation.isPending}
+                onUseDraft={(draft) => {
+                  setPendingComplianceRecovery(draft);
+                  setVideoNarrationCaption(draft.candidateCaption);
+                }}
               />
             </div>
           </>
