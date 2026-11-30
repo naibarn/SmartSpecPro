@@ -10,7 +10,7 @@
  * `productSource`) are preserved rather than dropped.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ExternalLink, ImageIcon, Link2, Loader2, Save, X } from "lucide-react";
 
@@ -115,6 +115,7 @@ export function VerticalDramaProductTieInTab({
     productTieIn?.productCategory ?? "",
   );
   const [productId, setProductId] = useState(productTieIn?.productId ?? "");
+  const productSelectTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setEnabled(Boolean(productTieIn?.enabled));
@@ -226,9 +227,12 @@ export function VerticalDramaProductTieInTab({
     riskScope: "นโยบายความเสี่ยงภายใน",
     recovery: "ทางเลือกที่อนุญาต",
     replaceProduct: "เปลี่ยนสินค้า",
+    replaceProductHelp: "เลือกสินค้าอื่นจากรายการ แล้วกดบันทึก ระบบจะตรวจสินค้าที่เปลี่ยนใหม่ก่อนเผยแพร่เชิงพาณิชย์",
     removeTieIn: "นำการเชื่อมโยงเชิงพาณิชย์ออก",
     continueStory: "สร้างเรื่องราวต่อได้",
+    continueStoryHelp: "สร้างบทและสตอรี่บอร์ดต่อได้ การระงับนี้มีผลเฉพาะการผูกสินค้าเพื่อเผยแพร่เชิงพาณิชย์",
     saveDraft: "บันทึกฉบับร่างที่ยังไม่เผยแพร่",
+    saveDraftHelp: "เก็บงานไว้เป็นฉบับร่างได้ ระบบจะไม่เผยแพร่เชิงพาณิชย์จนกว่าจะผ่านการตรวจครบ",
     safeRewrite: "ปรับข้อความให้ปลอดภัย",
     removeClaim: "นำคำกล่าวอ้างออก",
     source: "เปิดแหล่งนโยบาย",
@@ -251,9 +255,12 @@ export function VerticalDramaProductTieInTab({
     riskScope: "Internal risk policy",
     recovery: "Allowed recovery actions",
     replaceProduct: "Replace product",
+    replaceProductHelp: "Choose another saved product and save. The replacement must pass compliance review before commercial publishing.",
     removeTieIn: "Remove commercial tie-in",
     continueStory: "Continue story generation",
+    continueStoryHelp: "You can continue the script and storyboard. This hold applies only to the commercial product tie-in.",
     saveDraft: "Save unpublished draft",
+    saveDraftHelp: "Keep the work as an unpublished draft. Commercial publishing stays blocked until all required checks pass.",
     safeRewrite: "Use a safe rewrite",
     removeClaim: "Remove affected claim",
     source: "Open policy source",
@@ -353,7 +360,7 @@ export function VerticalDramaProductTieInTab({
               }}
               disabled={readOnly || updateMutation.isPending || productsQuery.isLoading}
             >
-              <SelectTrigger id="product-tie-in-compliance-product" aria-label={complianceCopy.linkedProduct}>
+              <SelectTrigger ref={productSelectTriggerRef} id="product-tie-in-compliance-product" aria-label={complianceCopy.linkedProduct}>
                 <SelectValue placeholder={productsQuery.isLoading ? complianceCopy.loading : complianceCopy.chooseProduct} />
               </SelectTrigger>
               <SelectContent>
@@ -384,7 +391,6 @@ export function VerticalDramaProductTieInTab({
                       {complianceCopy.decision}: {complianceAssessment.decision.replaceAll("_", " ")} · {complianceAssessment.verificationStatus.replaceAll("_", " ")}
                       {complianceAssessment.policyVersions?.length ? ` · ${complianceCopy.versions}: ${complianceAssessment.policyVersions.map((item) => `${item.packId} · ${item.version}`).join(", ")}` : ""}
                       {complianceAssessment.findingsSummary?.length ? ` · ${complianceAssessment.findingsSummary.map((item) => `${complianceScopeLabel(item.scope)}: ${complianceReasonLabel(item.reasonCode)}`).join("; ")}` : ""}
-                      {complianceAssessment.allowedActions?.length ? ` · ${complianceCopy.recovery}: ${complianceAssessment.allowedActions.map(recoveryActionLabel).join(", ")}` : ""}
                     </>
                   ) : complianceCopy.unchecked}
                   {complianceAssessment?.findingsSummary?.map((item, index) => {
@@ -402,6 +408,38 @@ export function VerticalDramaProductTieInTab({
                 <AlertDescription>{complianceCopy.noProduct}</AlertDescription>
               </Alert>
             )}
+            {complianceAssessment?.allowedActions?.length ? (
+              <Card aria-label={complianceCopy.recovery}>
+                <CardHeader>
+                  <CardTitle className="text-base">{complianceCopy.recovery}</CardTitle>
+                </CardHeader>
+                <CardContent className="grid gap-2">
+                {complianceAssessment.allowedActions.includes("REPLACE_PRODUCT") ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={readOnly || updateMutation.isPending || productsQuery.isLoading || productRows.length < 2}
+                      onClick={() => productSelectTriggerRef.current?.focus()}
+                    >
+                      {recoveryActionLabel("REPLACE_PRODUCT")}
+                    </Button>
+                    <p className="text-xs text-muted-foreground">{complianceCopy.replaceProductHelp}</p>
+                  </>
+                ) : null}
+                {complianceAssessment.allowedActions.includes("CONTINUE_STORY_GENERATION") ? (
+                  <p className="text-sm text-muted-foreground">
+                    <strong>{recoveryActionLabel("CONTINUE_STORY_GENERATION")}: </strong>{complianceCopy.continueStoryHelp}
+                  </p>
+                ) : null}
+                {complianceAssessment.allowedActions.includes("SAVE_UNPUBLISHED_DRAFT") ? (
+                  <p className="text-sm text-muted-foreground">
+                    <strong>{recoveryActionLabel("SAVE_UNPUBLISHED_DRAFT")}: </strong>{complianceCopy.saveDraftHelp}
+                  </p>
+                ) : null}
+                </CardContent>
+              </Card>
+            ) : null}
             {enabled && complianceAssessment?.allowedActions?.includes("REMOVE_COMMERCIAL_TIE_IN") ? (
               <Button
                 type="button"

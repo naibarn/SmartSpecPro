@@ -36,7 +36,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.useUtils.mockReturnValue({ verticalDramaSeries: { get: { invalidate: vi.fn() } } });
   mocks.updateSeries.mockReturnValue({ mutate: mocks.mutateUpdateSeries, isPending: false });
-  mocks.listProducts.mockReturnValue({ data: [{ id: "product-1", productName: "Herbal balm", platform: "shopee" }], isLoading: false, isError: false });
+  mocks.listProducts.mockReturnValue({ data: [
+    { id: "product-1", productName: "Herbal balm", platform: "shopee" },
+    { id: "product-2", productName: "Herbal lotion", platform: "shopee" },
+  ], isLoading: false, isError: false });
   mocks.getProfile.mockReturnValue({
     data: {
       profile: { classificationStatus: "VERIFIED", productAuthorizationStatus: "UNVERIFIED", advertisingAuthorizationStatus: "UNVERIFIED" },
@@ -89,5 +92,45 @@ describe("VerticalDramaProductTieInTab compliance status", () => {
       seriesId: "series-1",
       productTieIn: { enabled: false, productId: "product-1", productName: "Herbal balm" },
     });
+  });
+
+  it("turns supported recovery options into contextual actions and does not expose unsupported claim actions here", async () => {
+    const user = userEvent.setup();
+    mocks.getProfile.mockReturnValue({
+      data: {
+        latestAssessment: {
+          decision: "RESTRICT",
+          verificationStatus: "UNVERIFIED",
+          commercialPublishAllowed: false,
+          allowedActions: [
+            "REPLACE_PRODUCT",
+            "REMOVE_COMMERCIAL_TIE_IN",
+            "CONTINUE_STORY_GENERATION",
+            "SAVE_UNPUBLISHED_DRAFT",
+            "SAFE_REWRITE",
+            "REMOVE_CLAIM",
+          ],
+          findingsSummary: [],
+          policyVersions: [],
+        },
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    render(<VerticalDramaProductTieInTab
+      lang="en"
+      seriesId="series-1"
+      productTieIn={{ enabled: true, productId: "product-1", productName: "Herbal balm" }}
+      readOnly={false}
+    />);
+
+    const replaceButton = screen.getByRole("button", { name: "Replace product" });
+    await user.click(replaceButton);
+    const productSelect = screen.getByRole("combobox", { name: "Marketplace product used for compliance review" });
+    expect(productSelect).toHaveFocus();
+    expect(screen.getByText(/you can continue the script and storyboard/i)).toBeInTheDocument();
+    expect(screen.getByText(/keep the work as an unpublished draft/i)).toBeInTheDocument();
+    expect(screen.queryByText(/safe rewrite|remove affected claim/i)).not.toBeInTheDocument();
   });
 });
