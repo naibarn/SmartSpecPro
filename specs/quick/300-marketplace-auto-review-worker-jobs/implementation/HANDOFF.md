@@ -13,6 +13,18 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Active section: `section-03-proof-and-deployment`
 - Next action: Release 714 is DEPLOYED_VERIFIED on legacy-debian-dev (smartaihub.app). Speaker-binding gate regression passes 4/4; dedicated panel regression passes. Full StagedCheckpointReviewPanel suite now runs after isolating caption and Reels child components: 56 passed, 11 failed in unrelated legacy expectations for detection/approval labels and final-render loading. Keep those failures visible for a separate UI contract reconciliation. No live provider-backed speaker detection or prompt generation was triggered.
 
+## Active task checkpoint — staged final video assembly
+
+- Objective: allow the staged final render to submit and finalize when all approved shot videos are present, without requiring Audio Continuity QA. Native audio already embedded in each clip remains enabled in the Remotion video layers.
+- Root cause: `audio_continuity_qa_missing` was a hard preflight and Library-finalization gate even when the run had five approved video artifacts and no separate audio evidence.
+- Isolation reason: the primary checkout has concurrent dirty edits to the same service file and an active `git add -p` process against it, so editing/staging there could overwrite or capture another session's work.
+- Owner/worktree: current Codex session; registered TASK_WORKTREE `/mnt/SmartSpecDev/task-worktrees/marketplace-audio-continuity-20261130` (`workspace:3f79d178-bf42-4a81-85c2-7eab13958e5e`).
+- Base SHA: `8cbb83ad64572b576b946df309c9bbf87af2edc2`.
+- Integration target: `origin/main`; merge only through the allowed direct-push or protected PR path.
+- Cleanup: retire this registered worktree through `workspace_authority.py` only after the integrated SHA is verified reachable from `origin/main`; preserve it if integration is blocked.
+- Fast-gate evidence so far: `git diff --check` and Node TypeScript syntax check passed. Tests were not run per repository instructions. ESLint/Prettier could not run because this checkout has no ESLint configuration or installed Prettier executable.
+- Current source checkpoint: implementation is in progress; no commit or deployment claimed yet.
+
 ## Sections
 
 | Section | Stage | Owner/session | Worktree | Local checkpoint | Merged Main | Next action |

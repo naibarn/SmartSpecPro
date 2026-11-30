@@ -3810,6 +3810,9 @@ function buildMarketplaceAutoReviewMediaArtifactInspection(params: {
   const warningVerification = asRecord(
     params.metadata.warningOverlayVerification
   );
+  const audioContinuityQaRequired = !isMarketplaceAutoReviewStagedMetadata(
+    params.metadata
+  );
   const sampleRefs = generatedVideoSampleEvidenceRefs(params.metadata);
   const conceptShots = asRecord(params.metadata.concept).shots;
   const expectedDurationSeconds =
@@ -3833,7 +3836,9 @@ function buildMarketplaceAutoReviewMediaArtifactInspection(params: {
   const missingChecks = [
     cleanText(renderProbe.status) === "passed" ? "" : "render_probe_passed",
     sampleRefs.length > 0 ? "" : "sample_keyframes_present",
-    cleanText(audioQa.qaEnvelopeId) ? "" : "audio_continuity_probe_present",
+    audioContinuityQaRequired && !cleanText(audioQa.qaEnvelopeId)
+      ? "audio_continuity_probe_present"
+      : "",
   ].filter(Boolean);
   const status =
     cleanText(params.resultUrl ?? renderProbe.resultUrl) &&
@@ -3853,9 +3858,11 @@ function buildMarketplaceAutoReviewMediaArtifactInspection(params: {
     status,
     resultUrl: cleanText(params.resultUrl ?? renderProbe.resultUrl) || null,
     expectedDurationSeconds,
+    audioContinuityQaRequired,
     checkedAt: nowIso(),
-    analyzerPolicy:
-      "final media must carry decoded/probed duration, keyframe, audio continuity, silence-gap, and warning overlay evidence before Library promotion",
+    analyzerPolicy: audioContinuityQaRequired
+      ? "final media must carry decoded/probed duration, keyframe, audio continuity, silence-gap, and warning overlay evidence before Library promotion"
+      : "staged clip assembly requires render and keyframe evidence; clip audio is retained when present and continuity QA is optional",
     checks,
     missingChecks,
     sampleRefs,
@@ -7480,6 +7487,7 @@ function collectMarketplaceAutoReviewGovernanceBlockers(
       );
     }
     if (
+      !isMarketplaceAutoReviewStagedMetadata(metadata) &&
       !statusIn(gateStatus(metadata, "audioContinuityQaEnvelope"), [
         "accepted",
         "skipped_silent",
@@ -34046,7 +34054,7 @@ function buildMarketplaceAutoReviewQaArtifactManifest(params: {
         cleanText(audioQa.durationProbeRef),
         cleanText(audioQa.gapAnalysisRef),
       ].filter(Boolean),
-      required: true,
+      required: !isMarketplaceAutoReviewStagedMetadata(params.metadata),
     },
     {
       kind: "render_probe",
@@ -34250,6 +34258,7 @@ function assertFinalLibraryPromotionEvidence(metadata: RunMetadata) {
       "Library finalization requires transcript, subtitle, and package manifest artifact refs for publishable platform package"
     );
   }
+  const stagedClipAssembly = isMarketplaceAutoReviewStagedMetadata(metadata);
   const qaRefs = [
     cleanText(finalRenderQa.qaEnvelopeId),
     cleanText(finalMediaQa.qaEnvelopeId),
@@ -34258,11 +34267,15 @@ function assertFinalLibraryPromotionEvidence(metadata: RunMetadata) {
           .map(item => cleanText(item))
           .filter(Boolean)
       : []),
-    cleanText(finalRenderQa.audioContinuityQaRef),
+    ...(stagedClipAssembly
+      ? []
+      : [cleanText(finalRenderQa.audioContinuityQaRef)]),
   ].filter(Boolean);
-  if (qaRefs.length < 3) {
+  if (qaRefs.length < (stagedClipAssembly ? 2 : 3)) {
     throw new Error(
-      "Library finalization requires render, video, and audio QA refs"
+      stagedClipAssembly
+        ? "Library finalization requires render and media QA refs"
+        : "Library finalization requires render, video, and audio QA refs"
     );
   }
   const packageProofBlockers = publishablePackageProofBlockers(pkg, metadata);
@@ -34927,6 +34940,7 @@ function assertPublishableRenderArtifact(input: {
     unitIds: expectedVideoUnitIds,
   });
   if (
+    !isMarketplaceAutoReviewStagedMetadata(input.metadata) &&
     !statusIn(gateStatus(input.metadata, "audioContinuityQaEnvelope"), [
       "accepted",
       "skipped_silent",
@@ -35041,6 +35055,12 @@ function buildRenderFinalizationMetadata(params: {
     renderArtifactProbe: params.metadata.renderArtifactProbe,
     generatedVideoSampleRefs: params.metadata.generatedVideoSampleRefs,
   });
+  const stagedClipAssembly = isMarketplaceAutoReviewStagedMetadata(
+    params.metadata
+  );
+  const audioContinuityQaRef =
+    cleanText(asRecord(params.metadata.audioContinuityQaEnvelope).qaEnvelopeId) ||
+    null;
   const finalRenderQaEnvelope = {
     qaEnvelopeId: `render-qa:${params.run.id}:${manifestHash.slice(0, 12)}`,
     runId: params.run.id,
@@ -35055,7 +35075,11 @@ function buildRenderFinalizationMetadata(params: {
       "warning_overlay_plan_attached",
       "library_metadata_ready",
       "video_continuity_qa_passed",
-      "audio_continuity_qa_passed",
+      ...(audioContinuityQaRef
+        ? ["audio_continuity_qa_passed"]
+        : stagedClipAssembly
+          ? ["audio_continuity_qa_not_required_for_staged_clip_assembly"]
+          : ["audio_continuity_qa_passed"]),
       "warning_overlay_verified_or_not_required",
       "render_artifact_probe_passed",
       "governance_gates_passed",
@@ -35075,10 +35099,7 @@ function buildRenderFinalizationMetadata(params: {
     )
       ? asRecord(params.metadata.videoContinuityQaSummary).qaEnvelopeRefs
       : [],
-    audioContinuityQaRef:
-      cleanText(
-        asRecord(params.metadata.audioContinuityQaEnvelope).qaEnvelopeId
-      ) || null,
+    audioContinuityQaRef,
     productReferenceAssetPackRef:
       cleanText(
         asRecord(params.metadata.productReferenceAssetPack).assetPackId
@@ -35106,7 +35127,9 @@ function buildRenderFinalizationMetadata(params: {
     ].filter(Boolean),
     checks: [
       "render_artifact_ready",
-      "video_audio_warning_governance_refs_attached",
+      audioContinuityQaRef
+        ? "video_audio_warning_governance_refs_attached"
+        : "video_warning_governance_refs_attached",
       "private_library_package_ready",
     ],
   };
@@ -37079,6 +37102,9 @@ async function reconcileStagedRemotionFinalRender(params: {
           ),
         }),
   });
+  if (!audioContinuityQaEnvelope) {
+    delete metadataWithProbe.audioContinuityQaEnvelope;
+  }
   let preLibraryFinalizedMetadata: RunMetadata;
   try {
     preLibraryFinalizedMetadata = buildRenderFinalizationMetadata({
@@ -37091,18 +37117,10 @@ async function reconcileStagedRemotionFinalRender(params: {
       allowPendingLibraryLink: true,
     });
   } catch (error) {
-    const missingAudioQa =
-      error instanceof Error &&
-      error.message.includes("audio continuity QA");
-    const reasonCode = missingAudioQa
-      ? "audio_continuity_qa_missing"
-      : "render_finalization_evidence_invalid";
-    const missingRefs = missingAudioQa
-      ? ["audioContinuityQaEnvelope"]
-      : ["finalizationEvidence"];
-    const safeMessage = missingAudioQa
-      ? "เรนเดอร์เสร็จแล้ว แต่ยังไม่เปิดเข้าคลังเพราะหลักฐาน Audio QA ไม่ครบ ระบบเก็บผลเรนเดอร์ไว้และหยุดส่งงานซ้ำ"
-      : "เรนเดอร์เสร็จแล้ว แต่หลักฐานก่อนเข้าคลังยังไม่ครบ ระบบเก็บผลเรนเดอร์ไว้และหยุดส่งงานซ้ำ";
+    const reasonCode = "render_finalization_evidence_invalid";
+    const missingRefs = ["finalizationEvidence"];
+    const safeMessage =
+      "เรนเดอร์เสร็จแล้ว แต่หลักฐานก่อนเข้าคลังยังไม่ครบ ระบบเก็บผลเรนเดอร์ไว้และหยุดส่งงานซ้ำ";
     const blockedMetadata = withUpdatedCreditSummary({
       ...clearStagedRenderRefsFromMetadataForTest(metadataWithProbe),
       stagedRenderFinalizationBlocker: {
@@ -37409,17 +37427,10 @@ export async function submitStagedAutoReviewFinalRender(input: {
     run.id,
     plan
   );
-  if (!audioContinuityQaEnvelope) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "staged_render_preflight_blocked:audio_continuity_qa_missing",
-    });
-  }
   const renderManifestHash = stagedRenderManifestHash(renderManifest);
   const renderSubmissionMetadata: RunMetadata = {
     ...metadata,
     ...disclosureMetadata,
-    audioContinuityQaEnvelope,
     stagedRenderAttempt: renderAttempt,
     stagedRenderPlanRevision: renderManifest.planRevision,
     stagedRenderManifestHash: renderManifestHash,
@@ -37429,6 +37440,12 @@ export async function submitStagedAutoReviewFinalRender(input: {
     // Explicit resubmission re-enables the Remotion queue after an earlier TTL timeout.
     stagedRemotionQueueUnavailable: false,
   };
+  if (audioContinuityQaEnvelope) {
+    renderSubmissionMetadata.audioContinuityQaEnvelope =
+      audioContinuityQaEnvelope;
+  } else {
+    delete renderSubmissionMetadata.audioContinuityQaEnvelope;
+  }
   const preparedRenderMetadata = withUpdatedCreditSummary({
     ...renderSubmissionMetadata,
     ...stagedContinuityQaEnvelopes(
