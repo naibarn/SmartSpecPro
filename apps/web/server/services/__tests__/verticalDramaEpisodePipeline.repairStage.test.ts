@@ -69,6 +69,29 @@ const { mockGenerateEpisodeScript, mockGenerateStoryboardShotgrid } = vi.hoisted
   mockGenerateEpisodeScript: vi.fn(),
   mockGenerateStoryboardShotgrid: vi.fn(),
 }));
+const { mockComplianceCheck, mockGetMarketplaceProductCompliance } = vi.hoisted(() => ({
+  mockComplianceCheck: vi.fn(),
+  mockGetMarketplaceProductCompliance: vi.fn(),
+}));
+vi.mock("../legacyComplianceClient", () => ({
+  LegacyComplianceClient: class {
+    check = mockComplianceCheck;
+  },
+}));
+vi.mock("../marketplaceProductComplianceService", () => ({
+  getMarketplaceProductComplianceForPublish: mockGetMarketplaceProductCompliance,
+}));
+vi.mock("../commercialClaimCandidates", () => ({
+  collectCommercialClaimText: vi.fn(({ metadata }: { metadata?: Record<string, unknown> }) => {
+    const script = metadata?.script as Record<string, unknown> | undefined;
+    return [String(script?.hook ?? ""), String(script?.cliffhanger ?? "")].filter(Boolean);
+  }),
+  detectCommercialClaimCandidates: vi.fn((texts: string[]) =>
+    texts.some((text) => text.includes("รักษาโรค"))
+      ? [{ reasonCode: "CLAIM_REVIEW_THERAPEUTIC_OUTCOME", confidence: 0.85 }]
+      : [],
+  ),
+}));
 vi.mock("../verticalDramaScriptGeneration", () => ({
   generateEpisodeScript: mockGenerateEpisodeScript,
   InsufficientCreditsError: class extends Error {},
@@ -304,6 +327,133 @@ describe("repairStage — plan_episode_script (real repair)", () => {
     expect(outcome.result.next_action).toBe("approve");
     expect(outcome.staleStages.length).toBeGreaterThan(0);
     expect(outcome.staleStages).not.toContain("plan_episode_script");
+  });
+
+  it("keeps the generated script and records an advisory compliance hold in its artifact", async () => {
+    const episode = baseEpisode();
+    queueSuccessSelects(episode, {
+      bible: null,
+      locale: "th",
+      productTieIn: { enabled: true, productId: "product-1", productName: "Herbal balm" },
+      tone: null,
+    });
+    mockGetMarketplaceProductCompliance.mockResolvedValue({
+      product: { ref: "product-1", categoryId: "HERBAL", classificationStatus: "UNVERIFIED" },
+      evidence: [],
+    });
+    mockComplianceCheck.mockResolvedValue({
+      receipt: {
+        receiptId: "receipt-script-1",
+        contentDigest: "digest",
+        contentVersion: "version",
+        decision: "RESTRICT",
+        verificationStatus: "UNVERIFIED",
+        expiresAt: "2026-12-01T00:00:00.000Z",
+        policyVersions: [{ packId: "th-herbal", version: "1" }],
+      },
+      evaluation: {
+        decision: "RESTRICT",
+        verificationStatus: "UNVERIFIED",
+        commercialPublishAllowed: false,
+        storyContinuationAllowed: true,
+        allowedActions: ["SAFE_REWRITE", "REMOVE_COMMERCIAL_TIE_IN", "CONTINUE_STORY_GENERATION", "SAVE_UNPUBLISHED_DRAFT"],
+        advisoryCandidates: [{ reasonCode: "CLAIM_REVIEW_THERAPEUTIC_OUTCOME", confidence: 0.85 }],
+        findings: [{
+          reasonCode: "PRODUCT_CLASSIFICATION_UNVERIFIED",
+          decision: "RESTRICT",
+          scope: "LEGAL",
+          verificationStatus: "UNVERIFIED",
+          sourceUrl: "https://example.test/policy",
+          affectedScope: "COMMERCIAL_TIE_IN",
+        }],
+        policyVersions: [{ packId: "th-herbal", version: "1" }],
+      },
+    });
+
+    const episodeUpdateChain = updateChain();
+    mockDb.update.mockReturnValueOnce(episodeUpdateChain).mockReturnValueOnce(updateChain());
+    mockDb.insert
+      .mockReturnValueOnce(insertChain([{ id: 809 }]))
+      .mockReturnValueOnce(insertChain([{ id: 909 }]));
+
+    const GENERATED_SCRIPT = {
+      ...CURRENT_SCRIPT,
+      hook: "บาล์มนี้รักษาโรคได้",
+    };
+    mockGenerateEpisodeScript.mockResolvedValue({ script: GENERATED_SCRIPT, creditsUsed: 3, model: "gpt-x" });
+
+    const outcome = await pipeline.repairStage(owner, "plan_episode_script", {
+      instruction: "ขยายฉากเปิด",
+    });
+
+    expect(mockComplianceCheck).toHaveBeenCalledTimes(1);
+    const submission = mockComplianceCheck.mock.calls[0][1];
+    expect(submission).toMatchObject({
+      action: "CONTINUE_STORY",
+      checkpoint: "SCRIPT_STORYBOARD",
+      jurisdiction: "TH",
+      commerciality: "COMMERCIAL",
+      product: { ref: "product-1", categoryId: "HERBAL", classificationStatus: "UNVERIFIED" },
+      aiGenerated: true,
+      modelCandidates: [{ reasonCode: "CLAIM_REVIEW_THERAPEUTIC_OUTCOME", confidence: 0.85 }],
+    });
+    expect(submission).not.toHaveProperty("script");
+    expect(episodeUpdateChain.set).toHaveBeenCalledWith(expect.objectContaining({ script: GENERATED_SCRIPT }));
+
+    const artifactValues = (mockDb.insert.mock.results[1].value as any).values.mock.calls[0][0];
+    expect(artifactValues.jsonPayload).toMatchObject({
+      stage: "plan_episode_script",
+      hook: GENERATED_SCRIPT.hook,
+      _compliance: {
+        decision: "RESTRICT",
+        verificationStatus: "UNVERIFIED",
+        commercialPublishAllowed: false,
+        receiptId: "receipt-script-1",
+      },
+    });
+    expect(outcome.result.status).toBe("succeeded");
+    expect(outcome.result.warnings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "VD_SHARED_SCRIPT_COMPLIANCE_REVIEW_REQUIRED" }),
+    ]));
+  });
+
+  it("preserves the generated script when Shared Compliance is unavailable and marks the commercial draft held", async () => {
+    const episode = baseEpisode();
+    queueSuccessSelects(episode, {
+      bible: null,
+      locale: "th",
+      productTieIn: { enabled: true, productName: "Herbal balm" },
+      tone: null,
+    });
+    mockComplianceCheck.mockRejectedValue(new Error("service unavailable"));
+    const episodeUpdateChain = updateChain();
+    mockDb.update.mockReturnValueOnce(episodeUpdateChain).mockReturnValueOnce(updateChain());
+    mockDb.insert
+      .mockReturnValueOnce(insertChain([{ id: 810 }]))
+      .mockReturnValueOnce(insertChain([{ id: 910 }]));
+
+    const GENERATED_SCRIPT = { ...CURRENT_SCRIPT, hook: "A story without a product claim." };
+    mockGenerateEpisodeScript.mockResolvedValue({ script: GENERATED_SCRIPT, creditsUsed: 3, model: "gpt-x" });
+
+    const outcome = await pipeline.repairStage(owner, "plan_episode_script", {
+      instruction: "keep the story moving",
+    });
+
+    expect(episodeUpdateChain.set).toHaveBeenCalledWith(expect.objectContaining({ script: GENERATED_SCRIPT }));
+    const artifactValues = (mockDb.insert.mock.results[1].value as any).values.mock.calls[0][0];
+    expect(artifactValues.jsonPayload).toMatchObject({
+      hook: GENERATED_SCRIPT.hook,
+      _compliance: {
+        status: "UNAVAILABLE",
+        holdCommercialTieIn: true,
+        commercialPublishAllowed: false,
+        reasonCodes: ["SHARED_COMPLIANCE_UNAVAILABLE"],
+      },
+    });
+    expect(outcome.result.status).toBe("succeeded");
+    expect(outcome.result.warnings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "VD_SHARED_SCRIPT_COMPLIANCE_UNAVAILABLE" }),
+    ]));
   });
 });
 

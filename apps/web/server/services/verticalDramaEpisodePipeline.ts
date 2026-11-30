@@ -119,6 +119,9 @@ import {
   verticalDramaSeriesMemoryService,
   type VerticalDramaSeriesMemoryService,
 } from "./verticalDramaSeriesMemory";
+import { LegacyComplianceClient, type LegacyComplianceCheckResponse } from "./legacyComplianceClient";
+import { collectCommercialClaimText, detectCommercialClaimCandidates } from "./commercialClaimCandidates";
+import { getMarketplaceProductComplianceForPublish } from "./marketplaceProductComplianceService";
 import {
   generateEpisodeScript,
   resolveScriptEpisodeMemory,
@@ -1290,6 +1293,133 @@ export interface EpisodeRunOwner {
   userId: number;
   seriesId: number;
   episodeId: number;
+}
+
+type VerticalDramaScriptComplianceReview = {
+  status: "REVIEWED" | "UNAVAILABLE";
+  decision: LegacyComplianceCheckResponse["evaluation"]["decision"] | null;
+  verificationStatus: LegacyComplianceCheckResponse["evaluation"]["verificationStatus"];
+  commercialPublishAllowed: boolean;
+  holdCommercialTieIn: boolean;
+  receiptId: string | null;
+  policyVersions: LegacyComplianceCheckResponse["evaluation"]["policyVersions"];
+  reasonCodes: string[];
+  allowedActions: string[];
+  advisoryCandidates: NonNullable<LegacyComplianceCheckResponse["evaluation"]["advisoryCandidates"]>;
+};
+
+const VERTICAL_DRAMA_COMPLIANCE_RECOVERY_ACTIONS = [
+  "SAFE_REWRITE",
+  "REMOVE_COMMERCIAL_TIE_IN",
+  "CONTINUE_STORY_GENERATION",
+  "SAVE_UNPUBLISHED_DRAFT",
+] as const;
+
+async function reviewVerticalDramaCommercialScript(input: {
+  owner: EpisodeRunOwner;
+  script: ScriptBuilderOutput;
+  productTieIn: Record<string, unknown> | null;
+}): Promise<{ review: VerticalDramaScriptComplianceReview | null; warnings: VerticalDramaWarning[] }> {
+  if (input.productTieIn?.enabled !== true) return { review: null, warnings: [] };
+
+  const { owner, script, productTieIn } = input;
+  const warnings: VerticalDramaWarning[] = [];
+  try {
+    const configuredProductId = typeof productTieIn.productId === "string"
+      ? productTieIn.productId.trim()
+      : "";
+    const linkedProduct = configuredProductId
+      ? await getMarketplaceProductComplianceForPublish({
+          tenantId: owner.tenantId,
+          userId: owner.userId,
+          productId: configuredProductId,
+        })
+      : null;
+    const productRef = linkedProduct?.product.ref ?? `vertical-drama:${owner.seriesId}:${owner.episodeId}`;
+    const product = linkedProduct?.product ?? {
+      ref: productRef,
+      categoryId: null,
+      classificationStatus: "CLASSIFICATION_REQUIRED" as const,
+    };
+    const claimTexts = collectCommercialClaimText({ metadata: { script } });
+    const claimRefs = claimTexts.map((text) => createHash("sha256").update(text.trim()).digest("hex").slice(0, 32));
+    const modelCandidates = detectCommercialClaimCandidates(claimTexts);
+    const contentDigest = createHash("sha256").update(JSON.stringify({
+      seriesId: owner.seriesId,
+      episodeId: owner.episodeId,
+      productRef,
+      claimRefs,
+      script,
+    })).digest("hex");
+    const checked = await new LegacyComplianceClient().check(owner.tenantId, {
+      action: "CONTINUE_STORY",
+      checkpoint: "SCRIPT_STORYBOARD",
+      jurisdiction: "TH",
+      platform: null,
+      commerciality: "COMMERCIAL",
+      product,
+      disclosure: { platformDisclosureEnabled: false },
+      aiGenerated: true,
+      claimRefs,
+      modelCandidates,
+      evidence: linkedProduct?.evidence ?? [],
+      contentDigest,
+      contentVersion: `vd-script:${owner.seriesId}:${owner.episodeId}:${contentDigest.slice(0, 16)}`.slice(0, 160),
+      idempotencyKey: `vd-script:${owner.seriesId}:${owner.episodeId}:${contentDigest}`.slice(0, 160),
+    });
+    const evaluation = checked.evaluation;
+    const advisoryCandidates = evaluation.advisoryCandidates ?? [];
+    const holdCommercialTieIn = evaluation.verificationStatus !== "VERIFIED" ||
+      !evaluation.commercialPublishAllowed ||
+      ["RESTRICT", "LICENSE_REQUIRED", "BLOCK"].includes(evaluation.decision) ||
+      advisoryCandidates.length > 0;
+    const review: VerticalDramaScriptComplianceReview = {
+      status: "REVIEWED",
+      decision: evaluation.decision,
+      verificationStatus: evaluation.verificationStatus,
+      commercialPublishAllowed: evaluation.commercialPublishAllowed,
+      holdCommercialTieIn,
+      receiptId: checked.receipt.receiptId,
+      policyVersions: evaluation.policyVersions,
+      reasonCodes: evaluation.findings.map((finding) => finding.reasonCode),
+      allowedActions: evaluation.allowedActions,
+      advisoryCandidates,
+    };
+    if (holdCommercialTieIn || evaluation.decision === "WARN") {
+      warnings.push({
+        code: holdCommercialTieIn ? "VD_SHARED_SCRIPT_COMPLIANCE_REVIEW_REQUIRED" : "VD_SHARED_SCRIPT_COMPLIANCE_WARN",
+        severity: "warning",
+        message: holdCommercialTieIn
+          ? "Shared policy review requires verified product classification/evidence or a safe rewrite before commercial publishing; the original story is preserved as a draft."
+          : "Shared policy review returned a warning; review the policy findings before commercial publishing.",
+        targetStage: "plan_episode_script",
+        repairable: true,
+      });
+    }
+    return { review, warnings };
+  } catch {
+    return {
+      review: {
+        status: "UNAVAILABLE",
+        decision: null,
+        verificationStatus: "UNVERIFIED",
+        commercialPublishAllowed: false,
+        holdCommercialTieIn: true,
+        receiptId: null,
+        policyVersions: [],
+        reasonCodes: ["SHARED_COMPLIANCE_UNAVAILABLE"],
+        allowedActions: [...VERTICAL_DRAMA_COMPLIANCE_RECOVERY_ACTIONS],
+        advisoryCandidates: [],
+      },
+      warnings: [{
+        code: "VD_SHARED_SCRIPT_COMPLIANCE_UNAVAILABLE",
+        severity: "warning",
+        message: "Shared policy review is unavailable; the generated story is preserved as an unpublished draft and commercial publishing must be checked again later.",
+        targetStage: "plan_episode_script",
+        repairable: true,
+      }],
+    };
+  }
 }
 
 type PipelineCharacterLookRow = {
@@ -4701,6 +4831,8 @@ export class VerticalDramaEpisodePipeline {
     script: ScriptBuilderOutput;
     creditsUsed: number;
     model: string;
+    complianceReview?: VerticalDramaScriptComplianceReview | null;
+    complianceWarnings?: VerticalDramaWarning[];
     creditCharge?: {
       amount: number;
       model: string;
@@ -4861,7 +4993,7 @@ export class VerticalDramaEpisodePipeline {
       tieInReplanFlagOn
     );
 
-    return generateEpisodeScript({
+    const generated = await generateEpisodeScript({
       userId: owner.userId,
       tenantId: owner.tenantId,
       seriesId: owner.seriesId,
@@ -4952,6 +5084,16 @@ export class VerticalDramaEpisodePipeline {
       deferCreditDeduction,
       planningAttemptObserver,
     });
+    const compliance = await reviewVerticalDramaCommercialScript({
+      owner,
+      script: generated.script,
+      productTieIn: rawProductTieIn,
+    });
+    return {
+      ...generated,
+      complianceReview: compliance.review,
+      complianceWarnings: compliance.warnings,
+    };
   }
 
   /**
@@ -7746,7 +7888,12 @@ export class VerticalDramaEpisodePipeline {
           opts.sceneContractsEnabled ?? false,
           opts.retentionHooksEnabled ?? false
         );
-        payload = { stage, ...generated.script };
+        payload = {
+          stage,
+          ...generated.script,
+          ...(generated.complianceReview ? { _compliance: generated.complianceReview } : {}),
+        };
+        stageQcWarnings.push(...(generated.complianceWarnings ?? []));
         const policySafetyWarnings = (
           generated.script as ScriptBuilderOutputWithPolicyWarnings
         ).policy_safety_warnings;
@@ -9581,7 +9728,12 @@ export class VerticalDramaEpisodePipeline {
             false,
             args.retentionHooksEnabled ?? false
           );
-          payload = { stage, ...generated.script };
+          payload = {
+            stage,
+            ...generated.script,
+            ...(generated.complianceReview ? { _compliance: generated.complianceReview } : {}),
+          };
+          generatedWarnings.push(...(generated.complianceWarnings ?? []));
           await db
             .update(verticalDramaEpisodes)
             .set({ script: generated.script, updatedAt: new Date() })
