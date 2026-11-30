@@ -2705,7 +2705,7 @@ export function StagedCheckpointReviewPanel(props: {
         </p>
       ) : null}
       <section
-        className="mt-4 rounded-lg border border-violet-200 bg-violet-50/60 p-4"
+        className="mt-4 rounded-lg border border-slate-200 bg-white p-4"
         aria-labelledby={`staged-checkpoint-title-${props.runId}`}
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -4484,7 +4484,7 @@ export function StagedCheckpointReviewPanel(props: {
             ) : null}
 
             <section
-              className="mb-3 rounded-xl border border-violet-200 bg-violet-50 p-3"
+              className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3"
               aria-label="สร้างงานทุกช็อต"
             >
               <div className="mb-2">
@@ -5656,7 +5656,7 @@ export function StagedCheckpointReviewPanel(props: {
                     </div>
                     <div className="mt-4 grid gap-3 lg:grid-cols-2">
                       <section
-                        className="rounded-xl border border-violet-200 bg-violet-50/60 p-3"
+                        className="rounded-xl border border-slate-200 bg-white p-3"
                         aria-label={`การทำงานภาพช็อตที่ ${shot.shotId}`}
                       >
                         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-violet-700">
@@ -5801,7 +5801,7 @@ export function StagedCheckpointReviewPanel(props: {
                         </div>
                       </section>
                       <section
-                        className="rounded-xl border border-sky-200 bg-sky-50/60 p-3"
+                        className="rounded-xl border border-slate-200 bg-white p-3"
                         aria-label={`การทำงานวิดีโอช็อตที่ ${shot.shotId}`}
                       >
                         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-sky-700">

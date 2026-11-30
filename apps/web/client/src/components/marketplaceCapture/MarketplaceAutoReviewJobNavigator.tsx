@@ -711,7 +711,9 @@ export function MarketplaceAutoReviewJobNavigator({
               : `${visibleRuns.length}/${allVisibleRuns.length} งาน`}
           </span>
         </div>
-        <h2 className="mt-2 text-base font-semibold">
+        <h2
+          className={`mt-2 text-base font-semibold ${isLight ? "text-slate-900" : "text-white"}`}
+        >
           {allProducts ? "งาน Review ทั้งหมด" : "งาน Review ของสินค้า"}
         </h2>
         <p
