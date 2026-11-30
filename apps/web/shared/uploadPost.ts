@@ -148,6 +148,7 @@ export interface UploadPostComposerDraft {
   contentText: string | null;
   contentLink: string | null;
   mediaRefs: string[] | null;
+  complianceProductRef: string | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -127,7 +127,7 @@ export default function SocialPublishing() {
       query: debouncedComplianceProductSearch || undefined,
     },
     {
-      enabled: publishGateway === "native",
+      enabled: true,
       initialCursor: null,
       getNextPageParam: lastPage => lastPage.nextCursor ?? undefined,
       refetchOnWindowFocus: false,
@@ -293,8 +293,30 @@ export default function SocialPublishing() {
     () => complianceProductsQuery.data?.pages.flatMap(page => page.items) ?? [],
     [complianceProductsQuery.data?.pages],
   );
+  const savedComplianceProductQuery = trpc.marketplaceCapture.getProductComplianceProfile.useQuery(
+    { productId: complianceProductRef },
+    {
+      enabled: Boolean(complianceProductRef) && complianceProductsQuery.isSuccess &&
+        !complianceProducts.some(product => product.id === complianceProductRef),
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+    },
+  );
+  useEffect(() => {
+    const product = savedComplianceProductQuery.data;
+    if (!product || product.product.id !== complianceProductRef) return;
+    setSelectedComplianceProduct({
+      id: product.product.id,
+      productName: product.product.productName,
+      brand: product.product.brand,
+      platform: product.product.sourceMarketplace,
+      classificationStatus: product.profile.classificationStatus,
+      productAuthorizationStatus: product.profile.productAuthorizationStatus,
+      advertisingAuthorizationStatus: product.profile.advertisingAuthorizationStatus,
+    });
+  }, [complianceProductRef, savedComplianceProductQuery.data]);
   const selectedComplianceProductOption = complianceProducts.find(product => product.id === complianceProductRef)
-    ?? selectedComplianceProduct;
+    ?? (selectedComplianceProduct?.id === complianceProductRef ? selectedComplianceProduct : null);
   const complianceProductOptions = selectedComplianceProductOption && !complianceProducts.some(product => product.id === selectedComplianceProductOption.id)
     ? [selectedComplianceProductOption, ...complianceProducts]
     : complianceProducts;
@@ -592,6 +614,7 @@ export default function SocialPublishing() {
         contentText: contentText.trim() || null,
         contentLink: contentLink.trim() || null,
         mediaRefs: mediaRefs.length > 0 ? mediaRefs : null,
+        complianceProductRef: complianceProductRef || null,
       });
     } catch {
       // Preserve the current editor contents so the user can retry.
@@ -606,6 +629,8 @@ export default function SocialPublishing() {
     setContentText(draft.contentText ?? "");
     setContentLink(draft.contentLink ?? "");
     setMediaRefsText((draft.mediaRefs ?? []).join("\n"));
+    setComplianceProductRef(draft.complianceProductRef ?? "");
+    setSelectedComplianceProduct(complianceProducts.find(product => product.id === draft.complianceProductRef) ?? null);
     toast.success(t("publishing.uploadPost.draftLoaded"));
   };
 
@@ -621,6 +646,8 @@ export default function SocialPublishing() {
   const handleStartNewUploadPostDraft = () => {
     setUploadPostDraftId(undefined);
     setUploadPostDraftUpdatedAt(undefined);
+    setComplianceProductRef("");
+    setSelectedComplianceProduct(null);
   };
 
   const handleUploadPostPublishNow = async () => {
@@ -640,7 +667,10 @@ export default function SocialPublishing() {
         contentText: contentText.trim() || null,
         contentLink: contentLink.trim() ? contentLink.trim() : null,
         mediaRefs: mediaRefs.length > 0 ? mediaRefs : null,
-        metadata: { source: "manual" },
+        metadata: {
+          source: "manual",
+          ...(complianceProductRef ? { complianceProductRef, isCommercial: true } : {}),
+        },
       });
       resetComposer();
     } catch {
@@ -670,7 +700,10 @@ export default function SocialPublishing() {
         contentLink: contentLink.trim() ? contentLink.trim() : null,
         mediaRefs: mediaRefs.length > 0 ? mediaRefs : null,
         scheduledAt: new Date(scheduledAt).toISOString(),
-        metadata: { source: "manual" },
+        metadata: {
+          source: "manual",
+          ...(complianceProductRef ? { complianceProductRef, isCommercial: true } : {}),
+        },
       });
       resetComposer();
     } catch {
@@ -750,11 +783,6 @@ export default function SocialPublishing() {
                         : "border-slate-200 bg-white text-slate-600"
                     }`}
                     onClick={() => {
-                      if (gateway === "upload_post" && complianceProductRef) {
-                        setComplianceProductRef("");
-                        setSelectedComplianceProduct(null);
-                        toast.info(t("publishing.compliance.productClearedForGateway"));
-                      }
                       setPublishGateway(gateway);
                     }}
                   >
@@ -1208,8 +1236,7 @@ export default function SocialPublishing() {
                 </label>
               </div>
 
-              {publishGateway === "native" ? (
-                <VStack as="section" gap={2}>
+              <VStack as="section" gap={2}>
                   <TextInput
                     type="search"
                     label={t("publishing.compliance.productSearchLabel")}
@@ -1278,8 +1305,7 @@ export default function SocialPublishing() {
                       />
                     ) : null}
                   </HStack>
-                </VStack>
-              ) : null}
+              </VStack>
 
               <div className="space-y-2">
                 <label className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500">

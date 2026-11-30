@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   mockListComplianceMediaScansQuery: vi.fn(),
   mockRequestComplianceMediaScansMutation: vi.fn(),
   mockListComplianceProductsQuery: vi.fn(),
+  mockGetComplianceProductProfileQuery: vi.fn(),
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -50,6 +51,7 @@ vi.mock("@/lib/trpc", () => ({
     },
     marketplaceCapture: {
       searchComplianceProductOptions: { useInfiniteQuery: mocks.mockListComplianceProductsQuery },
+      getProductComplianceProfile: { useQuery: mocks.mockGetComplianceProductProfileQuery },
       listComplianceMediaScans: { useQuery: mocks.mockListComplianceMediaScansQuery },
       requestComplianceMediaScans: { useMutation: mocks.mockRequestComplianceMediaScansMutation },
     },
@@ -251,6 +253,7 @@ function setup() {
       isFetchingNextPage: false,
       fetchNextPage: fetchComplianceProductsNextPage,
     });
+  mocks.mockGetComplianceProductProfileQuery.mockReturnValue({ data: undefined, isLoading: false, error: null });
     mocks.mockRequestComplianceMediaScansMutation.mockReturnValue({
       mutateAsync: requestComplianceMediaScans,
       isPending: false,
@@ -529,6 +532,7 @@ describe("SocialPublishing", () => {
         contentText: "Pending compliance review",
         contentLink: "https://example.com/product",
         mediaRefs: ["https://cdn.example.com/clip.mp4"],
+        complianceProductRef: "product-1",
         updatedAt: "2026-11-30T10:00:00.000Z",
       }],
       isLoading: false,
@@ -556,9 +560,35 @@ describe("SocialPublishing", () => {
       contentText: "Pending compliance review",
       contentLink: "https://example.com/product",
       mediaRefs: ["https://cdn.example.com/clip.mp4"],
+      complianceProductRef: "product-1",
     });
     expect(setupState.uploadPostPublishNow).not.toHaveBeenCalled();
     expect(setupState.uploadPostSchedule).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selected compliance product through Upload-Post publish validation", async () => {
+    const user = userEvent.setup();
+    const setupState = setup();
+    mocks.mockUploadPostGetConnectionQuery.mockReturnValue({
+      data: {
+        profiles: [{ id: 55, platform: "facebook", displayName: "Brand Page", platformPageId: "page-55", status: "active" }],
+        jobs: [],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    render(<SocialPublishing />);
+
+    await user.click(await screen.findByRole("button", { name: /^Upload-Post$/i }));
+    await user.type(await screen.findByPlaceholderText(/write something thoughtful/i), "Sponsored product update");
+    await user.click(screen.getByRole("combobox", { name: "Product mentioned in this post" }));
+    await user.click(await screen.findByRole("option", { name: /Smart Bottle · shopee/i }));
+    await user.click(screen.getByRole("button", { name: /^Upload-Post now$/i }));
+
+    expect(setupState.uploadPostPublishNow).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: { source: "manual", complianceProductRef: "product-1", isCommercial: true },
+    }));
   });
 
   it("cancels scheduled posts from the history table", async () => {

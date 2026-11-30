@@ -3172,6 +3172,13 @@
       "when": 1796065204000,
       "tag": "0466_compliance_media_scan_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 467,
+      "version": "7",
+      "when": 1796065205000,
+      "tag": "0467_upload_post_draft_compliance_product",
+      "breakpoints": true
     }
   ]
 }

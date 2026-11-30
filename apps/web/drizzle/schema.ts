@@ -23778,6 +23778,7 @@ export const uploadPostComposerDrafts = pgTable(
     contentText: text("content_text"),
     contentLink: text("content_link"),
     mediaRefs: jsonb("media_refs").$type<string[]>(),
+    complianceProductRef: varchar("compliance_product_ref", { length: 64 }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

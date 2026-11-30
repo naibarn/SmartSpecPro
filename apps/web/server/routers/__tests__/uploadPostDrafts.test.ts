@@ -67,6 +67,7 @@ describe("uploadPostRouter unpublished drafts", () => {
       contentText: "Held for review",
       contentLink: "https://example.com/product",
       mediaRefs: ["https://cdn.example.com/clip.mp4"],
+      complianceProductRef: "product-1",
       tenantId: "tenant-victim",
       userId: 999,
     } as never);
@@ -79,8 +80,24 @@ describe("uploadPostRouter unpublished drafts", () => {
       contentText: "Held for review",
       contentLink: "https://example.com/product",
       mediaRefs: ["https://cdn.example.com/clip.mp4"],
+      complianceProductRef: "product-1",
       draftId: undefined,
     });
+  });
+
+  it("keeps an explicitly selected product reference with the Upload-Post draft", async () => {
+    await createCaller(42, "tenant-1").saveDraft({
+      profileId: 55,
+      platform: "tiktok",
+      contentText: "Sponsored product draft",
+      complianceProductRef: "product-1",
+    });
+
+    expect(mocks.saveDraft).toHaveBeenCalledWith(expect.objectContaining({
+      tenantId: "tenant-1",
+      userId: 42,
+      complianceProductRef: "product-1",
+    }));
   });
 
   it("deletes a draft using authenticated tenant and user scope", async () => {

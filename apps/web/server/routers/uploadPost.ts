@@ -51,6 +51,7 @@ const composerDraftInputSchema = z.object({
   contentText: z.string().trim().max(2000).optional().nullable(),
   contentLink: z.string().trim().url().max(2048).optional().nullable(),
   mediaRefs: z.array(z.string().trim().url().max(2048)).max(10).optional().nullable(),
+  complianceProductRef: z.string().trim().min(1).max(64).optional().nullable(),
 }).superRefine((input, context) => {
   if (!input.contentText && !input.contentLink && !(input.mediaRefs?.length)) {
     context.addIssue({ code: "custom", path: ["contentText"], message: "Add content, a link, or media before saving this draft." });
@@ -117,6 +118,7 @@ export const uploadPostRouter = router({
         contentText: input.contentText ?? null,
         contentLink: input.contentLink ?? null,
         mediaRefs: input.mediaRefs ?? null,
+        complianceProductRef: input.complianceProductRef ?? null,
       });
     }),
 

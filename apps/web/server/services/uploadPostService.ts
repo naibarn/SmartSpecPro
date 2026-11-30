@@ -9,6 +9,7 @@ import {
   uploadPostComposerDrafts,
   uploadPostJobs,
   uploadPostProfiles,
+  marketplaceProducts,
 } from "../../drizzle/schema";
 import {
   UPLOAD_POST_POLICY_VERSION,
@@ -63,6 +64,16 @@ function toIso(value: Date | string | null | undefined): string | null {
 function parseRecord(input: unknown): Record<string, unknown> | null {
   if (!input || typeof input !== "object") return null;
   return { ...(input as Record<string, unknown>) };
+}
+
+function toUploadPostProviderMetadata(
+  input: Record<string, unknown> | null | undefined,
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> | null {
+  const metadata = parseRecord(input) ?? {};
+  delete metadata.complianceProductRef;
+  Object.assign(metadata, overrides);
+  return Object.keys(metadata).length > 0 ? metadata : null;
 }
 
 function normalizeQueueSettings(input: unknown): UploadPostQueueSettings {
@@ -242,6 +253,7 @@ function mapUploadPostComposerDraftRow(row: {
   contentText: string | null;
   contentLink: string | null;
   mediaRefs: string[] | null;
+  complianceProductRef: string | null;
   createdAt: Date;
   updatedAt: Date;
 }): UploadPostComposerDraft {
@@ -252,6 +264,7 @@ function mapUploadPostComposerDraftRow(row: {
     contentText: row.contentText,
     contentLink: row.contentLink,
     mediaRefs: Array.isArray(row.mediaRefs) ? row.mediaRefs : null,
+    complianceProductRef: row.complianceProductRef,
     createdAt: toIso(row.createdAt) ?? new Date().toISOString(),
     updatedAt: toIso(row.updatedAt) ?? new Date().toISOString(),
   };
@@ -267,6 +280,7 @@ export async function saveUploadPostComposerDraft(params: {
   contentText?: string | null;
   contentLink?: string | null;
   mediaRefs?: string[] | null;
+  complianceProductRef?: string | null;
   db?: DrizzleDB | null;
 }): Promise<UploadPostComposerDraft> {
   const db = await resolveDb(params.db);
@@ -275,6 +289,19 @@ export async function saveUploadPostComposerDraft(params: {
   const mediaRefs = params.mediaRefs?.map((reference) => reference.trim()).filter(Boolean) ?? null;
   if (!contentText && !contentLink && !(mediaRefs?.length)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Add content, a link, or media before saving this draft." });
+  }
+
+  const complianceProductRef = params.complianceProductRef?.trim() || null;
+  if (complianceProductRef) {
+    const [product] = await db.select({ id: marketplaceProducts.id })
+      .from(marketplaceProducts)
+      .where(and(
+        eq(marketplaceProducts.id, complianceProductRef),
+        eq(marketplaceProducts.tenantId, params.tenantId),
+        eq(marketplaceProducts.userId, params.userId),
+      ))
+      .limit(1);
+    if (!product) throw new TRPCError({ code: "NOT_FOUND", message: "Product not found." });
   }
 
   const profileId = params.profileId ?? null;
@@ -297,6 +324,7 @@ export async function saveUploadPostComposerDraft(params: {
     contentText,
     contentLink,
     mediaRefs,
+    complianceProductRef,
     updatedAt: now,
   };
   if (params.draftId) {
@@ -1285,7 +1313,7 @@ export async function dispatchScheduledUploadPostJob(input: {
       contentLink: claimed.contentLink,
       mediaRefs: claimed.mediaRefs,
       queueKey,
-      metadata: { ...(claimed.metadata ?? {}), source: "scheduled-worker-dispatch" },
+      metadata: toUploadPostProviderMetadata(claimed.metadata, { source: "scheduled-worker-dispatch" }),
     });
     const remoteId = typeof remote.id === "string" || typeof remote.id === "number"
       ? String(remote.id)
@@ -1404,7 +1432,7 @@ export async function publishUploadPostNow(params: {
       contentLink: job.contentLink,
       mediaRefs: job.mediaRefs,
       queueKey: job.metadata?.queueKey ?? null,
-      metadata: params.metadata,
+      metadata: toUploadPostProviderMetadata(params.metadata),
     });
 
     const providerJobId = typeof remote.id === "string" ? remote.id : typeof remote.jobId === "string" ? remote.jobId : null;
