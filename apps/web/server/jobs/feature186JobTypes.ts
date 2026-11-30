@@ -58,6 +58,8 @@ export const POSTGRES_NODE_JOB_TYPES = new Set([
   "marketplace.auto_review.execute",
   "social.facebook.reels.publish",
   "social.facebook.photo.publish",
+  "social.upload_post.schedule_sweep",
+  "social.upload_post.publish",
   "vertical_drama.book.compose",
   "vertical_drama.book.cover",
   "vertical_drama.book.export",

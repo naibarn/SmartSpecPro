@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, lt, or, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, lt, lte, or, isNull } from "drizzle-orm";
 import { SignJWT } from "jose";
 
 import {
@@ -21,9 +21,13 @@ import {
 import { type DrizzleDB, getDb } from "../db";
 import { decrypt, encrypt } from "./crypto";
 import { auditLogger } from "./auditLogger";
-import { createUploadPostClient } from "./uploadPostClient";
+import { createUploadPostClient, UploadPostClientError } from "./uploadPostClient";
 import { assertUploadPostGatewayEnabled } from "./uploadPostGate";
 import { validateLegacyCommercialPublish } from "./legacyComplianceService";
+import { createControlPlaneJob } from "./jobControlPlaneGateway";
+
+export const UPLOAD_POST_SCHEDULED_PUBLISH_JOB_TYPE = "social.upload_post.publish" as const;
+const UPLOAD_POST_SCHEDULED_PUBLISH_CONTRACT = "feature-186-v1" as const;
 
 const DEFAULT_QUEUE_SETTINGS: UploadPostQueueSettings = {
   enabled: true,
@@ -953,6 +957,259 @@ async function createJobRow(params: {
   return mapJobRow(row as any);
 }
 
+type ScheduledUploadPostDispatchInput = {
+  tenantId: string;
+  userId: number;
+  uploadPostJobId: number;
+  expectedUpdatedAt: string;
+  scheduledAt: string;
+};
+
+export type ScheduledUploadPostFailureMode = "RETRY_COMPLIANCE" | "COMPLIANCE_FAILED" | "PROVIDER_REJECTED" | "PROVIDER_REVIEW" | "LOCAL_FAILURE";
+
+export function classifyScheduledUploadPostFailure(input: {
+  error: unknown;
+  providerRequestStarted: boolean;
+  attempt: number;
+}): ScheduledUploadPostFailureMode {
+  const cause = input.error && typeof input.error === "object" && "cause" in input.error
+    ? (input.error as { cause?: unknown }).cause
+    : null;
+  const reasonCode = cause && typeof cause === "object"
+    ? String((cause as Record<string, unknown>).reasonCode ?? "")
+    : "";
+  const complianceUnavailable = reasonCode === "compliance_unavailable" || reasonCode === "compliance_response_invalid";
+  if (complianceUnavailable) return input.attempt < 3 ? "RETRY_COMPLIANCE" : "COMPLIANCE_FAILED";
+  if (!input.providerRequestStarted) return "LOCAL_FAILURE";
+  if (input.error instanceof UploadPostClientError && input.error.status !== null &&
+      input.error.status >= 400 && input.error.status < 500 && input.error.status !== 408 && input.error.status !== 429) {
+    return "PROVIDER_REJECTED";
+  }
+  return "PROVIDER_REVIEW";
+}
+
+/** Admit one due Upload-Post send through the existing canonical worker_jobs/outbox plane. */
+export async function enqueueScheduledUploadPostDispatch(
+  input: ScheduledUploadPostDispatchInput & { now?: Date },
+  dependencies: { createJob?: typeof createControlPlaneJob } = {},
+) {
+  const updatedAtMs = Date.parse(input.expectedUpdatedAt);
+  const scheduledAtMs = Date.parse(input.scheduledAt);
+  if (!Number.isSafeInteger(input.uploadPostJobId) || input.uploadPostJobId <= 0 ||
+      !input.tenantId || !Number.isSafeInteger(input.userId) || input.userId <= 0 ||
+      !Number.isFinite(updatedAtMs) || !Number.isFinite(scheduledAtMs)) {
+    throw new Error("UPLOAD_POST_SCHEDULED_DISPATCH_INPUT_INVALID");
+  }
+  const now = input.now ?? new Date();
+  const occurrenceKey = `${input.uploadPostJobId}:${updatedAtMs}:${scheduledAtMs}`;
+  return (dependencies.createJob ?? createControlPlaneJob)({
+    context: {
+      tenantId: input.tenantId,
+      actorType: "user",
+      actorId: input.userId,
+      authorizationScope: "upload-post:scheduled-publish",
+      correlationId: `upload-post:${input.uploadPostJobId}:${updatedAtMs}`,
+      idempotencyKey: `upload-post:scheduled-publish:${occurrenceKey}`,
+    },
+    definition: {
+      contractVersion: UPLOAD_POST_SCHEDULED_PUBLISH_CONTRACT,
+      jobType: UPLOAD_POST_SCHEDULED_PUBLISH_JOB_TYPE,
+      executionClass: "short",
+      input: {
+        uploadPostJobId: input.uploadPostJobId,
+        expectedUpdatedAt: new Date(updatedAtMs).toISOString(),
+        scheduledAt: new Date(scheduledAtMs).toISOString(),
+      },
+      idempotencyKey: `upload-post:scheduled-publish:${occurrenceKey}`,
+      retryPolicy: {
+        maxAttempts: 3,
+        baseDelayMs: 15_000,
+        maxDelayMs: 60_000,
+        jitter: "bounded",
+        deadlineMs: 30 * 60_000,
+        deadlineMode: "fixed",
+        allowedErrorClasses: ["retryable", "unavailable"],
+      },
+      timeoutPolicy: { softTimeoutMs: 30_000, hardTimeoutMs: 60_000 },
+      scheduledAt: now.toISOString(),
+    },
+    createOptions: { runtimeType: "node_job_worker", admissionMode: "durable_queue" },
+  });
+}
+
+/** Bounded scheduler sweep; actual commercial validation happens inside the due worker immediately before provider dispatch. */
+export async function enqueueDueUploadPostDispatches(input: {
+  now?: Date;
+  limit?: number;
+  db?: DrizzleDB | null;
+  enqueue?: typeof enqueueScheduledUploadPostDispatch;
+} = {}): Promise<{ scanned: number; enqueued: number }> {
+  const db = await resolveDb(input.db);
+  const now = input.now ?? new Date();
+  const dueJobs = await db.select({
+    id: uploadPostJobs.id,
+    tenantId: uploadPostJobs.tenantId,
+    userId: uploadPostJobs.userId,
+    scheduledAt: uploadPostJobs.scheduledAt,
+    updatedAt: uploadPostJobs.updatedAt,
+  }).from(uploadPostJobs).where(and(
+    eq(uploadPostJobs.status, "scheduled"),
+    isNotNull(uploadPostJobs.scheduledAt),
+    lte(uploadPostJobs.scheduledAt, now),
+  )).orderBy(asc(uploadPostJobs.scheduledAt), asc(uploadPostJobs.id))
+    .limit(Math.min(100, Math.max(1, input.limit ?? 50)));
+
+  let enqueued = 0;
+  for (const job of dueJobs) {
+    if (!job.scheduledAt) continue;
+    await (input.enqueue ?? enqueueScheduledUploadPostDispatch)({
+      tenantId: job.tenantId,
+      userId: job.userId,
+      uploadPostJobId: job.id,
+      expectedUpdatedAt: job.updatedAt.toISOString(),
+      scheduledAt: job.scheduledAt.toISOString(),
+      now,
+    });
+    enqueued += 1;
+  }
+  return { scanned: dueJobs.length, enqueued };
+}
+
+/** Canonical worker entry point. A row revision, status and due-time compare fences stale schedule/edit/cancel races. */
+export async function dispatchScheduledUploadPostJob(input: {
+  tenantId: string;
+  userId: number;
+  uploadPostJobId: number;
+  expectedUpdatedAt: string;
+  scheduledAt: string;
+  attempt?: number;
+  db?: DrizzleDB | null;
+}): Promise<{ status: "superseded" | "published" | "provider_queued"; providerJobId: string | null }> {
+  const db = await resolveDb(input.db);
+  const expectedUpdatedAt = new Date(input.expectedUpdatedAt);
+  const expectedScheduledAt = new Date(input.scheduledAt);
+  if (!Number.isFinite(expectedUpdatedAt.getTime()) || !Number.isFinite(expectedScheduledAt.getTime())) {
+    throw Object.assign(new Error("UPLOAD_POST_SCHEDULED_DISPATCH_INPUT_INVALID"), { class: "permanent" as const });
+  }
+
+  const [claimed] = await db.update(uploadPostJobs).set({ status: "publishing" })
+    .where(and(
+      eq(uploadPostJobs.id, input.uploadPostJobId),
+      eq(uploadPostJobs.tenantId, input.tenantId),
+      eq(uploadPostJobs.userId, input.userId),
+      eq(uploadPostJobs.status, "scheduled"),
+      eq(uploadPostJobs.updatedAt, expectedUpdatedAt),
+      eq(uploadPostJobs.scheduledAt, expectedScheduledAt),
+      lte(uploadPostJobs.scheduledAt, new Date()),
+    )).returning();
+
+  if (!claimed) return { status: "superseded", providerJobId: null };
+
+  const failRow = async (error: unknown) => {
+    const message = error instanceof Error ? error.message.slice(0, 1000) : "Scheduled Upload-Post dispatch failed";
+    await db.update(uploadPostJobs).set({ status: "failed", errorMessage: message, updatedAt: new Date() })
+      .where(and(eq(uploadPostJobs.id, claimed.id), eq(uploadPostJobs.tenantId, input.tenantId), eq(uploadPostJobs.status, "publishing")));
+  };
+
+  let providerRequestStarted = false;
+  try {
+    const [profile] = claimed.profileId ? await db.select({ platform: uploadPostProfiles.platform })
+      .from(uploadPostProfiles).where(and(
+        eq(uploadPostProfiles.id, claimed.profileId),
+        eq(uploadPostProfiles.tenantId, input.tenantId),
+        eq(uploadPostProfiles.userId, input.userId),
+      )).limit(1) : [];
+    if (claimed.profileId && !profile) {
+      throw Object.assign(new Error("Upload-Post profile is no longer available"), { class: "permanent" as const });
+    }
+    const platform = (profile?.platform ?? claimed.platform) as UploadPostPlatform;
+
+    await validateLegacyCommercialPublish({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      entityRef: `upload-post:${claimed.id}:scheduled:${expectedScheduledAt.toISOString()}`,
+      platform,
+      contentText: claimed.contentText,
+      contentLink: claimed.contentLink,
+      mediaRefs: claimed.mediaRefs,
+      metadata: claimed.metadata,
+      updatedAt: claimed.updatedAt,
+    });
+
+    const connection = await resolveConnectionById(claimed.connectionId, input.tenantId, db);
+    if (!connection || connection.userId !== input.userId || connection.status !== "active" ||
+        !connection.disclosureAcceptedAt || connection.disclosurePolicyVersion !== UPLOAD_POST_POLICY_VERSION) {
+      throw Object.assign(new Error("Upload-Post connection or disclosure is no longer valid"), { class: "permanent" as const });
+    }
+    const apiKey = await loadConnectionSecret(connection.id, input.tenantId, input.userId, db);
+    const queueKey = String((claimed.metadata as Record<string, unknown> | null)?.queueKey ?? `upload-post:${claimed.id}`);
+    providerRequestStarted = true;
+    const remote = await createUploadPostClient().createJob({
+      apiKey,
+      tenantId: input.tenantId,
+      userId: input.userId,
+      profileId: claimed.profileId,
+      platform,
+      contentText: claimed.contentText,
+      contentLink: claimed.contentLink,
+      mediaRefs: claimed.mediaRefs,
+      queueKey,
+      metadata: { ...(claimed.metadata ?? {}), source: "scheduled-worker-dispatch" },
+    });
+    const remoteId = typeof remote.id === "string" || typeof remote.id === "number"
+      ? String(remote.id)
+      : typeof remote.jobId === "string" || typeof remote.jobId === "number" ? String(remote.jobId) : null;
+    const remoteStatus = typeof remote.status === "string" ? remote.status.toLowerCase() : "unknown";
+    const status = remoteStatus === "published" ? "published" : "publishing";
+    if (status !== "published" && !remoteId) {
+      await db.update(uploadPostJobs).set({
+        status: "stale",
+        errorMessage: "Provider response did not include a job reference; manual reconciliation is required",
+        platformResults: parseRecord(remote),
+        updatedAt: new Date(),
+      }).where(and(eq(uploadPostJobs.id, claimed.id), eq(uploadPostJobs.tenantId, input.tenantId), eq(uploadPostJobs.status, "publishing")));
+      throw Object.assign(new Error("UPLOAD_POST_PROVIDER_RESULT_REQUIRES_REVIEW"), { class: "unknown" as const });
+    }
+    await db.update(uploadPostJobs).set({
+      providerJobId: remoteId,
+      status,
+      publishedAt: status === "published" ? new Date() : null,
+      platformResults: parseRecord(remote),
+      errorMessage: null,
+      lastSyncedAt: new Date(),
+      updatedAt: new Date(),
+    }).where(and(eq(uploadPostJobs.id, claimed.id), eq(uploadPostJobs.tenantId, input.tenantId), eq(uploadPostJobs.status, "publishing")));
+    return { status: status === "published" ? "published" : "provider_queued", providerJobId: remoteId };
+  } catch (error) {
+    const failureMode = classifyScheduledUploadPostFailure({
+      error,
+      providerRequestStarted,
+      attempt: input.attempt ?? 1,
+    });
+    if (failureMode === "RETRY_COMPLIANCE") {
+      await db.update(uploadPostJobs).set({ status: "scheduled" })
+        .where(and(eq(uploadPostJobs.id, claimed.id), eq(uploadPostJobs.tenantId, input.tenantId), eq(uploadPostJobs.status, "publishing")));
+      throw Object.assign(new Error("COMPLIANCE_SERVICE_TEMPORARILY_UNAVAILABLE"), { class: "retryable" as const });
+    }
+    if (failureMode === "PROVIDER_REJECTED") {
+      await failRow(error);
+      throw Object.assign(new Error("UPLOAD_POST_PROVIDER_REJECTED_DISPATCH"), { class: "permanent" as const });
+    }
+    if (failureMode === "PROVIDER_REVIEW") {
+      // The provider may have accepted the request before a network or persistence failure. Do not retry a possibly published post automatically.
+      const message = error instanceof Error ? error.message : "Provider dispatch could not be confirmed";
+      await db.update(uploadPostJobs).set({ status: "stale", errorMessage: message.slice(0, 1000), updatedAt: new Date() })
+        .where(and(eq(uploadPostJobs.id, claimed.id), eq(uploadPostJobs.tenantId, input.tenantId), eq(uploadPostJobs.status, "publishing")));
+      throw Object.assign(new Error("UPLOAD_POST_PROVIDER_DISPATCH_REQUIRES_REVIEW"), { class: "unknown" as const });
+    }
+    await failRow(error);
+    if (failureMode === "COMPLIANCE_FAILED") {
+      throw Object.assign(new Error("COMPLIANCE_SERVICE_TEMPORARILY_UNAVAILABLE"), { class: "permanent" as const });
+    }
+    throw error;
+  }
+}
+
 export async function publishUploadPostNow(params: {
   tenantId: string;
   userId: number;
@@ -1087,6 +1344,9 @@ export async function scheduleUploadPostJob(params: {
   metadata?: Record<string, unknown> | null;
 }): Promise<UploadPostJobSummary> {
   await assertUploadPostGatewayEnabled(params.tenantId);
+  if (!String(process.env.FEATURE_186_SYSTEM_TENANT_ID ?? "").trim()) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Canonical scheduled publishing is not configured" });
+  }
   const db = await resolveDb();
   const { connectionId } = await ensureConnectionAndConsent(params.tenantId, params.userId, db);
   const parsedScheduledAt = new Date(params.scheduledAt);
@@ -1175,13 +1435,20 @@ export async function editUploadPostJob(params: {
   if (!job) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Upload-Post job not found" });
   }
+  if (job.status === "publishing") {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This post is already being sent and cannot be edited safely" });
+  }
+  if (job.status === "stale") {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Provider delivery is uncertain; reconcile its status before editing or resending" });
+  }
 
   const nextScheduledAt = params.scheduledAt ? new Date(params.scheduledAt) : job.scheduledAt ?? null;
   if (params.scheduledAt && (!nextScheduledAt || Number.isNaN(nextScheduledAt.getTime()))) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid scheduledAt value" });
   }
+  const retryScheduledRow = job.status === "failed" && Boolean(nextScheduledAt);
 
-  await db
+  const [edited] = await db
     .update(uploadPostJobs)
     .set({
       contentText: params.contentText ?? job.contentText,
@@ -1189,9 +1456,19 @@ export async function editUploadPostJob(params: {
       mediaRefs: params.mediaRefs ?? job.mediaRefs,
       platform: params.platform ?? job.platform,
       scheduledAt: nextScheduledAt,
+      ...(retryScheduledRow ? { status: "scheduled", errorMessage: null } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(uploadPostJobs.id, params.jobId));
+    .where(and(
+      eq(uploadPostJobs.id, params.jobId),
+      eq(uploadPostJobs.tenantId, params.tenantId),
+      eq(uploadPostJobs.userId, params.userId),
+      eq(uploadPostJobs.status, job.status),
+      eq(uploadPostJobs.updatedAt, job.updatedAt),
+    )).returning({ id: uploadPostJobs.id });
+  if (!edited) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Post changed while it was being edited; reload and try again" });
+  }
 
   const updated = await db
     .select({
@@ -1262,6 +1539,10 @@ export async function cancelUploadPostJob(params: {
     throw new TRPCError({ code: "NOT_FOUND", message: "Upload-Post job not found" });
   }
 
+  if (job.status === "publishing" && !job.providerJobId) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This post is already being sent; cancel is no longer guaranteed" });
+  }
+
   if (job.providerJobId) {
     const connection = await resolveConnectionById(job.connectionId, params.tenantId, db);
     if (connection) {
@@ -1270,13 +1551,22 @@ export async function cancelUploadPostJob(params: {
     }
   }
 
-  await db
+  const [cancelled] = await db
     .update(uploadPostJobs)
     .set({
       status: "cancelled",
       updatedAt: new Date(),
     })
-    .where(eq(uploadPostJobs.id, params.jobId));
+    .where(and(
+      eq(uploadPostJobs.id, params.jobId),
+      eq(uploadPostJobs.tenantId, params.tenantId),
+      eq(uploadPostJobs.userId, params.userId),
+      eq(uploadPostJobs.status, job.status),
+      eq(uploadPostJobs.updatedAt, job.updatedAt),
+    )).returning({ id: uploadPostJobs.id });
+  if (!cancelled) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Post changed while it was being cancelled; reload and check its status" });
+  }
 
   return mapJobRow({
     ...job,

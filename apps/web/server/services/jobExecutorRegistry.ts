@@ -1543,6 +1543,47 @@ defaultJobExecutorRegistry.register({
 });
 
 defaultJobExecutorRegistry.register({
+  jobType: "social.upload_post.schedule_sweep",
+  executionClass: "short",
+  contractVersions: new Set(["feature-186-v1"]),
+  executor: async ({ reporter, lease }) => {
+    await reporter.assertActive(lease);
+    const { enqueueDueUploadPostDispatches } = await import("./uploadPostService");
+    const output = await enqueueDueUploadPostDispatches({ limit: 50 });
+    await reporter.assertActive(lease);
+    return { output };
+  },
+});
+
+defaultJobExecutorRegistry.register({
+  jobType: "social.upload_post.publish",
+  executionClass: "short",
+  contractVersions: new Set(["feature-186-v1"]),
+  executor: async ({ context, reporter, lease }) => {
+    const input = context.input as Record<string, unknown>;
+    const uploadPostJobId = Number(input.uploadPostJobId);
+    const userId = context.requestedByUserId;
+    if (!Number.isSafeInteger(uploadPostJobId) || uploadPostJobId <= 0 ||
+        !Number.isSafeInteger(userId) || !userId ||
+        typeof input.expectedUpdatedAt !== "string" || typeof input.scheduledAt !== "string") {
+      throw Object.assign(new Error("UPLOAD_POST_SCHEDULED_DISPATCH_INPUT_INVALID"), { class: "permanent" as const });
+    }
+    await reporter.assertActive(lease);
+    const { dispatchScheduledUploadPostJob } = await import("./uploadPostService");
+    const output = await dispatchScheduledUploadPostJob({
+      tenantId: context.tenantId,
+      userId,
+      uploadPostJobId,
+      expectedUpdatedAt: input.expectedUpdatedAt,
+      scheduledAt: input.scheduledAt,
+      attempt: context.attempt,
+    });
+    await reporter.assertActive(lease);
+    return { output };
+  },
+});
+
+defaultJobExecutorRegistry.register({
   jobType: "video.render",
   executionClass: "cpu",
   contractVersions: new Set(["feature-186-v1"]),
