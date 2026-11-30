@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getProfile: vi.fn(),
   useUtils: vi.fn(),
   updateSeries: vi.fn(),
+  mutateUpdateSeries: vi.fn(),
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -34,7 +35,7 @@ import { VerticalDramaProductTieInTab } from "../VerticalDramaProductTieInTab";
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.useUtils.mockReturnValue({ verticalDramaSeries: { get: { invalidate: vi.fn() } } });
-  mocks.updateSeries.mockReturnValue({ mutate: vi.fn(), isPending: false });
+  mocks.updateSeries.mockReturnValue({ mutate: mocks.mutateUpdateSeries, isPending: false });
   mocks.listProducts.mockReturnValue({ data: [{ id: "product-1", productName: "Herbal balm", platform: "shopee" }], isLoading: false, isError: false });
   mocks.getProfile.mockReturnValue({
     data: {
@@ -72,7 +73,7 @@ describe("VerticalDramaProductTieInTab compliance status", () => {
     );
   });
 
-  it("offers tie-in removal only when the current assessment allows it", async () => {
+  it("persists tie-in removal immediately only when the current assessment allows it", async () => {
     const user = userEvent.setup();
     render(<VerticalDramaProductTieInTab
       lang="en"
@@ -84,6 +85,9 @@ describe("VerticalDramaProductTieInTab compliance status", () => {
     const removeButton = screen.getByRole("button", { name: /remove commercial tie-in/i });
     await user.click(removeButton);
     expect(screen.getByRole("checkbox", { name: /enable product tie-in/i })).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByRole("button", { name: /^save$/i })).toBeEnabled();
+    expect(mocks.mutateUpdateSeries).toHaveBeenCalledWith({
+      seriesId: "series-1",
+      productTieIn: { enabled: false, productId: "product-1", productName: "Herbal balm" },
+    });
   });
 });

@@ -158,12 +158,15 @@ export function VerticalDramaProductTieInTab({
 
   const utils = trpc.useUtils();
   const updateMutation = trpc.verticalDramaSeries.updateSeries.useMutation({
-    onSuccess: () => {
-      toast.success(lang === "th" ? "บันทึกสินค้าผูกเรื่องแล้ว" : "Product tie-in saved");
+    onSuccess: (_result, variables) => {
+      toast.success(variables.productTieIn?.enabled === false
+        ? lang === "th" ? "นำการเชื่อมโยงเชิงพาณิชย์ออกแล้ว" : "Commercial tie-in removed"
+        : lang === "th" ? "บันทึกสินค้าผูกเรื่องแล้ว" : "Product tie-in saved");
       void utils.verticalDramaSeries.get.invalidate();
       onSaved?.();
     },
     onError: (err: { message?: string }) => {
+      setEnabled(Boolean(productTieIn?.enabled));
       toast.error(
         err?.message || (lang === "th" ? "บันทึกสินค้าผูกเรื่องไม่สำเร็จ" : "Failed to save product tie-in"),
       );
@@ -404,9 +407,13 @@ export function VerticalDramaProductTieInTab({
                 type="button"
                 variant="outline"
                 disabled={readOnly || updateMutation.isPending}
-                onClick={() => setEnabled(false)}
+                onClick={() => {
+                  const removedTieIn = { ...(productTieIn ?? {}), enabled: false };
+                  setEnabled(false);
+                  updateMutation.mutate({ seriesId, productTieIn: removedTieIn });
+                }}
               >
-                {complianceCopy.removeTieInAction}
+                {updateMutation.isPending ? lang === "th" ? "กำลังนำออก…" : "Removing…" : complianceCopy.removeTieInAction}
               </Button>
             ) : null}
 
