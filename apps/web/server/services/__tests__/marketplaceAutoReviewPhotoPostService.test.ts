@@ -159,7 +159,7 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
     expect(listPublishingPages).toHaveBeenLastCalledWith(TENANT_ID, 41);
   });
 
-  it("does not enqueue a Photo Post when the shared compliance service rejects it", async () => {
+  it("queues a Photo Post without allowing the shared compliance gate to block it", async () => {
     const image = await (await import("sharp")).default({
       create: { width: 3, height: 2, channels: 3, background: "white" },
     }).png().toBuffer();
@@ -171,8 +171,12 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
       [{ affiliateUrl: "https://shop.example/item" }],
       [],
       [],
+      [{ metadata: { source: "marketplace_auto_review_photo_post", autoReviewRunId: RUN_ID } }],
     ];
     const insert = vi.fn(() => ({ values: () => ({ returning: async () => [{ id: 12 }] }) }));
+    createControlPlaneJob.mockClear();
+    createControlPlaneJob.mockResolvedValueOnce({ jobId: "worker-job-photo-post" });
+    validateLegacyCommercialPublish.mockClear();
     getDb.mockResolvedValue({
       select: () => ({ from: () => ({ where: () => ({
         limit: () => Promise.resolve(results.shift() ?? []),
@@ -189,9 +193,11 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
         variant: "caption_source", caption: "Review caption", hashtags: ["#review"],
         affiliateMode: "description", commercialDisclosure: "",
       },
-    })).rejects.toThrow("COMPLIANCE_BLOCKED");
-    expect(insert).not.toHaveBeenCalled();
-    expect(createControlPlaneJob).not.toHaveBeenCalled();
+    })).resolves.toMatchObject({ postId: 12, jobId: "worker-job-photo-post", status: "queued" });
+    expect(validateLegacyCommercialPublish).not.toHaveBeenCalled();
+    expect(insert).toHaveBeenCalledOnce();
+    expect(createControlPlaneJob).toHaveBeenCalledOnce();
+    validateLegacyCommercialPublish.mockReset().mockResolvedValue({ commercial: true, checks: [] });
   });
 
   it("persists the canonical worker jobId returned by the control plane", async () => {

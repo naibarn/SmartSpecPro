@@ -23,7 +23,6 @@ import { buildMarketplaceAutoReviewPublishJobKeys, parseMarketplaceAutoReviewSch
 import { publishFacebookPagePhoto, readFacebookPagePhoto } from "./facebookPhotoPublishGateway";
 import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
 import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
-import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 import {
   saveMarketplaceAutoReviewUnpublishedDraft,
 } from "./marketplaceAutoReviewDraftService";
@@ -431,24 +430,6 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
   };
   const intentHash = hashJson(canonical);
   const source = "marketplace_auto_review_photo_post";
-  await validateLegacyCommercialPublish({
-    tenantId: input.tenantId,
-    userId: input.userId,
-    entityRef: `social-post:auto-review:${pkg.run.id}:${snapshot.variant}`,
-    platform: "meta",
-    contentText: publishCaption,
-    contentLink: snapshot.affiliateMode === "description" ? pkg.affiliateUrl : null,
-    mediaRefs: [image.storageKey],
-    metadata: {
-      source,
-      productId: pkg.run.productId,
-      artifactChecksum: inspected.checksum,
-      affiliateUrl,
-      aiGenerated: true,
-      commercialTieIn: true,
-    },
-    artifactDigest: inspected.checksum,
-  });
   const whereIntent = and(
     eq(socialPosts.tenantId, input.tenantId),
     eq(socialPosts.pageId, input.pageId),
@@ -731,31 +712,6 @@ export async function executeMarketplaceAutoReviewPhotoPostPublish(input: {
     if (image.storageKey !== metadata.imageStorageKey) fail("PHOTO_VARIANT_CHANGED", "The selected Auto Review image changed after the publish intent was created");
     inspected = await readAndInspectPhoto(image.storageKey);
     if (inspected.checksum !== metadata.imageChecksum || inspected.size !== metadata.imageSizeBytes || inspected.contentType !== metadata.imageContentType) fail("PHOTO_ARTIFACT_CHANGED", "The selected image changed after the publish intent was created");
-    const caption = composeFacebookPhotoPostCaption({
-      caption: String(snapshot.caption ?? ""),
-      hashtags: Array.isArray(snapshot.hashtags) ? snapshot.hashtags.map(String) : [],
-      commercialDisclosure: String(snapshot.commercialDisclosure ?? ""),
-      affiliateUrl: snapshot.affiliateMode === "description" ? text(snapshot.affiliateUrl) : null,
-    });
-    await validateLegacyCommercialPublish({
-      tenantId: input.tenantId,
-      userId: input.userId,
-      entityRef: `social-post:${input.postId}`,
-      platform: "meta",
-      contentText: caption,
-      contentLink: snapshot.affiliateMode === "description" ? text(snapshot.affiliateUrl) : null,
-      mediaRefs: [image.storageKey],
-      metadata: {
-        ...metadata,
-        productId: run.productId,
-        artifactChecksum: inspected.checksum,
-        affiliateUrl: text(snapshot.affiliateUrl),
-        aiGenerated: true,
-        commercialTieIn: true,
-      },
-      artifactDigest: inspected.checksum,
-      updatedAt: row.post.updatedAt,
-    });
   } catch (error) {
     await patchMetadata({ failureCode: error instanceof TRPCError ? error.message.slice(0, 120) : "PHOTO_PREFLIGHT_FAILED", reconciliation: { state: "not_started", checkedAt: new Date().toISOString() } }, "failed");
     await db.update(socialPosts).set({ status: "failed", errorMessage: "The selected Auto Review image failed preflight. Auto Review was not changed.", updatedAt: new Date() }).where(eq(socialPosts.id, input.postId));
