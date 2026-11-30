@@ -74,6 +74,8 @@ import { VerticalDramaEpisodeAssemblyTimeline } from "@/components/verticalDrama
 import { SpecialTieInEpisodeDialog } from "@/components/verticalDramaSeries/SpecialTieInEpisodeDialog";
 import { reconcileShotVideoPromptJobUiState } from "@/components/verticalDramaSeries/shotVideoPromptJobState";
 import { VerticalDramaEpisodePreviewPanel } from "@/components/verticalDramaSeries/VerticalDramaEpisodePreviewPanel";
+import { VerticalDramaGeneratedMediaComplianceScan } from "@/components/verticalDramaSeries/VerticalDramaGeneratedMediaComplianceScan";
+import { collectVerticalDramaProductFrameMediaRefs } from "@/components/verticalDramaSeries/verticalDramaProductMediaRefs";
 import {
   VerticalDramaRepairDialog,
   type VerticalDramaRepairJobStatus,
@@ -4538,6 +4540,18 @@ function EpisodeWorkspaceShell({
         | undefined
     )?.enabled
   );
+  const generatedProductFrameMediaItems = useMemo(() => {
+    const frames = episodeDetailQuery.data?.startFramePlan?.frames ?? [];
+    return collectVerticalDramaProductFrameMediaRefs({
+      tieInEnabled,
+      tiedShotNumbers: Object.keys(productTieInByShot).map(Number),
+      frames,
+    });
+  }, [
+    tieInEnabled,
+    productTieInByShot,
+    episodeDetailQuery.data?.startFramePlan?.frames,
+  ]);
 
   const [savingProductReferencesForShot, setSavingProductReferencesForShot] =
     useState<number | null>(null);
@@ -10515,6 +10529,13 @@ function EpisodeWorkspaceShell({
                 : "The storyboard changed. Existing prompts and media are preserved for reference, but stale items must be regenerated before paid generation."}
             </CardContent>
           </Card>
+        ) : null}
+        {tieInEnabled ? (
+          <VerticalDramaGeneratedMediaComplianceScan
+            lang={lang}
+            mediaItems={generatedProductFrameMediaItems}
+            reviewHref={`${verticalDramaRoutes.seriesDetail(seriesId)}?tab=objects`}
+          />
         ) : null}
         <VerticalDramaEpisodeWorkspace
           locale={lang}
