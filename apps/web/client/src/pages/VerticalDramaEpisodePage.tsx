@@ -11442,6 +11442,7 @@ function EpisodeWorkspaceShell({
             episodeDetailQuery.data?.flags?.productionWizard
           )}
           seriesId={seriesId}
+          commercialComplianceHref={`${verticalDramaRoutes.seriesDetail(seriesId)}?tab=objects`}
           // 2026-07-08 W9-C wiring — sourced verbatim from
           // `getEpisodeDetail.perShotDialoguePreview` (W9-A); `null` while the
           // wizard flag is off, `undefined` while the episode detail hasn't

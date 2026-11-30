@@ -58,6 +58,8 @@ import {
 } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import type { VerticalDramaStartFrameDropInput } from "@/lib/verticalDramaStartFrameDrop";
+import { VerticalDramaCommercialComplianceStatus } from "@/components/verticalDramaSeries/VerticalDramaCommercialComplianceStatus";
+import { collectVerticalDramaCommercialComplianceWarnings } from "@/components/verticalDramaSeries/verticalDramaCommercialComplianceStatus";
 /**
  * Ad Banner Overlay — per-episode banner SELECTION (F131W, task #30-A2,
  * plan.md §6 episode side). `@shared/verticalDramaSeries/adBannerPresets` is
@@ -1165,6 +1167,8 @@ export interface VerticalDramaEpisodeWorkspaceProps {
   plannedEpisodeCount?: number;
   /** `${verticalDramaRoutes.seriesDetail(seriesId)}?tab=overview` — built by the page (same convention as `dialogueAudioPanel.castingTabHref`), so this component stays decoupled from route construction. */
   seasonPlanTabHref?: string;
+  /** Product tie-in review route, supplied by the page to keep this workspace route-agnostic. */
+  commercialComplianceHref?: string;
 
   /* ---- Ad Banner Overlay — per-episode banner selection (F131W, task
      #30-A2, plan.md §6 episode side). Feature-detected on the PAYLOAD
@@ -1406,6 +1410,7 @@ export function VerticalDramaEpisodeWorkspace({
   breakdownStatus,
   plannedEpisodeCount,
   seasonPlanTabHref,
+  commercialComplianceHref,
   adBannerOverlayEnabled = false,
   adBannerPlanPanel,
   textOverlaySuiteEnabled = false,
@@ -1418,6 +1423,10 @@ export function VerticalDramaEpisodeWorkspace({
 }: VerticalDramaEpisodeWorkspaceProps) {
   const t = useMemo(() => vdCopy(locale), [locale]);
   const current = useMemo(() => findCurrentStage(stageStates), [stageStates]);
+  const commercialComplianceWarnings = useMemo(
+    () => collectVerticalDramaCommercialComplianceWarnings(Object.values(stageStates ?? {})),
+    [stageStates],
+  );
 
   // Which stage's detail is shown in the grid's detail panel. Defaults to the
   // current actionable stage, but any card can move focus at any time.
@@ -1579,6 +1588,13 @@ export function VerticalDramaEpisodeWorkspace({
 
   return (
     <div className={cn("space-y-4", className)} data-testid="vd-workspace">
+      {commercialComplianceHref ? (
+        <VerticalDramaCommercialComplianceStatus
+          locale={locale}
+          warnings={commercialComplianceWarnings}
+          reviewHref={commercialComplianceHref}
+        />
+      ) : null}
       {/* Compact header — episode title + the two things always worth a
           direct shortcut (open the full review project; read-only badge).
           No phase-progress bars here anymore (moved into the advanced

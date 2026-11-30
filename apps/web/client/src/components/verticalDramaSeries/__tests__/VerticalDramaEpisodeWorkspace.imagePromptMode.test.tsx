@@ -75,4 +75,43 @@ describe("VerticalDramaEpisodeWorkspace — image prompt mode prop threading", (
     fireEvent.change(select, { target: { value: "policy_safe_rewrite" } });
     expect(onSelectImagePromptMode).toHaveBeenCalledWith("policy_safe_rewrite");
   });
+
+  it("keeps a completed script compliance hold visible after the current stage advances", () => {
+    render(
+      <VerticalDramaEpisodeWorkspace
+        episode={baseEpisode}
+        locale="en"
+        commercialComplianceHref="/drama-series/series-1?tab=objects"
+        stageStates={{
+          normalize_series_input: {
+            stage: "normalize_series_input",
+            status: "succeeded",
+            nextAction: "resume_next_stage",
+          },
+          plan_episode_script: {
+            stage: "plan_episode_script",
+            status: "succeeded",
+            nextAction: "resume_next_stage",
+            warnings: [
+              {
+                code: "VD_SHARED_SCRIPT_COMPLIANCE_REVIEW_REQUIRED",
+                severity: "warning",
+                message: "Technical backend detail",
+                targetStage: "plan_episode_script",
+                repairable: true,
+              },
+            ],
+          },
+        }}
+      />
+    );
+
+    expect(
+      screen.getByTestId("vd-commercial-compliance-status")
+    ).toHaveTextContent("Commercial publishing is on hold");
+    expect(
+      screen.getByRole("link", { name: "Review product tie-in" })
+    ).toHaveAttribute("href", "/drama-series/series-1?tab=objects");
+    expect(screen.queryByText(/VD_SHARED_SCRIPT/)).not.toBeInTheDocument();
+  });
 });
