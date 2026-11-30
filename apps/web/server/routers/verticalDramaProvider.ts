@@ -29,6 +29,7 @@ import {
 } from "../../drizzle/schema";
 import { auditLogger } from "../services/auditLogger";
 import { LegacyComplianceClient, type LegacyComplianceSubmission } from "../services/legacyComplianceClient";
+import { detectCommercialClaimCandidates } from "../services/commercialClaimCandidates";
 import { getMarketplaceProductComplianceForPublish } from "../services/marketplaceProductComplianceService";
 import {
   resolveVideoModels,
@@ -590,6 +591,7 @@ export const verticalDramaProviderRouter = router({
         disclosure: { platformDisclosureEnabled: false },
         aiGenerated: true,
         claimRefs,
+        modelCandidates: detectCommercialClaimCandidates(input.proposedClaims ?? []),
         evidence: linkedProduct?.evidence ?? [],
         contentDigest,
         contentVersion: `vd-tiein:${seriesId}:${episodeId}:${runId}:${contentDigest.slice(0, 16)}`.slice(0, 160),
@@ -601,6 +603,7 @@ export const verticalDramaProviderRouter = router({
         receiptId: string;
         policyVersions: Array<{ packId: string; version: string }>;
         reasonCodes: string[];
+        advisoryCandidates: Array<{ reasonCode: string; confidence?: number }>;
       } | null = null;
       let sharedComplianceUnavailable = false;
       if (input.config.enabled) {
@@ -612,6 +615,7 @@ export const verticalDramaProviderRouter = router({
             receiptId: checked.receipt.receiptId,
             policyVersions: checked.evaluation.policyVersions,
             reasonCodes: checked.evaluation.findings.map((finding) => finding.reasonCode),
+            advisoryCandidates: checked.evaluation.advisoryCandidates ?? [],
           };
         } catch {
           sharedComplianceUnavailable = true;
@@ -620,6 +624,7 @@ export const verticalDramaProviderRouter = router({
       const tieInBlockedBySharedReview = Boolean(input.config.enabled && (
         sharedComplianceUnavailable ||
         sharedCompliance?.verificationStatus !== "VERIFIED" ||
+        (sharedCompliance?.advisoryCandidates.length ?? 0) > 0 ||
         sharedCompliance?.decision === "RESTRICT" ||
         sharedCompliance?.decision === "BLOCK" ||
         sharedCompliance?.decision === "LICENSE_REQUIRED"
@@ -632,6 +637,14 @@ export const verticalDramaProviderRouter = router({
           message: sharedComplianceUnavailable
             ? "Shared product policy review is unavailable; the commercial tie-in is held while story generation can continue."
             : "Shared product policy review requires verified classification and applicable evidence before this commercial tie-in can proceed.",
+          repairable: true,
+        });
+      }
+      if ((sharedCompliance?.advisoryCandidates.length ?? 0) > 0) {
+        finalWarnings.push({
+          code: "VD_SHARED_CLAIM_REVIEW_CANDIDATE",
+          severity: "warning",
+          message: "A text-pattern candidate needs review or rewrite before the commercial tie-in can proceed; the candidate is not a legal finding.",
           repairable: true,
         });
       }

@@ -930,13 +930,13 @@ describe("planTieIn — productCategory -> requiredDisclosure (Thai ad-complianc
     expect(result.usage.requiredDisclosure).toBeUndefined();
   });
 
-  it("hard-blocks + warns on a Thai-law prohibited claim even outside the generic regulated-claim list", () => {
+  it("surfaces Thai phrase matches as review candidates, not legal findings", () => {
     const result = planTieIn(
       planInput({ proposedClaims: ["ผลิตภัณฑ์นี้รักษาโรคได้หายขาด100%"] }),
     );
-    expect(result.blocked).toBe(true);
+    expect(result.blocked).toBe(false);
     expect(
-      result.warnings.some((w) => w.code === "VD_TIE_IN_THAI_AD_LAW_VIOLATION"),
+      result.warnings.some((w) => w.code === "VD_TIE_IN_CLAIM_REVIEW_CANDIDATE" && w.severity === "warning" && w.message.includes("not a legal finding")),
     ).toBe(true);
   });
 });

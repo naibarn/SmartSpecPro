@@ -57,10 +57,11 @@ describe("resolveRequiredDisclosureForCategory — category -> required-warning 
 });
 
 describe("screenThaiAdCompliance — prohibited-claim screening", () => {
-  it("flags a disease-cure claim", () => {
+  it("returns a disease phrase as an advisory review candidate", () => {
     const result = screenThaiAdCompliance(["ผลิตภัณฑ์นี้รักษาโรคได้"]);
-    expect(result.hasViolations).toBe(true);
-    expect(result.violations[0].matchedPattern).toBe("รักษาโรค");
+    expect(result.hasCandidates).toBe(true);
+    expect(result.reviewCandidates[0].matchedPattern).toBe("รักษาโรค");
+    expect(result.hasViolations).toBe(true); // backward-compatible alias
   });
 
   it("flags an absolute/exaggerated claim word", () => {
@@ -84,8 +85,10 @@ describe("screenThaiAdCompliance — prohibited-claim screening", () => {
     expect(result.violations).toEqual([]);
   });
 
-  it("returns no violations for an empty claim list", () => {
-    expect(screenThaiAdCompliance([])).toEqual({ violations: [], hasViolations: false });
+  it("returns no candidates for an empty claim list", () => {
+    expect(screenThaiAdCompliance([])).toEqual({
+      reviewCandidates: [], hasCandidates: false, violations: [], hasViolations: false,
+    });
   });
 
   it("every pattern in the prohibited list is non-empty", () => {
@@ -96,19 +99,19 @@ describe("screenThaiAdCompliance — prohibited-claim screening", () => {
 });
 
 describe("buildThaiAdComplianceInstruction", () => {
-  it("always includes the no-prohibited-claims MANDATORY section", () => {
+  it("always includes the internal advisory copy guidance", () => {
     const instruction = buildThaiAdComplianceInstruction(undefined);
-    expect(instruction).toMatch(/Thai ad compliance — MANDATORY/);
-    expect(instruction).toMatch(/never claim to cure, treat, or prevent/i);
+    expect(instruction).toMatch(/internal heuristic, not a legal determination/i);
+    expect(instruction).toMatch(/not itself a violation/i);
   });
 
-  it("appends the category's required disclosure instruction when present", () => {
+  it("appends the category's suggested copy as optional guidance", () => {
     const instruction = buildThaiAdComplianceInstruction("supplement");
     expect(instruction).toContain("อ่านคำเตือนในฉลากก่อนบริโภค");
-    expect(instruction).toMatch(/requiredDisclosure/);
+    expect(instruction).toMatch(/optional copy guidance/i);
   });
 
-  it("omits the disclosure instruction for a category with no mandated line", () => {
+  it("omits the category suggestion when no line is configured", () => {
     const instruction = buildThaiAdComplianceInstruction("general_goods");
     expect(instruction).not.toMatch(/requiredDisclosure/);
   });

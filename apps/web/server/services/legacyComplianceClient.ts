@@ -12,6 +12,11 @@ const MAX_RESPONSE_BYTES = 64 * 1024;
 export type LegacyComplianceDecision = "ALLOW" | "WARN" | "RESTRICT" | "LICENSE_REQUIRED" | "BLOCK";
 export type LegacyComplianceVerification = "CLASSIFICATION_REQUIRED" | "UNVERIFIED" | "VERIFIED";
 export type LegacyCompliancePlatform = "SHOPEE_AFFILIATE" | "SHOPEE" | "TIKTOK_SHOP" | "TIKTOK" | "META" | string;
+export type LegacyComplianceAdvisoryCandidate = {
+  reasonCode: string;
+  decision?: LegacyComplianceDecision;
+  confidence?: number;
+};
 const RECOVERY_ACTIONS = new Set([
   "SAFE_REWRITE",
   "REMOVE_CLAIM",
@@ -37,6 +42,7 @@ export type LegacyComplianceSubmission = {
   aiGenerated?: boolean;
   mediaType?: string;
   claimRefs?: string[];
+  modelCandidates?: LegacyComplianceAdvisoryCandidate[];
   evidence: Array<{
     ref: string;
     type: string;
@@ -72,6 +78,7 @@ export type LegacyComplianceCheckResponse = {
     commercialPublishAllowed: boolean;
     storyContinuationAllowed: true;
     allowedActions: string[];
+    advisoryCandidates?: LegacyComplianceAdvisoryCandidate[];
     findings: Array<{
       reasonCode: string;
       decision: LegacyComplianceDecision;
@@ -341,6 +348,7 @@ export function assertCommercialPublishAllowed(response: LegacyComplianceCheckRe
   const receiptExpiry = Date.parse(response.receipt.expiresAt);
   if (!Number.isFinite(receiptExpiry) || receiptExpiry <= nowMs ||
       response.receipt.contentDigest.length !== 64 ||
+      (response.evaluation.advisoryCandidates?.length ?? 0) > 0 ||
       response.evaluation.commercialPublishAllowed !== true ||
       response.evaluation.verificationStatus !== "VERIFIED" ||
       !["ALLOW", "WARN"].includes(response.evaluation.decision)) {
@@ -351,6 +359,7 @@ export function assertCommercialPublishAllowed(response: LegacyComplianceCheckRe
         decision: response.evaluation.decision,
         verificationStatus: response.evaluation.verificationStatus,
         reasonCodes: response.evaluation.findings.map((finding) => finding.reasonCode),
+        advisoryCandidates: response.evaluation.advisoryCandidates ?? [],
         allowedActions: response.evaluation.allowedActions,
       },
     });
@@ -410,8 +419,18 @@ function isComplianceResponse(value: unknown): value is LegacyComplianceCheckRes
     value.evaluation.storyContinuationAllowed === true &&
     isComplianceFindings(value.evaluation.findings) &&
     isRecoveryActions(value.evaluation.allowedActions) &&
+    (value.evaluation.advisoryCandidates === undefined || isAdvisoryCandidates(value.evaluation.advisoryCandidates)) &&
     isPolicyVersions(value.receipt.policyVersions) &&
     isPolicyVersions(value.evaluation.policyVersions);
+}
+
+function isAdvisoryCandidates(value: unknown): value is LegacyComplianceAdvisoryCandidate[] {
+  return Array.isArray(value) && value.length <= 100 && value.every((item) =>
+    isRecord(item) &&
+    typeof item.reasonCode === "string" && /^[A-Z0-9][A-Z0-9._-]{0,127}$/.test(item.reasonCode) &&
+    (item.decision === undefined || isDecision(item.decision)) &&
+    (item.confidence === undefined || (typeof item.confidence === "number" && Number.isFinite(item.confidence) && item.confidence >= 0 && item.confidence <= 1))
+  );
 }
 
 function isComplianceFindings(value: unknown): value is LegacyComplianceCheckResponse["evaluation"]["findings"] {

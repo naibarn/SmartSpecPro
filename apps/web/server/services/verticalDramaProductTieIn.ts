@@ -186,18 +186,16 @@ export function planTieIn(input: PlanTieInInput): TieInPlanResult {
   }
   if (claimReview.hardBlock) blocked = true;
 
-  // 3b) Thai advertising-law-specific prohibited-claim screening (additive,
-  // separate pattern list from the generic regulated-claim check above —
-  // always hard-blocks, since these are legal-compliance violations, not
-  // just unsupported marketing claims).
+  // 3b) This phrase matcher is an advisory review candidate, not a legal
+  // finding. The versioned, reviewed Compliance Core policy registry decides
+  // legal applicability; local patterns cannot establish a violation.
   const thaiAdReview = screenThaiAdCompliance(input.proposedClaims ?? []);
-  if (thaiAdReview.hasViolations) {
-    blocked = true;
-    for (const v of thaiAdReview.violations) {
+  if (thaiAdReview.hasCandidates) {
+    for (const v of thaiAdReview.reviewCandidates) {
       warnings.push({
-        code: "VD_TIE_IN_THAI_AD_LAW_VIOLATION",
-        severity: "blocking",
-        message: `Thai advertising law prohibited claim ("${v.matchedPattern}") detected in: "${v.claim}".`,
+        code: "VD_TIE_IN_CLAIM_REVIEW_CANDIDATE",
+        severity: "warning",
+        message: `A phrase pattern matched "${v.matchedPattern}" and requires policy review; this heuristic is not a legal finding.`,
         repairable: true,
       });
     }

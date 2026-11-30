@@ -10,6 +10,7 @@ import {
   type LegacyComplianceSubmission,
 } from "./legacyComplianceClient";
 import { getMarketplaceProductComplianceForPublish } from "./marketplaceProductComplianceService";
+import { collectCommercialClaimText, detectCommercialClaimCandidates } from "./commercialClaimCandidates";
 
 export type LegacyPublishContext = {
   readonly tenantId: string;
@@ -52,6 +53,10 @@ export function validateLegacyCommercialPublish(
   const contentDigest = digestArtifact(context);
   const contentVersion = buildContentVersion(context);
   const productRef = commercialSignals.productRef ?? `legacy:${context.entityRef}`;
+  const modelCandidates = detectCommercialClaimCandidates(collectCommercialClaimText({
+    contentText: context.contentText,
+    metadata: context.metadata,
+  }));
   const platformChecks = uniquePlatforms([
     resolveTargetPlatform(context.platform),
     ...(commercialSignals.affiliatePlatform ? [commercialSignals.affiliatePlatform] : []),
@@ -95,6 +100,7 @@ export function validateLegacyCommercialPublish(
             crypto.createHash("sha256").update(context.contentText ?? "").digest("hex").slice(0, 32),
             ...(context.mediaRefs ?? []).map((ref) => crypto.createHash("sha256").update(ref).digest("hex").slice(0, 32)),
           ],
+          modelCandidates,
           evidence: productCompliance?.evidence ?? [],
           contentDigest,
           contentVersion,
@@ -125,6 +131,7 @@ export function validateLegacyCommercialPublish(
         // trusted product profile owns it, a commercial post cannot self-assert it.
         disclosure: { platformDisclosureEnabled: false },
         aiGenerated: commercialSignals.aiGenerated,
+        modelCandidates,
         evidence: productCompliance?.evidence ?? [],
         contentDigest,
         contentVersion,
@@ -205,6 +212,10 @@ export function digestArtifact(context: LegacyPublishContext): string {
     contentText: context.contentText ?? null,
     contentLink: context.contentLink ?? null,
     mediaRefs,
+    commercialTextDigest: crypto.createHash("sha256").update(JSON.stringify(collectCommercialClaimText({
+      contentText: context.contentText,
+      metadata: context.metadata,
+    }))).digest("hex"),
     artifactDigest: normalizeDigest(context.artifactDigest),
     metadata: selectComplianceMetadata(context.metadata),
   });

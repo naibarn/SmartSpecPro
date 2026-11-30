@@ -1,13 +1,12 @@
 /**
- * Vertical Drama Series — Thai advertising-regulation compliance (spec
- * follow-up, 2026-07-06 prompt-safety upgrade, §13 extension).
+ * Vertical Drama Series — legacy commercial-copy review heuristics.
  *
  * Extends (does not duplicate) `verticalDramaProductTieIn.ts`'s existing
  * regulated-claim screening (`VERTICAL_DRAMA_REGULATED_CLAIM_PATTERNS`,
- * `screenClaims`) with Thai-law-specific prohibited-claim patterns and a
- * mandatory-disclosure-per-category map, for tie-in DIALOGUE and on-screen
- * claims (ยึดกฎหมายโฆษณาไทย — พ.ร.บ.คุ้มครองผู้บริโภค, พ.ร.บ.อาหาร,
- * พ.ร.บ.ยา, ประกาศ อย. ว่าด้วยการโฆษณาเครื่องสำอาง/อาหารเสริม).
+ * `screenClaims`) with phrase patterns and suggested copy. Matches are review
+ * candidates only: this module cannot make legal/platform decisions or verify
+ * that a disclosure is required. The reviewed, versioned Compliance Core
+ * policy registry is authoritative.
  *
  * Pure module — no DB/server imports, safe for both client (category select
  * UI, tooltip) and server (dialogue-generation compliance injection) use.
@@ -18,12 +17,9 @@
 /* -------------------------------------------------------------------------- */
 
 /**
- * Broad product categories the tie-in tab's "หมวดหมู่สินค้า" select offers —
- * distinct from (and narrower-purpose than) `VerticalDramaRegulatedCategory`
- * in `verticalDramaProductTieIn.ts` (which governs claim-screening severity
- * and human-review gating). This set governs which MANDATORY disclosure line
- * the tie-in dialogue/motion-pack skill must include, per Thai advertising
- * regulation.
+ * Broad product categories the tie-in tab's "หมวดหมู่สินค้า" select offers.
+ * The existing strings remain backward-compatible suggested copy; they do
+ * not assert a statutory disclosure obligation.
  */
 export const VERTICAL_DRAMA_PRODUCT_CATEGORIES = [
   "cosmetics",
@@ -67,22 +63,20 @@ export function normalizeVerticalDramaProductCategory(
 }
 
 /* -------------------------------------------------------------------------- */
-/* Category -> mandatory disclosure line (spec: encode a category->required-  */
+/* Category -> legacy suggested copy (kept for compatibility)                */
 /* warning map with a sensible default)                                      */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Mandatory disclosure/warning text per product category, per Thai
- * advertising regulation convention:
- *   - อาหารเสริม (supplement): must carry "อ่านคำเตือนในฉลากก่อนบริโภค"
- *     (ประกาศ อย./พ.ร.บ.อาหาร — health-supplement advertising rule).
- *   - เครื่องสำอาง (cosmetics): must not claim to cure/treat disease; carries
- *     a light "ผลลัพธ์อาจแตกต่างกันในแต่ละบุคคล" disclosure.
- *   - อาหาร-เครื่องดื่ม (food/beverage — incl. milk/formula/alcohol-adjacent
- *     categories the sensible-default net covers): standard food-advertising
- *     disclosure.
- *   - ของใช้ทั่วไป / บริการ / อื่นๆ: no category-specific legal disclosure
- *     mandated by default — `undefined` (sensible default = no forced line).
+ * Legacy category-based suggested disclosure copy. Treat these values as
+ * optional internal guidance until a reviewed policy rule establishes a
+ * specific legal or platform requirement:
+ *   - Supplements: suggested label reminder.
+ *   - Cosmetics: suggested individual-results note.
+ *   - Food and beverages: suggested balanced-diet note.
+ *   - General goods, services and other: no suggestion by default.
+ * These values are legacy UX/prompt guidance and must not be presented as
+ * statutory requirements without a verified, applicable registry rule.
  */
 export const VERTICAL_DRAMA_PRODUCT_CATEGORY_REQUIRED_DISCLOSURE_TH: Record<
   VerticalDramaProductCategory,
@@ -111,14 +105,15 @@ export function resolveRequiredDisclosureForCategory(
 }
 
 /* -------------------------------------------------------------------------- */
-/* Prohibited-claim patterns (Thai law) — extends, does not replace, the      */
+/* Phrase review-candidate patterns — never a legal decision                 */
 /* generic `VERTICAL_DRAMA_REGULATED_CLAIM_PATTERNS` in                       */
 /* `verticalDramaProductTieIn.ts`.                                            */
 /* -------------------------------------------------------------------------- */
 
 /**
- * Thai-law-specific prohibited claim patterns, case-insensitive substring
- * match against both Thai and English claim text:
+ * Heuristic phrase patterns, matched case-insensitively against Thai and
+ * English text. A match does not establish applicability, falsity, or a legal
+ * violation:
  *   - เครื่องสำอาง/อาหารเสริมห้ามอ้างรักษา/บำบัดโรค (cosmetics/supplements
  *     must never claim to cure/treat/prevent disease).
  *   - ห้ามคำเด็ดขาดเกินจริง (absolute/exaggerated claim words).
@@ -156,28 +151,33 @@ export const VERTICAL_DRAMA_THAI_PROHIBITED_CLAIM_PATTERNS: readonly string[] = 
 
 /**
  * Screen a list of proposed claims (dialogue lines, on-screen captions, etc.)
- * against the Thai-law prohibited-claim patterns. Pure, case-insensitive
- * substring match — mirrors `screenClaims`'s matching style in
- * `verticalDramaProductTieIn.ts` but is a SEPARATE, additive check (callers
- * should run both: the generic `screenClaims` for the existing
- * forbidden-claims/regulated-pattern gate, and this for the Thai-law-specific
- * gate) so neither list has to duplicate the other's entries.
+ * against legacy phrase patterns. It returns review candidates only; it does
+ * not determine legal or platform applicability.
  */
 export interface ThaiAdComplianceScreenResult {
+  reviewCandidates: Array<{ claim: string; matchedPattern: string }>;
+  hasCandidates: boolean;
+  /** @deprecated Compatibility alias; these are candidates, not violations. */
   violations: Array<{ claim: string; matchedPattern: string }>;
+  /** @deprecated Compatibility alias; a match does not establish a violation. */
   hasViolations: boolean;
 }
 
 export function screenThaiAdCompliance(claims: string[]): ThaiAdComplianceScreenResult {
-  const violations: Array<{ claim: string; matchedPattern: string }> = [];
+  const reviewCandidates: Array<{ claim: string; matchedPattern: string }> = [];
   for (const claim of claims) {
     const lower = claim.toLowerCase();
     const matched = VERTICAL_DRAMA_THAI_PROHIBITED_CLAIM_PATTERNS.find((p) =>
       lower.includes(p.toLowerCase()),
     );
-    if (matched) violations.push({ claim, matchedPattern: matched });
+    if (matched) reviewCandidates.push({ claim, matchedPattern: matched });
   }
-  return { violations, hasViolations: violations.length > 0 };
+  return {
+    reviewCandidates,
+    hasCandidates: reviewCandidates.length > 0,
+    violations: reviewCandidates,
+    hasViolations: reviewCandidates.length > 0,
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -185,30 +185,24 @@ export function screenThaiAdCompliance(claims: string[]): ThaiAdComplianceScreen
 /* -------------------------------------------------------------------------- */
 
 /**
- * Build the "Thai ad compliance — MANDATORY" instruction section injected
- * into the tie-in dialogue/motion-pack generation user-prompt whenever a shot
- * carries a product placement. Always includes the no-prohibited-claims
- * rule; appends the category's required disclosure line (as a spoken line or
- * caption note) only when the category has one.
+ * Build conservative internal copywriting guidance for tie-in dialogue. It is
+ * not a legal decision. Suggested category copy remains optional unless the
+ * active policy registry independently requires it.
  */
 export function buildThaiAdComplianceInstruction(
   category: VerticalDramaProductCategory | string | null | undefined,
 ): string {
   const requiredDisclosure = resolveRequiredDisclosureForCategory(category);
   const lines = [
-    "Thai ad compliance — MANDATORY (ยึดกฎหมายโฆษณาไทย): the product/benefit mention in this clip's " +
-      "dialogue or on-screen caption must NEVER claim to cure, treat, or prevent any disease or medical " +
-      "condition, must NEVER use absolute/exaggerated claim words (e.g. \"ที่สุด\", \"หายขาด\", \"100%\", " +
-      "\"ปลอดภัยแน่นอน\", \"guaranteed\", \"the best in the world\"), and must NEVER state an efficacy claim " +
-      "beyond what a registered product label would state. Keep the benefit natural and modest, in " +
-      "character, never a hard advertisement line.",
+    "Commercial copy safety guidance (internal heuristic, not a legal determination): keep product " +
+      "statements factual, avoid unsupported or absolute outcome claims, and do not invent efficacy, " +
+      "safety, testimonial, or measurement claims. A phrase match requires review against current " +
+      "product evidence and the active policy registry; it is not itself a violation.",
   ];
   if (requiredDisclosure) {
     lines.push(
-      `Mandatory disclosure for this product's category: include "${requiredDisclosure}" as an end-of-clip ` +
-        'spoken line (if it fits naturally) or as a caption/on-screen note — set the output field ' +
-        '"requiredDisclosure" to this exact text so the caller can render it even if it does not fit the ' +
-        "spoken dialogue.",
+      `Suggested category-related note: "${requiredDisclosure}". Treat this as optional copy guidance; ` +
+        "include it only when a reviewed, active policy or an authorized reviewer requires it for this content.",
     );
   }
   return lines.join(" ");

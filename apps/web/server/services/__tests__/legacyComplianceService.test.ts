@@ -27,6 +27,7 @@ const baseResponse = (submission: LegacyComplianceSubmission, decision: "ALLOW" 
       affectedScope: "PRODUCT",
     }],
     policyVersions: [],
+    advisoryCandidates: submission.modelCandidates ?? [],
   },
 });
 
@@ -41,6 +42,18 @@ describe("Legacy compliance publishing enforcement", () => {
       metadata: { source: "manual" },
     }, { client: { publishValidation } as any });
     expect(result).toEqual({ commercial: false, checks: [] });
+    expect(publishValidation).not.toHaveBeenCalled();
+  });
+
+  it("keeps story-only text usable when it matches an advisory commercial phrase pattern", async () => {
+    const publishValidation = vi.fn();
+    await expect(validateLegacyCommercialPublish({
+      tenantId: "tenant-1",
+      entityRef: "story:without-tie-in:17",
+      platform: "internal",
+      contentText: "ตัวละครพูดคำว่า 100% ในฉากที่ไม่มีสินค้า",
+      metadata: { source: "manual", commercialTieIn: false },
+    }, { client: { publishValidation } as any })).resolves.toEqual({ commercial: false, checks: [] });
     expect(publishValidation).not.toHaveBeenCalled();
   });
 
@@ -79,6 +92,32 @@ describe("Legacy compliance publishing enforcement", () => {
     expect(captured).not.toHaveProperty("contentText");
     expect(captured).not.toHaveProperty("mediaRefs");
     expect(captured?.contentDigest).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  it("sends pattern matches as advisory candidates and fails closed at commercial publish", async () => {
+    const submissions: LegacyComplianceSubmission[] = [];
+    const publishValidation = vi.fn(async (_tenantId: string, submission: LegacyComplianceSubmission) => {
+      submissions.push(submission);
+      return baseResponse(submission);
+    });
+
+    await expect(validateLegacyCommercialPublish({
+      tenantId: "tenant-1",
+      entityRef: "social-post:16",
+      platform: "facebook",
+      contentText: "ผลิตภัณฑ์นี้รับประกันผล",
+      metadata: { paidPromotion: true, caption: "เห็นผลทันที", hashtags: ["#100%"] },
+    }, { client: { publishValidation } as any })).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      cause: expect.objectContaining({
+        advisoryCandidates: expect.arrayContaining([
+          expect.objectContaining({ reasonCode: "CLAIM_REVIEW_GUARANTEE_OR_SAFETY" }),
+          expect.objectContaining({ reasonCode: "CLAIM_REVIEW_ABSOLUTE_RESULT" }),
+        ]),
+      }),
+    });
+    expect(submissions[0].modelCandidates?.length).toBeGreaterThan(0);
+    expect(JSON.stringify(submissions[0])).not.toContain("รับประกันผล");
   });
 
   it("runs an advisory generated-media scan before the required final publish check", async () => {

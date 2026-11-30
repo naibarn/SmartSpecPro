@@ -94,6 +94,11 @@ describe("Legacy compliance Core adapter", () => {
     expect(() => assertCommercialPublishAllowed({ ...allowed, receipt: { ...allowed.receipt, expiresAt: new Date(now - 1_000).toISOString() } }, now)).toThrow();
   });
 
+  it("holds a commercial publish when advisory claim candidates still need review", () => {
+    const allowed = JSON.parse('{"receipt":{"receiptId":"d965db11-8169-4efc-b1f6-2da8fe3c5d54","contentDigest":"' + "a".repeat(64) + '","contentVersion":"v3","decision":"ALLOW","verificationStatus":"VERIFIED","expiresAt":"' + new Date(now + 30_000).toISOString() + '","policyVersions":[]},"evaluation":{"decision":"ALLOW","verificationStatus":"VERIFIED","commercialPublishAllowed":true,"storyContinuationAllowed":true,"allowedActions":[],"findings":[],"policyVersions":[],"advisoryCandidates":[{"reasonCode":"CLAIM_REVIEW_GUARANTEE_OR_SAFETY","confidence":0.85}]}}');
+    expect(() => assertCommercialPublishAllowed(allowed, now)).toThrow("โฆษณาสินค้านี้ยังเผยแพร่เชิงพาณิชย์ไม่ได้");
+  });
+
   it("converts malformed Core payloads and API outages to explicit unavailable errors", async () => {
     const invalidClient = new LegacyComplianceClient({
       env: { SMARTAIHUB_COMPLIANCE_CORE_URL: "http://localhost:3200", SMARTAIHUB_COMPLIANCE_SERVICE_KEY: key },
