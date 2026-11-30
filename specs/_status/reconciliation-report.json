@@ -148716,7 +148716,7 @@
     {
       "acceptance": "PARTIAL",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
+      "canonical_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
       "completion_eligible": false,
       "completion_reasons": [
         "lifecycle has not reached implementation completion",
@@ -148814,7 +148814,7 @@
       "implementation_last_touched_at": null,
       "last_reconciled": "2026-11-30T11:48:55.946950Z",
       "lifecycle": "PARTIAL_INTEGRATED",
-      "next_action": "Implement universal shared checks at remaining Auto Review and Mini App generation stages, complete applicable recovery controls, obtain authorized policy review, and run authenticated tenant-isolation UAT.",
+      "next_action": "Implement remaining Auto Review and Mini App generation checks, complete scoped recovery and media compliance coverage, then pursue authorized legal-source review and authenticated tenant-isolation UAT. Upload-Post product-reference preservation is implemented and deployed.",
       "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine",
       "primary_blocker": null,
       "problem": null,

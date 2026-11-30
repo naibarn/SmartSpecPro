@@ -1,5 +1,5 @@
 {
-  "generation": 2,
+  "generation": 5,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -284,22 +284,27 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+      "evidence_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
           "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-          "summary": "Partial implementation and explicit remaining-scope mapping."
+          "summary": "Partial legacy and Modular compliance implementation evidence."
         },
         {
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
           "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
-          "summary": "Modular Core and SDK implementation evidence."
+          "summary": "Modular Core and typed SDK implementation evidence."
+        },
+        {
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+          "summary": "Upload-Post draft product-ref persistence and server ownership validation; immediate and scheduled publish metadata enters existing final validation."
         }
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Close the specific remaining acceptance gap listed in the implementation report, then rerun requirement-scoped verification.",
+      "next_action": "Complete remaining direct and scheduled publishing path coverage, then verify tenant isolation with authenticated browser UAT; keep overall status PARTIAL until those requirements pass.",
       "requirement_digest": "c7ec628993186488d58ec5f4fd2e190bb87ddf358188ffcc6aef2f2e39d48baa",
       "requirement_id": "REQ-94BDEFA50126",
       "requirement_text": "7. Enforce fresh final validation for immediate and scheduled commercial publishing across every current publish path.",
@@ -307,12 +312,12 @@
       "successor_mapping": [],
       "verification_evidence": [
         {
-          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
-          "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-          "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+          "summary": "7 focused files / 56 tests passed; migration 0467 and schema verified; exact-source Legacy DEV release healthy; public route and emitted UI bundle returned 200. Overall requirement remains partial pending other publish routes and authenticated UAT."
         }
       ],
-      "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+      "verification_method": "Focused route, service, UI, final-validator and scheduled-dispatch regression; migration ledger/catalog verification; exact-source canonical build and legacy-debian-dev runtime verification. This Upload-Post slice passes, but not every route and tenant-authenticated browser path has been verified."
     },
     {
       "applicability": "APPLICABLE",
@@ -579,22 +584,27 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+      "evidence_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
           "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-          "summary": "Partial implementation and explicit remaining-scope mapping."
+          "summary": "Partial legacy and Modular compliance implementation evidence."
         },
         {
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
           "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
-          "summary": "Modular Core and SDK implementation evidence."
+          "summary": "Modular Core and typed SDK implementation evidence."
+        },
+        {
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+          "summary": "Upload-Post draft product-ref persistence and server ownership validation; immediate and scheduled publish metadata enters existing final validation."
         }
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Close the specific remaining acceptance gap listed in the implementation report, then rerun requirement-scoped verification.",
+      "next_action": "Complete remaining direct and scheduled publishing path coverage, then verify tenant isolation with authenticated browser UAT; keep overall status PARTIAL until those requirements pass.",
       "requirement_digest": "67bb6f4aad972aeda3d9688f7f5498360f41b24f66ee68f54e4bbd4adf83363a",
       "requirement_id": "REQ-B5296BC3EBE3",
       "requirement_text": "Every commercial publishing route SHALL derive or validate commerciality from server-side product/affiliate refs, paid/branded flags, disclosure metadata, artifact lineage and route context, then validate the exact final artifact digest, product and affiliate link refs, destination/platform, current policy versions, license/evidence freshness and required disclosures at publish time. A client-provided commerciality value is only an untrusted hint; ambiguous intent is `UNKNOWN` and cannot authorize dispatch. Scheduled content SHALL revalidate at actual dispatch. An expired/mismatched receipt cannot authorize dispatch.",
@@ -602,12 +612,12 @@
       "successor_mapping": [],
       "verification_evidence": [
         {
-          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
-          "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-          "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+          "summary": "7 focused files / 56 tests passed; migration 0467 and schema verified; exact-source Legacy DEV release healthy; public route and emitted UI bundle returned 200. Overall requirement remains partial pending other publish routes and authenticated UAT."
         }
       ],
-      "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+      "verification_method": "Focused route, service, UI, final-validator and scheduled-dispatch regression; migration ledger/catalog verification; exact-source canonical build and legacy-debian-dev runtime verification. This Upload-Post slice passes, but not every route and tenant-authenticated browser path has been verified."
     },
     {
       "applicability": "APPLICABLE",
@@ -1430,22 +1440,27 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+      "evidence_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
           "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-          "summary": "Partial implementation and explicit remaining-scope mapping."
+          "summary": "Partial legacy and Modular compliance implementation evidence."
         },
         {
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
           "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
-          "summary": "Modular Core and SDK implementation evidence."
+          "summary": "Modular Core and typed SDK implementation evidence."
+        },
+        {
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+          "summary": "Upload-Post draft product-ref persistence and server ownership validation; immediate and scheduled publish metadata enters existing final validation."
         }
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Close the specific remaining acceptance gap listed in the implementation report, then rerun requirement-scoped verification.",
+      "next_action": "Complete remaining direct and scheduled publishing path coverage, then verify tenant isolation with authenticated browser UAT; keep overall status PARTIAL until those requirements pass.",
       "requirement_digest": "40b797157109b4fd058fff91f9a47b87b9e5347cf75206c95114418532d2b074",
       "requirement_id": "REQ-AB3B5AD048CF",
       "requirement_text": "8. `socialPublishing`, `uploadPost`, Auto Review Reel/Photo and scheduled dispatch check the same contract; scheduled dispatch revalidates current state.",
@@ -1453,12 +1468,12 @@
       "successor_mapping": [],
       "verification_evidence": [
         {
-          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
-          "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-          "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+          "summary": "7 focused files / 56 tests passed; migration 0467 and schema verified; exact-source Legacy DEV release healthy; public route and emitted UI bundle returned 200. Overall requirement remains partial pending other publish routes and authenticated UAT."
         }
       ],
-      "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+      "verification_method": "Focused route, service, UI, final-validator and scheduled-dispatch regression; migration ledger/catalog verification; exact-source canonical build and legacy-debian-dev runtime verification. This Upload-Post slice passes, but not every route and tenant-authenticated browser path has been verified."
     },
     {
       "applicability": "APPLICABLE",

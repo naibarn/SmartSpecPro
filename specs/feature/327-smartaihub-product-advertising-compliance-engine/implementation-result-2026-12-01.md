@@ -1,30 +1,33 @@
 # SPEC-327 Incremental Implementation Result — 2026-12-01
 
-**Status: PARTIAL, integrated and deployed to DEV.** This checkpoint improves product-to-publish traceability in Social Publishing. It does not certify legal compliance or authorize Production.
+**Status: PARTIAL, integrated and deployed to DEV.** The current checkpoint preserves product-to-publish traceability across Native and Upload-Post Social Publishing. It does not certify broad legal compliance or authorize Production.
 
 ## Integrated change
 
-- Source: `1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7` (`origin/main`).
-- Social Publishing now offers a searchable selector over the user's latest 100 workspace-owned products. The compact, tenant-scoped response includes classification, product-authorization and advertising-license status without returning product descriptions, images, or evidence documents.
-- A selected product reference is validated server-side against both the authenticated user and tenant before draft creation. The product reference and commercial marker are saved additively in the existing `social_posts.metadata` field. No schema migration was needed.
+- Current source: `ab187e3bdea63717a493683b514989379ba62d0c` (`origin/main`).
+- Social Publishing now searches the user's workspace-owned products on the server and pages through the full result set with a stable cursor. Search covers product name, brand and product ID. The compact response includes classification, product-authorization and advertising-license status without returning product descriptions, images, or evidence documents.
+- The original `listComplianceProductOptions` route keeps its existing array response for backward compatibility. The UI uses the additive `searchComplianceProductOptions` route. Both routes enforce the current user and tenant scope.
+- A selected product reference is validated server-side against both the authenticated user and tenant before Native or Upload-Post draft creation. Native posts retain it in the existing `social_posts.metadata` field. Upload-Post drafts retain it in a nullable additive `upload_post_composer_drafts.compliance_product_ref` column and return it when loaded.
 - Existing final publishing validation resolves that product reference through the existing product-compliance data plane and forwards its verified evidence to the shared Core. The exact final artifact, media scan, policy and destination checks remain authoritative. Saving an unpublished draft remains available when compliance is unresolved.
-- Upload-Post drafts do not accept this product reference. Switching to Upload-Post clears the Native Social Publishing selection with an explanatory message; it never silently implies the product was attached.
+- Upload-Post immediate and scheduled requests carry the selected product ref and commercial marker into the existing final validator; scheduled dispatch revalidates again immediately before provider dispatch. Internal product refs are retained in the owning app's job metadata and stripped from metadata sent to Upload-Post.
+- The product selector is shared by both gateway lanes. Loading, saving, creating a new draft, immediate publish and scheduled publish keep the UI state aligned with the server-owned product reference.
 - The authenticated product-options route requires a tenant context and filters on the current user and tenant. This reuses the existing product and compliance tables rather than creating another product pipeline.
 
 ## Verification
 
-- Focused tests: 4 files / 41 tests passed, covering product search options, owner/tenant checks, draft persistence, final-validator evidence forwarding, Social Publishing selection and existing publish behavior.
-- `git diff --check` and Thai/English locale JSON parsing passed.
+- Focused tests: 7 files / 56 tests passed, covering product search and cursor validation, route backward compatibility, owner/tenant checks, Upload-Post draft round-trip, social UI selection, shared final validation, scheduled revalidation and migration safety.
+- `git diff --check` and migration journal JSON parsing passed.
+- Migration `0467_upload_post_draft_compliance_product` was applied through the repository migration runner after a read-only target/ledger preflight. The target was `smartspec` / `public`; 0466 was the previous applied head and 0467 was the only later journal entry. A second read-only audit confirmed the column exists and the applied ledger hash/timestamp matches 0467.
 - ESLint was unavailable for these paths: the workspace has no ESLint configuration. The targeted Prettier check reports style drift in existing large files; those files were not reformatted wholesale. No repository-wide TypeScript check was run under the local resource policy.
-- Canonical isolated build passed for the exact source SHA above. Artifact: `sha256:d2acf260413d8e90d5cb853b7df11f098c31128b70ea2223ce38967b2069a5c3` (127,483 files). Cloudflare staging was skipped.
-- Legacy DEV release: `smartspec-web-1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7-8398971887df`, receipt `.../development-deployments/smartspec-web-1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7-8398971887df-758.json`. `legacy-debian-dev` / `smartaihub.app` runtime and Node worker both report the exact source SHA and `HEALTHY`; health returned 200 and anonymous diagnostics returned 403. Release status reports `target_matches_release=true` and `is_current_canonical=true`.
-- Public `/`, `/health`, `/social/publishing`, `/marketplace-capture/products/demo/compliance`, and `/admin/compliance-policies` returned 200. The emitted `SocialPublishing-jT-i5w-j.js` returned 200 and contains the new `listComplianceProductOptions` route reference.
+- Canonical build and immutable release completed for the exact source SHA above; Cloudflare staging was skipped. Artifact digest: `sha256:34e44837e7c8d41207d6ddb767be5d1e625f364b03cb4dcc8e2f11179a8b51d9`.
+- Legacy DEV release: `smartspec-web-ab187e3bdea63717a493683b514989379ba62d0c-60abc3f194ba`, receipt `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ab187e3bdea63717a493683b514989379ba62d0c-60abc3f194ba-760.json`. `legacy-debian-dev` / `smartaihub.app` runtime and Node worker both report the exact source SHA and `HEALTHY`; health returned 200 and anonymous diagnostics returned 403.
+- Public `/social/publishing` returned 200. Emitted `SocialPublishing-XMUsWgKH.js` returned 200 and contains `productSearchLabel`, `productLoadMore`, `complianceProductRef` and `getProductComplianceProfile`.
 - Authenticated browser UAT remains unverified because no authenticated browser session was available and the local computer-use sidecar failed to start. Public route and asset checks do not substitute for that UAT.
 - `smartaihub-platform` remained at `79822daa2fb36bf794ce221453dacb6cc32e53ab` on both local and remote `main`; this checkpoint made no Modular Core change. Production and Cloudflare resources were untouched.
 
 ## Readiness and remaining work
 
-The product-to-Social-Publishing path is ready for DEV use. Commercial dispatch still fails closed when policy verification, product classification, authorization/license evidence, media scan, or a current receipt is missing. Broad commercial use is not ready to be represented as legally cleared: Thai legal packs and most platform packs remain `UNVERIFIED` pending authorized source review. The source audit found no documented regulator API with sufficient per-product and advertising-license coverage; no provider credentials were available for gated Shopee/TikTok/Meta APIs.
+The product-to-Social-Publishing paths, including Upload-Post drafts and final validation handoff, are ready for DEV use. Commercial dispatch still fails closed when policy verification, product classification, authorization/license evidence, media scan, or a current receipt is missing. Broad commercial use is not ready to be represented as legally cleared: Thai legal packs and most platform packs remain `UNVERIFIED` pending authorized source review. The source audit found no documented regulator API with sufficient per-product and advertising-license coverage; no provider credentials were available for gated Shopee/TikTok/Meta APIs.
 
 SPEC-327 remains open for:
 
@@ -32,6 +35,6 @@ SPEC-327 remains open for:
 2. Authenticated browser UAT and full cross-tenant isolation review for product intake, evidence, admin review, publishing and recovery flows.
 3. Shared script/storyboard and generated-media claim checks at all Auto Review and Mini App generation checkpoints. Vertical Drama tie-in checks and consent-bound media scans exist, but generation coverage is not yet universal.
 4. User-operable recovery across every applicable flow. Vertical Drama has safe rewrite/removal drafts; broader claim removal, product replacement and limited-review controls are not yet complete in Auto Review and Social Publishing.
-5. If product workspaces exceed 100 active records, extend the compliance selector to server-backed search/pagination; the current dropdown intentionally shows the latest 100 owned products.
+5. Final authenticated tenant-isolation UAT and observed end-to-end product/license evidence review remain outstanding. Public asset checks and service tests do not prove a tenant user's complete browser journey.
 
 The 2026-11-30 regulatory-source survey, current architecture, schema/API proposal and policy governance design remain in [`docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md`](../../../docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md). This report adds evidence without rewriting that audit.

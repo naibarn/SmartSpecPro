@@ -5277,7 +5277,7 @@
       "decision": "CONTINUE_REQUIRED",
       "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine",
       "priority": "P0",
-      "rationale": "Implement universal shared checks at remaining Auto Review and Mini App generation stages, complete applicable recovery controls, obtain authorized policy review, and run authenticated tenant-isolation UAT.",
+      "rationale": "Implement remaining Auto Review and Mini App generation checks, complete scoped recovery and media compliance coverage, then pursue authorized legal-source review and authenticated tenant-isolation UAT. Upload-Post product-reference preservation is implemented and deployed.",
       "record_key": "canonical:specs/feature/327-smartaihub-product-advertising-compliance-engine",
       "spec_id": "327"
     },

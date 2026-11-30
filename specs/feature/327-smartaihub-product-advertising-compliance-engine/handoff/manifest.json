@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
+    "expected_canonical_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
-    "next_action": "Complete universal Auto Review and Mini App script/storyboard/media checkpoints and recovery actions; obtain authorized review for Thai legal/platform policy packs; then complete authenticated tenant-isolation UAT. Keep unverified commercial paths fail-closed.",
+    "next_action": "Continue remaining generation-stage coverage: map clean legacy and Modular seams for script/storyboard and generated media, then implement one shared adapter/checkpoint without editing unrelated in-flight pipeline changes. Keep open the generated-media, scoped recovery, legal-source review, cross-app isolation and authenticated UAT requirements.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Legacy DEV source 1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7 is deployed to legacy-debian-dev; smartspec-web.service and smartspec-node-worker.service report HEALTHY at that exact revision, release status target_matches_release=true, public health and compliance routes return 200, and the SocialPublishing bundle contains listComplianceProductOptions. Consent-bound worker_jobs/outbox media scans and Vertical Drama tie-in recovery are implemented. Remaining: universal generation checks, broader recovery, authorized legal policy review and authenticated tenant-isolation UAT.",
+    "resume_point": "Source ab187e3bdea63717a493683b514989379ba62d0c is integrated and deployed to legacy-debian-dev. Migration 0467 is applied on smartspec and ledger hash matches. Web and Node worker report HEALTHY at the exact SHA; health 200, anonymous diagnostics 403, public /social/publishing 200 and SocialPublishing-XMUsWgKH.js 200 with product selector/search and productRef lookup identifiers. Upload-Post drafts retain complianceProductRef and publish/schedule metadata reaches the shared final validator. Next: resume with clean generation-stage integration seams; preserve other in-flight Auto Review changes.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -50,8 +50,8 @@
       "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
       "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md"
     ],
-    "next_action": "Implement universal shared checks at remaining Auto Review and Mini App generation stages, complete applicable recovery controls, obtain authorized policy review, and run authenticated tenant-isolation UAT.",
-    "rationale": "Shared Core, versioned policy registry, Legacy adapter, product/admin/Auto Review/Social Publishing UI, Vertical Drama tie-in review and recovery, consent-bound media scanning, worker-backed publish gates, additive schemas and both DEV targets are present. Product references now flow from Social Publishing drafts through tenant/user ownership checks to final Core validation. Legal packs remain unverified outside narrow reviewed platform rules; generation coverage and authenticated UAT remain incomplete.",
+    "next_action": "Implement remaining Auto Review and Mini App generation checks, complete scoped recovery and media compliance coverage, then pursue authorized legal-source review and authenticated tenant-isolation UAT. Upload-Post product-reference preservation is implemented and deployed.",
+    "rationale": "Upload-Post product-reference preservation is now implemented additively and deployed, including owner checks, draft load/save and final validation metadata for immediate and scheduled dispatch. The SPEC remains open because Auto Review/Mini App generation coverage and scoped recovery are incomplete; authorized source/legal review, cross-app isolation evidence and authenticated UAT remain outstanding.",
     "residual_requirements": [
       "REQ-45519EB64D30",
       "REQ-EBB72FA5325D",
@@ -99,7 +99,7 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:d2acf260413d8e90d5cb853b7df11f098c31128b70ea2223ce38967b2069a5c3",
+    "artifact_digest": "sha256:34e44837e7c8d41207d6ddb767be5d1e625f364b03cb4dcc8e2f11179a8b51d9",
     "environment": "DEV (legacy-debian-dev; modular-debian-dev remains on its verified release)",
     "evidence": [
       {
@@ -125,10 +125,22 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
         "target": "legacy-debian-dev"
+      },
+      {
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "a953bb274fc6f532223a10df536174fc66d63791",
+        "target": "legacy-debian-dev"
+      },
+      {
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
-    "source_sha": "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
+    "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
     "status": "PASS"
   },
   "disposition": {
@@ -147,7 +159,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 11,
+  "generation": 17,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -171,7 +183,9 @@
       "848850db05cedc770646ccc3cdf8912ed35b847c",
       "a6bd3edcc5b70cd319fabb3297326abb4fac1594",
       "a15eac2e9069fd011f3fbff7869f90a95a8c81b7",
-      "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7"
+      "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
+      "a953bb274fc6f532223a10df536174fc66d63791",
+      "ab187e3bdea63717a493683b514989379ba62d0c"
     ],
     "mapping": [
       {
@@ -208,9 +222,9 @@
   },
   "integration": {
     "canonical_ref": "SmartSpecPro origin/main + smartaihub-platform origin/main",
-    "canonical_sha": "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
+    "canonical_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
     "integrated": true,
-    "integrated_at": "2026-11-30T19:24:14Z"
+    "integrated_at": "2026-11-30T20:06:49Z"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -224,7 +238,9 @@
       "848850db05cedc770646ccc3cdf8912ed35b847c",
       "a6bd3edcc5b70cd319fabb3297326abb4fac1594",
       "a15eac2e9069fd011f3fbff7869f90a95a8c81b7",
-      "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7"
+      "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
+      "a953bb274fc6f532223a10df536174fc66d63791",
+      "ab187e3bdea63717a493683b514989379ba62d0c"
     ]
   },
   "manual_decisions": {
@@ -259,8 +275,8 @@
         "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
         "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md"
       ],
-      "next_action": "Implement universal shared checks at remaining Auto Review and Mini App generation stages, complete applicable recovery controls, obtain authorized policy review, and run authenticated tenant-isolation UAT.",
-      "rationale": "Shared Core, versioned policy registry, Legacy adapter, product/admin/Auto Review/Social Publishing UI, Vertical Drama tie-in review and recovery, consent-bound media scanning, worker-backed publish gates, additive schemas and both DEV targets are present. Product references now flow from Social Publishing drafts through tenant/user ownership checks to final Core validation. Legal packs remain unverified outside narrow reviewed platform rules; generation coverage and authenticated UAT remain incomplete.",
+      "next_action": "Implement remaining Auto Review and Mini App generation checks, complete scoped recovery and media compliance coverage, then pursue authorized legal-source review and authenticated tenant-isolation UAT. Upload-Post product-reference preservation is implemented and deployed.",
+      "rationale": "Upload-Post product-reference preservation is now implemented additively and deployed, including owner checks, draft load/save and final validation metadata for immediate and scheduled dispatch. The SPEC remains open because Auto Review/Mini App generation coverage and scoped recovery are incomplete; authorized source/legal review, cross-app isolation evidence and authenticated UAT remain outstanding.",
       "residual_requirements": [
         "REQ-45519EB64D30",
         "REQ-EBB72FA5325D",
@@ -298,7 +314,9 @@
         "848850db05cedc770646ccc3cdf8912ed35b847c",
         "a6bd3edcc5b70cd319fabb3297326abb4fac1594",
         "a15eac2e9069fd011f3fbff7869f90a95a8c81b7",
-        "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7"
+        "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
+        "a953bb274fc6f532223a10df536174fc66d63791",
+        "ab187e3bdea63717a493683b514989379ba62d0c"
       ]
     },
     "reconciliation_confidence": {
@@ -1072,22 +1090,27 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+        "evidence_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-            "summary": "Partial implementation and explicit remaining-scope mapping."
+            "summary": "Partial legacy and Modular compliance implementation evidence."
           },
           {
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
-            "summary": "Modular Core and SDK implementation evidence."
+            "summary": "Modular Core and typed SDK implementation evidence."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+            "summary": "Upload-Post draft product-ref persistence and server ownership validation; immediate and scheduled publish metadata enters existing final validation."
           }
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Close the specific remaining acceptance gap listed in the implementation report, then rerun requirement-scoped verification.",
+        "next_action": "Complete remaining direct and scheduled publishing path coverage, then verify tenant isolation with authenticated browser UAT; keep overall status PARTIAL until those requirements pass.",
         "requirement_digest": "c7ec628993186488d58ec5f4fd2e190bb87ddf358188ffcc6aef2f2e39d48baa",
         "requirement_id": "REQ-94BDEFA50126",
         "requirement_text": "7. Enforce fresh final validation for immediate and scheduled commercial publishing across every current publish path.",
@@ -1095,12 +1118,12 @@
         "successor_mapping": [],
         "verification_evidence": [
           {
-            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
-            "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-            "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+            "summary": "7 focused files / 56 tests passed; migration 0467 and schema verified; exact-source Legacy DEV release healthy; public route and emitted UI bundle returned 200. Overall requirement remains partial pending other publish routes and authenticated UAT."
           }
         ],
-        "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+        "verification_method": "Focused route, service, UI, final-validator and scheduled-dispatch regression; migration ledger/catalog verification; exact-source canonical build and legacy-debian-dev runtime verification. This Upload-Post slice passes, but not every route and tenant-authenticated browser path has been verified."
       },
       "REQ-9BA575861DC2": {
         "applicability": "APPLICABLE",
@@ -1345,22 +1368,27 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+        "evidence_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-            "summary": "Partial implementation and explicit remaining-scope mapping."
+            "summary": "Partial legacy and Modular compliance implementation evidence."
           },
           {
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
-            "summary": "Modular Core and SDK implementation evidence."
+            "summary": "Modular Core and typed SDK implementation evidence."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+            "summary": "Upload-Post draft product-ref persistence and server ownership validation; immediate and scheduled publish metadata enters existing final validation."
           }
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Close the specific remaining acceptance gap listed in the implementation report, then rerun requirement-scoped verification.",
+        "next_action": "Complete remaining direct and scheduled publishing path coverage, then verify tenant isolation with authenticated browser UAT; keep overall status PARTIAL until those requirements pass.",
         "requirement_digest": "40b797157109b4fd058fff91f9a47b87b9e5347cf75206c95114418532d2b074",
         "requirement_id": "REQ-AB3B5AD048CF",
         "requirement_text": "8. `socialPublishing`, `uploadPost`, Auto Review Reel/Photo and scheduled dispatch check the same contract; scheduled dispatch revalidates current state.",
@@ -1368,12 +1396,12 @@
         "successor_mapping": [],
         "verification_evidence": [
           {
-            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
-            "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-            "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+            "summary": "7 focused files / 56 tests passed; migration 0467 and schema verified; exact-source Legacy DEV release healthy; public route and emitted UI bundle returned 200. Overall requirement remains partial pending other publish routes and authenticated UAT."
           }
         ],
-        "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+        "verification_method": "Focused route, service, UI, final-validator and scheduled-dispatch regression; migration ledger/catalog verification; exact-source canonical build and legacy-debian-dev runtime verification. This Upload-Post slice passes, but not every route and tenant-authenticated browser path has been verified."
       },
       "REQ-AE971FF779D9": {
         "applicability": "APPLICABLE",
@@ -1501,22 +1529,27 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+        "evidence_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-            "summary": "Partial implementation and explicit remaining-scope mapping."
+            "summary": "Partial legacy and Modular compliance implementation evidence."
           },
           {
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
-            "summary": "Modular Core and SDK implementation evidence."
+            "summary": "Modular Core and typed SDK implementation evidence."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+            "summary": "Upload-Post draft product-ref persistence and server ownership validation; immediate and scheduled publish metadata enters existing final validation."
           }
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Close the specific remaining acceptance gap listed in the implementation report, then rerun requirement-scoped verification.",
+        "next_action": "Complete remaining direct and scheduled publishing path coverage, then verify tenant isolation with authenticated browser UAT; keep overall status PARTIAL until those requirements pass.",
         "requirement_digest": "67bb6f4aad972aeda3d9688f7f5498360f41b24f66ee68f54e4bbd4adf83363a",
         "requirement_id": "REQ-B5296BC3EBE3",
         "requirement_text": "Every commercial publishing route SHALL derive or validate commerciality from server-side product/affiliate refs, paid/branded flags, disclosure metadata, artifact lineage and route context, then validate the exact final artifact digest, product and affiliate link refs, destination/platform, current policy versions, license/evidence freshness and required disclosures at publish time. A client-provided commerciality value is only an untrusted hint; ambiguous intent is `UNKNOWN` and cannot authorize dispatch. Scheduled content SHALL revalidate at actual dispatch. An expired/mismatched receipt cannot authorize dispatch.",
@@ -1524,12 +1557,12 @@
         "successor_mapping": [],
         "verification_evidence": [
           {
-            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
-            "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-            "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+            "summary": "7 focused files / 56 tests passed; migration 0467 and schema verified; exact-source Legacy DEV release healthy; public route and emitted UI bundle returned 200. Overall requirement remains partial pending other publish routes and authenticated UAT."
           }
         ],
-        "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+        "verification_method": "Focused route, service, UI, final-validator and scheduled-dispatch regression; migration ledger/catalog verification; exact-source canonical build and legacy-debian-dev runtime verification. This Upload-Post slice passes, but not every route and tenant-authenticated browser path has been verified."
       },
       "REQ-B969989E2A6B": {
         "applicability": "APPLICABLE",
@@ -2174,7 +2207,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-11-30T19:25:11.400406Z",
+  "updated_at": "2026-11-30T20:18:19.161447Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -2196,7 +2229,17 @@
       {
         "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
         "source_sha": "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
-        "summary": "Social Publishing product selector and tenant-owned draft binding; 4 focused files / 41 tests, canonical build, exact-source Legacy DEV release and route/asset smoke checks."
+        "summary": "Social Publishing product selector and tenant-owned draft binding; focused tests, canonical build, exact-source Legacy DEV release and route/asset checks."
+      },
+      {
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+        "source_sha": "a953bb274fc6f532223a10df536174fc66d63791",
+        "summary": "Server-searched, cursor-paginated product selection with route compatibility; 5 focused files / 46 tests; canonical build, exact-source legacy-debian-dev release and runtime asset verification."
+      },
+      {
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+        "source_sha": "ab187e3bdea63717a493683b514989379ba62d0c",
+        "summary": "Upload-Post product-ref draft persistence, owner/tenant validation and immediate/scheduled final-check handoff; migration 0467 applied and verified, 7 focused files / 56 tests, canonical build, exact-source legacy-debian-dev release, runtime health and public route/bundle checks."
       }
     ],
     "freshness": "FRESH",
@@ -2204,7 +2247,7 @@
       "package",
       "integration"
     ],
-    "sha": "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
+    "sha": "ab187e3bdea63717a493683b514989379ba62d0c",
     "status": "PASS",
     "task_regressions": []
   }
