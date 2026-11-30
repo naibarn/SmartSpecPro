@@ -142,11 +142,11 @@
   ],
   "historical_spec_ids": [],
   "next_safe_spec_ids": [
-    "327",
     "328",
     "329",
     "330",
-    "331"
+    "331",
+    "332"
   ],
   "occupied_spec_ids": [
     "000",
@@ -473,7 +473,8 @@
     "323",
     "324",
     "325",
-    "326"
+    "326",
+    "327"
   ],
   "registry_version": 1,
   "reserved_spec_ids": [],

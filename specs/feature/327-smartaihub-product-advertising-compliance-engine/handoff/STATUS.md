@@ -1,0 +1,15 @@
+<!-- GENERATED FROM manifest.json AND requirement-ledger.json; DO NOT EDIT -->
+# 327 — Shared Product Advertising Compliance Engine for SmartAIHub and SmartSIHub
+
+- Disposition: `ACTIVE_CANONICAL` (HIGH)
+- Lifecycle: `WORKING`
+- Continuation: `CONTINUE_REQUIRED` (HIGH)
+- Requirements: 0 pass / 52 unresolved of 52
+- Next action: Implement the Core contract/schema and policy registry, then integrate the legacy paths in SPEC-327 section order.
+- Manifest generation: 3
+
+## Source-declared status and relationship claims
+
+These are cited author/artifact claims for review; they do not set canonical status by themselves.
+
+- Status claim: `IMPLEMENTATION_IN_PROGRESS` — `specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md#7`

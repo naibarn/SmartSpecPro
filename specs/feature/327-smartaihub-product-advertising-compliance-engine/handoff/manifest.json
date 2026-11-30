@@ -1,0 +1,473 @@
+{
+  "acceptance": {
+    "evidence": [],
+    "required": false,
+    "status": "UNKNOWN"
+  },
+  "authority": {
+    "claims": [],
+    "confidence": "HIGH",
+    "conflicts": [],
+    "evidence": [
+      {
+        "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md"
+      },
+      {
+        "digest": "ca838c0527ee9f023e51700e2a1f70975ee964dcb862a0638a40ef93bd062652",
+        "kind": "ARCHITECTURE_AUDIT",
+        "path": "docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md"
+      },
+      {
+        "kind": "OWNER_AUTHORIZATION",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/authority/owner-approval-2026-11-30.md"
+      }
+    ],
+    "predecessors": [],
+    "status": "ACTIVE_CANONICAL",
+    "successors": []
+  },
+  "blockers": [],
+  "concurrency": {
+    "expected_canonical_sha": null,
+    "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
+  },
+  "continuation": {
+    "next_action": null,
+    "next_ready_workunit": null,
+    "reactivation_predicate": null,
+    "resume_point": null,
+    "waiting_predicate": null
+  },
+  "continuation_assessment": {
+    "confidence": "HIGH",
+    "decision": "CONTINUE_REQUIRED",
+    "evidence": [
+      {
+        "kind": "OWNER_AUTHORIZATION",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/authority/owner-approval-2026-11-30.md"
+      },
+      {
+        "digest": "ca838c0527ee9f023e51700e2a1f70975ee964dcb862a0638a40ef93bd062652",
+        "kind": "ARCHITECTURE_AUDIT",
+        "path": "docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md"
+      }
+    ],
+    "next_action": "Implement the Core contract/schema and policy registry, then integrate the legacy paths in SPEC-327 section order.",
+    "rationale": "The owner authorized continuous implementation through migration, integration, tests, DEV release, and authenticated runtime verification; current active Core and Legacy runtime code exists.",
+    "residual_requirements": [
+      "Core policy schema/API/SDK",
+      "Legacy product/generation integration",
+      "immediate and scheduled publish validation",
+      "compliance UX/admin",
+      "migration and authenticated DEV verification"
+    ]
+  },
+  "dependencies": {
+    "predicates": [],
+    "runtime_capabilities": [],
+    "satisfaction_evidence": [],
+    "specs": [
+      {
+        "relationship": "AUTOREVIEW_OWNER",
+        "spec_id": "117",
+        "status": "RETAINED_OWNER"
+      },
+      {
+        "relationship": "MODULAR_CORE_AND_MODULE_SDK",
+        "spec_id": "314",
+        "status": "DEPENDENCY"
+      },
+      {
+        "relationship": "CANONICAL_WORKER_JOBS_AND_OUTBOX",
+        "spec_id": "318",
+        "status": "REUSE"
+      },
+      {
+        "relationship": "MINIAPP_DATA_ISOLATION",
+        "spec_id": "323",
+        "status": "MUST_PRESERVE"
+      },
+      {
+        "relationship": "DURABLE_WORKER_EXECUTION_EVIDENCE",
+        "spec_id": "224",
+        "status": "APPLIES"
+      },
+      {
+        "relationship": "SHARED_UI_GOVERNANCE",
+        "spec_id": "287",
+        "status": "APPLIES"
+      }
+    ]
+  },
+  "deployment": {
+    "artifact_digest": null,
+    "environment": null,
+    "evidence": [],
+    "required": false,
+    "source_sha": null,
+    "status": "UNKNOWN"
+  },
+  "disposition": {
+    "confidence": "HIGH",
+    "evidence": [
+      {
+        "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md"
+      },
+      {
+        "kind": "OWNER_AUTHORIZATION",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/authority/owner-approval-2026-11-30.md"
+      }
+    ],
+    "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
+    "value": "ACTIVE_CANONICAL"
+  },
+  "generation": 3,
+  "identity": {
+    "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
+    "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+    "metadata": {
+      "implementation_last_touched_at": null,
+      "last_evidence_at": "2026-11-30T11:48:55.946950Z",
+      "last_runtime_reference_at": null,
+      "spec_created_at": null,
+      "spec_last_changed_at": null
+    },
+    "revision": "1.0",
+    "slug": "327-smartaihub-product-advertising-compliance-engine",
+    "spec_id": "327",
+    "title": "Shared Product Advertising Compliance Engine for SmartAIHub and SmartSIHub"
+  },
+  "implementation": {
+    "checkpoint_shas": [],
+    "mapping": [
+      {
+        "section": "section-01-core-compliance-contract-and-schema",
+        "status": "IN_PROGRESS"
+      },
+      {
+        "section": "section-02-policy-registry-api-and-module-sdk",
+        "status": "OPEN"
+      },
+      {
+        "section": "section-03-legacy-adapter-and-generation-integration",
+        "status": "OPEN"
+      },
+      {
+        "section": "section-04-immediate-and-scheduled-publish-gates",
+        "status": "OPEN"
+      },
+      {
+        "section": "section-05-user-and-admin-compliance-ui",
+        "status": "OPEN"
+      },
+      {
+        "section": "section-06-regression-migrations-and-dev-runtime",
+        "status": "OPEN"
+      }
+    ],
+    "source_paths": [
+      "/mnt/SmartSpecDev/projects/smartaihub-platform/apps/saas-core",
+      "/mnt/SmartSpecDev/projects/SmartSpecPro/apps/web"
+    ],
+    "started": true,
+    "status": "IN_PROGRESS"
+  },
+  "integration": {
+    "canonical_ref": null,
+    "canonical_sha": null,
+    "integrated": false,
+    "integrated_at": null
+  },
+  "lifecycle": {
+    "current_state": "WORKING",
+    "previous_state": "DISCOVERING",
+    "state_evidence": [
+      "specs/feature/327-smartaihub-product-advertising-compliance-engine/authority/owner-approval-2026-11-30.md",
+      "docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md"
+    ]
+  },
+  "manual_decisions": {
+    "authority": {
+      "claims": [],
+      "confidence": "HIGH",
+      "conflicts": [],
+      "evidence": [
+        {
+          "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md"
+        },
+        {
+          "digest": "ca838c0527ee9f023e51700e2a1f70975ee964dcb862a0638a40ef93bd062652",
+          "kind": "ARCHITECTURE_AUDIT",
+          "path": "docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md"
+        },
+        {
+          "kind": "OWNER_AUTHORIZATION",
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/authority/owner-approval-2026-11-30.md"
+        }
+      ],
+      "predecessors": [],
+      "status": "ACTIVE_CANONICAL",
+      "successors": []
+    },
+    "continuation_assessment": {
+      "confidence": "HIGH",
+      "decision": "CONTINUE_REQUIRED",
+      "evidence": [
+        {
+          "kind": "OWNER_AUTHORIZATION",
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/authority/owner-approval-2026-11-30.md"
+        },
+        {
+          "digest": "ca838c0527ee9f023e51700e2a1f70975ee964dcb862a0638a40ef93bd062652",
+          "kind": "ARCHITECTURE_AUDIT",
+          "path": "docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md"
+        }
+      ],
+      "next_action": "Implement the Core contract/schema and policy registry, then integrate the legacy paths in SPEC-327 section order.",
+      "rationale": "The owner authorized continuous implementation through migration, integration, tests, DEV release, and authenticated runtime verification; current active Core and Legacy runtime code exists.",
+      "residual_requirements": [
+        "Core policy schema/API/SDK",
+        "Legacy product/generation integration",
+        "immediate and scheduled publish validation",
+        "compliance UX/admin",
+        "migration and authenticated DEV verification"
+      ]
+    },
+    "disposition": {
+      "confidence": "HIGH",
+      "evidence": [
+        {
+          "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md"
+        },
+        {
+          "kind": "OWNER_AUTHORIZATION",
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/authority/owner-approval-2026-11-30.md"
+        }
+      ],
+      "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
+      "value": "ACTIVE_CANONICAL"
+    },
+    "lifecycle": {
+      "current_state": "WORKING",
+      "previous_state": "DISCOVERING",
+      "state_evidence": [
+        "specs/feature/327-smartaihub-product-advertising-compliance-engine/authority/owner-approval-2026-11-30.md",
+        "docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md"
+      ]
+    },
+    "reconciliation_confidence": {
+      "source_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+      "value": "HIGH"
+    },
+    "relevance_conclusions": {
+      "conflict_duplication_risk": "CONTROLLED_BY_REUSING_EXISTING_PIPELINES",
+      "current_architecture_fit": "CURRENT_MODULAR_CORE_AND_LEGACY_SEAMS_CONFIRMED",
+      "current_product_relevance": "CURRENT_OWNER_DIRECTED_CAPABILITY",
+      "current_runtime_dependency": "ACTIVE_CORE_AND_LEGACY_RUNTIME",
+      "deployment_reality": "MODULAR_DEV_TARGET_SERVING",
+      "implementation_equivalence": "NOT_IMPLEMENTED_AT_ACTIVATION",
+      "residual_requirements": [
+        "shared policy engine",
+        "publish enforcement",
+        "user/admin UI",
+        "migration and runtime proof"
+      ],
+      "security_data_compliance_obligations": "CURRENT",
+      "successor_or_supersession": "NO_REPLACEMENT_SPEC; ADDS_SHARED_SERVICE"
+    }
+  },
+  "reconciliation": {
+    "confidence": "HIGH",
+    "inferred_fields": [
+      "authority.status",
+      "disposition.value",
+      "continuation_assessment.decision"
+    ],
+    "mode": "AUTOMATED_CONSERVATIVE",
+    "reconciled_at": "2026-11-30T11:48:55.946950Z",
+    "sources": [
+      {
+        "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md"
+      },
+      {
+        "digest": "ba66891988f5052b5c35ef27ef2cf6a555f29cb5d8471931db382873a1a5830b",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/claude-plan.md"
+      },
+      {
+        "digest": "7735e8da9ea69a1afe842266527e2b1778d922bc9ba4e328cff8d52aacbfe908",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/claude-spec.md"
+      },
+      {
+        "digest": "de12830604dc5b8887b1402b44cd894b06945da34368d0c232cd3c0927e72f60",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/index.md"
+      },
+      {
+        "digest": "ce76d4ad0bac951c9881c326a4990f3afe480e9eb5359e1dc8dab4a4f3cfac2e",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-01-core-compliance-contract-and-schema.md"
+      },
+      {
+        "digest": "b53e1c9f526219c6f6d7e2b730e78608d3d3d6e67029bd24cd358db2a9202453",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-02-policy-registry-api-and-module-sdk.md"
+      },
+      {
+        "digest": "4a324eabdc6e69d943696b85cc39ddfb8248801e59dc80857e1c86f69f9c2ec8",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-03-legacy-adapter-and-generation-integration.md"
+      },
+      {
+        "digest": "52b3bcc0767a1828d6afdd94823f78b398452e13ac8eb1cbd2781a4bd23549b0",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-04-immediate-and-scheduled-publish-gates.md"
+      },
+      {
+        "digest": "138e4bd6bd637000d23fe16960d96a6cd090ff9c1cd570fdc7375db143d5b1d2",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-05-user-and-admin-compliance-ui.md"
+      },
+      {
+        "digest": "cd81097fe6ea276573e125c491bc4ced189fc40bf6542709e4fa7dd518842d4a",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-06-regression-migrations-and-dev-runtime.md"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "DECLARED_STATUS",
+        "confidence": "LOW",
+        "excerpt": "status: IMPLEMENTATION_IN_PROGRESS",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": 7,
+        "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
+        "source_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+        "value": "IMPLEMENTATION_IN_PROGRESS"
+      }
+    ],
+    "stale_fields": [
+      "continuation_assessment",
+      "implementation_mapping",
+      "requirements",
+      "verification"
+    ],
+    "unproven_fields": [
+      "current relevance",
+      "implementation equivalence",
+      "deployment reality",
+      "acceptance"
+    ]
+  },
+  "relevance_assessment": {
+    "active_references": [],
+    "conflict_duplication_risk": "CONTROLLED_BY_REUSING_EXISTING_PIPELINES",
+    "current_architecture_fit": "CURRENT_MODULAR_CORE_AND_LEGACY_SEAMS_CONFIRMED",
+    "current_product_relevance": "CURRENT_OWNER_DIRECTED_CAPABILITY",
+    "current_runtime_dependency": "ACTIVE_CORE_AND_LEGACY_RUNTIME",
+    "declared_claims": [
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "DECLARED_STATUS",
+        "confidence": "LOW",
+        "excerpt": "status: IMPLEMENTATION_IN_PROGRESS",
+        "line": 7,
+        "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
+        "source_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+        "value": "IMPLEMENTATION_IN_PROGRESS"
+      }
+    ],
+    "deployment_reality": "MODULAR_DEV_TARGET_SERVING; PRODUCTION_EXCLUDED",
+    "evidence": [
+      {
+        "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md"
+      },
+      {
+        "digest": "ba66891988f5052b5c35ef27ef2cf6a555f29cb5d8471931db382873a1a5830b",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/claude-plan.md"
+      },
+      {
+        "digest": "7735e8da9ea69a1afe842266527e2b1778d922bc9ba4e328cff8d52aacbfe908",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/claude-spec.md"
+      },
+      {
+        "digest": "de12830604dc5b8887b1402b44cd894b06945da34368d0c232cd3c0927e72f60",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/index.md"
+      },
+      {
+        "digest": "ce76d4ad0bac951c9881c326a4990f3afe480e9eb5359e1dc8dab4a4f3cfac2e",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-01-core-compliance-contract-and-schema.md"
+      },
+      {
+        "digest": "b53e1c9f526219c6f6d7e2b730e78608d3d3d6e67029bd24cd358db2a9202453",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-02-policy-registry-api-and-module-sdk.md"
+      },
+      {
+        "digest": "4a324eabdc6e69d943696b85cc39ddfb8248801e59dc80857e1c86f69f9c2ec8",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-03-legacy-adapter-and-generation-integration.md"
+      },
+      {
+        "digest": "52b3bcc0767a1828d6afdd94823f78b398452e13ac8eb1cbd2781a4bd23549b0",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-04-immediate-and-scheduled-publish-gates.md"
+      },
+      {
+        "digest": "138e4bd6bd637000d23fe16960d96a6cd090ff9c1cd570fdc7375db143d5b1d2",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-05-user-and-admin-compliance-ui.md"
+      },
+      {
+        "digest": "cd81097fe6ea276573e125c491bc4ced189fc40bf6542709e4fa7dd518842d4a",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-06-regression-migrations-and-dev-runtime.md"
+      }
+    ],
+    "implementation_equivalence": "NOT_IMPLEMENTED_AT_ACTIVATION",
+    "residual_requirements": [
+      "shared policy engine",
+      "publish enforcement",
+      "user/admin UI",
+      "migration and runtime proof"
+    ],
+    "security_data_compliance_obligations": "CURRENT",
+    "successor_or_supersession": "NO_REPLACEMENT_SPEC; ADDS_SHARED_SERVICE"
+  },
+  "requirements_summary": {
+    "applicable": 0,
+    "blocked_true_external": 0,
+    "fail": 0,
+    "not_applicable": 0,
+    "pass": 0,
+    "total": 52,
+    "unresolved": 52
+  },
+  "schema_version": 1,
+  "updated_at": "2026-11-30T11:49:44.876368Z",
+  "verification": {
+    "baseline_issues": [],
+    "evidence": [],
+    "freshness": "UNKNOWN",
+    "required_profiles": [],
+    "sha": null,
+    "status": "UNKNOWN",
+    "task_regressions": []
+  }
+}
