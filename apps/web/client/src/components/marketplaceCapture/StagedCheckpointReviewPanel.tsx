@@ -36,7 +36,7 @@ import {
 } from "@/services/marketplaceSpeakerOverlay";
 import { useTenantFeatureFlag } from "@/hooks/useTenantFeatureFlag";
 import { MarketplaceDramaCharacterPickerDialog } from "./MarketplaceDramaCharacterPickerDialog";
-import { AuthenticatedMediaImage, fetchAuthenticatedMedia } from "@/components/media/AuthenticatedMediaImage";
+import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
 import {
   isStagedProductFrameBlocked,
   isStagedProductReference,
@@ -903,25 +903,6 @@ const productFidelityReasonLabels = {
   unavailable: "ระบบตรวจภาพอัตโนมัติไม่สำเร็จ",
 } satisfies Record<NonNullable<StagedProductFidelity["reason"]>, string>;
 
-async function cropStagedProductPhoto(url: string, crop: StagedProductCrop) {
-  const image = await createImageBitmap(await fetchAuthenticatedMedia(url));
-  try {
-    const width = Math.min(image.width * crop.width, image.width * (1 - crop.x));
-    const height = Math.min(image.height * crop.height, image.height * (1 - crop.y));
-    const scale = Math.min(1, 1600 / Math.max(width, height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width * scale));
-    canvas.height = Math.max(1, Math.round(height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Crop is unavailable");
-    context.drawImage(image, image.width * crop.x, image.height * crop.y, width, height,
-      0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/png");
-  } finally {
-    image.close();
-  }
-}
-
 function isRunEditable(state: StagedReviewState) {
   return !["completed", "failed", "cancelled"].includes(
     String(state.runStatus ?? "")
@@ -1411,7 +1392,6 @@ export function StagedCheckpointReviewPanel(props: {
     ReferenceManifestItem[] | null
   >(null);
   const manifestOverrideRef = useRef<ReferenceManifestItem[]>([]);
-  const [croppingProduct, setCroppingProduct] = useState(false);
   const seededRunIdRef = useRef<string | null>(null);
   useEffect(() => {
     // `state` is still undefined on the very first render (the query hasn't
@@ -1438,7 +1418,7 @@ export function StagedCheckpointReviewPanel(props: {
     [rawManifest]
   );
   const primaryProductReference = productManifest.find(isStagedProductReference);
-  const productReferenceChangePending = croppingProduct || props.pendingAction === "update-manifest";
+  const productReferenceChangePending = props.pendingAction === "update-manifest";
   // Two-character-conversation cap (planning/marketplace-two-character-
   // conversation/plan.md §3.8): the backend derives `conversationMode` from
   // `cast.length >= 2` off exactly these `role === "character"` manifest
@@ -1638,27 +1618,6 @@ export function StagedCheckpointReviewPanel(props: {
   const choosePrimaryProduct = (url: string, bundle = false) => {
     applyManifestUpdate(current => selectStagedPrimaryProductReference(current, url, bundle)
       .map((item, index) => ({ ...item, index: index + 1 })));
-  };
-
-  const chooseProductCrop = async (crop: StagedProductCrop) => {
-    const source = primaryProductReference?.url;
-    if (!source || productReferenceChangePending) return;
-    const runId = props.runId;
-    setCroppingProduct(true);
-    try {
-      const url = await cropStagedProductPhoto(source, crop);
-      if (seededRunIdRef.current !== runId) return;
-      applyManifestUpdate(current => {
-        if (current.find(isStagedProductReference)?.url !== source) return current;
-        const item = { index: 1, role: "product", url, label: crop.label, active: true };
-        return selectStagedPrimaryProductReference([item, ...current], url)
-          .map((reference, index) => ({ ...reference, index: index + 1 }));
-      });
-    } catch {
-      toast.error("ครอปภาพไม่ได้ กรุณาอัปโหลดภาพสินค้าเดี่ยว");
-    } finally {
-      setCroppingProduct(false);
-    }
   };
 
   const handleFileInputs = (
@@ -4060,30 +4019,11 @@ export function StagedCheckpointReviewPanel(props: {
                   เพื่อให้ยึดสินค้าจากภาพจริงแทนคำบรรยาย
                 </p>
                 {props.state.productReferenceIssue && primaryProductReference ? (
-                  <VStack gap={2}>
-                    <Text as="p" type="label" role="alert">
-                      {props.state.productReferenceIssue === "multiple_products"
-                        ? "ภาพหลักมีหลายสูตรหรือหลายชิ้น ระบบจะทำงานต่อโดยอัตโนมัติ คุณเลือกสูตรหรือยืนยันทั้งชุดได้เพื่อกำหนดผลให้ชัดขึ้น"
-                        : "พบภาพอ้างอิงบางภาพต่างจากภาพหลัก ระบบจะทำงานต่อโดยยึดภาพหลัก คุณปิดภาพที่ไม่ใช่มุมของสินค้าชิ้นเดียวกันได้"}
-                    </Text>
-                    <HStack gap={2} wrap="wrap">
-                      {props.state.productReferenceCrops?.map((crop, index) => (
-                        <Button key={`${crop.label}-${index}`} type="button" size="sm" variant="secondary"
-                          isDisabled={productReferenceChangePending || !props.onUpdateReferenceManifest}
-                          onClick={() => void chooseProductCrop(crop)}>
-                          ใช้เฉพาะ {crop.label}
-                        </Button>
-                      ))}
-                      <Button type="button" size="sm" variant="secondary"
-                        isDisabled={productReferenceChangePending || !props.onUpdateReferenceManifest}
-                        onClick={() => choosePrimaryProduct(primaryProductReference.url,
-                          props.state?.productReferenceIssue === "multiple_products" || primaryProductReference.productBundle)}>
-                        {props.state.productReferenceIssue === "multiple_products"
-                          ? "ใช้สินค้าทั้งชุดในภาพหลัก"
-                          : "ใช้เฉพาะภาพหลัก"}
-                      </Button>
-                    </HStack>
-                  </VStack>
+                  <Text as="p" type="supporting" role="status">
+                    {props.state.productReferenceIssue === "multiple_products"
+                      ? "ระบบจะใช้ภาพหลักเป็นภาพอ้างอิงและทำงานต่ออัตโนมัติ ไม่ต้องเลือกสูตรหรือยืนยันชุดสินค้า หากต้องการเปลี่ยนภาพหลัก ปรับได้จากรายการภาพด้านล่าง"
+                      : "ระบบจะยึดภาพหลักเป็นภาพอ้างอิงและทำงานต่ออัตโนมัติ ไม่ต้องเลือกภาพเพิ่มเติม คุณปิดภาพที่ไม่ใช่มุมของสินค้าชิ้นเดียวกันได้จากรายการด้านล่าง"}
+                  </Text>
                 ) : null}
 
                 <details className="rounded-lg border border-sky-200 bg-white/80 px-3 py-2">
@@ -5229,19 +5169,33 @@ export function StagedCheckpointReviewPanel(props: {
                           </span>
                         </div>
                         {nextProductReference ? (
-                          <HStack gap={2} wrap="wrap" vAlign="center">
-                            <Button size="sm" variant="secondary" type="button"
-                              onClick={() => setLightboxUrl(nextProductReference)}>
-                              <AuthenticatedMediaImage src={nextProductReference} alt=""
-                                style={{ inlineSize: "var(--spacing-6)", blockSize: "var(--spacing-6)", objectFit: "contain" }} />
-                              @Image1 · ภาพสินค้าหลัก
-                            </Button>
-                            {shot.productReferenceNeedsSelection ? (
-                              <Button size="sm" variant="secondary" type="button" onClick={() =>
-                                document.getElementById("staged-product-references")?.scrollIntoView({ block: "start" })}>
-                                ปรับสูตร/ชุดสินค้า (ไม่บังคับ)
-                              </Button>
-                            ) : null}
+                          <HStack
+                            as="aside"
+                            gap={2}
+                            vAlign="center"
+                            className="min-w-0 border-b border-border bg-muted/30 px-3 py-2"
+                            aria-label="ภาพสินค้าอ้างอิงของช็อตนี้"
+                          >
+                            <button
+                              type="button"
+                              className="shrink-0 overflow-hidden rounded-md border border-border bg-background"
+                              aria-label="ขยายภาพสินค้าหลัก"
+                              onClick={() => setLightboxUrl(nextProductReference)}
+                            >
+                              <AuthenticatedMediaImage
+                                src={nextProductReference}
+                                alt=""
+                                style={{
+                                  inlineSize: "var(--spacing-8)",
+                                  blockSize: "var(--spacing-8)",
+                                  objectFit: "cover",
+                                }}
+                              />
+                            </button>
+                            <VStack gap={0} className="min-w-0">
+                              <Text as="p" type="label">ภาพสินค้าหลัก</Text>
+                              <Text as="p" type="supporting">ใช้ @Image1 เป็นภาพอ้างอิง · ปรับได้ในรายการภาพสินค้า</Text>
+                            </VStack>
                           </HStack>
                         ) : null}
                         {shot.productFidelity && productFidelityHeld ? (
@@ -5344,7 +5298,7 @@ export function StagedCheckpointReviewPanel(props: {
                               )}
                             </div>
                           ) : (
-                            <div className="flex min-h-48 flex-col items-center justify-center p-5 text-center text-xs leading-5 text-slate-600 bg-violet-50/50 space-y-3">
+                            <div className="flex min-h-48 flex-col items-center justify-center space-y-3 bg-muted/20 p-5 text-center text-xs leading-5 text-muted-foreground">
                               {shot.imageArtifactUrl &&
                               failedMediaUrls[shot.imageArtifactUrl] ? (
                                 <p className="text-amber-700 font-medium">
