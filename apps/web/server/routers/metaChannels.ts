@@ -11,14 +11,94 @@ import { z } from "zod";
 
 import { protectedProcedure, router } from "../_core/trpc";
 import { createRateLimitMiddleware } from "../_core/rateLimitedProcedure";
-import { fetchWithResilience, type RetryPolicy } from "../_core/fetchWithResilience";
+import {
+  fetchWithResilience,
+  type RetryPolicy,
+} from "../_core/fetchWithResilience";
 import { getDb } from "../db";
-import { socialPages, socialProviderConnections, verticalDramaSeries } from "../../drizzle/schema";
+import {
+  metaAppConfigurations,
+  socialPages,
+  socialProviderConnections,
+  systemSettings,
+  verticalDramaSeries,
+} from "../../drizzle/schema";
 import { getTenantFeatureFlag } from "../services/featureFlags";
-import { getAppRuntimeConfig, getPreferredInternalToken } from "../services/appRuntimeConfig";
+import {
+  getAppRuntimeConfig,
+  getPreferredInternalToken,
+} from "../services/appRuntimeConfig";
 import { verifyPageAccess } from "../services/socialAccessService";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
+import { encrypt } from "../services/crypto";
 const PY_TIMEOUT_MS = 15_000;
+const META_PLATFORM_ACCOUNT_EMAIL = "smartaihubapp@gmail.com";
+const META_GRAPH_BASE_URL = "https://graph.facebook.com";
+
+type PublicMetaApp = {
+  id: string;
+  label: string;
+  appId: string;
+  loginConfigId: string | null;
+  graphApiVersion: string;
+  redirectUri: string;
+  webhookCallbackUrl: string;
+};
+
+function canUsePlatformMetaApp(user: {
+  email?: string | null;
+  role?: string | null;
+}): boolean {
+  return (
+    user.role === "admin" &&
+    user.email?.trim().toLowerCase() === META_PLATFORM_ACCOUNT_EMAIL
+  );
+}
+
+async function resolveMetaPublicBaseUrl(): Promise<string> {
+  const runtime = await getAppRuntimeConfig();
+  const candidate =
+    runtime.publicUrl ||
+    runtime.appPublicUrl ||
+    runtime.appUrl ||
+    "http://localhost:3000";
+  try {
+    const url = new URL(candidate);
+    if (url.protocol === "https:" || process.env.NODE_ENV !== "production") {
+      return `${url.protocol}//${url.host}`;
+    }
+  } catch {
+    // Use the same safe local fallback as the existing OAuth settings surface.
+  }
+  return "http://localhost:3000";
+}
+
+function metaWebhookCallbackUrl(publicBaseUrl: string, id: string): string {
+  return `${publicBaseUrl}/api/webhooks/meta/${encodeURIComponent(id)}`;
+}
+
+function publicMetaApp(
+  row: Omit<PublicMetaApp, "webhookCallbackUrl">,
+  publicBaseUrl: string
+): PublicMetaApp {
+  return {
+    ...row,
+    webhookCallbackUrl: metaWebhookCallbackUrl(publicBaseUrl, row.id),
+  };
+}
+
+const metaAppConfigInputSchema = z
+  .object({ metaAppConfigId: z.string().uuid().optional() })
+  .optional();
+const metaAppIdSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{5,32}$/, "Meta App ID must be numeric");
+const metaGraphVersionSchema = z
+  .string()
+  .trim()
+  .max(12)
+  .regex(/^v\d+\.\d+$/, "Use a version such as v25.0");
 
 function resolveMetaTenantId(ctx: { tenantId: unknown; user: { currentTenantId?: unknown } }): string {
   const tenantId = resolveTenantIdVarchar(ctx.tenantId, ctx.user.currentTenantId);
@@ -116,6 +196,10 @@ const rateLimitedMetaOAuthProcedure = metaChannelsProcedure.use(
   }),
 );
 
+const rateLimitedMetaAppSettingsProcedure = metaChannelsProcedure.use(
+  createRateLimitMiddleware({ namespace: "meta-app-save", limit: 10, windowMs: 60_000 }),
+);
+
 const pageSettingsSchema = z.object({
   pageId: z.number().int().positive(),
   aiActionMode: z.enum(["off", "draft_only", "approval_required", "auto_send"]).optional(),
@@ -142,45 +226,226 @@ export const metaChannelsRouter = router({
     )).orderBy(asc(verticalDramaSeries.title), asc(verticalDramaSeries.id));
   }),
 
-  getConnectionStatus: metaChannelsProcedure.query(async ({ ctx }) => {
-    const tenantId = resolveMetaTenantId(ctx);
-    const response = await callPythonBackend(
-      `/api/oauth/meta/status?tenant_id=${encodeURIComponent(tenantId)}&user_id=${encodeURIComponent(String(ctx.user.id))}`,
-      { method: "GET" },
-    );
-
-    if (!response.ok) {
-      const detail = await readPythonError(response);
+  listMetaApps: metaChannelsProcedure.query(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db)
       throw new TRPCError({
         code: "INTERNAL_SERVER_ERROR",
-        message: detail || "Failed to fetch Meta connection status",
+        message: "Database not available",
       });
-    }
-
-    return response.json() as Promise<Record<string, unknown>>;
+    const [apps, publicBaseUrl] = await Promise.all([
+      db
+        .select({
+          id: metaAppConfigurations.id,
+          label: metaAppConfigurations.label,
+          appId: metaAppConfigurations.appId,
+          loginConfigId: metaAppConfigurations.loginConfigId,
+          graphApiVersion: metaAppConfigurations.graphApiVersion,
+          redirectUri: metaAppConfigurations.redirectUri,
+        })
+        .from(metaAppConfigurations)
+        .where(
+          and(
+            eq(metaAppConfigurations.tenantId, ctx.tenantId),
+            eq(metaAppConfigurations.userId, ctx.user.id)
+          )
+        )
+        .orderBy(
+          asc(metaAppConfigurations.label),
+          asc(metaAppConfigurations.id)
+        ),
+      resolveMetaPublicBaseUrl(),
+    ]);
+    return {
+      apps: apps.map(app => publicMetaApp(app, publicBaseUrl)),
+      canConnectWithPlatformApp: canUsePlatformMetaApp(ctx.user),
+    };
   }),
 
-  getAuthUrl: metaChannelsProcedure.query(async ({ ctx }) => {
-    const tenantId = resolveMetaTenantId(ctx);
-    const response = await callPythonBackend(
-      `/api/oauth/meta/authorize?tenant_id=${encodeURIComponent(tenantId)}&user_id=${encodeURIComponent(String(ctx.user.id))}`,
-      { method: "GET" },
-    );
+  saveMetaApp: rateLimitedMetaAppSettingsProcedure
+    .input(
+      z.object({
+        label: z.string().trim().min(1).max(100),
+        appId: metaAppIdSchema,
+        appSecret: z.string().trim().min(1).max(4096),
+        webhookVerifyToken: z.string().trim().min(1).max(4096),
+        loginConfigId: z
+          .string()
+          .trim()
+          .regex(/^\d{5,32}$/)
+          .optional(),
+        graphApiVersion: metaGraphVersionSchema,
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const db = await getDb();
+      if (!db)
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Database not available",
+        });
 
-    if (!response.ok) {
-      const detail = await readPythonError(response);
-      throw new TRPCError({
-        code: "INTERNAL_SERVER_ERROR",
-        message: detail || "Failed to get Meta authorization URL",
-      });
-    }
+      const publicBaseUrl = await resolveMetaPublicBaseUrl();
+      if (!publicBaseUrl.startsWith("https://")) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Meta App callbacks require an HTTPS site URL" });
+      }
 
-    return response.json() as Promise<{
-      authorization_url: string;
-      state: string;
-      expires_in: number;
-    }>;
-  }),
+      let credentialsResponse: Response;
+      try {
+        credentialsResponse = await fetch(
+          `${META_GRAPH_BASE_URL}/${input.graphApiVersion}/oauth/access_token`,
+          {
+            method: "POST",
+            redirect: "error",
+            signal: AbortSignal.timeout(10_000),
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({
+              client_id: input.appId,
+              client_secret: input.appSecret,
+              grant_type: "client_credentials",
+            }).toString(),
+          }
+        );
+      } catch {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Unable to validate Meta App credentials",
+        });
+      }
+      if (!credentialsResponse.ok) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Unable to validate Meta App credentials",
+        });
+      }
+      try {
+        const credentialBody = (await credentialsResponse.json()) as {
+          access_token?: unknown;
+        };
+        if (
+          typeof credentialBody.access_token !== "string" ||
+          !credentialBody.access_token
+        ) {
+          throw new Error("No app access token returned");
+        }
+      } catch {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Unable to validate Meta App credentials",
+        });
+      }
+
+      const [platformApp] = await db.select({ value: systemSettings.value })
+        .from(systemSettings)
+        .where(and(eq(systemSettings.category, "oauth"), eq(systemSettings.key, "metaAppId")))
+        .limit(1);
+      if ((platformApp?.value?.trim() || process.env.META_APP_ID) === input.appId) {
+        throw new TRPCError({ code: "CONFLICT", message: "Unable to save this Meta App configuration" });
+      }
+
+      const redirectUri = `${publicBaseUrl}/auth/callback/meta`;
+      const settings = {
+        label: input.label,
+        encryptedAppSecret: encrypt(input.appSecret),
+        encryptedWebhookVerifyToken: encrypt(input.webhookVerifyToken),
+        loginConfigId: input.loginConfigId ?? null,
+        redirectUri,
+        graphApiVersion: input.graphApiVersion,
+        updatedAt: new Date(),
+      };
+      let saved: Array<Omit<PublicMetaApp, "webhookCallbackUrl">>;
+      try {
+        saved = await db
+          .insert(metaAppConfigurations)
+          .values({
+            tenantId: ctx.tenantId,
+            userId: ctx.user.id,
+            appId: input.appId,
+            ...settings,
+          })
+          .onConflictDoUpdate({
+            target: [
+              metaAppConfigurations.tenantId,
+              metaAppConfigurations.userId,
+              metaAppConfigurations.appId,
+            ],
+            set: settings,
+          })
+          .returning({
+            id: metaAppConfigurations.id,
+            label: metaAppConfigurations.label,
+            appId: metaAppConfigurations.appId,
+            loginConfigId: metaAppConfigurations.loginConfigId,
+            graphApiVersion: metaAppConfigurations.graphApiVersion,
+            redirectUri: metaAppConfigurations.redirectUri,
+          });
+      } catch (error) {
+        const dbError = error as { code?: string; cause?: { code?: string } };
+        if (dbError.code !== "23505" && dbError.cause?.code !== "23505") {
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Unable to save this Meta App configuration" });
+        }
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Unable to save this Meta App configuration",
+        });
+      }
+      if (!saved[0])
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Unable to save this Meta App configuration",
+        });
+      return publicMetaApp(saved[0], publicBaseUrl);
+    }),
+
+  getConnectionStatus: metaChannelsProcedure
+    .input(metaAppConfigInputSchema)
+    .query(async ({ ctx, input }) => {
+      const tenantId = resolveMetaTenantId(ctx);
+      const response = await callPythonBackend(
+        `/api/oauth/meta/status?tenant_id=${encodeURIComponent(tenantId)}&user_id=${encodeURIComponent(String(ctx.user.id))}${input?.metaAppConfigId ? `&meta_app_config_id=${encodeURIComponent(input.metaAppConfigId)}` : ""}`,
+        { method: "GET" }
+      );
+
+      if (!response.ok) {
+        const detail = await readPythonError(response);
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: detail || "Failed to fetch Meta connection status",
+        });
+      }
+
+      return response.json() as Promise<Record<string, unknown>>;
+    }),
+
+  getAuthUrl: metaChannelsProcedure
+    .input(metaAppConfigInputSchema)
+    .query(async ({ ctx, input }) => {
+      if (!input?.metaAppConfigId && !canUsePlatformMetaApp(ctx.user)) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Meta App configuration is required",
+        });
+      }
+      const tenantId = resolveMetaTenantId(ctx);
+      const response = await callPythonBackend(
+        `/api/oauth/meta/authorize?tenant_id=${encodeURIComponent(tenantId)}&user_id=${encodeURIComponent(String(ctx.user.id))}${input?.metaAppConfigId ? `&meta_app_config_id=${encodeURIComponent(input.metaAppConfigId)}` : ""}`,
+        { method: "GET" }
+      );
+
+      if (!response.ok) {
+        const detail = await readPythonError(response);
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: detail || "Failed to get Meta authorization URL",
+        });
+      }
+
+      return response.json() as Promise<{
+        authorization_url: string;
+        state: string;
+        expires_in: number;
+      }>;
+    }),
 
   completeOAuth: rateLimitedMetaOAuthProcedure
     .input(z.object({

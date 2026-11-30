@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { SocialPageShell } from "@/components/social/SocialPageShell";
+import { MetaAppProfiles, type MetaAppProfile } from "@/components/social/MetaAppProfiles";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { Heading } from "@astryxdesign/core/Heading";
 import { MultiSelector } from "@astryxdesign/core/MultiSelector";
@@ -389,16 +390,71 @@ function PageSettingsCard({
 export default function SocialChannels() {
   const { t } = useScopedTranslation("social");
   const [notice, setNotice] = useState<string | null>(null);
+  const [selectedMetaAppId, setSelectedMetaAppId] = useState<string | null>();
   const utils = trpc.useUtils();
 
-  const connectionQuery = trpc.metaChannels.getConnectionStatus.useQuery(undefined, {
+  const metaAppsQuery = trpc.metaChannels.listMetaApps.useQuery(undefined, {
     refetchOnWindowFocus: false,
   });
-  const authUrlQuery = trpc.metaChannels.getAuthUrl.useQuery(undefined, {
+  const metaAppsResponse = metaAppsQuery.data as
+    | { apps: MetaAppProfile[]; canConnectWithPlatformApp: boolean }
+    | undefined;
+  const metaApps = metaAppsResponse?.apps ?? [];
+  const canConnectWithPlatformApp = metaAppsResponse?.canConnectWithPlatformApp ?? false;
+  const activeMetaAppConfigId = selectedMetaAppId && selectedMetaAppId !== "new"
+    ? selectedMetaAppId
+    : undefined;
+
+  const platformConnectionQuery = trpc.metaChannels.getConnectionStatus.useQuery(undefined, {
+    refetchOnWindowFocus: false,
+  });
+  const selectedConnectionQuery = trpc.metaChannels.getConnectionStatus.useQuery(
+    activeMetaAppConfigId ? { metaAppConfigId: activeMetaAppConfigId } : undefined,
+    {
+      enabled: Boolean(activeMetaAppConfigId),
+    refetchOnWindowFocus: false,
+    },
+  );
+  const connectionQuery = activeMetaAppConfigId ? selectedConnectionQuery : platformConnectionQuery;
+  const authUrlQuery = trpc.metaChannels.getAuthUrl.useQuery(
+    activeMetaAppConfigId ? { metaAppConfigId: activeMetaAppConfigId } : undefined,
+    {
     enabled: false,
     retry: false,
-  });
+    },
+  );
   const connection = connectionQuery.data as ConnectionResponse | undefined;
+  const platformIsConnected = platformConnectionQuery.data?.status === "connected";
+  const saveMetaAppMutation = trpc.metaChannels.saveMetaApp.useMutation({
+    gcTime: 0,
+    onSuccess: async () => {
+      setNotice(t("channels.metaApps.saved"));
+      await utils.metaChannels.listMetaApps.invalidate();
+    },
+    onError: (error) => setNotice(error.message),
+  });
+
+  useEffect(() => {
+    if (!metaAppsResponse || platformConnectionQuery.isLoading || selectedMetaAppId !== undefined) return;
+    const savedId = sessionStorage.getItem("socialChannels.metaAppConfigId");
+    if (savedId && metaApps.some((app) => app.id === savedId)) {
+      setSelectedMetaAppId(savedId);
+      return;
+    }
+    setSelectedMetaAppId(!canConnectWithPlatformApp && !platformIsConnected ? metaApps[0]?.id ?? null : null);
+  }, [canConnectWithPlatformApp, metaApps, metaAppsResponse, platformConnectionQuery.isLoading, platformIsConnected, selectedMetaAppId]);
+
+  useEffect(() => {
+    if (metaAppsResponse && activeMetaAppConfigId && !metaApps.some(app => app.id === activeMetaAppConfigId)) {
+      setSelectedMetaAppId(undefined);
+    }
+  }, [activeMetaAppConfigId, metaApps, metaAppsResponse]);
+
+  const selectMetaApp = (id: string | null) => {
+    setSelectedMetaAppId(id);
+    if (id && id !== "new") sessionStorage.setItem("socialChannels.metaAppConfigId", id);
+    else sessionStorage.removeItem("socialChannels.metaAppConfigId");
+  };
   const seriesQuery = trpc.metaChannels.listAutoReviewSeries.useQuery(undefined, {
     enabled: connection?.status === "connected",
   });
@@ -609,7 +665,13 @@ export default function SocialChannels() {
   );
 
   const handleConnectMeta = async () => {
+    if (!activeMetaAppConfigId && !canConnectWithPlatformApp) {
+      setNotice(t("channels.metaApps.choosePersonalApp"));
+      return;
+    }
     setNotice(null);
+    if (activeMetaAppConfigId) sessionStorage.setItem("socialChannels.metaAppConfigId", activeMetaAppConfigId);
+    else sessionStorage.removeItem("socialChannels.metaAppConfigId");
     const result = await authUrlQuery.refetch();
     const authorizationUrl = result.data?.authorization_url;
     if (!authorizationUrl) {
@@ -618,6 +680,23 @@ export default function SocialChannels() {
     }
     window.location.assign(authorizationUrl);
   };
+
+  const handleSaveMetaApp = async (draft: {
+    label: string;
+    appId: string;
+    appSecret: string;
+    webhookVerifyToken: string;
+    loginConfigId: string;
+    graphApiVersion: string;
+  }) => {
+    const saved = await saveMetaAppMutation.mutateAsync({
+      ...draft,
+      loginConfigId: draft.loginConfigId || undefined,
+    });
+    if (saved.id) selectMetaApp(saved.id);
+    saveMetaAppMutation.reset();
+  };
+  const canStartOAuth = selectedMetaAppId !== "new" && (Boolean(activeMetaAppConfigId) || canConnectWithPlatformApp);
 
   const handleSavePage = async (
     pageId: number,
@@ -651,7 +730,7 @@ export default function SocialChannels() {
       }
       actions={
         <>
-          <Button
+          {canStartOAuth ? <Button
             type="button"
             onClick={() => void handleConnectMeta()}
             className="bg-slate-900 text-white hover:bg-slate-800"
@@ -659,7 +738,7 @@ export default function SocialChannels() {
           >
             <Facebook className="mr-2 h-4 w-4" />
             {authUrlQuery.isFetching ? t("channels.connecting") : t("channels.connectMeta")}
-          </Button>
+          </Button> : null}
           <Button
             type="button"
             variant="outline"
@@ -680,6 +759,17 @@ export default function SocialChannels() {
           </div>
         ) : null}
 
+        <MetaAppProfiles
+          apps={metaApps}
+          canConnectWithPlatformApp={canConnectWithPlatformApp}
+          selectedId={selectedMetaAppId ?? null}
+          showPlatformProfile={canConnectWithPlatformApp || platformIsConnected}
+          onSelect={selectMetaApp}
+          onSave={handleSaveMetaApp}
+          saving={saveMetaAppMutation.isPending}
+          t={t}
+        />
+
         {connectionQuery.isLoading ? (
           <DashboardCard className="border-slate-200 bg-white/90 shadow-sm">
             <div className="p-6 text-sm text-slate-600">
@@ -694,7 +784,7 @@ export default function SocialChannels() {
           </DashboardCard>
         ) : connection?.status !== "connected" ? (
           <>
-          {connection?.configuration ? (
+          {connection?.configuration && canConnectWithPlatformApp && !activeMetaAppConfigId ? (
             <DashboardCard>
               <VStack gap={1}>
                 <Heading level={5}>{t("channels.platformSetup.title")}</Heading>
@@ -714,10 +804,10 @@ export default function SocialChannels() {
                   {t("channels.empty.connectMetaApp")}
                 </p>
               </div>
-              <Button type="button" onClick={() => void handleConnectMeta()} className="bg-slate-900 text-white hover:bg-slate-800">
+              {canStartOAuth ? <Button type="button" onClick={() => void handleConnectMeta()} className="bg-slate-900 text-white hover:bg-slate-800">
                 <Facebook className="mr-2 h-4 w-4" />
                 {t("channels.connectMeta")}
-              </Button>
+              </Button> : null}
             </div>
           </DashboardCard>
           </>

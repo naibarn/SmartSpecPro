@@ -3123,6 +3123,13 @@
       "when": 1795921200000,
       "tag": "0459_vertical_drama_series_facebook_page",
       "breakpoints": true
+    },
+    {
+      "idx": 460,
+      "version": "7",
+      "when": 1796012884869,
+      "tag": "0460_user_owned_meta_apps",
+      "breakpoints": true
     }
   ]
 }

@@ -6,6 +6,7 @@ import os
 import secrets
 from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx
 import structlog
@@ -19,6 +20,7 @@ from app.core.database import get_db
 from app.core.smartspecweb_crypto import decrypt_smartspecweb, encrypt_smartspecweb
 from app.core.system_settings_loader import get_category_settings
 from app.services.postgres_ephemeral_store import put_value, take_value
+from app.services.social.meta_app_config import load_owned_meta_app_config
 
 logger = structlog.get_logger(__name__)
 
@@ -51,6 +53,8 @@ async def _verify_internal_token(
 class MetaOAuthCallbackRequest(BaseModel):
     code: str = Field(min_length=1)
     state: str = Field(min_length=1)
+    tenant_id: str = Field(min_length=1, max_length=36)
+    user_id: int = Field(ge=1)
 
 
 class MetaOAuthStatusRequest(BaseModel):
@@ -90,14 +94,37 @@ async def _resolve_meta_config(db: AsyncSession) -> dict[str, str]:
     return cfg
 
 
+async def _can_use_platform_meta_app(db: AsyncSession, user_id: int) -> bool:
+    result = await db.execute(
+        text("SELECT 1 FROM users WHERE id = :user_id AND role = 'admin' AND lower(btrim(email)) = :email"),
+        {"user_id": user_id, "email": "smartaihubapp@gmail.com"},
+    )
+    return result.scalar_one_or_none() is not None
+
+
+async def _resolve_connection_config(
+    db: AsyncSession, tenant_id: str, user_id: int, config_id: UUID | None,
+) -> dict[str, str]:
+    if config_id is not None:
+        return await load_owned_meta_app_config(db, str(config_id), tenant_id, user_id)
+    if not await _can_use_platform_meta_app(db, user_id):
+        raise HTTPException(status_code=403, detail="Register your own Meta app before connecting")
+    return await _resolve_meta_config(db)
+
+
 def _build_auth_url(cfg: dict[str, str], state: str) -> str:
     base = f"https://www.facebook.com/{cfg['metaGraphApiVersion'].strip('/')}/dialog/oauth"
+    login_config_id = cfg.get("metaLoginConfigId")
+    permissions = (
+        f"config_id={quote(login_config_id, safe='')}&override_default_response_type=true"
+        if login_config_id else f"scope={quote(','.join(META_OAUTH_SCOPES), safe='')}"
+    )
     return (
         f"{base}"
         f"?client_id={quote(cfg['metaAppId'], safe='')}"
         f"&redirect_uri={quote(cfg['metaRedirectUri'], safe='')}"
         f"&response_type=code"
-        f"&scope={quote(','.join(META_OAUTH_SCOPES), safe='')}"
+        f"&{permissions}"
         f"&state={quote(state, safe='')}"
     )
 
@@ -108,14 +135,17 @@ async def authorize(
     user_id: int = Query(..., ge=1),
     db: AsyncSession = Depends(get_db),
     _auth: None = Depends(_verify_internal_token),
+    meta_app_config_id: UUID | None = None,
 ):
-    cfg = await _resolve_meta_config(db)
+    cfg = await _resolve_connection_config(db, tenant_id, user_id, meta_app_config_id)
     state = secrets.token_urlsafe(32)
     payload = {
         "tenant_id": tenant_id,
         "user_id": user_id,
         "created_at": datetime.now(UTC).isoformat(),
         "redirect_uri": cfg["metaRedirectUri"],
+        "meta_app_id": cfg["metaAppId"],
+        "meta_app_config_id": str(meta_app_config_id) if meta_app_config_id else None,
     }
     await put_value("meta_oauth_state", state, payload, 600)
     return {
@@ -205,35 +235,48 @@ async def _fetch_meta_pages(cfg: dict[str, str], access_token: str) -> list[dict
 async def callback(
     request: MetaOAuthCallbackRequest,
     db: AsyncSession = Depends(get_db),
+    _auth: None = Depends(_verify_internal_token),
 ):
     state_data = await take_value("meta_oauth_state", request.state)
     if not isinstance(state_data, dict):
         raise HTTPException(status_code=403, detail="Invalid or expired OAuth state")
 
-    cfg = await _resolve_meta_config(db)
-    token_data = await _exchange_code_for_token(cfg, request.code)
-    access_token = token_data["access_token"]
-    expires_in = int(token_data.get("expires_in") or 0)
-    profile = await _fetch_meta_profile(cfg, access_token)
-    granted_scopes = await _fetch_meta_permissions(cfg, access_token)
-    pages = await _fetch_meta_pages(cfg, access_token)
+    tenant_id, user_id = request.tenant_id, request.user_id
+    if state_data.get("tenant_id") != tenant_id or state_data.get("user_id") != user_id:
+        raise HTTPException(status_code=403, detail="Invalid or expired OAuth state")
+    config_id = UUID(state_data["meta_app_config_id"]) if state_data.get("meta_app_config_id") else None
+    cfg = await _resolve_connection_config(db, tenant_id, user_id, config_id)
+    if (state_data.get("meta_app_id", cfg["metaAppId"]) != cfg["metaAppId"]
+            or state_data.get("redirect_uri", cfg["metaRedirectUri"]) != cfg["metaRedirectUri"]):
+        raise HTTPException(status_code=409, detail="Meta app settings changed. Start the connection again.")
+
+    try:
+        token_data = await _exchange_code_for_token(cfg, request.code)
+        access_token = token_data["access_token"]
+        expires_in = int(token_data.get("expires_in") or 0)
+        profile = await _fetch_meta_profile(cfg, access_token)
+        granted_scopes = await _fetch_meta_permissions(cfg, access_token)
+        pages = await _fetch_meta_pages(cfg, access_token)
+    except (httpx.HTTPError, KeyError, ValueError):
+        raise HTTPException(status_code=502, detail="Meta could not complete the connection") from None
 
     encrypted_token = encrypt_smartspecweb(access_token)
-    tenant_id = str(state_data.get("tenant_id") or "").strip()
-    user_id = int(state_data.get("user_id") or 0)
-    if not tenant_id or not user_id:
-        raise HTTPException(status_code=400, detail="Missing OAuth state context")
+    await db.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:scope, 0))"),
+        {"scope": f"meta-oauth:{tenant_id}:{user_id}:{config_id or 'platform'}"},
+    )
 
     existing = await db.execute(
         text(
             """
             SELECT id FROM social_provider_connections
             WHERE "tenantId" = :tenant_id AND "userId" = :user_id AND provider = 'meta'
+              AND "metaAppConfigId" IS NOT DISTINCT FROM :config_id
             ORDER BY id DESC
             LIMIT 1
             """
         ),
-        {"tenant_id": tenant_id, "user_id": user_id},
+        {"tenant_id": tenant_id, "user_id": user_id, "config_id": config_id},
     )
     row = existing.fetchone()
     if row:
@@ -277,10 +320,10 @@ async def callback(
                 """
                 INSERT INTO social_provider_connections (
                   "tenantId", "userId", provider, "providerUserId", status, "grantedScopes",
-                  "encryptedAccessToken", "tokenExpiresAt", metadata, "createdAt", "updatedAt"
+                  "encryptedAccessToken", "tokenExpiresAt", metadata, "metaAppConfigId", "createdAt", "updatedAt"
                 ) VALUES (
                   :tenant_id, :user_id, 'meta', :provider_user_id, 'active', :granted_scopes,
-                  :encrypted_access_token, :token_expires_at, :metadata, NOW(), NOW()
+                  :encrypted_access_token, :token_expires_at, :metadata, :config_id, NOW(), NOW()
                 )
                 RETURNING id
                 """
@@ -291,6 +334,7 @@ async def callback(
             {
                 "tenant_id": tenant_id,
                 "user_id": user_id,
+                "config_id": config_id,
                 "provider_user_id": profile["id"],
                 "granted_scopes": granted_scopes,
                 "encrypted_access_token": encrypted_token,
@@ -324,13 +368,16 @@ async def callback(
         existing_page = await db.execute(
             text(
                 """
-                SELECT id FROM social_pages
-                WHERE "tenantId" = :tenant_id AND "providerPageId" = :provider_page_id
-                ORDER BY id DESC
+                SELECT sp.id FROM social_pages sp
+                JOIN social_provider_connections sc ON sc.id = sp."connectionId"
+                WHERE sp."tenantId" = :tenant_id AND sp."providerPageId" = :provider_page_id
+                  AND sc."tenantId" = :tenant_id AND sc.provider = 'meta'
+                  AND sc."metaAppConfigId" IS NOT DISTINCT FROM :config_id
+                ORDER BY sp.id DESC
                 LIMIT 1
                 """
             ),
-            {"tenant_id": tenant_id, "provider_page_id": page_id},
+            {"tenant_id": tenant_id, "provider_page_id": page_id, "config_id": config_id},
         )
         page_row = existing_page.fetchone()
         if page_row:
@@ -419,22 +466,28 @@ async def status(
     user_id: int = Query(..., ge=1),
     db: AsyncSession = Depends(get_db),
     _auth: None = Depends(_verify_internal_token),
+    meta_app_config_id: UUID | None = None,
 ):
+    cfg = (
+        await load_owned_meta_app_config(db, str(meta_app_config_id), tenant_id, user_id)
+        if meta_app_config_id else await _load_meta_config(db)
+    )
     conn = await db.execute(
         text(
             """
             SELECT id, "providerUserId", status, "encryptedAccessToken", "tokenExpiresAt", "grantedScopes"
             FROM social_provider_connections
             WHERE "tenantId" = :tenant_id AND "userId" = :user_id AND provider = 'meta'
+              AND "metaAppConfigId" IS NOT DISTINCT FROM :config_id
             ORDER BY id DESC
             LIMIT 1
             """
         ),
-        {"tenant_id": tenant_id, "user_id": user_id},
+        {"tenant_id": tenant_id, "user_id": user_id, "config_id": meta_app_config_id},
     )
     row = conn.fetchone()
     if not row:
-        config = await _load_meta_config(db)
+        config = cfg if meta_app_config_id or await _can_use_platform_meta_app(db, user_id) else {}
         return {
             "status": "not_connected",
             "configuration": {
@@ -460,7 +513,6 @@ async def status(
     token_validity = "unknown"
     try:
         access_token = decrypt_smartspecweb(str(row[3] or ""))
-        cfg = await _load_meta_config(db)
         if access_token:
             async with httpx.AsyncClient(timeout=8.0) as client:
                 check = await client.get(
@@ -470,7 +522,6 @@ async def status(
             token_validity = "valid" if check.is_success else "invalid"
     except Exception:
         token_validity = "unknown"
-        cfg = await _load_meta_config(db)
     granted_scopes = list(row[5] or [])
     page_summaries: list[dict[str, object]] = []
     page_metadata_changed = False

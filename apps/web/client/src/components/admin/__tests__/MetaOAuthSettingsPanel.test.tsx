@@ -29,8 +29,8 @@ describe("MetaOAuthSettingsPanel", () => {
 
     expect(screen.getByRole("heading", { name: "Meta / Facebook Pages" })).toBeInTheDocument();
     expect(screen.getByText("Complete setup guide")).toBeInTheDocument();
-    expect(screen.getByText("Configure Facebook Login")).toBeInTheDocument();
-    expect(screen.getByText("Save, enable, test, and connect")).toBeInTheDocument();
+    expect(screen.getByText("Set the OAuth Redirect URI")).toBeInTheDocument();
+    expect(screen.getByText("Save and test the platform setup")).toBeInTheDocument();
     expect(screen.getByText("https://smartaihub.app/api/webhooks/meta")).toBeInTheDocument();
     expect(screen.getByText(/pages_manage_engagement/)).toBeInTheDocument();
   });
@@ -63,8 +63,8 @@ describe("MetaOAuthSettingsPanel", () => {
     );
 
     expect(screen.getByText("คู่มือตั้งค่าแบบครบขั้นตอน")).toBeInTheDocument();
-    expect(screen.getByText("ตั้งค่า Facebook Login")).toBeInTheDocument();
-    expect(screen.getByText("บันทึก เปิดใช้ ทดสอบ และเชื่อมต่อ")).toBeInTheDocument();
+    expect(screen.getByText("ตั้งค่า OAuth Redirect URI")).toBeInTheDocument();
+    expect(screen.getByText("บันทึกและทดสอบการตั้งค่าแพลตฟอร์ม")).toBeInTheDocument();
     expect(screen.queryByText("Complete setup guide")).not.toBeInTheDocument();
   });
 });

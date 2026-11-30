@@ -60,6 +60,7 @@ import { createChannelWebhookRouter } from "../routes/channelWebhook";
 import { createVoiceAgentsElevenLabsCallbackRouter } from "../routes/voiceAgentsElevenLabsCallback";
 import { createBeamWebhookRouter } from "../routes/beamWebhook";
 import { createBeamPaymentMethodSetupRouter } from "../routes/beamPaymentMethodSetup";
+import { createMetaWebhookRelayRouter } from "../routes/metaWebhookRelay";
 import {
   compareCachedInternalToken,
   getAppRuntimeConfig,
@@ -422,6 +423,9 @@ app.use((_req, res, next) => {
 
 // Beam payment webhook ingress must run before the global JSON parser so
 // request-local verify can capture the original body bytes for HMAC verification.
+// Meta signs raw request bytes; this narrow public relay keeps those bytes intact
+// while the Python endpoint verifies each legacy or app-scoped configuration.
+app.use("/api/webhooks/meta", createMetaWebhookRelayRouter());
 app.use(
   "/api/payments",
   createBeamWebhookRouter({ processEvent: processBeamWebhookEvent })

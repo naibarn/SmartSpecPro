@@ -5,14 +5,18 @@ import SocialChannels from "./SocialChannels";
 const {
   mockGetConnectionStatusQuery,
   mockGetAuthUrlQuery,
+  mockListMetaAppsQuery,
   mockUseUtils,
   mockUseMutation,
+  mockSaveMetaAppMutation,
   mockListAutoReviewSeries,
 } = vi.hoisted(() => ({
   mockGetConnectionStatusQuery: vi.fn(),
   mockGetAuthUrlQuery: vi.fn(),
+  mockListMetaAppsQuery: vi.fn(),
   mockUseUtils: vi.fn(),
   mockUseMutation: vi.fn(),
+  mockSaveMetaAppMutation: vi.fn(),
   mockListAutoReviewSeries: vi.fn(),
 }));
 
@@ -20,6 +24,8 @@ vi.mock("@/lib/trpc", () => ({
   trpc: {
     useUtils: mockUseUtils,
     metaChannels: {
+      listMetaApps: { useQuery: mockListMetaAppsQuery },
+      saveMetaApp: { useMutation: mockSaveMetaAppMutation },
       getConnectionStatus: {
         useQuery: mockGetConnectionStatusQuery,
       },
@@ -64,6 +70,7 @@ vi.mock("@astryxdesign/core/MultiSelector", () => ({
 describe("SocialChannels", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    sessionStorage.clear();
     mockUseUtils.mockReturnValue({
       metaChannels: {
         getConnectionStatus: {
@@ -80,6 +87,22 @@ describe("SocialChannels", () => {
         },
       }),
       isFetching: false,
+    });
+    mockListMetaAppsQuery.mockReturnValue({
+      data: { apps: [{
+        id: "meta-app-1",
+        label: "Brand A",
+        appId: "123456",
+        loginConfigId: "login-config-a",
+        graphApiVersion: "v25.0",
+        redirectUri: "https://app.example.test/auth/callback/meta",
+        webhookCallbackUrl: "https://app.example.test/api/webhooks/meta/meta-app-1",
+      }], canConnectWithPlatformApp: true },
+      isLoading: false,
+    });
+    mockSaveMetaAppMutation.mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
     });
     mockUseMutation.mockReturnValue({
       mutateAsync: vi.fn(),
@@ -146,5 +169,65 @@ describe("SocialChannels", () => {
       autoReviewSeriesIds: [1, 2],
       expectedAutoReviewSeriesIds: [1],
     }));
+  });
+
+  it("keeps the selected Meta App separate and starts OAuth with that profile", async () => {
+    const refetch = vi.fn().mockResolvedValue({
+      data: { authorization_url: "https://www.facebook.com/v25.0/dialog/oauth?client_id=123456" },
+    });
+    mockGetAuthUrlQuery.mockReturnValue({ refetch, isFetching: false });
+    mockListMetaAppsQuery.mockReturnValue({
+      data: { apps: [{
+        id: "meta-app-1",
+        label: "Brand A",
+        appId: "123456",
+        loginConfigId: "login-config-a",
+        graphApiVersion: "v25.0",
+        redirectUri: "https://app.example.test/auth/callback/meta",
+        webhookCallbackUrl: "https://app.example.test/api/webhooks/meta/meta-app-1",
+      }], canConnectWithPlatformApp: false },
+      isLoading: false,
+    });
+    mockGetConnectionStatusQuery.mockReturnValue({
+      data: { status: "not_connected" },
+      error: null,
+      isLoading: false,
+      refetch: vi.fn(),
+      isFetching: false,
+    });
+
+    render(<SocialChannels />);
+
+    expect(await screen.findByText("Your Meta Apps")).toBeInTheDocument();
+    expect(mockGetConnectionStatusQuery).toHaveBeenLastCalledWith(
+      { metaAppConfigId: "meta-app-1" },
+      expect.any(Object),
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: /connect meta/i })[0]);
+    await screen.findByText("Your Meta Apps");
+    expect(mockGetAuthUrlQuery).toHaveBeenCalledWith(
+      { metaAppConfigId: "meta-app-1" },
+      expect.objectContaining({ enabled: false }),
+    );
+    expect(sessionStorage.getItem("socialChannels.metaAppConfigId")).toBe("meta-app-1");
+  });
+
+  it("does not offer the platform Meta connection to a non-admin without an existing connection", async () => {
+    mockListMetaAppsQuery.mockReturnValue({
+      data: { apps: [], canConnectWithPlatformApp: false },
+      isLoading: false,
+    });
+    mockGetConnectionStatusQuery.mockReturnValue({
+      data: { status: "not_connected" },
+      error: null,
+      isLoading: false,
+      refetch: vi.fn(),
+      isFetching: false,
+    });
+
+    render(<SocialChannels />);
+
+    expect(await screen.findByText(/add your own Meta App profile to start/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^connect meta$/i })).not.toBeInTheDocument();
   });
 });

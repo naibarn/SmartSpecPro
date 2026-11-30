@@ -23762,6 +23762,28 @@ export const uploadPostJobs = pgTable(
 export type UploadPostJob = typeof uploadPostJobs.$inferSelect;
 export type InsertUploadPostJob = typeof uploadPostJobs.$inferInsert;
 
+export const metaAppConfigurations = pgTable(
+  "meta_app_configurations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 }).notNull().references(() => tenants.id, { onDelete: "cascade" }),
+    userId: integer("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+    label: varchar("label", { length: 100 }).notNull(),
+    appId: varchar("appId", { length: 32 }).notNull(),
+    encryptedAppSecret: text("encryptedAppSecret").notNull(),
+    encryptedWebhookVerifyToken: text("encryptedWebhookVerifyToken").notNull(),
+    loginConfigId: varchar("loginConfigId", { length: 32 }),
+    redirectUri: text("redirectUri").notNull(),
+    graphApiVersion: varchar("graphApiVersion", { length: 12 }).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true }).defaultNow().notNull(),
+  },
+  t => [
+    uniqueIndex("meta_app_configurations_app_id_unique").on(t.appId),
+    uniqueIndex("meta_app_configurations_owner_app_unique").on(t.tenantId, t.userId, t.appId),
+  ],
+);
+
 export const socialProviderConnections = pgTable(
   "social_provider_connections",
   {
@@ -23774,6 +23796,7 @@ export const socialProviderConnections = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     provider: varchar("provider", { length: 50 }).notNull(),
     providerUserId: varchar("providerUserId", { length: 255 }),
+    metaAppConfigId: uuid("metaAppConfigId").references(() => metaAppConfigurations.id),
     status: varchar("status", { length: 20 }).notNull().default("active"),
     grantedScopes: json("grantedScopes").$type<string[]>(),
     encryptedAccessToken: text("encryptedAccessToken"),
@@ -23790,6 +23813,8 @@ export const socialProviderConnections = pgTable(
   t => [
     index("idx_social_provider_connections_tenant").on(t.tenantId),
     index("idx_social_provider_connections_user").on(t.userId),
+    uniqueIndex("social_provider_connections_meta_app_unique").on(t.metaAppConfigId)
+      .where(sql`${t.metaAppConfigId} is not null`),
   ]
 );
 
@@ -24165,6 +24190,7 @@ export const socialWebhookEventsRaw = pgTable(
     tenantId: varchar("tenantId", { length: 36 }),
     provider: varchar("provider", { length: 50 }).notNull(),
     pageId: integer("pageId"),
+    metaAppConfigId: uuid("metaAppConfigId"),
     deliveryId: varchar("deliveryId", { length: 255 }).notNull(),
     eventType: varchar("eventType", { length: 100 }),
     payload: json("payload").$type<Record<string, unknown>>(),

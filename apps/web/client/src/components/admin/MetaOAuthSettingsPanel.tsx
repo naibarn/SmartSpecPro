@@ -33,7 +33,7 @@ const COPY = {
   en: {
     title: "Meta / Facebook Pages",
     description:
-      "Configure SmartAIHub's shared Meta app once. Each user connects their own Facebook account and manages only the Pages they are authorized to access in Social Channels.",
+      "Manage the existing platform Meta App. New connections with this app are reserved for the designated platform administrator. Other users add their own apps in Social Channels.",
     ready: "Meta configuration is saved",
     incomplete: "Meta configuration is incomplete",
     readyDescription: "Credentials and webhook verification token are stored securely. Run the test after every credential change.",
@@ -60,11 +60,11 @@ const COPY = {
     test: "Test Meta configuration",
     guideTitle: "Complete setup guide",
     jumpToGuide: "Read the detailed setup guide",
-    guideIntro: "These values configure SmartAIHub's shared Meta app. Users do not enter App ID or App Secret; they connect their own Facebook accounts from Social Channels after the platform setup is ready.",
+    guideIntro: "These settings apply to the existing platform Meta App. To connect through a personal Meta App, add it in Social Channels.",
     permissionsTitle: "Permissions requested by SmartAIHub",
     permissionsDescription: "This list matches the OAuth scopes currently requested by SmartAIHub. Request only these permissions in Meta; Meta may require App Review and Advanced Access before people without an app role can use them.",
     permissions:
-      "pages_show_list, pages_manage_metadata, pages_messaging, pages_read_engagement, pages_manage_posts, pages_manage_engagement",
+      "pages_show_list, pages_manage_metadata, pages_read_engagement, pages_manage_posts, pages_manage_engagement",
     steps: [
       {
         title: "Create or select a Meta app",
@@ -138,7 +138,7 @@ const COPY = {
   th: {
     title: "Meta / Facebook Pages",
     description:
-      "ผู้ดูแลแพลตฟอร์มตั้งค่า Meta App กลางของ SmartAIHub เพียงครั้งเดียว จากนั้นผู้ใช้แต่ละคนเชื่อมบัญชี Facebook ของตนเองและจัดการเฉพาะเพจที่มีสิทธิ์ใน Social Channels",
+      "จัดการ Meta App กลางที่ใช้อยู่ เฉพาะผู้ดูแลแพลตฟอร์มที่กำหนดไว้จึงจะเริ่มเชื่อมต่อใหม่ด้วยแอปนี้ได้ ผู้ใช้อื่นเพิ่ม Meta App ของตนในช่องทางโซเชียล",
     ready: "บันทึกการตั้งค่า Meta แล้ว",
     incomplete: "การตั้งค่า Meta ยังไม่ครบ",
     readyDescription: "ระบบเก็บ credentials และ webhook verify token แบบปลอดภัยแล้ว ควรทดสอบใหม่ทุกครั้งที่เปลี่ยนค่า",
@@ -165,11 +165,11 @@ const COPY = {
     test: "ทดสอบการตั้งค่า Meta",
     guideTitle: "คู่มือตั้งค่าแบบครบขั้นตอน",
     jumpToGuide: "อ่านคู่มือการตั้งค่าอย่างละเอียด",
-    guideIntro: "ค่านี้ใช้ตั้งค่า Meta App กลางของ SmartAIHub ผู้ใช้ไม่ต้องกรอก App ID หรือ App Secret เอง หลังผู้ดูแลตั้งค่าแพลตฟอร์มแล้ว ผู้ใช้จะเชื่อมบัญชี Facebook ของตนที่ Social Channels",
+    guideIntro: "ค่านี้ใช้ตั้งค่า Meta App กลางที่ใช้อยู่ หากต้องการเชื่อมผ่าน Meta App ของตน ให้เพิ่มแอปที่ช่องทางโซเชียล",
     permissionsTitle: "สิทธิ์ที่ SmartAIHub ขอใช้งาน",
     permissionsDescription: "รายการนี้ตรงกับ OAuth scope ที่ SmartAIHub ขอในปัจจุบัน ให้ขอเฉพาะสิทธิ์เหล่านี้ใน Meta และเตรียมส่ง App Review/Advanced Access หาก Meta กำหนดก่อนให้ผู้ใช้ทั่วไปเชื่อมต่อ",
     permissions:
-      "pages_show_list, pages_manage_metadata, pages_messaging, pages_read_engagement, pages_manage_posts, pages_manage_engagement",
+      "pages_show_list, pages_manage_metadata, pages_read_engagement, pages_manage_posts, pages_manage_engagement",
     steps: [
       {
         title: "สร้างหรือเลือก Meta app",

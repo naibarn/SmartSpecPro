@@ -12,6 +12,7 @@ from app.tasks import social_webhook_task
 def _result(fetchone_value=None):
     result = MagicMock()
     result.fetchone.return_value = fetchone_value
+    result.fetchall.return_value = [] if fetchone_value is None else [fetchone_value]
     return result
 
 
@@ -37,6 +38,7 @@ async def test_process_social_webhook_event_loads_raw_event_and_persists_normali
         55,
         "tenant-1",
         "meta",
+        None,
         None,
         "delivery-1",
         "page",
@@ -97,6 +99,7 @@ async def test_process_social_webhook_event_skips_unknown_page_and_emits_audit(m
         "tenant-1",
         "meta",
         None,
+        None,
         "delivery-1",
         "page",
         payload,
@@ -123,6 +126,29 @@ async def test_process_social_webhook_event_skips_unknown_page_and_emits_audit(m
     assert result["status"] == "skipped"
     mock_audit.assert_awaited_once_with("page-unknown", 55)
     mock_mark_status.assert_awaited_with(db, 55, "skipped", "No processable webhook entries")
+
+
+@pytest.mark.asyncio
+async def test_scoped_event_resolves_only_a_page_connected_to_its_app_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = {"object": "page", "entry": [{"id": "page-1", "messaging": []}]}
+    raw_row = (
+        55, "tenant-1", "meta", None, "app-config-1", "delivery-1", "page", payload, {}, "pending", None,
+        datetime(2025, 1, 1, tzinfo=timezone.utc),
+    )
+    page_row = (77, "tenant-1", "page-1", "active", "Demo Page")
+    db = AsyncMock()
+    db.execute = AsyncMock(side_effect=[_result(raw_row), _result(page_row)])
+    mock_mark_status = AsyncMock()
+    monkeypatch.setattr(social_webhook_task, "_mark_raw_event_status", mock_mark_status)
+    monkeypatch.setattr(social_webhook_task, "WebhookNormalizer", lambda db: AsyncMock())
+
+    result = await social_webhook_task.process_social_webhook_event_async(55, db=db)
+
+    assert result["status"] == "skipped"
+    page_query = str(db.execute.await_args_list[1].args[0])
+    assert 'spc."metaAppConfigId" IS NOT DISTINCT FROM :meta_app_config_id' in page_query
+    assert db.execute.await_args_list[1].args[1]["meta_app_config_id"] == "app-config-1"
+    assert db.execute.await_args_list[1].args[1]["tenant_id"] == "tenant-1"
 
 
 def test_process_social_webhook_event_hands_retry_to_worker_jobs(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -25,6 +25,7 @@ async def test_authorize_builds_facebook_oauth_url_and_stores_state(monkeypatch:
     db = AsyncMock()
     put_value = AsyncMock()
     monkeypatch.setattr(meta_oauth, "put_value", put_value)
+    monkeypatch.setattr(meta_oauth, "_can_use_platform_meta_app", AsyncMock(return_value=True))
     monkeypatch.setattr(
         meta_oauth,
         "_resolve_meta_config",
@@ -77,7 +78,9 @@ async def test_callback_rejects_expired_state(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(meta_oauth, "take_value", AsyncMock(return_value=None))
 
     with pytest.raises(HTTPException) as exc:
-        await meta_oauth.callback(meta_oauth.MetaOAuthCallbackRequest(code="code-1", state="state-1"), db=db)
+        await meta_oauth.callback(meta_oauth.MetaOAuthCallbackRequest(
+            code="code-1", state="state-1", tenant_id="tenant-1", user_id=42,
+        ), db=db)
 
     assert exc.value.status_code == 403
 
@@ -96,6 +99,7 @@ async def test_callback_upserts_connection_and_pages(
     db = AsyncMock()
     db.execute = AsyncMock(
         side_effect=[
+          _make_result(),                       # transaction lock
           _make_result(fetchone_value=(7,) if reconnect else None),  # existing connection lookup
           _make_result(scalar_one_value=7),    # inserted connection id
           _make_result(fetchone_value=(11,) if reconnect else None),  # existing page lookup
@@ -103,6 +107,7 @@ async def test_callback_upserts_connection_and_pages(
         ]
     )
     db.commit = AsyncMock()
+    monkeypatch.setattr(meta_oauth, "_can_use_platform_meta_app", AsyncMock(return_value=True))
 
     monkeypatch.setattr(
         meta_oauth,
@@ -149,7 +154,7 @@ async def test_callback_upserts_connection_and_pages(
     monkeypatch.setattr(meta_oauth, "encrypt_smartspecweb", lambda value: f"encrypted::{value}")
 
     result = await meta_oauth.callback(
-        meta_oauth.MetaOAuthCallbackRequest(code="code-1", state="state-1"),
+        meta_oauth.MetaOAuthCallbackRequest(code="code-1", state="state-1", tenant_id="tenant-1", user_id=42),
         db=db,
     )
 
@@ -167,8 +172,8 @@ async def test_callback_upserts_connection_and_pages(
     ]
     db.commit.assert_awaited_once()
 
-    connection_stmt, connection_params = db.execute.await_args_list[1].args
-    page_stmt, page_params = db.execute.await_args_list[3].args
+    connection_stmt, connection_params = db.execute.await_args_list[2].args
+    page_stmt, page_params = db.execute.await_args_list[4].args
     dialect = PGDialect_asyncpg()
     # asyncpg needs JSON parameters encoded as text on both insert and reconnect.
     for stmt, params, names in [
@@ -187,6 +192,7 @@ async def test_callback_upserts_connection_and_pages(
 async def test_status_returns_not_connected_when_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     db = AsyncMock()
     db.execute = AsyncMock(return_value=_make_result(fetchone_value=None))
+    monkeypatch.setattr(meta_oauth, "_can_use_platform_meta_app", AsyncMock(return_value=False))
     monkeypatch.setattr(meta_oauth, "_load_meta_config", AsyncMock(return_value={
         "metaAppId": "", "metaAppSecret": "", "metaRedirectUri": "", "metaGraphApiVersion": "v27.0",
     }))

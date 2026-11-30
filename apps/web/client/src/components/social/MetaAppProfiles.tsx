@@ -1,0 +1,168 @@
+import { useEffect, useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Link } from "@astryxdesign/core/Link";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+
+export type MetaAppProfile = {
+  id: string;
+  label: string;
+  appId: string;
+  loginConfigId: string | null;
+  graphApiVersion: string;
+  redirectUri: string;
+  webhookCallbackUrl: string;
+};
+
+type MetaAppProfileDraft = {
+  label: string;
+  appId: string;
+  appSecret: string;
+  webhookVerifyToken: string;
+  loginConfigId: string;
+  graphApiVersion: string;
+};
+
+const emptyDraft = (): MetaAppProfileDraft => ({
+  label: "",
+  appId: "",
+  appSecret: "",
+  webhookVerifyToken: "",
+  loginConfigId: "",
+  graphApiVersion: "v25.0",
+});
+
+function profileDraft(profile: MetaAppProfile | undefined): MetaAppProfileDraft {
+  if (!profile) return emptyDraft();
+  return {
+    label: profile.label,
+    appId: profile.appId,
+    appSecret: "",
+    webhookVerifyToken: "",
+    loginConfigId: profile.loginConfigId ?? "",
+    graphApiVersion: profile.graphApiVersion,
+  };
+}
+
+export function MetaAppProfiles({
+  apps,
+  canConnectWithPlatformApp,
+  selectedId,
+  showPlatformProfile,
+  onSelect,
+  onSave,
+  saving,
+  t,
+}: {
+  apps: MetaAppProfile[];
+  canConnectWithPlatformApp: boolean;
+  selectedId: string | null;
+  showPlatformProfile: boolean;
+  onSelect: (id: string | null) => void;
+  onSave: (draft: MetaAppProfileDraft) => Promise<void>;
+  saving: boolean;
+  t: (key: string, params?: Record<string, string | number>) => string;
+}) {
+  const selected = apps.find((app) => app.id === selectedId);
+  const [draft, setDraft] = useState<MetaAppProfileDraft>(() => profileDraft(selected));
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDraft(profileDraft(selected));
+    setError(null);
+  }, [selectedId, selected?.appId, selected?.graphApiVersion, selected?.id, selected?.label, selected?.loginConfigId]);
+
+  const update = (key: keyof MetaAppProfileDraft, value: string) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+    setError(null);
+  };
+  const save = async () => {
+    if (!draft.label.trim() || !draft.appId.trim() || !draft.appSecret.trim() || !draft.webhookVerifyToken.trim() || !draft.graphApiVersion.trim()) {
+      setError(t("channels.metaApps.validation.required"));
+      return;
+    }
+    try {
+      await onSave({
+        ...draft,
+        label: draft.label.trim(),
+        appId: draft.appId.trim(),
+        appSecret: draft.appSecret.trim(),
+        webhookVerifyToken: draft.webhookVerifyToken.trim(),
+        loginConfigId: draft.loginConfigId.trim(),
+        graphApiVersion: draft.graphApiVersion.trim(),
+      });
+      setDraft((current) => ({ ...current, appSecret: "", webhookVerifyToken: "" }));
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : t("channels.metaApps.validation.saveFailed"));
+    }
+  };
+  const copy = async (value: string) => {
+    await navigator.clipboard?.writeText(value);
+  };
+
+  const options = [
+    ...(showPlatformProfile ? [{ value: "platform", label: t("channels.metaApps.platformProfile") }] : []),
+    ...apps.map((app) => ({ value: app.id, label: app.label, description: app.appId })),
+  ];
+
+  return (
+    <Card elevation="low">
+      <VStack gap={4}>
+        <VStack gap={1}>
+          <Heading level={4}>{t("channels.metaApps.title")}</Heading>
+          <Text type="supporting">{t("channels.metaApps.description")}</Text>
+          <Link href="https://developers.facebook.com/apps/" isExternalLink type="supporting">
+            {t("channels.metaApps.openMeta")}
+          </Link>
+        </VStack>
+        <HStack gap={2} wrap="wrap" vAlign="end">
+          <Selector
+            label={t("channels.metaApps.selector")}
+            options={options}
+            placeholder={t("channels.metaApps.newProfile")}
+            value={selectedId ?? (showPlatformProfile ? "platform" : "")}
+            onChange={(value) => onSelect(value === "platform" ? null : value)}
+            width="100%"
+          />
+          <Button
+            label={t("channels.metaApps.add")}
+            variant="secondary"
+            onClick={() => onSelect("new")}
+          />
+        </HStack>
+        {!selectedId && !canConnectWithPlatformApp ? (
+          <Text type="supporting">{t("channels.metaApps.platformConnectRestricted")}</Text>
+        ) : null}
+        {selectedId === "new" || selected ? (
+          <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+            <FormLayout direction="vertical" defaultOptionality="required">
+              <TextInput label={t("channels.metaApps.fields.label")} value={draft.label} onChange={(value) => update("label", value)} isRequired />
+              <TextInput label={t("channels.metaApps.fields.appId")} value={draft.appId} onChange={(value) => update("appId", value)} autoCapitalize="off" hasAutoCorrect={false} isReadOnly={Boolean(selected)} isRequired />
+              <TextInput label={t("channels.metaApps.fields.appSecret")} value={draft.appSecret} onChange={(value) => update("appSecret", value)} type="password" autoComplete="new-password" description={t("channels.metaApps.fields.secretDescription")} isRequired />
+              <TextInput label={t("channels.metaApps.fields.verifyToken")} value={draft.webhookVerifyToken} onChange={(value) => update("webhookVerifyToken", value)} type="password" autoComplete="new-password" description={t("channels.metaApps.fields.verifyTokenDescription")} isRequired />
+              <TextInput label={t("channels.metaApps.fields.loginConfigId")} value={draft.loginConfigId} onChange={(value) => update("loginConfigId", value)} isOptional />
+              <TextInput label={t("channels.metaApps.fields.graphApiVersion")} value={draft.graphApiVersion} onChange={(value) => update("graphApiVersion", value)} isRequired />
+              {error ? <Text type="supporting">{error}</Text> : null}
+              <Button label={selected ? t("channels.metaApps.update") : t("channels.metaApps.save")} type="submit" variant="primary" isLoading={saving} />
+            </FormLayout>
+          </form>
+        ) : null}
+        {selected ? (
+          <VStack gap={2}>
+            <Text type="supporting">{t("channels.metaApps.configureCallbacks")}</Text>
+            <TextInput label={t("channels.metaApps.redirectUri")} value={selected.redirectUri} onChange={() => undefined} isReadOnly width="100%" />
+            <HStack gap={2} hAlign="end"><Button label={t("channels.metaApps.copyRedirectUri")} variant="secondary" onClick={() => void copy(selected.redirectUri)} /></HStack>
+            <TextInput label={t("channels.metaApps.webhookCallbackUrl")} value={selected.webhookCallbackUrl} onChange={() => undefined} isReadOnly width="100%" />
+            <HStack gap={2} hAlign="end"><Button label={t("channels.metaApps.copyWebhookCallbackUrl")} variant="secondary" onClick={() => void copy(selected.webhookCallbackUrl)} /></HStack>
+          </VStack>
+        ) : null}
+      </VStack>
+    </Card>
+  );
+}

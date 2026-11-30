@@ -46,7 +46,7 @@ async def _load_raw_event(db, raw_event_id: int) -> dict[str, Any] | None:
     result = await db.execute(
         text(
             """
-            SELECT id, "tenantId", provider, "pageId", "deliveryId", "eventType",
+            SELECT id, "tenantId", provider, "pageId", "metaAppConfigId", "deliveryId", "eventType",
                    payload, headers, "processingStatus", "errorMessage", "receivedAt"
             FROM social_webhook_events_raw
             WHERE id = :raw_event_id
@@ -63,33 +63,50 @@ async def _load_raw_event(db, raw_event_id: int) -> dict[str, Any] | None:
         "tenant_id": _row_value(row, "tenantId", 1),
         "provider": _row_value(row, "provider", 2),
         "page_id": _row_value(row, "pageId", 3),
-        "delivery_id": _row_value(row, "deliveryId", 4),
-        "event_type": _row_value(row, "eventType", 5),
-        "payload": _row_value(row, "payload", 6) or {},
-        "headers": _row_value(row, "headers", 7) or {},
-        "processing_status": _row_value(row, "processingStatus", 8),
-        "error_message": _row_value(row, "errorMessage", 9),
-        "received_at": _row_value(row, "receivedAt", 10),
+        "meta_app_config_id": _row_value(row, "metaAppConfigId", 4),
+        "delivery_id": _row_value(row, "deliveryId", 5),
+        "event_type": _row_value(row, "eventType", 6),
+        "payload": _row_value(row, "payload", 7) or {},
+        "headers": _row_value(row, "headers", 8) or {},
+        "processing_status": _row_value(row, "processingStatus", 9),
+        "error_message": _row_value(row, "errorMessage", 10),
+        "received_at": _row_value(row, "receivedAt", 11),
     }
 
 
-async def _resolve_page(db, provider_page_id: str) -> dict[str, Any] | None:
+async def _resolve_page(
+    db,
+    provider_page_id: str,
+    meta_app_config_id: str | None,
+    tenant_id: str | None,
+) -> dict[str, Any] | None:
     result = await db.execute(
         text(
             """
             SELECT sp.id, sp."tenantId", sp."providerPageId", sp.status, sp."pageName"
             FROM social_pages sp
+            INNER JOIN social_provider_connections spc ON spc.id = sp."connectionId"
             WHERE sp."providerPageId" = :provider_page_id
               AND sp.status = 'active'
+              AND spc.status = 'active'
+              AND spc.provider = 'meta'
+              AND spc."tenantId" = sp."tenantId"
+              AND (CAST(:tenant_id AS varchar) IS NULL OR sp."tenantId" = :tenant_id)
+              AND spc."metaAppConfigId" IS NOT DISTINCT FROM :meta_app_config_id
             ORDER BY sp.id DESC
-            LIMIT 1
+            LIMIT 2
             """
         ),
-        {"provider_page_id": provider_page_id},
+        {
+            "provider_page_id": provider_page_id,
+            "meta_app_config_id": meta_app_config_id,
+            "tenant_id": tenant_id,
+        },
     )
-    row = result.fetchone()
-    if not row:
+    rows = result.fetchall()
+    if len(rows) != 1:
         return None
+    row = rows[0]
     return {
         "id": int(_row_value(row, "id", 0)),
         "tenant_id": _row_value(row, "tenantId", 1),
@@ -148,17 +165,18 @@ async def _process_entry(
     entry: dict[str, Any],
     raw_event_id: int,
     raw_tenant_id: str | None,
+    meta_app_config_id: str | None,
 ) -> tuple[int, int]:
     processed = 0
     skipped = 0
     provider_page_id = str(entry.get("id") or "")
-    page = await _resolve_page(db, provider_page_id)
+    page = await _resolve_page(db, provider_page_id, meta_app_config_id, raw_tenant_id)
     if not page:
         await _audit_unknown_page(provider_page_id, raw_event_id)
         skipped += 1
         return processed, skipped
 
-    if raw_tenant_id != page["tenant_id"]:
+    if raw_tenant_id is None:
         await _update_raw_event_context(db, raw_event_id, tenant_id=str(page["tenant_id"]), page_id=page["id"])
 
     normalizer = WebhookNormalizer(db)
@@ -239,6 +257,7 @@ async def process_social_webhook_event_async(raw_event_id: int, *, db=None) -> d
                 entry=entry,
                 raw_event_id=raw_event_id,
                 raw_tenant_id=raw_event.get("tenant_id"),
+                meta_app_config_id=raw_event.get("meta_app_config_id"),
             )
             processed_total += entry_processed
             skipped_total += entry_skipped

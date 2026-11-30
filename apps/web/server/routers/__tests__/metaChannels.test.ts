@@ -5,14 +5,22 @@ const {
   mockVerifyPageAccess,
   mockGetDb,
   mockCreateRateLimitMiddleware,
+  mockGetAppRuntimeConfig,
+  mockGetPreferredInternalToken,
+  mockEncrypt,
 } = vi.hoisted(() => {
   process.env.SMARTSPEC_WEB_GATEWAY_TOKEN = "test-internal-token";
   return {
     mockGetTenantFeatureFlag: vi.fn(),
     mockVerifyPageAccess: vi.fn(),
     mockGetDb: vi.fn(),
+    mockGetAppRuntimeConfig: vi.fn(),
+    mockGetPreferredInternalToken: vi.fn(),
+    mockEncrypt: vi.fn((value: string) => `encrypted:${value}`),
     mockCreateRateLimitMiddleware: vi.fn(
-      () => async ({ next }: { next: () => Promise<unknown> }) => next(),
+      () =>
+        async ({ next }: { next: () => Promise<unknown> }) =>
+          next()
     ),
   };
 });
@@ -29,6 +37,15 @@ vi.mock("../../db", () => ({
   getDb: mockGetDb,
 }));
 
+vi.mock("../../services/appRuntimeConfig", () => ({
+  getAppRuntimeConfig: mockGetAppRuntimeConfig,
+  getPreferredInternalToken: mockGetPreferredInternalToken,
+}));
+
+vi.mock("../../services/crypto", () => ({
+  encrypt: mockEncrypt,
+}));
+
 vi.mock("../../_core/rateLimitedProcedure", () => ({
   createRateLimitMiddleware: mockCreateRateLimitMiddleware,
 }));
@@ -39,14 +56,14 @@ vi.stubGlobal("fetch", mockFetch);
 import { metaChannelsRouter } from "../metaChannels";
 import { socialPages, verticalDramaSeries } from "../../../drizzle/schema";
 
-function createCaller() {
+function createCaller(overrides: { email?: string; role?: string } = {}) {
   return metaChannelsRouter.createCaller({
     user: {
       id: 42,
       openId: "user-open-id",
-      email: "user@example.com",
+      email: overrides.email ?? "user@example.com",
       name: "Meta User",
-      role: "user",
+      role: overrides.role ?? "user",
       createdAt: new Date(),
       updatedAt: new Date(),
       lastSignedIn: new Date(),
@@ -69,6 +86,13 @@ describe("metaChannelsRouter", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetTenantFeatureFlag.mockResolvedValue(true);
+    mockGetAppRuntimeConfig.mockResolvedValue({
+      pythonBackendUrl: "http://localhost:8000",
+      publicUrl: "https://trusted.smartaihub.test/",
+      appPublicUrl: "",
+      appUrl: "",
+    });
+    mockGetPreferredInternalToken.mockResolvedValue("test-internal-token");
     mockVerifyPageAccess.mockResolvedValue({
       id: 77,
       tenantId: "tenant-1",
@@ -97,28 +121,199 @@ describe("metaChannelsRouter", () => {
     mockFetch.mockResolvedValue(
       new Response(
         JSON.stringify({
-          authorization_url: "https://www.facebook.com/v25.0/dialog/oauth?client_id=app&state=state-1",
+          authorization_url:
+            "https://www.facebook.com/v25.0/dialog/oauth?client_id=app&state=state-1",
           state: "state-1",
           expires_in: 600,
         }),
-        { status: 200 },
-      ),
+        { status: 200 }
+      )
     );
 
-    const caller = createCaller();
+    const caller = createCaller({
+      email: "smartaihubapp@gmail.com",
+      role: "admin",
+    });
     const result = await caller.getAuthUrl();
 
     expect(result.authorization_url).toContain("facebook.com");
     expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining("/api/oauth/meta/authorize?tenant_id=tenant-1&user_id=42"),
+      expect.stringContaining(
+        "/api/oauth/meta/authorize?tenant_id=tenant-1&user_id=42"
+      ),
       expect.objectContaining({
         method: "GET",
         headers: expect.objectContaining({
           "Content-Type": "application/json",
           "x-internal-token": "test-internal-token",
         }),
-      }),
+      })
     );
+  });
+
+  it("passes an explicitly selected Meta App configuration to OAuth endpoints", async () => {
+    mockFetch.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          authorization_url: "https://www.facebook.com/dialog/oauth",
+          state: "state-1",
+          expires_in: 600,
+        }),
+        { status: 200 }
+      )
+    );
+
+    await createCaller().getAuthUrl({
+      metaAppConfigId: "7b7a5d6c-8d0d-42cd-9e43-83bca9b34b98",
+    });
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "meta_app_config_id=7b7a5d6c-8d0d-42cd-9e43-83bca9b34b98"
+      ),
+      expect.objectContaining({ method: "GET" })
+    );
+  });
+
+  it("does not let a non-platform user authorize with shared platform credentials", async () => {
+    await expect(createCaller().getAuthUrl()).rejects.toThrow(
+      "Meta App configuration is required"
+    );
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("lists only safe fields for the authenticated owner's Meta Apps", async () => {
+    const orderBy = vi.fn().mockResolvedValue([
+      {
+        id: "7b7a5d6c-8d0d-42cd-9e43-83bca9b34b98",
+        label: "My Meta App",
+        appId: "123456789012345",
+        loginConfigId: null,
+        graphApiVersion: "v25.0",
+        redirectUri: "https://trusted.smartaihub.test/auth/callback/meta",
+      },
+    ]);
+    mockGetDb.mockResolvedValue({
+      select: vi.fn(() => ({
+        from: vi.fn(() => ({ where: vi.fn(() => ({ orderBy })) })),
+      })),
+    });
+
+    await expect(createCaller().listMetaApps()).resolves.toEqual({
+      apps: [
+        {
+          id: "7b7a5d6c-8d0d-42cd-9e43-83bca9b34b98",
+          label: "My Meta App",
+          appId: "123456789012345",
+          loginConfigId: null,
+          graphApiVersion: "v25.0",
+          redirectUri: "https://trusted.smartaihub.test/auth/callback/meta",
+          webhookCallbackUrl:
+            "https://trusted.smartaihub.test/api/webhooks/meta/7b7a5d6c-8d0d-42cd-9e43-83bca9b34b98",
+        },
+      ],
+      canConnectWithPlatformApp: false,
+    });
+  });
+
+  it("passes an explicitly selected Meta App configuration to connection status", async () => {
+    mockFetch.mockResolvedValue(
+      new Response(JSON.stringify({ connected: true }), { status: 200 })
+    );
+
+    await createCaller().getConnectionStatus({
+      metaAppConfigId: "7b7a5d6c-8d0d-42cd-9e43-83bca9b34b98",
+    });
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "meta_app_config_id=7b7a5d6c-8d0d-42cd-9e43-83bca9b34b98"
+      ),
+      expect.objectContaining({ method: "GET" })
+    );
+  });
+
+  it("saves an owner-scoped Meta App without returning its secrets", async () => {
+    const returning = vi.fn().mockResolvedValue([
+      {
+        id: "7b7a5d6c-8d0d-42cd-9e43-83bca9b34b98",
+        label: "My Meta App",
+        appId: "123456789012345",
+        loginConfigId: "1234567890",
+        graphApiVersion: "v25.0",
+        redirectUri: "https://trusted.smartaihub.test/auth/callback/meta",
+      },
+    ]);
+    const onConflictDoUpdate = vi.fn(() => ({ returning }));
+    const values = vi.fn(() => ({ onConflictDoUpdate }));
+    const where = vi.fn(() => ({ limit: vi.fn().mockResolvedValue([]) }));
+    mockGetDb.mockResolvedValue({
+      select: vi.fn(() => ({ from: vi.fn(() => ({ where })) })),
+      insert: vi.fn(() => ({ values })),
+    });
+    mockFetch.mockResolvedValue(
+      new Response(JSON.stringify({ access_token: "app-token" }), {
+        status: 200,
+      })
+    );
+
+    const result = await createCaller().saveMetaApp({
+      label: "My Meta App",
+      appId: "123456789012345",
+      appSecret: "meta-secret",
+      webhookVerifyToken: "verify-token",
+      loginConfigId: "1234567890",
+      graphApiVersion: "v25.0",
+    });
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      "https://graph.facebook.com/v25.0/oauth/access_token",
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "client_id=123456789012345&client_secret=meta-secret&grant_type=client_credentials",
+      })
+    );
+    expect(mockEncrypt).toHaveBeenCalledWith("meta-secret");
+    expect(mockEncrypt).toHaveBeenCalledWith("verify-token");
+    expect(values).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: "tenant-1",
+        userId: 42,
+        redirectUri: "https://trusted.smartaihub.test/auth/callback/meta",
+      })
+    );
+    expect(result).toEqual(
+      expect.objectContaining({
+        label: "My Meta App",
+        appId: "123456789012345",
+        webhookCallbackUrl: expect.stringMatching(/\/api\/webhooks\/meta\//),
+      })
+    );
+    expect(result).not.toHaveProperty("appSecret");
+    expect(result).not.toHaveProperty("webhookVerifyToken");
+  });
+
+  it("does not disclose a duplicate Meta App owned by someone else", async () => {
+    const where = vi.fn(() => ({
+      limit: vi.fn().mockResolvedValue([]),
+    }));
+    const returning = vi.fn().mockRejectedValue({ code: "23505" });
+    mockGetDb.mockResolvedValue({
+      select: vi.fn(() => ({ from: vi.fn(() => ({ where })) })),
+      insert: vi.fn(() => ({ values: () => ({ onConflictDoUpdate: () => ({ returning }) }) })),
+    });
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ access_token: "app-access-token" })));
+
+    await expect(
+      createCaller().saveMetaApp({
+        label: "Someone else's app",
+        appId: "123456789012345",
+        appSecret: "meta-secret",
+        webhookVerifyToken: "verify-token",
+        graphApiVersion: "v25.0",
+      })
+    ).rejects.toThrow("Unable to save this Meta App configuration");
   });
 
   it("completes OAuth without creating a web session", async () => {
@@ -129,12 +324,15 @@ describe("metaChannelsRouter", () => {
           connection: { provider: "meta", providerUserId: "meta-user-1" },
           pages: [],
         }),
-        { status: 200 },
-      ),
+        { status: 200 }
+      )
     );
 
     const caller = createCaller();
-    const result = await caller.completeOAuth({ code: "oauth-code", state: "oauth-state" });
+    const result = await caller.completeOAuth({
+      code: "oauth-code",
+      state: "oauth-state",
+    });
 
     expect(result.status).toBe("connected");
     expect(mockFetch).toHaveBeenCalledWith(
@@ -147,32 +345,41 @@ describe("metaChannelsRouter", () => {
           tenant_id: "tenant-1",
           user_id: 42,
         }),
-      }),
+      })
     );
   });
 
   it("connects a page through the internal Python endpoint", async () => {
     mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ status: "connected", page_id: 77 }), { status: 200 }),
+      new Response(JSON.stringify({ status: "connected", page_id: 77 }), {
+        status: 200,
+      })
     );
 
     const caller = createCaller();
     const result = await caller.connectPage({ pageId: 77 });
 
     expect(result).toMatchObject({ status: "connected", page_id: 77 });
-    expect(mockVerifyPageAccess).toHaveBeenCalledWith(77, 42, "tenant-1", "tenant-1");
+    expect(mockVerifyPageAccess).toHaveBeenCalledWith(
+      77,
+      42,
+      "tenant-1",
+      "tenant-1"
+    );
     expect(mockFetch).toHaveBeenCalledWith(
       expect.stringContaining("/api/internal/meta/pages/connect"),
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ page_id: 77, subscribed_fields: undefined }),
-      }),
+      })
     );
   });
 
   it("disconnects a page and clears its internal connection", async () => {
     mockFetch.mockResolvedValue(
-      new Response(JSON.stringify({ status: "disconnected", page_id: 77 }), { status: 200 }),
+      new Response(JSON.stringify({ status: "disconnected", page_id: 77 }), {
+        status: 200,
+      })
     );
 
     const caller = createCaller();
@@ -184,7 +391,7 @@ describe("metaChannelsRouter", () => {
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({ page_id: 77 }),
-      }),
+      })
     );
   });
 
@@ -217,7 +424,7 @@ describe("metaChannelsRouter", () => {
       caller.updatePageSettings({
         pageId: 77,
         aiActionMode: "invalid" as any,
-      }),
+      })
     ).rejects.toThrow();
   });
 
@@ -225,43 +432,78 @@ describe("metaChannelsRouter", () => {
     { pageId: null, expected: [1], error: undefined },
     { pageId: 90, expected: [1], error: "AUTO_REVIEW_SERIES_ALREADY_LINKED" },
     { pageId: null, expected: [], error: "AUTO_REVIEW_PAGE_SERIES_CHANGED" },
-  ])("replaces owned series settings only when the assignments agree", async ({ pageId, expected, error }) => {
-    const where = vi.fn().mockResolvedValue(undefined);
-    const set = vi.fn(() => ({ where }));
-    const tx = {
-      select: () => ({
-        from: (table: unknown) => table === socialPages
-          ? { innerJoin: () => ({ where: () => ({ for: async () => [{ id: 77, status: "active", selectedForPublishing: true }] }) }) }
-          : { where: () => ({ orderBy: () => ({ for: async () => [
-              { id: 1, pageId: 77, status: "draft" },
-              { id: 2, pageId, status: "draft" },
-            ] }) }) },
-      }),
-      update: vi.fn(() => ({ set })),
-    };
-    mockGetDb.mockResolvedValue({ transaction: (operation: (tx: unknown) => unknown) => operation(tx) });
-    const outcome = createCaller().updatePageSettings({
-      pageId: 77,
-      autoReviewSeriesIds: [2],
-      expectedAutoReviewSeriesIds: expected,
-    });
-    if (error) {
-      await expect(outcome).rejects.toThrow(error);
-      expect(tx.update).not.toHaveBeenCalled();
-      return;
+  ])(
+    "replaces owned series settings only when the assignments agree",
+    async ({ pageId, expected, error }) => {
+      const where = vi.fn().mockResolvedValue(undefined);
+      const set = vi.fn(() => ({ where }));
+      const tx = {
+        select: () => ({
+          from: (table: unknown) =>
+            table === socialPages
+              ? {
+                  innerJoin: () => ({
+                    where: () => ({
+                      for: async () => [
+                        {
+                          id: 77,
+                          status: "active",
+                          selectedForPublishing: true,
+                        },
+                      ],
+                    }),
+                  }),
+                }
+              : {
+                  where: () => ({
+                    orderBy: () => ({
+                      for: async () => [
+                        { id: 1, pageId: 77, status: "draft" },
+                        { id: 2, pageId, status: "draft" },
+                      ],
+                    }),
+                  }),
+                },
+        }),
+        update: vi.fn(() => ({ set })),
+      };
+      mockGetDb.mockResolvedValue({
+        transaction: (operation: (tx: unknown) => unknown) => operation(tx),
+      });
+      const outcome = createCaller().updatePageSettings({
+        pageId: 77,
+        autoReviewSeriesIds: [2],
+        expectedAutoReviewSeriesIds: expected,
+      });
+      if (error) {
+        await expect(outcome).rejects.toThrow(error);
+        expect(tx.update).not.toHaveBeenCalled();
+        return;
+      }
+      await expect(outcome).resolves.toMatchObject({ pageId: 77 });
+      expect(tx.update.mock.calls.slice(0, 2)).toEqual([
+        [verticalDramaSeries],
+        [verticalDramaSeries],
+      ]);
+      expect(set).toHaveBeenNthCalledWith(1, {
+        autoReviewFacebookPageId: null,
+      });
+      expect(set).toHaveBeenNthCalledWith(2, { autoReviewFacebookPageId: 77 });
     }
-    await expect(outcome).resolves.toMatchObject({ pageId: 77 });
-    expect(tx.update.mock.calls.slice(0, 2)).toEqual([[verticalDramaSeries], [verticalDramaSeries]]);
-    expect(set).toHaveBeenNthCalledWith(1, { autoReviewFacebookPageId: null });
-    expect(set).toHaveBeenNthCalledWith(2, { autoReviewFacebookPageId: 77 });
-  });
+  );
 
   it("blocks access when the feature flag is disabled", async () => {
     mockGetTenantFeatureFlag.mockResolvedValue(false);
     const caller = createCaller();
 
-    await expect(caller.getConnectionStatus()).rejects.toThrow("Meta Channels are disabled for this tenant");
-    await expect(caller.getAuthUrl()).rejects.toThrow("Meta Channels are disabled for this tenant");
-    await expect(caller.connectPage({ pageId: 77 })).rejects.toThrow("Meta Channels are disabled for this tenant");
+    await expect(caller.getConnectionStatus()).rejects.toThrow(
+      "Meta Channels are disabled for this tenant"
+    );
+    await expect(caller.getAuthUrl()).rejects.toThrow(
+      "Meta Channels are disabled for this tenant"
+    );
+    await expect(caller.connectPage({ pageId: 77 })).rejects.toThrow(
+      "Meta Channels are disabled for this tenant"
+    );
   });
 });

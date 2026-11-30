@@ -52,6 +52,33 @@ async def test_get_returns_403_when_verify_token_mismatches(monkeypatch: pytest.
 
 
 @pytest.mark.asyncio
+async def test_scoped_get_uses_the_requested_app_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    config_id = "2db1a9d2-1fa6-4d36-ae8a-a7f8e8a495f9"
+    config = {
+        "metaAppId": "app-1",
+        "metaAppSecret": "app-secret",
+        "metaWebhookVerifyToken": "scoped-verify-secret",
+        "metaRedirectUri": "https://example.test/callback",
+        "metaGraphApiVersion": "v23.0",
+    }
+    loader = AsyncMock(return_value=config)
+    monkeypatch.setattr(meta_webhooks, "load_webhook_meta_app_config", loader)
+
+    response = await meta_webhooks.verify_scoped_meta_webhook(
+        config_id=config_id,
+        request=SimpleNamespace(),
+        hub_mode="subscribe",
+        hub_verify_token="scoped-verify-secret",
+        hub_challenge="challenge-123",
+        db=AsyncMock(),
+    )
+
+    assert response.body == b"challenge-123"
+    loader.assert_awaited_once()
+    assert loader.await_args.args[1] == config_id
+
+
+@pytest.mark.asyncio
 async def test_post_accepts_valid_signature_stores_raw_payload_and_dispatches_one_task(monkeypatch: pytest.MonkeyPatch) -> None:
     payload = {
         "object": "page",
@@ -136,6 +163,31 @@ async def test_post_returns_200_even_when_control_plane_dispatch_fails(monkeypat
     assert result["ok"] is True
     assert result["raw_event_id"] == 17
     dispatch.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_scoped_post_namespaces_delivery_id_and_stores_config_id(monkeypatch: pytest.MonkeyPatch) -> None:
+    config_id = "2db1a9d2-1fa6-4d36-ae8a-a7f8e8a495f9"
+    payload = {"object": "page", "entry": [{"id": "page-1", "messaging": []}]}
+    raw_body = json.dumps(payload).encode("utf-8")
+    signature = "sha256=" + hmac.new(b"app-secret", raw_body, hashlib.sha256).hexdigest()
+    request = SimpleNamespace(headers={"X-Hub-Signature-256": signature, "X-Hub-Delivery": "delivery-123"})
+    db = AsyncMock()
+    db.execute = AsyncMock(return_value=_result((17,)))
+    db.commit = AsyncMock()
+    monkeypatch.setattr(
+        meta_webhooks,
+        "load_webhook_meta_app_config",
+        AsyncMock(return_value={"metaAppSecret": "app-secret", "metaWebhookVerifyToken": "verify"}),
+    )
+    monkeypatch.setattr("app.services.job_control_plane.dispatch_python_task", MagicMock())
+
+    result = await meta_webhooks.ingest_scoped_meta_webhook_payload(config_id, raw_body, request, db)
+
+    assert result["delivery_id"] == f"{config_id}:delivery-123"
+    insert_params = db.execute.await_args_list[0].args[1]
+    assert insert_params["meta_app_config_id"] == config_id
+    assert insert_params["delivery_id"] == f"{config_id}:delivery-123"
 
 
 def test_signature_validator_uses_constant_time_compare() -> None:
