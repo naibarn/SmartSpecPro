@@ -20,10 +20,11 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Isolation reason: the primary checkout has concurrent dirty edits to the same service file and an active `git add -p` process against it, so editing/staging there could overwrite or capture another session's work.
 - Owner/worktree: current Codex session; registered TASK_WORKTREE `/mnt/SmartSpecDev/task-worktrees/marketplace-audio-continuity-20261130` (`workspace:3f79d178-bf42-4a81-85c2-7eab13958e5e`).
 - Base SHA: `8cbb83ad64572b576b946df309c9bbf87af2edc2`.
-- Integration target: `origin/main`; merge only through the allowed direct-push or protected PR path.
-- Cleanup: retire this registered worktree through `workspace_authority.py` only after the integrated SHA is verified reachable from `origin/main`; preserve it if integration is blocked.
+- Integration target: `origin/main`; implementation commit `327d0e5a2878aef29bb5620187dc399f6de3c34e` is integrated and reachable.
+- Deployment: `legacy-debian-dev` release `smartspec-web-327d0e5a2878aef29bb5620187dc399f6de3c34e-b49c3925e8e6`, generation 754; runtime revision matches the source SHA, `smartspec-web.service` health is 200, and `https://smartaihub.app/` returned 200.
+- Cleanup: retire this registered worktree through `workspace_authority.py` after recording deployment evidence; preserve it if cleanup is blocked.
 - Fast-gate evidence so far: `git diff --check` and Node TypeScript syntax check passed. Tests were not run per repository instructions. ESLint/Prettier could not run because this checkout has no ESLint configuration or installed Prettier executable.
-- Current source checkpoint: implementation is in progress; no commit or deployment claimed yet.
+- Current source checkpoint: deployed and verified from `origin/main` SHA `327d0e5a2878aef29bb5620187dc399f6de3c34e`.
 
 ## Sections
 
