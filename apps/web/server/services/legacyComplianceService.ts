@@ -194,6 +194,7 @@ export function deriveCommercialSignals(context: LegacyPublishContext): {
   const productRef = firstString(
     metadata.complianceProductRef,
     metadata.productRef,
+    metadata.productId,
     metadata.marketplaceProductId,
     snapshot.productRef,
     snapshot.productId,
@@ -245,7 +246,11 @@ function selectComplianceMetadata(input: unknown): Record<string, unknown> {
   const snapshot = isRecord(metadata.snapshot) ? metadata.snapshot : {};
   return {
     source: readString(metadata.source),
-    productRef: readString(metadata.complianceProductRef) ?? readString(metadata.productRef) ?? readString(metadata.marketplaceProductId),
+    productRef:
+      readString(metadata.complianceProductRef) ??
+      readString(metadata.productRef) ??
+      readString(metadata.productId) ??
+      readString(metadata.marketplaceProductId),
     affiliatePlatform: readString(metadata.affiliatePlatform) ?? readString(snapshot.affiliatePlatform),
     affiliateLinkStatus: readString(metadata.affiliateLinkStatus),
     aiGenerated: metadata.aiGenerated === true || metadata.generatedByAi === true,
