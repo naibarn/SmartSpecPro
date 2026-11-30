@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
   mockSchedulePostMutation: vi.fn(),
   mockCancelScheduledPostMutation: vi.fn(),
   mockUploadPostGetConnectionQuery: vi.fn(),
+  mockUploadPostListDraftsQuery: vi.fn(),
+  mockUploadPostSaveDraftMutation: vi.fn(),
+  mockUploadPostDeleteDraftMutation: vi.fn(),
   mockUploadPostPublishNowMutation: vi.fn(),
   mockUploadPostScheduleMutation: vi.fn(),
 }));
@@ -36,6 +39,9 @@ vi.mock("@/lib/trpc", () => ({
     },
     uploadPost: {
       getConnection: { useQuery: mocks.mockUploadPostGetConnectionQuery },
+      listDrafts: { useQuery: mocks.mockUploadPostListDraftsQuery },
+      saveDraft: { useMutation: mocks.mockUploadPostSaveDraftMutation },
+      deleteDraft: { useMutation: mocks.mockUploadPostDeleteDraftMutation },
       publishNow: { useMutation: mocks.mockUploadPostPublishNowMutation },
       schedulePost: { useMutation: mocks.mockUploadPostScheduleMutation },
     },
@@ -113,6 +119,8 @@ function setup() {
   const cancelScheduledPost = vi.fn().mockResolvedValue({ id: 44, status: "draft" });
   const uploadPostPublishNow = vi.fn().mockResolvedValue({ id: 101, status: "published" });
   const uploadPostSchedule = vi.fn().mockResolvedValue({ id: 102, status: "scheduled" });
+  const uploadPostSaveDraft = vi.fn().mockResolvedValue({ id: 201, platform: "facebook", updatedAt: "2026-11-30T10:05:00.000Z" });
+  const uploadPostDeleteDraft = vi.fn().mockResolvedValue({ id: 8, deleted: true });
 
   mocks.mockUseUtils.mockReturnValue({
     socialPublishing: {
@@ -120,6 +128,7 @@ function setup() {
       listPosts: { invalidate },
       historySummary: { invalidate },
     },
+    uploadPost: { listDrafts: { invalidate } },
   });
   mocks.mockListPagesQuery.mockReturnValue({
     data: pages,
@@ -194,6 +203,19 @@ function setup() {
       error: null,
       refetch: vi.fn(),
     });
+    mocks.mockUploadPostListDraftsQuery.mockReturnValue({
+      data: [],
+      isLoading: false,
+      error: null,
+    });
+    mocks.mockUploadPostSaveDraftMutation.mockReturnValue({
+      mutateAsync: uploadPostSaveDraft,
+      isPending: false,
+    });
+    mocks.mockUploadPostDeleteDraftMutation.mockReturnValue({
+      mutateAsync: uploadPostDeleteDraft,
+      isPending: false,
+    });
     mocks.mockUploadPostPublishNowMutation.mockReturnValue({
       mutateAsync: uploadPostPublishNow,
       isPending: false,
@@ -214,6 +236,8 @@ function setup() {
     cancelScheduledPost,
     uploadPostPublishNow,
     uploadPostSchedule,
+    uploadPostSaveDraft,
+    uploadPostDeleteDraft,
   };
 }
 
@@ -356,7 +380,59 @@ describe("SocialPublishing", () => {
 
     expect(screen.getByRole("button", { name: /^Upload-Post now$/i })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Upload-Post schedule$/i })).toBeTruthy();
-    expect(screen.getByText(/use the composer below, then click the upload-post publish buttons/i)).toBeTruthy();
+    expect(screen.getByText(/choose the upload-post destination here, then save or send the content from the composer below/i)).toBeTruthy();
+  });
+
+  it("loads and updates a tenant-persisted Upload-Post draft without scheduling or publishing", async () => {
+    const user = userEvent.setup();
+    const setupState = setup();
+    mocks.mockUploadPostGetConnectionQuery.mockReturnValue({
+      data: {
+        profiles: [{ id: 55, platform: "facebook", displayName: "Brand Page", platformPageId: "page-55", status: "active" }],
+        jobs: [],
+      },
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+    mocks.mockUploadPostListDraftsQuery.mockReturnValue({
+      data: [{
+        id: 8,
+        profileId: 55,
+        platform: "tiktok",
+        contentText: "Pending compliance review",
+        contentLink: "https://example.com/product",
+        mediaRefs: ["https://cdn.example.com/clip.mp4"],
+        updatedAt: "2026-11-30T10:00:00.000Z",
+      }],
+      isLoading: false,
+      error: null,
+    });
+    render(<SocialPublishing />);
+
+    await user.click(await screen.findByRole("button", { name: /^Upload-Post$/i }));
+    await user.click(screen.getByRole("button", { name: /load draft/i }));
+
+    expect(screen.queryByRole("combobox", { name: /^Page$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Publish now$/i })).toBeNull();
+    expect(screen.getByPlaceholderText(/write something thoughtful/i)).toHaveValue("Pending compliance review");
+    expect(screen.getByRole("textbox", { name: /link/i })).toHaveValue("https://example.com/product");
+    expect(screen.getByPlaceholderText(/video-1\.mp4/i)).toHaveValue("https://cdn.example.com/clip.mp4");
+    expect(screen.getByRole("combobox", { name: /platform/i })).toHaveValue("tiktok");
+
+    await user.click(screen.getByRole("button", { name: /save upload-post draft/i }));
+
+    expect(setupState.uploadPostSaveDraft).toHaveBeenCalledWith({
+      draftId: 8,
+      expectedUpdatedAt: "2026-11-30T10:00:00.000Z",
+      profileId: 55,
+      platform: "tiktok",
+      contentText: "Pending compliance review",
+      contentLink: "https://example.com/product",
+      mediaRefs: ["https://cdn.example.com/clip.mp4"],
+    });
+    expect(setupState.uploadPostPublishNow).not.toHaveBeenCalled();
+    expect(setupState.uploadPostSchedule).not.toHaveBeenCalled();
   });
 
   it("cancels scheduled posts from the history table", async () => {

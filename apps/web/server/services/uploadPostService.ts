@@ -6,12 +6,14 @@ import { SignJWT } from "jose";
 
 import {
   uploadPostConnections,
+  uploadPostComposerDrafts,
   uploadPostJobs,
   uploadPostProfiles,
 } from "../../drizzle/schema";
 import {
   UPLOAD_POST_POLICY_VERSION,
   type UploadPostConnectionDetail,
+  type UploadPostComposerDraft,
   type UploadPostJobSummary,
   type UploadPostPlatform,
   type UploadPostProfileSummary,
@@ -231,6 +233,135 @@ async function resolveDb(db?: DrizzleDB | null): Promise<DrizzleDB> {
     });
   }
   return resolved;
+}
+
+function mapUploadPostComposerDraftRow(row: {
+  id: number;
+  profileId: number | null;
+  platform: string;
+  contentText: string | null;
+  contentLink: string | null;
+  mediaRefs: string[] | null;
+  createdAt: Date;
+  updatedAt: Date;
+}): UploadPostComposerDraft {
+  return {
+    id: row.id,
+    profileId: row.profileId,
+    platform: normalizePlatform(row.platform),
+    contentText: row.contentText,
+    contentLink: row.contentLink,
+    mediaRefs: Array.isArray(row.mediaRefs) ? row.mediaRefs : null,
+    createdAt: toIso(row.createdAt) ?? new Date().toISOString(),
+    updatedAt: toIso(row.updatedAt) ?? new Date().toISOString(),
+  };
+}
+
+export async function saveUploadPostComposerDraft(params: {
+  tenantId: string;
+  userId: number;
+  draftId?: number | null;
+  expectedUpdatedAt?: string | null;
+  profileId?: number | null;
+  platform: UploadPostPlatform;
+  contentText?: string | null;
+  contentLink?: string | null;
+  mediaRefs?: string[] | null;
+  db?: DrizzleDB | null;
+}): Promise<UploadPostComposerDraft> {
+  const db = await resolveDb(params.db);
+  const contentText = params.contentText?.trim() || null;
+  const contentLink = params.contentLink?.trim() || null;
+  const mediaRefs = params.mediaRefs?.map((reference) => reference.trim()).filter(Boolean) ?? null;
+  if (!contentText && !contentLink && !(mediaRefs?.length)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Add content, a link, or media before saving this draft." });
+  }
+
+  const profileId = params.profileId ?? null;
+  if (profileId !== null) {
+    const [profile] = await db.select({ id: uploadPostProfiles.id })
+      .from(uploadPostProfiles)
+      .where(and(
+        eq(uploadPostProfiles.id, profileId),
+        eq(uploadPostProfiles.tenantId, params.tenantId),
+        eq(uploadPostProfiles.userId, params.userId),
+      ))
+      .limit(1);
+    if (!profile) throw new TRPCError({ code: "NOT_FOUND", message: "Upload-Post profile not found." });
+  }
+
+  const now = new Date();
+  const values = {
+    profileId,
+    platform: params.platform,
+    contentText,
+    contentLink,
+    mediaRefs,
+    updatedAt: now,
+  };
+  if (params.draftId) {
+    const expectedUpdatedAt = params.expectedUpdatedAt ? new Date(params.expectedUpdatedAt) : null;
+    if (!expectedUpdatedAt || !Number.isFinite(expectedUpdatedAt.getTime())) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Reload this draft before saving changes." });
+    }
+    const nextUpdatedAt = new Date(Math.max(now.getTime(), expectedUpdatedAt.getTime() + 1));
+    const [row] = await db.update(uploadPostComposerDrafts)
+      .set({ ...values, updatedAt: nextUpdatedAt })
+      .where(and(
+        eq(uploadPostComposerDrafts.id, params.draftId),
+        eq(uploadPostComposerDrafts.tenantId, params.tenantId),
+        eq(uploadPostComposerDrafts.userId, params.userId),
+        eq(uploadPostComposerDrafts.updatedAt, expectedUpdatedAt),
+      ))
+      .returning();
+    if (!row) throw new TRPCError({ code: "CONFLICT", message: "This draft changed in another session. Reload it before saving." });
+    return mapUploadPostComposerDraftRow(row);
+  }
+
+  const [row] = await db.insert(uploadPostComposerDrafts)
+    .values({
+      tenantId: params.tenantId,
+      userId: params.userId,
+      ...values,
+      createdAt: now,
+    })
+    .returning();
+  if (!row) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to save Upload-Post draft." });
+  return mapUploadPostComposerDraftRow(row);
+}
+
+export async function listUploadPostComposerDrafts(params: {
+  tenantId: string;
+  userId: number;
+  db?: DrizzleDB | null;
+}): Promise<UploadPostComposerDraft[]> {
+  const db = await resolveDb(params.db);
+  const rows = await db.select().from(uploadPostComposerDrafts)
+    .where(and(
+      eq(uploadPostComposerDrafts.tenantId, params.tenantId),
+      eq(uploadPostComposerDrafts.userId, params.userId),
+    ))
+    .orderBy(desc(uploadPostComposerDrafts.updatedAt), desc(uploadPostComposerDrafts.id))
+    .limit(25);
+  return rows.map(mapUploadPostComposerDraftRow);
+}
+
+export async function deleteUploadPostComposerDraft(params: {
+  tenantId: string;
+  userId: number;
+  draftId: number;
+  db?: DrizzleDB | null;
+}): Promise<{ id: number; deleted: true }> {
+  const db = await resolveDb(params.db);
+  const [row] = await db.delete(uploadPostComposerDrafts)
+    .where(and(
+      eq(uploadPostComposerDrafts.id, params.draftId),
+      eq(uploadPostComposerDrafts.tenantId, params.tenantId),
+      eq(uploadPostComposerDrafts.userId, params.userId),
+    ))
+    .returning({ id: uploadPostComposerDrafts.id });
+  if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Upload-Post draft not found." });
+  return { id: row.id, deleted: true };
 }
 
 async function resolveConnectionRow(tenantId: string, userId: number, db?: DrizzleDB | null) {

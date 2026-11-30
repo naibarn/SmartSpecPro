@@ -9,16 +9,19 @@ import {
   completeUploadPostConnection,
   createUploadPostProfile,
   deleteUploadPostProfile,
+  deleteUploadPostComposerDraft,
   disconnectUploadPostConnection,
   generateUploadPostJwt,
   getUploadPostAnalytics,
   getUploadPostConnection,
   listUploadPostJobs,
+  listUploadPostComposerDrafts,
   listUploadPostPlatformPages,
   listUploadPostProfiles,
   publishUploadPostNow,
   refreshUploadPostConnection,
   scheduleUploadPostJob,
+  saveUploadPostComposerDraft,
   syncUploadPostJobStatuses,
   updateUploadPostQueueSettings,
   editUploadPostJob,
@@ -38,6 +41,23 @@ const queueSettingsSchema = z.object({
   maxPendingJobs: z.number().int().min(1).max(500),
   publishWindowMinutes: z.number().int().min(1).max(240),
   retryWindowMinutes: z.number().int().min(1).max(240),
+});
+
+const composerDraftInputSchema = z.object({
+  draftId: z.number().int().positive().optional(),
+  expectedUpdatedAt: z.string().datetime().optional(),
+  profileId: z.number().int().positive().optional().nullable(),
+  platform: platformSchema,
+  contentText: z.string().trim().max(2000).optional().nullable(),
+  contentLink: z.string().trim().url().max(2048).optional().nullable(),
+  mediaRefs: z.array(z.string().trim().url().max(2048)).max(10).optional().nullable(),
+}).superRefine((input, context) => {
+  if (!input.contentText && !input.contentLink && !(input.mediaRefs?.length)) {
+    context.addIssue({ code: "custom", path: ["contentText"], message: "Add content, a link, or media before saving this draft." });
+  }
+  if (input.draftId !== undefined && input.expectedUpdatedAt === undefined) {
+    context.addIssue({ code: "custom", path: ["expectedUpdatedAt"], message: "Reload this draft before saving changes." });
+  }
 });
 
 const baseUploadPostProcedure = protectedProcedure.use(async ({ ctx, next }) => {
@@ -79,6 +99,32 @@ export const uploadPostRouter = router({
       userId: ctx.user.id,
     });
   }),
+
+  listDrafts: uploadPostProcedure.query(async ({ ctx }) => {
+    return listUploadPostComposerDrafts({ tenantId: ctx.tenantId, userId: ctx.user.id });
+  }),
+
+  saveDraft: uploadPostRateLimitedProcedure
+    .input(composerDraftInputSchema)
+    .mutation(async ({ ctx, input }) => {
+      return saveUploadPostComposerDraft({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        draftId: input.draftId,
+        expectedUpdatedAt: input.expectedUpdatedAt,
+        profileId: input.profileId ?? null,
+        platform: input.platform,
+        contentText: input.contentText ?? null,
+        contentLink: input.contentLink ?? null,
+        mediaRefs: input.mediaRefs ?? null,
+      });
+    }),
+
+  deleteDraft: uploadPostRateLimitedProcedure
+    .input(z.object({ draftId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      return deleteUploadPostComposerDraft({ tenantId: ctx.tenantId, userId: ctx.user.id, draftId: input.draftId });
+    }),
 
   connect: uploadPostRateLimitedProcedure
     .input(z.object({

@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, CalendarDays, FileText, Megaphone, RefreshCcw, Send, Sparkles, X } from "lucide-react";
+import { AlertCircle, CalendarDays, FileText, Megaphone, RefreshCcw, Send, Sparkles, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { Button as AstryxButton } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 
 import { trpc } from "@/lib/trpc";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -23,7 +28,7 @@ import {
   type SocialPublishingPostSummary,
   truncateText,
 } from "@/types/social";
-import type { UploadPostPlatform } from "@shared/uploadPost";
+import type { UploadPostComposerDraft, UploadPostPlatform } from "@shared/uploadPost";
 
 const POST_LIMIT = 50;
 const DRAFT_CHARACTER_LIMIT = 2000;
@@ -87,6 +92,8 @@ export default function SocialPublishing() {
   const [scheduledAt, setScheduledAt] = useState(() => toDatetimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
   const [selectedUploadPostProfileId, setSelectedUploadPostProfileId] = useState<number | undefined>(undefined);
   const [uploadPostPlatform, setUploadPostPlatform] = useState<UploadPostPlatform>("facebook");
+  const [uploadPostDraftId, setUploadPostDraftId] = useState<number | undefined>(undefined);
+  const [uploadPostDraftUpdatedAt, setUploadPostDraftUpdatedAt] = useState<string | undefined>(undefined);
 
   const pagesQuery = trpc.socialPublishing.listPages.useQuery();
   const historyPagesQuery = trpc.socialPublishing.listHistoryPages.useQuery();
@@ -174,6 +181,30 @@ export default function SocialPublishing() {
     enabled: publishGateway === "upload_post",
     refetchInterval: publishGateway === "upload_post" ? 15_000 : false,
   });
+  const uploadPostDraftsQuery = trpc.uploadPost.listDrafts.useQuery(undefined, {
+    enabled: publishGateway === "upload_post",
+    refetchOnWindowFocus: false,
+  });
+  const uploadPostSaveDraftMutation = trpc.uploadPost.saveDraft.useMutation({
+    onSuccess: async (draft) => {
+      setUploadPostDraftId(draft.id);
+      setUploadPostDraftUpdatedAt(draft.updatedAt);
+      await utils.uploadPost.listDrafts.invalidate();
+      toast.success(t("publishing.uploadPost.draftSaved"));
+    },
+    onError: (error) => toast.error(error.message || t("publishing.uploadPost.draftSaveFailed")),
+  });
+  const uploadPostDeleteDraftMutation = trpc.uploadPost.deleteDraft.useMutation({
+    onSuccess: async (_result, variables) => {
+      if (uploadPostDraftId === variables.draftId) {
+        setUploadPostDraftId(undefined);
+        setUploadPostDraftUpdatedAt(undefined);
+      }
+      await utils.uploadPost.listDrafts.invalidate();
+      toast.success(t("publishing.uploadPost.draftDeleted"));
+    },
+    onError: (error) => toast.error(error.message || t("publishing.uploadPost.draftDeleteFailed")),
+  });
   const uploadPostPublishNowMutation = trpc.uploadPost.publishNow.useMutation({
     onSuccess: async () => {
       await uploadPostConnectionQuery.refetch();
@@ -229,7 +260,7 @@ export default function SocialPublishing() {
       .filter((value) => value.length > 0),
     [mediaRefsText],
   );
-  const requiresMediaRefs = selectedPage?.provider !== "meta";
+  const requiresMediaRefs = publishGateway === "native" && selectedPage?.provider !== "meta";
   const selectedPageReady = selectedPage ? selectedPage.publishingReady !== false : false;
   const selectedPageReadyLabel = selectedPageReady ? t("publishing.readyToPublish") : t("publishing.actionRequired");
   const selectedPageIssue = selectedPage?.publishingIssue ?? null;
@@ -366,7 +397,10 @@ export default function SocialPublishing() {
   const resetComposer = () => {
     setContentText("");
     setContentLink("");
+    setMediaRefsText("");
     setScheduledAt(toDatetimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
+    setUploadPostDraftId(undefined);
+    setUploadPostDraftUpdatedAt(undefined);
   };
 
   const createDraft = async () => {
@@ -446,9 +480,56 @@ export default function SocialPublishing() {
 
   const uploadPostProfiles = uploadPostConnectionQuery.data?.profiles ?? [];
   const uploadPostJobs = uploadPostConnectionQuery.data?.jobs ?? [];
+  const uploadPostDrafts = uploadPostDraftsQuery.data ?? [];
   const uploadPostSelectedProfile = uploadPostProfiles.find((profile) => profile.id === selectedUploadPostProfileId) ?? uploadPostProfiles[0] ?? null;
-  const uploadPostHasContent = contentText.trim().length > 0 || mediaRefs.length > 0;
+  const uploadPostHasContent = contentText.trim().length > 0 || contentLink.trim().length > 0 || mediaRefs.length > 0;
   const uploadPostCanSchedule = isScheduleInRange(scheduledAt);
+  const uploadPostBusy = uploadPostSaveDraftMutation.isPending || uploadPostPublishNowMutation.isPending || uploadPostScheduleMutation.isPending;
+
+  const handleUploadPostSaveDraft = async () => {
+    if (!uploadPostHasContent) {
+      toast.error(t("publishing.errors.addContentOrMediaFirst"));
+      return;
+    }
+    try {
+      await uploadPostSaveDraftMutation.mutateAsync({
+        draftId: uploadPostDraftId,
+        expectedUpdatedAt: uploadPostDraftUpdatedAt,
+        profileId: uploadPostSelectedProfile?.id ?? null,
+        platform: uploadPostPlatform,
+        contentText: contentText.trim() || null,
+        contentLink: contentLink.trim() || null,
+        mediaRefs: mediaRefs.length > 0 ? mediaRefs : null,
+      });
+    } catch {
+      // Preserve the current editor contents so the user can retry.
+    }
+  };
+
+  const handleLoadUploadPostDraft = (draft: UploadPostComposerDraft) => {
+    setUploadPostDraftId(draft.id);
+    setUploadPostDraftUpdatedAt(draft.updatedAt);
+    setSelectedUploadPostProfileId(draft.profileId ?? undefined);
+    setUploadPostPlatform(draft.platform);
+    setContentText(draft.contentText ?? "");
+    setContentLink(draft.contentLink ?? "");
+    setMediaRefsText((draft.mediaRefs ?? []).join("\n"));
+    toast.success(t("publishing.uploadPost.draftLoaded"));
+  };
+
+  const handleDeleteUploadPostDraft = async (draftId: number) => {
+    if (!window.confirm(t("publishing.uploadPost.confirmDeleteDraft"))) return;
+    try {
+      await uploadPostDeleteDraftMutation.mutateAsync({ draftId });
+    } catch {
+      // The list remains intact if the delete does not complete.
+    }
+  };
+
+  const handleStartNewUploadPostDraft = () => {
+    setUploadPostDraftId(undefined);
+    setUploadPostDraftUpdatedAt(undefined);
+  };
 
   const handleUploadPostPublishNow = async () => {
     if (!uploadPostSelectedProfile) {
@@ -515,10 +596,14 @@ export default function SocialPublishing() {
       badge={
         <div className="flex flex-wrap items-center gap-2">
           <Badge className="rounded-full bg-slate-100 text-slate-700 hover:bg-slate-100">
-            {selectedPage ? `${selectedPage.label} · ${selectedPage.provider}` : t("publishing.noPageSelected")}
+            {publishGateway === "native"
+              ? selectedPage ? `${selectedPage.label} · ${selectedPage.provider}` : t("publishing.noPageSelected")
+              : uploadPostSelectedProfile?.displayName || uploadPostSelectedProfile?.platformPageId || t("publishing.uploadPost.noProfileSelected")}
           </Badge>
           <Badge className="rounded-full bg-white/80 text-slate-700 hover:bg-white/80">
-            {selectedPageReadyLabel}
+            {publishGateway === "native"
+              ? selectedPageReadyLabel
+              : uploadPostSelectedProfile?.status === "active" ? t("publishing.readyToPublish") : t("publishing.actionRequired")}
           </Badge>
         </div>
       }
@@ -644,30 +729,49 @@ export default function SocialPublishing() {
                   {t("publishing.uploadPost.laneDescription")}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    className="gap-2 rounded-xl bg-emerald-600 text-white hover:bg-emerald-500"
-                    onClick={() => void handleUploadPostPublishNow()}
-                    disabled={uploadPostPublishNowMutation.isPending || !uploadPostSelectedProfile || !uploadPostHasContent}
-                  >
-                    <Send className="h-4 w-4" />
-                    {t("publishing.uploadPost.now")}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="gap-2 rounded-xl border-emerald-200 bg-white"
-                    onClick={() => void handleUploadPostSchedule()}
-                    disabled={uploadPostScheduleMutation.isPending || !uploadPostSelectedProfile || !uploadPostHasContent || !uploadPostCanSchedule}
-                  >
-                    <CalendarDays className="h-4 w-4" />
-                    {t("publishing.uploadPost.schedule")}
-                  </Button>
-                  <p className="text-sm text-slate-500">
-                    {t("publishing.uploadPost.jobsInHistory", { count: uploadPostJobs.length })}
-                  </p>
-                </div>
+                <p className="text-sm text-slate-500">
+                  {t("publishing.uploadPost.jobsInHistory", { count: uploadPostJobs.length })}
+                </p>
+
+                <VStack as="section" gap={3} aria-label={t("publishing.uploadPost.draftsTitle")}>
+                  <header>
+                    <Heading level={3}>{t("publishing.uploadPost.draftsTitle")}</Heading>
+                    <Text type="supporting">{t("publishing.uploadPost.draftsDescription")}</Text>
+                  </header>
+                  {uploadPostDraftsQuery.isLoading ? <Text type="supporting">{t("publishing.uploadPost.draftsLoading")}</Text> : null}
+                  {uploadPostDraftsQuery.error ? <Text role="alert">{t("publishing.uploadPost.draftsUnavailable")}</Text> : null}
+                  {!uploadPostDraftsQuery.isLoading && !uploadPostDraftsQuery.error && uploadPostDrafts.length === 0
+                    ? <Text type="supporting">{t("publishing.uploadPost.draftsEmpty")}</Text>
+                    : null}
+                  {uploadPostDrafts.map((draft) => (
+                    <HStack key={draft.id} as="article" gap={2} wrap="wrap" vAlign="center">
+                      <Text weight="semibold">{draft.contentText || draft.contentLink || t("publishing.uploadPost.untitledDraft")}</Text>
+                      <Text type="supporting">{draft.platform} · {formatRelativeTime(draft.updatedAt)}</Text>
+                      <AstryxButton
+                        label={t("publishing.uploadPost.loadDraft")}
+                        variant="secondary"
+                        onClick={() => handleLoadUploadPostDraft(draft)}
+                      />
+                      <AstryxButton
+                        label={t("publishing.uploadPost.deleteDraft")}
+                        variant="destructive"
+                        icon={<Trash2 className="h-4 w-4" />}
+                        isLoading={uploadPostDeleteDraftMutation.isPending}
+                        onClick={() => void handleDeleteUploadPostDraft(draft.id)}
+                      />
+                    </HStack>
+                  ))}
+                  {uploadPostDraftId ? (
+                    <HStack gap={2} wrap="wrap" vAlign="center">
+                      <Text type="supporting">{t("publishing.uploadPost.editingDraft")}</Text>
+                      <AstryxButton
+                        label={t("publishing.uploadPost.startNewDraft")}
+                        variant="ghost"
+                        onClick={handleStartNewUploadPostDraft}
+                      />
+                    </HStack>
+                  ) : null}
+                </VStack>
 
                 {uploadPostJobs.length > 0 ? (
                   <div className="rounded-2xl border border-emerald-100 bg-white/90 p-4">
@@ -856,6 +960,8 @@ export default function SocialPublishing() {
                 </div>
               </div>
 
+              {publishGateway === "native" ? (
+                <>
               <div className="grid gap-3 md:grid-cols-[1.2fr_0.8fr]">
                 <label className="space-y-2">
                   <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500">{t("publishing.composer.page")}</span>
@@ -960,6 +1066,8 @@ export default function SocialPublishing() {
                   </AlertDescription>
                 </Alert>
               ) : null}
+                </>
+              ) : null}
             </div>
 
             <div className="space-y-4 border-t border-slate-100 pt-5">
@@ -1018,8 +1126,8 @@ export default function SocialPublishing() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                {publishGateway === "native" ? (
+              {publishGateway === "native" ? (
+                <div className="flex flex-wrap items-center gap-3">
                   <Button
                     type="button"
                     variant="outline"
@@ -1030,7 +1138,6 @@ export default function SocialPublishing() {
                     <FileText className="h-4 w-4" />
                     {t("publishing.composer.saveDraft")}
                   </Button>
-                ) : null}
                 <Button
                   type="button"
                   className="gap-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800"
@@ -1059,9 +1166,37 @@ export default function SocialPublishing() {
                 ) : (
                   <p className="text-sm text-slate-500">{t("publishing.composer.noConnectedPageSelected")}</p>
                 )}
-              </div>
+                </div>
+              ) : (
+                <HStack gap={2} wrap="wrap" vAlign="center">
+                  <AstryxButton
+                    label={t("publishing.uploadPost.saveDraft")}
+                    variant="secondary"
+                    isLoading={uploadPostSaveDraftMutation.isPending}
+                    isDisabled={!uploadPostHasContent || uploadPostSaveDraftMutation.isPending}
+                    icon={<FileText className="h-4 w-4" />}
+                    onClick={() => void handleUploadPostSaveDraft()}
+                  />
+                  <AstryxButton
+                    label={t("publishing.uploadPost.now")}
+                    variant="primary"
+                    isLoading={uploadPostPublishNowMutation.isPending}
+                    isDisabled={!uploadPostSelectedProfile || !uploadPostHasContent || uploadPostBusy}
+                    icon={<Send className="h-4 w-4" />}
+                    onClick={() => void handleUploadPostPublishNow()}
+                  />
+                  <AstryxButton
+                    label={t("publishing.uploadPost.schedule")}
+                    variant="secondary"
+                    isLoading={uploadPostScheduleMutation.isPending}
+                    isDisabled={!uploadPostSelectedProfile || !uploadPostHasContent || !uploadPostCanSchedule || uploadPostBusy}
+                    icon={<CalendarDays className="h-4 w-4" />}
+                    onClick={() => void handleUploadPostSchedule()}
+                  />
+                </HStack>
+              )}
 
-              {selectedPageId ? (
+              {publishGateway === "native" && selectedPageId ? (
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-sm text-slate-600">
                   <div className="flex items-start gap-3">
                     <FileText className="mt-0.5 h-4 w-4 text-slate-500" />

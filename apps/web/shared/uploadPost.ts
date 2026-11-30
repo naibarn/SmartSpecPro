@@ -140,3 +140,14 @@ export interface UploadPostJobSummary {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface UploadPostComposerDraft {
+  id: number;
+  profileId: number | null;
+  platform: UploadPostPlatform;
+  contentText: string | null;
+  contentLink: string | null;
+  mediaRefs: string[] | null;
+  createdAt: string;
+  updatedAt: string;
+}

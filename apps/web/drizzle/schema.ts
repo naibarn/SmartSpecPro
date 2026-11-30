@@ -23762,6 +23762,41 @@ export const uploadPostJobs = pgTable(
 export type UploadPostJob = typeof uploadPostJobs.$inferSelect;
 export type InsertUploadPostJob = typeof uploadPostJobs.$inferInsert;
 
+/** User-authored unpublished content kept separate from provider delivery jobs. */
+export const uploadPostComposerDrafts = pgTable(
+  "upload_post_composer_drafts",
+  {
+    id: serial("id").primaryKey(),
+    tenantId: varchar("tenant_id", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    profileId: integer("profile_id").references(() => uploadPostProfiles.id, { onDelete: "set null" }),
+    platform: varchar("platform", { length: 50 }).notNull(),
+    contentText: text("content_text"),
+    contentLink: text("content_link"),
+    mediaRefs: jsonb("media_refs").$type<string[]>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("upload_post_composer_drafts_tenant_user_updated_idx").on(t.tenantId, t.userId, t.updatedAt),
+    check(
+      "upload_post_composer_drafts_nonempty_check",
+      sql`${t.contentText} IS NOT NULL OR ${t.contentLink} IS NOT NULL OR (jsonb_typeof(${t.mediaRefs}) = 'array' AND jsonb_array_length(${t.mediaRefs}) > 0)`,
+    ),
+    check(
+      "upload_post_composer_drafts_media_refs_array_check",
+      sql`${t.mediaRefs} IS NULL OR jsonb_typeof(${t.mediaRefs}) = 'array'`,
+    ),
+  ],
+);
+
+export type UploadPostComposerDraft = typeof uploadPostComposerDrafts.$inferSelect;
+export type InsertUploadPostComposerDraft = typeof uploadPostComposerDrafts.$inferInsert;
+
 export const metaAppConfigurations = pgTable(
   "meta_app_configurations",
   {
