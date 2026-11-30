@@ -40,7 +40,6 @@ import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaIm
 import {
   isStagedProductFrameBlocked,
   isStagedProductReference,
-  selectStagedPrimaryProductReference,
   type StagedProductCrop,
   type StagedProductFidelity,
 } from "@shared/marketplaceAutoReview/stagedProductFidelity";
@@ -1403,8 +1402,18 @@ export function StagedCheckpointReviewPanel(props: {
     seededRunIdRef.current = props.runId;
     setSilenceTrimDraft(null);
     const manifest = Array.isArray(props.state.referenceManifest) ? props.state.referenceManifest : [];
-    manifestOverrideRef.current = manifest;
-    setManifestOverride(manifest);
+    const primaryIndex = manifest.findIndex(item => item.role === "product");
+    const canonicalIndex = primaryIndex >= 0
+      ? primaryIndex
+      : manifest.findIndex(item => item.role !== "character");
+    const normalizedManifest = canonicalIndex >= 0 && manifest[canonicalIndex].active === false
+      ? manifest.map((item, index) => index === canonicalIndex ? { ...item, active: true } : item)
+      : manifest;
+    manifestOverrideRef.current = normalizedManifest;
+    setManifestOverride(normalizedManifest);
+    if (normalizedManifest !== manifest) {
+      props.onUpdateReferenceManifest?.(normalizedManifest);
+    }
   }, [props.runId, props.state]);
 
   const rawManifest: ReferenceManifestItem[] = manifestOverride ?? [];
@@ -1417,7 +1426,10 @@ export function StagedCheckpointReviewPanel(props: {
     () => rawManifest.filter(item => item.role !== "character"),
     [rawManifest]
   );
-  const primaryProductReference = productManifest.find(isStagedProductReference);
+  const primaryProductReference =
+    productManifest.find(item => item.role === "product") ??
+    productManifest.find(isStagedProductReference) ??
+    productManifest[0];
   const productReferenceChangePending = props.pendingAction === "update-manifest";
   // Two-character-conversation cap (planning/marketplace-two-character-
   // conversation/plan.md §3.8): the backend derives `conversationMode` from
@@ -1615,11 +1627,6 @@ export function StagedCheckpointReviewPanel(props: {
     props.onUpdateReferenceManifest?.(next);
   };
 
-  const choosePrimaryProduct = (url: string, bundle = false) => {
-    applyManifestUpdate(current => selectStagedPrimaryProductReference(current, url, bundle)
-      .map((item, index) => ({ ...item, index: index + 1 })));
-  };
-
   const handleFileInputs = (
     files: FileList | null,
     type: "character" | "product"
@@ -1670,11 +1677,7 @@ export function StagedCheckpointReviewPanel(props: {
               }
               itemsToAdd = newItems;
             }
-            const references = [...current, ...itemsToAdd];
-            const selected = type === "product" && props.state?.productReferenceIssue && itemsToAdd.length === 1
-              ? selectStagedPrimaryProductReference(references, itemsToAdd[0].url)
-              : references;
-            return selected.map((item, idx) => ({
+            return [...current, ...itemsToAdd].map((item, idx) => ({
               ...item,
               index: idx + 1,
             }));
@@ -4015,16 +4018,10 @@ export function StagedCheckpointReviewPanel(props: {
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-600 leading-normal">
-                  เปลี่ยน @Image1 โดยกด “ใช้ภาพนี้เป็นภาพหลัก” ใต้รูปที่ต้องการ
-                  · ใช้ช่องติ๊กเปิดหรือปิดภาพที่จะส่งให้ AI
+                  ภาพแรกเป็นภาพอ้างอิงหลัก @Image1 ระบบจะรักษาสี สูตร และจำนวนสินค้าที่เห็นในภาพโดยอัตโนมัติ ไม่ต้องเลือกชุดสินค้า
+                  · ภาพอื่นใช้เป็นมุมอ้างอิงเสริม เปิดหรือปิดได้จากช่องติ๊ก
+                  · เลข @Image เริ่มนับใหม่ในแต่ละช็อต ช็อตที่ไม่มีสินค้า @Image1 อาจเป็นภาพตัวละคร
                 </p>
-                {props.state.productReferenceIssue && primaryProductReference ? (
-                  <Text as="p" type="supporting" role="status">
-                    {props.state.productReferenceIssue === "multiple_products"
-                      ? "ระบบจะใช้ @Image1 เป็นภาพอ้างอิงและทำงานต่ออัตโนมัติ ไม่ต้องเลือกสูตรหรือยืนยันชุดสินค้า หากต้องการเปลี่ยนภาพหลัก ให้กด “ใช้ภาพนี้เป็นภาพหลัก” ใต้รูปที่ต้องการ"
-                      : "ระบบจะยึดภาพหลักเป็นภาพอ้างอิงและทำงานต่ออัตโนมัติ ไม่ต้องเลือกภาพเพิ่มเติม คุณปิดภาพที่ไม่ใช่มุมของสินค้าชิ้นเดียวกันได้จากรายการด้านล่าง"}
-                  </Text>
-                ) : null}
 
                 <details className="rounded-lg border border-sky-200 bg-white/80 px-3 py-2">
                   <summary className="cursor-pointer select-none text-xs font-semibold text-sky-900">
@@ -4058,8 +4055,8 @@ export function StagedCheckpointReviewPanel(props: {
                         <label className="flex items-center gap-1.5 cursor-pointer text-[10px] font-semibold text-slate-800">
                           <input
                             type="checkbox"
-                            disabled={productReferenceChangePending}
-                            checked={item.active !== false}
+                            disabled={productReferenceChangePending || item.url === primaryProductReference?.url}
+                            checked={item.url === primaryProductReference?.url || item.active !== false}
                             onChange={() => toggleReferenceItemActive(item.url)}
                             className="rounded border-slate-300 text-sky-600 focus:ring-sky-500"
                           />
@@ -4068,17 +4065,7 @@ export function StagedCheckpointReviewPanel(props: {
                           </span>
                         </label>
                         {item.url === primaryProductReference?.url ? (
-                          <Text type="supporting">@Image1 · {item.productBundle ? "สินค้าทั้งชุด" : "ภาพหลัก"}</Text>
-                        ) : props.onUpdateReferenceManifest ? (
-                          <Button
-                            type="button"
-                            label="ใช้ภาพนี้เป็นภาพหลัก (@Image1)"
-                            size="sm"
-                            variant="primary"
-                            isLoading={productReferenceChangePending}
-                            onClick={() => choosePrimaryProduct(item.url)}>
-                            ใช้ภาพนี้เป็นภาพหลัก (@Image1)
-                          </Button>
+                          <Text type="supporting">@Image1 · ภาพหลัก ยึดทุกสี/สูตรที่เห็นในภาพ</Text>
                         ) : null}
                         <div className="flex items-center justify-between">
                           <span className="text-[9px] text-slate-500">
@@ -4086,16 +4073,18 @@ export function StagedCheckpointReviewPanel(props: {
                               ? "☑️ พร้อมส่ง AI"
                               : "⏹️ ปิดใช้งาน"}
                           </span>
-                          <button
-                            type="button"
-                            disabled={productReferenceChangePending}
-                            onClick={() => removeReferenceItem(item.url)}
-                            className="text-slate-600 hover:text-rose-600 transition p-0.5"
-                            title="ลบภาพสินค้า"
-                            aria-label="ลบภาพสินค้า"
-                          >
-                            🗑️
-                          </button>
+                          {item.url !== primaryProductReference?.url ? (
+                            <button
+                              type="button"
+                              disabled={productReferenceChangePending}
+                              onClick={() => removeReferenceItem(item.url)}
+                              className="text-slate-600 hover:text-rose-600 transition p-0.5"
+                              title="ลบภาพสินค้าเสริม"
+                              aria-label="ลบภาพสินค้าเสริม"
+                            >
+                              🗑️
+                            </button>
+                          ) : null}
                         </div>
                       </div>
                     </div>
@@ -5202,22 +5191,8 @@ export function StagedCheckpointReviewPanel(props: {
                             </button>
                             <VStack gap={0} className="min-w-0">
                               <Text as="p" type="label">ภาพสินค้าหลัก</Text>
-                              <Text as="p" type="supporting">ช็อตนี้ใช้ @Image1 · เปลี่ยนภาพหลักสำหรับการสร้างภาพครั้งถัดไปได้จากรายการภาพสินค้า</Text>
+                              <Text as="p" type="supporting">ช็อตนี้อ้างอิงภาพหลัก @Image1 และรักษาสี/สูตรที่เห็น ระบบเลือกโฟกัสตามเนื้อหาช็อตโดยไม่ต้องเปลี่ยนภาพหลัก</Text>
                             </VStack>
-                            <Button
-                              type="button"
-                              label="เปลี่ยนภาพหลัก"
-                              size="sm"
-                              variant="primary"
-                              aria-controls="staged-product-references"
-                              onClick={() => {
-                                document
-                                  .getElementById("staged-product-references")
-                                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                              }}
-                            >
-                              เปลี่ยนภาพหลัก
-                            </Button>
                           </HStack>
                         ) : null}
                         {shot.productFidelity && productFidelityHeld ? (

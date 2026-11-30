@@ -41,14 +41,18 @@ export function currentStagedProductReferenceAssessment(
   const refs = stagedProductReferenceSet(metadata.customReferenceManifest);
   const assessment = metadata.stagedPipeline?.productReferenceAssessment;
   const parsed = referenceAssessmentSchema.safeParse(assessment);
+  const isCurrent = parsed.success && assessment.hash === refs.hash;
+  const status = isCurrent ? parsed.data.status : undefined;
+  // A primary listing image can intentionally show several colors or formula
+  // variants. Treat that visible assortment as the intended product set so
+  // the workflow can continue without asking the user to choose a bottle.
+  const bundle = refs.bundle || status === "multiple_products";
   return {
     ...refs,
-    status:
-      parsed.success && assessment.hash === refs.hash
-        ? parsed.data.status
-        : undefined,
+    bundle,
+    status,
     crops:
-      parsed.success && assessment.hash === refs.hash ? parsed.data.crops : [],
+      isCurrent && !bundle ? parsed.data.crops : [],
   };
 }
 
@@ -123,11 +127,10 @@ export async function assessStagedProductReferenceImages(
     prompt: [
       'Return {"status":"ready|multiple_products|conflicting_angles|unavailable","crops":[]}.',
       "Classify only purchasable items shown in the product references. Ignore decorative props, graphics, people, and repeated views of the very same item.",
-      "Use conflicting_angles if a supplementary image depicts a visibly different product, formula, size, color variant, or assortment from the primary image, or contains extra variants absent from the primary. A close-up or another view of the same item is fine.",
       input.bundle
-        ? "The user selected the full primary assortment as the intended set. Multiple items in the primary itself are allowed. Supplementary images must show the same set or close-ups of items in that set."
-        : "Use multiple_products if the primary shows multiple distinct purchasable items or variants with no single unambiguous subject. Green, pink, and blue formula bottles in the same cover are distinct variants even if the bottle shape is shared.",
-      "Use unavailable if the evidence is too poor to classify; otherwise use ready for an unambiguous consistent reference set.",
+        ? "The primary image is the canonical product assortment. Multiple colors, formulas, or items visible together in it are intended members of the same set. A supplementary image is consistent when it shows that same set or a close-up of any member already visible in the primary."
+        : "The primary image is the canonical product reference. If it shows multiple colors or formula variants, treat those visible variants as an intended assortment and report multiple_products; do not ask the user to choose one. A supplementary image is consistent when it shows a close-up of an item or variant already visible in the primary.",
+      "Use conflicting_angles only when a supplementary image clearly introduces a product, size, formula, or color variant absent from the primary image. Use unavailable if the evidence is too poor to classify; otherwise use ready for a consistent reference set.",
       'For multiple_products only, optionally suggest up to 6 complete individual items in the primary image that can be cropped without cutting off any part or including a second product. For each return {"label":"short Thai color or variant label", "x":0.1,"y":0.2,"width":0.2,"height":0.5} using fractions of the full primary image measured from the top-left. Leave crops empty if they cannot be isolated confidently.',
     ].join("\n"),
   });
@@ -155,8 +158,8 @@ export async function verifyStagedProductImage(
             'Return exactly one of {"verdict":"matched","reason":null}, {"verdict":"mismatch","reason":"shape|color|components|count|missing"}, or {"verdict":"review","reason":"occluded|uncertain"}.',
             "Compare the product in the generated shot against the primary reference. Supplementary views clarify the same target only. Inspect silhouette and proportions, package color, and physical parts such as the cap or pump and their placement. A generic white dispenser in place of a colored bottle is a mismatch. Neutralized or unreadable logos and text, lighting, perspective, and small cosmetic differences alone are acceptable.",
             input.bundle
-              ? "For the selected set, check the distinct items and their count against the primary image."
-              : "The intended subject is a single reference product. If the primary reference still contains several distinct candidate variants and the intended variant cannot be established, return review rather than guessing.",
+              ? "The primary reference may show an assortment of color or formula variants. Every visible product must match an item in that assortment. A shot may focus on one member when its approved action demonstrates that item; do not call a clear matching close-up a count mismatch only because the full assortment is not in frame."
+              : "The primary reference may show multiple color or formula variants. Use the exact visible item or items from that image; when the approved action focuses on one item, a matching close-up is valid and must not be treated as a count mismatch.",
             "Return mismatch only for a clear visible discrepancy or clear absence when the shot should show the product. For occlusion, tiny scale, poor evidence, or conflicting evidence use review. Use matched only when the visible physical identity is sufficiently clear.",
           ].join("\n"),
         })

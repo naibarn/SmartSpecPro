@@ -2080,7 +2080,12 @@ async function handleImageProvider(params: {
       // it with "completed" on success, and the provider-failure path clears
       // the whole record, so this only ever describes a live task.
       status: "submitted",
-      productReferenceSet: stagedProductReferenceSet(productVisible ? productItems : []),
+      productReferenceSet: {
+        ...stagedProductReferenceSet(productVisible ? productItems : []),
+        bundle: productVisible
+          ? currentStagedProductReferenceAssessment(metadata).bundle
+          : false,
+      },
       submittedAt: new Date().toISOString(),
       creditAmount: submitted.amount,
       creditTransactionId: submitted.transactionId,

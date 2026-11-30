@@ -5082,7 +5082,6 @@ export function buildStagedSingleShotRefreshInput(input: {
     shotId: input.shotId,
   });
   const activeManifestItems = customManifest.filter((item: any) => item.active);
-  const { bundle: productBundle } = stagedProductReferenceSet(activeManifestItems);
   const productVisible = isStagedProductVisibleInShot(
     planShot,
     plan.product.productName,
@@ -5238,7 +5237,7 @@ export function buildStagedSingleShotRefreshInput(input: {
       visual_summary: [
         planShot.visualSummary,
         input.stage !== "video" && productVisible
-          ? `PRODUCT REFERENCE ONLY: @Image1 is the primary source of product appearance and identity. ${productBundle ? "Show the confirmed set from @Image1 with the same number and types of items." : "Show only the exact selected item and variant in @Image1. Additional references may clarify the same item's appearance."} In the output prompt, name only clearly visible distinguishing physical features from the supplied image: silhouette, proportions, package colors, and the number, placement, shape and color of parts such as the cap or pump. Keep those features intact when neutralizing logos and readable text. Never infer unseen features or follow conflicting product details from the story. Frame the product clearly enough to recognize its identity.`
+          ? `PRODUCT REFERENCE ONLY: @Image1 is the fixed primary source of product appearance and identity; do not ask the user to select a formula, color, or product set. Treat all clearly visible colors and variants in @Image1 as valid members of the intended product assortment. For a general product display preserve the visible assortment; focus on one member only when the approved action calls for it, and only choose a variant visible in @Image1. Additional references may clarify only products already visible in the primary image. Name only clearly visible distinguishing physical features: silhouette, proportions, package colors, and the number, placement, shape and color of parts such as the cap or pump. Never infer unseen features or follow conflicting product details from the story. Frame the product clearly enough to recognize its identity.`
           : null,
         planShot.cameraDirection
           ? `Camera/framing: ${planShot.cameraDirection}`
