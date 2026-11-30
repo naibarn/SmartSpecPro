@@ -32,14 +32,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+    "expected_canonical_sha": "c410d9709e2822ff7623a3098767fef426074fb6",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
-    "next_action": "Complete the remaining acceptance gaps listed in implementation-result-2026-11-30.md.",
+    "next_action": "Implement bounded tenant-owned media OCR/ASR/frame scans through canonical worker_jobs/outbox with explicit consent, bounded provider work, and digest-bound receipt persistence. Keep unsupported media and unverified legal/platform policy paths fail-closed; continue universal generation checks and operable recovery flows.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Both DEV targets serve integrated source SHAs 9079aca25c5e777b5287a0c558fd5426fbfd8d56 (Legacy) and 79822daa2fb36bf794ce221453dacb6cc32e53ab (Modular). Migrations 0462 and 0463 are applied. Commercial publishing remains closed for unresolved legal coverage. Next: multimodal worker scans, universal generation and due-time dispatch checks, repair flows, legal review and tenant-isolation UAT.",
+    "resume_point": "Legacy source c410d9709e2822ff7623a3098767fef426074fb6 is integrated and the Auto Review setup route now displays product classification, authorization, license, finding, source and policy status with recheck/evidence navigation. Focused UI tests pass 5/5. DEV deploy for c410d9709 is pending. Existing media publish path remains fail-closed because stored media bytes are not scanned; next implement a consent-bound worker_jobs/outbox scan and digest receipt. Scheduled UploadPost dispatch already calls validateLegacyCommercialPublish immediately before the provider request; update implementation report to remove its stale contrary gap.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -48,8 +48,8 @@
     "evidence": [
       "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md"
     ],
-    "next_action": "Resume from implementation-result-2026-11-30.md: implement media scans through canonical worker_jobs/outbox, complete missing generation and scheduled-dispatch gates, then deliver repair UI and authorized legal/tenant-isolation UAT.",
-    "rationale": "The shared evaluator, adapters, selected workflow/publishing integrations, UI, migrations and both DEV deployments are integrated; multimodal, universal generation, repair, due-time UploadPost and legal-review/UAT requirements remain open.",
+    "next_action": "Implement consent-bound media scanning via existing worker_jobs/outbox and connect completed scan evidence to publish gates; then complete missing generation-stage checks, repair workflows, and authenticated tenant-isolation UAT.",
+    "rationale": "The shared evaluator, policy registry, Legacy adapter, selected workflow/publish integrations, additive schema and product/admin UI are integrated. Auto Review setup exposes compliance before generation. Media-byte analysis, universal generation checkpoints, operational recovery actions, legal reviewer validation and authenticated UAT remain open.",
     "residual_requirements": [
       "REQ-45519EB64D30",
       "REQ-EBB72FA5325D",
@@ -133,7 +133,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 7,
+  "generation": 9,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -152,7 +152,8 @@
   "implementation": {
     "checkpoint_shas": [
       "79822daa2fb36bf794ce221453dacb6cc32e53ab",
-      "9079aca25c5e777b5287a0c558fd5426fbfd8d56"
+      "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+      "c410d9709e2822ff7623a3098767fef426074fb6"
     ],
     "mapping": [
       {
@@ -189,7 +190,7 @@
   },
   "integration": {
     "canonical_ref": "SmartSpecPro origin/main + smartaihub-platform origin/main",
-    "canonical_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+    "canonical_sha": "c410d9709e2822ff7623a3098767fef426074fb6",
     "integrated": true,
     "integrated_at": "2026-11-30T14:31:48Z"
   },
@@ -199,7 +200,8 @@
     "state_evidence": [
       "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
       "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-      "79822daa2fb36bf794ce221453dacb6cc32e53ab"
+      "79822daa2fb36bf794ce221453dacb6cc32e53ab",
+      "c410d9709e2822ff7623a3098767fef426074fb6"
     ]
   },
   "manual_decisions": {
@@ -233,8 +235,8 @@
       "evidence": [
         "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md"
       ],
-      "next_action": "Resume from implementation-result-2026-11-30.md: implement media scans through canonical worker_jobs/outbox, complete missing generation and scheduled-dispatch gates, then deliver repair UI and authorized legal/tenant-isolation UAT.",
-      "rationale": "The shared evaluator, adapters, selected workflow/publishing integrations, UI, migrations and both DEV deployments are integrated; multimodal, universal generation, repair, due-time UploadPost and legal-review/UAT requirements remain open.",
+      "next_action": "Implement consent-bound media scanning via existing worker_jobs/outbox and connect completed scan evidence to publish gates; then complete missing generation-stage checks, repair workflows, and authenticated tenant-isolation UAT.",
+      "rationale": "The shared evaluator, policy registry, Legacy adapter, selected workflow/publish integrations, additive schema and product/admin UI are integrated. Auto Review setup exposes compliance before generation. Media-byte analysis, universal generation checkpoints, operational recovery actions, legal reviewer validation and authenticated UAT remain open.",
       "residual_requirements": [
         "REQ-45519EB64D30",
         "REQ-EBB72FA5325D",
@@ -266,7 +268,8 @@
       "state_evidence": [
         "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
         "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
-        "79822daa2fb36bf794ce221453dacb6cc32e53ab"
+        "79822daa2fb36bf794ce221453dacb6cc32e53ab",
+        "c410d9709e2822ff7623a3098767fef426074fb6"
       ]
     },
     "reconciliation_confidence": {
@@ -2143,7 +2146,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-11-30T14:34:38.211856Z",
+  "updated_at": "2026-11-30T17:52:44.590882Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [

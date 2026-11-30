@@ -5,8 +5,8 @@
 - Lifecycle: `PARTIAL_INTEGRATED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 52 unresolved of 52
-- Next action: Resume from implementation-result-2026-11-30.md: implement media scans through canonical worker_jobs/outbox, complete missing generation and scheduled-dispatch gates, then deliver repair UI and authorized legal/tenant-isolation UAT.
-- Manifest generation: 7
+- Next action: Implement consent-bound media scanning via existing worker_jobs/outbox and connect completed scan evidence to publish gates; then complete missing generation-stage checks, repair workflows, and authenticated tenant-isolation UAT.
+- Manifest generation: 9
 
 ## Source-declared status and relationship claims
 

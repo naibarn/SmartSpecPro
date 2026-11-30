@@ -2,6 +2,12 @@
 
 **Outcome: PARTIAL, deployed to DEV.** SPEC-327 is active and implemented as an additive shared Core service with a Legacy adapter. Commercial publishing fails closed when policy coverage, product classification, required evidence, or the Core service is unresolved. This is not a legal-compliance certification and does not enable Production.
 
+## Incremental checkpoint — 2026-11-30
+
+- Legacy source checkpoint `c410d9709e2822ff7623a3098767fef426074fb6` adds a product-compliance summary to the authenticated Auto Review setup route. It shows category/classification, product authorization, advertising-license and assessment states, scoped findings and policy sources; it offers a server-backed recheck and evidence-review navigation while preserving draft generation on lookup failure.
+- Focused UI verification: `MarketplaceAutoReviewCompliancePanel.test.tsx` and `MarketplaceAutoReviewSetupPage.test.tsx`, **2 files / 5 tests passed**. These tests establish the component and route composition only; this checkpoint has not yet been built or deployed, and is not browser-UAT evidence.
+- Code inspection confirms scheduled Upload-Post dispatch calls `validateLegacyCommercialPublish` after it claims the due row and before it resolves the provider connection or calls the provider (`apps/web/server/services/uploadPostService.ts:1258`). The earlier gap claiming the due-time check was absent is incorrect and is removed below.
+
 The discovery, repository mapping, regulatory source survey, API/DB/UI proposals, governance model, and implementation roadmap remain in [`docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md`](../../../../docs/architecture/product-advertising-compliance-engine-audit-2026-11-30.md). This file records implementation and runtime evidence discovered after approval.
 
 ## Integrated source and DEV releases
@@ -55,7 +61,7 @@ No external provider credentials were available, so there is no automated regula
 2. Add structured claim detection for scripts, storyboard text, captions, hashtags, and creative. Model output may produce review candidates only; legal decisions remain registry-backed.
 3. Complete checks at all Auto Review script/storyboard and image/video generation checkpoints. Current shared script check is wired for the Vertical Drama tie-in path; it is not yet universal across generators.
 4. Deliver user-operable safe rewrite, claim removal, product replacement, and legally scoped limited-review flows. Current UI supports classification, evidence, review, and policy governance; it does not yet provide these repair workflows.
-5. Scheduled UploadPost creation is checked before it is handed to the external provider, but that provider dispatch does not call Core again at the eventual scheduled time. Keep this path blocked for unresolved commercial policy/evidence; move dispatch through an existing locally governed worker path or add a provider callback before treating it as complete.
+5. Connect the due-time Upload-Post validation to the media-scan receipt once real media-byte scanning is available. The current due-time dispatch already invokes the shared final-publish gate before the external provider request; unresolved policy/evidence still blocks dispatch.
 6. Keep legal policy packs unverified until an authorized legal/policy reviewer validates source, scope, exceptions, evidence, effective dates, and regression cases. The broad Thai legal coverage guard intentionally keeps current commercial publishing closed.
 7. Complete authenticated browser/UAT and tenant-isolation review for the new UI and evidence review flows.
 
