@@ -109,6 +109,26 @@ describe("Legacy compliance Core adapter", () => {
     await expect(outageClient.publishValidation("tenant-42", submission)).rejects.toBeInstanceOf(LegacyComplianceApiError);
   });
 
+  it("rejects malformed recovery actions before persisting or displaying them", async () => {
+    const client = new LegacyComplianceClient({
+      env: { SMARTAIHUB_COMPLIANCE_CORE_URL: "http://localhost:3200", SMARTAIHUB_COMPLIANCE_SERVICE_KEY: key },
+      fetch: vi.fn(async () => apiResponse({
+        evaluation: {
+          decision: "RESTRICT",
+          verificationStatus: "UNVERIFIED",
+          commercialPublishAllowed: false,
+          storyContinuationAllowed: true,
+          allowedActions: ["SAVE_UNPUBLISHED_DRAFT", { unexpected: true }],
+          findings: [],
+          policyVersions: [],
+        },
+      })) as typeof fetch,
+      now: () => now,
+    });
+    await expect(client.check("tenant-42", { ...submission, action: "CHECK_COMPLIANCE", checkpoint: "PRODUCT_INTAKE" }))
+      .rejects.toMatchObject({ status: 502, code: "compliance_response_invalid" });
+  });
+
   it("derives commerciality from persisted product, affiliate, and Auto Review provenance", () => {
     expect(deriveCommercialSignals({
       tenantId: "tenant-42",

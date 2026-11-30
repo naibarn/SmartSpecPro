@@ -3151,6 +3151,13 @@
       "when": 1796065201000,
       "tag": "0463_nullable_compliance_receipt_platform",
       "breakpoints": true
+    },
+    {
+      "idx": 464,
+      "version": "7",
+      "when": 1796065202000,
+      "tag": "0464_compliance_assessment_actions",
+      "breakpoints": true
     }
   ]
 }

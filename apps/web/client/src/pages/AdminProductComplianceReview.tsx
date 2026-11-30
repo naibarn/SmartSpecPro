@@ -35,6 +35,7 @@ export default function AdminProductComplianceReview() {
     confirmCategory: "ยืนยันการจัดประเภท", evidence: "หลักฐาน", openEvidence: "เปิดเอกสารชั่วคราว", verifyEvidence: "ยืนยันเอกสาร",
     product: "สินค้า", tenant: "Tenant", classification: "การจัดประเภท", authorization: "การอนุญาตสินค้า", adLicense: "ใบอนุญาตโฆษณา",
     pending: "รอตรวจ", reviewed: "ยืนยันแล้ว", error: "ดำเนินการไม่สำเร็จ", openProduct: "เปิดหน้าสินค้า",
+    retry: "ลองอีกครั้ง", queueUnavailable: "โหลดคิวตรวจสอบไม่ได้", detailLoading: "กำลังโหลดข้อมูลและหลักฐาน…", detailUnavailable: "โหลดรายละเอียดสินค้าไม่ได้",
   } : {
     title: "Product compliance review", subtitle: "Review source evidence and verify facts. Verification does not override the policy decision.",
     queue: "Review queue", empty: "No items need review", loading: "Loading queue...", select: "Select a product",
@@ -42,6 +43,7 @@ export default function AdminProductComplianceReview() {
     confirmCategory: "Verify classification", evidence: "Evidence", openEvidence: "Open temporary document link", verifyEvidence: "Verify document",
     product: "Product", tenant: "Tenant", classification: "Classification", authorization: "Product authorization", adLicense: "Advertising license",
     pending: "Needs review", reviewed: "Verified", error: "Action failed", openProduct: "Open product page",
+    retry: "Retry", queueUnavailable: "Could not load the review queue", detailLoading: "Loading product and evidence…", detailUnavailable: "Could not load product details",
   }, [thai]);
 
   const queueQuery = trpc.marketplaceCapture.listProductComplianceReviewQueue.useQuery({ limit: 100 }, { retry: false });
@@ -95,7 +97,10 @@ export default function AdminProductComplianceReview() {
       </VStack>
       <VStack gap={2}>
         <Heading level={2}>{copy.queue}</Heading>
-        {queueQuery.isLoading ? <Text>{copy.loading}</Text> : rows.length === 0 ? <Text type="supporting">{copy.empty}</Text> : rows.map((row) => {
+        {queueQuery.isLoading ? <Text>{copy.loading}</Text> : queueQuery.isError ? <VStack gap={2}>
+          <Text role="alert">{copy.queueUnavailable}</Text>
+          <Button label={copy.retry} variant="secondary" isLoading={queueQuery.isFetching} onClick={() => void queueQuery.refetch()} />
+        </VStack> : rows.length === 0 ? <Text type="supporting">{copy.empty}</Text> : rows.map((row) => {
           const isSelected = selected?.tenantId === row.tenantId && selected.productId === row.productId;
           return (
             <HStack key={`${row.tenantId}:${row.productId}`} gap={3} wrap="wrap" align="center">
@@ -115,6 +120,11 @@ export default function AdminProductComplianceReview() {
         })}
       </VStack>
 
+      {selected && detailQuery.isLoading ? <Text>{copy.detailLoading}</Text> : null}
+      {selected && detailQuery.isError ? <VStack gap={2}>
+        <Text role="alert">{copy.detailUnavailable}</Text>
+        <Button label={copy.retry} variant="secondary" isLoading={detailQuery.isFetching} onClick={() => void detailQuery.refetch()} />
+      </VStack> : null}
       {detail ? (
         <VStack gap={4}>
           <Card>
@@ -166,7 +176,12 @@ export default function AdminProductComplianceReview() {
             </VStack>
           </Card>
           {detail.assessments.map((assessment) => (
-            <Text key={assessment.id} type="supporting">{assessment.createdAt.toLocaleString()} · {assessment.decision} · {assessment.verificationStatus}</Text>
+            <HStack key={assessment.id} gap={2} wrap="wrap" align="center">
+              <Text type="supporting">{assessment.createdAt.toLocaleString()}</Text>
+              <Badge label={code(assessment.decision)} variant={assessment.decision === "ALLOW" ? "success" : "warning"} />
+              <Badge label={code(assessment.verificationStatus)} variant={assessment.verificationStatus === "VERIFIED" ? "success" : "warning"} />
+              <Badge label={assessment.commercialPublishAllowed ? (thai ? "เผยแพร่เชิงพาณิชย์ผ่าน" : "Commercial use cleared") : (thai ? "ยังไม่ผ่านการเผยแพร่เชิงพาณิชย์" : "Commercial use not cleared")} variant={assessment.commercialPublishAllowed ? "success" : "warning"} />
+            </HStack>
           ))}
         </VStack>
       ) : null}

@@ -24,6 +24,16 @@ function isPolicySourceReviewDue(item: { status: string; lastVerifiedAt: string 
   return !Number.isFinite(lastVerifiedAt) || lastVerifiedAt > now + 5 * 60 * 1000 || now - lastVerifiedAt >= POLICY_SOURCE_REVIEW_INTERVAL_MS;
 }
 
+function safeSourceUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function AdminCompliancePolicyRegistry() {
   const { i18n } = useScopedTranslation(["common"]);
   const thai = (i18n.resolvedLanguage || i18n.language || "en").startsWith("th");
@@ -33,12 +43,14 @@ export default function AdminCompliancePolicyRegistry() {
     categories: "หมวดหมู่ที่ใช้", platforms: "แพลตฟอร์มที่ใช้", sourceId: "Source ID", sourceUrl: "Source URL",
     authority: "หน่วยงาน/แพลตฟอร์มเจ้าของนโยบาย", legalReference: "เอกสาร/มาตรากฎหมายอ้างอิง", digest: "SHA-256 ของ snapshot",
     verification: "สถานะทวนสอบ", rules: "Rules JSON", tests: "Regression cases JSON", reason: "เหตุผลการเพิ่มเวอร์ชัน",
+    effectiveFrom: "วันที่เริ่มมีผล", effectiveUntil: "วันที่สิ้นสุดผล",
     save: "บันทึก Candidate", refresh: "โหลดทะเบียนใหม่", loading: "กำลังโหลดนโยบาย...", noPolicies: "ไม่พบข้อมูลนโยบาย",
     activate: "เปิดใช้งาน", rollback: "ย้อนกลับ", active: "ใช้งานอยู่", candidate: "Candidate", verified: "ทวนสอบแล้ว",
     unverified: "ยังไม่ทวนสอบ", failed: "ดำเนินการไม่สำเร็จ", created: "บันทึก Candidate แล้ว", activated: "เปิดใช้งานแล้ว",
     rolledBack: "ย้อนเวอร์ชันแล้ว", legal: "กฎหมาย", platform: "แพลตฟอร์ม", risk: "ความเสี่ยงภายใน",
     verifiedWarning: "เลือก VERIFIED ได้เมื่อทบทวน URL ต้นทาง ขอบเขต และ regression cases แล้วเท่านั้น",
     sourceReviewDue: "ควรทบทวนแหล่งข้อมูลแล้ว (รอบภายใน 90 วัน)", sourceLastVerified: "ทวนสอบล่าสุด",
+    requiredEvidence: "หลักฐานที่ต้องใช้", exceptions: "ข้อยกเว้น", reasonCode: "รหัสเหตุผล", allowedRecovery: "ทางเลือกที่อนุญาต", openSource: "เปิดแหล่งข้อมูล",
     required: "กรอก Pack ID, version, source URL และ JSON ที่ถูกต้องก่อนบันทึก",
   } : {
     title: "Product compliance policy registry", subtitle: "Policy versions and source evidence are append-only. Activation requires passing regression cases.",
@@ -46,12 +58,14 @@ export default function AdminCompliancePolicyRegistry() {
     categories: "Applicable categories", platforms: "Applicable platforms", sourceId: "Source ID", sourceUrl: "Source URL",
     authority: "Policy authority", legalReference: "Legal or policy reference", digest: "Snapshot SHA-256",
     verification: "Verification status", rules: "Rules JSON", tests: "Regression cases JSON", reason: "Version review rationale",
+    effectiveFrom: "Effective date", effectiveUntil: "End date",
     save: "Save candidate", refresh: "Refresh registry", loading: "Loading policies...", noPolicies: "No policies found",
     activate: "Activate", rollback: "Rollback", active: "Active", candidate: "Candidate", verified: "Verified",
     unverified: "Unverified", failed: "Action failed", created: "Candidate saved", activated: "Policy activated",
     rolledBack: "Policy rolled back", legal: "Legal", platform: "Platform", risk: "Internal risk",
     verifiedWarning: "Mark VERIFIED only after reviewing the source URL, scope, and regression cases.",
     sourceReviewDue: "Source review is due (internal 90-day cadence)", sourceLastVerified: "Last verified",
+    requiredEvidence: "Required evidence", exceptions: "Exceptions", reasonCode: "Reason code", allowedRecovery: "Allowed recovery actions", openSource: "Open source",
     required: "Enter a pack ID, version, source URL, and valid JSON before saving.",
   }, [thai]);
 
@@ -83,6 +97,8 @@ export default function AdminCompliancePolicyRegistry() {
   const [version, setVersion] = useState("");
   const [scope, setScope] = useState<"LEGAL" | "PLATFORM" | "INTERNAL_RISK">("LEGAL");
   const [jurisdiction, setJurisdiction] = useState("TH");
+  const [effectiveFrom, setEffectiveFrom] = useState("");
+  const [effectiveUntil, setEffectiveUntil] = useState("");
   const [categories, setCategories] = useState("");
   const [platforms, setPlatforms] = useState("");
   const [sourceId, setSourceId] = useState("");
@@ -133,8 +149,8 @@ export default function AdminCompliancePolicyRegistry() {
           jurisdiction: jurisdiction.trim().toUpperCase(),
           applicableCategories: splitList(categories),
           applicablePlatforms: splitList(platforms),
-          effectiveFrom: null,
-          effectiveUntil: null,
+          effectiveFrom: effectiveFrom ? new Date(`${effectiveFrom}T00:00:00.000Z`).toISOString() : null,
+          effectiveUntil: effectiveUntil ? new Date(`${effectiveUntil}T23:59:59.999Z`).toISOString() : null,
           lastVerifiedAt: verified ? now : null,
           legalReference: legalReference.trim() || null,
         },
@@ -185,6 +201,10 @@ export default function AdminCompliancePolicyRegistry() {
               { value: "VERIFIED", label: copy.verified },
             ]} onChange={(value) => setVerificationStatus((value ?? "UNVERIFIED") as typeof verificationStatus)} />
           </HStack>
+          <HStack gap={2} wrap="wrap">
+            <TextInput label={copy.effectiveFrom} type="date" value={effectiveFrom} onChange={setEffectiveFrom} />
+            <TextInput label={copy.effectiveUntil} type="date" value={effectiveUntil} onChange={setEffectiveUntil} />
+          </HStack>
           <TextArea label={copy.rules} value={rulesJson} onChange={setRulesJson} rows={8} maxLength={24000} />
           <TextArea label={copy.tests} value={regressionCasesJson} onChange={setRegressionCasesJson} rows={6} maxLength={24000} />
           <TextArea label={copy.reason} value={reason} onChange={setReason} rows={3} maxLength={1000} />
@@ -197,20 +217,37 @@ export default function AdminCompliancePolicyRegistry() {
           <Heading level={2}>{thai ? "Policy Versions" : "Policy versions"}</Heading>
           <Button label={copy.refresh} variant="secondary" isLoading={registry.isFetching} onClick={() => void registry.refetch()} />
         </HStack>
-        {registry.isLoading ? <Text>{copy.loading}</Text> : versions.length === 0 ? <Text type="supporting">{copy.noPolicies}</Text> : versions.map((item) => {
+        {registry.isLoading ? <Text>{copy.loading}</Text> : registry.isError ? <VStack gap={2}>
+          <Text role="alert">{thai ? "โหลดทะเบียนนโยบายไม่สำเร็จ" : "Could not load policy registry"}</Text>
+          <Button label={copy.refresh} variant="secondary" isLoading={registry.isFetching} onClick={() => void registry.refetch()} />
+        </VStack> : versions.length === 0 ? <Text type="supporting">{copy.noPolicies}</Text> : versions.map((item) => {
           const packRules = rules.filter((rule) => rule.packId === item.packId && rule.version === item.version);
           return (
-            <HStack key={`${item.packId}:${item.version}`} gap={3} wrap="wrap" align="center">
+            <VStack key={`${item.packId}:${item.version}`} gap={2}>
+              <HStack gap={3} wrap="wrap" align="center">
               <Text weight="semibold">{item.packId} · {item.version}</Text>
               <Badge label={item.status} variant={item.status === "ACTIVE" ? "success" : item.status === "CANDIDATE" ? "warning" : "neutral"} />
               <Badge label={item.verificationStatus} variant={item.verificationStatus === "VERIFIED" ? "info" : "warning"} />
               <Text type="supporting">{item.scope} · {item.jurisdiction} · {packRules.length} rules · {item.regressionCaseCount} tests</Text>
               <Text type="supporting">{copy.sourceLastVerified}: {item.lastVerifiedAt ? new Date(item.lastVerifiedAt).toLocaleString() : "—"}</Text>
               {isPolicySourceReviewDue(item) ? <Badge label={copy.sourceReviewDue} variant="warning" /> : null}
-              {item.sourceUrl ? <Text type="supporting">{item.sourceUrl}</Text> : null}
+              {item.effectiveFrom ? <Text type="supporting">{copy.effectiveFrom}: {new Date(item.effectiveFrom).toLocaleDateString()}</Text> : null}
+              {item.effectiveUntil ? <Text type="supporting">{copy.effectiveUntil}: {new Date(item.effectiveUntil).toLocaleDateString()}</Text> : null}
+              {safeSourceUrl(item.sourceUrl) ? <a href={safeSourceUrl(item.sourceUrl) ?? undefined} target="_blank" rel="noreferrer">{copy.openSource}</a> : null}
               {item.status === "CANDIDATE" && item.verificationStatus === "VERIFIED" ? <Button label={copy.activate} variant="secondary" isLoading={activateMutation.isPending} isDisabled={actionReason.trim().length < 10} onClick={() => activateMutation.mutate({ packId: item.packId, version: item.version, reason: actionReason })} /> : null}
               {item.status === "SUPERSEDED" && item.verificationStatus === "VERIFIED" ? <Button label={copy.rollback} variant="secondary" isLoading={rollbackMutation.isPending} isDisabled={actionReason.trim().length < 10} onClick={() => rollbackMutation.mutate({ packId: item.packId, version: item.version, reason: actionReason })} /> : null}
-            </HStack>
+              </HStack>
+              {packRules.map((rule) => (
+                <HStack key={rule.ruleId} gap={2} wrap="wrap" align="center">
+                  <Badge label={rule.scope} variant="info" />
+                  <Badge label={rule.decision} variant={rule.decision === "BLOCK" || rule.decision === "LICENSE_REQUIRED" ? "error" : "warning"} />
+                  <Text weight="semibold">{copy.reasonCode}: {rule.reasonCode}</Text>
+                  {rule.requiredEvidence.length > 0 ? <Text type="supporting">{copy.requiredEvidence}: {rule.requiredEvidence.join(", ")}</Text> : null}
+                  {rule.exceptions.length > 0 ? <Text type="supporting">{copy.exceptions}: {rule.exceptions.length}</Text> : null}
+                  {rule.allowedRecoveryActions?.length ? <Text type="supporting">{copy.allowedRecovery}: {rule.allowedRecoveryActions.join(", ")}</Text> : null}
+                </HStack>
+              ))}
+            </VStack>
           );
         })}
         {versions.length > 0 ? <TextArea label={thai ? "เหตุผลเปิดใช้/ย้อนกลับ" : "Activation or rollback rationale"} value={actionReason} onChange={setActionReason} rows={2} maxLength={1000} /> : null}

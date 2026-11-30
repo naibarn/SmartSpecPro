@@ -1,0 +1,89 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  listProducts: vi.fn(),
+  getProfile: vi.fn(),
+  useUtils: vi.fn(),
+  updateSeries: vi.fn(),
+}));
+
+vi.mock("@/lib/trpc", () => ({
+  trpc: {
+    useUtils: mocks.useUtils,
+    marketplaceCapture: {
+      listCaptures: { useQuery: () => ({ data: [] }) },
+      listProducts: { useQuery: (...args: unknown[]) => mocks.listProducts(...args) },
+      getProductComplianceProfile: { useQuery: (...args: unknown[]) => mocks.getProfile(...args) },
+      getStorytellingHandoff: { useQuery: () => ({ data: undefined }) },
+    },
+    verticalDramaSeries: {
+      updateSeries: { useMutation: (...args: unknown[]) => mocks.updateSeries(...args) },
+    },
+  },
+}));
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("@/hooks/useTenantFeatureFlag", () => ({ useTenantFeatureFlag: () => false }));
+vi.mock("@/components/media/AuthenticatedMediaImage", () => ({ AuthenticatedMediaImage: () => null }));
+vi.mock("@/components/verticalDramaSeries/VerticalDramaAdBannerStudio", () => ({ VerticalDramaAdBannerStudio: () => null }));
+
+import { VerticalDramaProductTieInTab } from "../VerticalDramaProductTieInTab";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.useUtils.mockReturnValue({ verticalDramaSeries: { get: { invalidate: vi.fn() } } });
+  mocks.updateSeries.mockReturnValue({ mutate: vi.fn(), isPending: false });
+  mocks.listProducts.mockReturnValue({ data: [{ id: "product-1", productName: "Herbal balm", platform: "shopee" }], isLoading: false, isError: false });
+  mocks.getProfile.mockReturnValue({
+    data: {
+      profile: { classificationStatus: "VERIFIED", productAuthorizationStatus: "UNVERIFIED", advertisingAuthorizationStatus: "UNVERIFIED" },
+      latestAssessment: {
+        decision: "LICENSE_REQUIRED",
+        verificationStatus: "UNVERIFIED",
+        commercialPublishAllowed: false,
+        allowedActions: ["REMOVE_COMMERCIAL_TIE_IN"],
+        policyVersions: [{ packId: "TH_FDA_HERBAL", version: "2026-11-30-r1" }],
+        findingsSummary: [{ reasonCode: "TH_FDA_HERBAL_AUTHORIZATION_REVIEW_REQUIRED", scope: "LEGAL", sourceUrl: "https://example.org/fda" }],
+      },
+    },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  });
+});
+
+describe("VerticalDramaProductTieInTab compliance status", () => {
+  it("shows the linked marketplace product assessment and a route to manage evidence", () => {
+    render(<VerticalDramaProductTieInTab
+      lang="en"
+      seriesId="series-1"
+      productTieIn={{ enabled: true, productId: "product-1", productName: "Herbal balm" }}
+      readOnly={false}
+    />);
+
+    expect(screen.getByText(/commercial publishing is not cleared/i)).toBeInTheDocument();
+    expect(screen.getByText(/license required/i)).toBeInTheDocument();
+    expect(screen.getByText(/TH_FDA_HERBAL · 2026-11-30-r1/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /review product classification and evidence/i })).toHaveAttribute(
+      "href",
+      "/marketplace-capture/products/product-1/compliance",
+    );
+  });
+
+  it("offers tie-in removal only when the current assessment allows it", async () => {
+    const user = userEvent.setup();
+    render(<VerticalDramaProductTieInTab
+      lang="en"
+      seriesId="series-1"
+      productTieIn={{ enabled: true, productId: "product-1", productName: "Herbal balm" }}
+      readOnly={false}
+    />);
+
+    const removeButton = screen.getByRole("button", { name: /remove commercial tie-in/i });
+    await user.click(removeButton);
+    expect(screen.getByRole("checkbox", { name: /enable product tie-in/i })).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByRole("button", { name: /^save$/i })).toBeEnabled();
+  });
+});

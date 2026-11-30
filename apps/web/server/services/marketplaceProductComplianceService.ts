@@ -181,6 +181,8 @@ export async function getMarketplaceProductComplianceProfile(input: {
     checkpoint: legacyComplianceAssessments.checkpoint,
     decision: legacyComplianceAssessments.decision,
     verificationStatus: legacyComplianceAssessments.verificationStatus,
+    commercialPublishAllowed: legacyComplianceAssessments.commercialPublishAllowed,
+    allowedActions: legacyComplianceAssessments.allowedActions,
     policyVersions: legacyComplianceAssessments.policyVersions,
     findingsSummary: legacyComplianceAssessments.findingsSummary,
     createdAt: legacyComplianceAssessments.createdAt,
@@ -500,6 +502,8 @@ export async function recheckMarketplaceProductCompliance(input: {
     decision: response.evaluation.decision,
     verificationStatus: response.evaluation.verificationStatus,
     coreReceiptId: response.receipt.receiptId,
+    commercialPublishAllowed: response.evaluation.commercialPublishAllowed,
+    allowedActions: response.evaluation.allowedActions,
     policyVersions: response.evaluation.policyVersions,
     findingsSummary: response.evaluation.findings.map((finding) => ({
       reasonCode: finding.reasonCode,

@@ -12,6 +12,15 @@ const MAX_RESPONSE_BYTES = 64 * 1024;
 export type LegacyComplianceDecision = "ALLOW" | "WARN" | "RESTRICT" | "LICENSE_REQUIRED" | "BLOCK";
 export type LegacyComplianceVerification = "CLASSIFICATION_REQUIRED" | "UNVERIFIED" | "VERIFIED";
 export type LegacyCompliancePlatform = "SHOPEE_AFFILIATE" | "SHOPEE" | "TIKTOK_SHOP" | "TIKTOK" | "META" | string;
+const RECOVERY_ACTIONS = new Set([
+  "SAFE_REWRITE",
+  "REMOVE_CLAIM",
+  "REPLACE_PRODUCT",
+  "REMOVE_COMMERCIAL_TIE_IN",
+  "CONTINUE_STORY_GENERATION",
+  "SAVE_UNPUBLISHED_DRAFT",
+  "LIMITED_REVIEW",
+]);
 
 export type LegacyComplianceSubmission = {
   action: "PUBLISH_COMMERCIAL" | "PUBLISH_NONCOMMERCIAL" | "CONTINUE_STORY" | "SAVE_DRAFT" | "CHECK_COMPLIANCE";
@@ -399,8 +408,35 @@ function isComplianceResponse(value: unknown): value is LegacyComplianceCheckRes
     isVerification(value.evaluation.verificationStatus) &&
     typeof value.evaluation.commercialPublishAllowed === "boolean" &&
     value.evaluation.storyContinuationAllowed === true &&
-    Array.isArray(value.evaluation.findings) &&
-    Array.isArray(value.evaluation.allowedActions);
+    isComplianceFindings(value.evaluation.findings) &&
+    isRecoveryActions(value.evaluation.allowedActions) &&
+    isPolicyVersions(value.receipt.policyVersions) &&
+    isPolicyVersions(value.evaluation.policyVersions);
+}
+
+function isComplianceFindings(value: unknown): value is LegacyComplianceCheckResponse["evaluation"]["findings"] {
+  return Array.isArray(value) && value.length <= 256 && value.every((item) =>
+    isRecord(item) &&
+    typeof item.reasonCode === "string" && item.reasonCode.length > 0 && item.reasonCode.length <= 128 &&
+    isDecision(item.decision) &&
+    (item.scope === "LEGAL" || item.scope === "PLATFORM" || item.scope === "INTERNAL_RISK") &&
+    isVerification(item.verificationStatus) &&
+    (item.sourceUrl === null || typeof item.sourceUrl === "string") &&
+    typeof item.affectedScope === "string" && item.affectedScope.length <= 128
+  );
+}
+
+function isRecoveryActions(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= RECOVERY_ACTIONS.size &&
+    value.every((action) => typeof action === "string" && RECOVERY_ACTIONS.has(action));
+}
+
+function isPolicyVersions(value: unknown): value is Array<{ packId: string; version: string }> {
+  return Array.isArray(value) && value.length <= 128 && value.every((item) =>
+    isRecord(item) &&
+    typeof item.packId === "string" && item.packId.length > 0 && item.packId.length <= 96 &&
+    typeof item.version === "string" && item.version.length > 0 && item.version.length <= 96
+  );
 }
 
 function isDecision(value: unknown): value is LegacyComplianceDecision {

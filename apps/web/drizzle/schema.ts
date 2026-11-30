@@ -24843,6 +24843,8 @@ export const legacyComplianceAssessments = pgTable(
     decision: varchar("decision", { length: 24 }).notNull(),
     verificationStatus: varchar("verification_status", { length: 32 }).notNull(),
     coreReceiptId: varchar("core_receipt_id", { length: 36 }),
+    commercialPublishAllowed: boolean("commercial_publish_allowed").notNull().default(false),
+    allowedActions: jsonb("allowed_actions").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     policyVersions: jsonb("policy_versions").$type<Array<{ packId: string; version: string }>>().notNull().default(sql`'[]'::jsonb`),
     findingsSummary: jsonb("findings_summary").$type<Array<Record<string, unknown>>>().notNull().default(sql`'[]'::jsonb`),
     createdByUserId: integer("created_by_user_id").references(() => users.id, { onDelete: "set null" }),

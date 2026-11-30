@@ -28,7 +28,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { trpc } from "@/lib/trpc";
+import { Link } from "wouter";
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
 import { pickCopy, verticalDramaCopy } from "@/components/verticalDramaSeries/verticalDramaCopy";
 import {
@@ -112,6 +114,7 @@ export function VerticalDramaProductTieInTab({
   const [productCategory, setProductCategory] = useState<VerticalDramaProductCategory | "">(
     productTieIn?.productCategory ?? "",
   );
+  const [productId, setProductId] = useState(productTieIn?.productId ?? "");
 
   useEffect(() => {
     setEnabled(Boolean(productTieIn?.enabled));
@@ -121,10 +124,24 @@ export function VerticalDramaProductTieInTab({
     setMarketplaceCaptureId(productTieIn?.marketplaceCaptureId ?? "");
     setVideoNarrationCaption(productTieIn?.videoNarrationCaption ?? "");
     setProductCategory(productTieIn?.productCategory ?? "");
+    setProductId(productTieIn?.productId ?? "");
   }, [productTieIn]);
 
   // Populates the "link marketplace capture" picker.
   const capturesQuery = trpc.marketplaceCapture.listCaptures.useQuery({ limit: 50 });
+  const productsQuery = trpc.marketplaceCapture.listProducts.useQuery({
+    limit: 100,
+    ownerOnly: true,
+    platform: "all",
+    sortMode: "updated",
+  });
+  const productComplianceQuery = trpc.marketplaceCapture.getProductComplianceProfile.useQuery(
+    { productId },
+    { enabled: Boolean(productId) },
+  );
+  const productRows = Array.isArray(productsQuery.data)
+    ? productsQuery.data
+    : productsQuery.data?.items ?? [];
 
   // Once linked, fetch the storytelling-ready handoff (product name + curated
   // images) for this capture rather than the raw capture record. The
@@ -158,6 +175,7 @@ export function VerticalDramaProductTieInTab({
       ...(productTieIn ?? {}),
       enabled,
       productName: productName.trim() || undefined,
+      productId: productId || undefined,
       productDimensions: productDimensions.trim() || undefined,
       forbiddenClaims: forbiddenClaims
         .split(",")
@@ -173,6 +191,7 @@ export function VerticalDramaProductTieInTab({
   const dirty =
     enabled !== Boolean(productTieIn?.enabled) ||
     productName !== (productTieIn?.productName ?? "") ||
+    productId !== (productTieIn?.productId ?? "") ||
     productDimensions !== (productTieIn?.productDimensions ?? "") ||
     forbiddenClaims !== (productTieIn?.forbiddenClaims ?? []).join(", ") ||
     marketplaceCaptureId !== (productTieIn?.marketplaceCaptureId ?? "") ||
@@ -182,6 +201,102 @@ export function VerticalDramaProductTieInTab({
   // Ad Banner Overlay (F131W, #30-A) — series-level banner design studio,
   // rendered as its own section below this tab's existing tie-in config.
   const adBannerOverlayEnabled = useTenantFeatureFlag("verticalDramaSeriesAdBannerOverlay");
+  const complianceAssessment = productComplianceQuery.data?.latestAssessment;
+  const complianceCleared = complianceAssessment?.checkpoint === "PRODUCT_INTAKE" &&
+    complianceAssessment.verificationStatus === "VERIFIED" &&
+    ["ALLOW", "WARN"].includes(complianceAssessment.decision);
+  const complianceCopy = lang === "th" ? {
+    linkedProduct: "สินค้าใน Marketplace ที่ใช้ตรวจข้อกำหนด",
+    chooseProduct: "เลือกสินค้าที่บันทึกไว้เพื่อเชื่อมผลตรวจ",
+    noProduct: "ยังไม่ได้เชื่อมสินค้าใน Marketplace การผูกสินค้ากับเรื่องยังไม่มีผลตรวจสินค้าและจะถูกจำกัดสำหรับการเผยแพร่เชิงพาณิชย์",
+    loading: "กำลังโหลดผลตรวจสินค้า…",
+    unavailable: "โหลดผลตรวจสินค้าไม่ได้ การเผยแพร่เชิงพาณิชย์ยังถูกระงับชั่วคราว แต่ยังบันทึกและสร้างเรื่องต่อได้",
+    cleared: "ผลตรวจสินค้าเบื้องต้นผ่าน แต่ยังไม่อนุญาตเผยแพร่ ต้องตรวจบท สื่อ และแพลตฟอร์มก่อน",
+    held: "ยังไม่อนุญาตให้เผยแพร่เชิงพาณิชย์",
+    unchecked: "ยังไม่มีผลตรวจสินค้า การเผยแพร่เชิงพาณิชย์ยังไม่ผ่านการตรวจสอบ",
+    review: "ตรวจหมวดหมู่และหลักฐานสินค้า",
+    removeTieInAction: "นำสินค้าผูกเรื่องออก",
+    decision: "ผลตรวจ",
+    versions: "เวอร์ชันนโยบาย",
+    legalScope: "ข้อกำหนดทางกฎหมาย",
+    platformScope: "ข้อกำหนดของแพลตฟอร์ม",
+    riskScope: "นโยบายความเสี่ยงภายใน",
+    recovery: "ทางเลือกที่อนุญาต",
+    replaceProduct: "เปลี่ยนสินค้า",
+    removeTieIn: "นำการเชื่อมโยงเชิงพาณิชย์ออก",
+    continueStory: "สร้างเรื่องราวต่อได้",
+    saveDraft: "บันทึกฉบับร่างที่ยังไม่เผยแพร่",
+    safeRewrite: "ปรับข้อความให้ปลอดภัย",
+    removeClaim: "นำคำกล่าวอ้างออก",
+    source: "เปิดแหล่งนโยบาย",
+    retry: "ลองอีกครั้ง",
+  } : {
+    linkedProduct: "Marketplace product used for compliance review",
+    chooseProduct: "Select a saved product to link its compliance assessment",
+    noProduct: "No Marketplace product is linked. This tie-in has no product assessment and remains restricted for commercial publishing.",
+    loading: "Loading product assessment…",
+    unavailable: "Could not load the product assessment. Commercial publishing is temporarily held; saving and story generation can continue.",
+    cleared: "Product intake check passed. Commercial publishing is not cleared until script, media, and platform checks pass.",
+    held: "Commercial publishing is not cleared",
+    unchecked: "No product assessment is available. Commercial publishing has not been cleared.",
+    review: "Review product classification and evidence",
+    removeTieInAction: "Remove commercial tie-in",
+    decision: "Assessment",
+    versions: "Policy versions",
+    legalScope: "Legal requirement",
+    platformScope: "Platform requirement",
+    riskScope: "Internal risk policy",
+    recovery: "Allowed recovery actions",
+    replaceProduct: "Replace product",
+    removeTieIn: "Remove commercial tie-in",
+    continueStory: "Continue story generation",
+    saveDraft: "Save unpublished draft",
+    safeRewrite: "Use a safe rewrite",
+    removeClaim: "Remove affected claim",
+    source: "Open policy source",
+    retry: "Retry",
+  };
+
+  function complianceReasonLabel(reasonCode: unknown): string {
+    if (reasonCode === "TH_FDA_HERBAL_AUTHORIZATION_REVIEW_REQUIRED") {
+      return lang === "th" ? "ต้องตรวจสอบการอนุญาตผลิตภัณฑ์สมุนไพร" : "Herbal product authorization review required";
+    }
+    if (reasonCode === "SHOPEE_AFFILIATE_PROHIBITED_PRODUCT") {
+      return lang === "th" ? "หมวดหมู่นี้ไม่อนุญาตให้โปรโมตผ่าน Shopee Affiliate" : "This category is prohibited for Shopee affiliate promotion";
+    }
+    if (typeof reasonCode !== "string") return lang === "th" ? "พบเงื่อนไขที่ต้องตรวจสอบ" : "A policy condition requires review";
+    return reasonCode.replaceAll("_", " ").toLowerCase().replace(/^\w/, letter => letter.toUpperCase());
+  }
+
+  function complianceScopeLabel(scope: unknown): string {
+    if (scope === "LEGAL") return complianceCopy.legalScope;
+    if (scope === "PLATFORM") return complianceCopy.platformScope;
+    if (scope === "INTERNAL_RISK") return complianceCopy.riskScope;
+    return lang === "th" ? "ขอบเขตที่ต้องตรวจสอบ" : "Review scope";
+  }
+
+  function recoveryActionLabel(action: string): string {
+    const labels: Record<string, string> = {
+      REPLACE_PRODUCT: complianceCopy.replaceProduct,
+      REMOVE_COMMERCIAL_TIE_IN: complianceCopy.removeTieIn,
+      CONTINUE_STORY_GENERATION: complianceCopy.continueStory,
+      SAVE_UNPUBLISHED_DRAFT: complianceCopy.saveDraft,
+      SAFE_REWRITE: complianceCopy.safeRewrite,
+      REMOVE_CLAIM: complianceCopy.removeClaim,
+      LIMITED_REVIEW: lang === "th" ? "ใช้โหมดตรวจสอบแบบจำกัด" : "Use limited review mode",
+    };
+    return labels[action] ?? action.replaceAll("_", " ");
+  }
+
+  function policySourceUrl(value: unknown): string | null {
+    if (typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" ? url.toString() : null;
+    } catch {
+      return null;
+    }
+  }
 
   return (
     <div className="grid gap-4">
@@ -219,6 +334,81 @@ export function VerticalDramaProductTieInTab({
                 />
               </div>
             )}
+
+            <Label htmlFor="product-tie-in-compliance-product" className="text-xs font-medium text-muted-foreground">
+              {complianceCopy.linkedProduct}
+            </Label>
+            <Select
+              value={productId || undefined}
+              onValueChange={(nextProductId) => {
+                setProductId(nextProductId);
+                const selectedProduct = productRows.find((item) => item.id === nextProductId);
+                if (selectedProduct) {
+                  setProductName(selectedProduct.productName ?? productName);
+                  if (selectedProduct.captureId) setMarketplaceCaptureId(selectedProduct.captureId);
+                }
+              }}
+              disabled={readOnly || updateMutation.isPending || productsQuery.isLoading}
+            >
+              <SelectTrigger id="product-tie-in-compliance-product" aria-label={complianceCopy.linkedProduct}>
+                <SelectValue placeholder={productsQuery.isLoading ? complianceCopy.loading : complianceCopy.chooseProduct} />
+              </SelectTrigger>
+              <SelectContent>
+                {productRows.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.productName} ({item.platform})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {productId ? (
+              <Alert variant={complianceCleared ? "default" : "destructive"} aria-live="polite">
+                <AlertTitle>
+                  {productComplianceQuery.isLoading
+                    ? complianceCopy.loading
+                    : complianceAssessment
+                      ? complianceCleared ? complianceCopy.cleared : complianceCopy.held
+                      : productComplianceQuery.isError ? complianceCopy.unavailable : complianceCopy.unchecked}
+                </AlertTitle>
+                <AlertDescription>
+                  {productComplianceQuery.isError ? (
+                    <Button type="button" size="sm" variant="outline" onClick={() => void productComplianceQuery.refetch()}>
+                      {complianceCopy.retry}
+                    </Button>
+                  ) : complianceAssessment ? (
+                    <>
+                      {complianceCopy.decision}: {complianceAssessment.decision.replaceAll("_", " ")} · {complianceAssessment.verificationStatus.replaceAll("_", " ")}
+                      {complianceAssessment.policyVersions?.length ? ` · ${complianceCopy.versions}: ${complianceAssessment.policyVersions.map((item) => `${item.packId} · ${item.version}`).join(", ")}` : ""}
+                      {complianceAssessment.findingsSummary?.length ? ` · ${complianceAssessment.findingsSummary.map((item) => `${complianceScopeLabel(item.scope)}: ${complianceReasonLabel(item.reasonCode)}`).join("; ")}` : ""}
+                      {complianceAssessment.allowedActions?.length ? ` · ${complianceCopy.recovery}: ${complianceAssessment.allowedActions.map(recoveryActionLabel).join(", ")}` : ""}
+                    </>
+                  ) : complianceCopy.unchecked}
+                  {complianceAssessment?.findingsSummary?.map((item, index) => {
+                    const sourceUrl = policySourceUrl(item.sourceUrl);
+                    return sourceUrl ? <a key={`${index}:${sourceUrl}`} href={sourceUrl} target="_blank" rel="noreferrer" className="ml-2 underline">{complianceCopy.source}</a> : null;
+                  })}
+                  <Link className="ml-2 underline" href={`/marketplace-capture/products/${productId}/compliance`}>
+                    {complianceCopy.review}
+                  </Link>
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <Alert variant="destructive" aria-live="polite">
+                <AlertTitle>{complianceCopy.held}</AlertTitle>
+                <AlertDescription>{complianceCopy.noProduct}</AlertDescription>
+              </Alert>
+            )}
+            {enabled && complianceAssessment?.allowedActions?.includes("REMOVE_COMMERCIAL_TIE_IN") ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={readOnly || updateMutation.isPending}
+                onClick={() => setEnabled(false)}
+              >
+                {complianceCopy.removeTieInAction}
+              </Button>
+            ) : null}
 
             <div className="grid gap-1.5">
               <Label htmlFor="product-tie-in-name" className="text-xs font-medium text-muted-foreground">

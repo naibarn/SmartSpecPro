@@ -49,6 +49,8 @@ describe("SPEC-327 Legacy app data-plane schema", () => {
     }
     expect(getTableColumns(legacyComplianceAssessments).coreReceiptId).toBeDefined();
     expect(getTableColumns(legacyComplianceAssessments).findingsSummary).toBeDefined();
+    expect(getTableColumns(legacyComplianceAssessments).commercialPublishAllowed).toBeDefined();
+    expect(getTableColumns(legacyComplianceAssessments).allowedActions).toBeDefined();
     expect(getTableColumns(legacyComplianceAuditEvents).eventType).toBeDefined();
   });
 

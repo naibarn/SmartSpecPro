@@ -35,7 +35,63 @@ function digestHex(buffer: ArrayBuffer): string {
 }
 
 function displayCode(value: string | null | undefined): string {
-  return (value ?? "UNVERIFIED").replaceAll("_", " ");
+  return (value ?? "UNVERIFIED").replaceAll("_", " ").toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function decisionLabel(value: string, thai: boolean): string {
+  const labels: Record<string, [string, string]> = {
+    ALLOW: ["Allowed", "อนุญาต"],
+    WARN: ["Needs attention", "ควรตรวจสอบ"],
+    RESTRICT: ["Restricted", "จำกัดการใช้"],
+    LICENSE_REQUIRED: ["License required", "ต้องมีใบอนุญาต"],
+    BLOCK: ["Blocked", "ห้ามใช้เชิงพาณิชย์"],
+  };
+  return labels[value]?.[thai ? 1 : 0] ?? displayCode(value);
+}
+
+function scopeLabel(value: unknown, thai: boolean): string {
+  const labels: Record<string, [string, string]> = {
+    LEGAL: ["Legal requirement", "ข้อกำหนดทางกฎหมาย"],
+    PLATFORM: ["Platform requirement", "ข้อกำหนดของแพลตฟอร์ม"],
+    INTERNAL_RISK: ["Internal risk policy", "นโยบายความเสี่ยงภายใน"],
+  };
+  return typeof value === "string" ? labels[value]?.[thai ? 1 : 0] ?? displayCode(value) : (thai ? "ขอบเขตที่ต้องตรวจสอบ" : "Review scope");
+}
+
+function reasonLabel(value: unknown, thai: boolean): string {
+  const code = typeof value === "string" ? value : "";
+  const labels: Record<string, [string, string]> = {
+    TH_FDA_HERBAL_AUTHORIZATION_REVIEW_REQUIRED: ["Product authorization review required", "ต้องตรวจสอบการอนุญาตผลิตภัณฑ์"],
+    TH_FDA_FOOD_AUTHORIZATION_REVIEW_REQUIRED: ["Food product authorization review required", "ต้องตรวจสอบการอนุญาตผลิตภัณฑ์อาหาร"],
+    TH_FDA_COSMETICS_AUTHORIZATION_REVIEW_REQUIRED: ["Cosmetic product authorization review required", "ต้องตรวจสอบการอนุญาตผลิตภัณฑ์เครื่องสำอาง"],
+    TH_FDA_MEDICAL_DEVICE_AUTHORIZATION_REVIEW_REQUIRED: ["Medical device authorization review required", "ต้องตรวจสอบการอนุญาตเครื่องมือแพทย์"],
+    TH_FDA_DRUG_AUTHORIZATION_REVIEW_REQUIRED: ["Drug authorization review required", "ต้องตรวจสอบการอนุญาตยา"],
+    TH_FDA_SPECIAL_REGULATED_PRODUCT_REVIEW_REQUIRED: ["Regulated product review required", "ต้องตรวจสอบผลิตภัณฑ์ควบคุม"],
+    SHOPEE_AFFILIATE_PROHIBITED_PRODUCT: ["This product category is not allowed for Shopee affiliate promotion", "หมวดหมู่สินค้านี้ไม่อนุญาตให้โปรโมตผ่าน Shopee Affiliate"],
+    SHOPEE_POLICY_REVIEW_REQUIRED: ["Shopee policy coverage requires review", "ต้องตรวจสอบข้อกำหนดของ Shopee เพิ่มเติม"],
+    TIKTOK_SHOP_POLICY_REVIEW_REQUIRED: ["TikTok Shop policy coverage requires review", "ต้องตรวจสอบข้อกำหนดของ TikTok Shop เพิ่มเติม"],
+    TIKTOK_POLICY_REVIEW_REQUIRED: ["TikTok policy coverage requires review", "ต้องตรวจสอบข้อกำหนดของ TikTok เพิ่มเติม"],
+    META_COMMUNITY_POLICY_REVIEW_REQUIRED: ["Meta community policy coverage requires review", "ต้องตรวจสอบข้อกำหนดชุมชนของ Meta เพิ่มเติม"],
+    META_BRANDED_CONTENT_POLICY_REVIEW_REQUIRED: ["Meta branded content policy coverage requires review", "ต้องตรวจสอบข้อกำหนดเนื้อหาที่มีแบรนด์ของ Meta เพิ่มเติม"],
+    META_AD_POLICY_REVIEW_REQUIRED: ["Meta advertising policy coverage requires review", "ต้องตรวจสอบข้อกำหนดโฆษณาของ Meta เพิ่มเติม"],
+    AI_COMMERCIAL_CONTENT_POLICY_REVIEW_REQUIRED: ["AI commercial content policy coverage requires review", "ต้องตรวจสอบข้อกำหนดเนื้อหาเชิงพาณิชย์ที่สร้างด้วย AI เพิ่มเติม"],
+  };
+  if (labels[code]) return labels[code][thai ? 1 : 0];
+  const humanized = code.replace(/^(TH_FDA_[A-Z]+|TH_SPECIAL_REGULATED_PRODUCTS|SHOPEE_AFFILIATE|SHOPEE|TIKTOK_SHOP|TIKTOK|META|AI_COMMERCIAL_CONTENT)_?/, "").replaceAll("_", " ").toLowerCase();
+  return humanized ? humanized.replace(/^\w/, (letter) => letter.toUpperCase()) : (thai ? "พบเงื่อนไขที่ต้องตรวจสอบ" : "A policy condition requires review");
+}
+
+function actionLabel(value: string, thai: boolean): string {
+  const labels: Record<string, [string, string]> = {
+    SAFE_REWRITE: ["Use a safe rewrite", "ปรับข้อความให้ปลอดภัย"],
+    REMOVE_CLAIM: ["Remove the affected claim", "นำคำกล่าวอ้างที่มีปัญหาออก"],
+    REPLACE_PRODUCT: ["Replace the product", "เปลี่ยนสินค้า"],
+    REMOVE_COMMERCIAL_TIE_IN: ["Remove the commercial tie-in", "นำการเชื่อมโยงเชิงพาณิชย์ออก"],
+    CONTINUE_STORY_GENERATION: ["Continue story generation", "สร้างเรื่องราวต่อได้"],
+    SAVE_UNPUBLISHED_DRAFT: ["Save an unpublished draft", "บันทึกเป็นฉบับร่างที่ยังไม่เผยแพร่"],
+    LIMITED_REVIEW: ["Use limited review mode", "ใช้โหมดตรวจสอบแบบจำกัด"],
+  };
+  return labels[value]?.[thai ? 1 : 0] ?? displayCode(value);
 }
 
 export default function MarketplaceProductCompliancePage() {
@@ -54,7 +110,12 @@ export default function MarketplaceProductCompliancePage() {
     assessment: "ผลตรวจล่าสุด", noAssessment: "ยังไม่มีผลตรวจ", noEvidence: "ยังไม่มีหลักฐาน", pending: "รอผู้ดูแลตรวจสอบ",
     saved: "บันทึกแล้ว", uploadDone: "ส่งหลักฐานแล้ว", checked: "ตรวจนโยบายแล้ว", failed: "ดำเนินการไม่สำเร็จ",
     unavailable: "ยังเชื่อมต่อบริการตรวจนโยบายไม่ได้ ข้อมูลที่บันทึกไว้ยังคงอยู่ ลองใหม่ภายหลัง",
-    loading: "กำลังโหลดข้อมูลสินค้า...", notFound: "ไม่พบสินค้าหรือคุณไม่มีสิทธิ์เข้าถึง",
+    loading: "กำลังโหลดข้อมูลสินค้า...", notFound: "ไม่พบสินค้าหรือคุณไม่มีสิทธิ์เข้าถึง", profileUnavailable: "โหลดสถานะการตรวจสอบไม่ได้ ข้อมูลที่บันทึกไว้ยังคงอยู่ ลองอีกครั้งได้",
+    retry: "ลองอีกครั้ง", commercialHold: "ยังไม่อนุญาตให้เผยแพร่เชิงพาณิชย์", commercialClear: "ผ่านการตรวจสินค้าสำหรับการใช้เชิงพาณิชย์แล้ว แต่ต้องตรวจเนื้อหาและแพลตฟอร์มอีกครั้งก่อนเผยแพร่",
+    commercialUnchecked: "ยังไม่มีผลตรวจสินค้า การเผยแพร่เชิงพาณิชย์ยังไม่ผ่านการตรวจสอบ", decision: "ผลการตรวจ", scopes: "ขอบเขตและเหตุผล", policies: "เวอร์ชันนโยบาย", source: "เปิดแหล่งนโยบายทางการ", actions: "ทางเลือกที่ผลตรวจอนุญาต",
+    legal: "ข้อกำหนดทางกฎหมาย", platformRequirement: "ข้อกำหนดของแพลตฟอร์ม", internalRisk: "นโยบายความเสี่ยงภายใน",
+    productIntakePassed: "ผลตรวจสินค้าเบื้องต้นผ่าน แต่ยังไม่อนุญาตเผยแพร่ ต้องตรวจเนื้อหาและแพลตฟอร์มก่อนเผยแพร่",
+    replaceProduct: "เลือกสินค้าอื่นแทน",
   } : {
     back: "Back to product", title: "Product classification and evidence", subtitle: "Classify the product and submit supporting documents for review before using it in commercial content.",
     category: "Product category", chooseCategory: "Choose a category", brand: "Brand", sku: "SKU", model: "Model",
@@ -66,7 +127,12 @@ export default function MarketplaceProductCompliancePage() {
     assessment: "Latest assessment", noAssessment: "No assessment yet", noEvidence: "No evidence yet", pending: "Pending administrator review",
     saved: "Saved", uploadDone: "Evidence submitted", checked: "Policy check completed", failed: "Action failed",
     unavailable: "The policy service is unavailable. Saved product details and evidence remain available; retry later.",
-    loading: "Loading product details...", notFound: "Product not found or access denied",
+    loading: "Loading product details...", notFound: "Product not found or access denied", profileUnavailable: "Could not load compliance status. Your saved product details and evidence remain available. Try again.",
+    retry: "Retry", commercialHold: "Commercial publishing is not cleared", commercialClear: "This product check passed for commercial use. Recheck the content and platform before publishing.",
+    commercialUnchecked: "No product assessment is available. Commercial publishing has not been cleared.", decision: "Assessment", scopes: "Scope and reason", policies: "Policy versions", source: "Open official policy source", actions: "Recovery actions allowed by this assessment",
+    legal: "Legal requirement", platformRequirement: "Platform requirement", internalRisk: "Internal risk policy",
+    productIntakePassed: "Product intake check passed. Commercial publishing is not cleared until the final content and platform checks pass.",
+    replaceProduct: "Choose a replacement product",
   }, [thai]);
 
   const profileQuery = trpc.marketplaceCapture.getProductComplianceProfile.useQuery(
@@ -163,7 +229,41 @@ export default function MarketplaceProductCompliancePage() {
   }
 
   if (profileQuery.isLoading) return <VStack as="main" gap={4} padding={4}><Text>{copy.loading}</Text></VStack>;
-  if (profileQuery.isError || !product || !profile) return <VStack as="main" gap={4} padding={4}><Text>{copy.notFound}</Text><Link href="/marketplace-capture">{copy.back}</Link></VStack>;
+  if (profileQuery.isError) {
+    const errorCode = (profileQuery.error as { data?: { code?: string } } | null)?.data?.code;
+    if (errorCode === "NOT_FOUND") return <VStack as="main" gap={4} padding={4}><Text>{copy.notFound}</Text><Link href="/marketplace-capture">{copy.back}</Link></VStack>;
+    return <VStack as="main" gap={4} padding={4}><Text role="alert">{copy.profileUnavailable}</Text><HStack gap={2} wrap="wrap"><Button label={copy.retry} variant="primary" onClick={() => void profileQuery.refetch()} /><Link href="/marketplace-capture">{copy.back}</Link></HStack></VStack>;
+  }
+  if (!product || !profile) return <VStack as="main" gap={4} padding={4}><Text>{copy.notFound}</Text><Link href="/marketplace-capture">{copy.back}</Link></VStack>;
+
+  const productIntakePassed = assessment?.checkpoint === "PRODUCT_INTAKE" &&
+    assessment.verificationStatus === "VERIFIED" && ["ALLOW", "WARN"].includes(assessment.decision);
+  const commercialAllowed = assessment?.commercialPublishAllowed === true && assessment.decision === "ALLOW" && assessment.verificationStatus === "VERIFIED";
+  const assessmentStatus = !assessment
+    ? copy.commercialUnchecked
+    : assessment.checkpoint === "PRODUCT_INTAKE"
+      ? productIntakePassed ? copy.productIntakePassed : copy.commercialHold
+      : commercialAllowed ? copy.commercialClear : copy.commercialHold;
+  const findings = assessment?.findingsSummary ?? [];
+  const allowedActions = assessment?.allowedActions ?? [];
+  const policyVersions = assessment?.policyVersions ?? [];
+
+  function scopeHeading(scope: unknown) {
+    if (scope === "LEGAL") return copy.legal;
+    if (scope === "PLATFORM") return copy.platformRequirement;
+    if (scope === "INTERNAL_RISK") return copy.internalRisk;
+    return scopeLabel(scope, thai);
+  }
+
+  function safeSourceUrl(value: unknown): string | null {
+    if (typeof value !== "string") return null;
+    try {
+      const url = new URL(value);
+      return url.protocol === "https:" ? url.toString() : null;
+    } catch {
+      return null;
+    }
+  }
 
   return (
     <VStack as="main" gap={4} padding={4}>
@@ -177,6 +277,7 @@ export default function MarketplaceProductCompliancePage() {
       <Card>
         <VStack gap={3}>
           <Heading level={2}>{copy.currentStatus}</Heading>
+          <Text role={productIntakePassed || commercialAllowed ? "status" : "alert"} weight="semibold">{assessmentStatus}</Text>
           <HStack gap={2} wrap="wrap">
             <Badge label={`${copy.category}: ${displayCode(profile.classificationStatus)}`} variant={profile.classificationStatus === "VERIFIED" ? "success" : "warning"} />
             <Badge label={`${copy.authorization}: ${displayCode(profile.productAuthorizationStatus)}`} variant={profile.productAuthorizationStatus === "VERIFIED" ? "success" : "warning"} />
@@ -184,11 +285,27 @@ export default function MarketplaceProductCompliancePage() {
           </HStack>
           <HStack gap={2} wrap="wrap">
             <Button label={copy.recheck} variant="primary" isLoading={recheckMutation.isPending} onClick={() => recheckMutation.mutate({ productId })} />
-            {assessment ? <Text type="supporting">{copy.assessment}: {assessment.decision} · {assessment.verificationStatus}</Text> : <Text type="supporting">{copy.noAssessment}</Text>}
+            {assessment ? <Text type="supporting">{copy.assessment}: {decisionLabel(assessment.decision, thai)} · {displayCode(assessment.verificationStatus)} · {assessment.createdAt ? new Date(assessment.createdAt).toLocaleString(thai ? "th-TH" : "en-US") : ""}</Text> : <Text type="supporting">{copy.noAssessment}</Text>}
           </HStack>
-          {assessment?.findingsSummary?.map((finding, index) => (
-            <Text key={`${index}`} type="supporting">{typeof finding.reasonCode === "string" ? finding.reasonCode : typeof finding.decision === "string" ? finding.decision : "Policy finding"}</Text>
-          ))}
+          {findings.length > 0 ? <VStack gap={2}>
+            <Heading level={3}>{copy.scopes}</Heading>
+            {findings.map((finding, index) => (
+              <VStack key={`${index}`} gap={1}>
+                <Text weight="semibold">{scopeHeading(finding.scope)} · {decisionLabel(String(finding.decision ?? assessment?.decision ?? "WARN"), thai)}</Text>
+                <Text>{reasonLabel(finding.reasonCode, thai)}</Text>
+                {typeof finding.affectedScope === "string" ? <Text type="supporting">{thai ? "ขอบเขตผลกระทบ" : "Affected scope"}: {displayCode(finding.affectedScope)}</Text> : null}
+                {safeSourceUrl(finding.sourceUrl) ? <a href={safeSourceUrl(finding.sourceUrl) ?? undefined} target="_blank" rel="noreferrer">{copy.source}</a> : null}
+              </VStack>
+            ))}
+          </VStack> : null}
+          {policyVersions.length > 0 ? <VStack gap={1}><Heading level={3}>{copy.policies}</Heading>{policyVersions.map((item, index) => <Text key={`${item.packId}:${item.version}:${index}`}>{item.packId} · {item.version}</Text>)}</VStack> : null}
+          {allowedActions.length > 0 ? <VStack gap={1}>
+            <Heading level={3}>{copy.actions}</Heading>
+            {allowedActions.map((action) => <HStack key={action} gap={2} wrap="wrap" align="center">
+              <Badge label={actionLabel(action, thai)} variant="info" />
+              {action === "REPLACE_PRODUCT" ? <Link href="/marketplace-capture">{copy.replaceProduct}</Link> : null}
+            </HStack>)}
+          </VStack> : null}
         </VStack>
       </Card>
 
@@ -242,16 +359,14 @@ export default function MarketplaceProductCompliancePage() {
           <Button label={copy.upload} variant="primary" isDisabled={!file} isLoading={uploadMutation.isPending || addEvidenceMutation.isPending} onClick={() => void submitEvidence()} />
           <Heading level={3}>{copy.evidence}</Heading>
           {evidence.length === 0 ? <Text type="supporting">{copy.noEvidence}</Text> : evidence.map((item) => (
-            <Card key={item.id} variant="muted" padding={3}>
-              <VStack gap={1}>
+            <HStack key={item.id} gap={3} wrap="wrap" align="center">
                 <HStack gap={2} wrap="wrap">
                   <Text weight="semibold">{item.evidenceType.replaceAll("_", " ")}</Text>
                   <Badge label={displayCode(item.verificationStatus)} variant={item.verificationStatus === "VERIFIED" ? "success" : "warning"} />
                 </HStack>
                 <Text type="supporting">{item.jurisdiction}{item.platform ? ` · ${item.platform}` : ""}{item.validUntil ? ` · ${thai ? "หมดอายุ" : "Expires"} ${new Date(item.validUntil).toLocaleDateString()}` : ""}</Text>
                 {item.verificationStatus !== "VERIFIED" ? <Text type="supporting">{copy.pending}</Text> : null}
-              </VStack>
-            </Card>
+            </HStack>
           ))}
         </VStack>
       </Card>
