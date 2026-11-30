@@ -10,6 +10,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Selector } from "@astryxdesign/core/Selector";
+import { TextInput } from "@astryxdesign/core/TextInput";
 
 import { trpc } from "@/lib/trpc";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -36,6 +37,16 @@ import type { UploadPostComposerDraft, UploadPostPlatform } from "@shared/upload
 
 const POST_LIMIT = 50;
 const DRAFT_CHARACTER_LIMIT = 2000;
+
+type ComplianceProductOption = {
+  id: string;
+  productName: string;
+  brand: string | null;
+  platform: string;
+  classificationStatus: string;
+  productAuthorizationStatus: string;
+  advertisingAuthorizationStatus: string;
+};
 
 function localDateValue(date: Date): string {
   const year = date.getFullYear();
@@ -93,6 +104,9 @@ export default function SocialPublishing() {
   const [contentText, setContentText] = useState("");
   const [contentLink, setContentLink] = useState("");
   const [complianceProductRef, setComplianceProductRef] = useState("");
+  const [selectedComplianceProduct, setSelectedComplianceProduct] = useState<ComplianceProductOption | null>(null);
+  const [complianceProductSearch, setComplianceProductSearch] = useState("");
+  const [debouncedComplianceProductSearch, setDebouncedComplianceProductSearch] = useState("");
   const [mediaRefsText, setMediaRefsText] = useState("");
   const [mediaScanConsentAccepted, setMediaScanConsentAccepted] = useState(false);
   const [scheduledAt, setScheduledAt] = useState(() => toDatetimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
@@ -102,9 +116,24 @@ export default function SocialPublishing() {
   const [uploadPostDraftUpdatedAt, setUploadPostDraftUpdatedAt] = useState<string | undefined>(undefined);
 
   const pagesQuery = trpc.socialPublishing.listPages.useQuery();
-  const complianceProductsQuery = trpc.marketplaceCapture.listComplianceProductOptions.useQuery(undefined, {
-    enabled: publishGateway === "native",
-  });
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedComplianceProductSearch(complianceProductSearch.trim()), 250);
+    return () => window.clearTimeout(timeout);
+  }, [complianceProductSearch]);
+  const complianceProductsQuery = trpc.marketplaceCapture.searchComplianceProductOptions.useInfiniteQuery(
+    {
+      limit: 20,
+      cursor: null,
+      query: debouncedComplianceProductSearch || undefined,
+    },
+    {
+      enabled: publishGateway === "native",
+      initialCursor: null,
+      getNextPageParam: lastPage => lastPage.nextCursor ?? undefined,
+      refetchOnWindowFocus: false,
+      staleTime: 30_000,
+    },
+  );
   const historyPagesQuery = trpc.socialPublishing.listHistoryPages.useQuery();
   const backendStatus = mapPublishingFilterToBackendStatus(statusFilter);
   const historyDateRangeValid = historyDateRange.from <= historyDateRange.to;
@@ -260,6 +289,15 @@ export default function SocialPublishing() {
     () => postsQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [postsQuery.data?.pages],
   );
+  const complianceProducts = useMemo(
+    () => complianceProductsQuery.data?.pages.flatMap(page => page.items) ?? [],
+    [complianceProductsQuery.data?.pages],
+  );
+  const selectedComplianceProductOption = complianceProducts.find(product => product.id === complianceProductRef)
+    ?? selectedComplianceProduct;
+  const complianceProductOptions = selectedComplianceProductOption && !complianceProducts.some(product => product.id === selectedComplianceProductOption.id)
+    ? [selectedComplianceProductOption, ...complianceProducts]
+    : complianceProducts;
   const selectedPage = pages.find((page) => page.id === selectedPageId) ?? null;
   const selectedHistoryPage = historyPages.find((page) => page.id === historyPageId) ?? null;
   const mediaRefs = useMemo(
@@ -448,6 +486,8 @@ export default function SocialPublishing() {
     setContentText("");
     setContentLink("");
     setComplianceProductRef("");
+    setSelectedComplianceProduct(null);
+    setComplianceProductSearch("");
     setMediaRefsText("");
     setScheduledAt(toDatetimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
     setUploadPostDraftId(undefined);
@@ -712,6 +752,7 @@ export default function SocialPublishing() {
                     onClick={() => {
                       if (gateway === "upload_post" && complianceProductRef) {
                         setComplianceProductRef("");
+                        setSelectedComplianceProduct(null);
                         toast.info(t("publishing.compliance.productClearedForGateway"));
                       }
                       setPublishGateway(gateway);
@@ -1168,31 +1209,76 @@ export default function SocialPublishing() {
               </div>
 
               {publishGateway === "native" ? (
-                <Selector
-                  label={t("publishing.compliance.productLabel")}
-                  description={t("publishing.compliance.productDescription")}
-                  options={(complianceProductsQuery.data ?? []).map((product) => ({
-                    value: product.id,
-                    label: `${product.productName} · ${product.brand ? `${product.brand} · ` : ""}${product.platform}`,
-                    description: [
-                      t(`publishing.compliance.productStatus.${product.classificationStatus.toLowerCase()}`),
-                      t(`publishing.compliance.authorizationStatus.${product.productAuthorizationStatus.toLowerCase()}`),
-                      t(`publishing.compliance.advertisingLicenseStatus.${product.advertisingAuthorizationStatus.toLowerCase()}`),
-                    ].join(" · "),
-                  }))}
-                  value={complianceProductRef}
-                  onChange={(value) => setComplianceProductRef(value ?? "")}
-                  hasClear
-                  hasSearch
-                  isLoading={complianceProductsQuery.isLoading}
-                  isDisabled={Boolean(complianceProductsQuery.error)}
-                  disabledMessage={t("publishing.compliance.productUnavailable")}
-                  placeholder={t("publishing.compliance.productPlaceholder")}
-                  searchPlaceholder={t("publishing.compliance.productSearch")}
-                  emptyText={t("publishing.compliance.productEmpty")}
-                  emptySearchText={t("publishing.compliance.productNoMatch")}
-                  presentation="adaptive"
-                />
+                <VStack as="section" gap={2}>
+                  <TextInput
+                    type="search"
+                    label={t("publishing.compliance.productSearchLabel")}
+                    value={complianceProductSearch}
+                    onChange={value => setComplianceProductSearch(value)}
+                    placeholder={t("publishing.compliance.productSearch")}
+                    hasClear
+                    enterKeyHint="search"
+                    width="100%"
+                  />
+                  {complianceProductsQuery.error && complianceProducts.length === 0 ? (
+                    <AstryxBanner
+                      status="warning"
+                      title={t("publishing.compliance.productUnavailableTitle")}
+                      description={t("publishing.compliance.productUnavailable")}
+                      collapsible={false}
+                    />
+                  ) : null}
+                  <Selector
+                    label={t("publishing.compliance.productLabel")}
+                    description={selectedComplianceProductOption
+                      ? t("publishing.compliance.productSelectedDescription", {
+                        productName: selectedComplianceProductOption.productName,
+                      })
+                      : t("publishing.compliance.productDescription")}
+                    options={complianceProductOptions.map((product) => ({
+                      value: product.id,
+                      label: `${product.productName} · ${product.brand ? `${product.brand} · ` : ""}${product.platform}`,
+                      description: [
+                        t(`publishing.compliance.productStatus.${product.classificationStatus.toLowerCase()}`),
+                        t(`publishing.compliance.authorizationStatus.${product.productAuthorizationStatus.toLowerCase()}`),
+                        t(`publishing.compliance.advertisingLicenseStatus.${product.advertisingAuthorizationStatus.toLowerCase()}`),
+                      ].join(" · "),
+                    }))}
+                    value={complianceProductRef}
+                    onChange={(value) => {
+                      const nextValue = value ?? "";
+                      setComplianceProductRef(nextValue);
+                      setSelectedComplianceProduct(nextValue
+                        ? complianceProductOptions.find(product => product.id === nextValue) ?? null
+                        : null);
+                    }}
+                    hasClear
+                    isLoading={complianceProductsQuery.isLoading}
+                    isDisabled={Boolean(complianceProductsQuery.error && complianceProducts.length === 0)}
+                    disabledMessage={t("publishing.compliance.productUnavailable")}
+                    placeholder={t("publishing.compliance.productPlaceholder")}
+                    emptyText={complianceProductSearch.trim()
+                      ? t("publishing.compliance.productNoMatch")
+                      : t("publishing.compliance.productEmpty")}
+                    presentation="adaptive"
+                  />
+                  <HStack gap={2} hAlign="center" vAlign="between">
+                    <Text type="supporting">
+                      {t("publishing.compliance.productCount", { count: complianceProducts.length })}
+                    </Text>
+                    {complianceProductsQuery.hasNextPage ? (
+                      <AstryxButton
+                        label={complianceProductsQuery.isFetchingNextPage
+                          ? t("publishing.compliance.productLoadingMore")
+                          : t("publishing.compliance.productLoadMore")}
+                        variant="secondary"
+                        size="sm"
+                        isDisabled={complianceProductsQuery.isFetchingNextPage}
+                        onClick={() => { void complianceProductsQuery.fetchNextPage(); }}
+                      />
+                    ) : null}
+                  </HStack>
+                </VStack>
               ) : null}
 
               <div className="space-y-2">

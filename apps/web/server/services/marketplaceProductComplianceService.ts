@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, ilike, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import {
   legacyComplianceAssessments,
@@ -89,13 +89,64 @@ async function loadOwnedProduct(input: { tenantId: string; userId: number; produ
   return product;
 }
 
-export async function listMarketplaceProductComplianceOptions(input: { tenantId: string; userId: number }) {
+const COMPLIANCE_PRODUCT_OPTIONS_DEFAULT_LIMIT = 20;
+const COMPLIANCE_PRODUCT_OPTIONS_MAX_LIMIT = 50;
+
+function encodeComplianceProductOptionsCursor(row: {
+  id: string;
+  cursorUpdatedAt: string;
+}): string {
+  const payload = JSON.stringify({
+    id: row.id,
+    updatedAt: row.cursorUpdatedAt,
+  });
+  return Buffer.from(payload).toString("base64url");
+}
+
+function decodeComplianceProductOptionsCursor(cursor: string | null | undefined): {
+  id: string;
+  updatedAt: string;
+} | null {
+  if (!cursor) return null;
+  try {
+    const decoded = Buffer.from(cursor, "base64url").toString("utf8");
+    const parsed = JSON.parse(decoded) as Record<string, unknown>;
+    const id = typeof parsed.id === "string" ? parsed.id.trim() : "";
+    const updatedAt = typeof parsed.updatedAt === "string" ? parsed.updatedAt : "";
+    if (
+      !id ||
+      id.length > 64 ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(updatedAt) ||
+      Number.isNaN(Date.parse(updatedAt))
+    ) {
+      throw new Error("invalid cursor");
+    }
+    return { id, updatedAt };
+  } catch {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid product list cursor" });
+  }
+}
+
+export async function listMarketplaceProductComplianceOptions(input: {
+  tenantId: string;
+  userId: number;
+  query?: string;
+  limit?: number;
+  cursor?: string | null;
+}) {
   const db = await resolveDb();
+  const limit = Math.min(
+    Math.max(input.limit ?? COMPLIANCE_PRODUCT_OPTIONS_DEFAULT_LIMIT, 1),
+    COMPLIANCE_PRODUCT_OPTIONS_MAX_LIMIT,
+  );
+  const cursor = decodeComplianceProductOptionsCursor(input.cursor);
+  const search = input.query?.trim().slice(0, 120);
   const rows = await db.select({
     id: marketplaceProducts.id,
     productName: marketplaceProducts.productName,
     brand: marketplaceProducts.brand,
     platform: marketplaceProducts.platform,
+    cursorUpdatedAt: sql<string>`to_char(${marketplaceProducts.updatedAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
     classificationStatus: marketplaceProductComplianceProfiles.classificationStatus,
     productAuthorizationStatus: marketplaceProductComplianceProfiles.productAuthorizationStatus,
     advertisingAuthorizationStatus: marketplaceProductComplianceProfiles.advertisingAuthorizationStatus,
@@ -105,14 +156,40 @@ export async function listMarketplaceProductComplianceOptions(input: { tenantId:
   )).where(and(
     eq(marketplaceProducts.tenantId, input.tenantId),
     eq(marketplaceProducts.userId, input.userId),
-  )).orderBy(desc(marketplaceProducts.updatedAt)).limit(100);
+    search ? or(
+      ilike(marketplaceProducts.productName, `%${search}%`),
+      ilike(marketplaceProducts.brand, `%${search}%`),
+      ilike(marketplaceProducts.id, `%${search}%`),
+    ) : undefined,
+    cursor ? or(
+      sql`${marketplaceProducts.updatedAt} < ${cursor.updatedAt}::timestamptz`,
+      and(
+        sql`${marketplaceProducts.updatedAt} = ${cursor.updatedAt}::timestamptz`,
+        lt(marketplaceProducts.id, cursor.id),
+      ),
+    ) : undefined,
+  )).orderBy(desc(marketplaceProducts.updatedAt), desc(marketplaceProducts.id)).limit(limit + 1);
 
-  return rows.map(row => ({
-    ...row,
-    classificationStatus: row.classificationStatus ?? "CLASSIFICATION_REQUIRED",
-    productAuthorizationStatus: row.productAuthorizationStatus ?? "UNVERIFIED",
-    advertisingAuthorizationStatus: row.advertisingAuthorizationStatus ?? "UNVERIFIED",
-  }));
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+
+  return {
+    items: pageRows.map((row) => {
+      const {
+        cursorUpdatedAt: _cursorUpdatedAt,
+        ...option
+      } = row;
+      return {
+        ...option,
+        classificationStatus: option.classificationStatus ?? "CLASSIFICATION_REQUIRED",
+        productAuthorizationStatus: option.productAuthorizationStatus ?? "UNVERIFIED",
+        advertisingAuthorizationStatus: option.advertisingAuthorizationStatus ?? "UNVERIFIED",
+      };
+    }),
+    nextCursor: hasMore && pageRows.length > 0
+      ? encodeComplianceProductOptionsCursor(pageRows[pageRows.length - 1]!)
+      : null,
+  };
 }
 
 async function ensureProfile(input: {

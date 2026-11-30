@@ -795,9 +795,25 @@ export const marketplaceCaptureRouter = router({
     })),
 
   listComplianceProductOptions: protectedProcedure
-    .query(async ({ ctx }) => listMarketplaceProductComplianceOptions({
+    .query(async ({ ctx }) => {
+      const result = await listMarketplaceProductComplianceOptions({
+        ...authFromCtx(ctx),
+        tenantId: requireComplianceTenantId(ctx),
+        limit: 100,
+      });
+      return result.items;
+    }),
+
+  searchComplianceProductOptions: protectedProcedure
+    .input(z.object({
+      limit: z.number().int().min(1).max(50).optional().default(20),
+      cursor: z.string().trim().max(512).nullable().optional().default(null),
+      query: z.string().trim().max(120).optional(),
+    }).optional().default({}))
+    .query(async ({ input, ctx }) => listMarketplaceProductComplianceOptions({
       ...authFromCtx(ctx),
       tenantId: requireComplianceTenantId(ctx),
+      ...input,
     })),
 
   saveProductComplianceClassification: protectedProcedure

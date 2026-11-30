@@ -3,7 +3,7 @@
  */
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({
@@ -49,7 +49,7 @@ vi.mock("@/lib/trpc", () => ({
       schedulePost: { useMutation: mocks.mockUploadPostScheduleMutation },
     },
     marketplaceCapture: {
-      listComplianceProductOptions: { useQuery: mocks.mockListComplianceProductsQuery },
+      searchComplianceProductOptions: { useInfiniteQuery: mocks.mockListComplianceProductsQuery },
       listComplianceMediaScans: { useQuery: mocks.mockListComplianceMediaScansQuery },
       requestComplianceMediaScans: { useMutation: mocks.mockRequestComplianceMediaScansMutation },
     },
@@ -120,6 +120,7 @@ function setup() {
   const refetchPages = vi.fn();
   const refetchPosts = vi.fn();
   const fetchNextPage = vi.fn();
+  const fetchComplianceProductsNextPage = vi.fn();
 
   const createDraft = vi.fn().mockResolvedValue({ id: 91, status: "draft" });
   const publishNow = vi.fn().mockResolvedValue({ id: 91, status: "published" });
@@ -243,9 +244,12 @@ function setup() {
       error: null,
     });
     mocks.mockListComplianceProductsQuery.mockReturnValue({
-      data: [{ id: "product-1", productName: "Smart Bottle", platform: "shopee", classificationStatus: "CLASSIFICATION_REQUIRED", productAuthorizationStatus: "UNVERIFIED", advertisingAuthorizationStatus: "UNVERIFIED" }],
+      data: { pages: [{ items: [{ id: "product-1", productName: "Smart Bottle", brand: null, platform: "shopee", classificationStatus: "CLASSIFICATION_REQUIRED", productAuthorizationStatus: "UNVERIFIED", advertisingAuthorizationStatus: "UNVERIFIED" }], nextCursor: null }] },
       isLoading: false,
       error: null,
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      fetchNextPage: fetchComplianceProductsNextPage,
     });
     mocks.mockRequestComplianceMediaScansMutation.mockReturnValue({
       mutateAsync: requestComplianceMediaScans,
@@ -267,6 +271,7 @@ function setup() {
     uploadPostSaveDraft,
     uploadPostDeleteDraft,
     requestComplianceMediaScans,
+    fetchComplianceProductsNextPage,
   };
 }
 
@@ -385,7 +390,7 @@ describe("SocialPublishing", () => {
     render(<SocialPublishing />);
 
     await user.type(await screen.findByPlaceholderText(/write something thoughtful/i), "Product introduction");
-    await user.click(screen.getByRole("button", { name: /^Product mentioned in this post No listed product$/ }));
+    await user.click(screen.getByRole("combobox", { name: "Product mentioned in this post" }));
     await user.click(await screen.findByRole("option", { name: /Smart Bottle · shopee/i }));
     await user.click(screen.getByRole("button", { name: /save unpublished draft/i }));
 
@@ -396,6 +401,40 @@ describe("SocialPublishing", () => {
       complianceProductRef: "product-1",
     });
     expect(setupState.publishNow).not.toHaveBeenCalled();
+  });
+
+  it("loads additional compliance products from the server when requested", async () => {
+    const user = userEvent.setup();
+    const setupState = setup();
+    mocks.mockListComplianceProductsQuery.mockReturnValue({
+      data: { pages: [{ items: [{ id: "product-1", productName: "Smart Bottle", brand: null, platform: "shopee", classificationStatus: "CLASSIFICATION_REQUIRED", productAuthorizationStatus: "UNVERIFIED", advertisingAuthorizationStatus: "UNVERIFIED" }], nextCursor: "cursor-20" }] },
+      isLoading: false,
+      error: null,
+      hasNextPage: true,
+      isFetchingNextPage: false,
+      fetchNextPage: setupState.fetchComplianceProductsNextPage,
+    });
+    render(<SocialPublishing />);
+
+    expect(await screen.findByRole("searchbox", { name: /find a saved product/i })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /load more products/i }));
+
+    expect(setupState.fetchComplianceProductsNextPage).toHaveBeenCalledOnce();
+  });
+
+  it("searches the full saved product set on the server", async () => {
+    const user = userEvent.setup();
+    setup();
+    render(<SocialPublishing />);
+
+    await user.type(await screen.findByRole("searchbox", { name: /find a saved product/i }), "Bottle");
+
+    await waitFor(() => {
+      expect(mocks.mockListComplianceProductsQuery).toHaveBeenLastCalledWith(
+        expect.objectContaining({ query: "Bottle", limit: 20, cursor: null }),
+        expect.anything(),
+      );
+    });
   });
 
   it("requires explicit consent before requesting a media scan", async () => {
