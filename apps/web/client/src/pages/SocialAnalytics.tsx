@@ -45,10 +45,23 @@ function numberLabel(value: number | null | undefined): string {
 function TrendChart({
   daily,
   labels,
+  pointHint,
+  formatPointValue,
 }: {
   daily: Array<Record<string, string | number | null>>;
   labels: Record<"views" | "likes" | "engagements", string>;
+  pointHint: string;
+  formatPointValue: (
+    metric: "views" | "likes" | "engagements",
+    date: string,
+    value: number
+  ) => string;
 }) {
+  const [activePoint, setActivePoint] = useState<{
+    key: "views" | "likes" | "engagements";
+    date: string;
+    value: number;
+  } | null>(null);
   const series: Array<{
     key: "views" | "likes" | "engagements";
     dash: string;
@@ -58,9 +71,10 @@ function TrendChart({
     { key: "engagements", dash: "2 4" },
   ];
   const width = 720;
-  const rowHeight = 88;
-  const left = 24;
-  const right = width - 20;
+  const rowHeight = 104;
+  const left = 52;
+  const right = width - 16;
+  const plotHeight = 50;
 
   return (
     <VStack gap={3}>
@@ -71,11 +85,20 @@ function TrendChart({
           </Text>
         ))}
       </HStack>
+      <Text type="supporting" role="status" aria-live="polite">
+        {activePoint
+          ? formatPointValue(
+              activePoint.key,
+              activePoint.date,
+              activePoint.value
+            )
+          : pointHint}
+      </Text>
       {daily.some(point =>
         series.some(item => typeof point[item.key] === "number")
       ) ? (
         <svg
-          role="img"
+          role="group"
           aria-label={`${labels.views}, ${labels.likes}, ${labels.engagements}`}
           viewBox={`0 0 ${width} ${rowHeight * series.length}`}
           width="100%"
@@ -91,7 +114,8 @@ function TrendChart({
               (value): value is number => value !== null
             );
             const max = Math.max(1, ...available);
-            const yBase = rowIndex * rowHeight + 68;
+            const yBase = rowIndex * rowHeight + 82;
+            const ticks = [...new Set([max, Math.floor(max / 2), 0])];
             const points = values.map((value, index) =>
               value === null
                 ? null
@@ -100,7 +124,7 @@ function TrendChart({
                       daily.length <= 1
                         ? (left + right) / 2
                         : left + ((right - left) * index) / (daily.length - 1),
-                    y: yBase - (value / max) * 48,
+                    y: yBase - (value / max) * plotHeight,
                     value,
                     date: String(daily[index]?.date ?? ""),
                   }
@@ -118,6 +142,20 @@ function TrendChart({
             }
             return (
               <g key={item.key}>
+                {ticks.map(tick => (
+                  <text
+                    key={`${item.key}-tick-${tick}`}
+                    x={left - 8}
+                    y={yBase - (tick / max) * plotHeight}
+                    textAnchor="end"
+                    dominantBaseline="middle"
+                    fill="currentColor"
+                    opacity="0.72"
+                    fontSize="10"
+                  >
+                    {numberLabel(tick)}
+                  </text>
+                ))}
                 <line
                   x1={left}
                   y1={yBase}
@@ -152,10 +190,35 @@ function TrendChart({
                       key={`${item.key}-${point.date}`}
                       cx={point.x}
                       cy={point.y}
-                      r="2.5"
+                      r="3.5"
                       fill="currentColor"
+                      tabIndex={0}
+                      role="img"
+                      aria-label={formatPointValue(
+                        item.key,
+                        point.date,
+                        point.value
+                      )}
+                      onMouseEnter={() =>
+                        setActivePoint({
+                          key: item.key,
+                          date: point.date,
+                          value: point.value,
+                        })
+                      }
+                      onMouseLeave={() => setActivePoint(null)}
+                      onFocus={() =>
+                        setActivePoint({
+                          key: item.key,
+                          date: point.date,
+                          value: point.value,
+                        })
+                      }
+                      onBlur={() => setActivePoint(null)}
                     >
-                      <title>{`${point.date}: ${numberLabel(point.value)}`}</title>
+                      <title>
+                        {formatPointValue(item.key, point.date, point.value)}
+                      </title>
                     </circle>
                   ))}
                 <text
@@ -291,6 +354,11 @@ export default function SocialAnalytics() {
     engagementRate:
       post.engagementRate === null ? "—" : `${post.engagementRate.toFixed(1)}%`,
   }));
+  const trendLabels = {
+    views: t("analytics.metrics.views"),
+    likes: t("analytics.metrics.likes"),
+    engagements: t("analytics.metrics.engagements"),
+  };
 
   const title = t("analytics.title");
   const isSyncing = Boolean(activeJobId) || syncMutation.isPending;
@@ -458,11 +526,15 @@ export default function SocialAnalytics() {
               {data.hasData ? (
                 <TrendChart
                   daily={data.daily}
-                  labels={{
-                    views: t("analytics.metrics.views"),
-                    likes: t("analytics.metrics.likes"),
-                    engagements: t("analytics.metrics.engagements"),
-                  }}
+                  labels={trendLabels}
+                  pointHint={t("analytics.trend.pointHint")}
+                  formatPointValue={(metric, date, value) =>
+                    t("analytics.trend.pointValue", {
+                      metric: trendLabels[metric],
+                      date,
+                      value: numberLabel(value),
+                    })
+                  }
                 />
               ) : (
                 <Text type="supporting">{t("analytics.noData")}</Text>
