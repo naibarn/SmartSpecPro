@@ -86,6 +86,7 @@ WITH queued AS (
       '\''vertical_drama.draft_quality_qc'\'', '\''vertical_drama.episode_stage'\'',
       '\''vertical_drama.interactive'\'', '\''vertical_drama.shot_prompt'\'',
       '\''vertical_drama.shot_video_prompt'\'', '\''vertical_drama.story'\'',
+      '\''marketplace.auto_review.execute'\'',
       '\''video.intelligence'\'', '\''video.composition_scan'\'', '\''content_protection.verify'\'',
       '\''computer_use.browser'\''
     )
@@ -123,6 +124,7 @@ WITH queued AS (
       '\''vertical_drama.draft_quality_qc'\'', '\''vertical_drama.episode_stage'\'',
       '\''vertical_drama.interactive'\'', '\''vertical_drama.shot_prompt'\'',
       '\''vertical_drama.shot_video_prompt'\'', '\''vertical_drama.story'\'',
+      '\''marketplace.auto_review.execute'\'',
       '\''video.intelligence'\'', '\''video.composition_scan'\'', '\''content_protection.verify'\'',
       '\''computer_use.browser'\''
     )
