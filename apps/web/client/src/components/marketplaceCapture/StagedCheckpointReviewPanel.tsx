@@ -37,6 +37,7 @@ import {
 import { useTenantFeatureFlag } from "@/hooks/useTenantFeatureFlag";
 import { MarketplaceDramaCharacterPickerDialog } from "./MarketplaceDramaCharacterPickerDialog";
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
+import { useMarketplaceAutoReviewVideoPoster } from "./useMarketplaceAutoReviewVideoPoster";
 import {
   isStagedProductFrameBlocked,
   isStagedProductReference,
@@ -1091,6 +1092,38 @@ function buildWorkflowSteps(state: StagedReviewState): WorkflowStep[] {
       kind: "final_assembly",
     }),
   ];
+}
+
+function StagedShotVideoPreview({
+  runId,
+  shotId,
+  src,
+  contentHash,
+  onError,
+}: {
+  runId: string;
+  shotId: number;
+  src: string;
+  contentHash?: string | null;
+  onError: () => void;
+}) {
+  const poster = useMarketplaceAutoReviewVideoPoster(
+    `${runId}:shot-${shotId}:${contentHash ?? src}:${src}`,
+    src
+  );
+
+  return (
+    <video
+      ref={poster.ref}
+      className="aspect-[9/16] max-h-[22rem] w-full object-contain"
+      controls
+      preload="metadata"
+      poster={poster.posterUrl}
+      src={src}
+      onError={onError}
+      aria-label={`ผลวิดีโอช็อตที่ ${shotId}`}
+    />
+  );
 }
 
 export function StagedCheckpointReviewPanel(props: {
@@ -5556,10 +5589,10 @@ export function StagedCheckpointReviewPanel(props: {
                           {shot.videoArtifactUrl &&
                           !failedMediaUrls[shot.videoArtifactUrl] ? (
                             <div className="group relative">
-                              <video
-                                className="aspect-[9/16] max-h-[22rem] w-full object-contain"
-                                controls
-                                preload="metadata"
+                              <StagedShotVideoPreview
+                                runId={props.runId}
+                                shotId={shot.shotId}
+                                contentHash={shot.videoArtifactHash}
                                 src={shot.videoArtifactUrl}
                                 onError={() =>
                                   setFailedMediaUrls(current => ({
@@ -5567,7 +5600,6 @@ export function StagedCheckpointReviewPanel(props: {
                                     [shot.videoArtifactUrl!]: true,
                                   }))
                                 }
-                                aria-label={`ผลวิดีโอช็อตที่ ${shot.shotId}`}
                               />
                               {!isTaskInFlight(shot.videoTaskStatus) && (
                                 <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col gap-1">
