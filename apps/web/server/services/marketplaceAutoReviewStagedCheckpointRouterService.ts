@@ -77,7 +77,10 @@ import {
   type MarketplaceSocialPostAspectRatio,
   type MarketplaceSocialPostImageResult,
 } from "./marketplaceAutoReviewSocialPostImagesService";
-import type { MarketplaceSocialImageVariant } from "./marketplaceAutoReviewSocialImagePromptSkillRunner";
+import type {
+  MarketplaceSocialImagePromptResult,
+  MarketplaceSocialImageVariant,
+} from "./marketplaceAutoReviewSocialImagePromptSkillRunner";
 import {
   PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
   refreshSequentialShotPromptWithSkillDirect,
@@ -689,6 +692,11 @@ const STAGED_SOCIAL_IMAGE_VARIANTS = [
   "character_reference",
   "product_reference",
 ] as const satisfies readonly MarketplaceSocialImageVariant[];
+const STAGED_SOCIAL_IMAGE_AUTO_RETRY_PREFIX = "social-post-image-auto-retry:";
+const STAGED_SOCIAL_IMAGE_MAX_GENERATION_ATTEMPTS = 3;
+const STAGED_SOCIAL_IMAGE_AUTO_RETRYABLE_ERRORS = new Set([
+  "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
+]);
 const ACTIVE_STAGED_SOCIAL_IMAGE_JOB_STATUSES = new Set([
   "pending",
   "queued",
@@ -2203,6 +2211,182 @@ export async function generateStagedAutoReviewSocialPhotoPostCaptions(input: {
   };
 }
 
+function reusableSocialImagePromptFromVariant(
+  value: unknown
+): MarketplaceSocialImagePromptResult | null {
+  const image = record(value);
+  const imagePrompt = stagedTextOrEmpty(image.imagePrompt);
+  const model = stagedTextOrEmpty(image.promptModel);
+  const provider = stagedTextOrEmpty(image.promptProvider);
+  if (!imagePrompt || !model || !provider) return null;
+  const creditsUsed = Number(image.promptCreditsUsed);
+  return {
+    imagePrompt,
+    negativePrompt: stagedTextOrEmpty(image.negativePrompt),
+    model,
+    provider,
+    creditsUsed:
+      Number.isFinite(creditsUsed) && creditsUsed >= 0 ? creditsUsed : 0,
+  };
+}
+
+async function queueStagedSocialPostImageAutoRetry(input: {
+  db: ReturnType<typeof getDb>;
+  runId: string;
+  batchId: string;
+  requestHash: string;
+  requestIdempotencyKey: string;
+  modelId: string;
+  aspectRatio: MarketplaceSocialPostAspectRatio;
+  auth: StagedCheckpointAuth;
+  tenantId: string;
+  failedVariants: Array<{
+    variant: MarketplaceSocialImageVariant;
+    attempts: number;
+    errorCode: string;
+  }>;
+}) {
+  return input.db.transaction(async tx => {
+    const [lockedRun] = await tx
+      .select()
+      .from(marketplaceAutoReviewRuns)
+      .where(
+        and(
+          eq(marketplaceAutoReviewRuns.id, input.runId),
+          eq(marketplaceAutoReviewRuns.userId, input.auth.userId),
+          tenantAccessClause(input.auth)
+        )
+      )
+      .for("update")
+      .limit(1);
+    if (!lockedRun) return null;
+
+    const metadata = parseStagedMetadata(lockedRun);
+    const context = resolveStagedSocialPostImagesContext({
+      run: lockedRun,
+      metadata,
+      modelId: input.modelId,
+      aspectRatio: input.aspectRatio,
+    });
+    const raw = record(lockedRun.metadataJson);
+    const pipeline = record(raw.stagedPipeline);
+    const socialCaption = record(pipeline.socialCaption);
+    const currentImages = record(socialCaption.postImages);
+    if (
+      context.requestHash !== input.requestHash ||
+      currentImages.batchId !== input.batchId ||
+      currentImages.requestHash !== input.requestHash ||
+      currentImages.modelId !== input.modelId ||
+      currentImages.aspectRatio !== input.aspectRatio
+    ) {
+      return null;
+    }
+
+    const currentVariants = record(currentImages.variants);
+    const retryableVariants = input.failedVariants
+      .filter(
+        candidate =>
+          STAGED_SOCIAL_IMAGE_AUTO_RETRYABLE_ERRORS.has(candidate.errorCode) &&
+          candidate.attempts < STAGED_SOCIAL_IMAGE_MAX_GENERATION_ATTEMPTS
+      )
+      .filter(candidate => {
+        const current = record(currentVariants[candidate.variant]);
+        return (
+          current.status === "failed" &&
+          current.errorCode === candidate.errorCode &&
+          Number(current.generationAttempts) === candidate.attempts
+        );
+      });
+    if (retryableVariants.length === 0) return null;
+
+    const retryVariants = retryableVariants
+      .map(candidate => candidate.variant)
+      .sort();
+    const retryAttemptKey = retryableVariants
+      .map(candidate => `${candidate.variant}:${candidate.attempts + 1}`)
+      .sort()
+      .join(",");
+    const retryIdempotencyKey = `${STAGED_SOCIAL_IMAGE_AUTO_RETRY_PREFIX}${createHash(
+      "sha256"
+    )
+      .update(
+        `${input.requestIdempotencyKey}\n${input.requestHash}\n${retryAttemptKey}`
+      )
+      .digest("hex")
+      .slice(0, 48)}`;
+    const retryOperation = {
+      operation: "staged_social_post_images_generation" as const,
+      runId: lockedRun.id,
+      batchId: input.batchId,
+      expectedRequestHash: input.requestHash,
+      requestIdempotencyKey: retryIdempotencyKey,
+      modelId: input.modelId,
+      aspectRatio: input.aspectRatio,
+      variants: retryVariants,
+    };
+    const maxCompletedAttempts = Math.max(
+      ...retryableVariants.map(candidate => candidate.attempts)
+    );
+    const retryDelayMs = 15_000 * 2 ** Math.max(0, maxCompletedAttempts - 1);
+    const queued = await enqueueMarketplaceAutoReviewWorkerJobInTransaction({
+      query: tx,
+      admission: {
+        tenantId: input.tenantId,
+        userId: lockedRun.userId,
+        runId: lockedRun.id,
+        operation: retryOperation,
+        idempotencyKey: retryIdempotencyKey,
+        priority: 35,
+        scheduledAt: new Date(Date.now() + retryDelayMs),
+      },
+    });
+
+    const now = new Date().toISOString();
+    const nextVariants = { ...currentVariants };
+    for (const candidate of retryableVariants) {
+      const current = record(currentVariants[candidate.variant]);
+      nextVariants[candidate.variant] = {
+        ...current,
+        status: "pending",
+        progress: 0,
+        lastFailureCode: candidate.errorCode,
+        errorCode: undefined,
+        autoRetryWorkerJobId: queued.jobId,
+        updatedAt: now,
+      };
+    }
+    await tx
+      .update(marketplaceAutoReviewRuns)
+      .set({
+        metadataJson: {
+          ...raw,
+          stagedPipeline: {
+            ...pipeline,
+            socialCaption: {
+              ...socialCaption,
+              postImages: {
+                ...currentImages,
+                status: "queued",
+                lastRequestIdempotencyKey: retryIdempotencyKey,
+                autoRetryWorkerJobId: queued.jobId,
+                updatedAt: now,
+                variants: nextVariants,
+              },
+            },
+          },
+        },
+        updatedAt: new Date(),
+      })
+      .where(eq(marketplaceAutoReviewRuns.id, lockedRun.id));
+
+    return {
+      workerJobId: queued.jobId,
+      variants: retryVariants,
+      retryIdempotencyKey,
+    };
+  });
+}
+
 export async function generateStagedAutoReviewSocialPostImages(input: {
   runId: string;
   batchId: string;
@@ -2457,9 +2641,21 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
               },
             ])
           );
+      const isAutomaticRetry = input.requestIdempotencyKey.startsWith(
+        STAGED_SOCIAL_IMAGE_AUTO_RETRY_PREFIX
+      );
       for (const variant of variants) {
+        const previousVariantState = record(variantStates[variant]);
+        const previousAttempts = Number(
+          previousVariantState.generationAttempts
+        );
         variantStates[variant] = {
-          ...record(variantStates[variant]),
+          ...previousVariantState,
+          generationAttempts: isAutomaticRetry
+            ? Number.isSafeInteger(previousAttempts) && previousAttempts > 0
+              ? previousAttempts
+              : 0
+            : 0,
           status: "pending",
           sourceLabel: lockedContext.sources[variant].label,
           progress: 0,
@@ -2633,9 +2829,17 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       finalVariantStates[variant] = previousVariant;
       continue;
     }
+    const previousAttempts = Number(previousVariant.generationAttempts);
+    const generationAttempts =
+      (Number.isSafeInteger(previousAttempts) && previousAttempts > 0
+        ? previousAttempts
+        : 0) + 1;
+    const reusablePrompt =
+      reusableSocialImagePromptFromVariant(previousVariant);
     await persistVariant(variant, {
       status: "running",
       progress: 0,
+      generationAttempts,
       sourceLabel: context.sources[variant].label,
       attemptKey: input.requestIdempotencyKey,
       errorCode: undefined,
@@ -2655,6 +2859,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         language: context.language,
         caption: context.caption,
         product: context.product,
+        reusablePrompt,
         sources: context.sources[variant].references,
         onProgress: async progress => {
           const variantProgress = Math.max(
@@ -2686,22 +2891,47 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       await persistVariant(variant, {
         status: "failed",
         progress: 100,
+        generationAttempts,
         ...(error instanceof MarketplaceSocialPostImageFailure
           ? {
               promptCreditsUsed: error.promptCreditsUsed,
               imageCreditsUsed: error.imageCreditsUsed,
               totalCreditsUsed:
                 error.promptCreditsUsed + error.imageCreditsUsed,
+              ...(error.reusablePrompt
+                ? {
+                    imagePrompt: error.reusablePrompt.imagePrompt,
+                    negativePrompt: error.reusablePrompt.negativePrompt,
+                    promptModel: error.reusablePrompt.model,
+                    promptProvider: error.reusablePrompt.provider,
+                  }
+                : {}),
             }
           : {}),
         errorCode,
       });
-      finalVariantStates[variant] = { ...previousVariant, status: "failed" };
+      finalVariantStates[variant] = {
+        ...previousVariant,
+        status: "failed",
+        generationAttempts,
+        errorCode,
+        ...(error instanceof MarketplaceSocialPostImageFailure &&
+        error.reusablePrompt
+          ? {
+              promptCreditsUsed: error.promptCreditsUsed,
+              imagePrompt: error.reusablePrompt.imagePrompt,
+              negativePrompt: error.reusablePrompt.negativePrompt,
+              promptModel: error.reusablePrompt.model,
+              promptProvider: error.reusablePrompt.provider,
+            }
+          : {}),
+      };
       continue;
     }
     await persistVariant(variant, {
       status: "completed",
       progress: 100,
+      generationAttempts,
       imageStorageKey: generated.imageStorageKey,
       taskId: generated.taskId,
       modelId: generated.modelId,
@@ -2720,8 +2950,40 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     finalVariantStates[variant] = {
       ...previousVariant,
       status: "completed",
+      generationAttempts,
       imageStorageKey: generated.imageStorageKey,
     };
+  }
+  const failedVariantsForRetry = variants.flatMap(variant => {
+    const state = record(finalVariantStates[variant]);
+    const attempts = Number(state.generationAttempts);
+    const errorCode = stagedTextOrEmpty(state.errorCode);
+    return state.status === "failed" && Number.isSafeInteger(attempts)
+      ? [{ variant, attempts, errorCode }]
+      : [];
+  });
+  const autoRetry = failedVariantsForRetry.length
+    ? await queueStagedSocialPostImageAutoRetry({
+        db,
+        runId: run.id,
+        batchId: input.batchId,
+        requestHash,
+        requestIdempotencyKey: input.requestIdempotencyKey,
+        modelId: input.modelId,
+        aspectRatio: input.aspectRatio,
+        auth: input.auth,
+        tenantId,
+        failedVariants: failedVariantsForRetry,
+      })
+    : null;
+  if (autoRetry) {
+    for (const variant of autoRetry.variants) {
+      finalVariantStates[variant] = {
+        ...record(finalVariantStates[variant]),
+        status: "pending",
+        errorCode: undefined,
+      };
+    }
   }
   const completedCount = STAGED_SOCIAL_IMAGE_VARIANTS.filter(
     variant =>
@@ -2757,13 +3019,16 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     batchId: input.batchId,
     operation: "staged_social_post_images_generation",
     status:
-      completedCount === STAGED_SOCIAL_IMAGE_VARIANTS.length
+      autoRetry
+        ? "queued"
+        : completedCount === STAGED_SOCIAL_IMAGE_VARIANTS.length
         ? "completed"
         : completedCount > 0
           ? "partial"
           : "failed",
     completedCount,
     totalCount: STAGED_SOCIAL_IMAGE_VARIANTS.length,
+    ...(autoRetry ? { autoRetryWorkerJobId: autoRetry.workerJobId } : {}),
     ...(photoCaptionWorkerJobId ? { photoCaptionWorkerJobId } : {}),
   };
 }

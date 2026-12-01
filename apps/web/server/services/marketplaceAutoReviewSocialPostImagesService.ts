@@ -13,6 +13,7 @@ import { resolveEnabledMediaModelSelection } from "./enabledMediaModelSelection"
 import { ensureMarketplaceAutoReviewTaskResultDurable } from "./marketplaceAutoReviewMediaAssetService";
 import {
   generateMarketplaceSocialImagePrompt,
+  type MarketplaceSocialImagePromptResult,
   type MarketplaceSocialImageVariant,
 } from "./marketplaceAutoReviewSocialImagePromptSkillRunner";
 import {
@@ -43,6 +44,7 @@ export type GenerateMarketplaceSocialPostImageInput = {
     description?: string | null;
     specs?: Record<string, unknown>;
   };
+  reusablePrompt?: MarketplaceSocialImagePromptResult | null;
   sources: Array<{
     label: string;
     imageUrl: string;
@@ -72,7 +74,8 @@ export class MarketplaceSocialPostImageFailure extends Error {
   constructor(
     message: string,
     readonly promptCreditsUsed: number,
-    readonly imageCreditsUsed: number
+    readonly imageCreditsUsed: number,
+    readonly reusablePrompt: MarketplaceSocialImagePromptResult | null = null
   ) {
     super(message);
     this.name = "MarketplaceSocialPostImageFailure";
@@ -238,7 +241,8 @@ export async function generateMarketplaceSocialPostImage(
   let imageReservationCreated = false;
   let providerCompleted = false;
   let taskId: string | null = null;
-  let promptCreditsUsed = 0;
+  let reusablePrompt = input.reusablePrompt ?? null;
+  let promptCreditsUsed = reusablePrompt?.creditsUsed ?? 0;
   if (model.creditCost > 0) {
     await deductCredits({
       userId: input.userId,
@@ -266,19 +270,22 @@ export async function generateMarketplaceSocialPostImage(
       progress: 10,
       message: "กำลังสร้าง prompt ภาพโฆษณาจาก Caption และภาพอ้างอิง",
     });
-    const prompt = await generateMarketplaceSocialImagePrompt({
-      userId: input.userId,
-      tenantId: input.tenantId,
-      publicUrl: input.publicUrl,
-      runId: input.runId,
-      requestIdempotencyKey: input.requestIdempotencyKey,
-      variant: input.variant,
-      language: input.language,
-      caption: input.caption,
-      product: input.product,
-      sources: input.sources,
-      aspectRatio: input.aspectRatio,
-    });
+    const prompt =
+      reusablePrompt ??
+      (await generateMarketplaceSocialImagePrompt({
+        userId: input.userId,
+        tenantId: input.tenantId,
+        publicUrl: input.publicUrl,
+        runId: input.runId,
+        requestIdempotencyKey: input.requestIdempotencyKey,
+        variant: input.variant,
+        language: input.language,
+        caption: input.caption,
+        product: input.product,
+        sources: input.sources,
+        aspectRatio: input.aspectRatio,
+      }));
+    reusablePrompt = prompt;
     promptCreditsUsed = prompt.creditsUsed;
     const userToken = createInternalTokenFromAuth(
       { userId: input.userId, tenantId: input.tenantId },
@@ -381,7 +388,8 @@ export async function generateMarketplaceSocialPostImage(
         ? error.message
         : "MARKETPLACE_SOCIAL_POST_IMAGE_GENERATION_FAILED",
       promptCreditsUsed,
-      providerCompleted ? model.creditCost : 0
+      providerCompleted ? model.creditCost : 0,
+      reusablePrompt
     );
   }
 }

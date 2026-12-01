@@ -196,8 +196,40 @@ describe("marketplace social post image generation billing", () => {
       message: "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
       promptCreditsUsed: 12,
       imageCreditsUsed: 0,
+      reusablePrompt: {
+        imagePrompt: "Portrait studio photograph of the referenced product.",
+        model: "vision-model-a",
+        provider: "openrouter",
+      },
     });
     expect(mocks.refundCredits).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 30, sourceType: "media_image" })
+    );
+  });
+
+  it("reuses the saved prompt for a provider retry without running the prompt skill again", async () => {
+    const reusablePrompt = {
+      imagePrompt: "Portrait studio photograph of the referenced product.",
+      negativePrompt: "added text, watermark",
+      model: "vision-model-a",
+      provider: "openrouter",
+      creditsUsed: 12,
+    };
+
+    const result = await generateMarketplaceSocialPostImage({
+      ...params,
+      requestIdempotencyKey: "social-image-retry-1",
+      reusablePrompt,
+    });
+
+    expect(result.promptCreditsUsed).toBe(12);
+    expect(mocks.generateMarketplaceSocialImagePrompt).not.toHaveBeenCalled();
+    expect(mocks.generateImageAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: reusablePrompt.imagePrompt }),
+      "worker-media-token"
+    );
+    expect(mocks.deductCredits).toHaveBeenCalledTimes(1);
+    expect(mocks.deductCredits).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 30, sourceType: "media_image" })
     );
   });
