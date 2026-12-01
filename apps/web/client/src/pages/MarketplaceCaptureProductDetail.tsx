@@ -50,6 +50,7 @@ import {
   RefreshCw,
   Search,
   Settings2,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Upload,
@@ -7718,6 +7719,14 @@ export default function MarketplaceCaptureProductDetail() {
                       Edit product
                     </Button>
                   )}
+                  <Button asChild type="button" variant="outline" size="sm">
+                    <Link
+                      href={`/marketplace-capture/products/${encodeURIComponent(productId)}/compliance`}
+                    >
+                      <ShieldCheck className="mr-2 h-4 w-4" aria-hidden="true" />
+                      Product compliance
+                    </Link>
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
