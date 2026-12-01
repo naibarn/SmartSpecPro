@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
+    "expected_canonical_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
-    "next_action": "Continue generated-media and recovery coverage across remaining Auto Review/Mini App surfaces without touching separately owned dirty Auto Review files; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep SPEC-327 PARTIAL.",
+    "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Source 088d7c9138cc635ea5d8e38ed765475f246c4549 is integrated and deployed to legacy-debian-dev. Auto Review setup and Vertical Drama tie-in now share a conservative preflight risk screen based on saved compliance category, Marketplace category hint, prior policy findings, and product title. It distinguishes likely risk from legal classification/authorization, reports unknown classification as unknown, and allows unpublished drafting while the existing commercial publish validator remains authoritative. Exact-source receipt confirms web/Node worker HEALTHY, health 200 and anonymous diagnostics 403. Authenticated UAT, legal/policy review and remaining Auto Review/Mini App coverage remain open.",
+    "resume_point": "Source a8c109e14e609abf1b50dd3b5479cb683d80959a is integrated and deployed to legacy-debian-dev. Before Auto Review generation and Vertical Drama product tie-in, the shared preflight now runs the vision-capable marketplace-product-classifier Skill with up to three product images, product name, description and specs. It shows a category candidate, confidence, evidence and uncertainty, and saves only an unverified proposal. Product-name and free-text Marketplace-category keywords no longer decide the product group; an existing conflicting compliance signal stays visible. Seven focused Vitest files / 31 tests passed, the exact-source immutable build passed, and runtime health is HTTP 200 with the Node worker on the same SHA. The public smoke probe reached 12 routes with zero server errors. Authenticated UI UAT, remaining media/publish coverage and legal-policy review remain open.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -50,7 +50,7 @@
       "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
       "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md"
     ],
-    "next_action": "Continue generated-media and recovery coverage across remaining Auto Review/Mini App surfaces without touching separately owned dirty Auto Review files; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep SPEC-327 PARTIAL.",
+    "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
     "rationale": "The product-risk preflight is now visible before Auto Review and Tie-in work, with explicit uncertainty and draft continuation. Metadata screening is not legal classification or authorization verification; universal generation-stage coverage, authorized rule review, authenticated tenant-isolation UAT, and broad recovery remain incomplete.",
     "residual_requirements": [
       "REQ-45519EB64D30",
@@ -99,7 +99,7 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:b60451874964b1c16cf131923d58a897c69927dd7f221d3d33a5334422528d97",
+    "artifact_digest": "sha256:17cf6629ec5c529c12664160aa50e65d7a7eec17132eb735d69f0b12896fb9a5",
     "environment": "DEV (legacy-debian-dev; modular-debian-dev unchanged)",
     "evidence": [
       {
@@ -167,10 +167,17 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
         "target": "legacy-debian-dev"
+      },
+      {
+        "artifact_digest": "sha256:17cf6629ec5c529c12664160aa50e65d7a7eec17132eb735d69f0b12896fb9a5",
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-a8c109e14e609abf1b50dd3b5479cb683d80959a-7896d3404e96-777.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
-    "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
+    "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
     "status": "PASS"
   },
   "disposition": {
@@ -189,7 +196,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 32,
+  "generation": 34,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -220,7 +227,8 @@
       "0668c8203b1d4498c0e767df88709b69af621ffd",
       "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
       "1a9da31aab33d51a2b707012b89e5ff770556b7c",
-      "088d7c9138cc635ea5d8e38ed765475f246c4549"
+      "088d7c9138cc635ea5d8e38ed765475f246c4549",
+      "a8c109e14e609abf1b50dd3b5479cb683d80959a"
     ],
     "mapping": [
       {
@@ -257,9 +265,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
+    "canonical_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
     "integrated": true,
-    "integrated_at": "2026-12-01T12:11:54+07:00"
+    "integrated_at": "2026-12-01T15:07:52+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -312,7 +320,7 @@
         "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
         "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md"
       ],
-      "next_action": "Continue generated-media and recovery coverage across remaining Auto Review/Mini App surfaces without touching separately owned dirty Auto Review files; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep SPEC-327 PARTIAL.",
+      "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
       "rationale": "The product-risk preflight is now visible before Auto Review and Tie-in work, with explicit uncertainty and draft continuation. Metadata screening is not legal classification or authorization verification; universal generation-stage coverage, authorized rule review, authenticated tenant-isolation UAT, and broad recovery remain incomplete.",
       "residual_requirements": [
         "REQ-45519EB64D30",
@@ -622,7 +630,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
+        "evidence_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -654,6 +662,11 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
             "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
             "summary": "Shared preflight notice is shown before Auto Review and while enabling Product Tie-in; it displays likely category risk or unknown classification, the basis of the signal, evidence-review navigation, and draft continuation. Legal/policy decisions still come from the shared versioned policy assessment; remaining Mini App/final-publish panels and authenticated UAT keep this requirement PARTIAL."
+          },
+          {
+            "path": "apps/web/client/src/components/marketplaceCapture/ProductComplianceRiskNotice.tsx",
+            "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+            "summary": "Shared preflight invokes product classification before Auto Review and Vertical Drama Tie-in generation, shows category/evidence/uncertainty, surfaces conflicting signals and allows draft continuation."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -688,6 +701,11 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
             "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
             "summary": "4 focused test files / 17 tests passed; exact-source Vite build and legacy-debian-dev release receipt verified. Public Auto Review setup route returned 200; authenticated browser and tenant-isolation UAT remain pending."
+          },
+          {
+            "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
+            "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+            "summary": "Seven focused Vitest files / 31 tests passed; exact-source Vite/backend build and DEV runtime health verified. Full acceptance remains partial."
           }
         ],
         "verification_method": "Focused Vitest regressions for risk-signal inference, Auto Review setup, and Vertical Drama Product Tie-in; exact-source build and legacy-debian-dev runtime receipt. This does not close full cross-surface coverage or authenticated UAT."
@@ -1078,7 +1096,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+        "evidence_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -1090,6 +1108,11 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
             "summary": "Modular Core and SDK implementation evidence."
+          },
+          {
+            "path": "apps/web/shared/marketplaceProductRiskSignals.test.ts",
+            "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+            "summary": "Text keywords no longer determine legal product group. Skill output is an advisory candidate with confidence/evidence and never sets legal category or license verification."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -1104,6 +1127,11 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
             "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
             "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+          },
+          {
+            "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
+            "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+            "summary": "Seven focused Vitest files / 31 tests passed; exact-source Vite/backend build and DEV runtime health verified. Full acceptance remains partial."
           }
         ],
         "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
@@ -2044,7 +2072,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
+        "evidence_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -2061,6 +2089,11 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
             "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
             "summary": "Added a shared conservative preflight that screens stored compliance category, marketplaceCategoryHint, prior policy reason codes, and product title for likely regulated groups and surfaces the signal before Auto Review/Tie-in creation. This is a user warning only: formal classification/authorization remains explicit and requires reviewed evidence; the signal catalog does not independently establish legal status."
+          },
+          {
+            "path": "apps/web/server/services/marketplaceProductClassificationSkillRunner.ts",
+            "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+            "summary": "A vision-capable Skill now classifies product image, name, description and specs into a candidate product group; product and advertising authorization remain separately unverified."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -2080,6 +2113,11 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
             "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
             "summary": "5 pure signal tests and 2 UI preflight scenarios passed as part of 17 focused tests; exact-source build and legacy-debian-dev runtime verified. Classification breadth and authenticated UAT remain open."
+          },
+          {
+            "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
+            "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+            "summary": "Seven focused Vitest files / 31 tests passed; exact-source Vite/backend build and DEV runtime health verified. Full acceptance remains partial."
           }
         ],
         "verification_method": "Focused signal inference and UI regressions; exact-source build/deployment. The metadata heuristic is advisory and does not prove legal classification or product authorization."
@@ -2554,7 +2592,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-12-01T05:14:35.836094Z",
+  "updated_at": "2026-12-01T08:19:10.853369Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -2597,6 +2635,11 @@
         "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
         "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
         "summary": "Pre-generation product risk preflight: 4 focused test files / 17 tests, exact-source Vite build, Legacy DEV deployment receipt and public Auto Review setup route check. Authenticated UAT remains pending."
+      },
+      {
+        "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
+        "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+        "summary": "Seven focused Vitest files / 31 tests passed, including product image/name/description Skill input, category suggestion, conflict warning, tenant scoping, Auto Review and Vertical Drama tie-in."
       }
     ],
     "freshness": "FRESH",
@@ -2604,7 +2647,7 @@
       "package",
       "integration"
     ],
-    "sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
+    "sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
     "status": "PARTIAL",
     "task_regressions": []
   }

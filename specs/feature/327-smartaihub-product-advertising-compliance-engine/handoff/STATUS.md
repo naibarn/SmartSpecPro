@@ -5,8 +5,8 @@
 - Lifecycle: `PARTIAL_INTEGRATED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 52 unresolved of 52
-- Next action: Continue generated-media and recovery coverage across remaining Auto Review/Mini App surfaces without touching separately owned dirty Auto Review files; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep SPEC-327 PARTIAL.
-- Manifest generation: 32
+- Next action: Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.
+- Manifest generation: 34
 
 ## Source-declared status and relationship claims
 
