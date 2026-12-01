@@ -117,6 +117,7 @@ import { oneDriveRouter } from "./routers/oneDrive";
 import { metaChannelsRouter } from "./routers/metaChannels";
 import { uploadPostRouter } from "./routers/uploadPost";
 import { socialPublishingRouter } from "./routers/socialPublishing";
+import { socialAnalyticsRouter } from "./routers/socialAnalytics";
 import { marketplaceAutoReviewReelsRouter } from "./routers/marketplaceAutoReviewReels";
 import { marketplaceAutoReviewPhotoPostsRouter } from "./routers/marketplaceAutoReviewPhotoPosts";
 import { socialModerationRouter } from "./routers/socialModeration";
@@ -3359,6 +3360,7 @@ type AppRouterShape = {
   metaChannels: typeof metaChannelsRouter;
   uploadPost: typeof uploadPostRouter;
   socialPublishing: typeof socialPublishingRouter;
+  socialAnalytics: typeof socialAnalyticsRouter;
   marketplaceAutoReviewReels: typeof marketplaceAutoReviewReelsRouter;
   marketplaceAutoReviewPhotoPosts: typeof marketplaceAutoReviewPhotoPostsRouter;
   contentComposer: typeof contentComposerRouter;
@@ -3550,6 +3552,7 @@ const appRouterInternal = router<AppRouterShape>({
   metaChannels: metaChannelsRouter,
   uploadPost: uploadPostRouter,
   socialPublishing: socialPublishingRouter,
+  socialAnalytics: socialAnalyticsRouter,
   marketplaceAutoReviewReels: marketplaceAutoReviewReelsRouter,
   marketplaceAutoReviewPhotoPosts: marketplaceAutoReviewPhotoPostsRouter,
   contentComposer: contentComposerRouter,

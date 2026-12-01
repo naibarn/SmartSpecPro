@@ -21,6 +21,7 @@ import {
   primaryKey,
   doublePrecision,
   real,
+  date,
   type AnyPgColumn,
   customType,
 } from "drizzle-orm/pg-core";
@@ -24084,6 +24085,68 @@ export const socialPosts = pgTable(
 
 export type SocialPost = typeof socialPosts.$inferSelect;
 export type InsertSocialPost = typeof socialPosts.$inferInsert;
+
+export const socialPageAnalyticsDaily = pgTable(
+  "social_page_analytics_daily",
+  {
+    id: serial("id").primaryKey(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    metricDate: date("metricDate", { mode: "string" }).notNull(),
+    views: bigint("views", { mode: "number" }),
+    likes: bigint("likes", { mode: "number" }),
+    engagements: bigint("engagements", { mode: "number" }),
+    follows: bigint("follows", { mode: "number" }),
+    rawMetrics: jsonb("rawMetrics").$type<Record<string, number>>().notNull().default({}),
+    capturedAt: timestamp("capturedAt", { withTimezone: true }).defaultNow().notNull(),
+  },
+  t => [
+    uniqueIndex("social_page_analytics_daily_page_date_unique").on(t.pageId, t.metricDate),
+    index("social_page_analytics_daily_tenant_page_date_idx").on(t.tenantId, t.pageId, t.metricDate),
+  ],
+);
+
+export const socialPostAnalyticsSnapshots = pgTable(
+  "social_post_analytics_snapshots",
+  {
+    id: serial("id").primaryKey(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    providerPostId: varchar("providerPostId", { length: 255 }).notNull(),
+    snapshotDate: date("snapshotDate", { mode: "string" }).notNull(),
+    publishedAt: timestamp("publishedAt", { withTimezone: true }),
+    contentText: text("contentText"),
+    permalinkUrl: text("permalinkUrl"),
+    mediaType: varchar("mediaType", { length: 40 }).notNull().default("unknown"),
+    views: bigint("views", { mode: "number" }),
+    likes: bigint("likes", { mode: "number" }),
+    comments: bigint("comments", { mode: "number" }),
+    shares: bigint("shares", { mode: "number" }),
+    rawMetrics: jsonb("rawMetrics").$type<Record<string, number>>().notNull().default({}),
+    capturedAt: timestamp("capturedAt", { withTimezone: true }).defaultNow().notNull(),
+  },
+  t => [
+    uniqueIndex("social_post_analytics_snapshots_page_post_date_unique").on(
+      t.pageId,
+      t.providerPostId,
+      t.snapshotDate,
+    ),
+    index("social_post_analytics_snapshots_tenant_page_published_idx").on(
+      t.tenantId,
+      t.pageId,
+      t.publishedAt,
+    ),
+    index("social_post_analytics_snapshots_page_date_idx").on(t.pageId, t.snapshotDate),
+  ],
+);
 
 export const socialComments = pgTable(
   "social_comments",

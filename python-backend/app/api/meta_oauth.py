@@ -32,6 +32,7 @@ META_OAUTH_SCOPES = [
     "pages_read_engagement",
     "pages_manage_posts",
     "pages_manage_engagement",
+    "read_insights",
 ]
 META_REELS_REQUIRED_SCOPES = ["pages_show_list", "pages_manage_posts", "pages_read_engagement"]
 

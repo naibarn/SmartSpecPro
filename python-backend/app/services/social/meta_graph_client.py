@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from collections.abc import AsyncIterable
@@ -398,6 +399,46 @@ class MetaGraphClient(SocialProviderClient):
             params["after"] = after
         return await self._request("GET", f"{object_id}/comments", params=params)
 
+    @staticmethod
+    def _validate_insight_metrics(metrics: list[str]) -> str:
+        if not metrics or len(metrics) > 20 or any(not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,100}", metric) for metric in metrics):
+            raise ValueError("Invalid Meta insight metrics")
+        return ",".join(dict.fromkeys(metrics))
+
+    @staticmethod
+    def _validate_post_id(post_id: str) -> str:
+        if not re.fullmatch(r"[0-9_]{1,255}", post_id):
+            raise ValueError("Invalid Meta post ID")
+        return post_id
+
+    async def get_page_insights(
+        self,
+        metrics: list[str],
+        *,
+        period: str = "day",
+        since: str | None = None,
+        until: str | None = None,
+    ) -> dict[str, Any]:
+        if period not in {"day", "week", "days_28", "lifetime"}:
+            raise ValueError("Invalid Meta insight period")
+        params: dict[str, Any] = {
+            "metric": self._validate_insight_metrics(metrics),
+            "period": period,
+        }
+        if since:
+            params["since"] = since
+        if until:
+            params["until"] = until
+        return await self._request("GET", self._path_for_page("insights"), params=params)
+
+    async def get_post_insights(self, post_id: str, metrics: list[str]) -> dict[str, Any]:
+        safe_post_id = self._validate_post_id(post_id)
+        return await self._request(
+            "GET",
+            f"{safe_post_id}/insights",
+            params={"metric": self._validate_insight_metrics(metrics)},
+        )
+
     async def reply_to_comment(self, object_id: str, message: str) -> dict[str, Any]:
         return await self._request(
             "POST",
@@ -430,10 +471,26 @@ class MetaGraphClient(SocialProviderClient):
     async def unsubscribe_webhooks(self) -> dict[str, Any]:
         return await self._request("DELETE", self._path_for_page("subscribed_apps"))
 
-    async def get_page_feed(self, limit: int = 25, after: str | None = None) -> dict[str, Any]:
+    async def get_page_feed(
+        self,
+        limit: int = 25,
+        after: str | None = None,
+        *,
+        since: str | None = None,
+        until: str | None = None,
+        fields: str | None = None,
+    ) -> dict[str, Any]:
+        if limit < 1 or limit > 100:
+            raise ValueError("Meta page feed limit must be between 1 and 100")
         params: dict[str, Any] = {"limit": limit}
         if after:
             params["after"] = after
+        if since:
+            params["since"] = since
+        if until:
+            params["until"] = until
+        if fields:
+            params["fields"] = fields
         return await self._request("GET", self._path_for_page("feed"), params=params)
 
     def _path_for_page(self, suffix: str) -> str:

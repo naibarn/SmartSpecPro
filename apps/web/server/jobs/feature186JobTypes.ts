@@ -61,6 +61,8 @@ export const POSTGRES_NODE_JOB_TYPES = new Set([
   "social.facebook.photo.publish",
   "social.upload_post.schedule_sweep",
   "social.upload_post.publish",
+  "social.analytics.sync",
+  "social.analytics.daily_sweep",
   "vertical_drama.book.compose",
   "vertical_drama.book.cover",
   "vertical_drama.book.export",

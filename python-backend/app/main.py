@@ -62,6 +62,7 @@ from app.api import (
     telegram_webhook,  # Telegram bot webhook for account linking
     meta_oauth,  # Meta Pages OAuth flow
     meta_pages,  # Meta Pages internal management
+    meta_analytics,  # Meta Page and post Insights
     meta_messages,  # Meta internal outbound message send API
     meta_posts,  # Meta internal publishing API
     meta_comments,  # Meta internal comment moderation API
@@ -397,6 +398,7 @@ app.include_router(webhooks.router, prefix="/api/v1", tags=["Webhooks"])
 app.include_router(telegram_webhook.router, prefix="/webhook", tags=["Telegram Webhook"])
 app.include_router(meta_oauth.router, tags=["Meta OAuth"])
 app.include_router(meta_pages.router, tags=["Meta Pages"])
+app.include_router(meta_analytics.router, tags=["Meta Analytics"])
 app.include_router(meta_webhooks.router, tags=["Meta Webhooks"])
 app.include_router(meta_posts.router, tags=["Meta Posts"])
 app.include_router(meta_comments.router, tags=["Meta Comments"])

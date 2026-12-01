@@ -36,6 +36,71 @@ async def test_send_message_posts_to_messages_endpoint() -> None:
 
 
 @pytest.mark.asyncio
+async def test_get_page_insights_requests_daily_metrics_for_the_requested_range() -> None:
+    client = AsyncMock()
+    client.request.return_value = make_response(200, {"data": []})
+    api = MetaGraphClient("secret-token", page_id="123", client=client, api_version="v27.0")
+
+    result = await api.get_page_insights(
+        ["page_media_view", "page_actions_post_reactions_like_total"],
+        period="day",
+        since="2026-11-01",
+        until="2026-11-30",
+    )
+
+    assert result == {"data": []}
+    assert client.request.await_args.args == ("GET", "https://graph.facebook.com/v27.0/123/insights")
+    assert client.request.await_args.kwargs["params"] == {
+        "access_token": "secret-token",
+        "metric": "page_media_view,page_actions_post_reactions_like_total",
+        "period": "day",
+        "since": "2026-11-01",
+        "until": "2026-11-30",
+    }
+
+
+@pytest.mark.asyncio
+async def test_get_post_insights_reads_lifetime_media_views_and_likes() -> None:
+    client = AsyncMock()
+    client.request.return_value = make_response(200, {"data": []})
+    api = MetaGraphClient("secret-token", api_version="v27.0", client=client)
+
+    result = await api.get_post_insights("123_456", ["post_media_view", "post_reactions_like_total"])
+
+    assert result == {"data": []}
+    assert client.request.await_args.args == (
+        "GET",
+        "https://graph.facebook.com/v27.0/123_456/insights",
+    )
+    assert client.request.await_args.kwargs["params"]["metric"] == "post_media_view,post_reactions_like_total"
+    assert client.request.await_args.kwargs["params"]["access_token"] == "secret-token"
+
+
+@pytest.mark.asyncio
+async def test_get_page_feed_requests_post_metrics_summaries_and_range() -> None:
+    client = AsyncMock()
+    client.request.return_value = make_response(200, {"data": []})
+    api = MetaGraphClient("secret-token", page_id="123", client=client, api_version="v27.0")
+
+    result = await api.get_page_feed(
+        limit=25,
+        since="2026-11-01",
+        until="2026-11-30",
+        fields="id,message,created_time,permalink_url,reactions.limit(0).summary(true),comments.limit(0).summary(true)",
+    )
+
+    assert result == {"data": []}
+    assert client.request.await_args.args == ("GET", "https://graph.facebook.com/v27.0/123/feed")
+    assert client.request.await_args.kwargs["params"] == {
+        "access_token": "secret-token",
+        "limit": 25,
+        "since": "2026-11-01",
+        "until": "2026-11-30",
+        "fields": "id,message,created_time,permalink_url,reactions.limit(0).summary(true),comments.limit(0).summary(true)",
+    }
+
+
+@pytest.mark.asyncio
 async def test_publish_comment_posts_once_to_target_post_comments_edge() -> None:
     client = AsyncMock()
     client.request = AsyncMock(return_value=make_response(200, {"id": "comment-123"}))

@@ -1584,6 +1584,59 @@ defaultJobExecutorRegistry.register({
 });
 
 defaultJobExecutorRegistry.register({
+  jobType: "social.analytics.sync",
+  executionClass: "long",
+  contractVersions: new Set(["feature-186-v1"]),
+  executor: async ({ context, reporter, lease }) => {
+    const input = context.input as Record<string, unknown>;
+    const pageId = Number(input.pageId);
+    if (input.tenantId !== context.tenantId || !Number.isSafeInteger(pageId) || pageId <= 0 ||
+        typeof input.dateFrom !== "string" || typeof input.dateTo !== "string") {
+      throw Object.assign(new Error("SOCIAL_ANALYTICS_SYNC_INPUT_INVALID"), { class: "permanent" as const });
+    }
+    await reporter.assertActive(lease);
+    const { syncSocialAnalyticsPage } = await import("./socialAnalyticsService");
+    try {
+      const output = await syncSocialAnalyticsPage({
+        tenantId: context.tenantId,
+        userId: context.requestedByUserId ?? undefined,
+        pageId,
+        dateFrom: input.dateFrom,
+        dateTo: input.dateTo,
+      });
+      await reporter.assertActive(lease);
+      return { output };
+    } catch (error) {
+      const source = error as Error & { class?: "retryable" | "permanent"; diagnosticCode?: string; code?: string };
+      const permanentInputError = ["BAD_REQUEST", "NOT_FOUND", "PRECONDITION_FAILED"].includes(source.code ?? "");
+      throw Object.assign(new Error(source.diagnosticCode ?? source.message ?? "SOCIAL_ANALYTICS_SYNC_FAILED"), {
+        class: source.class ?? (permanentInputError ? "permanent" : "retryable"),
+        diagnosticCode: source.diagnosticCode ?? "SOCIAL_ANALYTICS_SYNC_FAILED",
+      });
+    }
+  },
+});
+
+defaultJobExecutorRegistry.register({
+  jobType: "social.analytics.daily_sweep",
+  executionClass: "short",
+  contractVersions: new Set(["feature-186-v1"]),
+  executor: async ({ context, reporter, lease }) => {
+    if (context.tenantId !== String(process.env.FEATURE_186_SYSTEM_TENANT_ID ?? "").trim() || context.requestedByUserId != null) {
+      throw Object.assign(new Error("SOCIAL_ANALYTICS_SWEEP_SYSTEM_CONTEXT_INVALID"), { class: "permanent" as const });
+    }
+    await reporter.assertActive(lease);
+    const { enqueueDailySocialAnalyticsSyncs } = await import("../jobs/socialAnalyticsJob");
+    const output = await enqueueDailySocialAnalyticsSyncs({
+      systemTenantId: context.tenantId,
+      requestedByUserId: context.requestedByUserId,
+    });
+    await reporter.assertActive(lease);
+    return { output };
+  },
+});
+
+defaultJobExecutorRegistry.register({
   jobType: "social.upload_post.publish",
   executionClass: "short",
   contractVersions: new Set(["feature-186-v1"]),

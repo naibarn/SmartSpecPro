@@ -1,0 +1,509 @@
+import { useEffect, useState } from "react";
+import {
+  BarChart3,
+  Eye,
+  Heart,
+  MessageCircle,
+  RefreshCw,
+  Users,
+  Zap,
+} from "lucide-react";
+
+import { SocialPageShell } from "@/components/social/SocialPageShell";
+import { useScopedTranslation } from "@/i18n/useScopedTranslation";
+import { trpc } from "@/lib/trpc";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Table } from "@astryxdesign/core/Table";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+
+type MetricKey =
+  "views" | "likes" | "comments" | "shares" | "engagements" | "follows";
+
+function localDateString(date = new Date()): string {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return local.toISOString().slice(0, 10);
+}
+
+function subtractDays(date: string, days: number): string {
+  const result = new Date(`${date}T00:00:00`);
+  result.setDate(result.getDate() - days);
+  return localDateString(result);
+}
+
+function numberLabel(value: number | null | undefined): string {
+  return value === null || value === undefined
+    ? "—"
+    : new Intl.NumberFormat().format(value);
+}
+
+function TrendChart({
+  daily,
+  labels,
+}: {
+  daily: Array<Record<string, string | number | null>>;
+  labels: Record<"views" | "likes" | "engagements", string>;
+}) {
+  const series: Array<{
+    key: "views" | "likes" | "engagements";
+    dash: string;
+  }> = [
+    { key: "views", dash: "0" },
+    { key: "likes", dash: "7 4" },
+    { key: "engagements", dash: "2 4" },
+  ];
+  const width = 720;
+  const rowHeight = 88;
+  const left = 24;
+  const right = width - 20;
+
+  return (
+    <VStack gap={3}>
+      <HStack gap={4} wrap="wrap">
+        {series.map(item => (
+          <Text key={item.key} type="supporting">
+            {labels[item.key]}
+          </Text>
+        ))}
+      </HStack>
+      {daily.some(point =>
+        series.some(item => typeof point[item.key] === "number")
+      ) ? (
+        <svg
+          role="img"
+          aria-label={`${labels.views}, ${labels.likes}, ${labels.engagements}`}
+          viewBox={`0 0 ${width} ${rowHeight * series.length}`}
+          width="100%"
+          preserveAspectRatio="none"
+        >
+          {series.map((item, rowIndex) => {
+            const values = daily.map(point =>
+              typeof point[item.key] === "number"
+                ? (point[item.key] as number)
+                : null
+            );
+            const available = values.filter(
+              (value): value is number => value !== null
+            );
+            const max = Math.max(1, ...available);
+            const yBase = rowIndex * rowHeight + 68;
+            const points = values.map((value, index) =>
+              value === null
+                ? null
+                : {
+                    x:
+                      daily.length <= 1
+                        ? (left + right) / 2
+                        : left + ((right - left) * index) / (daily.length - 1),
+                    y: yBase - (value / max) * 48,
+                    value,
+                    date: String(daily[index]?.date ?? ""),
+                  }
+            );
+            const runs: Array<
+              Array<{ x: number; y: number; value: number; date: string }>
+            > = [];
+            for (const point of points) {
+              if (!point) {
+                if (runs.at(-1)?.length) runs.push([]);
+                continue;
+              }
+              if (!runs.length) runs.push([]);
+              runs.at(-1)?.push(point);
+            }
+            return (
+              <g key={item.key}>
+                <line
+                  x1={left}
+                  y1={yBase}
+                  x2={right}
+                  y2={yBase}
+                  stroke="currentColor"
+                  opacity="0.18"
+                />
+                {runs
+                  .filter(run => run.length > 1)
+                  .map((run, runIndex) => (
+                    <polyline
+                      key={`${item.key}-line-${runIndex}`}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeDasharray={
+                        item.dash === "0" ? undefined : item.dash
+                      }
+                      points={run
+                        .map(point => `${point.x},${point.y}`)
+                        .join(" ")}
+                    />
+                  ))}
+                {points
+                  .filter(
+                    (point): point is NonNullable<typeof point> =>
+                      point !== null
+                  )
+                  .map(point => (
+                    <circle
+                      key={`${item.key}-${point.date}`}
+                      cx={point.x}
+                      cy={point.y}
+                      r="2.5"
+                      fill="currentColor"
+                    >
+                      <title>{`${point.date}: ${numberLabel(point.value)}`}</title>
+                    </circle>
+                  ))}
+                <text
+                  x={left}
+                  y={rowIndex * rowHeight + 17}
+                  fill="currentColor"
+                  fontSize="12"
+                >
+                  {labels[item.key]}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      ) : (
+        <Text type="supporting">—</Text>
+      )}
+    </VStack>
+  );
+}
+
+export default function SocialAnalytics() {
+  const { t } = useScopedTranslation("social");
+  const [pageId, setPageId] = useState("");
+  const [days, setDays] = useState("30");
+  const [activeJobId, setActiveJobId] = useState("");
+  const dateTo = localDateString();
+  const dateFrom = subtractDays(dateTo, Number(days) - 1);
+
+  const pagesQuery = trpc.socialAnalytics.listPages.useQuery();
+  const pages = pagesQuery.data ?? [];
+  useEffect(() => {
+    if (!pageId && pages.length) setPageId(String(pages[0].id));
+  }, [pageId, pages]);
+
+  const selectedPage = pages.find(page => String(page.id) === pageId);
+  const dashboardQuery = trpc.socialAnalytics.dashboard.useQuery(
+    {
+      pageId: Number(pageId),
+      dateFrom,
+      dateTo,
+    },
+    { enabled: Boolean(pageId) }
+  );
+
+  const syncMutation = trpc.socialAnalytics.requestSync.useMutation({
+    onSuccess: result => setActiveJobId(result.jobId),
+  });
+  const syncStatusQuery = trpc.socialAnalytics.syncStatus.useQuery(
+    { jobId: activeJobId },
+    { enabled: Boolean(activeJobId), refetchInterval: 3_000 }
+  );
+  useEffect(() => {
+    if (!activeJobId) return;
+    const status = syncStatusQuery.data?.status;
+    if (status === "completed" || status === "succeeded") {
+      setActiveJobId("");
+      void dashboardQuery.refetch();
+    } else if (
+      status === "failed" ||
+      status === "cancelled" ||
+      status === "canceled" ||
+      status === "expired"
+    ) {
+      setActiveJobId("");
+    }
+  }, [syncStatusQuery.data?.status, activeJobId]);
+
+  const data = dashboardQuery.data;
+  const formatDate = (date: string | null | undefined) => {
+    if (!date) return "—";
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+      new Date(`${date.slice(0, 10)}T00:00:00`)
+    );
+  };
+  const metricCards: Array<{
+    key: MetricKey;
+    label: string;
+    icon: typeof Eye;
+    coverageKey:
+      | "viewsDays"
+      | "likesDays"
+      | "commentPosts"
+      | "engagementDays"
+      | "followDays";
+    coverageType: "days" | "posts";
+  }> = [
+    {
+      key: "views",
+      label: t("analytics.metrics.views"),
+      icon: Eye,
+      coverageKey: "viewsDays",
+      coverageType: "days",
+    },
+    {
+      key: "likes",
+      label: t("analytics.metrics.likes"),
+      icon: Heart,
+      coverageKey: "likesDays",
+      coverageType: "days",
+    },
+    {
+      key: "comments",
+      label: t("analytics.metrics.comments"),
+      icon: MessageCircle,
+      coverageKey: "commentPosts",
+      coverageType: "posts",
+    },
+    {
+      key: "engagements",
+      label: t("analytics.metrics.engagements"),
+      icon: Zap,
+      coverageKey: "engagementDays",
+      coverageType: "days",
+    },
+    {
+      key: "follows",
+      label: t("analytics.metrics.follows"),
+      icon: Users,
+      coverageKey: "followDays",
+      coverageType: "days",
+    },
+  ];
+
+  const postRows = (data?.topPosts ?? []).map(post => ({
+    providerPostId: post.providerPostId,
+    content: post.contentText || t("analytics.post.untitled"),
+    published: formatDate(post.publishedAt),
+    views: numberLabel(post.views),
+    likes: numberLabel(post.likes),
+    comments: numberLabel(post.comments),
+    shares: numberLabel(post.shares),
+    engagementRate:
+      post.engagementRate === null ? "—" : `${post.engagementRate.toFixed(1)}%`,
+  }));
+
+  const title = t("analytics.title");
+  const isSyncing = Boolean(activeJobId) || syncMutation.isPending;
+
+  return (
+    <SocialPageShell
+      icon={BarChart3}
+      tone="channels"
+      title={title}
+      eyebrow={t("analytics.eyebrow")}
+      description={t("analytics.description")}
+      actions={
+        <Button
+          label={isSyncing ? t("analytics.syncing") : t("analytics.syncNow")}
+          variant="primary"
+          icon={<RefreshCw />}
+          isLoading={isSyncing}
+          isDisabled={!selectedPage?.canAnalyze}
+          onClick={() => {
+            if (!selectedPage) return;
+            syncMutation.mutate({ pageId: selectedPage.id, dateFrom, dateTo });
+          }}
+        />
+      }
+    >
+      <VStack gap={5}>
+        <HStack gap={3} wrap="wrap" vAlign="end">
+          <Selector
+            label={t("analytics.page")}
+            value={pageId}
+            isDisabled={!pages.length}
+            isLoading={pagesQuery.isLoading}
+            options={pages.map(page => ({
+              value: String(page.id),
+              label: page.label,
+            }))}
+            onChange={setPageId}
+          />
+          <Selector
+            label={t("analytics.period")}
+            value={days}
+            options={[7, 30, 90].map(value => ({
+              value: String(value),
+              label: t("analytics.days", { count: value }),
+            }))}
+            onChange={setDays}
+          />
+          <Text type="supporting">
+            {t("analytics.range", { from: dateFrom, to: dateTo })}
+          </Text>
+        </HStack>
+
+        {pagesQuery.isError ? (
+          <Text type="supporting">{t("analytics.loadFailed")}</Text>
+        ) : null}
+
+        {!pagesQuery.isLoading && pages.length === 0 ? (
+          <Card>
+            <VStack gap={3}>
+              <Heading level={2}>{t("analytics.empty.title")}</Heading>
+              <Text>{t("analytics.empty.description")}</Text>
+              <Button
+                label={t("analytics.empty.openChannels")}
+                href="/social/channels"
+                variant="secondary"
+              />
+            </VStack>
+          </Card>
+        ) : null}
+
+        {selectedPage && !selectedPage.canAnalyze ? (
+          <Card variant="yellow">
+            <VStack gap={3}>
+              <Heading level={3}>{t("analytics.permission.title")}</Heading>
+              <Text>
+                {selectedPage.missingScopes.length
+                  ? t("analytics.permission.missingScopes", {
+                      scopes: selectedPage.missingScopes.join(", "),
+                    })
+                  : t("analytics.permission.analyzeTask")}
+              </Text>
+              <Button
+                label={t("analytics.permission.reconnect")}
+                href="/social/channels"
+                variant="secondary"
+              />
+            </VStack>
+          </Card>
+        ) : null}
+
+        {syncMutation.isError || syncStatusQuery.data?.status === "failed" ? (
+          <Card variant="red">
+            <Text>{t("analytics.syncFailed")}</Text>
+          </Card>
+        ) : null}
+        {syncStatusQuery.data && activeJobId ? (
+          <Text type="supporting">
+            {t("analytics.jobStatus", {
+              status: String(syncStatusQuery.data.status),
+            })}
+          </Text>
+        ) : null}
+
+        {dashboardQuery.isLoading && pageId ? (
+          <Text type="supporting">{t("analytics.loading")}</Text>
+        ) : null}
+        {dashboardQuery.isError ? (
+          <Text type="supporting">{t("analytics.loadFailed")}</Text>
+        ) : null}
+
+        {data ? (
+          <VStack gap={5}>
+            {data.lastSyncedAt ? (
+              <Text type="supporting">
+                {t("analytics.lastSynced", {
+                  date: formatDate(data.lastSyncedAt),
+                })}
+              </Text>
+            ) : null}
+            <Grid columns={{ minWidth: 190, max: 5 }} gap={3}>
+              {metricCards.map(metric => {
+                const Icon = metric.icon;
+                const current = data.current[metric.key];
+                const growth = data.growth[metric.key].changePercent;
+                const coverageCount = data.metricCoverage[metric.coverageKey];
+                return (
+                  <Card key={metric.key}>
+                    <VStack gap={2}>
+                      <HStack gap={2} vAlign="center">
+                        <Icon aria-hidden="true" size={18} />
+                        <Text type="label">{metric.label}</Text>
+                      </HStack>
+                      <Heading level={2} type="display-3">
+                        {numberLabel(current)}
+                      </Heading>
+                      <Text type="supporting">
+                        {growth === null
+                          ? t("analytics.noComparison")
+                          : t("analytics.growth", {
+                              percent: `${growth > 0 ? "+" : ""}${growth.toFixed(1)}%`,
+                            })}
+                      </Text>
+                      <Text type="supporting">
+                        {metric.coverageType === "days"
+                          ? t("analytics.coverage.days", {
+                              count: coverageCount,
+                              total: data.metricCoverage.expectedDays,
+                            })
+                          : t("analytics.coverage.posts", {
+                              count: coverageCount,
+                              total: data.metricCoverage.posts,
+                            })}
+                      </Text>
+                    </VStack>
+                  </Card>
+                );
+              })}
+            </Grid>
+            <Text type="supporting">{t("analytics.metricsCohortNote")}</Text>
+
+            <VStack gap={3}>
+              <Heading level={2}>{t("analytics.trend.title")}</Heading>
+              <Text type="supporting">{t("analytics.trend.description")}</Text>
+              <Text type="supporting">{t("analytics.trend.scaleNote")}</Text>
+              {data.hasData ? (
+                <TrendChart
+                  daily={data.daily}
+                  labels={{
+                    views: t("analytics.metrics.views"),
+                    likes: t("analytics.metrics.likes"),
+                    engagements: t("analytics.metrics.engagements"),
+                  }}
+                />
+              ) : (
+                <Text type="supporting">{t("analytics.noData")}</Text>
+              )}
+            </VStack>
+
+            <VStack gap={3}>
+              <Heading level={2}>{t("analytics.posts.title")}</Heading>
+              <Text type="supporting">{t("analytics.posts.description")}</Text>
+              {postRows.length ? (
+                <Table
+                  data={postRows}
+                  idKey="providerPostId"
+                  density="compact"
+                  textOverflow="truncate"
+                  columns={[
+                    { key: "content", header: t("analytics.posts.content") },
+                    {
+                      key: "published",
+                      header: t("analytics.posts.published"),
+                    },
+                    { key: "views", header: t("analytics.metrics.views") },
+                    { key: "likes", header: t("analytics.metrics.likes") },
+                    {
+                      key: "comments",
+                      header: t("analytics.metrics.comments"),
+                    },
+                    { key: "shares", header: t("analytics.posts.shares") },
+                    {
+                      key: "engagementRate",
+                      header: t("analytics.posts.engagementRate"),
+                    },
+                  ]}
+                />
+              ) : (
+                <Text type="supporting">{t("analytics.posts.empty")}</Text>
+              )}
+            </VStack>
+          </VStack>
+        ) : null}
+      </VStack>
+    </SocialPageShell>
+  );
+}

@@ -334,6 +334,17 @@ export const defaultMenuItems: MenuItem[] = [
     requiresFeature: "META_CHANNELS_ENABLED",
   },
   {
+    id: "social-analytics",
+    label: "Social Analytics",
+    labelTh: "วิเคราะห์โซเชียล",
+    icon: "BarChart3",
+    path: "/social/analytics",
+    platforms: ["web", "desktop"],
+    group: "main",
+    sortOrder: 7.25,
+    requiresFeature: "META_CHANNELS_ENABLED",
+  },
+  {
     id: "social-moderation",
     label: "Social Moderation",
     icon: "ShieldCheck",

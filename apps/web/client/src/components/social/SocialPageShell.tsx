@@ -4,6 +4,7 @@ import {
   Facebook,
   MessageCircle,
   Megaphone,
+  BarChart3,
   ShieldAlert,
   Workflow,
 } from "lucide-react";
@@ -18,6 +19,7 @@ const SOCIAL_NAV_ITEMS = [
   { labelKey: "shell.nav.channels", path: "/social/channels", icon: Facebook },
   { labelKey: "shell.nav.inbox", path: "/social/inbox", icon: MessageCircle },
   { labelKey: "shell.nav.publishing", path: "/social/publishing", icon: Megaphone },
+  { labelKey: "shell.nav.analytics", path: "/social/analytics", icon: BarChart3 },
   { labelKey: "shell.nav.moderation", path: "/social/moderation", icon: ShieldAlert },
   { labelKey: "shell.nav.automation", path: "/social/automation", icon: Workflow },
 ] as const;
