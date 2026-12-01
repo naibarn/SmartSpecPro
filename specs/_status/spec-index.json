@@ -139660,7 +139660,7 @@
     {
       "acceptance": "PARTIAL",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+      "canonical_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
       "completion_eligible": false,
       "completion_reasons": [
         "lifecycle has not reached implementation completion",

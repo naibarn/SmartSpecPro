@@ -1,5 +1,5 @@
 {
-  "generation": 9,
+  "generation": 10,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -1913,7 +1913,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+      "evidence_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -1935,6 +1935,11 @@
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
           "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
           "summary": "Added a localized consent-bound scan panel for approved product-tied Vertical Drama frames using the shared scan routes; scan findings remain advisory."
+        },
+        {
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
+          "summary": "Added and deployed a visible Product compliance action beside Edit product, targeted to the current product ID; exact product and compliance routes plus emitted JS asset returned 200. Other required surfaces and authenticated UAT remain open."
         }
       ],
       "implementation_status": "PARTIAL",
@@ -1959,6 +1964,11 @@
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
           "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
           "summary": "3 focused files / 11 tests passed; exact-source Legacy DEV web/Node runtime healthy, health and public episode route/asset returned 200. Cross-surface UI, authenticated UAT and overall acceptance remain open."
+        },
+        {
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
+          "summary": "1 focused test passed; exact-source DEV release healthy; supplied product detail and compliance routes returned 200 and served JS contains direct navigation. Full panel coverage and authenticated UAT remain open."
         }
       ],
       "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."

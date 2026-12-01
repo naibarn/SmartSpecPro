@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+    "expected_canonical_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
     "next_action": "Extend consent-bound media compliance and recovery UX to remaining Auto Review/Mini App surfaces without touching separately owned dirty work; then complete authorized legal-pack review and authenticated tenant-isolation UAT while keeping overall SPEC PARTIAL.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Source 15e0fec63d1740aa1e4125ce57f52f5a126bec2c is integrated and deployed to legacy-debian-dev. Vertical Drama now presents persistent script/storyboard status plus a consent-bound scan for approved product-tied frames using the existing shared scan service. Receipt verifies the exact web/Node worker SHA and HEALTHY; health and public episode route/asset return 200. Artifact digest sha256:c2bee4e13b9bbc97c34b5210d351b84652957c04c47a154b75fb8b6292a02da9. Legal/policy source review, authenticated UAT, universal Auto Review/Mini App coverage, and broader recovery remain open.",
+    "resume_point": "Source 1a9da31aab33d51a2b707012b89e5ff770556b7c is integrated and deployed to legacy-debian-dev. Marketplace product detail now exposes a direct Product compliance action for the current product ID; the product and compliance routes and emitted JS asset return 200. The generated-media scan and earlier Social Publishing/Product Tie-in UI remain available. Exact-source runtime receipt confirms web/Node-worker SHA, HEALTHY, health 200, anonymous diagnostics 403; artifact digest sha256:c20095b20246ef45e3902ad185192e16c58af85b6bd074151fb52eac813ba80b. Authenticated browser UAT, legal/policy review, and universal Auto Review/Mini App coverage remain open.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -99,7 +99,7 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:c2bee4e13b9bbc97c34b5210d351b84652957c04c47a154b75fb8b6292a02da9",
+    "artifact_digest": "sha256:c20095b20246ef45e3902ad185192e16c58af85b6bd074151fb52eac813ba80b",
     "environment": "DEV (legacy-debian-dev; modular-debian-dev unchanged)",
     "evidence": [
       {
@@ -155,10 +155,16 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
         "target": "legacy-debian-dev"
+      },
+      {
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-1a9da31aab33d51a2b707012b89e5ff770556b7c-411f128b1577-774.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
-    "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+    "source_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
     "status": "PASS"
   },
   "disposition": {
@@ -177,7 +183,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 26,
+  "generation": 28,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -206,7 +212,8 @@
       "ab187e3bdea63717a493683b514989379ba62d0c",
       "ac2e5c3be11624ae9eef0df67f542c562c1af051",
       "0668c8203b1d4498c0e767df88709b69af621ffd",
-      "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713"
+      "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
+      "1a9da31aab33d51a2b707012b89e5ff770556b7c"
     ],
     "mapping": [
       {
@@ -243,9 +250,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+    "canonical_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
     "integrated": true,
-    "integrated_at": "2026-12-01T04:18:32+07:00"
+    "integrated_at": "2026-12-01T10:42:43+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -608,7 +615,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
+        "evidence_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -630,6 +637,11 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
             "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
             "summary": "Added a localized consent-bound scan panel for approved product-tied Vertical Drama frames using the shared scan routes; scan findings remain advisory."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
+            "summary": "Added and deployed a visible Product compliance action beside Edit product, targeted to the current product ID; exact product and compliance routes plus emitted JS asset returned 200. Other required surfaces and authenticated UAT remain open."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -654,6 +666,11 @@
             "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
             "source_sha": "15e0fec63d1740aa1e4125ce57f52f5a126bec2c",
             "summary": "3 focused files / 11 tests passed; exact-source Legacy DEV web/Node runtime healthy, health and public episode route/asset returned 200. Cross-surface UI, authenticated UAT and overall acceptance remain open."
+          },
+          {
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+            "source_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
+            "summary": "1 focused test passed; exact-source DEV release healthy; supplied product detail and compliance routes returned 200 and served JS contains direct navigation. Full panel coverage and authenticated UAT remain open."
           }
         ],
         "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
@@ -2347,7 +2364,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-11-30T21:30:28.389650Z",
+  "updated_at": "2026-12-01T03:48:03.567074Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
