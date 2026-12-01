@@ -56,6 +56,7 @@ import {
   listMarketplaceProductComplianceAdminQueue,
   recheckMarketplaceProductCompliance,
   saveMarketplaceProductComplianceClassification,
+  suggestMarketplaceProductClassification,
   verifyMarketplaceProductClassification,
   verifyMarketplaceProductComplianceEvidence,
 } from "../services/marketplaceProductComplianceService";
@@ -790,6 +791,13 @@ export const marketplaceCaptureRouter = router({
   getProductComplianceProfile: protectedProcedure
     .input(z.object({ productId: z.string().trim().min(1).max(64) }))
     .query(async ({ input, ctx }) => getMarketplaceProductComplianceProfile({
+      ...authFromCtx(ctx),
+      productId: input.productId,
+    })),
+
+  suggestProductClassification: protectedProcedure
+    .input(z.object({ productId: z.string().trim().min(1).max(64) }).strict())
+    .mutation(async ({ input, ctx }) => suggestMarketplaceProductClassification({
       ...authFromCtx(ctx),
       productId: input.productId,
     })),

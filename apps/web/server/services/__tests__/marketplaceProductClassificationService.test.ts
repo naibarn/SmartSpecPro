@@ -1,0 +1,196 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  getDb: vi.fn(),
+  classify: vi.fn(),
+  getAppRuntimeConfig: vi.fn(),
+  selectResults: [] as unknown[][],
+  insertedAudit: null as Record<string, unknown> | null,
+}));
+
+vi.mock("../../db", () => ({ getDb: mocks.getDb }));
+vi.mock("../marketplaceProductClassificationSkillRunner", () => ({
+  classifyMarketplaceProductWithSkill: mocks.classify,
+}));
+vi.mock("../appRuntimeConfig", () => ({
+  getAppRuntimeConfig: mocks.getAppRuntimeConfig,
+}));
+
+import { suggestMarketplaceProductClassification } from "../marketplaceProductComplianceService";
+
+const product = {
+  id: "product-1",
+  platform: "tiktok_shop",
+  productName: "ครีมอาบน้ำ บำรุงผิวด้วยวิตามิน",
+  brand: "Pruekphorn",
+  productCategory: "Beauty and Personal Care",
+  descriptionText: "ครีมอาบน้ำสำหรับผิวแพ้ง่าย มีวิตามินบำรุงผิว",
+  descriptionJson: { use: "external rinse-off body cleanser" },
+  specsJson: { volume: "3500ml" },
+  updatedAt: new Date("2026-12-01T00:00:00.000Z"),
+};
+
+const productImages = [
+  {
+    url: "https://cdn.example.test/body-wash.jpg",
+    storageKey: null,
+    originalSourceUrl: "https://cdn.example.test/body-wash.jpg",
+    sortOrder: 0,
+  },
+];
+
+function setSelectResults(results: unknown[][]) {
+  mocks.selectResults = [...results];
+}
+
+function setupDb() {
+  const db = {
+    select: vi.fn(() => {
+      const result = mocks.selectResults.shift() ?? [];
+      const query: Record<string, unknown> = {};
+      const returnQuery = () => query;
+      Object.assign(query, {
+        from: vi.fn(returnQuery),
+        where: vi.fn(returnQuery),
+        orderBy: vi.fn(returnQuery),
+        limit: vi.fn(returnQuery),
+        then: (
+          resolve: (value: unknown) => unknown,
+          reject: (reason: unknown) => unknown
+        ) => Promise.resolve(result).then(resolve, reject),
+      });
+      return query;
+    }),
+    insert: vi.fn(() => ({
+      values: vi.fn(async (value: Record<string, unknown>) => {
+        mocks.insertedAudit = value;
+      }),
+    })),
+  };
+  mocks.getDb.mockResolvedValue(db);
+}
+
+describe("suggestMarketplaceProductClassification", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.insertedAudit = null;
+    mocks.getAppRuntimeConfig.mockResolvedValue({
+      publicUrl: "https://smartaihub.example.test",
+      appPublicUrl: "",
+      appUrl: "",
+    });
+    mocks.classify.mockResolvedValue({
+      suggestion: {
+        categoryId: "COSMETICS",
+        productKind: "COSMETIC",
+        confidence: "high",
+        summary: "A rinse-off body cleanser for external skin use.",
+        evidence: [
+          "The title says shower cream",
+          "The product image shows a body wash bottle",
+        ],
+        uncertainties: ["Product authorization was not checked"],
+        skillId: "marketplace-product-classifier",
+        skillVersion: "1.0.0",
+        suggestedAt: "2026-12-01T00:00:00.000Z",
+      },
+      model: "vision-model",
+      provider: "test-provider",
+      creditsUsed: 1,
+    });
+    setupDb();
+  });
+
+  it("sends the owner-scoped product image, name, and description through the shared classifier", async () => {
+    setSelectResults([[product], productImages, []]);
+
+    const result = await suggestMarketplaceProductClassification({
+      tenantId: "tenant-1",
+      userId: 9,
+      productId: "product-1",
+    });
+
+    expect(mocks.classify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: "tenant-1",
+        userId: 9,
+        productId: "product-1",
+        productName: "ครีมอาบน้ำ บำรุงผิวด้วยวิตามิน",
+        brand: "Pruekphorn",
+        description: expect.stringContaining(
+          "ครีมอาบน้ำสำหรับผิวแพ้ง่าย มีวิตามินบำรุงผิว"
+        ),
+        marketplaceCategoryHint: "Beauty and Personal Care",
+        specs: { volume: "3500ml" },
+        imageUrls: ["https://cdn.example.test/body-wash.jpg"],
+        publicUrl: "https://smartaihub.example.test",
+      })
+    );
+    expect(result).toMatchObject({
+      cached: false,
+      suggestion: { categoryId: "COSMETICS" },
+    });
+    expect(mocks.insertedAudit).toMatchObject({
+      tenantId: "tenant-1",
+      actorUserId: 9,
+      eventType: "PRODUCT_CLASSIFICATION_SUGGESTED",
+      subjectRef: "marketplace-product:product-1",
+      metadata: {
+        suggestion: { categoryId: "COSMETICS", productKind: "COSMETIC" },
+        imageCount: 1,
+      },
+    });
+    expect(JSON.stringify(mocks.insertedAudit)).not.toContain(
+      "https://cdn.example.test/body-wash.jpg"
+    );
+    expect(JSON.stringify(mocks.insertedAudit)).not.toContain("ครีมอาบน้ำ");
+  });
+
+  it("reuses the same-source suggestion without invoking the skill or charging credits again", async () => {
+    setSelectResults([[product], productImages, []]);
+    await suggestMarketplaceProductClassification({
+      tenantId: "tenant-1",
+      userId: 9,
+      productId: "product-1",
+    });
+    const firstInputDigest = mocks.insertedAudit?.metadata
+      ? (mocks.insertedAudit.metadata as Record<string, unknown>).inputDigest
+      : null;
+    const savedSuggestion = mocks.insertedAudit?.metadata
+      ? (mocks.insertedAudit.metadata as Record<string, unknown>).suggestion
+      : null;
+    expect(typeof firstInputDigest).toBe("string");
+    setSelectResults([
+      [product],
+      productImages,
+      [
+        {
+          metadata: {
+            inputDigest: firstInputDigest,
+            skillVersion: "1.0.0",
+            suggestion: savedSuggestion,
+          },
+          createdAt: new Date("2026-12-01T00:00:00.000Z"),
+        },
+      ],
+    ]);
+
+    const result = await suggestMarketplaceProductClassification({
+      tenantId: "tenant-1",
+      userId: 9,
+      productId: "product-1",
+    });
+
+    expect(result).toMatchObject({
+      inputDigest: firstInputDigest,
+      cached: true,
+      creditsUsed: 0,
+      suggestion: {
+        categoryId: "COSMETICS",
+        skillId: "marketplace-product-classifier",
+      },
+    });
+    expect(mocks.classify).toHaveBeenCalledTimes(1);
+    expect(mocks.getAppRuntimeConfig).toHaveBeenCalledTimes(1);
+  });
+});

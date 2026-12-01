@@ -8,11 +8,19 @@ import {
   legacyComplianceAuditEvents,
   marketplaceProductComplianceEvidence,
   marketplaceProductComplianceProfiles,
+  marketplaceProductImages,
   marketplaceProducts,
 } from "../../drizzle/schema";
 import { getDb, type DrizzleDB } from "../db";
 import { assertR2StorageActive, storageHeadFile, storagePresignGet, storagePresignPut, storageStreamFile } from "../storage";
 import { LegacyComplianceApiError, LegacyComplianceClient, type LegacyComplianceSubmission } from "./legacyComplianceClient";
+import { getAppRuntimeConfig } from "./appRuntimeConfig";
+import { marketplaceMediaUrl } from "./marketplaceMediaUrl";
+import { classifyMarketplaceProductWithSkill } from "./marketplaceProductClassificationSkillRunner";
+import {
+  marketplaceProductClassificationSuggestionSchema,
+  type MarketplaceProductClassificationSuggestion,
+} from "../../shared/marketplaceProductClassification";
 
 const PRODUCT_CATEGORIES = new Set([
   "GENERAL",
@@ -63,6 +71,9 @@ type ProductAccess = {
   productName: string;
   brand: string | null;
   productCategory: string | null;
+  descriptionText: string | null;
+  descriptionJson: Record<string, unknown> | null;
+  specsJson: Record<string, unknown> | null;
   updatedAt: Date;
 };
 
@@ -79,6 +90,9 @@ async function loadOwnedProduct(input: { tenantId: string; userId: number; produ
     productName: marketplaceProducts.productName,
     brand: marketplaceProducts.brand,
     productCategory: marketplaceProducts.productCategory,
+    descriptionText: marketplaceProducts.descriptionText,
+    descriptionJson: marketplaceProducts.descriptionJson,
+    specsJson: marketplaceProducts.specsJson,
     updatedAt: marketplaceProducts.updatedAt,
   }).from(marketplaceProducts).where(and(
     eq(marketplaceProducts.id, input.productId),
@@ -250,6 +264,144 @@ async function appendAudit(input: {
   });
 }
 
+type ProductClassificationSource = {
+  inputDigest: string;
+  description: string;
+  specs: Record<string, unknown>;
+  imageUrls: string[];
+};
+
+function stringifyProductDetail(value: Record<string, unknown> | null, limit: number): string {
+  if (!value) return "";
+  try {
+    return JSON.stringify(value).slice(0, limit);
+  } catch {
+    return "";
+  }
+}
+
+async function loadProductClassificationSource(input: {
+  tenantId: string;
+  userId: number;
+  product: ProductAccess;
+  db: DrizzleDB;
+}): Promise<ProductClassificationSource> {
+  const images = await input.db.select({
+    url: marketplaceProductImages.url,
+    storageKey: marketplaceProductImages.storageKey,
+    originalSourceUrl: marketplaceProductImages.originalSourceUrl,
+    sortOrder: marketplaceProductImages.sortOrder,
+  }).from(marketplaceProductImages).where(
+    eq(marketplaceProductImages.productId, input.product.id),
+  ).orderBy(marketplaceProductImages.sortOrder, marketplaceProductImages.createdAt);
+  const imageUrls = images
+    .map(image => marketplaceMediaUrl(image.storageKey, image.url))
+    .filter((url): url is string => Boolean(url))
+    .slice(0, 3);
+  const detailParts = [
+    input.product.descriptionText?.trim() ?? "",
+    stringifyProductDetail(input.product.descriptionJson, 2500),
+  ].filter(Boolean);
+  const description = detailParts.join("\n").slice(0, 6000);
+  const specs = input.product.specsJson ?? {};
+  const inputDigest = crypto.createHash("sha256").update(JSON.stringify({
+    productId: input.product.id,
+    productName: input.product.productName,
+    brand: input.product.brand,
+    marketplaceCategoryHint: input.product.productCategory,
+    description,
+    specs: stringifyProductDetail(specs, 3000),
+    images: images.map(image => ({
+      storageKey: image.storageKey,
+      sourceUrl: image.originalSourceUrl,
+      sortOrder: image.sortOrder,
+    })),
+  })).digest("hex");
+  return { inputDigest, description, specs, imageUrls };
+}
+
+async function readCachedProductClassificationSuggestion(input: {
+  tenantId: string;
+  productId: string;
+  inputDigest: string;
+  db: DrizzleDB;
+}): Promise<MarketplaceProductClassificationSuggestion | null> {
+  const [event] = await input.db.select({
+    metadata: legacyComplianceAuditEvents.metadata,
+    createdAt: legacyComplianceAuditEvents.createdAt,
+  }).from(legacyComplianceAuditEvents).where(and(
+    eq(legacyComplianceAuditEvents.tenantId, input.tenantId),
+    eq(legacyComplianceAuditEvents.subjectRef, `marketplace-product:${input.productId}`),
+    eq(legacyComplianceAuditEvents.eventType, "PRODUCT_CLASSIFICATION_SUGGESTED"),
+  )).orderBy(desc(legacyComplianceAuditEvents.createdAt)).limit(1);
+  const metadata = event?.metadata;
+  if (!metadata || metadata.inputDigest !== input.inputDigest || !metadata.suggestion || typeof metadata.suggestion !== "object") {
+    return null;
+  }
+  const suggestion = marketplaceProductClassificationSuggestionSchema.safeParse(metadata.suggestion);
+  if (!suggestion.success) return null;
+  return {
+    ...suggestion.data,
+    skillId: "marketplace-product-classifier",
+    skillVersion: typeof metadata.skillVersion === "string" ? metadata.skillVersion : "unknown",
+    suggestedAt: event.createdAt.toISOString(),
+  };
+}
+
+export async function suggestMarketplaceProductClassification(input: {
+  tenantId: string;
+  userId: number;
+  productId: string;
+}) {
+  const db = await resolveDb();
+  const product = await loadOwnedProduct(input, db);
+  const source = await loadProductClassificationSource({ ...input, product, db });
+  const cached = await readCachedProductClassificationSuggestion({
+    tenantId: input.tenantId,
+    productId: product.id,
+    inputDigest: source.inputDigest,
+    db,
+  });
+  if (cached) return { suggestion: cached, inputDigest: source.inputDigest, cached: true, creditsUsed: 0 };
+
+  const runtimeConfig = await getAppRuntimeConfig();
+  const result = await classifyMarketplaceProductWithSkill({
+    ...input,
+    inputDigest: source.inputDigest,
+    productName: product.productName,
+    brand: product.brand,
+    description: source.description,
+    marketplaceCategoryHint: product.productCategory,
+    specs: source.specs,
+    imageUrls: source.imageUrls,
+    publicUrl: runtimeConfig.publicUrl || runtimeConfig.appPublicUrl || runtimeConfig.appUrl,
+  });
+  const {
+    skillId: _skillId,
+    skillVersion,
+    suggestedAt: _suggestedAt,
+    ...suggestion
+  } = result.suggestion;
+  await appendAudit({
+    tenantId: input.tenantId,
+    actorUserId: input.userId,
+    eventType: "PRODUCT_CLASSIFICATION_SUGGESTED",
+    subjectRef: `marketplace-product:${product.id}`,
+    reasonCode: `AI_CATEGORY_SUGGESTION_${suggestion.categoryId}`,
+    metadata: {
+      inputDigest: source.inputDigest,
+      skillId: "marketplace-product-classifier",
+      skillVersion,
+      suggestion,
+      model: result.model,
+      provider: result.provider,
+      creditsUsed: result.creditsUsed,
+      imageCount: source.imageUrls.length,
+    },
+  }, db);
+  return { ...result, inputDigest: source.inputDigest, cached: false };
+}
+
 export async function getMarketplaceProductComplianceProfile(input: {
   tenantId: string;
   userId: number;
@@ -257,6 +409,13 @@ export async function getMarketplaceProductComplianceProfile(input: {
 }) {
   const db = await resolveDb();
   const product = await loadOwnedProduct(input, db);
+  const classificationSource = await loadProductClassificationSource({ ...input, product, db });
+  const classificationSuggestion = await readCachedProductClassificationSuggestion({
+    tenantId: input.tenantId,
+    productId: product.id,
+    inputDigest: classificationSource.inputDigest,
+    db,
+  });
   const [profile] = await db.select().from(marketplaceProductComplianceProfiles).where(and(
     eq(marketplaceProductComplianceProfiles.tenantId, input.tenantId),
     eq(marketplaceProductComplianceProfiles.productId, input.productId),
@@ -300,7 +459,9 @@ export async function getMarketplaceProductComplianceProfile(input: {
       brand: product.brand,
       marketplaceCategoryHint: product.productCategory,
       sourceMarketplace: product.platform,
+      classificationInputDigest: classificationSource.inputDigest,
     },
+    classificationSuggestion,
     profile: profile ? {
       id: profile.id,
       categoryId: profile.categoryId,

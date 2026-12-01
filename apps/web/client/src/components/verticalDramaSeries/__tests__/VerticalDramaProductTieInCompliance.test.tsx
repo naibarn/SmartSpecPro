@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   useUtils: vi.fn(),
   updateSeries: vi.fn(),
   mutateUpdateSeries: vi.fn(),
+  suggestProductClassification: vi.fn(),
+  saveProductComplianceClassification: vi.fn(),
+  runProductClassification: vi.fn(),
+  saveClassification: vi.fn(),
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -17,6 +21,8 @@ vi.mock("@/lib/trpc", () => ({
       listCaptures: { useQuery: () => ({ data: [] }) },
       listProducts: { useQuery: (...args: unknown[]) => mocks.listProducts(...args) },
       getProductComplianceProfile: { useQuery: (...args: unknown[]) => mocks.getProfile(...args) },
+      suggestProductClassification: { useMutation: (...args: unknown[]) => mocks.suggestProductClassification(...args) },
+      saveProductComplianceClassification: { useMutation: (...args: unknown[]) => mocks.saveProductComplianceClassification(...args) },
       getStorytellingHandoff: { useQuery: () => ({ data: undefined }) },
     },
     verticalDramaSeries: {
@@ -36,6 +42,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.useUtils.mockReturnValue({ verticalDramaSeries: { get: { invalidate: vi.fn() } } });
   mocks.updateSeries.mockReturnValue({ mutate: mocks.mutateUpdateSeries, isPending: false });
+  mocks.suggestProductClassification.mockReturnValue({ mutate: mocks.runProductClassification, data: undefined, isPending: false, isError: false });
+  mocks.saveProductComplianceClassification.mockReturnValue({ mutate: mocks.saveClassification, isPending: false, isError: false, isSuccess: false });
   mocks.listProducts.mockReturnValue({ data: [
     { id: "product-1", productName: "Herbal balm", platform: "shopee" },
     { id: "product-2", productName: "Herbal lotion", platform: "shopee" },
@@ -67,8 +75,8 @@ describe("VerticalDramaProductTieInTab compliance status", () => {
       productTieIn={{ enabled: true, productName: "Daily wellness box", productCategory: "supplement" }}
       readOnly={false}
     />);
-    expect(screen.getByText(/preliminary risk signal: supplements or health products/i)).toBeInTheDocument();
-    expect(screen.getByText(/not a legal classification or advertising clearance/i)).toBeInTheDocument();
+    expect(screen.getByText(/product group to review: supplements or health products/i)).toBeInTheDocument();
+    expect(screen.getByText(/does not decide whether an advertising license is required/i)).toBeInTheDocument();
   });
 
   it("shows the linked marketplace product assessment and a route to manage evidence", () => {
@@ -79,8 +87,8 @@ describe("VerticalDramaProductTieInTab compliance status", () => {
       readOnly={false}
     />);
 
-    expect(screen.getByText(/preliminary risk signal: herbal products/i)).toBeInTheDocument();
-    expect(screen.getByText(/not a legal classification or advertising clearance/i)).toBeInTheDocument();
+    expect(screen.getByText(/product group to review: herbal products/i)).toBeInTheDocument();
+    expect(screen.getByText(/does not decide whether an advertising license is required/i)).toBeInTheDocument();
     expect(screen.getByText(/commercial publishing is not cleared/i)).toBeInTheDocument();
     expect(screen.getByText(/license required/i)).toBeInTheDocument();
     expect(screen.getByText(/TH_FDA_HERBAL · 2026-11-30-r1/)).toBeInTheDocument();

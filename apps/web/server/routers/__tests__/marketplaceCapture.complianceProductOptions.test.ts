@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ listOptions: vi.fn() }));
+const mocks = vi.hoisted(() => ({ listOptions: vi.fn(), suggestClassification: vi.fn() }));
 
 vi.mock("../../services/marketplaceProductComplianceService", async importOriginal => {
   const actual = await importOriginal<typeof import("../../services/marketplaceProductComplianceService")>();
   return {
     ...actual,
     listMarketplaceProductComplianceOptions: mocks.listOptions,
+    suggestMarketplaceProductClassification: mocks.suggestClassification,
   };
 });
 
@@ -70,6 +71,24 @@ describe("marketplaceCapture compliance product option routes", () => {
       limit: 10,
       cursor: "cursor-page-1",
       query: "Bottle",
+    });
+  });
+
+  it("routes product classification through the authenticated tenant scope", async () => {
+    const result = {
+      inputDigest: "a".repeat(64),
+      cached: false,
+      creditsUsed: 1,
+      suggestion: { categoryId: "COSMETICS", productKind: "COSMETIC", confidence: "high" },
+    };
+    mocks.suggestClassification.mockResolvedValue(result);
+    const caller = marketplaceCaptureRouter.createCaller(createContext());
+
+    await expect(caller.suggestProductClassification({ productId: "product-1" })).resolves.toEqual(result);
+    expect(mocks.suggestClassification).toHaveBeenCalledWith({
+      userId: 42,
+      tenantId: "tenant_options",
+      productId: "product-1",
     });
   });
 });

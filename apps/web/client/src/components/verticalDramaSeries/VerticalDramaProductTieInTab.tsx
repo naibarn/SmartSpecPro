@@ -411,6 +411,9 @@ export function VerticalDramaProductTieInTab({
                 marketplaceCategoryHint={productComplianceQuery.data?.product?.marketplaceCategoryHint}
                 categoryId={productComplianceQuery.data?.profile?.categoryId ?? productCategory}
                 classificationStatus={productComplianceQuery.data?.profile?.classificationStatus ?? (productCategory ? "UNVERIFIED" : "CLASSIFICATION_REQUIRED")}
+                productIdentity={productComplianceQuery.data?.profile?.productIdentity as Record<string, unknown> | undefined}
+                classificationSuggestion={productComplianceQuery.data?.classificationSuggestion}
+                classificationInputDigest={productComplianceQuery.data?.product?.classificationInputDigest}
                 assessmentReasonCodes={complianceReasonCodes}
                 assessmentDecision={complianceAssessment?.decision}
                 verificationStatus={complianceAssessment?.verificationStatus}

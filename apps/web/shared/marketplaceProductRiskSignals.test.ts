@@ -2,15 +2,19 @@ import { describe, expect, it } from "vitest";
 import { inferMarketplaceProductRisk } from "./marketplaceProductRiskSignals";
 
 describe("inferMarketplaceProductRisk", () => {
-  it("flags a possible regulated product from Thai title signals without claiming legal classification", () => {
+  it("does not classify a cosmetic as a supplement from an ingredient word in its title", () => {
     expect(inferMarketplaceProductRisk({
-      productName: "อาหารเสริมวิตามินซี",
+      productName: "ครีมอาบน้ำ บำรุงผิวด้วยวิตามิน",
+      marketplaceCategoryHint: "Vitamins and supplements",
       classificationStatus: "CLASSIFICATION_REQUIRED",
-    })).toEqual({
-      status: "POTENTIAL_RISK",
-      category: "SUPPLEMENT_HEALTH",
-      matchedBy: "PRODUCT_NAME",
-    });
+    })).toEqual({ status: "UNCLASSIFIED" });
+  });
+
+  it("does not infer legal product groups from free-text Marketplace categories", () => {
+    expect(inferMarketplaceProductRisk({
+      marketplaceCategoryHint: "Vitamins and supplements",
+      classificationStatus: "CLASSIFICATION_REQUIRED",
+    })).toEqual({ status: "UNCLASSIFIED" });
   });
 
   it("uses an explicitly proposed compliance category as a review signal", () => {

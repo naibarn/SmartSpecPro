@@ -168,6 +168,9 @@ export function MarketplaceAutoReviewCompliancePanel({ productId }: { productId:
           marketplaceCategoryHint={profileQuery.data.product.marketplaceCategoryHint}
           categoryId={profile.categoryId}
           classificationStatus={profile.classificationStatus}
+          productIdentity={profile.productIdentity as Record<string, unknown>}
+          classificationSuggestion={profileQuery.data.classificationSuggestion}
+          classificationInputDigest={profileQuery.data.product.classificationInputDigest}
           assessmentReasonCodes={findings.flatMap(finding => typeof finding.reasonCode === "string" ? [finding.reasonCode] : [])}
           assessmentDecision={assessment?.decision}
           verificationStatus={assessment?.verificationStatus}

@@ -3,12 +3,14 @@
  */
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({
   useQuery: vi.fn(),
-  useMutation: vi.fn(),
+  recheckMutation: vi.fn(),
+  suggestMutation: vi.fn(),
+  saveClassificationMutation: vi.fn(),
   useUtils: vi.fn(),
 }));
 
@@ -17,7 +19,9 @@ vi.mock("@/lib/trpc", () => ({
     useUtils: mocks.useUtils,
     marketplaceCapture: {
       getProductComplianceProfile: { useQuery: mocks.useQuery },
-      recheckProductCompliance: { useMutation: mocks.useMutation },
+      recheckProductCompliance: { useMutation: mocks.recheckMutation },
+      suggestProductClassification: { useMutation: mocks.suggestMutation },
+      saveProductComplianceClassification: { useMutation: mocks.saveClassificationMutation },
     },
   },
 }));
@@ -45,6 +49,7 @@ const profileResponse = {
     updatedAt: new Date("2026-12-01T00:00:00.000Z"),
   },
   evidence: [],
+  classificationSuggestion: null,
   latestAssessment: {
     id: "assessment-1",
     checkpoint: "PRODUCT_INTAKE",
@@ -68,6 +73,8 @@ const profileResponse = {
 function setup(queryState: Record<string, unknown> = {}) {
   const refetch = vi.fn();
   const mutate = vi.fn();
+  const suggest = vi.fn();
+  const saveClassification = vi.fn();
   mocks.useQuery.mockReturnValue({
     data: profileResponse,
     isLoading: false,
@@ -79,8 +86,10 @@ function setup(queryState: Record<string, unknown> = {}) {
   mocks.useUtils.mockReturnValue({
     marketplaceCapture: { getProductComplianceProfile: { invalidate: vi.fn() } },
   });
-  mocks.useMutation.mockReturnValue({ mutate, isPending: false });
-  return { refetch, mutate };
+  mocks.recheckMutation.mockReturnValue({ mutate, isPending: false });
+  mocks.suggestMutation.mockReturnValue({ mutate: suggest, data: undefined, isPending: false, isError: false });
+  mocks.saveClassificationMutation.mockReturnValue({ mutate: saveClassification, isPending: false, isSuccess: false });
+  return { refetch, mutate, suggest, saveClassification };
 }
 
 beforeEach(() => {
@@ -92,8 +101,8 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
   it("shows product hold, evidence states, source, and review navigation without blocking story generation", () => {
     render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
 
-    expect(screen.getByText(/preliminary risk signal: herbal products/i)).toBeTruthy();
-    expect(screen.getByText(/not a legal classification or advertising clearance/i)).toBeTruthy();
+    expect(screen.getByText(/product group to review: herbal products/i)).toBeTruthy();
+    expect(screen.getByText(/does not decide whether an advertising license is required/i)).toBeTruthy();
     expect(screen.getByText(/license evidence is required/i)).toBeTruthy();
     expect(screen.getByText(/product authorization needs review/i)).toBeTruthy();
     expect(screen.getByText(/this check covers product intake only/i)).toBeTruthy();
@@ -114,8 +123,97 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
     });
     render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
 
-    expect(screen.getByText(/product risk could not be classified/i)).toBeTruthy();
-    expect(screen.getByText(/no matching signal does not mean the product is cleared/i)).toBeTruthy();
+    expect(screen.getByText(/product category has not been classified yet/i)).toBeTruthy();
+    expect(screen.getByText(/analyze the product image, name, and description/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /analyze product category with ai/i })).toBeTruthy();
+  });
+
+  it("automatically runs the shared product classifier before generation when classification is missing", async () => {
+    const { suggest } = setup({
+      data: {
+        ...profileResponse,
+        profile: { ...profileResponse.profile, categoryId: null, classificationStatus: "CLASSIFICATION_REQUIRED" },
+        latestAssessment: null,
+      },
+    });
+    render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
+
+    await waitFor(() => expect(suggest).toHaveBeenCalledWith({ productId: "product-1" }));
+  });
+
+  it("does not charge for a new classification scan when the category is already verified", () => {
+    const { suggest } = setup({
+      data: {
+        ...profileResponse,
+        profile: { ...profileResponse.profile, categoryId: "COSMETICS", classificationStatus: "VERIFIED" },
+      },
+    });
+    render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
+
+    expect(suggest).not.toHaveBeenCalled();
+  });
+
+  it("shows an AI category candidate and saves it only as an unverified proposal", async () => {
+    const user = userEvent.setup();
+    const suggestion = {
+      categoryId: "COSMETICS",
+      productKind: "COSMETIC",
+      confidence: "high",
+      summary: "A rinse-off body cleanser for external skin use.",
+      evidence: ["The title says shower cream", "The image shows a body wash bottle"],
+      uncertainties: ["Product authorization was not checked"],
+      skillId: "marketplace-product-classifier",
+      skillVersion: "1.0.0",
+      suggestedAt: "2026-12-01T00:00:00.000Z",
+    };
+    const { saveClassification } = setup({
+      data: {
+        ...profileResponse,
+        product: { ...profileResponse.product, productName: "Body wash with vitamins" },
+        profile: { ...profileResponse.profile, categoryId: null, classificationStatus: "CLASSIFICATION_REQUIRED", productIdentity: { brand: "Example" } },
+        latestAssessment: null,
+        classificationSuggestion: suggestion,
+      },
+    });
+    render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
+
+    expect(screen.getByText(/ai suggests cosmetic · review before commercial use/i)).toBeTruthy();
+    expect(screen.getByText(/ai suggestion: cosmetic \(cosmetics\) · high confidence/i)).toBeTruthy();
+    expect(screen.getByText(/did not check fda registration, licenses, or platform eligibility/i)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /save as unverified category proposal/i }));
+
+    expect(saveClassification).toHaveBeenCalledWith({
+      productId: "product-1",
+      categoryId: "COSMETICS",
+      productIdentity: { brand: "Example" },
+    });
+  });
+
+  it("keeps an existing risk signal visible when the AI category suggestion conflicts", () => {
+    const suggestion = {
+      categoryId: "COSMETICS",
+      productKind: "COSMETIC",
+      confidence: "medium",
+      summary: "A rinse-off body cleanser.",
+      evidence: ["The description says shower cream"],
+      uncertainties: ["The readable label is unclear"],
+      skillId: "marketplace-product-classifier",
+      skillVersion: "1.0.0",
+      suggestedAt: "2026-12-01T00:00:00.000Z",
+    };
+    setup({
+      data: {
+        ...profileResponse,
+        product: { ...profileResponse.product, productName: "Body wash with vitamins" },
+        profile: { ...profileResponse.profile, categoryId: "FOOD", classificationStatus: "UNVERIFIED" },
+        latestAssessment: null,
+        classificationSuggestion: suggestion,
+      },
+    });
+    render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
+
+    expect(screen.getByText(/ai suggests cosmetic · review before commercial use/i)).toBeTruthy();
+    expect(screen.getByText(/existing check has a food or beverages signal/i).textContent).toMatch(/existing signal remains/i);
   });
 
   it("offers retry when the compliance service is temporarily unavailable", async () => {
