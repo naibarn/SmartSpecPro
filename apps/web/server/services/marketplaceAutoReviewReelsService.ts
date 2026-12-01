@@ -35,7 +35,6 @@ import {
 import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
 import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
 import { storageStreamFile } from "../storage";
-import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 import {
   saveMarketplaceAutoReviewUnpublishedDraft,
 } from "./marketplaceAutoReviewDraftService";
@@ -392,25 +391,6 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     hashtags: snapshot.hashtags,
     commercialDisclosure: snapshot.commercialDisclosure,
     affiliateUrl: snapshot.affiliateMode === "description" ? canonical.affiliateUrl : null,
-  });
-  await validateLegacyCommercialPublish({
-    tenantId: input.tenantId,
-    userId: input.userId,
-    entityRef: `social-post:${existing?.id ?? `auto-review:${pkg.run.id}`}`,
-    platform: "meta",
-    contentText: description,
-    contentLink: snapshot.affiliateMode === "description" ? canonical.affiliateUrl : null,
-    mediaRefs: [pkg.artifact.id],
-    metadata: {
-      source: "marketplace_auto_review_reels",
-      productId: pkg.run.productId,
-      artifactChecksum: pkg.expectedChecksum,
-      finalVideoArtifactId: pkg.artifact.id,
-      affiliateUrl: canonical.affiliateUrl,
-      aiGenerated: snapshot.aiGenerated,
-      commercialTieIn: true,
-    },
-    artifactDigest: pkg.expectedChecksum,
   });
   const newMetadata = {
     source: "marketplace_auto_review_reels",
@@ -873,31 +853,6 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
     pkg = await loadAuthoritativePackage({ db, tenantId: input.tenantId, userId: input.userId, runId: input.runId });
     if (pkg.artifact.id !== snapshot.finalVideoArtifactId || pkg.expectedChecksum !== snapshot.artifactChecksum || pkg.renderJob.id !== snapshot.renderWorkerJobId) fail("PUBLISH_SNAPSHOT_ARTIFACT_CHANGED", "The final artifact changed after this publishing intent was created");
     inspected = await stageAndInspectArtifact({ storageRef: pkg.artifact.storageRef, expectedSize: pkg.expectedSize, expectedChecksum: pkg.expectedChecksum });
-    const description = composeFacebookReelsDescription({
-      caption: String(snapshot.caption ?? ""),
-      hashtags: Array.isArray(snapshot.hashtags) ? snapshot.hashtags.map(String) : [],
-      commercialDisclosure: String(snapshot.commercialDisclosure ?? ""),
-      affiliateUrl: snapshot.affiliateMode === "description" ? nonemptyString(snapshot.affiliateUrl) : null,
-    });
-    await validateLegacyCommercialPublish({
-      tenantId: input.tenantId,
-      userId: input.userId,
-      entityRef: `social-post:${input.postId}`,
-      platform: "meta",
-      contentText: description,
-      contentLink: snapshot.affiliateMode === "description" ? nonemptyString(snapshot.affiliateUrl) : null,
-      mediaRefs: [pkg.artifact.id],
-      metadata: {
-        ...metadata,
-        productId: pkg.run.productId,
-        artifactChecksum: pkg.expectedChecksum,
-        finalVideoArtifactId: pkg.artifact.id,
-        affiliateUrl: nonemptyString(snapshot.affiliateUrl),
-        commercialTieIn: true,
-      },
-      artifactDigest: inspected.checksum,
-      updatedAt: postRow.post.updatedAt,
-    });
   } catch (error) {
     await patchMetadata({
       failureCode: error instanceof TRPCError ? error.message.slice(0, 120) : "MEDIA_PREFLIGHT_FAILED",

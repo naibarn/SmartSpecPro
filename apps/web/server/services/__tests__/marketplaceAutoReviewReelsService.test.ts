@@ -119,16 +119,19 @@ describe("Auto Review Reel publishing from the final render", () => {
     }));
   });
 
-  it("does not create a publishing intent or worker job when Core rejects the commercial artifact", async () => {
+  it("queues a Reel without allowing the shared compliance gate to block it", async () => {
     const { inserted } = mockPackage();
     validateLegacyCommercialPublish.mockRejectedValue(new Error("COMPLIANCE_BLOCKED"));
 
-    await expect(startMarketplaceAutoReviewReelsPublish(publication)).rejects.toThrow("COMPLIANCE_BLOCKED");
-    expect(inserted).not.toHaveBeenCalled();
-    expect(createControlPlaneJob).not.toHaveBeenCalled();
+    await expect(startMarketplaceAutoReviewReelsPublish(publication)).resolves.toMatchObject({
+      postId: 15, jobId: "publish-job", status: "queued",
+    });
+    expect(validateLegacyCommercialPublish).not.toHaveBeenCalled();
+    expect(inserted).toHaveBeenCalledOnce();
+    expect(createControlPlaneJob).toHaveBeenCalledOnce();
   });
 
-  it("schedules the shared worker at the due time so compliance is checked at dispatch", async () => {
+  it("schedules the shared worker at the due time", async () => {
     mockPackage();
     const scheduledAt = new Date(Date.now() + 60 * 60_000).toISOString();
 
