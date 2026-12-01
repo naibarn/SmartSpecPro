@@ -46,6 +46,7 @@ import {
  * `VerticalDramaAdBannerStudio.tsx`'s own header doc comment.
  */
 import { useTenantFeatureFlag } from "@/hooks/useTenantFeatureFlag";
+import { ProductComplianceRiskNotice } from "@/components/marketplaceCapture/ProductComplianceRiskNotice";
 import { VerticalDramaAdBannerStudio } from "@/components/verticalDramaSeries/VerticalDramaAdBannerStudio";
 import {
   VerticalDramaComplianceRecoveryComposer,
@@ -236,6 +237,9 @@ export function VerticalDramaProductTieInTab({
   const complianceCleared = complianceAssessment?.checkpoint === "PRODUCT_INTAKE" &&
     complianceAssessment.verificationStatus === "VERIFIED" &&
     ["ALLOW", "WARN"].includes(complianceAssessment.decision);
+  const complianceReasonCodes = (complianceAssessment?.findingsSummary ?? []).flatMap((item) =>
+    typeof item.reasonCode === "string" ? [item.reasonCode] : [],
+  );
   const complianceCopy = lang === "th" ? {
     linkedProduct: "สินค้าใน Marketplace ที่ใช้ตรวจข้อกำหนด",
     chooseProduct: "เลือกสินค้าที่บันทึกไว้เพื่อเชื่อมผลตรวจ",
@@ -398,6 +402,20 @@ export function VerticalDramaProductTieInTab({
                 ))}
               </SelectContent>
             </Select>
+
+            {!productComplianceQuery.isLoading ? (
+              <ProductComplianceRiskNotice
+                productId={productId || undefined}
+                lang={lang}
+                productName={productComplianceQuery.data?.product?.productName ?? productName}
+                marketplaceCategoryHint={productComplianceQuery.data?.product?.marketplaceCategoryHint}
+                categoryId={productComplianceQuery.data?.profile?.categoryId ?? productCategory}
+                classificationStatus={productComplianceQuery.data?.profile?.classificationStatus ?? (productCategory ? "UNVERIFIED" : "CLASSIFICATION_REQUIRED")}
+                assessmentReasonCodes={complianceReasonCodes}
+                assessmentDecision={complianceAssessment?.decision}
+                verificationStatus={complianceAssessment?.verificationStatus}
+              />
+            ) : null}
 
             {productId ? (
               <Alert variant={complianceCleared ? "default" : "destructive"} aria-live="polite">

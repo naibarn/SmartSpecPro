@@ -59,6 +59,18 @@ beforeEach(() => {
 });
 
 describe("VerticalDramaProductTieInTab compliance status", () => {
+  it("preflights a manually selected supplement category before a Marketplace product is linked", () => {
+    mocks.getProfile.mockReturnValue({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() });
+    render(<VerticalDramaProductTieInTab
+      lang="en"
+      seriesId="series-1"
+      productTieIn={{ enabled: true, productName: "Daily wellness box", productCategory: "supplement" }}
+      readOnly={false}
+    />);
+    expect(screen.getByText(/preliminary risk signal: supplements or health products/i)).toBeInTheDocument();
+    expect(screen.getByText(/not a legal classification or advertising clearance/i)).toBeInTheDocument();
+  });
+
   it("shows the linked marketplace product assessment and a route to manage evidence", () => {
     render(<VerticalDramaProductTieInTab
       lang="en"
@@ -67,6 +79,8 @@ describe("VerticalDramaProductTieInTab compliance status", () => {
       readOnly={false}
     />);
 
+    expect(screen.getByText(/preliminary risk signal: herbal products/i)).toBeInTheDocument();
+    expect(screen.getByText(/not a legal classification or advertising clearance/i)).toBeInTheDocument();
     expect(screen.getByText(/commercial publishing is not cleared/i)).toBeInTheDocument();
     expect(screen.getByText(/license required/i)).toBeInTheDocument();
     expect(screen.getByText(/TH_FDA_HERBAL · 2026-11-30-r1/)).toBeInTheDocument();

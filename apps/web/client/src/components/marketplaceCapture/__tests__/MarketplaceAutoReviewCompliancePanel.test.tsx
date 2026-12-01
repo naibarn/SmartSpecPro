@@ -92,6 +92,8 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
   it("shows product hold, evidence states, source, and review navigation without blocking story generation", () => {
     render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
 
+    expect(screen.getByText(/preliminary risk signal: herbal products/i)).toBeTruthy();
+    expect(screen.getByText(/not a legal classification or advertising clearance/i)).toBeTruthy();
     expect(screen.getByText(/license evidence is required/i)).toBeTruthy();
     expect(screen.getByText(/product authorization needs review/i)).toBeTruthy();
     expect(screen.getByText(/this check covers product intake only/i)).toBeTruthy();
@@ -99,6 +101,21 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
     expect(screen.getByRole("link", { name: /open policy source/i }).getAttribute("href")).toBe("https://example.org/fda-policy");
     expect(screen.getByRole("link", { name: /review category and evidence/i }).getAttribute("href"))
       .toBe("/marketplace-capture/products/product-1/compliance");
+  });
+
+  it("warns when product metadata is not enough to classify risk before starting generation", () => {
+    setup({
+      data: {
+        ...profileResponse,
+        product: { ...profileResponse.product, productName: "Everyday item", marketplaceCategoryHint: null },
+        profile: { ...profileResponse.profile, categoryId: null, classificationStatus: "CLASSIFICATION_REQUIRED" },
+        latestAssessment: null,
+      },
+    });
+    render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
+
+    expect(screen.getByText(/product risk could not be classified/i)).toBeTruthy();
+    expect(screen.getByText(/no matching signal does not mean the product is cleared/i)).toBeTruthy();
   });
 
   it("offers retry when the compliance service is temporarily unavailable", async () => {

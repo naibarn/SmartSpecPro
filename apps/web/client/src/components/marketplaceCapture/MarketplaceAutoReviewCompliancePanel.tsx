@@ -6,6 +6,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Link } from "wouter";
+import { ProductComplianceRiskNotice } from "@/components/marketplaceCapture/ProductComplianceRiskNotice";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { trpc } from "@/lib/trpc";
 
@@ -160,6 +161,17 @@ export function MarketplaceAutoReviewCompliancePanel({ productId }: { productId:
             </>
           ) : <Text role="alert" weight="semibold">{copy.noAssessment}</Text>}
         </VStack>
+        <ProductComplianceRiskNotice
+          productId={productId}
+          lang={thai ? "th" : "en"}
+          productName={profileQuery.data.product.productName}
+          marketplaceCategoryHint={profileQuery.data.product.marketplaceCategoryHint}
+          categoryId={profile.categoryId}
+          classificationStatus={profile.classificationStatus}
+          assessmentReasonCodes={findings.flatMap(finding => typeof finding.reasonCode === "string" ? [finding.reasonCode] : [])}
+          assessmentDecision={assessment?.decision}
+          verificationStatus={assessment?.verificationStatus}
+        />
         <HStack gap={2} wrap="wrap">
           <Badge label={`${copy.classification}: ${profile.categoryId ?? copy.categoryUnknown} · ${humanize(profile.classificationStatus)}`} variant={profile.classificationStatus === "VERIFIED" ? "success" : "warning"} />
           <Badge label={`${copy.authorization}: ${humanize(profile.productAuthorizationStatus)}`} variant={profile.productAuthorizationStatus === "VERIFIED" ? "success" : "warning"} />
