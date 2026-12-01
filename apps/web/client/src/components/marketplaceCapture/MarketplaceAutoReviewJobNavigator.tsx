@@ -19,6 +19,11 @@ import {
   AuthenticatedMediaImage,
   AuthenticatedMediaVideo,
 } from "@/components/media/AuthenticatedMediaImage";
+import { Text } from "@astryxdesign/core/Text";
+import {
+  MARKETPLACE_AUTO_CONTINUATION_STAGES,
+  marketplaceAutoContinuationStageLabel,
+} from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import { useMarketplaceAutoReviewVideoPoster } from "./useMarketplaceAutoReviewVideoPoster";
 
 export type MarketplaceAutoReviewJobSummary = Record<string, any>;
@@ -151,6 +156,24 @@ function isStagedRun(run: MarketplaceAutoReviewJobSummary): boolean {
   );
 }
 
+function autoContinuation(run: MarketplaceAutoReviewJobSummary) {
+  const value = run.metadataJson?.autoContinuation;
+  if (
+    !value ||
+    !["running", "paused_error", "completed"].includes(text(value.status))
+  ) {
+    return null;
+  }
+  return value as {
+    status: "running" | "paused_error" | "completed";
+    stage: string;
+    safeMessage?: string;
+    nextAction?: string;
+    updatedAt?: string;
+    failedAt?: string;
+  };
+}
+
 function currentStageStatus(run: MarketplaceAutoReviewJobSummary): string {
   const currentStage = text(run.currentStage);
   const stage = Array.isArray(run.stages)
@@ -190,6 +213,7 @@ function stagedProgress(run: MarketplaceAutoReviewJobSummary) {
     imagePromptsReady: Number(progress.imagePromptsReady) || 0,
     imageArtifactsReady: Number(progress.imageArtifactsReady) || 0,
     imageTasksInFlight: Number(progress.imageTasksInFlight) || 0,
+    videoPromptsReady: Number(progress.videoPromptsReady) || 0,
     videoArtifactsReady: Number(progress.videoArtifactsReady) || 0,
     videoTasksInFlight: Number(progress.videoTasksInFlight) || 0,
     missingVideoShotIds: Array.isArray(progress.missingVideoShotIds)
@@ -214,6 +238,21 @@ function hasMissingShotVideo(run: MarketplaceAutoReviewJobSummary): boolean {
 function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
   const currentStage = text(run.currentStage);
   const progress = stagedProgress(run);
+  const continuation = autoContinuation(run);
+  if (continuation?.status === "paused_error") {
+    return {
+      label: "หยุดอัตโนมัติ",
+      className: "border-red-200 bg-red-50 text-red-800",
+      Icon: AlertTriangle,
+    };
+  }
+  if (continuation?.status === "completed") {
+    return {
+      label: "Prompt วิดีโอครบแล้ว",
+      className: "border-emerald-200 bg-emerald-50 text-emerald-800",
+      Icon: CheckCircle2,
+    };
+  }
   if (
     isWaitingForUser(run) &&
     text(run.errorMessage).includes("ยืนยันการประกอบ")
@@ -222,6 +261,13 @@ function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
       label: "รอตรวจวิดีโอ/Library",
       className: "border-amber-200 bg-amber-50 text-amber-800",
       Icon: AlertTriangle,
+    };
+  }
+  if (continuation?.status === "running" && !isWaitingForUser(run)) {
+    return {
+      label: `ทำอัตโนมัติ: ${marketplaceAutoContinuationStageLabel(continuation.stage)}`,
+      className: "border-violet-200 bg-violet-50 text-violet-800",
+      Icon: Loader2,
     };
   }
   if (
@@ -311,6 +357,16 @@ function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
 }
 
 function stagedStageLabel(run: MarketplaceAutoReviewJobSummary): string {
+  const continuation = autoContinuation(run);
+  if (continuation?.status === "paused_error") {
+    return `หยุดที่ ${marketplaceAutoContinuationStageLabel(continuation.stage)}`;
+  }
+  if (continuation?.status === "running") {
+    return `ทำอัตโนมัติ · ${marketplaceAutoContinuationStageLabel(continuation.stage)}`;
+  }
+  if (continuation?.status === "completed") {
+    return "Prompt วิดีโอครบทุกช็อตแล้ว";
+  }
   const progress = stagedProgress(run);
   const stage = text(run.currentStage);
   if (
@@ -680,10 +736,17 @@ export function MarketplaceAutoReviewJobNavigator({
             const staged = isStagedRun(run);
             const status = statusPresentation(run);
             const StatusIcon = status.Icon;
+            const continuation = autoContinuation(run);
             const stageCount = Number(run.stageCount) || 0;
             const stageIndex = Number(run.stageIndex) || 0;
-            const progress =
-              stageCount > 0
+            const automaticStageIndex = continuation
+              ? MARKETPLACE_AUTO_CONTINUATION_STAGES.findIndex(
+                  item => item.key === continuation.stage
+                )
+              : -1;
+            const progress = continuation
+              ? `อัตโนมัติ ${continuation.status === "completed" ? MARKETPLACE_AUTO_CONTINUATION_STAGES.length : Math.max(1, automaticStageIndex + 1)}/${MARKETPLACE_AUTO_CONTINUATION_STAGES.length}`
+              : stageCount > 0
                 ? `ขั้นตอน ${Math.min(stageIndex, stageCount)}/${stageCount}`
                 : null;
             const mediaProgress = stagedProgress(run);
@@ -896,6 +959,14 @@ export function MarketplaceAutoReviewJobNavigator({
                     >
                       {stagedStageLabel(run)}
                     </span>
+                    {continuation?.status === "paused_error" ? (
+                      <Text type="supporting" color="primary">
+                        {continuation.safeMessage ?? "ระบบหยุดเพราะขั้นตอนอัตโนมัติไม่สำเร็จ"}
+                        {continuation.nextAction
+                          ? ` · ขั้นตอนถัดไป: ${continuation.nextAction}`
+                          : ""}
+                      </Text>
+                    ) : null}
                     {mediaProgress ? (
                       <span
                         className={`mt-1 block truncate text-[11px] ${isLight ? "text-sky-700" : "text-sky-300"}`}
@@ -903,6 +974,14 @@ export function MarketplaceAutoReviewJobNavigator({
                         Prompt ภาพ {mediaProgress.imagePromptsReady}/
                         {mediaProgress.total} · ภาพ{" "}
                         {mediaProgress.imageArtifactsReady}/
+                        {mediaProgress.total}
+                      </span>
+                    ) : null}
+                    {mediaProgress ? (
+                      <span
+                        className={`mt-1 block truncate text-[11px] ${mediaProgress.videoPromptsReady < mediaProgress.total ? "text-amber-700" : "text-emerald-700"}`}
+                      >
+                        Prompt วิดีโอ {mediaProgress.videoPromptsReady}/
                         {mediaProgress.total}
                       </span>
                     ) : null}

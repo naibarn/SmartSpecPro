@@ -44,6 +44,10 @@ import {
   type MarketplaceAutoReviewStageCompletionEvidence,
 } from "@shared/marketplaceAutoReview/contracts";
 import {
+  MARKETPLACE_AUTO_CONTINUATION_STAGES,
+  marketplaceAutoContinuationFailureCopy,
+} from "@shared/marketplaceAutoReview/autoContinuationPresentation";
+import {
   createMarketplaceDraftQcState,
   fingerprintMarketplaceDraftQcCandidate,
   MARKETPLACE_DRAFT_QC_PASS_THRESHOLD,
@@ -21114,6 +21118,37 @@ function summarizeStagedAutoReviewProgress(metadataValue: unknown) {
   };
 }
 
+function summarizeAutoContinuationForUi(metadataValue: unknown) {
+  const metadata = asRecord(metadataValue);
+  const continuation = asRecord(
+    asRecord(metadata.stagedPipeline).autoContinuation
+  );
+  const status = cleanText(continuation.status);
+  const stage = cleanText(continuation.stage);
+  if (
+    !["running", "paused_error", "completed"].includes(status) ||
+    !MARKETPLACE_AUTO_CONTINUATION_STAGES.some(item => item.key === stage)
+  ) {
+    return null;
+  }
+  return {
+    status,
+    stage,
+    ...(status === "paused_error"
+      ? marketplaceAutoContinuationFailureCopy({
+          errorCode: continuation.errorCode,
+          stage,
+        })
+      : {}),
+    ...(typeof continuation.updatedAt === "string"
+      ? { updatedAt: continuation.updatedAt }
+      : {}),
+    ...(typeof continuation.failedAt === "string"
+      ? { failedAt: continuation.failedAt }
+      : {}),
+  };
+}
+
 function serializeRun(
   run: MarketplaceAutoReviewRun,
   stages: MarketplaceAutoReviewStage[] = [],
@@ -21236,6 +21271,7 @@ function serializeRun(
     const hyperframesAutoPreviewSummary =
       summarizeHyperframesPreviewMarkerForUi(metadata.hyperframesAutoPreview);
     const stagedProgress = summarizeStagedAutoReviewProgress(metadata);
+    const autoContinuation = summarizeAutoContinuationForUi(metadata);
     return {
       ...serializedRun,
       resultJson: summarizeMarketplaceAutoReviewResultForUi(run.resultJson),
@@ -21261,6 +21297,7 @@ function serializeRun(
         workerJobAdmissionReview: metadata.workerJobAdmissionReview ?? null,
         creativeQc: metadata.creativeQc ?? null,
         ...(stagedProgress ? { stagedProgress } : {}),
+        ...(autoContinuation ? { autoContinuation } : {}),
         stagedSequentialStoryboard: metadata.stagedSequentialStoryboard
           ? {
               storyPlanStatus:

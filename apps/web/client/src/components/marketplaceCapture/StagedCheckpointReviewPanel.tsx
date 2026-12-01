@@ -7,6 +7,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { Step, Stepper } from "@astryxdesign/core/Stepper";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -44,6 +45,10 @@ import {
   type StagedProductCrop,
   type StagedProductFidelity,
 } from "@shared/marketplaceAutoReview/stagedProductFidelity";
+import {
+  MARKETPLACE_AUTO_CONTINUATION_STAGES,
+  marketplaceAutoContinuationStageLabel,
+} from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import { MarketplaceDraftQualityQcPanel } from "./MarketplaceDraftQualityQcPanel";
 import { StagedSocialCaptionComposer } from "./StagedSocialCaptionComposer";
 import { FacebookReelsPublishCard } from "./FacebookReelsPublishCard";
@@ -151,14 +156,11 @@ export type StagedReviewState = {
   planReview: { status: string; redraftCount?: number };
   autoContinuation?: {
     status: "running" | "paused_error" | "completed";
-    stage:
-      | "story_draft"
-      | "image_prompts"
-      | "images"
-      | "speaker_matching"
-      | "video_prompts"
-      | "complete";
-    errorCode?: string;
+    stage: (typeof MARKETPLACE_AUTO_CONTINUATION_STAGES)[number]["key"];
+    safeMessage?: string;
+    nextAction?: string;
+    updatedAt?: string;
+    failedAt?: string;
   } | null;
   creativeQc?: {
     required?: boolean;
@@ -2602,50 +2604,216 @@ export function StagedCheckpointReviewPanel(props: {
     staged_bulk_generation: "เตรียม Prompt สำหรับสร้างสื่อทุกช็อต",
   };
   const autoContinuation = props.state?.autoContinuation;
-  const autoContinuationStageLabel = autoContinuation
-    ? {
-        story_draft: "รอร่างเนื้อเรื่องให้ครบ",
-        image_prompts: "สร้าง Prompt ภาพทุกช็อต",
-        images: "สร้างภาพทุกช็อต",
-        speaker_matching: "จับคู่ผู้พูดกับคนในภาพ",
-        video_prompts: "สร้าง Prompt วิดีโอทุกช็อต",
-        complete: "เสร็จถึงขั้น Prompt วิดีโอ",
-      }[autoContinuation.stage]
+  const autoContinuationStageIndex = autoContinuation
+    ? Math.max(
+        0,
+        MARKETPLACE_AUTO_CONTINUATION_STAGES.findIndex(
+          item => item.key === autoContinuation.stage
+        )
+      )
+    : 0;
+  const autoContinuationShots = props.state?.shots ?? [];
+  const autoContinuationTotalShots = autoContinuationShots.length;
+  const autoContinuationImagePromptsReady = autoContinuationShots.filter(shot =>
+    shot.imagePrompt?.trim()
+  ).length;
+  const autoContinuationImagesReady = autoContinuationShots.filter(
+    shot => shot.imageArtifactHash && shot.imageArtifactUrl
+  ).length;
+  const autoContinuationSpeakerShots = autoContinuationShots.filter(shot =>
+    dialogueSpeakerLabels(shot.dialogue).length > 0 ||
+    Boolean(shot.speakerFallbackName?.trim())
+  );
+  const autoContinuationSpeakersReady = autoContinuationSpeakerShots.filter(
+    isSpeakerMappingComplete
+  ).length;
+  const autoContinuationVideoPromptsReady = autoContinuationShots.filter(shot =>
+    shot.videoPrompt?.trim()
+  ).length;
+  const autoContinuationProgressByStage = {
+    story_draft: `Storyboard ${autoContinuationShots.length}/${expectedStoryShotCount} ช็อต`,
+    image_prompts: `Prompt ภาพ ${autoContinuationImagePromptsReady}/${autoContinuationTotalShots} ช็อต`,
+    images: `ภาพ ${autoContinuationImagesReady}/${autoContinuationTotalShots} ช็อต`,
+    speaker_matching: autoContinuationSpeakerShots.length
+      ? `จับคู่ผู้พูด ${autoContinuationSpeakersReady}/${autoContinuationSpeakerShots.length} ช็อต`
+      : "ไม่มีช็อตที่ต้องจับคู่ผู้พูด",
+    video_prompts: `Prompt วิดีโอ ${autoContinuationVideoPromptsReady}/${autoContinuationTotalShots} ช็อต`,
+    complete: `Prompt วิดีโอครบ ${autoContinuationVideoPromptsReady}/${autoContinuationTotalShots} ช็อต`,
+  };
+  const autoContinuationMissingShotIds = autoContinuation
+    ? autoContinuationShots
+        .filter(shot => {
+          if (autoContinuation.stage === "image_prompts") {
+            return !shot.imagePrompt?.trim();
+          }
+          if (autoContinuation.stage === "images") {
+            return !shot.imageArtifactHash || !shot.imageArtifactUrl;
+          }
+          if (autoContinuation.stage === "speaker_matching") {
+            return (
+              (dialogueSpeakerLabels(shot.dialogue).length > 0 ||
+                Boolean(shot.speakerFallbackName?.trim())) &&
+              !isSpeakerMappingComplete(shot)
+            );
+          }
+          if (autoContinuation.stage === "video_prompts") {
+            return !shot.videoPrompt?.trim();
+          }
+          return false;
+        })
+        .map(shot => shot.shotId)
+    : [];
+  const autoContinuationOperationMatchesStage = (job: {
+    operation: string;
+    targetStage?: "image" | "video" | null;
+    targetPromptOnly?: boolean;
+  }) => {
+    if (!autoContinuation) return false;
+    if (autoContinuation.stage === "story_draft") {
+      return job.operation === "staged_story_redraft";
+    }
+    if (autoContinuation.stage === "image_prompts") {
+      return (
+        job.operation === "staged_bulk_generation" &&
+        job.targetStage === "image" &&
+        job.targetPromptOnly === true
+      );
+    }
+    if (autoContinuation.stage === "images") {
+      return (
+        job.operation === "staged_bulk_generation" &&
+        job.targetStage === "image" &&
+        job.targetPromptOnly !== true
+      );
+    }
+    if (autoContinuation.stage === "speaker_matching") {
+      return job.operation === "staged_person_detection";
+    }
+    return (
+      autoContinuation.stage === "video_prompts" &&
+      ((job.operation === "staged_prompt_generation" ||
+        job.operation === "sequential_shot_prompt_generation") &&
+        job.targetStage === "video")
+    );
+  };
+  const autoContinuationWorkerOperation =
+    autoContinuation && autoContinuation.status === "running"
+      ? props.state?.workerOperations?.find(
+          job =>
+            activeWorkerStatuses.includes(job.status) &&
+            autoContinuationOperationMatchesStage(job)
+        )
+      : null;
+  const autoContinuationFailedWorkerOperation =
+    autoContinuation && autoContinuation.status === "running"
+      ? props.state?.workerOperations?.find(
+          job =>
+            job.status === "failed" &&
+            autoContinuationOperationMatchesStage(job)
+        )
+      : null;
+  const autoContinuationWorkerStatusLabel = autoContinuationWorkerOperation
+    ? autoContinuationWorkerOperation.status === "queued" ||
+      autoContinuationWorkerOperation.status === "pending"
+      ? "รอคิวงานใน Worker"
+      : autoContinuationWorkerOperation.status === "waiting_external"
+        ? "รอผลจากผู้ให้บริการ"
+        : "กำลังประมวลผลใน Worker"
+    : autoContinuationFailedWorkerOperation
+      ? "งานล่าสุดในขั้นตอนนี้ไม่สำเร็จ · ระบบกำลังตรวจเหตุและอัปเดตสถานะ"
+      : "กำลังตรวจผลและจัดคิวขั้นตอนถัดไป";
+  const autoContinuationUpdatedAt =
+    autoContinuation?.failedAt ?? autoContinuation?.updatedAt;
+  const autoContinuationUpdatedAtLabel = autoContinuationUpdatedAt
+    ? (() => {
+        const date = new Date(autoContinuationUpdatedAt);
+        return Number.isNaN(date.getTime())
+          ? null
+          : new Intl.DateTimeFormat("th-TH", {
+              dateStyle: "medium",
+              timeStyle: "short",
+            }).format(date);
+      })()
     : null;
 
   return (
     <>
       {autoContinuation ? (
-        <section
-          className={`mt-4 rounded-lg border p-3 ${
-            autoContinuation.status === "paused_error"
-              ? "border-amber-300 bg-amber-50 text-amber-950"
-              : autoContinuation.status === "completed"
-                ? "border-emerald-300 bg-emerald-50 text-emerald-950"
-                : "border-sky-300 bg-sky-50 text-sky-950"
-          }`}
-          aria-label="ความคืบหน้าการทำงานอัตโนมัติ"
-        >
-          <p
-            role={
-              autoContinuation.status === "paused_error" ? "alert" : "status"
+        <VStack gap={2} as="section" aria-label="ความคืบหน้าการทำงานอัตโนมัติ">
+          <Banner
+            status={
+              autoContinuation.status === "paused_error"
+                ? "error"
+                : autoContinuation.status === "completed"
+                  ? "success"
+                  : "info"
             }
-            aria-live="polite"
-            className="text-sm font-semibold"
+            title={
+              autoContinuation.status === "paused_error"
+                ? `หยุดอัตโนมัติที่ ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
+                : autoContinuation.status === "completed"
+                  ? "สร้าง Prompt วิดีโอครบทุกช็อตแล้ว"
+                  : `กำลังทำงานอัตโนมัติ · ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
+            }
+            collapsible={false}
+          />
+          <Text
+            type="supporting"
+            color={autoContinuation.status === "paused_error" ? "primary" : "secondary"}
+            role={autoContinuation.status === "paused_error" ? "alert" : "status"}
           >
             {autoContinuation.status === "paused_error"
-              ? `หยุดอัตโนมัติที่ ${autoContinuationStageLabel} (${autoContinuation.errorCode ?? "automatic_step_failed"})`
+              ? autoContinuation.safeMessage ??
+                "ระบบหยุดเพื่อป้องกันการทำงานต่อด้วยข้อมูลไม่ครบ"
               : autoContinuation.status === "completed"
-                ? "ทำงานอัตโนมัติครบถึง Prompt วิดีโอทุกช็อตแล้ว"
-                : `กำลังทำงานอัตโนมัติ · ${autoContinuationStageLabel}`}
-          </p>
+                ? "ระบบทำครบตั้งแต่ร่างเนื้อเรื่องจนถึง Prompt วิดีโอแล้ว"
+                : autoContinuationWorkerStatusLabel}
+          </Text>
+          <Stepper
+            activeStep={autoContinuationStageIndex}
+            label="ขั้นตอนอัตโนมัติจนถึง Prompt วิดีโอ"
+            density="compact"
+            horizontalOptions={{
+              minimumStepWidth: 112,
+              collapsedVariant: "withLabel",
+            }}
+          >
+            {MARKETPLACE_AUTO_CONTINUATION_STAGES.map((step, index) => (
+              <Step
+                key={step.key}
+                step={index}
+                label={step.label}
+                description={autoContinuationProgressByStage[step.key]}
+                status={
+                  autoContinuation.status === "paused_error" &&
+                  index === autoContinuationStageIndex
+                    ? "error"
+                    : autoContinuation.status === "completed" &&
+                        step.key === "complete"
+                      ? "success"
+                      : undefined
+                }
+              />
+            ))}
+          </Stepper>
           {autoContinuation.status === "paused_error" ? (
-            <p className="mt-1 text-xs">
-              ตรวจรายละเอียดในคิวงาน
-              แล้วทำขั้นตอนที่เหลือต่อด้วยปุ่มทีละขั้นด้านล่าง
-            </p>
+            <VStack gap={1}>
+              <Text type="supporting" color="primary">
+                ขั้นตอนถัดไป: {autoContinuation.nextAction ?? "ตรวจช็อตที่ยังขาด แล้วสั่งทำขั้นตอนนี้อีกครั้ง"}
+              </Text>
+              {autoContinuationMissingShotIds.length > 0 ? (
+                <Text type="supporting" color="secondary">
+                  ช็อตที่ยังขาด: {autoContinuationMissingShotIds.join(", ")}
+                </Text>
+              ) : null}
+            </VStack>
           ) : null}
-        </section>
+          {autoContinuationUpdatedAtLabel ? (
+            <Text type="supporting" color="secondary">
+              อัปเดตสถานะล่าสุด {autoContinuationUpdatedAtLabel}
+            </Text>
+          ) : null}
+        </VStack>
       ) : null}
       {storyCheckpoint?.state === "awaiting" &&
       props.state?.storyPlan?.conceptOptions?.length ? (

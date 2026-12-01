@@ -23,6 +23,7 @@ import {
   StagedSequentialStoryboardMetadataV1Schema,
   type StagedCheckpointApprovalExpectationV1,
 } from "@shared/marketplaceAutoReview/stagedContracts";
+import { marketplaceAutoContinuationFailureCopy } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import { createMarketplaceDraftQcState } from "@shared/marketplaceAutoReview/draftQualityQc";
 import { projectStagedReferenceManifestEntry } from "@shared/marketplaceAutoReview/stagedReferenceManifestProjection";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
@@ -1276,9 +1277,17 @@ export async function getStagedAutoReviewCheckpointState(
       ? {
           status: automation.status,
           stage: automation.stage,
-          ...(typeof automation.errorCode === "string" &&
-          /^[A-Za-z0-9_]{1,80}$/.test(automation.errorCode)
-            ? { errorCode: automation.errorCode }
+          ...(automation.status === "paused_error"
+            ? marketplaceAutoContinuationFailureCopy({
+                errorCode: automation.errorCode,
+                stage: automation.stage,
+              })
+            : {}),
+          ...(typeof automation.updatedAt === "string"
+            ? { updatedAt: automation.updatedAt }
+            : {}),
+          ...(typeof automation.failedAt === "string"
+            ? { failedAt: automation.failedAt }
             : {}),
         }
       : null;
