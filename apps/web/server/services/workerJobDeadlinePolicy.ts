@@ -35,8 +35,20 @@ export const HARD_MAX_DEADLINE_MINUTES: Record<JobFamily, number> = {
 export const VERTICAL_DRAMA_STORY_MAX_EXECUTION_TIMEOUT_MS = 72 * 60 * 60_000;
 export const VERTICAL_DRAMA_STORY_MAX_DEADLINE_MS = 7 * 24 * 60 * 60_000;
 export const VERTICAL_DRAMA_CHARACTER_PROMPT_DEADLINE_MS = 60 * 60_000;
+/** Provider image polling has a 30-minute hard bound; keep five minutes for settlement. */
+export const PYTHON_MEDIA_IMAGE_PROVIDER_DEADLINE_MS = 35 * 60_000;
 const VERTICAL_DRAMA_STORY_BASE_DEADLINE_MS = 60 * 60_000;
 const VERTICAL_DRAMA_STORY_PER_EPISODE_DEADLINE_MS = 45 * 60_000;
+
+function isPythonMediaImageProviderWait(input: {
+  jobType: string;
+  runtimeType?: string;
+  input?: Record<string, unknown>;
+}): boolean {
+  return input.jobType === "python.legacy_task" &&
+    input.runtimeType === "python_job_worker" &&
+    input.input?.taskName === "app.tasks.media_tasks.generate_image_task";
+}
 
 function isBoundVerticalDramaCharacterPrompt(input: DeadlineContractIdentity & {
   jobType: string;
@@ -397,6 +409,16 @@ export async function applyWorkerJobRetryDeadline<T extends DeadlineContractIden
       retryPolicy: { ...definition.retryPolicy, deadlineMs: storyDeadlineMs, deadlineMode: "fixed" },
     };
   }
+  if (isPythonMediaImageProviderWait({ ...definition, runtimeType, input: definition.input })) {
+    return {
+      ...definition,
+      retryPolicy: {
+        ...definition.retryPolicy,
+        deadlineMs: PYTHON_MEDIA_IMAGE_PROVIDER_DEADLINE_MS,
+        deadlineMode: "fixed",
+      },
+    };
+  }
   if (definition.retryPolicy.deadlineMode === "fixed" && isBoundDeveloperFastLane({ ...definition, runtimeType })) {
     return { ...definition, retryPolicy: { ...definition.retryPolicy, deadlineMs: Math.min(definition.retryPolicy.deadlineMs, DEVELOPER_FAST_LANE_DEADLINE_MS) } };
   }
@@ -506,6 +528,12 @@ export function getEffectiveWorkerJobDeadlineMs(input: DeadlineContractIdentity 
   if (storyDeadlineMs !== null) {
     return Math.min(storyDeadlineMs, VERTICAL_DRAMA_STORY_MAX_DEADLINE_MS);
   }
+  if (isPythonMediaImageProviderWait(input)) {
+    return Math.min(
+      PYTHON_MEDIA_IMAGE_PROVIDER_DEADLINE_MS,
+      HARD_MAX_DEADLINE_MINUTES.python * 60_000,
+    );
+  }
   if (input.jobType === "marketplace.auto_review.execute") {
     // Older Auto Review jobs were persisted as the 10-minute general family.
     // Keep their retry/recovery path usable after the family is corrected.
@@ -563,6 +591,20 @@ export function withSafeWorkerJobDeadline<T extends DeadlineContractIdentity & {
       retryPolicyJson: {
         ...(values.retryPolicyJson ?? {}),
         deadlineMs: storyDeadlineMs,
+        deadlineMode: "fixed",
+      },
+    };
+  }
+  if (isPythonMediaImageProviderWait({
+    jobType: values.jobType,
+    runtimeType: values.runtimeType,
+    input: values.inputJson ?? {},
+  })) {
+    return {
+      ...values,
+      retryPolicyJson: {
+        ...(values.retryPolicyJson ?? {}),
+        deadlineMs: PYTHON_MEDIA_IMAGE_PROVIDER_DEADLINE_MS,
         deadlineMode: "fixed",
       },
     };
