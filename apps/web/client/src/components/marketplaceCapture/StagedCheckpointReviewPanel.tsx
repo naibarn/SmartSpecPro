@@ -60,6 +60,7 @@ import {
   MARKETPLACE_CHARACTER_CAST_MAX_LEADS,
   type MarketplaceCharacterCastRole,
 } from "@shared/hyperframes/characterCast";
+import { STORYBOARD_VIDEO_PROMPT_MAX_CHARS } from "@shared/storyboardPromptBudget";
 
 export type StagedCheckpoint = {
   checkpointId: string;
@@ -4728,6 +4729,10 @@ export function StagedCheckpointReviewPanel(props: {
                   drafts[imageDraftKey] ?? shot.imagePrompt ?? "";
                 const videoPromptValue =
                   drafts[videoDraftKey] ?? shot.videoPrompt ?? "";
+                const imagePromptChanged =
+                  imagePromptValue !== (shot.imagePrompt ?? "");
+                const videoPromptChanged =
+                  videoPromptValue !== (shot.videoPrompt ?? "");
                 const imageMediaKey = shotMediaKey(shot.shotId, "image");
                 const videoMediaKey = shotMediaKey(shot.shotId, "video");
                 const imageMediaDragOver =
@@ -5015,7 +5020,7 @@ export function StagedCheckpointReviewPanel(props: {
                             <span>
                               {imageCheckpoint
                                 ? checkpointStateLabel(imageCheckpoint.state)
-                                : "รอสร้างหลังยืนยันเนื้อเรื่อง"}
+                                : "เขียนหรือวาง Prompt เองได้"}
                             </span>
                             <button
                               type="button"
@@ -5040,7 +5045,8 @@ export function StagedCheckpointReviewPanel(props: {
                         </div>
                         <textarea
                           className="mt-1 min-h-28 w-full rounded-lg border border-slate-200 p-3 text-xs font-normal outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100 disabled:bg-slate-50"
-                          placeholder="ระบบจะแสดง Prompt ภาพของช็อตนี้เมื่อเนื้อเรื่องผ่านการยืนยัน"
+                          placeholder="เขียนหรือวาง Prompt ภาพที่ต้องการ แล้วกดบันทึก"
+                          maxLength={4000}
                           value={imagePromptValue}
                           aria-label={`Prompt ภาพช็อตที่ ${shot.shotId}`}
                           onChange={event =>
@@ -5049,12 +5055,32 @@ export function StagedCheckpointReviewPanel(props: {
                               [imageDraftKey]: event.target.value,
                             }))
                           }
-                          disabled={
-                            Boolean(
-                              imageCheckpoint && !isEditable(imageCheckpoint)
-                            ) || props.pending
-                          }
+                          disabled={props.pending}
                         />
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          <span
+                            className="text-xs font-normal text-slate-500"
+                            role="status"
+                          >
+                            {imagePromptChanged
+                              ? "มี Prompt ภาพที่แก้ไขแล้วยังไม่ได้บันทึก"
+                              : "แก้ Prompt ภาพเองได้ แล้วบันทึกก่อนสร้างภาพใหม่"}
+                          </span>
+                          {action(
+                            `edit-image-${shot.shotId}`,
+                            `บันทึก Prompt ภาพช็อตที่ ${shot.shotId}`,
+                            () =>
+                              props.onEdit({
+                                shotId: shot.shotId,
+                                imagePrompt: imagePromptValue,
+                              }),
+                            "rounded border border-violet-300 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800",
+                            {
+                              disabled:
+                                !imagePromptChanged || !imagePromptValue.trim(),
+                            }
+                          )}
+                        </div>
                       </div>
                       <div className="block text-sm font-medium text-slate-800">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -5064,7 +5090,7 @@ export function StagedCheckpointReviewPanel(props: {
                             <span>
                               {videoCheckpoint
                                 ? checkpointStateLabel(videoCheckpoint.state)
-                                : "รอรับรองภาพก่อน"}
+                                : "ยังไม่มี Prompt — เขียนเองได้"}
                             </span>
                             <button
                               type="button"
@@ -5089,7 +5115,8 @@ export function StagedCheckpointReviewPanel(props: {
                         </div>
                         <textarea
                           className="mt-1 min-h-28 w-full rounded-lg border border-slate-200 p-3 text-xs font-normal outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100 disabled:bg-slate-50"
-                          placeholder="ระบบจะแสดง Prompt วิดีโอหลังรับรองภาพของช็อตนี้"
+                          placeholder="เขียนหรือวาง Prompt วิดีโอที่ต้องการ แล้วกดบันทึก"
+                          maxLength={STORYBOARD_VIDEO_PROMPT_MAX_CHARS}
                           value={videoPromptValue}
                           aria-label={`Prompt วิดีโอช็อตที่ ${shot.shotId}`}
                           onChange={event =>
@@ -5098,12 +5125,32 @@ export function StagedCheckpointReviewPanel(props: {
                               [videoDraftKey]: event.target.value,
                             }))
                           }
-                          disabled={
-                            Boolean(
-                              videoCheckpoint && !isEditable(videoCheckpoint)
-                            ) || props.pending
-                          }
+                          disabled={props.pending}
                         />
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          <span
+                            className="text-xs font-normal text-slate-500"
+                            role="status"
+                          >
+                            {videoPromptChanged
+                              ? "มี Prompt วิดีโอที่แก้ไขแล้วยังไม่ได้บันทึก"
+                              : "แก้ Prompt วิดีโอเองได้ แล้วบันทึกก่อนสร้างวิดีโอ"}
+                          </span>
+                          {action(
+                            `edit-video-${shot.shotId}`,
+                            `บันทึก Prompt วิดีโอช็อตที่ ${shot.shotId}`,
+                            () =>
+                              props.onEdit({
+                                shotId: shot.shotId,
+                                videoPrompt: videoPromptValue,
+                              }),
+                            "rounded border border-sky-300 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-800",
+                            {
+                              disabled:
+                                !videoPromptChanged || !videoPromptValue.trim(),
+                            }
+                          )}
+                        </div>
                       </div>
                     </div>
                     <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -5803,20 +5850,6 @@ export function StagedCheckpointReviewPanel(props: {
                                 () => props.onReject(imageCheckpoint)
                               )
                             : null}
-                          {(!imageCheckpoint || isEditable(imageCheckpoint)) &&
-                          (drafts[imageDraftKey] ?? shot.imagePrompt ?? "") !==
-                            (shot.imagePrompt ?? "")
-                            ? action(
-                                `edit-image-${shot.shotId}`,
-                                `บันทึก Prompt ภาพช็อตที่ ${shot.shotId}`,
-                                () =>
-                                  props.onEdit({
-                                    shotId: shot.shotId,
-                                    imagePrompt: drafts[imageDraftKey],
-                                  }),
-                                "rounded border border-slate-700 px-3 py-2 text-sm"
-                              )
-                            : null}
                         </div>
                       </section>
                       <section
@@ -5943,20 +5976,6 @@ export function StagedCheckpointReviewPanel(props: {
                                 `reject-video-${shot.shotId}`,
                                 `ขอแก้ Prompt วิดีโอช็อตที่ ${shot.shotId}`,
                                 () => props.onReject(videoCheckpoint)
-                              )
-                            : null}
-                          {(!videoCheckpoint || isEditable(videoCheckpoint)) &&
-                          (drafts[videoDraftKey] ?? shot.videoPrompt ?? "") !==
-                            (shot.videoPrompt ?? "")
-                            ? action(
-                                `edit-video-${shot.shotId}`,
-                                `บันทึก Prompt วิดีโอช็อตที่ ${shot.shotId}`,
-                                () =>
-                                  props.onEdit({
-                                    shotId: shot.shotId,
-                                    videoPrompt: drafts[videoDraftKey],
-                                  }),
-                                "rounded border border-slate-700 px-3 py-2 text-sm"
                               )
                             : null}
                           {/* video_result now auto-approves at construction —
