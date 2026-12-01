@@ -536,6 +536,47 @@ function record(value: unknown): Record<string, any> {
     : {};
 }
 
+function clearStagedShotRenderRefs(
+  metadata: ReturnType<typeof parseStagedMetadata>
+) {
+  const {
+    renderJobId: _renderJobId,
+    renderEngine: _renderEngine,
+    renderSubmittedAt: _renderSubmittedAt,
+    renderUrl: _renderUrl,
+    renderResultUrl: _renderResultUrl,
+    stagedRenderManifestHash: _stagedRenderManifestHash,
+    stagedRenderPlanRevision: _stagedRenderPlanRevision,
+    stagedRenderFinalizationBlocker: _stagedRenderFinalizationBlocker,
+    resultLibraryItemId: _resultLibraryItemId,
+    renderArtifactProbe: _renderArtifactProbe,
+    finalRenderQaEnvelope: _finalRenderQaEnvelope,
+    finalMediaQaEnvelope: _finalMediaQaEnvelope,
+    renderStorageEnvelope: _renderStorageEnvelope,
+    renderDistributionProfile: _renderDistributionProfile,
+    mediaArtifactInspection: _mediaArtifactInspection,
+    qaArtifactManifest: _qaArtifactManifest,
+    publishableAssetPackage: _publishableAssetPackage,
+    warningOverlayVerification: _warningOverlayVerification,
+    videoClipUrls: _videoClipUrls,
+    videoUnitIds: _videoUnitIds,
+    ...cleanMetadata
+  } = metadata as Record<string, unknown>;
+  return cleanMetadata as ReturnType<typeof parseStagedMetadata>;
+}
+
+function clearStagedShotRenderResult(value: unknown) {
+  const {
+    renderUrl: _renderUrl,
+    libraryItemId: _libraryItemId,
+    jobId: _jobId,
+    cached: _cached,
+    publishableAssetPackage: _publishableAssetPackage,
+    ...cleanResult
+  } = record(value);
+  return cleanResult;
+}
+
 function safeArtifactUrl(value: unknown): string | null {
   const url = typeof value === "string" ? value.trim() : "";
   if (/^https?:\/\//i.test(url)) return url;
@@ -2863,6 +2904,8 @@ async function mutateOwnedStagedMetadata(input: {
   idempotencyKey: string;
   auth: StagedCheckpointAuth;
   queueAdvance?: boolean;
+  /** Allow a signed manual shot upload to resume completed or failed runs. */
+  allowTerminalShotMediaUpload?: boolean;
   targetShotIds?: number[];
   terminalImageDispatchTargets?: StagedAutoReviewGenerationTarget[];
   terminalVideoPromptTargets?: Array<{
@@ -2912,6 +2955,12 @@ async function mutateOwnedStagedMetadata(input: {
       });
     assertStagedMetadataPersisted(run);
     const existingMetadata = parseStagedMetadata(run);
+    // A cancelled run stays cancelled; only manual media replacement can revive
+    // completed/failed runs so the uploaded asset can be attached and reviewed.
+    const reopenForShotMediaUpload = Boolean(
+      input.allowTerminalShotMediaUpload &&
+        ["completed", "failed"].includes(String(run.status))
+    );
     if (
       input.terminalImageDispatchTargets &&
       input.queueAdvance !== false
@@ -2927,7 +2976,7 @@ async function mutateOwnedStagedMetadata(input: {
         existingMetadata,
         input.terminalVideoPromptTargets
       );
-    } else {
+    } else if (!reopenForShotMediaUpload) {
       assertStagedRunMutable(run);
     }
     const tenantId = requireStagedTenantId(input.auth.tenantId, run.tenantId);
@@ -2992,12 +3041,27 @@ async function mutateOwnedStagedMetadata(input: {
       .update(marketplaceAutoReviewRuns)
       .set({
         metadataJson: metadata as Record<string, any>,
-        ...(reviveForImageDispatch
+        ...(reopenForShotMediaUpload
+          ? {
+              status: "running",
+              currentStage: "storyboard_review",
+              stageIndex: 6,
+              completedAt: null,
+              errorMessage: null,
+            }
+          : reviveForImageDispatch
           ? {
               status: "running",
               currentStage: "image_generation",
               stageIndex: 5,
               completedAt: null,
+            }
+          : {}),
+        ...(input.allowTerminalShotMediaUpload
+          ? {
+              renderJobId: null,
+              resultLibraryItemId: null,
+              resultJson: clearStagedShotRenderResult(run.resultJson),
             }
           : {}),
         updatedAt: now,
@@ -7316,57 +7380,67 @@ export function applyStagedAutoReviewShotMediaUpload(input: {
     autoApprove: { userId },
   });
 
-  return {
-    metadata: {
-      ...next,
-      stagedPipeline: {
-        ...(next as any).stagedPipeline,
-        tasks: Object.fromEntries(
-          Object.entries(existingTasks).filter(([key]) => !tasksToDrop.has(key))
-        ),
-      },
-      stagedSequentialStoryboard: {
-        ...next.stagedSequentialStoryboard,
-        shots: next.stagedSequentialStoryboard.shots.map(item =>
-          item.shotId === shotId
-            ? {
-                ...item,
-                revision,
-                ...(stage === "image"
-                  ? {
-                      // Mirrors reconcileImageProvider's post-completion
-                      // shot state exactly, so a manually-uploaded image is
-                      // indistinguishable from an AI-generated one to
-                      // everything downstream. The 4 fields nulled here are
-                      // copied precisely from retryStagedAutoReviewShot's
-                      // image-retry cascade (imageArtifactHash/Url are
-                      // deliberately NOT in this null list — they're set to
-                      // the new upload below instead).
-                      state: "image_result_approved",
-                      imageArtifactHash: contentHash,
-                      imageArtifactUrl: url,
-                      videoPrompt: null,
-                      videoPromptHash: null,
-                      videoArtifactHash: null,
-                      videoArtifactUrl: null,
-                    }
-                  : {
-                      // Mirrors reconcileVideoProvider's post-completion
-                      // shot state exactly — "video_completed" is also what
-                      // allShotsHave() gates final assembly on.
-                      state: "video_completed",
-                      videoArtifactHash: contentHash,
-                      videoArtifactUrl: url,
-                    }),
-              }
-            : item
-        ),
-        reviewCheckpoints: [
-          ...next.stagedSequentialStoryboard.reviewCheckpoints,
-          replacement,
-        ],
-      },
+  const invalidatedReviewCheckpoints =
+    next.stagedSequentialStoryboard.reviewCheckpoints.map(checkpoint =>
+      checkpoint.kind === "final_assembly" &&
+      checkpoint.state !== "superseded"
+        ? {
+            ...checkpoint,
+            state: "superseded" as const,
+            rejectionReasonCode: "staged_shot_media_replaced",
+          }
+        : checkpoint
+    );
+  const updatedMetadata: ReturnType<typeof parseStagedMetadata> = {
+    ...next,
+    stagedPipeline: {
+      ...(next as any).stagedPipeline,
+      finalAssembly: null,
+      tasks: Object.fromEntries(
+        Object.entries(existingTasks).filter(([key]) => !tasksToDrop.has(key))
+      ),
     },
+    stagedSequentialStoryboard: {
+      ...next.stagedSequentialStoryboard,
+      shots: next.stagedSequentialStoryboard.shots.map(item =>
+        item.shotId === shotId
+          ? {
+              ...item,
+              revision,
+              ...(stage === "image"
+                ? {
+                    // Mirrors reconcileImageProvider's post-completion
+                    // shot state exactly, so a manually-uploaded image is
+                    // indistinguishable from an AI-generated one to
+                    // everything downstream. The 4 fields nulled here are
+                    // copied precisely from retryStagedAutoReviewShot's
+                    // image-retry cascade (imageArtifactHash/Url are
+                    // deliberately NOT in this null list — they're set to
+                    // the new upload below instead).
+                    state: "image_result_approved",
+                    imageArtifactHash: contentHash,
+                    imageArtifactUrl: url,
+                    videoPrompt: null,
+                    videoPromptHash: null,
+                    videoArtifactHash: null,
+                    videoArtifactUrl: null,
+                  }
+                : {
+                    // Mirrors reconcileVideoProvider's post-completion
+                    // shot state exactly — "video_completed" is also what
+                    // allShotsHave() gates final assembly on.
+                    state: "video_completed",
+                    videoArtifactHash: contentHash,
+                    videoArtifactUrl: url,
+                  }),
+            }
+          : item
+      ),
+      reviewCheckpoints: [...invalidatedReviewCheckpoints, replacement],
+    },
+  };
+  return {
+    metadata: clearStagedShotRenderRefs(updatedMetadata),
     planRevision: metadata.planReview.planRevision,
   };
 }
@@ -7409,6 +7483,7 @@ export async function uploadStagedAutoReviewShotMedia(input: {
     expectedStateDigest: input.expectedStateDigest,
     idempotencyKey: input.idempotencyKey,
     auth: input.auth,
+    allowTerminalShotMediaUpload: true,
     ...(Number.isInteger(input.expectedShotRevision)
       ? {
           allowStateDrift: metadata =>
