@@ -97,6 +97,7 @@ import {
 } from "../../shared/hyperframes/characterCast";
 import { buildStagedOperationEnvelope } from "./marketplaceAutoReviewStagedCheckpointService";
 import {
+  STAGED_IMAGE_MAX_AUTO_RETRY_ATTEMPTS,
   initializeStagedMarketplaceAutoReviewRun,
   planAndMetadataFromRun,
   modelCost,
@@ -3976,8 +3977,17 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
           promptOnly: target.promptOnly,
         }))
       );
+      const currentStagedPipeline = record((current as any).stagedPipeline);
+      const imageAutoRetryAttempts = {
+        ...record(currentStagedPipeline.imageAutoRetryAttempts),
+      };
+      for (const target of nextTargets) {
+        if (target.stage === "image" && !target.promptOnly) {
+          delete imageAutoRetryAttempts[String(target.shotId)];
+        }
+      }
       const existingReceipts = record(
-        record((current as any).stagedPipeline).bulkGenerationReceipts
+        currentStagedPipeline.bulkGenerationReceipts
       );
       const receiptEntries = Object.entries(existingReceipts).slice(-19);
       const bulkGenerationReceipts = Object.fromEntries([
@@ -4020,8 +4030,9 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
         metadata: {
           ...current,
           stagedPipeline: {
-            ...record((current as any).stagedPipeline),
+            ...currentStagedPipeline,
             tasks,
+            imageAutoRetryAttempts,
             finalAssembly: null,
             promptGeneration,
             bulkGenerationReceipts,
@@ -7296,6 +7307,8 @@ export async function retryStagedAutoReviewShot(input: {
   expectedStateDigest: string;
   idempotencyKey: string;
   auth: StagedCheckpointAuth;
+  /** Internal guard used only for bounded provider-failure retries. */
+  automaticRetry?: { failedTaskId: string; attempt: number };
 }) {
   const selectedModel =
     typeof input.model === "string" ? input.model.trim() : "";
@@ -7370,6 +7383,35 @@ export async function retryStagedAutoReviewShot(input: {
         correctionShotId === input.shotId &&
         ((input.stage === "image" && correctionStage === "image_generation") ||
           (input.stage === "video" && correctionStage === "video_generation"));
+      if (input.automaticRetry) {
+        const stagedPipeline = record((metadata as any).stagedPipeline);
+        const retryAttempts = record(stagedPipeline.imageAutoRetryAttempts);
+        const priorAttempts = Number(retryAttempts[String(input.shotId)] ?? 0);
+        const failedTaskId = stagedTextOrEmpty(
+          stagedPipeline.tasks?.[`image:${input.shotId}`]?.taskId
+        );
+        const approvedDispatchCheckpoint =
+          input.stage === "image" &&
+          currentImagePrompt?.state === "approved" &&
+          currentImagePrompt.approvedHash === currentImagePrompt.contentHash &&
+          Number.isSafeInteger(
+            currentImagePrompt.mediaDispatchIntent?.requestedByUserId
+          ) &&
+          Number(currentImagePrompt.mediaDispatchIntent?.requestedByUserId) > 0;
+        if (
+          input.stage !== "image" ||
+          !providerCorrectionMatches ||
+          failedTaskId !== input.automaticRetry.failedTaskId ||
+          !approvedDispatchCheckpoint ||
+          input.automaticRetry.attempt !== priorAttempts + 1 ||
+          input.automaticRetry.attempt > STAGED_IMAGE_MAX_AUTO_RETRY_ATTEMPTS
+        ) {
+          throw new TRPCError({
+            code: "CONFLICT",
+            message: "staged_image_auto_retry_not_permitted",
+          });
+        }
+      }
       const retryableCheckpointAvailable =
         input.stage === "image"
           ? isStagedCheckpointRetryable(currentImagePrompt) ||
@@ -7456,19 +7498,29 @@ export async function retryStagedAutoReviewShot(input: {
           requestedByUserId: input.auth.userId,
         },
       });
+      const stagedPipeline = record((next as any).stagedPipeline);
+      const imageAutoRetryAttempts = {
+        ...record(stagedPipeline.imageAutoRetryAttempts),
+      };
+      if (input.stage === "image") {
+        if (input.automaticRetry) {
+          imageAutoRetryAttempts[String(input.shotId)] =
+            input.automaticRetry.attempt;
+        } else {
+          delete imageAutoRetryAttempts[String(input.shotId)];
+        }
+      }
       return {
         metadata: {
           ...next,
           stagedPipeline: {
-            ...(next as any).stagedPipeline,
+            ...stagedPipeline,
             tasks: Object.fromEntries(
               Object.entries(
-                ((next as any).stagedPipeline?.tasks ?? {}) as Record<
-                  string,
-                  unknown
-                >
+                (stagedPipeline.tasks ?? {}) as Record<string, unknown>
               ).filter(([key]) => key !== `${input.stage}:${input.shotId}`)
             ),
+            imageAutoRetryAttempts,
           },
           stagedSequentialStoryboard: {
             ...next.stagedSequentialStoryboard,

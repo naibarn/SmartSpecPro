@@ -70,6 +70,7 @@ import {
   assertStagedProviderSpendAllowed,
   transitionStagedCheckpoint,
 } from "./marketplaceAutoReviewStagedCheckpointService";
+import { stagedMetadataStateDigest } from "./marketplaceAutoReviewStagedCheckpointOperations";
 import {
   mediaGenerationService,
   stageMarketplaceInlineImageReferences,
@@ -104,6 +105,7 @@ type Auth = { userId: number; tenantId?: string };
 type Runtime = { userToken?: string | null; publicUrl?: string | null };
 
 const STAGED_AUDIO_MODEL = "elevenlabs-tts";
+export const STAGED_IMAGE_MAX_AUTO_RETRY_ATTEMPTS = 2;
 
 function record(value: unknown): Record<string, any> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -2183,8 +2185,11 @@ async function reconcileImageProvider(params: {
   }
   if (task.status === "pending" || task.status === "processing")
     return params.metadata;
-  if (task.status === "failed" || task.status === "cancelled") {
+  if (task.status === "failed") {
     throw new Error(`staged_image_provider_failed:shot:${params.shotId}`);
+  }
+  if (task.status === "cancelled") {
+    throw new Error(`staged_image_provider_cancelled:shot:${params.shotId}`);
   }
   const url = text(durableTask?.durableUrl);
   if (!url)
@@ -2228,7 +2233,16 @@ async function reconcileImageProvider(params: {
     resultUrl: url,
     completedAt: new Date().toISOString(),
   });
-  const stagedPipeline = record(next.stagedPipeline);
+  let stagedPipeline = record(next.stagedPipeline);
+  const imageAutoRetryAttempts = {
+    ...record(stagedPipeline.imageAutoRetryAttempts),
+  };
+  delete imageAutoRetryAttempts[String(params.shotId)];
+  next = {
+    ...next,
+    stagedPipeline: { ...stagedPipeline, imageAutoRetryAttempts },
+  };
+  stagedPipeline = record(next.stagedPipeline);
   const correctionRequired = record(stagedPipeline.correctionRequired);
   if (
     correctionRequired.stageKey === "image_generation" &&
@@ -2283,6 +2297,150 @@ async function reconcileImageProvider(params: {
     },
   });
   return next;
+}
+
+async function autoRetryFailedStagedShotImage(params: {
+  db: Db;
+  run: MarketplaceAutoReviewRun;
+  auth: Auth;
+  error: unknown;
+}): Promise<
+  (StagedSequentialStoryboardMetadataV1 & Record<string, any>) | null
+> {
+  const message = params.error instanceof Error ? params.error.message : "";
+  const shotId = Number(
+    message.match(/^staged_image_provider_failed:shot:(\d+)$/)?.[1]
+  );
+  if (!Number.isInteger(shotId) || shotId < 1) return null;
+
+  const [freshRun] = await params.db
+    .select()
+    .from(marketplaceAutoReviewRuns)
+    .where(eq(marketplaceAutoReviewRuns.id, params.run.id))
+    .limit(1);
+  const parsed = StagedSequentialStoryboardMetadataV1Schema.safeParse(
+    freshRun?.metadataJson
+  );
+  if (!freshRun || !parsed.success) return null;
+
+  const metadata = parsed.data as StagedSequentialStoryboardMetadataV1 &
+    Record<string, any>;
+  const pipeline = record(metadata.stagedPipeline);
+  const attempts = record(pipeline.imageAutoRetryAttempts);
+  const previousAttempts = Number(attempts[String(shotId)] ?? 0);
+  if (
+    !Number.isInteger(previousAttempts) ||
+    previousAttempts < 0 ||
+    previousAttempts >= STAGED_IMAGE_MAX_AUTO_RETRY_ATTEMPTS
+  ) {
+    return null;
+  }
+  const failedTaskId = text(taskRecord(metadata, shotId, "image")?.taskId);
+  const correction = record(pipeline.correctionRequired);
+  const checkpoint = checkpointFor(metadata, "image_prompt", shotId);
+  const shot = metadata.stagedSequentialStoryboard.shots.find(
+    item => item.shotId === shotId
+  );
+  const model = text(checkpoint?.approvedModel);
+  const approvedPromptHash =
+    shot && checkpoint?.approvedReferenceManifestHash
+      ? buildStagedImagePromptContentHash({
+          revision: checkpoint.revision,
+          shotId,
+          prompt: text(shot.imagePrompt),
+          referenceManifestHash: checkpoint.approvedReferenceManifestHash,
+        })
+      : "";
+  if (
+    !failedTaskId ||
+    correction.stageKey !== "image_generation" ||
+    Number(correction.shotId) !== shotId ||
+    correction.reasonCode !== "staged_image_provider_failed" ||
+    checkpoint?.state !== "approved" ||
+    checkpoint.approvedHash !== checkpoint.contentHash ||
+    approvedPromptHash !== checkpoint.contentHash ||
+    !hasExplicitStagedMediaDispatchIntent(checkpoint) ||
+    !text(shot?.imagePrompt) ||
+    !model
+  ) {
+    return null;
+  }
+
+  const retryAttempt = previousAttempts + 1;
+  const idempotencyKey = `staged-shot-image-auto-retry:${buildProductionStableHash(
+    {
+      runId: params.run.id,
+      shotId,
+      failedTaskId,
+      retryAttempt,
+    }
+  ).slice(0, 48)}`;
+  try {
+    const { retryStagedAutoReviewShot } =
+      await import("./marketplaceAutoReviewStagedCheckpointRouterService");
+    const queued = await retryStagedAutoReviewShot({
+      runId: params.run.id,
+      shotId,
+      stage: "image",
+      model,
+      expectedStateDigest: stagedMetadataStateDigest(metadata),
+      idempotencyKey,
+      auth: params.auth,
+      automaticRetry: { failedTaskId, attempt: retryAttempt },
+    });
+    if (["failed", "canceled", "expired"].includes(String(queued.status))) {
+      return null;
+    }
+
+    const [latestRun] = await params.db
+      .select()
+      .from(marketplaceAutoReviewRuns)
+      .where(eq(marketplaceAutoReviewRuns.id, params.run.id))
+      .limit(1);
+    const latestParsed = StagedSequentialStoryboardMetadataV1Schema.safeParse(
+      latestRun?.metadataJson
+    );
+    if (!latestRun || !latestParsed.success) return null;
+    const latestMetadata =
+      latestParsed.data as StagedSequentialStoryboardMetadataV1 &
+        Record<string, any>;
+    const latestShot = latestMetadata.stagedSequentialStoryboard.shots.find(
+      item => item.shotId === shotId
+    );
+    const latestTask = taskRecord(latestMetadata, shotId, "image");
+    const retryWasApplied =
+      Number(
+        record(latestMetadata.stagedPipeline).imageAutoRetryAttempts?.[
+          String(shotId)
+        ]
+      ) === retryAttempt &&
+      latestTask?.taskId !== failedTaskId &&
+      latestShot?.state === "image_prompt_awaiting";
+    if (!retryWasApplied) return latestMetadata;
+
+    await upsertStage({
+      db: params.db,
+      runId: params.run.id,
+      stageKey: "image_generation",
+      status: "running",
+      output: {
+        shotId,
+        statusDetail: {
+          state: "automatic_retry_queued",
+          severity: "info",
+          safeMessage: `ภาพช็อตที่ ${shotId} ไม่สำเร็จ ระบบกำลังสร้างภาพใหม่ครั้งที่ ${retryAttempt + 1}/${STAGED_IMAGE_MAX_AUTO_RETRY_ATTEMPTS + 1}`,
+          userActionRequired: false,
+          retryable: true,
+        },
+      },
+    });
+    return latestMetadata;
+  } catch (error) {
+    console.warn(
+      `[advanceStagedMarketplaceAutoReviewRun] automatic image retry could not be queued for run=${params.run.id} shot=${shotId}: ${error instanceof Error ? error.message : String(error)}`
+    );
+    return null;
+  }
 }
 
 async function handleVideoProvider(params: {
@@ -2852,6 +3010,13 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
           auth: params.auth,
           error,
         })) as any;
+        const autoRetriedMetadata = await autoRetryFailedStagedShotImage({
+          db: params.db,
+          run: params.run,
+          auth: params.auth,
+          error,
+        });
+        if (autoRetriedMetadata) metadata = autoRetriedMetadata;
       }
       // Each shot advances at most one step per pass (dispatch, reconcile,
       // or auto-approve) — move on to the next shot instead of aborting the
