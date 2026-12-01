@@ -1057,7 +1057,7 @@ function buildStagedImageSafetyDirective(
     return true;
   });
   const lines = [
-    "NO TRADEMARK OR OFFICIAL-STORE LOCK: show no logos, trademarks, brand names, readable product/package text, store badges, signage, or claims such as Official Store/authorized seller. This safety lock overrides any instruction to preserve printed labels or logos; keep only unmarked package shape, color, and geometry. If such marks exist in a reference, omit or render them blank and unreadable; never invent replacements.",
+    "NO TRADEMARK OR OFFICIAL-STORE LOCK: do not invent or show readable logos, trademarks, brand names, product/package text, store badges, signage, or claims such as Official Store/authorized seller. Preserve the reference package's exact non-text artwork, including label layout, color blocks, illustrations, patterns, and decorative graphics. Neutralize only logos/trademarks and readable words; do not erase the full label or simplify the package into a plain generic container. If such marks exist in a reference, alter only those marks or words to be unreadable; never invent replacements.",
   ];
   const productReferences = referenceManifest.filter(
     entry =>
