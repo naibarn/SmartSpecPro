@@ -198,13 +198,13 @@ describe("SocialChannels", () => {
 
     render(<SocialChannels />);
 
-    expect(await screen.findByText("Your Meta Apps")).toBeInTheDocument();
+    expect(await screen.findByText("Choose a Meta App for Pages")).toBeInTheDocument();
     expect(mockGetConnectionStatusQuery).toHaveBeenLastCalledWith(
       { metaAppConfigId: "meta-app-1" },
       expect.any(Object),
     );
     fireEvent.click(screen.getAllByRole("button", { name: /connect meta/i })[0]);
-    await screen.findByText("Your Meta Apps");
+    await screen.findByText("Choose a Meta App for Pages");
     expect(mockGetAuthUrlQuery).toHaveBeenCalledWith(
       { metaAppConfigId: "meta-app-1" },
       expect.objectContaining({ enabled: false }),
@@ -227,7 +227,7 @@ describe("SocialChannels", () => {
 
     render(<SocialChannels />);
 
-    expect(await screen.findByText(/add your own Meta App profile to start/i)).toBeInTheDocument();
+    expect(await screen.findByText(/add one in Settings → Integrations before connecting/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^connect meta$/i })).not.toBeInTheDocument();
   });
 });

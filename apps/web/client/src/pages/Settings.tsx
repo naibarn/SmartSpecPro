@@ -77,6 +77,7 @@ import { McpConnectPanel } from '@/components/settings/McpConnectPanel';
 import { HermesConnectPanel } from '@/components/settings/HermesConnectPanel';
 import { McpServersSettingsPanel } from '@/components/settings/McpServersSettingsPanel';
 import { MarketplaceConnectorSettingsPanel } from '@/components/settings/MarketplaceConnectorSettingsPanel';
+import { MetaAppSettingsPanel } from '@/components/settings/MetaAppSettingsPanel';
 import { OneDrivePanel } from '@/components/settings/OneDrivePanel';
 import { UploadPostGatewayPanel } from '@/components/settings/UploadPostGatewayPanel';
 import { MiniAppGitHubConnectionPanel } from '@/components/settings/MiniAppGitHubConnectionPanel';
@@ -3034,6 +3035,7 @@ export default function Settings() {
                     </div>
                   </div>
                   <UploadPostGatewayPanel tenantId={user.currentTenantId ?? null} />
+                  <MetaAppSettingsPanel />
                   <MiniAppGitHubConnectionPanel />
                   <MarketplaceConnectorSettingsPanel />
                   <McpConnectPanel />

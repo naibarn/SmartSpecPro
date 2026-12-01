@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { SocialPageShell } from "@/components/social/SocialPageShell";
-import { MetaAppProfiles, type MetaAppProfile } from "@/components/social/MetaAppProfiles";
+import { MetaAppPicker, type MetaAppProfile } from "@/components/social/MetaAppProfiles";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { Heading } from "@astryxdesign/core/Heading";
 import { MultiSelector } from "@astryxdesign/core/MultiSelector";
@@ -425,15 +425,6 @@ export default function SocialChannels() {
   );
   const connection = connectionQuery.data as ConnectionResponse | undefined;
   const platformIsConnected = platformConnectionQuery.data?.status === "connected";
-  const saveMetaAppMutation = trpc.metaChannels.saveMetaApp.useMutation({
-    gcTime: 0,
-    onSuccess: async () => {
-      setNotice(t("channels.metaApps.saved"));
-      await utils.metaChannels.listMetaApps.invalidate();
-    },
-    onError: (error) => setNotice(error.message),
-  });
-
   useEffect(() => {
     if (!metaAppsResponse || platformConnectionQuery.isLoading || selectedMetaAppId !== undefined) return;
     const savedId = sessionStorage.getItem("socialChannels.metaAppConfigId");
@@ -681,21 +672,6 @@ export default function SocialChannels() {
     window.location.assign(authorizationUrl);
   };
 
-  const handleSaveMetaApp = async (draft: {
-    label: string;
-    appId: string;
-    appSecret: string;
-    webhookVerifyToken: string;
-    loginConfigId: string;
-    graphApiVersion: string;
-  }) => {
-    const saved = await saveMetaAppMutation.mutateAsync({
-      ...draft,
-      loginConfigId: draft.loginConfigId || undefined,
-    });
-    if (saved.id) selectMetaApp(saved.id);
-    saveMetaAppMutation.reset();
-  };
   const canStartOAuth = selectedMetaAppId !== "new" && (Boolean(activeMetaAppConfigId) || canConnectWithPlatformApp);
 
   const handleSavePage = async (
@@ -759,14 +735,11 @@ export default function SocialChannels() {
           </div>
         ) : null}
 
-        <MetaAppProfiles
+        <MetaAppPicker
           apps={metaApps}
-          canConnectWithPlatformApp={canConnectWithPlatformApp}
           selectedId={selectedMetaAppId ?? null}
           showPlatformProfile={canConnectWithPlatformApp || platformIsConnected}
           onSelect={selectMetaApp}
-          onSave={handleSaveMetaApp}
-          saving={saveMetaAppMutation.isPending}
           t={t}
         />
 
