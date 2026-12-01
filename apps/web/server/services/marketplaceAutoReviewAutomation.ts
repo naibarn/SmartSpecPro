@@ -1288,6 +1288,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       if (imageJob && isActiveJob(imageJob.status)) return;
       if (
         manualResumeAttempt === 0 &&
+        !imageJob &&
         taskStates.some(({ task }) =>
           ["failed", "cancelled", "canceled", "expired"].includes(
             text(task.status)
@@ -1311,7 +1312,9 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       if (await hasActiveAdvanceJob(db, input.tenantId, input.runId)) return;
       if (
         (imageJob && isSucceededJob(imageJob.status)) ||
-        taskStates.some(({ task }) => text(task.status) === "completed")
+        (!imageJob &&
+          manualResumeAttempt === 0 &&
+          taskStates.some(({ task }) => text(task.status) === "completed"))
       ) {
         await pauseContinuation(db, input, "image_results_incomplete");
         return;
