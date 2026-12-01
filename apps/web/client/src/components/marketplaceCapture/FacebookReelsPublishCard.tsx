@@ -161,7 +161,7 @@ export function FacebookReelsPublishCard(props: {
   const [photoDrafts, setPhotoDrafts] = useState<
     Partial<Record<PhotoVariant, { caption: string; hashtags: string }>>
   >({});
-  const [affiliateMode, setAffiliateMode] = useState<AffiliateMode>("description");
+  const [affiliateMode, setAffiliateMode] = useState<AffiliateMode>("first_comment");
   const [aiGenerated, setAiGenerated] = useState(true);
   const [commercialDisclosure, setCommercialDisclosure] = useState("");
   const [allowNoAffiliate, setAllowNoAffiliate] = useState(false);
@@ -284,7 +284,7 @@ export function FacebookReelsPublishCard(props: {
     setFormat("reel");
     setPhotoVariant("caption_source");
     setPhotoDrafts({});
-    setAffiliateMode("description");
+    setAffiliateMode("first_comment");
     setAllowNoAffiliate(false);
     setAiGenerated(true);
     setCommercialDisclosure("");
