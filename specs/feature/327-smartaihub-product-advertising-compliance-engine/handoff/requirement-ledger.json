@@ -1,5 +1,5 @@
 {
-  "generation": 10,
+  "generation": 12,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -494,7 +494,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
+      "evidence_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -506,10 +506,15 @@
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
           "source_sha": "79822daa2fb36bf794ce221453dacb6cc32e53ab",
           "summary": "Modular Core and SDK implementation evidence."
+        },
+        {
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
+          "summary": "Added a shared conservative preflight that screens stored compliance category, marketplaceCategoryHint, prior policy reason codes, and product title for likely regulated groups and surfaces the signal before Auto Review/Tie-in creation. This is a user warning only: formal classification/authorization remains explicit and requires reviewed evidence; the signal catalog does not independently establish legal status."
         }
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Close the specific remaining acceptance gap listed in the implementation report, then rerun requirement-scoped verification.",
+      "next_action": "Expand coverage against maintained marketplace taxonomies and reviewed category data; add server-side reviewed classification/evidence workflows and authenticated UAT before closing this requirement.",
       "requirement_digest": "8246c10bfd79adc31e97ba097bc324c84515bdb10d8ef6e99fead4fc9844f034",
       "requirement_id": "REQ-EB52597C5F61",
       "requirement_text": "Use marketplace capture and extraction to identify a likely product category and evidence requirements. Classification and authorization verification status SHALL be explicit. Incomplete evidence keeps the product editable/imported but not commercially cleared.",
@@ -520,9 +525,14 @@
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
           "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56",
           "summary": "Partial evidence only; overall SPEC acceptance remains pending."
+        },
+        {
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
+          "summary": "5 pure signal tests and 2 UI preflight scenarios passed as part of 17 focused tests; exact-source build and legacy-debian-dev runtime verified. Classification breadth and authenticated UAT remain open."
         }
       ],
-      "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+      "verification_method": "Focused signal inference and UI regressions; exact-source build/deployment. The metadata heuristic is advisory and does not prove legal classification or product authorization."
     },
     {
       "applicability": "APPLICABLE",
@@ -1913,7 +1923,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
+      "evidence_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -1940,10 +1950,15 @@
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
           "source_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
           "summary": "Added and deployed a visible Product compliance action beside Edit product, targeted to the current product ID; exact product and compliance routes plus emitted JS asset returned 200. Other required surfaces and authenticated UAT remain open."
+        },
+        {
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
+          "summary": "Shared preflight notice is shown before Auto Review and while enabling Product Tie-in; it displays likely category risk or unknown classification, the basis of the signal, evidence-review navigation, and draft continuation. Legal/policy decisions still come from the shared versioned policy assessment; remaining Mini App/final-publish panels and authenticated UAT keep this requirement PARTIAL."
         }
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Complete remaining product-intake, Auto Review, Mini App and final-publishing compliance panels and recovery controls; perform authenticated tenant-isolation UAT and policy-owner review before closure.",
+      "next_action": "Extend the shared preflight notice and recovery actions across remaining Auto Review/Mini App and final-publish surfaces; complete authenticated tenant-isolation UAT and authorized legal/policy review before closing this requirement.",
       "requirement_digest": "d78f8b268da88d0ed5b2b73d608a5bb34a63d4ae2bfc4eb7e7c2a50703a8693c",
       "requirement_id": "REQ-3D95DB408DB3",
       "requirement_text": "Add a Thai-language Compliance Panel at product intake, Auto Review, Product Tie-in, Vertical Drama tie-in, and final publishing. It shows likely category and uncertainty, risk/decision by scope, evidence status, applicable restrictions, required documents, permitted/prohibited claim scope, platform state, source/version, and next actions. Offer upload/recheck, safe rewrite, claim removal, product replacement, remove commercial placement, continue story-only generation, and save unpublished draft when allowed. Show relevant limits before high-credit generation; do not block unrelated content.",
@@ -1969,9 +1984,14 @@
           "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
           "source_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
           "summary": "1 focused test passed; exact-source DEV release healthy; supplied product detail and compliance routes returned 200 and served JS contains direct navigation. Full panel coverage and authenticated UAT remain open."
+        },
+        {
+          "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
+          "source_sha": "088d7c9138cc635ea5d8e38ed765475f246c4549",
+          "summary": "4 focused test files / 17 tests passed; exact-source Vite build and legacy-debian-dev release receipt verified. Public Auto Review setup route returned 200; authenticated browser and tenant-isolation UAT remain pending."
         }
       ],
-      "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+      "verification_method": "Focused Vitest regressions for risk-signal inference, Auto Review setup, and Vertical Drama Product Tie-in; exact-source build and legacy-debian-dev runtime receipt. This does not close full cross-surface coverage or authenticated UAT."
     },
     {
       "applicability": "APPLICABLE",
