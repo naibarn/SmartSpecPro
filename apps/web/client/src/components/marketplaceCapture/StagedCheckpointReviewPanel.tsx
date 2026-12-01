@@ -2203,14 +2203,14 @@ export function StagedCheckpointReviewPanel(props: {
   ), [props.state?.shots, props.state?.checkpoints]);
   const bulkVideoPromptTargets = useMemo<StagedBulkGenerateTarget[]>(() => {
     if (!props.state || !isRunEditable(props.state)) return [];
-    return props.state.shots.filter(shot => !productFidelityHeldShots.has(shot.shotId)).map(shot => ({
+    return props.state.shots.map(shot => ({
       shotId: shot.shotId,
       stage: "video" as const,
       promptModel,
       refreshPrompt: true,
       promptOnly: true,
     }));
-  }, [props.state?.shots, props.state?.runStatus, promptModel, productFidelityHeldShots]);
+  }, [props.state?.shots, props.state?.runStatus, promptModel]);
   const bulkImageGenerationHasInFlight =
     props.state?.shots.some(
       shot =>
@@ -2219,11 +2219,11 @@ export function StagedCheckpointReviewPanel(props: {
     ) ?? false;
   const videoPromptShotsWithoutImageArtifact =
     props.state?.shots.filter(
-      shot => !productFidelityHeldShots.has(shot.shotId) && (!shot.imageArtifactHash || !shot.imageArtifactUrl)
+      shot => !shot.imageArtifactHash || !shot.imageArtifactUrl
     ).length ?? 0;
   const videoPromptShotsMissingSpeakerBindings =
     props.state?.shots.filter(
-      shot => !productFidelityHeldShots.has(shot.shotId) && shot.speakerVisualBindingsComplete === false
+      shot => shot.speakerVisualBindingsComplete === false
     ).length ?? 0;
   const activeWorkerStatuses = [
     "pending",
@@ -4514,7 +4514,7 @@ export function StagedCheckpointReviewPanel(props: {
                 </p>
                 {productFidelityHeldShots.size > 0 ? (
                   <Text as="p" type="supporting">
-                    งานชุดวิดีโอจะข้ามช็อตที่รอตรวจหรือแก้ภาพสินค้า ({Array.from(productFidelityHeldShots).join(", ")})
+                    การสร้างวิดีโอจริงจะข้ามช็อตที่รอตรวจหรือแก้ภาพสินค้า ({Array.from(productFidelityHeldShots).join(", ")})
                   </Text>
                 ) : null}
               </div>
@@ -4588,7 +4588,7 @@ export function StagedCheckpointReviewPanel(props: {
                   {bulkVideoPromptTargets.length > 0 && props.onBulkGenerate
                     ? action(
                         "bulk-video-prompt-generate",
-                        `สร้าง Prompt วิดีโอ${productFidelityHeldShots.size > 0 ? "ช็อตที่พร้อม" : "ทุกช็อต"} (${bulkVideoPromptTargets.length})`,
+                        `สร้าง Prompt วิดีโอทุกช็อต (${bulkVideoPromptTargets.length})`,
                         () => props.onBulkGenerate!(bulkVideoPromptTargets),
                         "rounded-lg border border-slate-900 bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 disabled:border-slate-400 disabled:bg-slate-200 disabled:text-slate-700 disabled:opacity-100",
                         {
@@ -5863,7 +5863,6 @@ export function StagedCheckpointReviewPanel(props: {
                           {
                             disabled:
                               isShotPromptPipelineBusy(shot.shotId) ||
-                              productFidelityHeld ||
                               !shot.imageArtifactHash ||
                               !shot.imageArtifactUrl ||
                               shot.speakerVisualBindingsComplete === false,
@@ -5895,7 +5894,6 @@ export function StagedCheckpointReviewPanel(props: {
                             {
                               disabled:
                                 isShotPromptPipelineBusy(shot.shotId) ||
-                                productFidelityHeld ||
                                 shot.speakerVisualBindingsComplete === false,
                             }
                           )}

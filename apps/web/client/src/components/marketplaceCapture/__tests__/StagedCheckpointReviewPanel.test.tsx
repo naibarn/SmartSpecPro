@@ -158,10 +158,10 @@ describe("StagedCheckpointReviewPanel", () => {
         { ...shot, shotId: 2, productFidelity: { verdict: "matched", reason: null, imageArtifactHash: "frame" } },
       ],
     }} />);
-    expect(screen.getAllByRole("button", { name: "@Image1 · ภาพสินค้าหลัก" })).toHaveLength(2);
     expect(screen.getByText("ชิ้นส่วนของสินค้า เช่น ฝาหรือหัวปั๊ม ไม่ตรง")).toBeVisible();
-    expect(screen.getByRole("button", { name: "สร้าง Prompt วิดีโอช็อตที่ 1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "สร้าง Prompt วิดีโอช็อตที่ 1" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "สร้าง Prompt วิดีโอช็อตที่ 2" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "สร้างวิดีโอช็อตที่ 1" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "ตรวจแล้ว ใช้ภาพนี้" })).toBeNull();
   });
 
@@ -1912,6 +1912,47 @@ describe("StagedCheckpointReviewPanel", () => {
       expect(
         screen.queryByTestId("staged-generation-confirmation-dialog")
       ).toBeNull();
+    });
+
+    it("includes all five shots in bulk video prompt creation when one product frame is held for review", () => {
+      const input = props();
+      input.onBulkGenerate = vi.fn();
+      input.state = {
+        ...input.state,
+        planReview: { ...input.state.planReview, status: "approved" },
+        shots: Array.from({ length: 5 }, (_, index) => ({
+          ...input.state.shots[0],
+          shotId: index + 1,
+          imageArtifactUrl: `/media/shot-${index + 1}.png`,
+          imageArtifactHash: `image-${index + 1}`,
+          speakerVisualBindingsComplete: true,
+          ...(index === 4
+            ? {
+                productFidelity: {
+                  verdict: "mismatch",
+                  reason: "components",
+                  imageArtifactHash: "image-5",
+                },
+              }
+            : {}),
+        })),
+        checkpoints: [baseCheckpoint],
+      };
+      render(<StagedCheckpointReviewPanel {...input} />);
+
+      const bulkVideoPromptButton = screen
+        .getAllByRole("button")
+        .find(button => button.textContent?.includes("สร้าง Prompt วิดีโอ"));
+      expect(bulkVideoPromptButton).toBeDefined();
+      if (!bulkVideoPromptButton) return;
+      expect(bulkVideoPromptButton.textContent).toContain("(5)");
+      expect(bulkVideoPromptButton).toBeEnabled();
+      clickAndConfirmGeneration(bulkVideoPromptButton);
+
+      expect(input.onBulkGenerate).toHaveBeenCalledTimes(1);
+      const targets = input.onBulkGenerate.mock.calls[0]?.[0];
+      expect(targets?.map(target => target.shotId)).toEqual([1, 2, 3, 4, 5]);
+      expect(targets?.every(target => target.stage === "video" && target.promptOnly)).toBe(true);
     });
 
     it("keeps prompt refresh batches available even when every shot already has an image", () => {

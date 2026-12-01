@@ -769,6 +769,7 @@ function assertStagedVideoPromptImageReady(input: {
   }>;
   forSpeakerDetection?: boolean;
   allowAwaitingImageResult?: boolean;
+  allowProductFidelityReview?: boolean;
 }) {
   const currentImageResult = input.checkpoints
     .filter(
@@ -779,10 +780,15 @@ function assertStagedVideoPromptImageReady(input: {
     )
     .sort((a, b) => (b.revision ?? 0) - (a.revision ?? 0))[0];
   const imageHash = input.shot?.imageArtifactHash?.trim();
-  if (!input.forSpeakerDetection && isStagedProductFrameBlocked(
-    input.shot,
-    currentImageResult?.state === "approved" && currentImageResult.contentHash === imageHash
-  )) {
+  if (
+    !input.forSpeakerDetection &&
+    !input.allowProductFidelityReview &&
+    isStagedProductFrameBlocked(
+      input.shot,
+      currentImageResult?.state === "approved" &&
+        currentImageResult.contentHash === imageHash
+    )
+  ) {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "staged_product_fidelity_review_required" });
   }
   if (
@@ -810,6 +816,7 @@ export function assertStagedVideoPromptImageReadyForTest(input: {
     | {
         imageArtifactUrl?: string | null;
         imageArtifactHash?: string | null;
+        productFidelity?: unknown;
       }
     | undefined;
   checkpoints: Array<{
@@ -819,6 +826,9 @@ export function assertStagedVideoPromptImageReadyForTest(input: {
     revision?: number;
     contentHash?: string | null;
   }>;
+  forSpeakerDetection?: boolean;
+  allowAwaitingImageResult?: boolean;
+  allowProductFidelityReview?: boolean;
 }) {
   assertStagedVideoPromptImageReady(input);
 }
@@ -3140,6 +3150,7 @@ export async function startStagedAutoReviewBulkGeneration(input: {
         shot,
         checkpoints: metadata.stagedSequentialStoryboard.reviewCheckpoints,
         allowAwaitingImageResult: target.promptOnly && target.refreshPrompt,
+        allowProductFidelityReview: target.promptOnly && target.refreshPrompt,
       });
     }
     const taskKeys =
@@ -5488,6 +5499,7 @@ async function generateCompleteStagedShotPrompt(input: {
     shot: stagedShot,
     checkpoints: input.metadata.stagedSequentialStoryboard.reviewCheckpoints,
     allowAwaitingImageResult: true,
+    allowProductFidelityReview: true,
   });
   const approvedImageUrl = safeArtifactUrl(stagedShot.imageArtifactUrl)!;
   const refreshInput = buildStagedSingleShotRefreshInput({
@@ -6008,6 +6020,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
       shot,
       checkpoints: metadata.stagedSequentialStoryboard.reviewCheckpoints,
       allowAwaitingImageResult: true,
+      allowProductFidelityReview: true,
     });
   }
   if (!input.workerExecution) {
