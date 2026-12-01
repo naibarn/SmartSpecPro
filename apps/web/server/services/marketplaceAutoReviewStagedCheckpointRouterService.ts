@@ -7251,17 +7251,9 @@ export function applyStagedAutoReviewShotMediaUpload(input: {
       message: "staged_invalid_shot_contract",
     });
 
-  if (stage === "video") {
-    assertStagedVideoPromptImageReady({
-      shotId,
-      shot,
-      checkpoints: metadata.stagedSequentialStoryboard.reviewCheckpoints,
-      allowAwaitingImageResult: true,
-      // A user-supplied video is their review decision; don't block attaching
-      // it because the automated product-fidelity checker flagged its frame.
-      allowProductFidelityReview: true,
-    });
-  }
+  // A user-supplied video is a complete shot asset and their review decision.
+  // It can be attached without a generated/approved image or prompt; the
+  // product-fidelity and image-readiness gates remain on AI video generation.
 
   const revision = shot.revision + 1;
 
