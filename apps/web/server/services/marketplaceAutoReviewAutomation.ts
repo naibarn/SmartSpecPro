@@ -1,4 +1,5 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
 
 import { getDb } from "../db";
@@ -9,6 +10,7 @@ import {
   type StagedSequentialStoryboardMetadataV1,
   type StagedSequentialStoryboardStateV1,
 } from "@shared/marketplaceAutoReview/stagedContracts";
+import { canManuallyResumeMarketplaceAutoContinuation } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import { stagedMetadataStateDigest } from "./marketplaceAutoReviewStagedCheckpointOperations";
 import { transitionStagedCheckpoint } from "./marketplaceAutoReviewStagedCheckpointService";
 import { getCachedPublicAppUrl } from "./appRuntimeConfig";
@@ -107,9 +109,18 @@ function continuationFromRun(run: RunRow): AutoContinuation | null {
   return continuation as AutoContinuation;
 }
 
-function continuationKey(runId: string, revision: number, step: string) {
+function continuationKey(
+  runId: string,
+  revision: number,
+  step: string,
+  manualResumeAttempt = 0
+) {
+  const attemptScopedStep =
+    manualResumeAttempt > 0
+      ? `${step}:manual-resume:${manualResumeAttempt}`
+      : step;
   const stepDigest = createHash("sha256")
-    .update(step)
+    .update(attemptScopedStep)
     .digest("hex")
     .slice(0, 32);
   const stepName = step.startsWith("speaker-")
@@ -266,29 +277,211 @@ async function pauseContinuation(
   }));
 }
 
+/** Resume an opted-in staged continuation from its persisted checkpoint. */
+export async function resumeStagedAutoReviewAutomation(input: {
+  runId: string;
+  expectedStateDigest: string;
+  expectedContinuationUpdatedAt: string;
+  userId: number;
+  tenantId: string;
+}) {
+  const db = await getDb();
+  if (!db) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Database unavailable",
+    });
+  }
+  const tenantId = input.tenantId.trim();
+  if (!tenantId) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "STAGED_TENANT_CONTEXT_REQUIRED",
+    });
+  }
+  const [run] = await db
+    .select()
+    .from(marketplaceAutoReviewRuns)
+    .where(
+      and(
+        eq(marketplaceAutoReviewRuns.id, input.runId),
+        eq(marketplaceAutoReviewRuns.userId, input.userId),
+        eq(marketplaceAutoReviewRuns.tenantId, tenantId)
+      )
+    )
+    .limit(1);
+  if (!run) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Auto review run not found",
+    });
+  }
+  const metadata = record(run.metadataJson);
+  if (metadata.planningArchitecture !== "staged_two_skill_v2") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_auto_continuation_not_available",
+    });
+  }
+  if (!StagedSequentialStoryboardMetadataV1Schema.safeParse(metadata).success) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_metadata_unavailable",
+    });
+  }
+  if (stagedMetadataStateDigest(metadata) !== input.expectedStateDigest) {
+    throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+  }
+  const pipeline = record(metadata.stagedPipeline);
+  const continuation = record(pipeline.autoContinuation);
+  if (
+    continuation.status !== "paused_error" ||
+    typeof continuation.stage !== "string"
+  ) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_auto_continuation_not_resumable",
+    });
+  }
+  if (continuation.updatedAt !== input.expectedContinuationUpdatedAt) {
+    throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+  }
+  if (continuation.errorCode === "automatic_model_unavailable") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_auto_continuation_model_unavailable",
+    });
+  }
+  if (
+    !canManuallyResumeMarketplaceAutoContinuation({
+      stage: continuation.stage,
+      errorCode: continuation.errorCode,
+    })
+  ) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_auto_continuation_not_resumable",
+    });
+  }
+  if (["completed", "cancelled", "canceled"].includes(String(run.status))) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_auto_continuation_parent_run_terminal",
+    });
+  }
+  const activeWorkerJob = await db
+    .select({ id: workerJobs.id })
+    .from(workerJobs)
+    .where(
+      and(
+        eq(workerJobs.tenantId, tenantId),
+        eq(workerJobs.jobType, "marketplace.auto_review.execute"),
+        inArray(workerJobs.status, [...ACTIVE_WORKER_STATUSES] as any),
+        sql`${workerJobs.inputJson}->>'runId' = ${run.id}`
+      )
+    )
+    .limit(1);
+  if (activeWorkerJob.length > 0) {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "staged_auto_continuation_worker_active",
+    });
+  }
+
+  const previousAttempt = Number(
+    record(continuation.workerJobIds).manualResumeAttempts ?? 0
+  );
+  if (!Number.isSafeInteger(previousAttempt) || previousAttempt < 0) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_auto_continuation_state_invalid",
+    });
+  }
+  const nextAttempt = previousAttempt + 1;
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const nextContinuation = {
+    ...continuation,
+    status: "running",
+    errorCode: undefined,
+    failedAt: undefined,
+    updatedAt: nowIso,
+    workerJobIds: {
+      ...record(continuation.workerJobIds),
+      manualResumeAttempts: nextAttempt,
+    },
+  };
+  const nextMetadata = {
+    ...metadata,
+    stagedPipeline: {
+      ...pipeline,
+      autoContinuation: nextContinuation,
+    },
+  };
+  const [resumed] = await db
+    .update(marketplaceAutoReviewRuns)
+    .set({
+      status: run.status === "failed" ? "running" : run.status,
+      errorMessage: run.status === "failed" ? null : run.errorMessage,
+      completedAt: run.status === "failed" ? null : run.completedAt,
+      metadataJson: nextMetadata as Record<string, any>,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(marketplaceAutoReviewRuns.id, run.id),
+        eq(marketplaceAutoReviewRuns.userId, input.userId),
+        eq(marketplaceAutoReviewRuns.tenantId, tenantId),
+        eq(marketplaceAutoReviewRuns.updatedAt, run.updatedAt)
+      )
+    )
+    .returning({ id: marketplaceAutoReviewRuns.id });
+  if (!resumed) {
+    throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+  }
+
+  await reconcileStagedAutoReviewAutomation({
+    db,
+    runId: run.id,
+    userId: input.userId,
+    tenantId,
+  });
+  return {
+    runId: run.id,
+    status: "resumed" as const,
+    stage: continuation.stage,
+    manualResumeAttempt: nextAttempt,
+  };
+}
+
 function allPromptsReady(
   shots: Array<Record<string, any>>,
+  checkpoints: Array<Record<string, any>>,
+  stage: "image" | "video"
+): boolean {
+  return (
+    shots.length > 0 &&
+    shots.every(shot => isPromptReady(shot, checkpoints, stage))
+  );
+}
+
+function isPromptReady(
+  shot: Record<string, any>,
   checkpoints: Array<Record<string, any>>,
   stage: "image" | "video"
 ): boolean {
   const kind = stage === "image" ? "image_prompt" : "video_prompt";
   const promptKey = stage === "image" ? "imagePrompt" : "videoPrompt";
   const hashKey = stage === "image" ? "imagePromptHash" : "videoPromptHash";
-  return (
-    shots.length > 0 &&
-    shots.every(shot => {
-      const checkpoint = checkpoints.find(
-        item =>
-          item.kind === kind &&
-          Number(item.shotId) === Number(shot.shotId) &&
-          item.state === "approved"
-      );
-      return Boolean(
-        text(shot[promptKey]) &&
-        text(shot[hashKey]) &&
-        checkpoint?.contentHash === shot[hashKey]
-      );
-    })
+  const promptHash = text(shot[hashKey]);
+  const checkpoint = checkpoints.find(
+    item =>
+      item.kind === kind &&
+      Number(item.shotId) === Number(shot.shotId) &&
+      item.state === "approved"
+  );
+  return Boolean(
+    text(shot[promptKey]) && promptHash && checkpoint?.contentHash === promptHash
   );
 }
 
@@ -627,6 +820,14 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   if (!run) return;
   const automation = continuationFromRun(run);
   if (!automation) return;
+  const storedManualResumeAttempts = Number(
+    record(automation.workerJobIds).manualResumeAttempts ?? 0
+  );
+  const manualResumeAttempt =
+    Number.isSafeInteger(storedManualResumeAttempts) &&
+    storedManualResumeAttempts > 0
+      ? storedManualResumeAttempts
+      : 0;
   const previousImageJobId = text(record(automation.workerJobIds).images);
   const previousImageJob =
     automation.status === "paused_error" &&
@@ -944,7 +1145,8 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       const key = continuationKey(
         input.runId,
         automation.planRevision,
-        "image-prompts"
+        "image-prompts",
+        manualResumeAttempt
       );
       const existing = await getJobByKey(db, input.tenantId, key);
       if (existing) {
@@ -962,15 +1164,17 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         runId: input.runId,
         expectedStateDigest: stagedMetadataStateDigest(metadata),
         idempotencyKey: key,
-        targets: shots.map(shot => ({
-          shotId: Number(shot.shotId),
-          stage: "image" as const,
-          promptOnly: true,
-          refreshPrompt: true,
-          ...(automation.promptModel
-            ? { promptModel: automation.promptModel }
-            : {}),
-        })),
+        targets: shots
+          .filter(shot => !isPromptReady(shot, checkpoints, "image"))
+          .map(shot => ({
+            shotId: Number(shot.shotId),
+            stage: "image" as const,
+            promptOnly: true,
+            refreshPrompt: true,
+            ...(automation.promptModel
+              ? { promptModel: automation.promptModel }
+              : {}),
+          })),
         auth: { userId: input.userId, tenantId: input.tenantId },
       });
       await updateContinuation(db, input, current => ({
@@ -988,7 +1192,8 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         const key = continuationKey(
           input.runId,
           automation.planRevision,
-          `images-product-reference-recovery-${recoveryAttempt}`
+          `images-product-reference-recovery-${recoveryAttempt}`,
+          manualResumeAttempt
         );
         const existingRecoveryJob = await getJobByKey(
           db,
@@ -1067,16 +1272,6 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         !text(shot.imageArtifactHash) || !text(shot.imageArtifactUrl)
       );
       const taskStates = imageTaskStates(rawMetadata, missingImageShots);
-      if (
-        taskStates.some(({ task }) =>
-          ["failed", "cancelled", "canceled", "expired"].includes(
-            text(task.status)
-          )
-        )
-      ) {
-        await pauseContinuation(db, input, "image_generation_failed");
-        return;
-      }
       const recoveryAttempt = Number(
         record(automation.workerJobIds)
           .productReferenceSelectionRecoveryAttempts ?? 0
@@ -1086,14 +1281,26 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         automation.planRevision,
         recoveryAttempt > 0
           ? `images-product-reference-recovery-${recoveryAttempt}`
-          : "images"
+          : "images",
+        manualResumeAttempt
       );
       const imageJob = await getJobByKey(db, input.tenantId, key);
+      if (imageJob && isActiveJob(imageJob.status)) return;
+      if (
+        manualResumeAttempt === 0 &&
+        taskStates.some(({ task }) =>
+          ["failed", "cancelled", "canceled", "expired"].includes(
+            text(task.status)
+          )
+        )
+      ) {
+        await pauseContinuation(db, input, "image_generation_failed");
+        return;
+      }
       if (imageJob && isFailedJob(imageJob.status)) {
         await pauseContinuation(db, input, "image_generation_failed");
         return;
       }
-      if (imageJob && isActiveJob(imageJob.status)) return;
       if (
         taskStates.some(({ task }) =>
           TASK_IN_FLIGHT_STATUSES.has(text(task.status))
@@ -1172,7 +1379,8 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         const baseKey = continuationKey(
           input.runId,
           automation.planRevision,
-          `speaker-${shotId}-${imageHash}`
+          `speaker-${shotId}-${imageHash}`,
+          manualResumeAttempt
         );
         const previousJobId = text(matchingJobIds[String(shotId)]);
         const previousJob = previousJobId
@@ -1180,7 +1388,25 @@ export async function reconcileStagedAutoReviewAutomation(input: {
           : await getJobByKey(db, input.tenantId, baseKey);
         let key = baseKey;
         if (previousJob && isActiveJob(previousJob.status)) return;
-        if (previousJob && !isActiveJob(previousJob.status)) {
+        if (manualResumeAttempt > 0) {
+          const manualRetryKey = continuationKey(
+            input.runId,
+            automation.planRevision,
+            `speaker-manual-${shotId}-${imageHash}`,
+            manualResumeAttempt
+          );
+          const manualRetryJob = await getJobByKey(
+            db,
+            input.tenantId,
+            manualRetryKey
+          );
+          if (manualRetryJob && isActiveJob(manualRetryJob.status)) return;
+          if (manualRetryJob) {
+            await pauseContinuation(db, input, "speaker_matching_failed");
+            return;
+          }
+          key = manualRetryKey;
+        } else if (previousJob && !isActiveJob(previousJob.status)) {
           let retryAttempt = nextAutomaticRecoveryAttempt(
             matchingRecoveryAttempts[String(shotId)] ?? 0
           );
@@ -1257,7 +1483,8 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         const baseKey = continuationKey(
           input.runId,
           automation.planRevision,
-          `video-prompt-${shotId}-${text(shot.imageArtifactHash)}`
+          `video-prompt-${shotId}-${text(shot.imageArtifactHash)}`,
+          manualResumeAttempt
         );
         const previousJobId = text(videoPromptJobs[String(shotId)]);
         const previousJob = previousJobId
@@ -1265,7 +1492,25 @@ export async function reconcileStagedAutoReviewAutomation(input: {
           : await getJobByKey(db, input.tenantId, baseKey);
         let key = baseKey;
         if (previousJob && isActiveJob(previousJob.status)) continue;
-        if (previousJob && !isActiveJob(previousJob.status)) {
+        if (manualResumeAttempt > 0) {
+          const manualRetryKey = continuationKey(
+            input.runId,
+            automation.planRevision,
+            `video-prompt-manual-${shotId}-${text(shot.imageArtifactHash)}`,
+            manualResumeAttempt
+          );
+          const manualRetryJob = await getJobByKey(
+            db,
+            input.tenantId,
+            manualRetryKey
+          );
+          if (manualRetryJob && isActiveJob(manualRetryJob.status)) continue;
+          if (manualRetryJob) {
+            await pauseContinuation(db, input, "video_prompt_generation_failed");
+            return;
+          }
+          key = manualRetryKey;
+        } else if (previousJob && !isActiveJob(previousJob.status)) {
           let retryAttempt = nextAutomaticRecoveryAttempt(
             videoPromptRecoveryAttempts[String(shotId)] ?? 0
           );

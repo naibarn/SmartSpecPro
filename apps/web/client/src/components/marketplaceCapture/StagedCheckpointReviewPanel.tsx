@@ -159,6 +159,7 @@ export type StagedReviewState = {
     stage: (typeof MARKETPLACE_AUTO_CONTINUATION_STAGES)[number]["key"];
     safeMessage?: string;
     nextAction?: string;
+    canResume?: boolean;
     updatedAt?: string;
     failedAt?: string;
   } | null;
@@ -322,6 +323,8 @@ export type StagedReviewState = {
     speakerFallbackName?: string | null;
     imagePrompt?: string | null;
     videoPrompt?: string | null;
+    imagePromptReady?: boolean;
+    videoPromptReady?: boolean;
     imageArtifactUrl?: string | null;
     imageArtifactHash?: string | null;
     productReferenceUrls?: string[];
@@ -1178,6 +1181,8 @@ export function StagedCheckpointReviewPanel(props: {
     replaceExisting?: boolean;
   }) => void;
   onRetry: (input: StagedCheckpointRetry) => void;
+  onResumeAutoContinuation?: () => void;
+  autoContinuationResuming?: boolean;
   // Fires once with the full target list (not once per shot). The server
   // admits one durable Worker Job, which processes the batch and validates
   // the latest target state before dispatching paid media work.
@@ -2614,8 +2619,8 @@ export function StagedCheckpointReviewPanel(props: {
     : 0;
   const autoContinuationShots = props.state?.shots ?? [];
   const autoContinuationTotalShots = autoContinuationShots.length;
-  const autoContinuationImagePromptsReady = autoContinuationShots.filter(shot =>
-    shot.imagePrompt?.trim()
+  const autoContinuationImagePromptsReady = autoContinuationShots.filter(
+    shot => shot.imagePromptReady === true
   ).length;
   const autoContinuationImagesReady = autoContinuationShots.filter(
     shot => shot.imageArtifactHash && shot.imageArtifactUrl
@@ -2627,8 +2632,8 @@ export function StagedCheckpointReviewPanel(props: {
   const autoContinuationSpeakersReady = autoContinuationSpeakerShots.filter(
     isSpeakerMappingComplete
   ).length;
-  const autoContinuationVideoPromptsReady = autoContinuationShots.filter(shot =>
-    shot.videoPrompt?.trim()
+  const autoContinuationVideoPromptsReady = autoContinuationShots.filter(
+    shot => shot.videoPromptReady === true
   ).length;
   const autoContinuationProgressByStage = {
     story_draft: `Storyboard ${autoContinuationShots.length}/${expectedStoryShotCount} ช็อต`,
@@ -2644,7 +2649,7 @@ export function StagedCheckpointReviewPanel(props: {
     ? autoContinuationShots
         .filter(shot => {
           if (autoContinuation.stage === "image_prompts") {
-            return !shot.imagePrompt?.trim();
+            return shot.imagePromptReady !== true;
           }
           if (autoContinuation.stage === "images") {
             return !shot.imageArtifactHash || !shot.imageArtifactUrl;
@@ -2657,7 +2662,7 @@ export function StagedCheckpointReviewPanel(props: {
             );
           }
           if (autoContinuation.stage === "video_prompts") {
-            return !shot.videoPrompt?.trim();
+            return shot.videoPromptReady !== true;
           }
           return false;
         })
@@ -2805,6 +2810,33 @@ export function StagedCheckpointReviewPanel(props: {
                 <Text type="supporting" color="secondary">
                   ช็อตที่ยังขาด: {autoContinuationMissingShotIds.join(", ")}
                 </Text>
+              ) : null}
+              {autoContinuation.stage !== "story_draft" &&
+              autoContinuation.stage !== "complete" &&
+              autoContinuation.canResume === true &&
+              props.onResumeAutoContinuation ? (
+                <VStack gap={1}>
+                  <Text type="supporting" color="secondary">
+                    ระบบจะเก็บผลที่สำเร็จแล้วไว้ และทำต่อเฉพาะขั้นที่ยังขาด งานสร้างสื่ออาจใช้เครดิตตามปกติ
+                  </Text>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    label={
+                      props.autoContinuationResuming
+                        ? "กำลังทำต่อจาก Run เดิม…"
+                        : "ทำต่อจาก Run เดิม"
+                    }
+                    isLoading={props.autoContinuationResuming}
+                    isDisabled={
+                      props.pending ||
+                      props.autoContinuationResuming ||
+                      !autoContinuation.updatedAt
+                    }
+                    onClick={props.onResumeAutoContinuation}
+                  />
+                </VStack>
               ) : null}
             </VStack>
           ) : null}

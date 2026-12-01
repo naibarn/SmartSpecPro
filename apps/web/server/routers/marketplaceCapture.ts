@@ -131,6 +131,7 @@ import {
   updateStagedAutoReviewShotCast,
   uploadStagedAutoReviewShotMedia,
 } from "../services/marketplaceAutoReviewStagedCheckpointRouterService";
+import { resumeStagedAutoReviewAutomation } from "../services/marketplaceAutoReviewAutomation";
 import {
   applyMarketplaceClaimResolution,
   analyzeMarketplaceProductInsights,
@@ -2097,6 +2098,22 @@ export const marketplaceCaptureRouter = router({
     .output(z.any())
     .query(async ({ input, ctx }) =>
       getStagedAutoReviewCheckpointState(input.runId, authFromCtx(ctx))
+    ),
+
+  resumeStagedAutoReviewAutomation: protectedProcedure
+    .input(
+      z.object({
+        runId: z.string().min(1).max(64),
+        expectedStateDigest: z.string().min(1).max(256),
+        expectedContinuationUpdatedAt: z.string().min(1).max(64),
+      }).strict()
+    )
+    .output(z.any())
+    .mutation(async ({ input, ctx }) =>
+      resumeStagedAutoReviewAutomation({
+        ...input,
+        ...authFromCtx(ctx),
+      })
     ),
 
   approveStagedAutoReviewCheckpoint: protectedProcedure

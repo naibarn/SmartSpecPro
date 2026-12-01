@@ -15,13 +15,46 @@ export type MarketplaceAutoContinuationFailureCopy = {
   nextAction: string;
 };
 
+const MANUALLY_RESUMABLE_FAILURES: Partial<
+  Record<MarketplaceAutoContinuationStage, readonly string[]>
+> = {
+  image_prompts: [
+    "image_prompt_generation_failed",
+    "image_prompts_incomplete",
+    "automatic_step_failed",
+  ],
+  images: [
+    "image_generation_failed",
+    "image_results_incomplete",
+    "automatic_step_failed",
+  ],
+  speaker_matching: [
+    "speaker_matching_failed",
+    "automatic_step_failed",
+  ],
+  video_prompts: [
+    "video_prompt_generation_failed",
+    "automatic_step_failed",
+  ],
+};
+
+export function canManuallyResumeMarketplaceAutoContinuation(input: {
+  stage: unknown;
+  errorCode: unknown;
+}): boolean {
+  const stage = MANUALLY_RESUMABLE_FAILURES[
+    String(input.stage) as MarketplaceAutoContinuationStage
+  ];
+  return Boolean(stage?.includes(String(input.errorCode ?? "")));
+}
+
 const NEXT_ACTION_BY_STAGE: Record<MarketplaceAutoContinuationStage, string> = {
   story_draft: 'ตรวจแนวคิดและกด "ยืนยันแนวคิดนี้และร่าง" เพื่อทำขั้นตอนนี้ต่อ',
-  image_prompts: 'กด "สร้าง Prompt ภาพทุกช็อต" เพื่อสร้าง Prompt ที่ยังขาด',
-  images: 'กด "สร้างภาพทุกช็อต" เพื่อสร้างภาพที่ยังขาด',
+  image_prompts: 'กด "ทำต่อจาก Run เดิม" เพื่อสร้าง Prompt ที่ยังขาด',
+  images: 'กด "ทำต่อจาก Run เดิม" เพื่อสร้างภาพที่ยังขาด',
   speaker_matching:
-    'กด "ตรวจจับและจับคู่ผู้พูดด้วย AI" แล้วตรวจช็อตที่ยังจับคู่ไม่ครบ',
-  video_prompts: 'กด "สร้าง Prompt วิดีโอทุกช็อต" เพื่อสร้าง Prompt ที่ยังขาด',
+    'กด "ทำต่อจาก Run เดิม" แล้วตรวจช็อตที่ยังจับคู่ผู้พูดไม่ครบ',
+  video_prompts: 'กด "ทำต่อจาก Run เดิม" เพื่อสร้าง Prompt วิดีโอที่ยังขาด',
   complete: "ตรวจ Prompt วิดีโอของแต่ละช็อตด้านล่าง",
 };
 
@@ -62,6 +95,7 @@ export function marketplaceAutoContinuationFailureCopy(input: {
   errorCode?: unknown;
   stage?: unknown;
 }): MarketplaceAutoContinuationFailureCopy {
+  const errorCode = String(input.errorCode ?? "");
   const stage = MARKETPLACE_AUTO_CONTINUATION_STAGES.find(
     item => item.key === input.stage
   )?.key;
@@ -69,10 +103,17 @@ export function marketplaceAutoContinuationFailureCopy(input: {
 
   return {
     safeMessage:
-      FAILURE_MESSAGES[String(input.errorCode ?? "")] ??
+      FAILURE_MESSAGES[errorCode] ??
       `${stageLabel} ยังทำไม่สำเร็จ ระบบหยุดเพื่อป้องกันการทำงานต่อด้วยข้อมูลไม่ครบ`,
-    nextAction: stage
-      ? NEXT_ACTION_BY_STAGE[stage]
-      : "ตรวจช็อตที่ยังขาดด้านล่าง แล้วทำขั้นตอนที่ระบุซ้ำ",
+    nextAction:
+      errorCode === "automatic_plan_changed"
+        ? "ตรวจและยืนยันเนื้อเรื่องเวอร์ชันล่าสุดก่อนเริ่มทำงานต่อ"
+        : errorCode === "automatic_state_changed"
+          ? "รีเฟรช Run แล้วตรวจข้อมูลหรือ checkpoint ที่เปลี่ยนก่อนทำงานต่อ"
+          : errorCode === "automatic_model_unavailable"
+            ? "เลือกโมเดลที่พร้อมใช้งานก่อนเริ่มทำงานต่อ"
+            : stage
+              ? NEXT_ACTION_BY_STAGE[stage]
+              : "ตรวจช็อตที่ยังขาดด้านล่าง แล้วทำขั้นตอนที่ระบุซ้ำ",
   };
 }

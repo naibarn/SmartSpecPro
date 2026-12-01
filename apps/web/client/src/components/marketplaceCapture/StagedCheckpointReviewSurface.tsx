@@ -127,6 +127,27 @@ export function StagedCheckpointReviewSurface(props: {
     if (message === "staged_state_drift") {
       return "ข้อมูลบนหน้าจอไม่ตรงกับเซิร์ฟเวอร์ (อาจมีการเปลี่ยนแปลงพร้อมกัน) — ระบบกำลังรีเฟรชให้ กรุณากดใหม่อีกครั้ง";
     }
+    if (message === "staged_auto_continuation_not_available") {
+      return "Run นี้ไม่ได้ใช้โหมดทำงานอัตโนมัติแบบต่อเนื่อง จึงทำต่อจากจุดค้างไม่ได้";
+    }
+    if (message === "staged_metadata_unavailable") {
+      return "ข้อมูลแผนและจุดตรวจของ Run นี้ไม่ครบ จึงทำต่ออย่างปลอดภัยไม่ได้ กรุณาเปิด Run ใหม่";
+    }
+    if (message === "staged_auto_continuation_not_resumable") {
+      return "สถานะงานเปลี่ยนแล้วหรือขั้นตอนนี้ทำต่ออัตโนมัติไม่ได้ — ระบบกำลังรีเฟรชสถานะให้";
+    }
+    if (message === "staged_auto_continuation_worker_active") {
+      return "Run นี้ยังมีงานใน Worker กำลังทำงานอยู่ ระบบจะติดตามผลต่อให้อัตโนมัติ";
+    }
+    if (message === "staged_auto_continuation_model_unavailable") {
+      return "โมเดลที่ Run เดิมใช้ไม่พร้อมใช้งาน กรุณาเลือกโมเดลใหม่ก่อนเริ่มทำต่อ";
+    }
+    if (message === "staged_auto_continuation_parent_run_terminal") {
+      return "Run นี้ถูกปิดหรือยกเลิกแล้ว จึงทำต่อจาก Run เดิมไม่ได้";
+    }
+    if (message === "staged_auto_continuation_state_invalid") {
+      return "ข้อมูลจุดทำงานต่อไม่ถูกต้อง กรุณารีเฟรชหน้าและตรวจสถานะ Run อีกครั้ง";
+    }
     return message;
   };
   const mutationOptions: {
@@ -186,6 +207,24 @@ export function StagedCheckpointReviewSurface(props: {
       }
     },
   };
+  const resumeAutoContinuationProcedure = (trpc.marketplaceCapture as any)
+    .resumeStagedAutoReviewAutomation;
+  const resumeAutoContinuationMutation =
+    resumeAutoContinuationProcedure?.useMutation
+      ? resumeAutoContinuationProcedure.useMutation({
+          ...mutationOptions,
+          onSuccess: async () => {
+            setActionError(null);
+            setActionNotice(
+              "รับคำสั่งทำต่อจาก Run เดิมแล้ว ระบบจะตรวจงานที่ยังขาดและอัปเดตความคืบหน้าให้อัตโนมัติ"
+            );
+            await stateQuery.refetch();
+          },
+        })
+      : {
+        isPending: false,
+        mutate: (_input: unknown) => undefined,
+      };
   const approveMutation =
     trpc.marketplaceCapture.approveStagedAutoReviewCheckpoint.useMutation(
       mutationOptions
@@ -367,6 +406,7 @@ export function StagedCheckpointReviewSurface(props: {
       ["save-render-settings", saveRenderSettingsMutation.isPending],
       ["submit-final-render", submitFinalRenderMutation.isPending],
       ["bulk-generate", bulkGenerateMutation.isPending],
+      ["resume-auto-continuation", resumeAutoContinuationMutation.isPending],
     ];
     return entries.find(([, pending]) => pending)?.[0] ?? null;
   }, [
@@ -383,6 +423,7 @@ export function StagedCheckpointReviewSurface(props: {
     generatePromptMutation.isPending,
     generatePromptMutation.variables,
     redraftMutation.isPending,
+    resumeAutoContinuationMutation.isPending,
     rejectMutation.isPending,
     retryAudioMutation.isPending,
     retryFinalMutation.isPending,
@@ -410,6 +451,20 @@ export function StagedCheckpointReviewSurface(props: {
       "ระบบยังโหลดข้อมูลล่าสุดไม่เสร็จ กรุณารอสักครู่แล้วลองใหม่อีกครั้ง"
     );
     return false;
+  };
+
+  const onResumeAutoContinuation = () => {
+    if (!requireStateDigest()) return;
+    const expectedContinuationUpdatedAt = state?.autoContinuation?.updatedAt;
+    if (!expectedContinuationUpdatedAt) {
+      setActionError("ยังไม่มีข้อมูลจุดที่หยุดทำงาน กรุณารีเฟรชสถานะแล้วลองใหม่");
+      return;
+    }
+    resumeAutoContinuationMutation.mutate({
+      runId,
+      expectedStateDigest: stateDigest,
+      expectedContinuationUpdatedAt,
+    });
   };
 
   const onApprove = (input: {
@@ -887,6 +942,8 @@ export function StagedCheckpointReviewSurface(props: {
         pending={Boolean(pendingMutation)}
         pendingAction={pendingMutation}
         onRefresh={refresh}
+        onResumeAutoContinuation={onResumeAutoContinuation}
+        autoContinuationResuming={resumeAutoContinuationMutation.isPending}
         onApprove={onApprove}
         onStartCreativeQc={rounds =>
           creativeQcMutation.mutate({ runId, maxImprovementRounds: rounds })

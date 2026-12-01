@@ -23,7 +23,10 @@ import {
   StagedSequentialStoryboardMetadataV1Schema,
   type StagedCheckpointApprovalExpectationV1,
 } from "@shared/marketplaceAutoReview/stagedContracts";
-import { marketplaceAutoContinuationFailureCopy } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
+import {
+  canManuallyResumeMarketplaceAutoContinuation,
+  marketplaceAutoContinuationFailureCopy,
+} from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import { createMarketplaceDraftQcState } from "@shared/marketplaceAutoReview/draftQualityQc";
 import { projectStagedReferenceManifestEntry } from "@shared/marketplaceAutoReview/stagedReferenceManifestProjection";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
@@ -1115,6 +1118,21 @@ export async function getStagedAutoReviewCheckpointState(
       plan,
       shotId: shot.shotId,
     });
+    const promptCheckpointReady = (
+      kind: "image_prompt" | "video_prompt",
+      prompt: string | null | undefined,
+      promptHash: string | null | undefined
+    ) => Boolean(
+      prompt?.trim() &&
+      promptHash &&
+      metadata.stagedSequentialStoryboard.reviewCheckpoints.some(
+        checkpoint =>
+          checkpoint.kind === kind &&
+          checkpoint.shotId === shot.shotId &&
+          checkpoint.state === "approved" &&
+          checkpoint.contentHash === promptHash
+      )
+    );
     const speakerVisualBindingsComplete =
       findStagedVideoPromptShotsMissingSpeakerBindings({
         metadata: metadata as unknown as Record<string, any>,
@@ -1145,6 +1163,16 @@ export async function getStagedAutoReviewCheckpointState(
       approvedShotAction: shot.approvedShotAction ?? null,
       imagePrompt: shot.imagePrompt ?? null,
       videoPrompt: shot.videoPrompt ?? null,
+      imagePromptReady: promptCheckpointReady(
+        "image_prompt",
+        shot.imagePrompt,
+        shot.imagePromptHash
+      ),
+      videoPromptReady: promptCheckpointReady(
+        "video_prompt",
+        shot.videoPrompt,
+        shot.videoPromptHash
+      ),
       imageArtifactHash: shot.imageArtifactHash,
       videoArtifactHash: shot.videoArtifactHash,
       // Result URLs are returned only as bounded media evidence. Provider
@@ -1278,10 +1306,16 @@ export async function getStagedAutoReviewCheckpointState(
           status: automation.status,
           stage: automation.stage,
           ...(automation.status === "paused_error"
-            ? marketplaceAutoContinuationFailureCopy({
-                errorCode: automation.errorCode,
-                stage: automation.stage,
-              })
+            ? {
+                ...marketplaceAutoContinuationFailureCopy({
+                  errorCode: automation.errorCode,
+                  stage: automation.stage,
+                }),
+                canResume: canManuallyResumeMarketplaceAutoContinuation({
+                  errorCode: automation.errorCode,
+                  stage: automation.stage,
+                }),
+              }
             : {}),
           ...(typeof automation.updatedAt === "string"
             ? { updatedAt: automation.updatedAt }
