@@ -696,6 +696,7 @@
   "socialMenu.channels": "Social Channels",
   "socialMenu.inbox": "Social Inbox",
   "socialMenu.publishing": "Social Publishing",
+  "socialMenu.analytics": "Social Analytics",
   "socialMenu.moderation": "Social Moderation",
   "socialMenu.automation": "Social Automation",
   "stats.costPerRequest": "Cost per request",

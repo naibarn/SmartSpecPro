@@ -696,6 +696,7 @@
   "socialMenu.channels": "ช่องทางโซเชียล",
   "socialMenu.inbox": "กล่องข้อความโซเชียล",
   "socialMenu.publishing": "การเผยแพร่โซเชียล",
+  "socialMenu.analytics": "วิเคราะห์โซเชียล",
   "socialMenu.moderation": "การตรวจสอบโซเชียล",
   "socialMenu.automation": "ระบบอัตโนมัติโซเชียล",
   "stats.costPerRequest": "ต้นทุนต่อคำขอ",

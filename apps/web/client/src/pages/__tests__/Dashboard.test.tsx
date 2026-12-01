@@ -210,6 +210,7 @@ const translationMap: Record<string, string> = {
   "dashboard:socialMenu.channels": "Channels",
   "dashboard:socialMenu.inbox": "Inbox",
   "dashboard:socialMenu.publishing": "Publishing",
+  "dashboard:socialMenu.analytics": "Social Analytics",
   "dashboard:socialMenu.moderation": "Moderation",
   "dashboard:socialMenu.automation": "Social Automation",
   "dashboard:nextBestActions.manageDesktopReleases": "Manage desktop releases",
@@ -925,6 +926,14 @@ describe("Dashboard", () => {
     expect(setLocationMock).toHaveBeenCalledWith("/social/automation");
   });
 
+  it("shows Social Analytics in the sidebar and opens its dashboard", () => {
+    render(<Dashboard />);
+
+    fireEvent.click(screen.getByRole("button", { name: /social analytics/i }));
+
+    expect(setLocationMock).toHaveBeenCalledWith("/social/analytics");
+  });
+
   it("surfaces the Video Studio quick action on the dashboard home screen", () => {
     render(<Dashboard />);
 
@@ -960,6 +969,7 @@ describe("Dashboard", () => {
         { menuItemId: "social-channels", visible: false },
         { menuItemId: "social-inbox", visible: false },
         { menuItemId: "social-publishing", visible: false },
+        { menuItemId: "social-analytics", visible: false },
         { menuItemId: "social-moderation", visible: false },
         { menuItemId: "social-automation", visible: false },
       ],

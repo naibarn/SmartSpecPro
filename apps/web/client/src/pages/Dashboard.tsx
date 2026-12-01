@@ -533,6 +533,12 @@ export default function Dashboard() {
       href: "/social/publishing",
     },
     {
+      id: "social-analytics",
+      label: t("dashboard:socialMenu.analytics"),
+      icon: BarChart3,
+      href: "/social/analytics",
+    },
+    {
       id: "social-moderation",
       label: t("dashboard:socialMenu.moderation"),
       icon: ShieldCheck,
