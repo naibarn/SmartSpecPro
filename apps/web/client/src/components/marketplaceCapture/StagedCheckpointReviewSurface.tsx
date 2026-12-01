@@ -20,6 +20,7 @@ export function StagedCheckpointReviewSurface(props: {
   runId?: string | null;
   enabled?: boolean;
   productDescription?: string;
+  productName?: string;
   className?: string;
   onStoryConceptConfirmed?: () => void;
 }) {
@@ -874,6 +875,7 @@ export function StagedCheckpointReviewSurface(props: {
         runId={runId}
         state={state}
         productDescription={props.productDescription}
+        productName={props.productName}
         loading={stateQuery.isLoading}
         error={
           actionError ??

@@ -231,14 +231,15 @@ export default function MarketplaceAutoReviewWorkflowPage() {
     { enabled: Boolean(productId), retry: false, staleTime: 60_000 }
   );
   const product = (productQuery.data as any)?.product ?? productQuery.data;
-  const productName =
-    typeof product?.productName === "string"
-      ? product.productName
-      : typeof product?.title === "string"
-        ? product.title
-        : typeof product?.name === "string"
-          ? product.name
-          : "Marketplace product";
+  const productTitle =
+    typeof product?.productName === "string" && product.productName.trim()
+      ? product.productName.trim()
+      : typeof product?.title === "string" && product.title.trim()
+        ? product.title.trim()
+        : typeof product?.name === "string" && product.name.trim()
+          ? product.name.trim()
+          : "";
+  const productName = productTitle || "Marketplace product";
   const productDetailHref = productId
     ? `/marketplace-capture/products/${encodeURIComponent(productId)}`
     : null;
@@ -817,6 +818,7 @@ export default function MarketplaceAutoReviewWorkflowPage() {
             <StagedCheckpointReviewSurface
               runId={runId}
               enabled={isStaged}
+              productName={productTitle}
               productDescription={
                 typeof product?.descriptionText === "string"
                   ? product.descriptionText

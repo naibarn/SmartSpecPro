@@ -1130,6 +1130,7 @@ export function StagedCheckpointReviewPanel(props: {
   runId: string;
   state: StagedReviewState | null | undefined;
   productDescription?: string;
+  productName?: string;
   loading?: boolean;
   error?: string | null;
   notice?: string | null;
@@ -4081,12 +4082,23 @@ export function StagedCheckpointReviewPanel(props: {
 
                 <details className="rounded-lg border border-sky-200 bg-white/80 px-3 py-2">
                   <summary className="cursor-pointer select-none text-xs font-semibold text-sky-900">
-                    รายละเอียดสินค้า (Description) — เปิดดูเพื่อเทียบกับเนื้อหาและบทพูด
+                    ข้อมูลสินค้า — เปิดดูเพื่อเทียบกับเนื้อหาและบทพูด
                   </summary>
-                  <p className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-sky-50/70 p-3 text-xs leading-5 text-slate-700">
+                  <Text
+                    type="label"
+                    color="primary"
+                    className="mt-2 rounded-md bg-sky-50/70 p-3"
+                  >
+                    ชื่อสินค้า: {props.productName?.trim() || "ไม่พบชื่อสินค้า"}
+                  </Text>
+                  <Text
+                    type="supporting"
+                    color="secondary"
+                    className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-sky-50/70 p-3"
+                  >
                     {props.productDescription?.trim() ||
                       "ไม่มี Description ของสินค้านี้"}
-                  </p>
+                  </Text>
                 </details>
 
                 {/* Product Images Grid */}
