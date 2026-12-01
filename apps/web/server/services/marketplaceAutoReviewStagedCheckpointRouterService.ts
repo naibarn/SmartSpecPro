@@ -7257,6 +7257,9 @@ export function applyStagedAutoReviewShotMediaUpload(input: {
       shot,
       checkpoints: metadata.stagedSequentialStoryboard.reviewCheckpoints,
       allowAwaitingImageResult: true,
+      // A user-supplied video is their review decision; don't block attaching
+      // it because the automated product-fidelity checker flagged its frame.
+      allowProductFidelityReview: true,
     });
   }
 
