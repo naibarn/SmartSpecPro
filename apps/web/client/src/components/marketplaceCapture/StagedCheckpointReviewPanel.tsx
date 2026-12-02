@@ -40,7 +40,6 @@ import { MarketplaceDramaCharacterPickerDialog } from "./MarketplaceDramaCharact
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
 import { useMarketplaceAutoReviewVideoPoster } from "./useMarketplaceAutoReviewVideoPoster";
 import {
-  isStagedProductFrameBlocked,
   isStagedProductReference,
   type StagedProductCrop,
   type StagedProductFidelity,
@@ -160,6 +159,8 @@ export type StagedReviewState = {
     safeMessage?: string;
     nextAction?: string;
     canResume?: boolean;
+    errorCode?: string;
+    warningShotIds?: number[];
     updatedAt?: string;
     failedAt?: string;
   } | null;
@@ -1014,13 +1015,23 @@ function buildWorkflowSteps(state: StagedReviewState): WorkflowStep[] {
     }
     const total = input.total ?? 1;
     if (input.kind === "image_result") {
-      const completed = state.shots.filter(
+      const completed = state.shots.filter(shot =>
+        shot.imageArtifactHash &&
+        shot.imageArtifactUrl &&
+        checkpoints.some(checkpoint =>
+          checkpoint.kind === "image_result" &&
+          checkpoint.shotId === shot.shotId &&
+          (checkpoint.state === "approved" || checkpoint.state === "consumed") &&
+          checkpoint.contentHash === shot.imageArtifactHash
+        )
+      ).length;
+      const imagesReady = state.shots.filter(
         shot => shot.imageArtifactHash && shot.imageArtifactUrl
       ).length;
       return {
         ...input,
         status:
-          completed >= total ? "done" : completed > 0 ? "current" : "locked",
+          completed >= total ? "done" : imagesReady > 0 ? "current" : "locked",
         completed: Math.min(completed, total),
         total,
       };
@@ -1063,8 +1074,8 @@ function buildWorkflowSteps(state: StagedReviewState): WorkflowStep[] {
     }),
     makeStep({
       id: "image-result",
-      label: "ผลภาพ (อนุมัติอัตโนมัติ)",
-      description: "ระบบอนุมัติภาพแต่ละช็อตให้อัตโนมัติเมื่อสร้างเสร็จ",
+      label: "ผลภาพพร้อมทำ Prompt",
+      description: "ระบบใช้ภาพสร้าง Prompt ต่อ และแสดงคำเตือนสินค้าแยกในช็อต",
       kind: "image_result",
       total: shotsTotal,
     }),
@@ -2237,12 +2248,11 @@ export function StagedCheckpointReviewPanel(props: {
     }));
   }, [props.state?.shots, props.state?.runStatus, selectedImageModel]);
   const productFidelityHeldShots = useMemo(() => new Set(
-    props.state?.shots.filter(shot => isStagedProductFrameBlocked(shot,
-      props.state?.checkpoints.some(checkpoint => checkpoint.kind === "image_result" &&
-        checkpoint.shotId === shot.shotId && checkpoint.state === "approved" &&
-        checkpoint.contentHash === shot.imageArtifactHash) ?? false
-    )).map(shot => shot.shotId)
-  ), [props.state?.shots, props.state?.checkpoints]);
+    props.state?.shots.filter(shot =>
+      shot.productFidelity?.verdict === "mismatch" &&
+      shot.productFidelity.imageArtifactHash === shot.imageArtifactHash
+    ).map(shot => shot.shotId)
+  ), [props.state?.shots]);
   const bulkVideoPromptTargets = useMemo<StagedBulkGenerateTarget[]>(() => {
     if (!props.state || !isRunEditable(props.state)) return [];
     return props.state.shots.map(shot => ({
@@ -2625,6 +2635,11 @@ export function StagedCheckpointReviewPanel(props: {
   const autoContinuationImagesReady = autoContinuationShots.filter(
     shot => shot.imageArtifactHash && shot.imageArtifactUrl
   ).length;
+  const autoContinuationProductWarningShots = autoContinuationShots.filter(
+    shot =>
+      shot.productFidelity?.verdict === "mismatch" &&
+      shot.productFidelity.imageArtifactHash === shot.imageArtifactHash
+  );
   const autoContinuationSpeakerShots = autoContinuationShots.filter(shot =>
     dialogueSpeakerLabels(shot.dialogue).length > 0 ||
     Boolean(shot.speakerFallbackName?.trim())
@@ -2638,7 +2653,7 @@ export function StagedCheckpointReviewPanel(props: {
   const autoContinuationProgressByStage = {
     story_draft: `Storyboard ${autoContinuationShots.length}/${expectedStoryShotCount} ช็อต`,
     image_prompts: `Prompt ภาพ ${autoContinuationImagePromptsReady}/${autoContinuationTotalShots} ช็อต`,
-    images: `ภาพ ${autoContinuationImagesReady}/${autoContinuationTotalShots} ช็อต`,
+    images: `ภาพ ${autoContinuationImagesReady}/${autoContinuationTotalShots} ช็อต${autoContinuationProductWarningShots.length > 0 ? ` · เตือนสินค้า ${autoContinuationProductWarningShots.length} ช็อต` : ""}`,
     speaker_matching: autoContinuationSpeakerShots.length
       ? `จับคู่ผู้พูด ${autoContinuationSpeakersReady}/${autoContinuationSpeakerShots.length} ช็อต`
       : "ไม่มีช็อตที่ต้องจับคู่ผู้พูด",
@@ -2811,13 +2826,20 @@ export function StagedCheckpointReviewPanel(props: {
                   ช็อตที่ยังขาด: {autoContinuationMissingShotIds.join(", ")}
                 </Text>
               ) : null}
+              {autoContinuation.warningShotIds?.length ? (
+                <Text type="supporting" color="secondary">
+                  คำเตือนสินค้าอยู่ที่ช็อต: {autoContinuation.warningShotIds.join(", ")} — ระบบจะใช้ภาพเดิมทำ Prompt ต่อและแสดงจุดนี้ไว้ให้ซ่อมภายหลัง
+                </Text>
+              ) : null}
               {autoContinuation.stage !== "story_draft" &&
               autoContinuation.stage !== "complete" &&
               autoContinuation.canResume === true &&
               props.onResumeAutoContinuation ? (
                 <VStack gap={1}>
                   <Text type="supporting" color="secondary">
-                    ระบบจะเก็บผลที่สำเร็จแล้วไว้ และทำต่อเฉพาะขั้นที่ยังขาด งานสร้างสื่ออาจใช้เครดิตตามปกติ
+                    {autoContinuation.warningShotIds?.length
+                      ? "ระบบจะเก็บผลเดิมไว้ ทำต่อถึง Prompt วิดีโอ และไม่สร้างภาพซ้ำ คำเตือนสินค้าจะยังแสดงในช็อตนั้น"
+                      : "ระบบจะเก็บผลที่สำเร็จแล้วไว้ และทำต่อเฉพาะขั้นที่ยังขาด งานสร้างสื่ออาจใช้เครดิตตามปกติ"}
                   </Text>
                   <Button
                     type="button"

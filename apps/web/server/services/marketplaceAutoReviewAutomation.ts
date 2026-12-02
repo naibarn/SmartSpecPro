@@ -24,7 +24,10 @@ import {
 } from "./marketplaceAutoReviewStagedCheckpointRouterService";
 import { findMarketplaceAutoReviewWorkerJobByIdempotencyKey } from "./marketplaceAutoReviewWorkerJob";
 import { removeMarketplaceViewerSideLabels } from "./marketplaceAutoReviewVideoPromptSkillRunner";
-import { canAutoApproveStagedProductFrame, isStagedProductFrameBlocked } from "@shared/marketplaceAutoReview/stagedProductFidelity";
+import {
+  getStagedProductFidelity,
+  isStagedProductFrameBlocked,
+} from "@shared/marketplaceAutoReview/stagedProductFidelity";
 
 const ACTIVE_WORKER_STATUSES = [
   "pending",
@@ -586,13 +589,26 @@ function prepareAutomaticImageResults(
     if (!contentHash || !text(shot.imageArtifactUrl) || checkpoint?.contentHash !== contentHash) {
       return null;
     }
-    if (checkpoint.state !== "approved" && !canAutoApproveStagedProductFrame(shot)) return null;
-    if (isStagedProductFrameBlocked(shot, checkpoint.state === "approved")) return null;
+    // Auto continuation is intentionally allowed to move on when product
+    // fidelity QA flags a frame. Keep the QA result on the shot for review,
+    // but do not strand speaker matching and video-prompt creation here.
+    // Actual video generation remains blocked by the product-fidelity gate.
     const approved = approveAutomaticResult(
       checkpoint, storyboard.referenceManifestHash, userId, approvedAt
     );
     if (!approved) return null;
-    reviewCheckpoints[reviewCheckpoints.indexOf(checkpoint)] = approved;
+    const fidelity = getStagedProductFidelity(shot);
+    reviewCheckpoints[reviewCheckpoints.indexOf(checkpoint)] =
+      fidelity?.verdict === "mismatch"
+        ? {
+            ...approved,
+            autoApprovalWarning: {
+              code: "product_fidelity_mismatch",
+              reason: fidelity.reason,
+              imageArtifactHash: contentHash,
+            },
+          }
+        : approved;
     shots.push(shot.state === "image_result_awaiting"
       ? { ...shot, state: "image_result_approved" }
       : shot);

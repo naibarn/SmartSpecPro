@@ -837,11 +837,12 @@ function assertStagedVideoPromptImageReady(input: {
   if (
     !input.forSpeakerDetection &&
     !input.allowProductFidelityReview &&
-    isStagedProductFrameBlocked(
-      input.shot,
-      currentImageResult?.state === "approved" &&
-        currentImageResult.contentHash === imageHash
-    )
+    (getStagedProductFidelity(input.shot)?.verdict === "mismatch" ||
+      isStagedProductFrameBlocked(
+        input.shot,
+        currentImageResult?.state === "approved" &&
+          currentImageResult.contentHash === imageHash
+      ))
   ) {
     throw new TRPCError({ code: "PRECONDITION_FAILED", message: "staged_product_fidelity_review_required" });
   }
@@ -1290,6 +1291,26 @@ export async function getStagedAutoReviewCheckpointState(
     };
   });
   const automation = record(stagedPipeline?.autoContinuation);
+  const autoContinuationImageWarnings =
+    automation.status === "paused_error" &&
+    automation.stage === "images" &&
+    automation.errorCode === "image_results_incomplete"
+      ? metadata.stagedSequentialStoryboard.shots.flatMap(shot => {
+          const imageCheckpoint = metadata.stagedSequentialStoryboard.reviewCheckpoints
+            .filter(checkpoint =>
+              checkpoint.kind === "image_result" &&
+              checkpoint.shotId === shot.shotId &&
+              checkpoint.state !== "superseded"
+            )
+            .sort((a, b) => b.revision - a.revision)[0];
+          const fidelity = getStagedProductFidelity(shot);
+          return fidelity?.verdict === "mismatch" &&
+            imageCheckpoint?.state === "awaiting" &&
+            imageCheckpoint.contentHash === shot.imageArtifactHash
+            ? [{ shotId: shot.shotId, reason: fidelity.reason ?? undefined }]
+            : [];
+        })
+      : [];
   const autoContinuation =
     ["running", "paused_error", "completed"].includes(
       String(automation.status)
@@ -1310,11 +1331,20 @@ export async function getStagedAutoReviewCheckpointState(
                 ...marketplaceAutoContinuationFailureCopy({
                   errorCode: automation.errorCode,
                   stage: automation.stage,
+                  blockedImageResults: autoContinuationImageWarnings,
                 }),
                 canResume: canManuallyResumeMarketplaceAutoContinuation({
                   errorCode: automation.errorCode,
                   stage: automation.stage,
                 }),
+                errorCode: automation.errorCode,
+                ...(autoContinuationImageWarnings.length > 0
+                  ? {
+                      warningShotIds: autoContinuationImageWarnings.map(
+                        item => item.shotId
+                      ),
+                    }
+                  : {}),
               }
             : {}),
           ...(typeof automation.updatedAt === "string"

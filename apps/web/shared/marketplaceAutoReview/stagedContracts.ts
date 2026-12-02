@@ -98,9 +98,33 @@ export const HumanApprovalCheckpointV1Schema = z
     // `story_plan`, and absent/empty when nothing was flagged, so existing
     // persisted checkpoints keep validating unchanged.
     adherenceWarnings: z.array(z.string()).optional(),
+    // Auto continuation may approve an image checkpoint for speaker matching
+    // and video-prompt creation while keeping product-fidelity QA advisory.
+    // Preserve the mismatch on the checkpoint so this is never mistaken for a
+    // clean product match; actual video generation still checks product QA.
+    autoApprovalWarning: z
+      .object({
+        code: z.literal("product_fidelity_mismatch"),
+        reason: z.enum([
+          "shape",
+          "color",
+          "components",
+          "count",
+          "missing",
+        ]),
+        imageArtifactHash: z.string().min(1),
+      })
+      .optional(),
   })
   .passthrough()
   .superRefine((value, context) => {
+    if (value.autoApprovalWarning && value.kind !== "image_result") {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["autoApprovalWarning"],
+        message: "automatic product-fidelity warning is image-result only",
+      });
+    }
     const isShotCheckpoint =
       value.kind === "image_prompt" ||
       value.kind === "image_result" ||

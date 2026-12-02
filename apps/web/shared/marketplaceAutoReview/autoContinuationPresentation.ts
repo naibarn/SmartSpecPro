@@ -94,12 +94,29 @@ export function marketplaceAutoContinuationStageLabel(stage: unknown): string {
 export function marketplaceAutoContinuationFailureCopy(input: {
   errorCode?: unknown;
   stage?: unknown;
+  blockedImageResults?: Array<{ shotId: number; reason?: string }>;
 }): MarketplaceAutoContinuationFailureCopy {
   const errorCode = String(input.errorCode ?? "");
   const stage = MARKETPLACE_AUTO_CONTINUATION_STAGES.find(
     item => item.key === input.stage
   )?.key;
   const stageLabel = marketplaceAutoContinuationStageLabel(input.stage);
+  const reasonLabels: Record<string, string> = {
+    shape: "ทรงหรือสัดส่วนสินค้าไม่ตรง",
+    color: "สีบรรจุภัณฑ์ไม่ตรง",
+    components: "ชิ้นส่วนสินค้าไม่ตรง",
+    count: "จำนวนสินค้าในภาพไม่ตรง",
+    missing: "ไม่พบสินค้าในภาพ",
+  };
+  const imageWarnings = input.blockedImageResults?.map(item =>
+    `ช็อต ${item.shotId}${item.reason && reasonLabels[item.reason] ? ` (${reasonLabels[item.reason]})` : ""}`
+  ) ?? [];
+  if (errorCode === "image_results_incomplete" && imageWarnings.length > 0) {
+    return {
+      safeMessage: `ภาพสร้างครบแล้ว แต่ ${imageWarnings.join(", ")} มีคำเตือนจากการตรวจสินค้า ระบบยังทำ Prompt ต่อได้`,
+      nextAction: 'กด "ทำต่อจาก Run เดิม" เพื่อจับคู่ผู้พูดและสร้าง Prompt วิดีโอต่อ โดยใช้ภาพเดิมและเก็บคำเตือนไว้ให้ซ่อมภายหลัง',
+    };
+  }
 
   return {
     safeMessage:
