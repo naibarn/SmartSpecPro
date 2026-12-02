@@ -2961,7 +2961,12 @@ export const marketplaceCaptureRouter = router({
     const db = await getDb();
     if (!db) return [];
 
-    const rows = await loadEnabledLlmModelRows({ autoSelectionOnly: true });
+    const rows = (await loadEnabledLlmModelRows()).filter(
+      row =>
+        row.catalogEligibility == null ||
+        row.catalogEligibility === "public-chat" ||
+        row.catalogEligibility === "manual-only"
+    );
     if (rows.length === 0) {
       return [] as Array<{ modelId: string; label: string }>;
     }

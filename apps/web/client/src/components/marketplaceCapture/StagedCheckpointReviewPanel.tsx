@@ -1853,7 +1853,9 @@ export function StagedCheckpointReviewPanel(props: {
 
   const planningModelsQuery =
     trpc.marketplaceCapture.listQualityPlanningModels.useQuery(undefined, {
-      staleTime: 1000 * 60 * 5,
+      staleTime: 0,
+      refetchOnMount: "always",
+      refetchOnWindowFocus: true,
     });
   const planningModels = planningModelsQuery.data ?? [];
 
