@@ -46,44 +46,6 @@ function makeRepository() {
               ["pending", "queued", "leased", "claimed", "preparing", "running", "waiting_external", "retry_scheduled", "uploading", "publishing", "indexing"].includes(job.status)
           ) ?? null,
         lockActiveDedupeKey: async () => {},
-        lockAdmission: async () => {},
-        countActiveJobs: async ({ tenantId, executionClass }) =>
-          [...jobs.values()].filter(
-            job =>
-              job.tenantId === tenantId &&
-              job.executionClass === executionClass &&
-              [
-                "pending",
-                "queued",
-                "leased",
-                "claimed",
-                "preparing",
-                "running",
-                "waiting_external",
-                "retry_scheduled",
-                "uploading",
-                "publishing",
-                "indexing",
-              ].includes(job.status)
-          ).length,
-        countActiveJobsGlobal: async executionClass =>
-          [...jobs.values()].filter(
-            job =>
-              job.executionClass === executionClass &&
-              [
-                "pending",
-                "queued",
-                "leased",
-                "claimed",
-                "preparing",
-                "running",
-                "waiting_external",
-                "retry_scheduled",
-                "uploading",
-                "publishing",
-                "indexing",
-              ].includes(job.status)
-          ).length,
         findAttempt: async (jobId, attempt) =>
           attempts.find(
             item => item.workerJobId === jobId && item.attempt === attempt
@@ -1166,65 +1128,61 @@ describe("job control plane", () => {
     ]);
   });
 
-  it("applies bounded per-tenant admission before creating another canonical job", async () => {
-    const previousLimit =
+  it("queues jobs even after the legacy tenant and global admission limits are exceeded", async () => {
+    const previousTenantLimit =
       process.env.FEATURE_186_MAX_CONCURRENT_PER_TENANT_SHORT;
-    process.env.FEATURE_186_MAX_CONCURRENT_PER_TENANT_SHORT = "8";
-    try {
-      const state = makeRepository();
-      const controlPlane = createJobControlPlane(state.repository);
-      for (let index = 0; index < 8; index += 1) {
-        await controlPlane.create({
-          ...definition,
-          idempotencyKey: undefined,
-          input: { value: index },
-        });
-      }
-
-      await expect(
-        controlPlane.create({
-          ...definition,
-          idempotencyKey: undefined,
-          input: { value: 8 },
-        })
-      ).rejects.toMatchObject({ code: "JOB_ADMISSION_BACKPRESSURE" });
-      expect(state.jobs).toHaveLength(8);
-      expect(state.outbox).toHaveLength(8);
-    } finally {
-      if (previousLimit === undefined)
-        delete process.env.FEATURE_186_MAX_CONCURRENT_PER_TENANT_SHORT;
-      else
-        process.env.FEATURE_186_MAX_CONCURRENT_PER_TENANT_SHORT = previousLimit;
-    }
-  });
-
-  it("accepts provider-backed work into the durable queue when execution admission is full", async () => {
-    const previousLimit =
-      process.env.FEATURE_186_MAX_CONCURRENT_PER_TENANT_SHORT;
+    const previousGlobalLimit =
+      process.env.FEATURE_186_MAX_CONCURRENT_GLOBAL_SHORT;
     process.env.FEATURE_186_MAX_CONCURRENT_PER_TENANT_SHORT = "1";
+    process.env.FEATURE_186_MAX_CONCURRENT_GLOBAL_SHORT = "1";
     try {
       const state = makeRepository();
       const controlPlane = createJobControlPlane(state.repository);
       const first = await controlPlane.create({
         ...definition,
         idempotencyKey: undefined,
+        input: { value: 0 },
       });
-      const second = await controlPlane.create(
-        { ...definition, idempotencyKey: undefined, input: { value: 2 } },
-        { admissionMode: "durable_queue" }
-      );
+      const second = await controlPlane.create({
+        ...definition,
+        idempotencyKey: undefined,
+        input: { value: 1 },
+      });
 
       expect(first.created).toBe(true);
       expect(second.created).toBe(true);
-      expect(state.jobs.size).toBe(2);
+      expect(state.jobs).toHaveLength(2);
       expect(state.jobs.get(second.jobId).status).toBe("queued");
       expect(state.outbox).toHaveLength(2);
     } finally {
-      if (previousLimit === undefined)
+      if (previousTenantLimit === undefined)
         delete process.env.FEATURE_186_MAX_CONCURRENT_PER_TENANT_SHORT;
       else
-        process.env.FEATURE_186_MAX_CONCURRENT_PER_TENANT_SHORT = previousLimit;
+        process.env.FEATURE_186_MAX_CONCURRENT_PER_TENANT_SHORT = previousTenantLimit;
+      if (previousGlobalLimit === undefined)
+        delete process.env.FEATURE_186_MAX_CONCURRENT_GLOBAL_SHORT;
+      else
+        process.env.FEATURE_186_MAX_CONCURRENT_GLOBAL_SHORT = previousGlobalLimit;
     }
+  });
+
+  it("keeps the legacy durable queue option compatible", async () => {
+    const state = makeRepository();
+    const controlPlane = createJobControlPlane(state.repository);
+    const first = await controlPlane.create({
+      ...definition,
+      idempotencyKey: undefined,
+    });
+    const second = await controlPlane.create(
+      { ...definition, idempotencyKey: undefined, input: { value: 2 } },
+      { admissionMode: "durable_queue" }
+    );
+
+    expect(first.created).toBe(true);
+    expect(second.created).toBe(true);
+    expect(state.jobs.size).toBe(2);
+    expect(state.jobs.get(second.jobId).status).toBe("queued");
+    expect(state.outbox).toHaveLength(2);
   });
 
   it("holds a queued job and cancels unpublished dispatch before a domain pause", async () => {

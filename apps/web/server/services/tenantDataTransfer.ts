@@ -17,7 +17,6 @@ import {
   createCanonicalJobInTransaction,
   compatibilityStatus,
   createJobControlPlane,
-  enforceCanonicalJobAdmissionInTransaction,
   resumeReviewGatedJobInTransaction,
   sanitizeJobErrorMessage,
 } from "./jobControlPlane";
@@ -520,11 +519,8 @@ export async function approveTenantTransfer(input: { actor: TransferServiceActor
       return { value: { operationId: String(old.operationId), created: false, state: String(old.state ?? "approved") } };
     }
     try {
-      // Match the normal Feature 186 create lock order: global/class ->
-      // tenant -> source user. The user lock must not be acquired before
-      // admission because ordinary creates acquire those locks in this order
-      // before checking the tenant-transfer fence.
-      await enforceCanonicalJobAdmissionInTransaction(tx, { tenantId: input.actor.tenantId, executionClass: "long" });
+      // Fence source-user work while validating and creating the transfer.
+      // Worker capacity controls when this newly queued operation executes.
       await tx.execute(sql`SELECT 1 FROM "users" WHERE "id" = ${input.sourceUserId} FOR UPDATE`);
       const [preview] = await tx.select().from(tenantDataTransferPreviews).where(and(eq(tenantDataTransferPreviews.id, input.previewId), eq(tenantDataTransferPreviews.tenantId, input.actor.tenantId))).limit(1);
       if (!preview || preview.snapshotFingerprint !== input.snapshotFingerprint || preview.sourceUserId !== input.sourceUserId || preview.targetUserId !== input.targetUserId) transferError("PREVIEW_STALE", "Preview fingerprint or source/target no longer matches");
@@ -560,7 +556,6 @@ export async function approveTenantTransfer(input: { actor: TransferServiceActor
         options: { canonicalJobId: operationId, runtimeType: "node_job_worker", requestedBySystemComponent: "feature-189-tenant-transfer" },
         createdPayload: { source: "feature-189-transfer" },
         queuedPayload: { previewId: preview.id },
-        admissionAlreadyChecked: true,
       });
 
       await tx.insert(tenantDataTransferPlans).values({ id: randomUUID(), operationId, previewId: preview.id, tenantId: input.actor.tenantId, sourceUserId: preview.sourceUserId, targetUserId: preview.targetUserId, previewFingerprint: preview.snapshotFingerprint, selectionJson: preview.selectionJson, handlerSnapshotJson: preview.handlerSnapshotJson, policyJson: { policyVersion: TENANT_TRANSFER_POLICY_VERSION, contractVersion: TRANSFER_CONTRACT_VERSION }, approvedAt: now, createdAt: now });

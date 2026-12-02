@@ -39,44 +39,6 @@ function makeJobRepository() {
           [...jobs.values()].find(
             job => job.tenantId === tenantId && job.idempotencyKey === key
           ) ?? null,
-        lockAdmission: async () => {},
-        countActiveJobs: async ({ tenantId, executionClass }) =>
-          [...jobs.values()].filter(
-            job =>
-              job.tenantId === tenantId &&
-              job.executionClass === executionClass &&
-              [
-                "pending",
-                "queued",
-                "leased",
-                "claimed",
-                "preparing",
-                "running",
-                "waiting_external",
-                "retry_scheduled",
-                "uploading",
-                "publishing",
-                "indexing",
-              ].includes(job.status)
-          ).length,
-        countActiveJobsGlobal: async executionClass =>
-          [...jobs.values()].filter(
-            job =>
-              job.executionClass === executionClass &&
-              [
-                "pending",
-                "queued",
-                "leased",
-                "claimed",
-                "preparing",
-                "running",
-                "waiting_external",
-                "retry_scheduled",
-                "uploading",
-                "publishing",
-                "indexing",
-              ].includes(job.status)
-          ).length,
         findAttempt: async (jobId, attempt) =>
           attempts.find(
             item => item.workerJobId === jobId && item.attempt === attempt

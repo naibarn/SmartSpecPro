@@ -19,8 +19,6 @@ describe("Feature 189 tenant move command identity", () => {
 
   it("creates the transfer operation through the Feature 186 canonical job port", () => {
     expect(tenantTransferSource).toContain("createCanonicalJobInTransaction");
-    expect(tenantTransferSource).toContain("enforceCanonicalJobAdmissionInTransaction");
-    expect(tenantTransferSource).toContain("admissionAlreadyChecked: true");
     expect(tenantTransferSource).toContain('expectedOperationStatus: "previewed"');
     expect(tenantTransferSource).not.toContain("tx.insert(workerJobs)");
   });

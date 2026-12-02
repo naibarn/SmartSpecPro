@@ -90,13 +90,6 @@ export type TxRepo = {
   ): Promise<WorkerJob | null>;
   findActiveByDedupeKey?(tenantId: string, activeDedupeKey: string): Promise<WorkerJob | null>;
   lockActiveDedupeKey?(tenantId: string, activeDedupeKey: string): Promise<void>;
-  /** Serialize admission decisions so per-tenant/class limits are atomic. */
-  lockAdmission?(tenantId: string, executionClass: string): Promise<void>;
-  countActiveJobs?(input: {
-    tenantId: string;
-    executionClass: string;
-  }): Promise<number>;
-  countActiveJobsGlobal?(executionClass: string): Promise<number>;
   /** Prevent new user-owned work while a tenant transfer owns the source fence. */
   assertNoActiveTenantTransfer?(input: {
     tenantId: string;
@@ -666,36 +659,6 @@ function buildDefaultRepository(): JobControlPlaneRepository {
                 await query.execute(
                   sql`SELECT pg_advisory_xact_lock(hashtextextended(${`feature-186-active-dedupe:${tenantId}:${activeDedupeKey}`}, 0))`
                 );
-              },
-              async lockAdmission(tenantId, executionClass) {
-                // The global class lock is acquired before the tenant lock in
-                // every transaction. This keeps both limits race-free without
-                // introducing an opposing lock order between callers.
-                await query.execute(
-                  sql`SELECT pg_advisory_xact_lock(hashtextextended(${`feature-186-admission:global:${executionClass}`}, 0))`
-                );
-                await query.execute(
-                  sql`SELECT pg_advisory_xact_lock(hashtextextended(${`feature-186-admission:tenant:${tenantId}:${executionClass}`}, 0))`
-                );
-              },
-              async countActiveJobs({ tenantId, executionClass }) {
-                const rows = await query.execute(sql`
-              SELECT COUNT(*)::int AS "count"
-              FROM "worker_jobs"
-              WHERE "tenantId" = ${tenantId}
-                AND "executionClass" = ${executionClass}
-                AND "status" IN ('pending', 'queued', 'leased', 'claimed', 'preparing', 'running', 'waiting_external', 'retry_scheduled', 'uploading', 'publishing', 'indexing')
-            `);
-                return Number(rows[0]?.count ?? 0);
-              },
-              async countActiveJobsGlobal(executionClass) {
-                const rows = await query.execute(sql`
-              SELECT COUNT(*)::int AS "count"
-              FROM "worker_jobs"
-              WHERE "executionClass" = ${executionClass}
-                AND "status" IN ('pending', 'queued', 'leased', 'claimed', 'preparing', 'running', 'waiting_external', 'retry_scheduled', 'uploading', 'publishing', 'indexing')
-            `);
-                return Number(rows[0]?.count ?? 0);
               },
               async assertNoActiveTenantTransfer({ tenantId, userId }) {
                 // Approval locks this same source-user row before it creates the
@@ -1473,12 +1436,6 @@ export async function createCanonicalJobInTransaction(input: {
   options?: CreateJobOptions;
   createdPayload?: Record<string, unknown>;
   queuedPayload?: Record<string, unknown>;
-  /**
-   * Transfer approval preflights admission before taking its source-user
-   * fence. This preserves the repository-wide global/class -> tenant -> user
-   * lock order; all other callers use the default in-port check.
-   */
-  admissionAlreadyChecked?: boolean;
 }): Promise<JobRef> {
   const normalizedDefinitionBase =
     input.definition.idempotencyKey !== undefined || input.definition.activeDedupeKey !== undefined
@@ -1541,13 +1498,6 @@ export async function createCanonicalJobInTransaction(input: {
       "Canonical job ID is already bound to another job"
     );
 
-  if (!input.admissionAlreadyChecked) {
-    await enforceCanonicalJobAdmissionInTransaction(input.query, {
-      tenantId: normalizedDefinition.tenantId,
-      executionClass: normalizedDefinition.executionClass,
-      admissionMode: input.options?.admissionMode,
-    });
-  }
   if (normalizedDefinition.requestedByUserId !== undefined) {
     await assertNoActiveTenantTransferInTransaction(input.query, {
       tenantId: normalizedDefinition.tenantId,
@@ -2277,7 +2227,10 @@ export type CreateJobOptions = {
   runtimeType?: string;
   workerId?: string | null;
   requestedBySystemComponent?: string | null;
-  /** Provider-backed work is accepted durably before a provider slot exists. */
+  /**
+   * Legacy compatibility only. Every canonical job is durably queued without
+   * tenant or global admission caps; execution concurrency stays worker-owned.
+   */
   admissionMode?: "strict" | "durable_queue";
   /** Hold externally executed work until persisted authorization is bound. */
   deferredAdmission?: boolean;
@@ -2311,128 +2264,10 @@ export type JobMutationScope = {
   authorizationScope?: string;
 };
 
-const DEFAULT_ADMISSION_LIMITS: Record<
-  string,
-  { perTenant: number; global: number }
-> = {
-  short: { perTenant: 8, global: 64 },
-  long: { perTenant: 4, global: 32 },
-  external: { perTenant: 4, global: 16 },
-  cpu: { perTenant: 2, global: 16 },
-  gpu: { perTenant: 1, global: 8 },
-  scheduled: { perTenant: 2, global: 16 },
-};
-
-function admissionLimit(
-  executionClass: string,
-  scope: "perTenant" | "global"
-): number {
-  const envName = `FEATURE_186_MAX_CONCURRENT_${scope === "perTenant" ? "PER_TENANT" : "GLOBAL"}_${executionClass.toUpperCase()}`;
-  const configured = Number(process.env[envName]);
-  if (Number.isInteger(configured) && configured > 0 && configured <= 100_000)
-    return configured;
-  return (
-    DEFAULT_ADMISSION_LIMITS[executionClass]?.[scope] ??
-    DEFAULT_ADMISSION_LIMITS.short[scope]
-  );
-}
-
-async function enforceAdmission(
-  repo: TxRepo,
-  input: {
-    tenantId: string;
-    executionClass: string;
-    admissionMode?: CreateJobOptions["admissionMode"];
-  }
-): Promise<void> {
-  if (input.admissionMode === "durable_queue") return;
-  // Test repositories can omit the database-specific admission methods. The
-  // production repository always supplies them, so this remains a contract
-  // seam rather than an in-memory source of truth.
-  if (
-    !repo.lockAdmission ||
-    !repo.countActiveJobs ||
-    !repo.countActiveJobsGlobal
-  )
-    return;
-  await repo.lockAdmission(input.tenantId, input.executionClass);
-  const tenantCount = await repo.countActiveJobs(input);
-  const globalCount = await repo.countActiveJobsGlobal(input.executionClass);
-  const tenantLimit = admissionLimit(input.executionClass, "perTenant");
-  const globalLimit = admissionLimit(input.executionClass, "global");
-  if (tenantCount >= tenantLimit || globalCount >= globalLimit) {
-    throw new JobControlPlaneError(
-      "JOB_ADMISSION_BACKPRESSURE",
-      "Job admission capacity is temporarily exhausted",
-      {
-        executionClass: input.executionClass,
-        tenantActive: tenantCount,
-        tenantLimit,
-        globalActive: globalCount,
-        globalLimit,
-      }
-    );
-  }
-}
-
 /**
- * The transaction-port variant of admission control. Feature-owned workflows
- * such as tenant transfer approval receive a raw Drizzle transaction rather
- * than the repository facade, so they must use the same database locks and
- * limits as the public create path.
- */
-export async function enforceCanonicalJobAdmissionInTransaction(
-  query: any,
-  input: {
-    tenantId: string;
-    executionClass: string;
-    admissionMode?: CreateJobOptions["admissionMode"];
-  }
-): Promise<void> {
-  if (input.admissionMode === "durable_queue") return;
-  await query.execute(
-    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`feature-186-admission:global:${input.executionClass}`}, 0))`
-  );
-  await query.execute(
-    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`feature-186-admission:tenant:${input.tenantId}:${input.executionClass}`}, 0))`
-  );
-  const tenantRows = await query.execute(sql`
-    SELECT COUNT(*)::int AS "count"
-    FROM "worker_jobs"
-    WHERE "tenantId" = ${input.tenantId}
-      AND "executionClass" = ${input.executionClass}
-      AND "status" IN ('pending', 'queued', 'leased', 'claimed', 'preparing', 'running', 'waiting_external', 'retry_scheduled', 'uploading', 'publishing', 'indexing')
-  `);
-  const globalRows = await query.execute(sql`
-    SELECT COUNT(*)::int AS "count"
-    FROM "worker_jobs"
-    WHERE "executionClass" = ${input.executionClass}
-      AND "status" IN ('pending', 'queued', 'leased', 'claimed', 'preparing', 'running', 'waiting_external', 'retry_scheduled', 'uploading', 'publishing', 'indexing')
-  `);
-  const tenantActive = Number(tenantRows[0]?.count ?? 0);
-  const globalActive = Number(globalRows[0]?.count ?? 0);
-  const tenantLimit = admissionLimit(input.executionClass, "perTenant");
-  const globalLimit = admissionLimit(input.executionClass, "global");
-  if (tenantActive >= tenantLimit || globalActive >= globalLimit) {
-    throw new JobControlPlaneError(
-      "JOB_ADMISSION_BACKPRESSURE",
-      "Job admission capacity is temporarily exhausted",
-      {
-        executionClass: input.executionClass,
-        tenantActive,
-        tenantLimit,
-        globalActive,
-        globalLimit,
-      }
-    );
-  }
-}
-
-/**
- * Preserve the same source-user transfer fence when a feature-owned workflow
- * creates a job inside its own transaction. The row lock is intentionally
- * acquired after admission locks; normal Job Control Plane creates use the
- * same order through the repository implementation.
+ * Preserve the source-user transfer fence when a feature-owned workflow
+ * creates a job inside its own transaction. Queue capacity never blocks job
+ * creation; worker availability controls when queued jobs execute.
  */
 async function assertNoActiveTenantTransferInTransaction(
   query: any,
@@ -3180,11 +3015,6 @@ export function createJobControlPlane(
               "Canonical job ID is already bound to another job"
             );
           }
-          await enforceAdmission(repo, {
-            tenantId: normalizedDefinition.tenantId,
-            executionClass: normalizedDefinition.executionClass,
-            admissionMode: options.admissionMode,
-          });
           if (
             normalizedDefinition.requestedByUserId !== undefined &&
             repo.assertNoActiveTenantTransfer
