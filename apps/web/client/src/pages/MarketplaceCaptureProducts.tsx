@@ -14,7 +14,7 @@ import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { trpc } from "@/lib/trpc";
 import type { ProductReferenceCategory } from "@shared/marketplaceCapture";
 import { MARKETPLACE_PRODUCT_COMPLIANCE_CATEGORIES } from "@shared/marketplaceProductClassification";
-import { AlertTriangle, Camera, ChevronLeft, Copy, Download, ExternalLink, Eye, ImageIcon, Loader2, Plus, RefreshCw, Search, Store, Trash2, TrendingUp, Upload, X } from "lucide-react";
+import { AlertTriangle, Camera, ChevronLeft, Copy, Download, ExternalLink, Eye, ImageIcon, Loader2, Plus, RefreshCw, Search, ShieldCheck, Store, Trash2, TrendingUp, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 import { useLocation } from "wouter";
@@ -740,12 +740,21 @@ export default function MarketplaceCaptureProducts() {
               <div className="min-w-0">
                 <div className="line-clamp-3 font-semibold leading-6 text-slate-950">{product.productName}</div>
                 <div className="mt-1 truncate text-xs text-slate-500">{productCategory(product)}</div>
-                {product.aiSuggestedCategoryId ? (
-                  <div className="mt-1 inline-flex rounded bg-amber-50 px-2 py-1 text-xs text-amber-800" title={copy.aiUnverified}>
-                    {copy.aiUnverified}: {complianceCategoryLabel(product.aiSuggestedCategoryId, language)}
-                    {product.aiSuggestionConfidence ? ` · ${copy.aiConfidence} ${classificationConfidenceLabel(product.aiSuggestionConfidence, language)}` : ""}
-                  </div>
-                ) : null}
+                <p
+                  className={`mt-2 inline-flex max-w-full flex-wrap items-center gap-x-1 rounded-md border px-2 py-1 text-xs ${
+                    product.aiSuggestedCategoryId
+                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      : "border-slate-200 bg-slate-50 text-slate-600"
+                  }`}
+                  title={product.aiSuggestedCategoryId ? copy.aiUnverified : copy.aiUnclassified}
+                >
+                  <span className="font-semibold">{copy.aiCategory}:</span>
+                  <span>{product.aiSuggestedCategoryId ? complianceCategoryLabel(product.aiSuggestedCategoryId, language) : copy.aiUnclassified}</span>
+                  {product.aiSuggestionConfidence ? (
+                    <span>· {copy.aiConfidence} {classificationConfidenceLabel(product.aiSuggestionConfidence, language)}</span>
+                  ) : null}
+                  {product.aiSuggestedCategoryId ? <span>· {copy.aiUnverified}</span> : null}
+                </p>
                 {typeof product.visualMatchScore === "number" ? (
                   <div className="mt-2 inline-flex items-center rounded-full bg-cyan-50 px-2 py-1 text-xs font-semibold text-cyan-700 ring-1 ring-cyan-100">
                     {copy.similarScore} {Math.round(product.visualMatchScore * 100)}%
@@ -812,8 +821,10 @@ export default function MarketplaceCaptureProducts() {
             target="_blank"
             isExternalLink
             isStandalone
+            className="inline-flex min-h-9 items-center gap-1 rounded-md border bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
             onClick={(event) => event.stopPropagation()}
           >
+            <ShieldCheck className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
             {copy.compliance}
           </AstryxLink>
           <button
