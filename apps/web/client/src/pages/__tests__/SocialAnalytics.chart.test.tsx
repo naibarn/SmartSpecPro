@@ -126,4 +126,39 @@ describe("Social Analytics trend chart", () => {
       "analytics.metrics.views • 2026-12-01: 5"
     );
   });
+
+  it("lets touch users select a chart row without hitting a small marker", () => {
+    const { container } = render(<SocialAnalytics />);
+    const chart = container.querySelector("svg[role='group']");
+    expect(chart).not.toBeNull();
+    vi.spyOn(chart!, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 720,
+      bottom: 312,
+      width: 720,
+      height: 312,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    fireEvent.click(chart!, { clientX: 520, clientY: 70 });
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "analytics.metrics.views • 2026-12-01: 5"
+    );
+
+    fireEvent.click(chart!, { clientX: 520, clientY: 174 });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "analytics.metrics.likes • 2026-12-01: 2"
+    );
+
+    const firstPoint = chart!.querySelector("circle");
+    fireEvent.mouseEnter(firstPoint!);
+    fireEvent.mouseLeave(firstPoint!);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "analytics.metrics.likes • 2026-12-01: 2"
+    );
+  });
 });

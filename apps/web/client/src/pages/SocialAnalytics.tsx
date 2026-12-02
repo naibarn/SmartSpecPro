@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
 import {
   BarChart3,
   Eye,
@@ -42,6 +42,12 @@ function numberLabel(value: number | null | undefined): string {
     : new Intl.NumberFormat().format(value);
 }
 
+type TrendPointSelection = {
+  key: "views" | "likes" | "engagements";
+  date: string;
+  value: number;
+};
+
 function TrendChart({
   daily,
   labels,
@@ -57,11 +63,11 @@ function TrendChart({
     value: number
   ) => string;
 }) {
-  const [activePoint, setActivePoint] = useState<{
-    key: "views" | "likes" | "engagements";
-    date: string;
-    value: number;
-  } | null>(null);
+  const [hoveredPoint, setHoveredPoint] = useState<TrendPointSelection | null>(
+    null
+  );
+  const [selectedPoint, setSelectedPoint] =
+    useState<TrendPointSelection | null>(null);
   const series: Array<{
     key: "views" | "likes" | "engagements";
     dash: string;
@@ -75,6 +81,59 @@ function TrendChart({
   const left = 52;
   const right = width - 16;
   const plotHeight = 50;
+  const activePoint = hoveredPoint ?? selectedPoint;
+
+  useEffect(() => {
+    setHoveredPoint(null);
+    setSelectedPoint(null);
+  }, [daily]);
+
+  const selectPoint = (point: TrendPointSelection) => {
+    setHoveredPoint(null);
+    setSelectedPoint(point);
+  };
+
+  const selectPointAtChartPosition = (
+    event: ReactMouseEvent<SVGSVGElement>
+  ) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    if (!bounds.width || !bounds.height || daily.length === 0) return;
+
+    const x = ((event.clientX - bounds.left) / bounds.width) * width;
+    const y =
+      ((event.clientY - bounds.top) / bounds.height) *
+      (rowHeight * series.length);
+    const rowIndex = Math.floor(y / rowHeight);
+    const rowTop = rowIndex * rowHeight;
+    if (
+      rowIndex < 0 ||
+      rowIndex >= series.length ||
+      x < left ||
+      x > right ||
+      y < rowTop + 24 ||
+      y > rowTop + 92
+    ) {
+      return;
+    }
+
+    const metric = series[rowIndex].key;
+    let closestPoint: TrendPointSelection | null = null;
+    let closestDistance = Number.POSITIVE_INFINITY;
+    for (const [index, day] of daily.entries()) {
+      const value = day[metric];
+      if (typeof value !== "number") continue;
+      const pointX =
+        daily.length <= 1
+          ? (left + right) / 2
+          : left + ((right - left) * index) / (daily.length - 1);
+      const distance = Math.abs(pointX - x);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestPoint = { key: metric, date: String(day.date ?? ""), value };
+      }
+    }
+    if (closestPoint) selectPoint(closestPoint);
+  };
 
   return (
     <VStack gap={3}>
@@ -103,6 +162,7 @@ function TrendChart({
           viewBox={`0 0 ${width} ${rowHeight * series.length}`}
           width="100%"
           preserveAspectRatio="none"
+          onClick={selectPointAtChartPosition}
         >
           {series.map((item, rowIndex) => {
             const values = daily.map(point =>
@@ -190,31 +250,56 @@ function TrendChart({
                       key={`${item.key}-${point.date}`}
                       cx={point.x}
                       cy={point.y}
-                      r="3.5"
+                      r={
+                        selectedPoint?.key === item.key &&
+                        selectedPoint.date === point.date
+                          ? "5.5"
+                          : "3.5"
+                      }
                       fill="currentColor"
                       tabIndex={0}
-                      role="img"
+                      role="button"
+                      aria-pressed={
+                        selectedPoint?.key === item.key &&
+                        selectedPoint.date === point.date
+                      }
                       aria-label={formatPointValue(
                         item.key,
                         point.date,
                         point.value
                       )}
                       onMouseEnter={() =>
-                        setActivePoint({
+                        setHoveredPoint({
                           key: item.key,
                           date: point.date,
                           value: point.value,
                         })
                       }
-                      onMouseLeave={() => setActivePoint(null)}
+                      onMouseLeave={() => setHoveredPoint(null)}
+                      onClick={() =>
+                        selectPoint({
+                          key: item.key,
+                          date: point.date,
+                          value: point.value,
+                        })
+                      }
                       onFocus={() =>
-                        setActivePoint({
+                        selectPoint({
                           key: item.key,
                           date: point.date,
                           value: point.value,
                         })
                       }
-                      onBlur={() => setActivePoint(null)}
+                      onKeyDown={event => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          selectPoint({
+                            key: item.key,
+                            date: point.date,
+                            value: point.value,
+                          });
+                        }
+                      }}
                     >
                       <title>
                         {formatPointValue(item.key, point.date, point.value)}
