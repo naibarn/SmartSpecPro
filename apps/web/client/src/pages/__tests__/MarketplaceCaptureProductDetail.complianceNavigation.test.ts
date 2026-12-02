@@ -13,6 +13,7 @@ describe("MarketplaceCaptureProductDetail compliance navigation", () => {
     expect(source).toContain(
       'href={`/marketplace-capture/products/${encodeURIComponent(productId)}/compliance`}',
     );
-    expect(source).toContain("Product compliance");
+    expect(source).toContain('{isThaiLocale ? "ดูผลวิเคราะห์และหมวดสินค้า" : "View product analysis & category"}');
+    expect(source).toContain('variant="default"');
   });
 });

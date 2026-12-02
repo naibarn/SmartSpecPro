@@ -7719,12 +7719,12 @@ export default function MarketplaceCaptureProductDetail() {
                       Edit product
                     </Button>
                   )}
-                  <Button asChild type="button" variant="outline" size="sm">
+                  <Button asChild type="button" variant="default" size="sm">
                     <Link
                       href={`/marketplace-capture/products/${encodeURIComponent(productId)}/compliance`}
                     >
                       <ShieldCheck className="mr-2 h-4 w-4" aria-hidden="true" />
-                      Product compliance
+                      {isThaiLocale ? "ดูผลวิเคราะห์และหมวดสินค้า" : "View product analysis & category"}
                     </Link>
                   </Button>
                   <Button
