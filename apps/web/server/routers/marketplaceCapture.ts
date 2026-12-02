@@ -2957,16 +2957,12 @@ export const marketplaceCaptureRouter = router({
     const { eq, inArray } = await import("drizzle-orm");
     const { llmProviders, modelProviderMap } = await import("../../drizzle/schema");
     const { loadEnabledLlmModelRows } = await import("../services/enabledLlmModels");
-    const { selectQualityLargeContextEligibleModels } = await import(
-      "../services/verticalDramaImproveScript"
-    );
 
     const db = await getDb();
     if (!db) return [];
 
     const rows = await loadEnabledLlmModelRows({ autoSelectionOnly: true });
-    const eligible = selectQualityLargeContextEligibleModels(rows);
-    if (eligible.length === 0) {
+    if (rows.length === 0) {
       return [] as Array<{ modelId: string; label: string }>;
     }
 
@@ -2976,7 +2972,7 @@ export const marketplaceCaptureRouter = router({
       providerName: string;
       providerDisplayName: string;
     };
-    const modelIds = eligible.map(row => row.modelId);
+    const modelIds = rows.map(row => row.modelId);
     const labelRows: QualityPlanningModelLabelRow[] = await db
       .select({
         modelId: modelProviderMap.modelId,
@@ -2992,7 +2988,7 @@ export const marketplaceCaptureRouter = router({
       labelRows.map(row => [row.modelId, row])
     );
 
-    return eligible.map(row => {
+    return rows.map(row => {
       const labelRow = labelByModelId.get(row.modelId);
       const providerLabel =
         labelRow?.providerDisplayName ||

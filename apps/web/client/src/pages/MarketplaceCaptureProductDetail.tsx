@@ -3176,11 +3176,10 @@ export default function MarketplaceCaptureProductDetail() {
   /**
    * LLM choices for authoring the story plan / running the storyboard skill.
    *
-   * `listQualityPlanningModels` is already the RECOMMENDED-first, quality-gated
-   * set the staged panel's redraft picker uses — reusing it keeps the creation
-   * choice and the redraft choice drawn from one list. Leaving the select on
-   * "แนะนำ (อัตโนมัติ)" sends nothing and lets the server resolve from the same
-   * curated set (`planning/marketplace-four-character-cast/plan.md`).
+   * `listQualityPlanningModels` returns every enabled public-chat model so
+   * creation and redraft choices use the same complete list. Leaving the
+   * select on "แนะนำ (อัตโนมัติ)" sends nothing and lets the server resolve
+   * from its curated set (`planning/marketplace-four-character-cast/plan.md`).
    */
   const autoReviewStoryPlanningModelsQuery =
     trpc.marketplaceCapture.listQualityPlanningModels.useQuery(undefined, {
