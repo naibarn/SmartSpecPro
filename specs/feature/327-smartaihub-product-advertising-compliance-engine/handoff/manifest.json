@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+    "expected_canonical_sha": "a88501696da273f3bc2451c7e1317675c055956b",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
     "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Product Compliance now shows “Save AI category and analysis” whenever the Skill returns a concrete category, including when the suggestion already matches the saved category. The action reuses the tenant-scoped classification save route; the audit event stores the current full Skill suggestion (summary, evidence and uncertainties) and keeps classification and authorization unverified. The matching-category UI regression passed; the two focused UI files passed 14 tests and the classification service persistence file passed 3 tests. Revision c2fd0062323192ef1a2bd1d1f1a2209613595d38 was deployed to legacy-debian-dev; the service health check and public product Compliance route and JavaScript asset returned HTTP 200, and the asset contains Thai and English button labels. SPEC-327 remains PARTIAL; broader Mini App/final-publish coverage, authenticated tenant-isolation UAT and authorized legal/policy review remain open.",
+    "resume_point": "Auto Review and Vertical Drama Tie-in now use a saved classification proposal only when its inputDigest and category still match the current product. The preflight shows the category, unverified warning, and no-repeat disclaimer; full AI summary/evidence remains on Product Compliance. Product edits invalidate the saved state and allow fresh classification. Focused UI/service tests passed (20/20) and Tie-in tests passed (3/3). Commit a88501696da273f3bc2451c7e1317675c055956b is integrated and deployed to legacy-debian-dev; web and worker health are verified, public Compliance route and shared JS asset returned HTTP 200. SPEC-327 remains PARTIAL; continue remaining generation/final-publish coverage, authenticated tenant-isolation UAT, and authorized policy review.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -99,7 +99,7 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:9349b625f7ae318113a2f0dd531d010d643615a7ba921d12d3041d52df8341a3",
+    "artifact_digest": "sha256:80676057e6f6f9d5507ab86e8145fc4d2b5a53cc283467cac6ff51d414b4b0da",
     "environment": "DEV (legacy-debian-dev; modular-debian-dev unchanged)",
     "evidence": [
       {
@@ -209,10 +209,17 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
         "target": "legacy-debian-dev"
+      },
+      {
+        "artifact_digest": "sha256:80676057e6f6f9d5507ab86e8145fc4d2b5a53cc283467cac6ff51d414b4b0da",
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-a88501696da273f3bc2451c7e1317675c055956b-3223c6d638b1-794.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "a88501696da273f3bc2451c7e1317675c055956b",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
-    "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+    "source_sha": "a88501696da273f3bc2451c7e1317675c055956b",
     "status": "PASS"
   },
   "disposition": {
@@ -231,7 +238,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 44,
+  "generation": 45,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -304,9 +311,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+    "canonical_sha": "a88501696da273f3bc2451c7e1317675c055956b",
     "integrated": true,
-    "integrated_at": "2026-12-02T10:30:16+07:00"
+    "integrated_at": "2026-12-02T13:34:45+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -2766,7 +2773,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-12-02T03:39:24.898498Z",
+  "updated_at": "2026-12-02T06:34:45.942160Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -2884,6 +2891,21 @@
         "path": "https://smartaihub.app/marketplace-capture/products/mp_2ac4a321b377043bd88bc4b7c071cb9e/compliance",
         "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
         "summary": "Public SPA route and deployed ProductComplianceRiskNotice JavaScript asset returned HTTP 200; asset includes Thai and English save labels."
+      },
+      {
+        "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx; apps/web/client/src/pages/__tests__/MarketplaceProductCompliancePage.test.tsx; apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
+        "source_sha": "a88501696da273f3bc2451c7e1317675c055956b",
+        "summary": "Saved proposal reuses the matching input-digest snapshot in Auto Review as category + unverified warning, hides duplicate save, retains full details on Compliance, and rejects stale input; focused combined UI/service run passed 20/20 tests."
+      },
+      {
+        "path": "apps/web/client/src/components/verticalDramaSeries/__tests__/VerticalDramaProductTieInTab.test.tsx",
+        "source_sha": "a88501696da273f3bc2451c7e1317675c055956b",
+        "summary": "Vertical Drama Tie-in shared compliance UI regression passed 3/3 tests after completing tRPC hook mocks in the fixture."
+      },
+      {
+        "path": "https://smartaihub.app/marketplace-capture/products/mp_2ac4a321b377043bd88bc4b7c071cb9e/compliance; https://smartaihub.app/assets/ProductComplianceRiskNotice-D6VaZf2t.js",
+        "source_sha": "a88501696da273f3bc2451c7e1317675c055956b",
+        "summary": "Public compliance SPA route and deployed shared compliance JavaScript asset returned HTTP 200; the asset contains the new unverified disclaimer copy."
       }
     ],
     "freshness": "FRESH",
@@ -2891,7 +2913,7 @@
       "package",
       "integration"
     ],
-    "sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+    "sha": "a88501696da273f3bc2451c7e1317675c055956b",
     "status": "PARTIAL",
     "task_regressions": []
   }
