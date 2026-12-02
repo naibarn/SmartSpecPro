@@ -3858,9 +3858,18 @@ export default function MarketplaceCaptureProductDetail() {
     });
   const resolveAutoReviewRunawayReviewMutation =
     trpc.marketplaceCapture.resolveAutoReviewRunawayReview.useMutation({
-      onSuccess: async () => {
+      onSuccess: async (result, variables) => {
         await autoReviewRuns.refetch();
-        toast.success("อัปเดตการตัดสินใจของงานแล้ว");
+        const resolvedRun = result?.run ?? result;
+        if (resolvedRun?.id !== variables.runId) {
+          toast.error("ตรวจสอบ run ที่อัปเดตไม่ตรงกับงานปัจจุบัน กรุณารีเฟรชสถานะ");
+          return;
+        }
+        toast.success(
+          variables.decision === "stop"
+            ? "ยกเลิก run ปัจจุบันแล้ว"
+            : "สั่งทำต่อ run ปัจจุบันแล้ว"
+        );
       },
       onError: error => toast.error(error.message),
     });
@@ -4286,11 +4295,20 @@ export default function MarketplaceCaptureProductDetail() {
     insight => insight.insightType !== "combined_opportunity"
   );
   const autoReviewRunItems = (autoReviewRuns.data ?? []) as any[];
-  const runawayReviewRun = autoReviewRunItems.find(
-    run =>
-      asRecord(asRecord(run?.metadataJson).workerJobAdmissionReview).status ===
-      "awaiting_confirmation"
+  // Resolve the safety prompt against the same current run used by the page's
+  // active-work controls; older runs can retain stale confirmation metadata.
+  const activeAutoReviewRun = autoReviewRunItems.find(run =>
+    isAutoReviewRunBlockingStart(run)
   );
+  const activeRunAdmissionReview = asRecord(
+    asRecord(activeAutoReviewRun?.metadataJson).workerJobAdmissionReview
+  );
+  const runawayReviewRun =
+    activeRunAdmissionReview.status === "awaiting_confirmation" &&
+    (!activeRunAdmissionReview.runId ||
+      activeRunAdmissionReview.runId === activeAutoReviewRun?.id)
+      ? activeAutoReviewRun
+      : undefined;
   const runawayReviewDialog = (
     <AlertDialog open={Boolean(runawayReviewRun)} onOpenChange={() => undefined}>
       <AlertDialogContent>
@@ -4349,9 +4367,6 @@ export default function MarketplaceCaptureProductDetail() {
     run =>
       compactText(asRecord(run?.metadataJson).planningArchitecture) ===
       "staged_two_skill_v2"
-  );
-  const activeAutoReviewRun = autoReviewRunItems.find(run =>
-    isAutoReviewRunBlockingStart(run)
   );
   const activeStagedAutoReviewRun = stagedAutoReviewRunItems.find(run =>
     isAutoReviewRunBlockingStart(run)

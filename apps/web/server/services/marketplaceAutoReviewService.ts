@@ -38932,7 +38932,11 @@ export async function resolveMarketplaceAutoReviewRunawayReview(
   const run = await reloadRun(db, runId, auth);
   const metadata = asRecord(run.metadataJson) as RunMetadata;
   const admissionReview = asRecord(metadata.workerJobAdmissionReview);
-  if (admissionReview.status !== "awaiting_confirmation") {
+  if (
+    ["completed", "failed", "cancelled"].includes(run.status) ||
+    admissionReview.status !== "awaiting_confirmation" ||
+    (admissionReview.runId && admissionReview.runId !== run.id)
+  ) {
     throw new TRPCError({
       code: "CONFLICT",
       message: "This run is no longer waiting for confirmation",
@@ -39011,13 +39015,46 @@ export async function cancelMarketplaceAutoReviewRun(
       message: "Database unavailable",
     });
   const run = await reloadRun(db, runId, auth);
-  if (run.status === "completed" || run.status === "failed")
+  if (["completed", "failed", "cancelled"].includes(run.status))
     return getMarketplaceAutoReviewRun(runId, auth);
   const timerCleared = clearMarketplaceAutoReviewAdvanceTimer(
     runId,
     auth.userId
   );
   const metadata = asRecord(run.metadataJson) as RunMetadata;
+  const activeWorkerJobs = await db
+    .select({ id: workerJobs.id })
+    .from(workerJobs)
+    .where(
+      and(
+        eq(workerJobs.tenantId, tenantIdForRun(run, auth)),
+        eq(workerJobs.requestedByUserId, auth.userId),
+        eq(workerJobs.jobType, "marketplace.auto_review.execute"),
+        inArray(workerJobs.status, [
+          "pending",
+          "queued",
+          "leased",
+          "claimed",
+          "preparing",
+          "running",
+          "waiting_external",
+          "retry_scheduled",
+        ] as any),
+        sql`${workerJobs.inputJson}->>'runId' = ${run.id}`
+      )
+    );
+  const controlPlane = createJobControlPlane();
+  await Promise.all(
+    activeWorkerJobs.map(job =>
+      controlPlane.cancel(
+        job.id,
+        "marketplace_auto_review_cancelled",
+        undefined,
+        auth.userId,
+        { tenantId: tenantIdForRun(run, auth), requestedByUserId: auth.userId }
+      )
+    )
+  );
   const imageCancelIntent = await requestDirectMediaRefsForCancellation({
     auth,
     refs: directTaskRefs(metadata.directImageTasks),
