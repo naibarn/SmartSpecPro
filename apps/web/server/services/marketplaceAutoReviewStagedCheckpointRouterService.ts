@@ -5403,7 +5403,7 @@ function isAutoContinuationSpeakerMappingDeferred(input: {
     !imageArtifactHash ||
     !safeDialogue.trim() ||
     !["ambiguous_match", "attribution_unavailable"].includes(
-      String(warning.reason ?? "")
+      String(warning?.reason ?? "")
     )
   ) return false;
   const expectedSourceHash = buildProductionStableHash({
