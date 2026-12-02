@@ -75,6 +75,7 @@ type AutoContinuation = {
   completedAt?: string;
   failedAt?: string;
   errorCode?: string;
+  errorDiagnosticCode?: string;
 };
 
 type RunRow = typeof marketplaceAutoReviewRuns.$inferSelect;
@@ -270,15 +271,37 @@ async function saveContinuation(
 async function pauseContinuation(
   db: any,
   input: { runId: string; userId: number; tenantId: string },
-  errorCode: string
+  errorCode: string,
+  errorDiagnosticCode?: string
 ) {
   await updateContinuation(db, input, () => ({
     status: "paused_error",
     errorCode: /^[A-Za-z0-9_]{1,80}$/.test(errorCode)
       ? errorCode
       : "automatic_step_failed",
+    errorDiagnosticCode:
+      errorDiagnosticCode && /^[A-Za-z0-9_]{2,96}$/.test(errorDiagnosticCode)
+        ? errorDiagnosticCode
+        : undefined,
     failedAt: new Date().toISOString(),
   }));
+}
+
+function safeAutomationDiagnosticCode(error: unknown): string {
+  const errorRecord = record(error);
+  const message = text(errorRecord.message);
+  const messageCode = /^(staged_[a-z0-9_]+|automatic_[a-z0-9_]+|(?:MARKETPLACE|STAGED|JOB)_[A-Z0-9_]+)(?=[:\s]|$)/.exec(
+    message
+  )?.[1];
+  if (messageCode) return messageCode;
+
+  const errorCode = text(errorRecord.code);
+  if (/^[A-Za-z0-9_]{2,96}$/.test(errorCode)) return errorCode;
+
+  const name = text(errorRecord.name);
+  return /^[A-Za-z][A-Za-z0-9_]{1,95}$/.test(name)
+    ? name
+    : "unclassified_error";
 }
 
 /** Resume an opted-in staged continuation from its persisted checkpoint. */
@@ -441,6 +464,7 @@ export async function resumeStagedAutoReviewAutomation(input: {
     ...continuation,
     status: "running",
     errorCode: undefined,
+    errorDiagnosticCode: undefined,
     failedAt: undefined,
     updatedAt: nowIso,
     workerJobIds: {
@@ -483,6 +507,30 @@ export async function resumeStagedAutoReviewAutomation(input: {
     userId: input.userId,
     tenantId,
   });
+  const [latestRun] = await db
+    .select()
+    .from(marketplaceAutoReviewRuns)
+    .where(
+      and(
+        eq(marketplaceAutoReviewRuns.id, run.id),
+        eq(marketplaceAutoReviewRuns.userId, input.userId),
+        eq(marketplaceAutoReviewRuns.tenantId, tenantId)
+      )
+    )
+    .limit(1);
+  const latestContinuation = latestRun
+    ? continuationFromRun(latestRun)
+    : null;
+  if (latestContinuation?.status === "paused_error") {
+    const diagnosticCode =
+      latestContinuation.errorDiagnosticCode ??
+      latestContinuation.errorCode ??
+      "unclassified_error";
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: `staged_auto_continuation_resume_failed:${diagnosticCode}`,
+    });
+  }
   return {
     runId: run.id,
     status: "resumed" as const,
@@ -826,6 +874,7 @@ async function recoverVideoPromptsWithViewerSideLabels(input: {
       stage: "complete",
       completedAt: new Date().toISOString(),
       errorCode: undefined,
+      errorDiagnosticCode: undefined,
       failedAt: undefined,
     });
     return;
@@ -882,6 +931,7 @@ async function recoverVideoPromptsWithViewerSideLabels(input: {
     await saveContinuation(db, run, automation, {
       status: "running",
       errorCode: undefined,
+      errorDiagnosticCode: undefined,
       failedAt: undefined,
       workerJobIds: { videoPromptsByShot: videoPromptJobs },
     });
@@ -1081,6 +1131,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
           stage: "speaker_matching",
           planRevision: revision,
           errorCode: undefined,
+          errorDiagnosticCode: undefined,
           failedAt: undefined,
         }, { planReview, stagedSequentialStoryboard: storyboard });
         return;
@@ -1115,6 +1166,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         stage: recoveryStage,
         planRevision: currentPlanRevision,
         errorCode: undefined,
+        errorDiagnosticCode: undefined,
         failedAt: undefined,
         workerJobIds: { planMismatchRecoveryAttempts: 1 },
       }),
@@ -1152,6 +1204,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         planRevision: metadata.stagedSequentialStoryboard.planRevision,
         completedAt: undefined,
         errorCode: undefined,
+        errorDiagnosticCode: undefined,
         workerJobIds: {
           completedRecoveryAttempts: recoveryAttempts + 1,
         },
@@ -1175,6 +1228,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       () => ({
         status: "running",
         errorCode: undefined,
+        errorDiagnosticCode: undefined,
         failedAt: undefined,
         workerJobIds: { automaticRecoveryAttempts: recoveryAttempts },
       }),
@@ -1388,6 +1442,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
             status: "running",
             stage: "images",
             errorCode: undefined,
+            errorDiagnosticCode: undefined,
             failedAt: undefined,
             workerJobIds: {
               images: workerJobId,
@@ -1751,11 +1806,18 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    const diagnosticCode = safeAutomationDiagnosticCode(error);
     const errorCode = message.includes("staged_state_drift")
       ? "automatic_state_changed"
       : message.includes("MODEL_REQUIRED") || message.includes("model")
         ? "automatic_model_unavailable"
         : "automatic_step_failed";
-    await pauseContinuation(db, input, errorCode);
+    console.error("[marketplaceAutoReview] staged continuation step failed", {
+      runId: input.runId,
+      stage: automation.stage,
+      errorCode,
+      diagnosticCode,
+    });
+    await pauseContinuation(db, input, errorCode, diagnosticCode);
   }
 }

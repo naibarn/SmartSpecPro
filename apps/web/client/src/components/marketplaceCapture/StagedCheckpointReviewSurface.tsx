@@ -148,6 +148,15 @@ export function StagedCheckpointReviewSurface(props: {
     if (message === "staged_auto_continuation_state_invalid") {
       return "ข้อมูลจุดทำงานต่อไม่ถูกต้อง กรุณารีเฟรชหน้าและตรวจสถานะ Run อีกครั้ง";
     }
+    if (message.startsWith("staged_auto_continuation_resume_failed:")) {
+      const diagnosticCode = message.slice(
+        "staged_auto_continuation_resume_failed:".length
+      );
+      const safeCode = /^[A-Za-z0-9_]{2,96}$/.test(diagnosticCode ?? "")
+        ? diagnosticCode
+        : "unknown";
+      return `ทำต่อจาก Run เดิมไม่สำเร็จ (${safeCode}) — รีเฟรชสถานะแล้วลองอีกครั้ง`;
+    }
     return message;
   };
   const mutationOptions: {
@@ -202,7 +211,10 @@ export function StagedCheckpointReviewSurface(props: {
       // retrying with the SAME stale digest would just drift again. Pull a
       // fresh one immediately so the user's next click actually lands.
       // Fire-and-forget: never re-enter the mutation's own error path.
-      if (error.message === "staged_state_drift") {
+      if (
+        error.message === "staged_state_drift" ||
+        error.message.startsWith("staged_auto_continuation_resume_failed:")
+      ) {
         void stateQuery.refetch();
       }
     },

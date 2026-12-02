@@ -88,6 +88,21 @@ function mapRowsToRuntimeConfig(rows: Array<{ key: string; value: string | null;
     readRowValue(map.get(key)) || fallback
   );
 
+  const configuredPublicUrl = normalizeUrl(
+    resolve("public_url", DEFAULT_RUNTIME_CONFIG.publicUrl),
+  );
+  const configuredAppPublicUrl = normalizeUrl(
+    resolve("app_public_url", DEFAULT_RUNTIME_CONFIG.appPublicUrl),
+  );
+  const configuredAppUrl = normalizeUrl(
+    resolve("app_url", DEFAULT_RUNTIME_CONFIG.appUrl),
+  );
+  const canonicalPublicUrl = normalizeUrl(
+    process.env.SMARTAIHUB_PUBLIC_BASE_URL ||
+      process.env.PUBLIC_SITE_URL ||
+      "https://smartaihub.app",
+  );
+
   return {
     pythonBackendUrl: normalizeUrl(resolve("python_backend_url", DEFAULT_RUNTIME_CONFIG.pythonBackendUrl)),
     proxyToken: resolve("smartspec_proxy_token", DEFAULT_RUNTIME_CONFIG.proxyToken),
@@ -96,9 +111,16 @@ function mapRowsToRuntimeConfig(rows: Array<{ key: string; value: string | null;
     internalNodeUrl: normalizeUrl(resolve("node_server_internal_url", DEFAULT_RUNTIME_CONFIG.internalNodeUrl)),
     smartspecInternalUrl: normalizeUrl(resolve("smartspec_internal_url", DEFAULT_RUNTIME_CONFIG.smartspecInternalUrl)),
     uploadPostApiBaseUrl: normalizeUrl(resolve("upload_post_api_base_url", DEFAULT_RUNTIME_CONFIG.uploadPostApiBaseUrl)),
-    publicUrl: normalizeUrl(resolve("public_url", DEFAULT_RUNTIME_CONFIG.publicUrl)),
-    appPublicUrl: normalizeUrl(resolve("app_public_url", DEFAULT_RUNTIME_CONFIG.appPublicUrl)),
-    appUrl: normalizeUrl(resolve("app_url", DEFAULT_RUNTIME_CONFIG.appUrl)),
+    // Background workers do not have the inbound request context to resolve
+    // relative artifact URLs. Keep the configured tenant URL precedence, then
+    // use the canonical SmartAIHub origin used by the web request resolver.
+    publicUrl:
+      configuredPublicUrl ||
+      configuredAppPublicUrl ||
+      configuredAppUrl ||
+      canonicalPublicUrl,
+    appPublicUrl: configuredAppPublicUrl,
+    appUrl: configuredAppUrl,
     s3Endpoint: normalizeUrl(resolve("s3_endpoint", DEFAULT_RUNTIME_CONFIG.s3Endpoint)),
     r2PublicUrl: normalizeUrl(resolve("r2_public_url", DEFAULT_RUNTIME_CONFIG.r2PublicUrl)),
     oauthServerUrl: normalizeUrl(resolve("oauth_server_url", DEFAULT_RUNTIME_CONFIG.oauthServerUrl)),
@@ -184,7 +206,14 @@ export function getCachedPythonBackendUrl(): string {
 }
 
 export function getCachedPublicAppUrl(): string {
-  return runtimeConfigCache.publicUrl || runtimeConfigCache.appPublicUrl || runtimeConfigCache.appUrl;
+  return (
+    runtimeConfigCache.publicUrl ||
+    runtimeConfigCache.appPublicUrl ||
+    runtimeConfigCache.appUrl ||
+    process.env.SMARTAIHUB_PUBLIC_BASE_URL ||
+    process.env.PUBLIC_SITE_URL ||
+    "https://smartaihub.app"
+  );
 }
 
 /**
