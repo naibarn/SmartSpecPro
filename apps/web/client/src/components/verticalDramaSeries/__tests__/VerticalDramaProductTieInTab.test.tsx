@@ -40,6 +40,8 @@ vi.mock("@/lib/trpc", () => ({
       listCaptures: { useQuery: () => mockListCapturesQuery() },
       listProducts: { useQuery: () => ({ data: [], isLoading: false, isError: false }) },
       getProductComplianceProfile: { useQuery: () => ({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() }) },
+      suggestProductClassification: { useMutation: () => ({ mutate: vi.fn(), data: undefined, isPending: false, isError: false }) },
+      saveProductComplianceClassification: { useMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false, isSuccess: false }) },
       getStorytellingHandoff: {
         useQuery: () => mockGetStorytellingHandoffQuery(),
       },

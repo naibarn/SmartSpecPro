@@ -18,11 +18,18 @@ type ProductComplianceRiskNoticeProps = {
   classificationStatus?: string | null;
   productIdentity?: Record<string, unknown> | null;
   classificationSuggestion?: MarketplaceProductClassificationSuggestion | null;
+  savedClassificationProposal?: {
+    categoryId: string;
+    inputDigest: string;
+    suggestion: MarketplaceProductClassificationSuggestion;
+    savedAt: string;
+  } | null;
   classificationInputDigest?: string | null;
   assessmentReasonCodes?: readonly string[];
   assessmentDecision?: string | null;
   verificationStatus?: string | null;
   showComplianceLink?: boolean;
+  compactSavedClassification?: boolean;
 };
 
 const CATEGORY_LABELS: Record<string, [string, string]> = {
@@ -96,11 +103,13 @@ export function ProductComplianceRiskNotice({
   classificationStatus,
   productIdentity,
   classificationSuggestion,
+  savedClassificationProposal,
   classificationInputDigest,
   assessmentReasonCodes,
   assessmentDecision,
   verificationStatus,
   showComplianceLink = true,
+  compactSavedClassification = false,
 }: ProductComplianceRiskNoticeProps) {
   const thai = lang === "th";
   const risk = inferMarketplaceProductRisk({
@@ -165,9 +174,19 @@ export function ProductComplianceRiskNotice({
     },
   });
   const suggestedByCurrentInput = suggestMutation.data?.inputDigest === classificationInputDigest;
+  const savedProposalMatchesCurrentInput = Boolean(
+    savedClassificationProposal &&
+    classificationInputDigest &&
+    savedClassificationProposal.inputDigest === classificationInputDigest &&
+    savedClassificationProposal.categoryId === categoryId &&
+    savedClassificationProposal.suggestion.categoryId === savedClassificationProposal.categoryId &&
+    classificationStatus !== "VERIFIED",
+  );
   const suggestion = classificationStatus === "VERIFIED"
     ? null
-    : classificationSuggestion ?? (suggestedByCurrentInput ? suggestMutation.data?.suggestion : null) ?? null;
+    : (savedProposalMatchesCurrentInput ? savedClassificationProposal?.suggestion : null) ??
+      classificationSuggestion ?? (suggestedByCurrentInput ? suggestMutation.data?.suggestion : null) ?? null;
+  const compactSaved = Boolean(compactSavedClassification && savedProposalMatchesCurrentInput && suggestion);
   const canSuggest = Boolean(productId) && classificationStatus !== "VERIFIED";
   const scanKey = productId
     ? `${productId}:${classificationInputDigest ?? productName ?? "unknown-product-version"}`
@@ -195,21 +214,29 @@ export function ProductComplianceRiskNotice({
       } as const)[suggestion.confidence]
     : null;
   const showSaveSuggestion = Boolean(
-    productId && suggestion && suggestion.productKind !== "UNCERTAIN",
+    productId && suggestion && suggestion.productKind !== "UNCERTAIN" && !savedProposalMatchesCurrentInput,
   );
   const suggestionRiskCategory = suggestion ? riskCategoryForSuggestion(suggestion) : null;
   const classificationConflict = Boolean(
     risk.status === "POTENTIAL_RISK" && suggestionRiskCategory && risk.category !== suggestionRiskCategory &&
       !(risk.category === "FOOD" && suggestion?.categoryId === "FOOD"),
   );
-  const displayTitle = suggestion
+  const displayTitle = compactSaved && suggestion
+    ? thai
+      ? `หมวด: ${categoryLabel} (${suggestion.categoryId})`
+      : `Category: ${categoryLabel} (${suggestion.categoryId})`
+    : suggestion
     ? suggestion.productKind === "UNCERTAIN"
       ? thai ? "AI ยังระบุหมวดสินค้าไม่ได้ · ต้องตรวจสอบก่อนเริ่ม" : "AI could not identify the product group · review before generation"
       : thai
         ? `AI แนะนำหมวด ${categoryLabel} · โปรดตรวจสอบก่อนใช้เชิงพาณิชย์`
         : `AI suggests ${categoryLabel} · review before commercial use`
     : copy.title;
-  const displayDescription = suggestion
+  const displayDescription = compactSaved
+    ? thai
+      ? "บันทึกข้อเสนอหมวดหมู่แล้ว · สถานะยังไม่ยืนยัน"
+      : "Saved category proposal · not verified"
+    : suggestion
     ? thai
       ? "ระบบวิเคราะห์ภาพ ชื่อ และรายละเอียดสินค้าแล้ว กรุณาตรวจหลักฐานสินค้าก่อนใช้ข้อเสนอนี้"
       : "The system analyzed the product image, name, and description. Review the product evidence before using this category suggestion."
@@ -229,7 +256,23 @@ export function ProductComplianceRiskNotice({
               : `The existing check has a ${CATEGORY_LABELS[risk.category]?.[1] ?? risk.category} signal, while the skill suggests ${categoryLabel}. Review the product image and details manually. The existing signal remains, and this suggestion is not legal confirmation.`}
           </Text>
         ) : null}
-        {suggestion ? (
+        {suggestion && compactSaved ? (
+          <VStack gap={1}>
+            <Text weight="semibold">
+              {thai ? "ยังไม่ยืนยัน: " : "Not verified: "}
+              {suggestion.uncertainties.length > 0
+                ? suggestion.uncertainties.join(" · ")
+                : thai
+                  ? "ไม่มีข้อมูลยืนยันการอนุญาตหรือการรับรองผลิตภัณฑ์จากรายละเอียดที่ให้มา"
+                  : "No product authorization or certification details were provided."}
+            </Text>
+            <Text type="supporting">
+              {thai
+                ? "ข้อเสนอนี้ไม่ตรวจทะเบียน อย. ใบอนุญาต หรือสิทธิ์ของแพลตฟอร์ม และไม่เปลี่ยนสถานะเป็นยืนยันแล้ว"
+                : "This AI suggestion did not check FDA registration, licenses, or platform eligibility and does not mark the category as verified."}
+            </Text>
+          </VStack>
+        ) : suggestion ? (
           <VStack gap={1}>
             <Text weight="semibold">
               {thai ? "AI แนะนำหมวด:" : "AI suggestion:"} {categoryLabel} ({suggestion.categoryId}) · {confidenceLabel}

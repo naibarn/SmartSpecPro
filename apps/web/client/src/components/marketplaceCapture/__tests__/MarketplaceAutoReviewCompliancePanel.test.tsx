@@ -189,6 +189,76 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
     });
   });
 
+  it("shows a saved classification as a compact warning without repeating the AI save action", () => {
+    const suggestion = {
+      categoryId: "COSMETICS",
+      productKind: "COSMETIC",
+      confidence: "high",
+      summary: "A rinse-off body cleanser for external skin use.",
+      evidence: ["The title says shower cream", "The image shows a body wash bottle"],
+      uncertainties: ["No product registration details were provided"],
+      skillId: "marketplace-product-classifier",
+      skillVersion: "1.0.0",
+      suggestedAt: "2026-12-01T00:00:00.000Z",
+    };
+    const { suggest, saveClassification } = setup({
+      data: {
+        ...profileResponse,
+        product: { ...profileResponse.product, classificationInputDigest: "digest-current" },
+        profile: { ...profileResponse.profile, categoryId: "COSMETICS", classificationStatus: "UNVERIFIED" },
+        classificationSuggestion: suggestion,
+        savedClassificationProposal: {
+          categoryId: "COSMETICS",
+          inputDigest: "digest-current",
+          suggestion,
+          savedAt: "2026-12-01T00:00:00.000Z",
+        },
+      },
+    });
+    render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
+
+    expect(screen.getByText(/category: cosmetic \(cosmetics\)/i)).toBeTruthy();
+    expect(screen.getByText(/not verified: no product registration details were provided/i)).toBeTruthy();
+    expect(screen.getByText(/did not check fda registration, licenses, or platform eligibility/i)).toBeTruthy();
+    expect(screen.queryByText("A rinse-off body cleanser for external skin use.")).toBeNull();
+    expect(screen.queryByText("The title says shower cream")).toBeNull();
+    expect(screen.queryByRole("button", { name: /save ai category and analysis/i })).toBeNull();
+    expect(suggest).not.toHaveBeenCalled();
+    expect(saveClassification).not.toHaveBeenCalled();
+  });
+
+  it("does not reuse a saved proposal after the product input changes", () => {
+    const suggestion = {
+      categoryId: "COSMETICS",
+      productKind: "COSMETIC",
+      confidence: "high",
+      summary: "A rinse-off body cleanser for external skin use.",
+      evidence: ["The product image shows a body wash bottle"],
+      uncertainties: ["No product registration details were provided"],
+      skillId: "marketplace-product-classifier",
+      skillVersion: "1.0.0",
+      suggestedAt: "2026-12-01T00:00:00.000Z",
+    };
+    setup({
+      data: {
+        ...profileResponse,
+        product: { ...profileResponse.product, classificationInputDigest: "digest-new" },
+        profile: { ...profileResponse.profile, categoryId: "COSMETICS", classificationStatus: "UNVERIFIED" },
+        classificationSuggestion: suggestion,
+        savedClassificationProposal: {
+          categoryId: "COSMETICS",
+          inputDigest: "digest-old",
+          suggestion,
+          savedAt: "2026-12-01T00:00:00.000Z",
+        },
+      },
+    });
+    render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
+
+    expect(screen.getByText("A rinse-off body cleanser for external skin use.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /save ai category and analysis/i })).toBeTruthy();
+  });
+
   it("keeps an existing risk signal visible when the AI category suggestion conflicts", () => {
     const suggestion = {
       categoryId: "COSMETICS",

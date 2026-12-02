@@ -501,6 +501,50 @@ export async function getMarketplaceProductComplianceProfile(input: {
     eq(legacyComplianceAssessments.tenantId, input.tenantId),
     eq(legacyComplianceAssessments.productId, input.productId),
   )).orderBy(desc(legacyComplianceAssessments.createdAt)).limit(1) : [];
+  const savedProposalEvents = await db.select({
+    metadata: legacyComplianceAuditEvents.metadata,
+    createdAt: legacyComplianceAuditEvents.createdAt,
+  }).from(legacyComplianceAuditEvents).where(and(
+    eq(legacyComplianceAuditEvents.tenantId, input.tenantId),
+    eq(legacyComplianceAuditEvents.subjectRef, `marketplace-product:${input.productId}`),
+    eq(legacyComplianceAuditEvents.eventType, "PRODUCT_CLASSIFICATION_PROPOSED"),
+  )).orderBy(desc(legacyComplianceAuditEvents.createdAt)).limit(50);
+  const savedProposalEvent = savedProposalEvents.find((event) => {
+    const metadata = event.metadata;
+    return metadata.inputDigest === classificationSource.inputDigest &&
+      metadata.categoryId === profile?.categoryId &&
+      isRecord(metadata.suggestion);
+  });
+  const savedProposalMetadata = savedProposalEvent?.metadata;
+  const rawSavedSuggestion = savedProposalMetadata && isRecord(savedProposalMetadata.suggestion)
+    ? savedProposalMetadata.suggestion
+    : null;
+  const savedProposalSuggestion = rawSavedSuggestion
+    ? marketplaceProductClassificationSuggestionSchema.safeParse({
+        categoryId: rawSavedSuggestion.categoryId,
+        productKind: rawSavedSuggestion.productKind,
+        confidence: rawSavedSuggestion.confidence,
+        summary: rawSavedSuggestion.summary,
+        evidence: rawSavedSuggestion.evidence,
+        uncertainties: rawSavedSuggestion.uncertainties,
+      })
+    : null;
+  const savedClassificationProposal = savedProposalEvent && savedProposalMetadata &&
+    savedProposalSuggestion?.success && savedProposalMetadata.categoryId === savedProposalSuggestion.data.categoryId
+    ? {
+        categoryId: savedProposalSuggestion.data.categoryId,
+        inputDigest: classificationSource.inputDigest,
+        suggestion: {
+          ...savedProposalSuggestion.data,
+          skillId: "marketplace-product-classifier",
+          skillVersion: typeof rawSavedSuggestion?.skillVersion === "string" ? rawSavedSuggestion.skillVersion : "unknown",
+          suggestedAt: typeof rawSavedSuggestion?.suggestedAt === "string"
+            ? rawSavedSuggestion.suggestedAt
+            : savedProposalEvent.createdAt.toISOString(),
+        },
+        savedAt: savedProposalEvent.createdAt.toISOString(),
+      }
+    : null;
   return {
     product: {
       id: product.id,
@@ -511,6 +555,7 @@ export async function getMarketplaceProductComplianceProfile(input: {
       classificationInputDigest: classificationSource.inputDigest,
     },
     classificationSuggestion,
+    savedClassificationProposal,
     profile: profile ? {
       id: profile.id,
       categoryId: profile.categoryId,

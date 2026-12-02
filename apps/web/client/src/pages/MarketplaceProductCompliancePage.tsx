@@ -284,6 +284,7 @@ export default function MarketplaceProductCompliancePage() {
         classificationStatus={profile.classificationStatus}
         productIdentity={profile.productIdentity as Record<string, unknown>}
         classificationSuggestion={profileQuery.data.classificationSuggestion}
+        savedClassificationProposal={profileQuery.data.savedClassificationProposal}
         classificationInputDigest={product.classificationInputDigest}
         assessmentReasonCodes={findings.flatMap((finding) =>
           typeof finding.reasonCode === "string" ? [finding.reasonCode] : [],

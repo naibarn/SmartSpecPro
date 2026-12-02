@@ -170,10 +170,12 @@ export function MarketplaceAutoReviewCompliancePanel({ productId }: { productId:
           classificationStatus={profile.classificationStatus}
           productIdentity={profile.productIdentity as Record<string, unknown>}
           classificationSuggestion={profileQuery.data.classificationSuggestion}
+          savedClassificationProposal={profileQuery.data.savedClassificationProposal}
           classificationInputDigest={profileQuery.data.product.classificationInputDigest}
           assessmentReasonCodes={findings.flatMap(finding => typeof finding.reasonCode === "string" ? [finding.reasonCode] : [])}
           assessmentDecision={assessment?.decision}
           verificationStatus={assessment?.verificationStatus}
+          compactSavedClassification
         />
         <HStack gap={2} wrap="wrap">
           <Badge label={`${copy.classification}: ${profile.categoryId ?? copy.categoryUnknown} · ${humanize(profile.classificationStatus)}`} variant={profile.classificationStatus === "VERIFIED" ? "success" : "warning"} />

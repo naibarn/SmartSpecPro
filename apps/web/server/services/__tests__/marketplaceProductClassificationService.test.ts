@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import crypto from "node:crypto";
 
 const mocks = vi.hoisted(() => ({
   getDb: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock("../appRuntimeConfig", () => ({
 }));
 
 import {
+  getMarketplaceProductComplianceProfile,
   saveMarketplaceProductComplianceClassification,
   suggestMarketplaceProductClassification,
 } from "../marketplaceProductComplianceService";
@@ -290,5 +292,97 @@ describe("suggestMarketplaceProductClassification", () => {
         },
       },
     });
+  });
+
+  it("returns the saved proposal only for the current product input and profile category", async () => {
+    const description = [product.descriptionText, JSON.stringify(product.descriptionJson)].join("\n");
+    const inputDigest = crypto.createHash("sha256").update(JSON.stringify({
+      productId: product.id,
+      productName: product.productName,
+      brand: product.brand,
+      marketplaceCategoryHint: product.productCategory,
+      description,
+      specs: JSON.stringify(product.specsJson),
+      images: [{ storageKey: null, sourceUrl: productImages[0].originalSourceUrl, sortOrder: 0 }],
+    })).digest("hex");
+    const suggestedAt = "2026-12-01T00:00:00.000Z";
+    const candidate = {
+      categoryId: "COSMETICS",
+      productKind: "COSMETIC",
+      confidence: "high",
+      summary: "A rinse-off body cleanser for external skin use.",
+      evidence: ["The title says shower cream", "The product image shows a body wash bottle"],
+      uncertainties: ["Product authorization was not checked"],
+    };
+    const proposalEventDate = new Date("2026-12-01T01:00:00.000Z");
+    const profile = {
+      id: "profile-1",
+      categoryId: "COSMETICS",
+      classificationStatus: "UNVERIFIED",
+      productAuthorizationStatus: "UNVERIFIED",
+      advertisingAuthorizationStatus: "UNVERIFIED",
+      productIdentity: { brand: product.brand },
+      verifiedAt: null,
+      updatedAt: proposalEventDate,
+    };
+    setSelectResults([
+      [product],
+      productImages,
+      [{ metadata: { inputDigest, skillVersion: "1.0.0", suggestion: candidate }, createdAt: new Date(suggestedAt) }],
+      [profile],
+      [],
+      [],
+      [{
+        metadata: {
+          inputDigest,
+          categoryId: "COSMETICS",
+          classificationStatus: "UNVERIFIED",
+          suggestion: { ...candidate, skillId: "marketplace-product-classifier", skillVersion: "1.0.0", suggestedAt },
+        },
+        createdAt: proposalEventDate,
+      }],
+    ]);
+
+    const result = await getMarketplaceProductComplianceProfile({
+      tenantId: "tenant-1",
+      userId: 9,
+      productId: "product-1",
+    });
+
+    expect(result.product.classificationInputDigest).toBe(inputDigest);
+    expect(result.savedClassificationProposal).toMatchObject({
+      categoryId: "COSMETICS",
+      inputDigest,
+      suggestion: {
+        categoryId: "COSMETICS",
+        summary: candidate.summary,
+        evidence: candidate.evidence,
+        skillVersion: "1.0.0",
+      },
+      savedAt: proposalEventDate.toISOString(),
+    });
+
+    setSelectResults([
+      [product],
+      productImages,
+      [{ metadata: { inputDigest, skillVersion: "1.0.0", suggestion: candidate }, createdAt: new Date(suggestedAt) }],
+      [profile],
+      [],
+      [],
+      [{
+        metadata: {
+          inputDigest: "stale-product-input",
+          categoryId: "COSMETICS",
+          suggestion: { ...candidate, skillId: "marketplace-product-classifier", skillVersion: "1.0.0", suggestedAt },
+        },
+        createdAt: proposalEventDate,
+      }],
+    ]);
+    const changedProductResult = await getMarketplaceProductComplianceProfile({
+      tenantId: "tenant-1",
+      userId: 9,
+      productId: "product-1",
+    });
+    expect(changedProductResult.savedClassificationProposal).toBeNull();
   });
 });

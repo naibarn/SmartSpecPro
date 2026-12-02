@@ -113,10 +113,16 @@ describe("MarketplaceProductCompliancePage", () => {
     setup({
       data: {
         ...profileResponse,
-        product: { ...profileResponse.product, productName: "Women's athletic shorts" },
+        product: { ...profileResponse.product, productName: "Women's athletic shorts", classificationInputDigest: "digest-current" },
         profile: { ...profileResponse.profile, categoryId: "GENERAL", classificationStatus: "UNVERIFIED" },
         latestAssessment: null,
         classificationSuggestion: suggestion,
+        savedClassificationProposal: {
+          categoryId: "GENERAL",
+          inputDigest: "digest-current",
+          suggestion,
+          savedAt: "2026-12-02T00:00:00.000Z",
+        },
       },
     });
     render(<MarketplaceProductCompliancePage />);
@@ -125,6 +131,7 @@ describe("MarketplaceProductCompliancePage", () => {
     expect(screen.getByText(suggestion.summary)).toBeTruthy();
     for (const evidence of suggestion.evidence) expect(screen.getByText(evidence)).toBeTruthy();
     expect(screen.getByText(/no product authorization evidence was provided/i)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /save ai category and analysis/i })).toBeNull();
   });
 
   it("lets the user save the AI category and complete analysis when the category already matches", async () => {
