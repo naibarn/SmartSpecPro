@@ -1,5 +1,5 @@
 {
-  "generation": 14,
+  "generation": 15,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -514,7 +514,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+      "evidence_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -541,6 +541,16 @@
           "path": "apps/web/server/services/marketplaceProductComplianceService.ts",
           "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
           "summary": "Saving a proposed category now stores the full current Skill suggestion, input digest and unverified state in the tenant/product-scoped audit event."
+        },
+        {
+          "path": "apps/web/server/services/marketplaceProductComplianceService.ts",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Skill AI classification now persists to dedicated AI-suggested category fields on the tenant/product compliance profile, without overwriting the marketplace-captured category or marking authorization verified."
+        },
+        {
+          "path": "apps/web/drizzle/0469_marketplace_ai_compliance_categories.sql",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Additive migration adds independent AI category, kind, confidence, source digest and update timestamp fields."
         }
       ],
       "implementation_status": "PARTIAL",
@@ -570,9 +580,29 @@
           "path": "apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
           "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
           "summary": "Regression verifies the proposed-category audit event keeps category, product kind, confidence, full summary, evidence and uncertainties; authorization remains UNVERIFIED."
+        },
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Focused persistence regression: Skill AI candidate classification is stored in the tenant/product compliance profile separately from marketplace-captured category and keeps authorization unverified."
+        },
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceProductAiCategoryFilter.test.ts",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Focused API/service regression: AI-detected taxonomy filtering is tenant-scoped and independent of captured marketplace category; unclassified products remain filterable."
+        },
+        {
+          "path": "apps/web/drizzle/marketplaceAiComplianceCategoriesMigration.test.ts",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Additive migration regression covers dedicated AI classification fields and index without replacing marketplace capture fields."
+        },
+        {
+          "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3174384b440cc6996fff8b0cf6146d78ba6ade7-334590ffe9b1-789.json",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Exact-source legacy-debian-dev release receipt; web and Node worker match canonical SHA, health HTTP 200. Public Marketplace Capture route returned HTTP 200 and deployed JS asset contains the AI category filter."
         }
       ],
-      "verification_method": "Focused signal inference and UI regressions; exact-source build/deployment. The metadata heuristic is advisory and does not prove legal classification or product authorization. A focused regression now verifies the saved proposal retains the complete Skill snapshot without promoting its verification status."
+      "verification_method": "Focused Vitest regressions, migration application/schema inspection, exact-source build and legacy-debian-dev runtime verification."
     },
     {
       "applicability": "APPLICABLE",
@@ -1963,7 +1993,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+      "evidence_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -2005,6 +2035,16 @@
           "path": "apps/web/client/src/pages/MarketplaceProductCompliancePage.tsx",
           "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
           "summary": "The product Compliance page now shows the full Skill category, confidence, summary, evidence bullets and uncertainty using the shared preflight panel; its self-link is hidden."
+        },
+        {
+          "path": "apps/web/client/src/pages/MarketplaceCaptureProducts.tsx",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Marketplace Capture exposes a separate AI-detected category filter and product-card category/confidence state, distinct from the captured marketplace category."
+        },
+        {
+          "path": "apps/web/server/services/marketplaceProductService.ts",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "List filtering queries the tenant/product AI-suggested taxonomy independently and supports unclassified products."
         }
       ],
       "implementation_status": "PARTIAL",
@@ -2049,9 +2089,29 @@
           "path": "apps/web/client/src/pages/__tests__/MarketplaceProductCompliancePage.test.tsx",
           "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
           "summary": "Focused page regression verifies category/confidence heading, full Skill summary, evidence bullets and uncertainty; 4 focused files / 17 tests passed."
+        },
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Focused persistence regression: Skill AI candidate classification is stored in the tenant/product compliance profile separately from marketplace-captured category and keeps authorization unverified."
+        },
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceProductAiCategoryFilter.test.ts",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Focused API/service regression: AI-detected taxonomy filtering is tenant-scoped and independent of captured marketplace category; unclassified products remain filterable."
+        },
+        {
+          "path": "apps/web/drizzle/marketplaceAiComplianceCategoriesMigration.test.ts",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Additive migration regression covers dedicated AI classification fields and index without replacing marketplace capture fields."
+        },
+        {
+          "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3174384b440cc6996fff8b0cf6146d78ba6ade7-334590ffe9b1-789.json",
+          "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+          "summary": "Exact-source legacy-debian-dev release receipt; web and Node worker match canonical SHA, health HTTP 200. Public Marketplace Capture route returned HTTP 200 and deployed JS asset contains the AI category filter."
         }
       ],
-      "verification_method": "Focused Vitest regressions for risk-signal inference, Auto Review setup, and Vertical Drama Product Tie-in; exact-source build and legacy-debian-dev runtime receipt. This does not close full cross-surface coverage or authenticated UAT. Compliance page rendering and exact-source DEV release are now included; authenticated UI UAT remains open."
+      "verification_method": "Focused UI/service API regressions, exact-source build and deployed public Marketplace Capture route/asset verification."
     },
     {
       "applicability": "APPLICABLE",
