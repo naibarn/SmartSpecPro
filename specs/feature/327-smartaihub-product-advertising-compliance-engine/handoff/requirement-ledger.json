@@ -1,5 +1,5 @@
 {
-  "generation": 15,
+  "generation": 16,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -1993,7 +1993,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+      "evidence_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -2045,6 +2045,11 @@
           "path": "apps/web/server/services/marketplaceProductService.ts",
           "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
           "summary": "List filtering queries the tenant/product AI-suggested taxonomy independently and supports unclassified products."
+        },
+        {
+          "path": "apps/web/client/src/pages/MarketplaceCaptureProducts.tsx",
+          "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+          "summary": "Marketplace Capture cards always show the AI category, confidence and unverified status, or visibly indicate that AI classification has not run; the product compliance link is styled consistently with neighboring action buttons."
         }
       ],
       "implementation_status": "PARTIAL",
@@ -2109,9 +2114,19 @@
           "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3174384b440cc6996fff8b0cf6146d78ba6ade7-334590ffe9b1-789.json",
           "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
           "summary": "Exact-source legacy-debian-dev release receipt; web and Node worker match canonical SHA, health HTTP 200. Public Marketplace Capture route returned HTTP 200 and deployed JS asset contains the AI category filter."
+        },
+        {
+          "path": "apps/web/client/src/pages/__tests__/MarketplaceCaptureProducts.complianceCard.test.ts",
+          "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+          "summary": "Focused card UI contract regression verifies the AI-detected category/confidence and unclassified state are shown, and the Product compliance destination has consistent button styling; 2 focused files / 3 tests passed."
+        },
+        {
+          "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d881e9467ac391fc74140353e6e07e9562faa7b3-b03417757f1e-791.json",
+          "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+          "summary": "Exact-source legacy-debian-dev release receipt: web and Node worker match d881e946, health HTTP 200, target smartaihub.app. Public Marketplace Capture SPA route and product-card JS asset both returned HTTP 200."
         }
       ],
-      "verification_method": "Focused UI/service API regressions, exact-source build and deployed public Marketplace Capture route/asset verification."
+      "verification_method": "Focused UI source-contract tests, exact-source Legacy DEV deployment receipt, and public route plus deployed asset HTTP checks."
     },
     {
       "applicability": "APPLICABLE",

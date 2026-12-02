@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+    "expected_canonical_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
     "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Marketplace Capture now persists the Skill-detected product category as a dedicated AI suggestion (category, kind, confidence, source-input digest and timestamp) in the tenant/product compliance profile; this field is independent of marketplace-captured category and remains unverified. The Marketplace Capture list has a separate AI-detected category filter, including unclassified products, with tenant-scoped filtering. Migration 0469 is applied in development. Three focused Vitest files / 9 tests passed; exact-source legacy-debian-dev release is verified and the public route plus deployed JS asset were checked. Overall SPEC remains PARTIAL; generated-media coverage, broader publishing integration and authenticated tenant-isolation UAT remain open.",
+    "resume_point": "Marketplace Capture product cards now always display the Skill AI category status: suggested category, confidence and “AI suggested · unverified”, or an explicit not-classified state. The product-compliance destination remains a navigation link but is styled like adjacent card action buttons. The UI-only change is integrated at d881e946 and deployed on legacy-debian-dev; focused UI contract tests passed, and the public SPA route and JS asset returned HTTP 200. SPEC-327 remains PARTIAL; generated-media coverage, broader publishing integration and authenticated tenant-isolation UAT remain open.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -99,7 +99,7 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:787dc1ff97fdc69f708f798a18d69c45d470613c64b8f35f1ec754897172f7fd",
+    "artifact_digest": "sha256:23dcc8baba39dd86d1f251612bce6e11bb62adadd2d92490559f04b96e33962a",
     "environment": "DEV (legacy-debian-dev; modular-debian-dev unchanged)",
     "evidence": [
       {
@@ -195,10 +195,17 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
         "target": "legacy-debian-dev"
+      },
+      {
+        "artifact_digest": "sha256:23dcc8baba39dd86d1f251612bce6e11bb62adadd2d92490559f04b96e33962a",
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d881e9467ac391fc74140353e6e07e9562faa7b3-b03417757f1e-791.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
-    "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+    "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
     "status": "PASS"
   },
   "disposition": {
@@ -217,7 +224,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 40,
+  "generation": 42,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -252,7 +259,8 @@
       "a8c109e14e609abf1b50dd3b5479cb683d80959a",
       "10c3be92cd89b4ae88cde8fccce18ebadad93894",
       "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
-      "c3174384b440cc6996fff8b0cf6146d78ba6ade7"
+      "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+      "d881e9467ac391fc74140353e6e07e9562faa7b3"
     ],
     "mapping": [
       {
@@ -289,9 +297,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+    "canonical_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
     "integrated": true,
-    "integrated_at": "2026-12-02T09:26:21+07:00"
+    "integrated_at": "2026-12-02T09:58:53+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -654,7 +662,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+        "evidence_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -706,6 +714,11 @@
             "path": "apps/web/server/services/marketplaceProductService.ts",
             "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
             "summary": "List filtering queries the tenant/product AI-suggested taxonomy independently and supports unclassified products."
+          },
+          {
+            "path": "apps/web/client/src/pages/MarketplaceCaptureProducts.tsx",
+            "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+            "summary": "Marketplace Capture cards always show the AI category, confidence and unverified status, or visibly indicate that AI classification has not run; the product compliance link is styled consistently with neighboring action buttons."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -770,9 +783,19 @@
             "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3174384b440cc6996fff8b0cf6146d78ba6ade7-334590ffe9b1-789.json",
             "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
             "summary": "Exact-source legacy-debian-dev release receipt; web and Node worker match canonical SHA, health HTTP 200. Public Marketplace Capture route returned HTTP 200 and deployed JS asset contains the AI category filter."
+          },
+          {
+            "path": "apps/web/client/src/pages/__tests__/MarketplaceCaptureProducts.complianceCard.test.ts",
+            "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+            "summary": "Focused card UI contract regression verifies the AI-detected category/confidence and unclassified state are shown, and the Product compliance destination has consistent button styling; 2 focused files / 3 tests passed."
+          },
+          {
+            "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d881e9467ac391fc74140353e6e07e9562faa7b3-b03417757f1e-791.json",
+            "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+            "summary": "Exact-source legacy-debian-dev release receipt: web and Node worker match d881e946, health HTTP 200, target smartaihub.app. Public Marketplace Capture SPA route and product-card JS asset both returned HTTP 200."
           }
         ],
-        "verification_method": "Focused UI/service API regressions, exact-source build and deployed public Marketplace Capture route/asset verification."
+        "verification_method": "Focused UI source-contract tests, exact-source Legacy DEV deployment receipt, and public route plus deployed asset HTTP checks."
       },
       "REQ-3FF8B10091DB": {
         "applicability": "APPLICABLE",
@@ -2706,7 +2729,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-12-02T02:37:07.382529Z",
+  "updated_at": "2026-12-02T03:15:24.586422Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -2789,6 +2812,16 @@
         "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3174384b440cc6996fff8b0cf6146d78ba6ade7-334590ffe9b1-789.json",
         "source_sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
         "summary": "Exact-source legacy-debian-dev release receipt; web and Node worker match canonical SHA, health HTTP 200. Public Marketplace Capture route returned HTTP 200 and deployed JS asset contains the AI category filter."
+      },
+      {
+        "path": "apps/web/client/src/pages/__tests__/MarketplaceCaptureProducts.complianceCard.test.ts",
+        "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+        "summary": "Focused card UI contract regression verifies the AI-detected category/confidence and unclassified state are shown, and the Product compliance destination has consistent button styling; 2 focused files / 3 tests passed."
+      },
+      {
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d881e9467ac391fc74140353e6e07e9562faa7b3-b03417757f1e-791.json",
+        "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+        "summary": "Exact-source legacy-debian-dev release receipt: web and Node worker match d881e946, health HTTP 200, target smartaihub.app. Public Marketplace Capture SPA route and product-card JS asset both returned HTTP 200."
       }
     ],
     "freshness": "FRESH",
@@ -2796,7 +2829,7 @@
       "package",
       "integration"
     ],
-    "sha": "c3174384b440cc6996fff8b0cf6146d78ba6ade7",
+    "sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
     "status": "PARTIAL",
     "task_regressions": []
   }
