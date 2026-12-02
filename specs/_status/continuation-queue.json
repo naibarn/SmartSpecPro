@@ -5277,7 +5277,7 @@
       "decision": "CONTINUE_REQUIRED",
       "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine",
       "priority": "P0",
-      "rationale": "Extend compliance and recovery UI across remaining Auto Review/Mini App surfaces, then complete authorized legal-source review and authenticated tenant-isolation UAT. Keep the SPEC PARTIAL until each applicable acceptance test is evidenced.",
+      "rationale": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
       "record_key": "canonical:specs/feature/327-smartaihub-product-advertising-compliance-engine",
       "spec_id": "327"
     },

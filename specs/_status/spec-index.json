@@ -48,8 +48,8 @@
     "record_kind.PLANNING_ARTIFACT": 114,
     "record_kind.PROJECT_REQUIREMENTS": 17,
     "verification.NOT_RUN": 1,
-    "verification.PARTIAL": 17,
-    "verification.PASS": 7,
+    "verification.PARTIAL": 18,
+    "verification.PASS": 6,
     "verification.PENDING": 1,
     "verification.UNKNOWN": 477,
     "verification.VALIDATION_PENDING": 1
@@ -139660,7 +139660,7 @@
     {
       "acceptance": "PARTIAL",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "1a9da31aab33d51a2b707012b89e5ff770556b7c",
+      "canonical_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
       "completion_eligible": false,
       "completion_reasons": [
         "lifecycle has not reached implementation completion",
@@ -139716,8 +139716,8 @@
         "requirement REQ-67A86382413F is PARTIAL",
         "requirement REQ-3D95DB408DB3 is PARTIAL",
         "requirement REQ-85A2DD68A4BA is PARTIAL",
-        "required acceptance evidence is missing",
-        "verification evidence is not bound to the canonical SHA"
+        "required verification evidence is missing",
+        "required acceptance evidence is missing"
       ],
       "confidence": "HIGH",
       "configured_root": "specs/feature",
@@ -139728,6 +139728,45 @@
         "TEST": 0
       },
       "declared_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-legacy-adapter-and-generation-integration: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-legacy-adapter-and-generation-integration",
+          "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/deep_implement_config.json",
+          "source_digest": "a58b15708105bfccf98f3a00c75677d76505b081962bb01a2d5475f8811c527d",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-immediate-and-scheduled-publish-gates: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-immediate-and-scheduled-publish-gates",
+          "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/deep_implement_config.json",
+          "source_digest": "a58b15708105bfccf98f3a00c75677d76505b081962bb01a2d5475f8811c527d",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-05-user-and-admin-compliance-ui: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-05-user-and-admin-compliance-ui",
+          "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/deep_implement_config.json",
+          "source_digest": "a58b15708105bfccf98f3a00c75677d76505b081962bb01a2d5475f8811c527d",
+          "value": "checkpointed"
+        },
         {
           "authority": "AUTHOR_ASSERTION_CANDIDATE",
           "claim_kind": "DECLARED_STATUS",
@@ -139757,9 +139796,9 @@
       "disposition": "ACTIVE_CANONICAL",
       "evidence_freshness": "FRESH",
       "implementation_last_touched_at": null,
-      "last_reconciled": "2026-11-30T11:48:55.946950Z",
+      "last_reconciled": "2026-12-01T05:12:48.156238Z",
       "lifecycle": "PARTIAL_INTEGRATED",
-      "next_action": "Extend compliance and recovery UI across remaining Auto Review/Mini App surfaces, then complete authorized legal-source review and authenticated tenant-isolation UAT. Keep the SPEC PARTIAL until each applicable acceptance test is evidenced.",
+      "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
       "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine",
       "primary_blocker": null,
       "problem": null,
@@ -139779,6 +139818,45 @@
         "declared_claims": [
           {
             "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-03-legacy-adapter-and-generation-integration: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-03-legacy-adapter-and-generation-integration",
+            "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/deep_implement_config.json",
+            "source_digest": "a58b15708105bfccf98f3a00c75677d76505b081962bb01a2d5475f8811c527d",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-04-immediate-and-scheduled-publish-gates: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-04-immediate-and-scheduled-publish-gates",
+            "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/deep_implement_config.json",
+            "source_digest": "a58b15708105bfccf98f3a00c75677d76505b081962bb01a2d5475f8811c527d",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-05-user-and-admin-compliance-ui: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-05-user-and-admin-compliance-ui",
+            "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/deep_implement_config.json",
+            "source_digest": "a58b15708105bfccf98f3a00c75677d76505b081962bb01a2d5475f8811c527d",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
             "claim_kind": "DECLARED_STATUS",
             "confidence": "LOW",
             "excerpt": "status: IMPLEMENTATION_IN_PROGRESS",
@@ -139788,23 +139866,85 @@
             "value": "IMPLEMENTATION_IN_PROGRESS"
           }
         ],
-        "deployment_reality": "Both DEV targets are runtime-verified; latest Legacy runtime is 1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7; Production remains untouched.",
+        "deployment_reality": "MODULAR_DEV_TARGET_SERVING",
         "evidence": [
           {
-            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-11-30.md",
-            "source_sha": "9079aca25c5e777b5287a0c558fd5426fbfd8d56"
+            "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
+            "kind": "NORMATIVE_SPEC",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md"
           },
           {
-            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
-            "source_sha": "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7"
+            "digest": "ba66891988f5052b5c35ef27ef2cf6a555f29cb5d8471931db382873a1a5830b",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/claude-plan.md"
+          },
+          {
+            "digest": "7735e8da9ea69a1afe842266527e2b1778d922bc9ba4e328cff8d52aacbfe908",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/claude-spec.md"
+          },
+          {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/.deep_implement_state.lock"
+          },
+          {
+            "digest": "3cc292a9d2aa0dc93ca70a3b0e88358b64cce5c0622ef54b559bc2758bcafabd",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "a58b15708105bfccf98f3a00c75677d76505b081962bb01a2d5475f8811c527d",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/deep_implement_config.json"
+          },
+          {
+            "digest": "14e640a54486c31fcd211c0f27268704533c4d9201dec7f75c3ed9fe7b2c2419",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "3e0f41aca2ca60a1969daeccff8b5867e0651e6c57d0fbc9318c03011c10509b",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/index.md"
+          },
+          {
+            "digest": "ce76d4ad0bac951c9881c326a4990f3afe480e9eb5359e1dc8dab4a4f3cfac2e",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-01-core-compliance-contract-and-schema.md"
+          },
+          {
+            "digest": "b53e1c9f526219c6f6d7e2b730e78608d3d3d6e67029bd24cd358db2a9202453",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-02-policy-registry-api-and-module-sdk.md"
+          },
+          {
+            "digest": "4a324eabdc6e69d943696b85cc39ddfb8248801e59dc80857e1c86f69f9c2ec8",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-03-legacy-adapter-and-generation-integration.md"
+          },
+          {
+            "digest": "52b3bcc0767a1828d6afdd94823f78b398452e13ac8eb1cbd2781a4bd23549b0",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-04-immediate-and-scheduled-publish-gates.md"
+          },
+          {
+            "digest": "138e4bd6bd637000d23fe16960d96a6cd090ff9c1cd570fdc7375db143d5b1d2",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-05-user-and-admin-compliance-ui.md"
+          },
+          {
+            "digest": "cd81097fe6ea276573e125c491bc4ced189fc40bf6542709e4fa7dd518842d4a",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/sections/section-06-regression-migrations-and-dev-runtime.md"
           }
         ],
-        "implementation_equivalence": "PARTIALLY_IMPLEMENTED_WITH_OPEN_REQUIREMENTS",
+        "implementation_equivalence": "NOT_IMPLEMENTED_AT_ACTIVATION",
         "residual_requirements": [
-          "authorized Thai legal/platform policy review",
-          "universal script/storyboard/media generation checkpoints",
-          "recovery actions across Auto Review and Social Publishing",
-          "authenticated tenant-isolation browser UAT"
+          "shared policy engine",
+          "publish enforcement",
+          "user/admin UI",
+          "migration and runtime proof"
         ],
         "security_data_compliance_obligations": "CURRENT",
         "successor_or_supersession": "NO_REPLACEMENT_SPEC; ADDS_SHARED_SERVICE"
@@ -139816,16 +139956,56 @@
       },
       "revision": "1.0",
       "root_kind": "CANONICAL",
-      "section_status_claims": [],
+      "section_status_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-legacy-adapter-and-generation-integration: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-legacy-adapter-and-generation-integration",
+          "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/deep_implement_config.json",
+          "source_digest": "a58b15708105bfccf98f3a00c75677d76505b081962bb01a2d5475f8811c527d",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-immediate-and-scheduled-publish-gates: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-immediate-and-scheduled-publish-gates",
+          "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/deep_implement_config.json",
+          "source_digest": "a58b15708105bfccf98f3a00c75677d76505b081962bb01a2d5475f8811c527d",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-05-user-and-admin-compliance-ui: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-05-user-and-admin-compliance-ui",
+          "source": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation/deep_implement_config.json",
+          "source_digest": "a58b15708105bfccf98f3a00c75677d76505b081962bb01a2d5475f8811c527d",
+          "value": "checkpointed"
+        }
+      ],
       "slug": "327-smartaihub-product-advertising-compliance-engine",
-      "spec_created_at": null,
+      "spec_created_at": "2026-11-30T18:51:13+07:00",
       "spec_id": "327",
-      "spec_last_changed_at": null,
+      "spec_last_changed_at": "2026-11-30T18:51:13+07:00",
       "spec_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
       "successors": [],
       "title": "Shared Product Advertising Compliance Engine for SmartAIHub and SmartSIHub",
       "true_blockers": 0,
-      "verification": "PASS"
+      "verification": "PARTIAL"
     },
     {
       "acceptance": "UNKNOWN",

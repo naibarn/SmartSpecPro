@@ -1,5 +1,5 @@
 {
-  "generation": 13,
+  "generation": 14,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -206,7 +206,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+      "evidence_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -223,6 +223,11 @@
           "path": "apps/web/shared/marketplaceProductRiskSignals.test.ts",
           "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
           "summary": "Text keywords no longer determine legal product group. Skill output is an advisory candidate with confidence/evidence and never sets legal category or license verification."
+        },
+        {
+          "path": "apps/web/server/services/marketplaceProductComplianceService.ts",
+          "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+          "summary": "The saved Skill candidate remains explanatory evidence only; saved category and authorization statuses remain explicitly unverified."
         }
       ],
       "implementation_status": "PARTIAL",
@@ -242,9 +247,14 @@
           "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
           "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
           "summary": "Seven focused Vitest files / 31 tests passed; exact-source Vite/backend build and DEV runtime health verified. Full acceptance remains partial."
+        },
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
+          "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+          "summary": "Focused test confirms full narrative is persisted while classification status remains UNVERIFIED; no legal or license clearance is inferred."
         }
       ],
-      "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+      "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence. The save-event test verifies that preserving the full AI narrative does not convert it into a legal decision."
     },
     {
       "applicability": "APPLICABLE",
@@ -504,7 +514,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+      "evidence_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -526,6 +536,11 @@
           "path": "apps/web/server/services/marketplaceProductClassificationSkillRunner.ts",
           "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
           "summary": "A vision-capable Skill now classifies product image, name, description and specs into a candidate product group; product and advertising authorization remain separately unverified."
+        },
+        {
+          "path": "apps/web/server/services/marketplaceProductComplianceService.ts",
+          "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+          "summary": "Saving a proposed category now stores the full current Skill suggestion, input digest and unverified state in the tenant/product-scoped audit event."
         }
       ],
       "implementation_status": "PARTIAL",
@@ -550,9 +565,14 @@
           "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
           "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
           "summary": "Seven focused Vitest files / 31 tests passed; exact-source Vite/backend build and DEV runtime health verified. Full acceptance remains partial."
+        },
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
+          "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+          "summary": "Regression verifies the proposed-category audit event keeps category, product kind, confidence, full summary, evidence and uncertainties; authorization remains UNVERIFIED."
         }
       ],
-      "verification_method": "Focused signal inference and UI regressions; exact-source build/deployment. The metadata heuristic is advisory and does not prove legal classification or product authorization."
+      "verification_method": "Focused signal inference and UI regressions; exact-source build/deployment. The metadata heuristic is advisory and does not prove legal classification or product authorization. A focused regression now verifies the saved proposal retains the complete Skill snapshot without promoting its verification status."
     },
     {
       "applicability": "APPLICABLE",
@@ -1943,7 +1963,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+      "evidence_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -1980,6 +2000,11 @@
           "path": "apps/web/client/src/components/marketplaceCapture/ProductComplianceRiskNotice.tsx",
           "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
           "summary": "Shared preflight invokes product classification before Auto Review and Vertical Drama Tie-in generation, shows category/evidence/uncertainty, surfaces conflicting signals and allows draft continuation."
+        },
+        {
+          "path": "apps/web/client/src/pages/MarketplaceProductCompliancePage.tsx",
+          "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+          "summary": "The product Compliance page now shows the full Skill category, confidence, summary, evidence bullets and uncertainty using the shared preflight panel; its self-link is hidden."
         }
       ],
       "implementation_status": "PARTIAL",
@@ -2019,9 +2044,14 @@
           "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
           "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
           "summary": "Seven focused Vitest files / 31 tests passed; exact-source Vite/backend build and DEV runtime health verified. Full acceptance remains partial."
+        },
+        {
+          "path": "apps/web/client/src/pages/__tests__/MarketplaceProductCompliancePage.test.tsx",
+          "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+          "summary": "Focused page regression verifies category/confidence heading, full Skill summary, evidence bullets and uncertainty; 4 focused files / 17 tests passed."
         }
       ],
-      "verification_method": "Focused Vitest regressions for risk-signal inference, Auto Review setup, and Vertical Drama Product Tie-in; exact-source build and legacy-debian-dev runtime receipt. This does not close full cross-surface coverage or authenticated UAT."
+      "verification_method": "Focused Vitest regressions for risk-signal inference, Auto Review setup, and Vertical Drama Product Tie-in; exact-source build and legacy-debian-dev runtime receipt. This does not close full cross-surface coverage or authenticated UAT. Compliance page rendering and exact-source DEV release are now included; authenticated UI UAT remains open."
     },
     {
       "applicability": "APPLICABLE",

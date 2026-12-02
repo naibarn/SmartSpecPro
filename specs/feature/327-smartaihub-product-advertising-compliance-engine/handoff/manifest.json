@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "e6e0935496927d4b53f1078b546825206fad3aa5",
+    "expected_canonical_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
     "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Classifier implementation a8c109e14e609abf1b50dd3b5479cb683d80959a is integrated on main. The verified canonical application source is e6e0935496927d4b53f1078b546825206fad3aa5, deployed and current on legacy-debian-dev. The shared preflight before Auto Review and Vertical Drama Tie-in runs the vision-capable marketplace-product-classifier Skill with up to three images, product name, description and specs; it shows category candidate, confidence, evidence and uncertainty, and saves only an unverified proposal. Product-name and free-text Marketplace-category keywords no longer decide product group; conflicting existing compliance signals remain visible. Seven focused Vitest files / 31 tests passed against the implementation source a8; exact canonical e6 build and release passed, web and Node worker are healthy, public Auto Review setup returned 200, and API smoke reached 12 routes with zero server errors. Authenticated UI UAT, remaining media/publish coverage and legal-policy review remain open.",
+    "resume_point": "The product detail action now uses a prominent Thai label “ดูผลวิเคราะห์และหมวดสินค้า” and opens the product Compliance page. That page displays the full Skill category, confidence, summary, evidence bullets and uncertainty via the shared preflight component. Saving a proposal now copies the complete current Skill suggestion and input digest into the tenant/product-scoped PRODUCT_CLASSIFICATION_PROPOSED audit event; status remains UNVERIFIED. Code source 68a3d2d754874b3c28e9daf0249fecdbcbf0714c is integrated and deployed on legacy-debian-dev. Four focused Vitest files / 17 tests passed; exact-source build, web/Node health and public product/Compliance routes verified. Authenticated browser UAT and remaining SPEC cross-surface/legal review remain open.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -99,7 +99,7 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:73c8b90a88cc10947b3ce9b65088dda7a6db1b963a582374877330f558c6257b",
+    "artifact_digest": "sha256:6fef892eab02e929e2dc0a67ead309ec000784b74544d25c5aeddf35cffaab9c",
     "environment": "DEV (legacy-debian-dev; modular-debian-dev unchanged)",
     "evidence": [
       {
@@ -181,10 +181,17 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "e6e0935496927d4b53f1078b546825206fad3aa5",
         "target": "legacy-debian-dev"
+      },
+      {
+        "artifact_digest": "sha256:6fef892eab02e929e2dc0a67ead309ec000784b74544d25c5aeddf35cffaab9c",
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-68a3d2d754874b3c28e9daf0249fecdbcbf0714c-f73d385aabdb-786.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
-    "source_sha": "e6e0935496927d4b53f1078b546825206fad3aa5",
+    "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
     "status": "PASS"
   },
   "disposition": {
@@ -203,7 +210,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 36,
+  "generation": 38,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -235,7 +242,9 @@
       "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
       "1a9da31aab33d51a2b707012b89e5ff770556b7c",
       "088d7c9138cc635ea5d8e38ed765475f246c4549",
-      "a8c109e14e609abf1b50dd3b5479cb683d80959a"
+      "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+      "10c3be92cd89b4ae88cde8fccce18ebadad93894",
+      "68a3d2d754874b3c28e9daf0249fecdbcbf0714c"
     ],
     "mapping": [
       {
@@ -272,9 +281,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "e6e0935496927d4b53f1078b546825206fad3aa5",
+    "canonical_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
     "integrated": true,
-    "integrated_at": "2026-12-01T15:07:52+07:00"
+    "integrated_at": "2026-12-02T08:21:18+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -637,7 +646,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+        "evidence_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -674,6 +683,11 @@
             "path": "apps/web/client/src/components/marketplaceCapture/ProductComplianceRiskNotice.tsx",
             "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
             "summary": "Shared preflight invokes product classification before Auto Review and Vertical Drama Tie-in generation, shows category/evidence/uncertainty, surfaces conflicting signals and allows draft continuation."
+          },
+          {
+            "path": "apps/web/client/src/pages/MarketplaceProductCompliancePage.tsx",
+            "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+            "summary": "The product Compliance page now shows the full Skill category, confidence, summary, evidence bullets and uncertainty using the shared preflight panel; its self-link is hidden."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -713,9 +727,14 @@
             "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
             "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
             "summary": "Seven focused Vitest files / 31 tests passed; exact-source Vite/backend build and DEV runtime health verified. Full acceptance remains partial."
+          },
+          {
+            "path": "apps/web/client/src/pages/__tests__/MarketplaceProductCompliancePage.test.tsx",
+            "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+            "summary": "Focused page regression verifies category/confidence heading, full Skill summary, evidence bullets and uncertainty; 4 focused files / 17 tests passed."
           }
         ],
-        "verification_method": "Focused Vitest regressions for risk-signal inference, Auto Review setup, and Vertical Drama Product Tie-in; exact-source build and legacy-debian-dev runtime receipt. This does not close full cross-surface coverage or authenticated UAT."
+        "verification_method": "Focused Vitest regressions for risk-signal inference, Auto Review setup, and Vertical Drama Product Tie-in; exact-source build and legacy-debian-dev runtime receipt. This does not close full cross-surface coverage or authenticated UAT. Compliance page rendering and exact-source DEV release are now included; authenticated UI UAT remains open."
       },
       "REQ-3FF8B10091DB": {
         "applicability": "APPLICABLE",
@@ -1103,7 +1122,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+        "evidence_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -1120,6 +1139,11 @@
             "path": "apps/web/shared/marketplaceProductRiskSignals.test.ts",
             "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
             "summary": "Text keywords no longer determine legal product group. Skill output is an advisory candidate with confidence/evidence and never sets legal category or license verification."
+          },
+          {
+            "path": "apps/web/server/services/marketplaceProductComplianceService.ts",
+            "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+            "summary": "The saved Skill candidate remains explanatory evidence only; saved category and authorization statuses remain explicitly unverified."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -1139,9 +1163,14 @@
             "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
             "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
             "summary": "Seven focused Vitest files / 31 tests passed; exact-source Vite/backend build and DEV runtime health verified. Full acceptance remains partial."
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
+            "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+            "summary": "Focused test confirms full narrative is persisted while classification status remains UNVERIFIED; no legal or license clearance is inferred."
           }
         ],
-        "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence."
+        "verification_method": "Focused package tests, exact-source builds, DEV controller evidence and authenticated synthetic runtime probes; see implementation report. Requirement is not closed by this evidence. The save-event test verifies that preserving the full AI narrative does not convert it into a legal decision."
       },
       "REQ-85A2DD68A4BA": {
         "applicability": "APPLICABLE",
@@ -2079,7 +2108,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
+        "evidence_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -2101,6 +2130,11 @@
             "path": "apps/web/server/services/marketplaceProductClassificationSkillRunner.ts",
             "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
             "summary": "A vision-capable Skill now classifies product image, name, description and specs into a candidate product group; product and advertising authorization remain separately unverified."
+          },
+          {
+            "path": "apps/web/server/services/marketplaceProductComplianceService.ts",
+            "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+            "summary": "Saving a proposed category now stores the full current Skill suggestion, input digest and unverified state in the tenant/product-scoped audit event."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -2125,9 +2159,14 @@
             "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
             "source_sha": "a8c109e14e609abf1b50dd3b5479cb683d80959a",
             "summary": "Seven focused Vitest files / 31 tests passed; exact-source Vite/backend build and DEV runtime health verified. Full acceptance remains partial."
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
+            "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+            "summary": "Regression verifies the proposed-category audit event keeps category, product kind, confidence, full summary, evidence and uncertainties; authorization remains UNVERIFIED."
           }
         ],
-        "verification_method": "Focused signal inference and UI regressions; exact-source build/deployment. The metadata heuristic is advisory and does not prove legal classification or product authorization."
+        "verification_method": "Focused signal inference and UI regressions; exact-source build/deployment. The metadata heuristic is advisory and does not prove legal classification or product authorization. A focused regression now verifies the saved proposal retains the complete Skill snapshot without promoting its verification status."
       },
       "REQ-EBB72FA5325D": {
         "applicability": "APPLICABLE",
@@ -2599,7 +2638,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-12-01T08:28:52.734492Z",
+  "updated_at": "2026-12-02T01:28:46.323190Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -2652,6 +2691,16 @@
         "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-e6e0935496927d4b53f1078b546825206fad3aa5-49f60dd7dde2-778.json",
         "source_sha": "e6e0935496927d4b53f1078b546825206fad3aa5",
         "summary": "Latest canonical release build and runtime verified on legacy-debian-dev; web and Node worker match source SHA, health 200, anonymous diagnostics 403. Public Auto Review setup route returned 200 and API smoke test reached 12 routes with zero server errors."
+      },
+      {
+        "path": "apps/web/client/src/pages/__tests__/MarketplaceProductCompliancePage.test.tsx",
+        "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+        "summary": "Four focused Vitest files / 17 tests passed; covers the complete Skill summary/evidence on Compliance, saved audit snapshot, preflight link and existing shared panel behavior."
+      },
+      {
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-68a3d2d754874b3c28e9daf0249fecdbcbf0714c-f73d385aabdb-786.json",
+        "source_sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
+        "summary": "Exact canonical build and legacy-debian-dev release verified; web and Node worker healthy, health HTTP 200, anonymous diagnostics 403; public product and Compliance SPA routes returned HTTP 200."
       }
     ],
     "freshness": "FRESH",
@@ -2659,7 +2708,7 @@
       "package",
       "integration"
     ],
-    "sha": "e6e0935496927d4b53f1078b546825206fad3aa5",
+    "sha": "68a3d2d754874b3c28e9daf0249fecdbcbf0714c",
     "status": "PARTIAL",
     "task_regressions": []
   }
