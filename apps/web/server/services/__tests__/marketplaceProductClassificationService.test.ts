@@ -16,7 +16,10 @@ vi.mock("../appRuntimeConfig", () => ({
   getAppRuntimeConfig: mocks.getAppRuntimeConfig,
 }));
 
-import { suggestMarketplaceProductClassification } from "../marketplaceProductComplianceService";
+import {
+  saveMarketplaceProductComplianceClassification,
+  suggestMarketplaceProductClassification,
+} from "../marketplaceProductComplianceService";
 
 const product = {
   id: "product-1",
@@ -62,8 +65,18 @@ function setupDb() {
       return query;
     }),
     insert: vi.fn(() => ({
-      values: vi.fn(async (value: Record<string, unknown>) => {
+      values: vi.fn((value: Record<string, unknown>) => {
         mocks.insertedAudit = value;
+        if (typeof value.eventType === "string") return Promise.resolve();
+        return {
+          onConflictDoUpdate: vi.fn(() => ({
+            returning: vi.fn().mockResolvedValue([{
+              id: "profile-1",
+              categoryId: "COSMETICS",
+              classificationStatus: "UNVERIFIED",
+            }]),
+          })),
+        };
       }),
     })),
   };
@@ -192,5 +205,53 @@ describe("suggestMarketplaceProductClassification", () => {
     });
     expect(mocks.classify).toHaveBeenCalledTimes(1);
     expect(mocks.getAppRuntimeConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves the full current Skill suggestion with the unverified category proposal", async () => {
+    setSelectResults([[product], productImages, []]);
+    await suggestMarketplaceProductClassification({
+      tenantId: "tenant-1",
+      userId: 9,
+      productId: "product-1",
+    });
+    const suggestedEvent = mocks.insertedAudit;
+    const suggestedMetadata = suggestedEvent?.metadata as Record<string, unknown>;
+
+    setSelectResults([
+      [product],
+      productImages,
+      [{ metadata: suggestedMetadata, createdAt: new Date("2026-12-01T00:00:00.000Z") }],
+    ]);
+    const result = await saveMarketplaceProductComplianceClassification({
+      tenantId: "tenant-1",
+      userId: 9,
+      productId: "product-1",
+      categoryId: "COSMETICS",
+      productIdentity: { brand: "Pruekphorn" },
+    });
+
+    expect(result).toMatchObject({
+      categoryId: "COSMETICS",
+      classificationStatus: "UNVERIFIED",
+    });
+    expect(mocks.insertedAudit).toMatchObject({
+      eventType: "PRODUCT_CLASSIFICATION_PROPOSED",
+      subjectRef: "marketplace-product:product-1",
+      metadata: {
+        categoryId: "COSMETICS",
+        classificationStatus: "UNVERIFIED",
+        suggestion: {
+          categoryId: "COSMETICS",
+          productKind: "COSMETIC",
+          confidence: "high",
+          summary: "A rinse-off body cleanser for external skin use.",
+          evidence: [
+            "The title says shower cream",
+            "The product image shows a body wash bottle",
+          ],
+          uncertainties: ["Product authorization was not checked"],
+        },
+      },
+    });
   });
 });

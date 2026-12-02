@@ -22,6 +22,7 @@ type ProductComplianceRiskNoticeProps = {
   assessmentReasonCodes?: readonly string[];
   assessmentDecision?: string | null;
   verificationStatus?: string | null;
+  showComplianceLink?: boolean;
 };
 
 const CATEGORY_LABELS: Record<string, [string, string]> = {
@@ -99,6 +100,7 @@ export function ProductComplianceRiskNotice({
   assessmentReasonCodes,
   assessmentDecision,
   verificationStatus,
+  showComplianceLink = true,
 }: ProductComplianceRiskNoticeProps) {
   const thai = lang === "th";
   const risk = inferMarketplaceProductRisk({
@@ -296,7 +298,7 @@ export function ProductComplianceRiskNotice({
         {saveMutation.isSuccess ? (
           <Text role="status">{thai ? "บันทึกเป็นหมวดเสนอแล้ว สถานะยังไม่ยืนยัน" : "Category proposal saved and remains unverified."}</Text>
         ) : null}
-        {productId ? (
+        {showComplianceLink && productId ? (
           <HStack gap={2} wrap="wrap">
             <Link href={`/marketplace-capture/products/${encodeURIComponent(productId)}/compliance`}>
               {thai ? "ตรวจหมวดหมู่และหลักฐานสินค้า" : "Review product category and evidence"}

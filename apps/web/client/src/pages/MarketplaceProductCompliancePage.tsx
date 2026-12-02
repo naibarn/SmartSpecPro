@@ -12,6 +12,7 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { VStack } from "@astryxdesign/core/VStack";
 import { toast } from "sonner";
+import { ProductComplianceRiskNotice } from "@/components/marketplaceCapture/ProductComplianceRiskNotice";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { trpc } from "@/lib/trpc";
 
@@ -273,6 +274,24 @@ export default function MarketplaceProductCompliancePage() {
         <Text type="supporting">{product.productName} · {product.sourceMarketplace}</Text>
         <Text type="supporting">{copy.subtitle}</Text>
       </VStack>
+
+      <ProductComplianceRiskNotice
+        productId={productId}
+        lang={thai ? "th" : "en"}
+        productName={product.productName}
+        marketplaceCategoryHint={product.marketplaceCategoryHint}
+        categoryId={profile.categoryId}
+        classificationStatus={profile.classificationStatus}
+        productIdentity={profile.productIdentity as Record<string, unknown>}
+        classificationSuggestion={profileQuery.data.classificationSuggestion}
+        classificationInputDigest={product.classificationInputDigest}
+        assessmentReasonCodes={findings.flatMap((finding) =>
+          typeof finding.reasonCode === "string" ? [finding.reasonCode] : [],
+        )}
+        assessmentDecision={assessment?.decision}
+        verificationStatus={assessment?.verificationStatus}
+        showComplianceLink={false}
+      />
 
       <Card>
         <VStack gap={3}>

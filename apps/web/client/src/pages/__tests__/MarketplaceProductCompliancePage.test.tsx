@@ -17,6 +17,7 @@ vi.mock("@/lib/trpc", () => ({
     useUtils: mocks.useUtils,
     marketplaceCapture: {
       getProductComplianceProfile: { useQuery: mocks.useQuery },
+      suggestProductClassification: { useMutation: mocks.useMutation },
       saveProductComplianceClassification: { useMutation: mocks.useMutation },
       createProductComplianceEvidenceUpload: { useMutation: mocks.useMutation },
       addProductComplianceEvidence: { useMutation: mocks.useMutation },
@@ -92,6 +93,39 @@ beforeEach(() => {
 });
 
 describe("MarketplaceProductCompliancePage", () => {
+  it("shows the full Skill category explanation and evidence on the compliance page", () => {
+    const suggestion = {
+      categoryId: "GENERAL",
+      productKind: "GENERAL_CONSUMER",
+      confidence: "high",
+      summary: "Women's 2-in-1 running shorts for sports and everyday use.",
+      evidence: [
+        "The product name and description identify women's athletic shorts.",
+        "The product image shows shorts with the SELCS brand mark.",
+        "The marketplace category identifies sportswear and fashion.",
+      ],
+      uncertainties: ["No product authorization evidence was provided."],
+      skillId: "marketplace-product-classifier",
+      skillVersion: "1.0.0",
+      suggestedAt: "2026-12-02T00:00:00.000Z",
+    };
+    setup({
+      data: {
+        ...profileResponse,
+        product: { ...profileResponse.product, productName: "Women's athletic shorts" },
+        profile: { ...profileResponse.profile, categoryId: "GENERAL", classificationStatus: "UNVERIFIED" },
+        latestAssessment: null,
+        classificationSuggestion: suggestion,
+      },
+    });
+    render(<MarketplaceProductCompliancePage />);
+
+    expect(screen.getByText(/ai suggestion: general consumer product \(general\) · high confidence/i)).toBeTruthy();
+    expect(screen.getByText(suggestion.summary)).toBeTruthy();
+    for (const evidence of suggestion.evidence) expect(screen.getByText(evidence)).toBeTruthy();
+    expect(screen.getByText(/no product authorization evidence was provided/i)).toBeTruthy();
+  });
+
   it("explains a commercial hold with scoped reason, policy version, and only allowed recovery actions", () => {
     render(<MarketplaceProductCompliancePage />);
 
@@ -102,7 +136,7 @@ describe("MarketplaceProductCompliancePage", () => {
     expect(screen.getByRole("link", { name: /official policy source/i }).getAttribute("href"))
       .toBe("https://example.org/fda-policy");
     expect(screen.getByText(/replace the product/i)).toBeTruthy();
-    expect(screen.getByText(/save an unpublished draft/i)).toBeTruthy();
+    expect(screen.getAllByText(/save an unpublished draft/i).length).toBeGreaterThan(0);
     expect(screen.getByRole("link", { name: /choose a replacement product/i })).toHaveAttribute("href", "/marketplace-capture");
   });
 

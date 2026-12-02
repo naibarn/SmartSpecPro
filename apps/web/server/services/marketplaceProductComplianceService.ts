@@ -538,6 +538,13 @@ export async function saveMarketplaceProductComplianceClassification(input: {
 }) {
   const db = await resolveDb();
   const product = await loadOwnedProduct(input, db);
+  const classificationSource = await loadProductClassificationSource({ ...input, product, db });
+  const suggestionSnapshot = await readCachedProductClassificationSuggestion({
+    tenantId: input.tenantId,
+    productId: product.id,
+    inputDigest: classificationSource.inputDigest,
+    db,
+  });
   const categoryId = input.categoryId?.trim().toUpperCase() || null;
   if (categoryId && !PRODUCT_CATEGORIES.has(categoryId)) {
     throw new TRPCError({ code: "BAD_REQUEST", message: "Unsupported compliance product category" });
@@ -575,7 +582,12 @@ export async function saveMarketplaceProductComplianceClassification(input: {
     eventType: "PRODUCT_CLASSIFICATION_PROPOSED",
     subjectRef: `marketplace-product:${product.id}`,
     reasonCode: categoryId ? "CLASSIFICATION_REQUIRES_REVIEW" : "PRODUCT_CLASSIFICATION_REQUIRED",
-    metadata: { categoryId, classificationStatus: profile.classificationStatus },
+    metadata: {
+      categoryId,
+      classificationStatus: profile.classificationStatus,
+      inputDigest: classificationSource.inputDigest,
+      suggestion: suggestionSnapshot,
+    },
   }, db);
   return { profileId: profile.id, categoryId, classificationStatus: profile.classificationStatus, verificationStatus: "UNVERIFIED" as const };
 }
