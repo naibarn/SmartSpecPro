@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { trpc } from "@/lib/trpc";
 import type { ProductReferenceCategory } from "@shared/marketplaceCapture";
+import { MARKETPLACE_PRODUCT_COMPLIANCE_CATEGORIES } from "@shared/marketplaceProductClassification";
 import { AlertTriangle, Camera, ChevronLeft, Copy, Download, ExternalLink, Eye, ImageIcon, Loader2, Plus, RefreshCw, Search, Store, Trash2, TrendingUp, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
@@ -22,6 +23,7 @@ import { Link as AstryxLink } from "@astryxdesign/core/Link";
 
 type PlatformFilter = "all" | "shopee" | "tiktok_shop";
 type HealthFilter = "all" | "active" | "needs_update" | "inactive" | "low_rating";
+type AiComplianceCategoryFilter = "all" | "UNCLASSIFIED" | (typeof MARKETPLACE_PRODUCT_COMPLIANCE_CATEGORIES)[number];
 type CameraFacingMode = "environment" | "user";
 
 function parseCompact(raw: string | null | undefined): number {
@@ -82,6 +84,44 @@ function productCategory(product: any) {
   return raw.categoryText || raw.category || raw.latestProductDraft?.categoryText || "Uncategorized";
 }
 
+function complianceCategoryLabel(categoryId: string, language: string): string {
+  const thaiLabels: Record<string, string> = {
+    GENERAL: "สินค้าอุปโภคทั่วไป",
+    FOOD: "อาหาร",
+    COSMETICS: "เครื่องสำอาง",
+    MEDICAL_DEVICE: "เครื่องมือแพทย์",
+    HERBAL: "ผลิตภัณฑ์สมุนไพร",
+    DRUG: "ยา",
+    SPECIAL_REGULATED_PRODUCT: "สินค้าเฉพาะควบคุม",
+    WEAPONS: "อาวุธ",
+    TOBACCO: "ยาสูบ",
+    ANIMALS_AND_CARCASSES: "สัตว์และซากสัตว์",
+    POWDERED_MILK: "นมผง",
+    JEWELRY_INVESTMENT_METALS: "โลหะมีค่าเพื่อการลงทุน",
+    JEWELRY_RING: "แหวน",
+    JEWELRY_EARRINGS: "ต่างหู",
+    JEWELRY_WRIST_BRACELET: "กำไลข้อมือ",
+    JEWELRY_ANKLET: "กำไลข้อเท้า",
+    JEWELRY_CHARM_PENDANT: "จี้และเครื่องประดับห้อย",
+    SERVICE_UTILITIES: "บริการสาธารณูปโภค",
+    SERVICE_DONATION: "บริการรับบริจาค",
+    SERVICE_LOCAL: "บริการท้องถิ่น",
+    SERVICE_INVESTMENT: "บริการด้านการลงทุน",
+  };
+  return language.startsWith("th")
+    ? `${thaiLabels[categoryId] ?? categoryId} (${categoryId})`
+    : categoryId.replaceAll("_", " ");
+}
+
+function classificationConfidenceLabel(confidence: string | null | undefined, language: string): string | null {
+  if (!confidence) return null;
+  const th = language.startsWith("th");
+  const labels: Record<string, string> = th
+    ? { high: "สูง", medium: "ปานกลาง", low: "ต่ำ" }
+    : { high: "high", medium: "medium", low: "low" };
+  return labels[confidence] ?? confidence;
+}
+
 function primaryProductImageUrl(product: any): string {
   const matched = typeof product.matchedImage?.url === "string" ? product.matchedImage.url.trim() : "";
   if (matched) return matched;
@@ -133,6 +173,11 @@ function copyFor(language: string) {
     lowRating: th ? "Rating ต่ำ" : "Low rating",
     category: th ? "หมวดหมู่" : "Category",
     allCategories: th ? "ทุกหมวดหมู่" : "All categories",
+    aiCategory: th ? "หมวดที่ AI วิเคราะห์" : "AI-detected category",
+    allAiCategories: th ? "ทุกหมวดที่ AI วิเคราะห์" : "All AI categories",
+    aiUnclassified: th ? "ยังไม่มีผลวิเคราะห์จาก AI" : "Not classified by AI yet",
+    aiUnverified: th ? "AI เสนอ · ยังไม่ยืนยัน" : "AI suggested · unverified",
+    aiConfidence: th ? "ความมั่นใจ AI" : "AI confidence",
     sort: th ? "เรียงตาม" : "Sort",
     recommended: th ? "น่าสนใจที่สุด" : "Recommended",
     sold: th ? "ยอดขายสูง" : "Sold",
@@ -205,6 +250,7 @@ export default function MarketplaceCaptureProducts() {
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [health, setHealth] = useState<HealthFilter>("all");
   const [category, setCategory] = useState("all");
+  const [aiCategory, setAiCategory] = useState<AiComplianceCategoryFilter>("all");
   const [ownerOnly, setOwnerOnly] = useState(false);
   const [sortMode, setSortMode] = useState<"recommended" | "sold" | "rating" | "updated">("recommended");
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
@@ -252,6 +298,7 @@ export default function MarketplaceCaptureProducts() {
       platform,
       query: query.trim() || undefined,
       category: category === "all" ? undefined : category,
+      aiCategory: aiCategory === "all" ? undefined : aiCategory,
       sortMode,
     },
     {
@@ -693,6 +740,12 @@ export default function MarketplaceCaptureProducts() {
               <div className="min-w-0">
                 <div className="line-clamp-3 font-semibold leading-6 text-slate-950">{product.productName}</div>
                 <div className="mt-1 truncate text-xs text-slate-500">{productCategory(product)}</div>
+                {product.aiSuggestedCategoryId ? (
+                  <div className="mt-1 inline-flex rounded bg-amber-50 px-2 py-1 text-xs text-amber-800" title={copy.aiUnverified}>
+                    {copy.aiUnverified}: {complianceCategoryLabel(product.aiSuggestedCategoryId, language)}
+                    {product.aiSuggestionConfidence ? ` · ${copy.aiConfidence} ${classificationConfidenceLabel(product.aiSuggestionConfidence, language)}` : ""}
+                  </div>
+                ) : null}
                 {typeof product.visualMatchScore === "number" ? (
                   <div className="mt-2 inline-flex items-center rounded-full bg-cyan-50 px-2 py-1 text-xs font-semibold text-cyan-700 ring-1 ring-cyan-100">
                     {copy.similarScore} {Math.round(product.visualMatchScore * 100)}%
@@ -838,6 +891,24 @@ export default function MarketplaceCaptureProducts() {
                 <option value="updated">{copy.updated}</option>
               </select>
             </div>
+            <label className="mt-3 flex max-w-full flex-col gap-1 text-xs font-medium text-slate-600 sm:max-w-sm">
+              <span>{copy.aiCategory}</span>
+              <select
+                className="rounded-md border bg-white px-3 py-2 text-sm font-normal text-slate-900"
+                value={aiCategory}
+                onChange={(event) => {
+                  setAiCategory(event.target.value as AiComplianceCategoryFilter);
+                  if (visualSearchResults) clearVisualSearch();
+                }}
+                aria-label={copy.aiCategory}
+              >
+                <option value="all">{copy.allAiCategories}</option>
+                <option value="UNCLASSIFIED">{copy.aiUnclassified}</option>
+                {MARKETPLACE_PRODUCT_COMPLIANCE_CATEGORIES.map((item) => (
+                  <option key={item} value={item}>{complianceCategoryLabel(item, language)}</option>
+                ))}
+              </select>
+            </label>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button type="button" size="sm" className="w-full sm:w-auto" onClick={() => setManualProductOpen(true)}>
                 <Plus className="mr-2 h-4 w-4" />

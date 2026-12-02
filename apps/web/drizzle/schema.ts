@@ -24879,6 +24879,11 @@ export const marketplaceProductComplianceProfiles = pgTable(
     tenantId: varchar("tenant_id", { length: 36 }).notNull().references(() => tenants.id, { onDelete: "restrict" }),
     productId: varchar("product_id", { length: 64 }).notNull().references(() => marketplaceProducts.id, { onDelete: "cascade" }),
     categoryId: varchar("category_id", { length: 96 }),
+    aiSuggestedCategoryId: varchar("ai_suggested_category_id", { length: 96 }),
+    aiSuggestedProductKind: varchar("ai_suggested_product_kind", { length: 64 }),
+    aiSuggestionConfidence: varchar("ai_suggestion_confidence", { length: 16 }),
+    aiSuggestionInputDigest: varchar("ai_suggestion_input_digest", { length: 64 }),
+    aiSuggestionUpdatedAt: timestamp("ai_suggestion_updated_at", { withTimezone: true }),
     classificationStatus: varchar("classification_status", { length: 32 }).notNull().default("CLASSIFICATION_REQUIRED"),
     productAuthorizationStatus: varchar("product_authorization_status", { length: 32 }).notNull().default("UNVERIFIED"),
     advertisingAuthorizationStatus: varchar("advertising_authorization_status", { length: 32 }).notNull().default("UNVERIFIED"),
@@ -24892,6 +24897,8 @@ export const marketplaceProductComplianceProfiles = pgTable(
   t => [
     uniqueIndex("marketplace_product_compliance_profiles_tenant_product_uq").on(t.tenantId, t.productId),
     index("marketplace_product_compliance_profiles_tenant_idx").on(t.tenantId, t.updatedAt),
+    index("marketplace_product_compliance_profiles_ai_category_idx").on(t.tenantId, t.aiSuggestedCategoryId, t.productId),
+    check("marketplace_product_compliance_profiles_ai_confidence_check", sql`${t.aiSuggestionConfidence} IS NULL OR ${t.aiSuggestionConfidence} IN ('high', 'medium', 'low')`),
     check("marketplace_product_compliance_profiles_verified_check", sql`${t.classificationStatus} <> 'VERIFIED' OR (${t.verifiedByUserId} IS NOT NULL AND ${t.verifiedAt} IS NOT NULL)`),
   ],
 );

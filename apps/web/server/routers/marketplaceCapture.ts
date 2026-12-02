@@ -4,6 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { getAppRuntimeConfig } from "../services/appRuntimeConfig";
 import { z } from "zod";
 import { STORYBOARD_VIDEO_PROMPT_MAX_CHARS } from "../../shared/storyboardPromptBudget";
+import { MARKETPLACE_PRODUCT_COMPLIANCE_CATEGORIES } from "../../shared/marketplaceProductClassification";
 import { AutoReviewCreativePresetSelectionSchema } from "../../shared/hyperframes/autoReviewCreativePresets";
 import { HyperframesFinalCompositeSubtitlePresetSchema } from "../../shared/hyperframes/runtimeApiSchemas";
 import {
@@ -1017,6 +1018,7 @@ export const marketplaceCaptureRouter = router({
             .default("all"),
           query: z.string().trim().max(160).optional(),
           category: z.string().trim().max(160).optional(),
+          aiCategory: z.enum([...MARKETPLACE_PRODUCT_COMPLIANCE_CATEGORIES, "UNCLASSIFIED"] as const).optional(),
           sortMode: z
             .enum(["recommended", "sold", "rating", "updated"])
             .optional()

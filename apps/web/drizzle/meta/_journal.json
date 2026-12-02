@@ -3186,6 +3186,13 @@
       "when": 1796065206000,
       "tag": "0468_social_analytics_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 469,
+      "version": "7",
+      "when": 1796065207000,
+      "tag": "0469_marketplace_ai_compliance_categories",
+      "breakpoints": true
     }
   ]
 }

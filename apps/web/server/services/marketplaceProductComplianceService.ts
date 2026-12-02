@@ -264,6 +264,37 @@ async function appendAudit(input: {
   });
 }
 
+async function persistAiClassificationCandidate(input: {
+  tenantId: string;
+  userId: number;
+  productId: string;
+  inputDigest: string;
+  suggestion: MarketplaceProductClassificationSuggestion;
+  db: DrizzleDB;
+}): Promise<void> {
+  const now = new Date();
+  await input.db.insert(marketplaceProductComplianceProfiles).values({
+    tenantId: input.tenantId,
+    productId: input.productId,
+    aiSuggestedCategoryId: input.suggestion.categoryId,
+    aiSuggestedProductKind: input.suggestion.productKind,
+    aiSuggestionConfidence: input.suggestion.confidence,
+    aiSuggestionInputDigest: input.inputDigest,
+    aiSuggestionUpdatedAt: now,
+    createdByUserId: input.userId,
+  }).onConflictDoUpdate({
+    target: [marketplaceProductComplianceProfiles.tenantId, marketplaceProductComplianceProfiles.productId],
+    set: {
+      aiSuggestedCategoryId: input.suggestion.categoryId,
+      aiSuggestedProductKind: input.suggestion.productKind,
+      aiSuggestionConfidence: input.suggestion.confidence,
+      aiSuggestionInputDigest: input.inputDigest,
+      aiSuggestionUpdatedAt: now,
+      updatedAt: now,
+    },
+  });
+}
+
 type ProductClassificationSource = {
   inputDigest: string;
   description: string;
@@ -362,7 +393,17 @@ export async function suggestMarketplaceProductClassification(input: {
     inputDigest: source.inputDigest,
     db,
   });
-  if (cached) return { suggestion: cached, inputDigest: source.inputDigest, cached: true, creditsUsed: 0 };
+  if (cached) {
+    await persistAiClassificationCandidate({
+      tenantId: input.tenantId,
+      userId: input.userId,
+      productId: product.id,
+      inputDigest: source.inputDigest,
+      suggestion: cached,
+      db,
+    });
+    return { suggestion: cached, inputDigest: source.inputDigest, cached: true, creditsUsed: 0 };
+  }
 
   const runtimeConfig = await getAppRuntimeConfig();
   const result = await classifyMarketplaceProductWithSkill({
@@ -399,6 +440,14 @@ export async function suggestMarketplaceProductClassification(input: {
       imageCount: source.imageUrls.length,
     },
   }, db);
+  await persistAiClassificationCandidate({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    productId: product.id,
+    inputDigest: source.inputDigest,
+    suggestion: result.suggestion,
+    db,
+  });
   return { ...result, inputDigest: source.inputDigest, cached: false };
 }
 

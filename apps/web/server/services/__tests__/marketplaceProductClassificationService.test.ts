@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   getAppRuntimeConfig: vi.fn(),
   selectResults: [] as unknown[][],
   insertedAudit: null as Record<string, unknown> | null,
+  insertedCandidateProfile: null as Record<string, unknown> | null,
+  updatedCandidateProfile: null as Record<string, unknown> | null,
 }));
 
 vi.mock("../../db", () => ({ getDb: mocks.getDb }));
@@ -66,16 +68,33 @@ function setupDb() {
     }),
     insert: vi.fn(() => ({
       values: vi.fn((value: Record<string, unknown>) => {
-        mocks.insertedAudit = value;
-        if (typeof value.eventType === "string") return Promise.resolve();
+        if (typeof value.eventType === "string") {
+          mocks.insertedAudit = value;
+          return Promise.resolve();
+        }
+        mocks.insertedCandidateProfile = value;
         return {
-          onConflictDoUpdate: vi.fn(() => ({
-            returning: vi.fn().mockResolvedValue([{
-              id: "profile-1",
-              categoryId: "COSMETICS",
-              classificationStatus: "UNVERIFIED",
-            }]),
-          })),
+          onConflictDoUpdate: vi.fn(
+            (config: { set?: Record<string, unknown> }) => {
+              mocks.updatedCandidateProfile = config.set ?? null;
+              return {
+                returning: vi.fn().mockResolvedValue([
+                  {
+                    id: "profile-1",
+                    aiSuggestedCategoryId: "COSMETICS",
+                    categoryId:
+                      typeof value.categoryId === "string"
+                        ? value.categoryId
+                        : null,
+                    classificationStatus:
+                      typeof value.classificationStatus === "string"
+                        ? value.classificationStatus
+                        : "CLASSIFICATION_REQUIRED",
+                  },
+                ]),
+              };
+            }
+          ),
         };
       }),
     })),
@@ -87,6 +106,8 @@ describe("suggestMarketplaceProductClassification", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.insertedAudit = null;
+    mocks.insertedCandidateProfile = null;
+    mocks.updatedCandidateProfile = null;
     mocks.getAppRuntimeConfig.mockResolvedValue({
       publicUrl: "https://smartaihub.example.test",
       appPublicUrl: "",
@@ -143,6 +164,22 @@ describe("suggestMarketplaceProductClassification", () => {
       cached: false,
       suggestion: { categoryId: "COSMETICS" },
     });
+    expect(mocks.insertedCandidateProfile).toMatchObject({
+      tenantId: "tenant-1",
+      productId: "product-1",
+      aiSuggestedCategoryId: "COSMETICS",
+      aiSuggestedProductKind: "COSMETIC",
+      aiSuggestionConfidence: "high",
+    });
+    expect(mocks.updatedCandidateProfile).toMatchObject({
+      aiSuggestedCategoryId: "COSMETICS",
+      aiSuggestedProductKind: "COSMETIC",
+      aiSuggestionConfidence: "high",
+    });
+    expect(mocks.updatedCandidateProfile).not.toHaveProperty("categoryId");
+    expect(mocks.updatedCandidateProfile).not.toHaveProperty(
+      "classificationStatus"
+    );
     expect(mocks.insertedAudit).toMatchObject({
       tenantId: "tenant-1",
       actorUserId: 9,

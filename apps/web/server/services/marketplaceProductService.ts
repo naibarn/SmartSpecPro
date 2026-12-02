@@ -6,6 +6,7 @@ import {
   marketplaceCaptureSessions,
   marketplaceCaptureInsights,
   marketplaceProductAffiliateLinks,
+  marketplaceProductComplianceProfiles,
   marketplaceProductGroupShares,
   marketplaceProductImages,
   marketplaceProductPriceSnapshots,
@@ -55,6 +56,25 @@ type MarketplaceProductImageWithAccess = {
   groupId: number | null;
   permission?: string | null;
 };
+
+export function buildMarketplaceAiCategoryWhere(tenantId: string | undefined, category: string | undefined) {
+  if (!category) return undefined;
+  if (!tenantId) return category === "UNCLASSIFIED" ? undefined : sql`false`;
+  if (category === "UNCLASSIFIED") {
+    return sql`NOT EXISTS (
+      SELECT 1 FROM public.marketplace_product_compliance_profiles AS ai_profile
+      WHERE ai_profile.tenant_id = ${tenantId}
+        AND ai_profile.product_id = ${marketplaceProducts.id}
+        AND ai_profile.ai_suggested_category_id IS NOT NULL
+    )`;
+  }
+  return sql`EXISTS (
+    SELECT 1 FROM public.marketplace_product_compliance_profiles AS ai_profile
+    WHERE ai_profile.tenant_id = ${tenantId}
+      AND ai_profile.product_id = ${marketplaceProducts.id}
+      AND ai_profile.ai_suggested_category_id = ${category}
+  )`;
+}
 
 function marketplaceProductImageDedupKey(image: MarketplaceProductImageRow): string {
   const metadata = image.metadataJson && typeof image.metadataJson === "object"
@@ -1639,6 +1659,7 @@ export async function listMarketplaceProductsWithAccess(
     platform?: MarketplacePlatform | "all";
     query?: string;
     category?: string;
+    aiCategory?: string;
     sortMode?: "recommended" | "sold" | "rating" | "updated";
   } = {},
 ) {
@@ -1668,6 +1689,7 @@ export async function listMarketplaceProductsWithAccess(
       sql`${marketplaceProducts.platformRawJson}->>'category' ILIKE ${`%${category}%`}`,
     )
     : undefined;
+  const aiCategoryWhere = buildMarketplaceAiCategoryWhere(auth.tenantId, options.aiCategory?.trim());
   const orderBy = (() => {
     if (options.sortMode === "sold") return desc(marketplaceProducts.soldCountNormalized);
     if (options.sortMode === "rating") return desc(marketplaceProducts.ratingScore);
@@ -1681,6 +1703,7 @@ export async function listMarketplaceProductsWithAccess(
       platformWhere,
       searchWhere,
       categoryWhere,
+      aiCategoryWhere,
     ))
     .orderBy(orderBy)
     .limit(limit + offset + 1);
@@ -1706,6 +1729,7 @@ export async function listMarketplaceProductsWithAccess(
           platformWhere,
           searchWhere,
           categoryWhere,
+          aiCategoryWhere,
         ))
         .orderBy(orderBy)
         .limit(limit + offset + 1);
@@ -1726,14 +1750,32 @@ export async function listMarketplaceProductsWithAccess(
   const pageRows = isCursorRequest ? sorted.slice(offset, offset + limit + 1) : sorted.slice(0, limit);
   const hasMore = pageRows.length > limit;
   const trimmed = pageRows.slice(0, limit);
-  const [snapshots, productImages, affiliateLinks] = await Promise.all([
-    snapshotsForProductIds(trimmed.map((product) => product.id)),
+  const productIds = trimmed.map((product) => product.id);
+  const [snapshots, productImages, affiliateLinks, aiClassifications] = await Promise.all([
+    snapshotsForProductIds(productIds),
     primaryImagesForProducts(trimmed),
-    getAffiliateLinksForViewer(trimmed.map((product) => product.id), auth.userId),
+    getAffiliateLinksForViewer(productIds, auth.userId),
+    auth.tenantId && productIds.length > 0
+      ? db.select({
+        productId: marketplaceProductComplianceProfiles.productId,
+        categoryId: marketplaceProductComplianceProfiles.aiSuggestedCategoryId,
+        productKind: marketplaceProductComplianceProfiles.aiSuggestedProductKind,
+        confidence: marketplaceProductComplianceProfiles.aiSuggestionConfidence,
+        suggestedAt: marketplaceProductComplianceProfiles.aiSuggestionUpdatedAt,
+      }).from(marketplaceProductComplianceProfiles).where(and(
+        eq(marketplaceProductComplianceProfiles.tenantId, auth.tenantId),
+        inArray(marketplaceProductComplianceProfiles.productId, productIds),
+      ))
+      : Promise.resolve([]),
   ]);
+  const aiClassificationByProductId = new Map(aiClassifications.map((item) => [item.productId, item]));
   const supportingInsights = await supportingInsightsForProducts(trimmed, auth);
   const items = trimmed.map((product) => ({
     ...product,
+    aiSuggestedCategoryId: aiClassificationByProductId.get(product.id)?.categoryId ?? null,
+    aiSuggestedProductKind: aiClassificationByProductId.get(product.id)?.productKind ?? null,
+    aiSuggestionConfidence: aiClassificationByProductId.get(product.id)?.confidence ?? null,
+    aiSuggestionUpdatedAt: aiClassificationByProductId.get(product.id)?.suggestedAt ?? null,
     affiliateUrls: affiliateLinks.get(product.id) ?? [],
     affiliateUrl: affiliateLinks.get(product.id)?.[0] ?? null,
     imageUrl: productImages.get(product.id)?.imageUrl ?? null,
