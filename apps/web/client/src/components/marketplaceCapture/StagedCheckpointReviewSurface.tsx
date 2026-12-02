@@ -23,6 +23,7 @@ export function StagedCheckpointReviewSurface(props: {
   productName?: string;
   className?: string;
   onStoryConceptConfirmed?: () => void;
+  onAutoContinuationResumed?: () => void;
 }) {
   const runId = props.runId?.trim() ?? "";
   const enabled = Boolean(runId && props.enabled !== false);
@@ -39,7 +40,6 @@ export function StagedCheckpointReviewSurface(props: {
         refetchInterval: enabled ? 4000 : false,
         refetchOnWindowFocus: true,
         staleTime: 0,
-        retry: false,
       }
     );
   const refresh = async () => {
@@ -213,12 +213,13 @@ export function StagedCheckpointReviewSurface(props: {
     resumeAutoContinuationProcedure?.useMutation
       ? resumeAutoContinuationProcedure.useMutation({
           ...mutationOptions,
-          onSuccess: async () => {
+          onSuccess: () => {
             setActionError(null);
             setActionNotice(
               "รับคำสั่งทำต่อจาก Run เดิมแล้ว ระบบจะตรวจงานที่ยังขาดและอัปเดตความคืบหน้าให้อัตโนมัติ"
             );
-            await stateQuery.refetch();
+            props.onAutoContinuationResumed?.();
+            void stateQuery.refetch();
           },
         })
       : {

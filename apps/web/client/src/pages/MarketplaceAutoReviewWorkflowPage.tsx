@@ -136,10 +136,13 @@ export default function MarketplaceAutoReviewWorkflowPage() {
     { runId },
     {
       enabled: Boolean(runId),
-      retry: false,
       refetchOnWindowFocus: true,
       staleTime: 5_000,
       refetchInterval: query => {
+        // A resumed continuation can reopen a failed parent run. Keep polling
+        // after a transient read error instead of freezing on the stale
+        // terminal status that stopped the normal interval.
+        if (query.state.status === "error") return 12_000;
         const status = (query.state.data as any)?.status;
         return status &&
           TERMINAL_STATUSES.has(String(status)) &&
@@ -818,6 +821,10 @@ export default function MarketplaceAutoReviewWorkflowPage() {
             <StagedCheckpointReviewSurface
               runId={runId}
               enabled={isStaged}
+              onAutoContinuationResumed={() => {
+                void runQuery.refetch();
+                void jobsQuery.refetch();
+              }}
               productName={productTitle}
               productDescription={
                 typeof product?.descriptionText === "string"
