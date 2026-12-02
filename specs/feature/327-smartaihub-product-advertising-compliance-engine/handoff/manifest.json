@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+    "expected_canonical_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
     "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Marketplace Capture product cards now always display the Skill AI category status: suggested category, confidence and “AI suggested · unverified”, or an explicit not-classified state. The product-compliance destination remains a navigation link but is styled like adjacent card action buttons. The UI-only change is integrated at d881e946 and deployed on legacy-debian-dev; focused UI contract tests passed, and the public SPA route and JS asset returned HTTP 200. SPEC-327 remains PARTIAL; generated-media coverage, broader publishing integration and authenticated tenant-isolation UAT remain open.",
+    "resume_point": "Product Compliance now shows “Save AI category and analysis” whenever the Skill returns a concrete category, including when the suggestion already matches the saved category. The action reuses the tenant-scoped classification save route; the audit event stores the current full Skill suggestion (summary, evidence and uncertainties) and keeps classification and authorization unverified. The matching-category UI regression passed; the two focused UI files passed 14 tests and the classification service persistence file passed 3 tests. Revision c2fd0062323192ef1a2bd1d1f1a2209613595d38 was deployed to legacy-debian-dev; the service health check and public product Compliance route and JavaScript asset returned HTTP 200, and the asset contains Thai and English button labels. SPEC-327 remains PARTIAL; broader Mini App/final-publish coverage, authenticated tenant-isolation UAT and authorized legal/policy review remain open.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -99,7 +99,7 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:23dcc8baba39dd86d1f251612bce6e11bb62adadd2d92490559f04b96e33962a",
+    "artifact_digest": "sha256:9349b625f7ae318113a2f0dd531d010d643615a7ba921d12d3041d52df8341a3",
     "environment": "DEV (legacy-debian-dev; modular-debian-dev unchanged)",
     "evidence": [
       {
@@ -202,10 +202,17 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
         "target": "legacy-debian-dev"
+      },
+      {
+        "artifact_digest": "sha256:9349b625f7ae318113a2f0dd531d010d643615a7ba921d12d3041d52df8341a3",
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c2fd0062323192ef1a2bd1d1f1a2209613595d38-bb335205de26-792.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
-    "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+    "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
     "status": "PASS"
   },
   "disposition": {
@@ -224,7 +231,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 42,
+  "generation": 44,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -297,9 +304,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+    "canonical_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
     "integrated": true,
-    "integrated_at": "2026-12-02T09:58:53+07:00"
+    "integrated_at": "2026-12-02T10:30:16+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -662,7 +669,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+        "evidence_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           {
@@ -719,6 +726,11 @@
             "path": "apps/web/client/src/pages/MarketplaceCaptureProducts.tsx",
             "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
             "summary": "Marketplace Capture cards always show the AI category, confidence and unverified status, or visibly indicate that AI classification has not run; the product compliance link is styled consistently with neighboring action buttons."
+          },
+          {
+            "path": "apps/web/client/src/components/marketplaceCapture/ProductComplianceRiskNotice.tsx",
+            "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+            "summary": "Product Compliance shows an explicit save action for every concrete Skill category even when it matches the selected category; the action persists the full AI suggestion through the existing tenant-scoped save route and remains unverified."
           }
         ],
         "implementation_status": "PARTIAL",
@@ -793,6 +805,31 @@
             "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d881e9467ac391fc74140353e6e07e9562faa7b3-b03417757f1e-791.json",
             "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
             "summary": "Exact-source legacy-debian-dev release receipt: web and Node worker match d881e946, health HTTP 200, target smartaihub.app. Public Marketplace Capture SPA route and product-card JS asset both returned HTTP 200."
+          },
+          {
+            "path": "apps/web/client/src/pages/__tests__/MarketplaceProductCompliancePage.test.tsx",
+            "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+            "summary": "Matching-category regression verifies the save button is visible and submits the selected category and product identity."
+          },
+          {
+            "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
+            "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+            "summary": "The renamed save action remains available in the shared preflight panel; focused page/panel suites passed 14/14 tests."
+          },
+          {
+            "path": "apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
+            "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+            "summary": "Persistence regression confirms full current Skill summary/evidence/uncertainties are recorded in the proposal audit and classification stays UNVERIFIED; 3/3 tests passed."
+          },
+          {
+            "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c2fd0062323192ef1a2bd1d1f1a2209613595d38-bb335205de26-792.json",
+            "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+            "summary": "Exact-source legacy-debian-dev release; runtime health HTTP 200 and web/Node worker revisions match."
+          },
+          {
+            "path": "https://smartaihub.app/marketplace-capture/products/mp_2ac4a321b377043bd88bc4b7c071cb9e/compliance",
+            "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+            "summary": "Public Compliance SPA route and deployed JavaScript asset returned HTTP 200; asset contains Thai and English save-button labels."
           }
         ],
         "verification_method": "Focused UI source-contract tests, exact-source Legacy DEV deployment receipt, and public route plus deployed asset HTTP checks."
@@ -2729,7 +2766,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-12-02T03:15:24.586422Z",
+  "updated_at": "2026-12-02T03:39:24.898498Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -2822,6 +2859,31 @@
         "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d881e9467ac391fc74140353e6e07e9562faa7b3-b03417757f1e-791.json",
         "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
         "summary": "Exact-source legacy-debian-dev release receipt: web and Node worker match d881e946, health HTTP 200, target smartaihub.app. Public Marketplace Capture SPA route and product-card JS asset both returned HTTP 200."
+      },
+      {
+        "path": "apps/web/client/src/pages/__tests__/MarketplaceProductCompliancePage.test.tsx",
+        "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+        "summary": "Focused regression confirms a matching AI/saved category still exposes the Save AI category and analysis action and submits the category with saved product identity."
+      },
+      {
+        "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
+        "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+        "summary": "Shared Auto Review preflight renders and invokes the renamed save action; paired UI test run passed 14/14 tests across the page and panel suites."
+      },
+      {
+        "path": "apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
+        "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+        "summary": "Persistence regression confirms the proposal audit stores the full current Skill suggestion including summary, evidence and uncertainties while classification remains UNVERIFIED; 3/3 service tests passed."
+      },
+      {
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c2fd0062323192ef1a2bd1d1f1a2209613595d38-bb335205de26-792.json",
+        "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+        "summary": "Exact-source canonical build and legacy-debian-dev release receipt; web and Node worker match this revision, runtime health HTTP 200."
+      },
+      {
+        "path": "https://smartaihub.app/marketplace-capture/products/mp_2ac4a321b377043bd88bc4b7c071cb9e/compliance",
+        "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+        "summary": "Public SPA route and deployed ProductComplianceRiskNotice JavaScript asset returned HTTP 200; asset includes Thai and English save labels."
       }
     ],
     "freshness": "FRESH",
@@ -2829,7 +2891,7 @@
       "package",
       "integration"
     ],
-    "sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+    "sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
     "status": "PARTIAL",
     "task_regressions": []
   }

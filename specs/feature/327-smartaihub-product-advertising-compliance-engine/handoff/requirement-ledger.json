@@ -1,5 +1,5 @@
 {
-  "generation": 16,
+  "generation": 17,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -1993,7 +1993,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
+      "evidence_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         {
@@ -2050,6 +2050,11 @@
           "path": "apps/web/client/src/pages/MarketplaceCaptureProducts.tsx",
           "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
           "summary": "Marketplace Capture cards always show the AI category, confidence and unverified status, or visibly indicate that AI classification has not run; the product compliance link is styled consistently with neighboring action buttons."
+        },
+        {
+          "path": "apps/web/client/src/components/marketplaceCapture/ProductComplianceRiskNotice.tsx",
+          "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+          "summary": "Product Compliance shows an explicit save action for every concrete Skill category even when it matches the selected category; the action persists the full AI suggestion through the existing tenant-scoped save route and remains unverified."
         }
       ],
       "implementation_status": "PARTIAL",
@@ -2124,6 +2129,31 @@
           "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d881e9467ac391fc74140353e6e07e9562faa7b3-b03417757f1e-791.json",
           "source_sha": "d881e9467ac391fc74140353e6e07e9562faa7b3",
           "summary": "Exact-source legacy-debian-dev release receipt: web and Node worker match d881e946, health HTTP 200, target smartaihub.app. Public Marketplace Capture SPA route and product-card JS asset both returned HTTP 200."
+        },
+        {
+          "path": "apps/web/client/src/pages/__tests__/MarketplaceProductCompliancePage.test.tsx",
+          "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+          "summary": "Matching-category regression verifies the save button is visible and submits the selected category and product identity."
+        },
+        {
+          "path": "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewCompliancePanel.test.tsx",
+          "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+          "summary": "The renamed save action remains available in the shared preflight panel; focused page/panel suites passed 14/14 tests."
+        },
+        {
+          "path": "apps/web/server/services/__tests__/marketplaceProductClassificationService.test.ts",
+          "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+          "summary": "Persistence regression confirms full current Skill summary/evidence/uncertainties are recorded in the proposal audit and classification stays UNVERIFIED; 3/3 tests passed."
+        },
+        {
+          "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c2fd0062323192ef1a2bd1d1f1a2209613595d38-bb335205de26-792.json",
+          "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+          "summary": "Exact-source legacy-debian-dev release; runtime health HTTP 200 and web/Node worker revisions match."
+        },
+        {
+          "path": "https://smartaihub.app/marketplace-capture/products/mp_2ac4a321b377043bd88bc4b7c071cb9e/compliance",
+          "source_sha": "c2fd0062323192ef1a2bd1d1f1a2209613595d38",
+          "summary": "Public Compliance SPA route and deployed JavaScript asset returned HTTP 200; asset contains Thai and English save-button labels."
         }
       ],
       "verification_method": "Focused UI source-contract tests, exact-source Legacy DEV deployment receipt, and public route plus deployed asset HTTP checks."
