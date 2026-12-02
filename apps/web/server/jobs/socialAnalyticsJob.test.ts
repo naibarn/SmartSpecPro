@@ -92,6 +92,7 @@ describe("social analytics daily sweep", () => {
             pageId: 10,
           }),
         }),
+        createOptions: { admissionMode: "durable_queue" },
       })
     );
   });

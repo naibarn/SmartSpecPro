@@ -144,6 +144,7 @@ export const socialAnalyticsRouter = router({
             hardTimeoutMs: 30 * 60_000,
           },
         },
+        createOptions: { admissionMode: "durable_queue" },
       });
       return { jobId: job.jobId, status: job.status };
     }),

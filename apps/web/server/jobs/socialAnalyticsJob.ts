@@ -113,6 +113,7 @@ export async function enqueueDailySocialAnalyticsSyncs(input: {
           hardTimeoutMs: 30 * 60_000,
         },
       },
+      createOptions: { admissionMode: "durable_queue" },
     });
     enqueued += 1;
   }
