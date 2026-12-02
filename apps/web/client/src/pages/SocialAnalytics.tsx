@@ -1,4 +1,9 @@
-import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
+import {
+  useEffect,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   BarChart3,
   Eye,
@@ -94,7 +99,7 @@ function TrendChart({
   };
 
   const selectPointAtChartPosition = (
-    event: ReactMouseEvent<SVGSVGElement>
+    event: ReactMouseEvent<SVGSVGElement> | ReactPointerEvent<SVGSVGElement>
   ) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     if (!bounds.width || !bounds.height || daily.length === 0) return;
@@ -162,6 +167,7 @@ function TrendChart({
           viewBox={`0 0 ${width} ${rowHeight * series.length}`}
           width="100%"
           preserveAspectRatio="none"
+          onPointerUp={selectPointAtChartPosition}
           onClick={selectPointAtChartPosition}
         >
           {series.map((item, rowIndex) => {

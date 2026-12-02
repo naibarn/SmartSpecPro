@@ -143,7 +143,11 @@ describe("Social Analytics trend chart", () => {
       toJSON: () => ({}),
     } as DOMRect);
 
-    fireEvent.click(chart!, { clientX: 520, clientY: 70 });
+    fireEvent.pointerUp(chart!, {
+      clientX: 520,
+      clientY: 70,
+      pointerType: "touch",
+    });
 
     expect(screen.getByRole("status")).toHaveTextContent(
       "analytics.metrics.views • 2026-12-01: 5"
