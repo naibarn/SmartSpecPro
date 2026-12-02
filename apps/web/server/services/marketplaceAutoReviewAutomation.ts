@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 
 import { getDb } from "../db";
 import { marketplaceAutoReviewRuns, workerJobs } from "../../drizzle/schema";
+import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
   StagedSequentialStoryboardMetadataV1Schema,
   type HumanApprovalCheckpointV1,
@@ -403,6 +404,39 @@ export async function resumeStagedAutoReviewAutomation(input: {
   const nextAttempt = previousAttempt + 1;
   const now = new Date();
   const nowIso = now.toISOString();
+  const resumedWorkerJobIds = { ...record(continuation.workerJobIds) };
+  if (
+    continuation.stage === "speaker_matching" &&
+    continuation.errorCode === "speaker_matching_failed"
+  ) {
+    const plan = record(pipeline.plan);
+    const cast = Array.isArray(plan.cast) ? plan.cast as StagedCastMember[] : [];
+    const storyboard = record(metadata.stagedSequentialStoryboard);
+    const shots = Array.isArray(storyboard.shots) ? storyboard.shots : [];
+    const checkpoints = Array.isArray(storyboard.reviewCheckpoints)
+      ? storyboard.reviewCheckpoints
+      : [];
+    const warnings = {
+      ...record(resumedWorkerJobIds.speakerMatchWarningsByShot),
+    };
+    for (const shot of shots) {
+      if (
+        completeSpeakerBindings(shot, cast) ||
+        !imageResultApproved(shot, checkpoints)
+      ) continue;
+      const warning = createDeferredSpeakerMatchWarning({
+        metadata,
+        shot,
+        cast,
+        planRevision: Number(continuation.planRevision),
+        recordedAt: nowIso,
+      });
+      if (warning) warnings[String(shot.shotId)] = warning;
+    }
+    if (Object.keys(warnings).length > 0) {
+      resumedWorkerJobIds.speakerMatchWarningsByShot = warnings;
+    }
+  }
   const nextContinuation = {
     ...continuation,
     status: "running",
@@ -410,7 +444,7 @@ export async function resumeStagedAutoReviewAutomation(input: {
     failedAt: undefined,
     updatedAt: nowIso,
     workerJobIds: {
-      ...record(continuation.workerJobIds),
+      ...resumedWorkerJobIds,
       manualResumeAttempts: nextAttempt,
     },
   };
@@ -510,6 +544,87 @@ function completeSpeakerBindings(
     shot.speakerVisualBindingsImageHash === shot.imageArtifactHash &&
     values.every(Boolean) &&
     new Set(values).size === values.length
+  );
+}
+
+function speakerMatchWarningSourceHash(input: {
+  shot: Record<string, any>;
+  cast: StagedCastMember[];
+  planRevision: number;
+}): string {
+  const imageArtifactHash = text(input.shot.imageArtifactHash);
+  const dialogue = removeStagedMinorDialogueLines(
+    text(input.shot.dialogue),
+    input.cast
+  );
+  return buildProductionStableHash({
+    kind: "marketplace-auto-review-speaker-match-warning-v1",
+    planRevision: input.planRevision,
+    imageArtifactHash,
+    dialogue,
+  });
+}
+
+function createDeferredSpeakerMatchWarning(input: {
+  metadata: Record<string, any>;
+  shot: Record<string, any>;
+  cast: StagedCastMember[];
+  planRevision: number;
+  recordedAt?: string;
+}): Record<string, unknown> | null {
+  const shotId = Number(input.shot.shotId);
+  const imageArtifactHash = text(input.shot.imageArtifactHash);
+  const safeDialogue = removeStagedMinorDialogueLines(
+    text(input.shot.dialogue),
+    input.cast
+  );
+  if (
+    !Number.isInteger(shotId) ||
+    !imageArtifactHash ||
+    !safeDialogue.trim() ||
+    dialogueSpeakers(safeDialogue, input.cast, input.shot.castInShot).length === 0
+  ) return null;
+
+  const promptGeneration = record(
+    record(record(input.metadata).stagedPipeline).promptGeneration
+  );
+  const detection = record(promptGeneration[`person_detection:${shotId}`]);
+  const issue = text(detection.speakerVisualMatchIssue);
+  if (
+    detection.sourceImageHash !== imageArtifactHash ||
+    !Array.isArray(detection.detectedPeople) ||
+    detection.detectedPeople.length === 0 ||
+    !["ambiguous_match", "attribution_unavailable"].includes(issue)
+  ) return null;
+
+  return {
+    code: "speaker_match_pending_review",
+    reason: issue,
+    imageArtifactHash,
+    planRevision: input.planRevision,
+    sourceHash: speakerMatchWarningSourceHash(input),
+    recordedAt: input.recordedAt ?? new Date().toISOString(),
+  };
+}
+
+function hasCurrentDeferredSpeakerMatchWarning(input: {
+  automation: AutoContinuation;
+  shot: Record<string, any>;
+  cast: StagedCastMember[];
+}): boolean {
+  const warning = record(
+    record(input.automation.workerJobIds).speakerMatchWarningsByShot
+  )[String(input.shot.shotId)];
+  return Boolean(
+    warning &&
+    warning.code === "speaker_match_pending_review" &&
+    warning.imageArtifactHash === text(input.shot.imageArtifactHash) &&
+    Number(warning.planRevision) === input.automation.planRevision &&
+    warning.sourceHash === speakerMatchWarningSourceHash({
+      shot: input.shot,
+      cast: input.cast,
+      planRevision: input.automation.planRevision,
+    })
   );
 }
 
@@ -1364,8 +1479,13 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       const targetShots = shots.filter(
         shot => removeStagedMinorDialogueLines(text(shot.dialogue), cast).trim()
       );
+      const speakerMatchWarnings = {
+        ...record(record(automation.workerJobIds).speakerMatchWarningsByShot),
+      };
       const incompleteShots = targetShots.filter(
-        shot => !completeSpeakerBindings(shot, cast)
+        shot =>
+          !completeSpeakerBindings(shot, cast) &&
+          !hasCurrentDeferredSpeakerMatchWarning({ automation, shot, cast })
       );
       if (incompleteShots.length === 0) {
         await updateContinuation(db, input, () => ({ stage: "video_prompts" }));
@@ -1421,8 +1541,18 @@ export async function reconcileStagedAutoReviewAutomation(input: {
           );
           if (manualRetryJob && isActiveJob(manualRetryJob.status)) return;
           if (manualRetryJob) {
-            await pauseContinuation(db, input, "speaker_matching_failed");
-            return;
+            const warning = createDeferredSpeakerMatchWarning({
+              metadata: rawMetadata,
+              shot,
+              cast,
+              planRevision: automation.planRevision,
+            });
+            if (!warning) {
+              await pauseContinuation(db, input, "speaker_matching_failed");
+              return;
+            }
+            speakerMatchWarnings[String(shotId)] = warning;
+            continue;
           }
           key = manualRetryKey;
         } else if (previousJob && !isActiveJob(previousJob.status)) {
@@ -1446,8 +1576,18 @@ export async function reconcileStagedAutoReviewAutomation(input: {
             retryAttempt = nextAutomaticRecoveryAttempt(retryAttempt);
           }
           if (retryAttempt === null) {
-            await pauseContinuation(db, input, "speaker_matching_failed");
-            return;
+            const warning = createDeferredSpeakerMatchWarning({
+              metadata: rawMetadata,
+              shot,
+              cast,
+              planRevision: automation.planRevision,
+            });
+            if (!warning) {
+              await pauseContinuation(db, input, "speaker_matching_failed");
+              return;
+            }
+            speakerMatchWarnings[String(shotId)] = warning;
+            continue;
           }
           matchingRecoveryAttempts[String(shotId)] = retryAttempt;
         }
@@ -1464,6 +1604,31 @@ export async function reconcileStagedAutoReviewAutomation(input: {
             ...record(current.workerJobIds),
             matchingByShot: nextMatchingJobIds,
             matchingRecoveryAttemptsByShot: matchingRecoveryAttempts,
+            speakerMatchWarningsByShot: speakerMatchWarnings,
+          },
+        }));
+      }
+      const automationWithSpeakerWarnings: AutoContinuation = {
+        ...automation,
+        workerJobIds: {
+          ...record(automation.workerJobIds),
+          speakerMatchWarningsByShot: speakerMatchWarnings,
+        },
+      };
+      if (targetShots.every(
+        shot =>
+          completeSpeakerBindings(shot, cast) ||
+          hasCurrentDeferredSpeakerMatchWarning({
+            automation: automationWithSpeakerWarnings,
+            shot,
+            cast,
+          })
+      )) {
+        await updateContinuation(db, input, current => ({
+          stage: "video_prompts",
+          workerJobIds: {
+            ...record(current.workerJobIds),
+            speakerMatchWarningsByShot: speakerMatchWarnings,
           },
         }));
       }
@@ -1475,7 +1640,8 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       if (shots.some(shot =>
         imageResultApproved(shot, checkpoints) &&
         removeStagedMinorDialogueLines(text(shot.dialogue), cast).trim() &&
-        !completeSpeakerBindings(shot, cast)
+        !completeSpeakerBindings(shot, cast) &&
+        !hasCurrentDeferredSpeakerMatchWarning({ automation, shot, cast })
       )) {
         await updateContinuation(db, input, () => ({ stage: "speaker_matching" }));
         return;

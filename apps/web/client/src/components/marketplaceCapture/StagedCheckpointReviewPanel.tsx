@@ -2647,6 +2647,12 @@ export function StagedCheckpointReviewPanel(props: {
   const autoContinuationSpeakersReady = autoContinuationSpeakerShots.filter(
     isSpeakerMappingComplete
   ).length;
+  const autoContinuationDeferredSpeakerShots =
+    autoContinuation?.status === "completed" ||
+    (autoContinuation?.status === "running" &&
+      autoContinuation.stage === "video_prompts")
+      ? autoContinuationSpeakerShots.filter(shot => !isSpeakerMappingComplete(shot))
+      : [];
   const autoContinuationVideoPromptsReady = autoContinuationShots.filter(
     shot => shot.videoPromptReady === true
   ).length;
@@ -2861,6 +2867,13 @@ export function StagedCheckpointReviewPanel(props: {
                 </VStack>
               ) : null}
             </VStack>
+          ) : null}
+          {autoContinuationDeferredSpeakerShots.length > 0 ? (
+            <Text type="supporting" color="primary" role="status">
+              {autoContinuation?.status === "running"
+                ? `กำลังสร้าง Prompt วิดีโอต่อ โดยยังไม่เดาการจับคู่ผู้พูดในช็อต ${autoContinuationDeferredSpeakerShots.map(shot => shot.shotId).join(", ")} — ตรวจและบันทึกคู่ก่อนสร้างวิดีโอ`
+                : `สร้าง Prompt วิดีโอครบแล้ว แต่ช็อต ${autoContinuationDeferredSpeakerShots.map(shot => shot.shotId).join(", ")} ยังจับคู่ผู้พูดกับใบหน้าไม่ชัด — ตรวจและบันทึกคู่ผู้พูดก่อนสร้างวิดีโอ ระบบจะไม่เดาแทน`}
+            </Text>
           ) : null}
           {autoContinuationUpdatedAtLabel ? (
             <Text type="supporting" color="secondary">
@@ -6142,8 +6155,9 @@ export function StagedCheckpointReviewPanel(props: {
                         shot.imageArtifactUrl &&
                         shot.speakerVisualBindingsComplete === false ? (
                           <p className="mt-2 text-xs font-medium text-amber-800" role="status">
-                            จับคู่ผู้พูดกับคนในภาพให้ครบก่อนสร้าง Prompt วิดีโอ
-                            ใช้ปุ่มจับคู่อัตโนมัติด้านบน และเลือกคนเองหากผลจับคู่กำกวม
+                            {shot.videoPromptReady
+                              ? "สร้าง Prompt วิดีโอแล้ว แต่ยังจับคู่ผู้พูดกับใบหน้าไม่ชัด — ตรวจและบันทึกคู่ก่อนสร้างวิดีโอ ระบบจะไม่เดาแทน"
+                              : "จับคู่ผู้พูดกับคนในภาพให้ครบก่อนสร้าง Prompt วิดีโอ ใช้ปุ่มจับคู่อัตโนมัติด้านบน และเลือกคนเองหากผลจับคู่กำกวม"}
                           </p>
                         ) : null}
                         <div className="mt-3 flex flex-wrap items-center gap-2">

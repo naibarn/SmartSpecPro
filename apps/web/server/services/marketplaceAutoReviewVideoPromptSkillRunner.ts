@@ -89,6 +89,8 @@ export type GenerateMarketplaceAutoReviewVideoPromptInput = {
   requestIdempotencyKey: string;
   shot: StagedStoryArcShot;
   speakerVisualBindings?: Record<string, string>;
+  /** Prompt-only fallback for an explicitly deferred ambiguous match. */
+  allowUnresolvedSpeakerVisualMapping?: boolean;
   /** Reuse a separately approved-frame-bound detection result when the user
    *  has reviewed speaker identities before generating the video prompt. */
   detectedPeople?: VerticalDramaDetectedShotPerson[];
@@ -816,12 +818,28 @@ function positionTargetX(value: string): number | undefined {
   return undefined;
 }
 
+function buildUnresolvedSpeakerSections(
+  dialogue: readonly { speaker: string; line: string }[]
+): string {
+  const speakers = [...new Set(dialogue.map(turn => turn.speaker))];
+  return [
+    "SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW",
+    ...speakers.map(
+      speaker => `- ${speaker}: UNRESOLVED — visual match needs user confirmation; do not assign a face or add lip-sync.`
+    ),
+    "Do not guess which visible person speaks. Keep detected people visually consistent and do not animate a specific person's mouth until the user confirms the mapping.",
+    "Approved dialogue:",
+    ...dialogue.map(turn => `- ${turn.speaker}: ${turn.line}`),
+  ].join("\n");
+}
+
 export function isMarketplaceAutoReviewVideoPromptComplete(input: {
   value: unknown;
   approvedDialogue: string;
   detectedPersonIds?: readonly string[];
   derivedDialogueTurns?: readonly StagedDialogueTurn[];
   cast?: readonly StagedCastMember[];
+  allowUnresolvedSpeakerVisualMapping?: boolean;
 }): boolean {
   const validator = isCompleteStagedVideoPrompt as unknown as (
     ...args: unknown[]
@@ -836,14 +854,16 @@ export function isMarketplaceAutoReviewVideoPromptComplete(input: {
         input.approvedDialogue,
         detectedPersonIds,
         input.derivedDialogueTurns,
-        input.cast
+        input.cast,
+        input.allowUnresolvedSpeakerVisualMapping === true
       )
     : validator(
         input.value,
         input.approvedDialogue,
         input.derivedDialogueTurns,
         input.cast,
-        detectedPersonIds
+        detectedPersonIds,
+        input.allowUnresolvedSpeakerVisualMapping === true
       );
 }
 
@@ -1370,6 +1390,11 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
 
   const approvedTurns = dialogue;
   const buildSpeakerSections = (data: typeof generated.data) => {
+    const deferredSpeakerSections = () =>
+      [
+        buildUnresolvedSpeakerSections(approvedTurns),
+        minorSpeechSafetyLock(input.cast),
+      ].filter(Boolean).join("\n\n");
     const positionSource = data.frame_analysis?.position_source
       ?.trim()
       .toLowerCase();
@@ -1379,20 +1404,34 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
       positionSource &&
       positionSource !== "image"
     ) {
+      if (input.allowUnresolvedSpeakerVisualMapping) {
+        return deferredSpeakerSections();
+      }
       throw new Error(
         `MARKETPLACE_VIDEO_PROMPT_FRAME_ANALYSIS_REQUIRED:shot-${input.shotId}`
       );
     }
-    const sections = buildAuthoritativeSpeakerSections({
-      shotId: input.shotId,
-      dialogue: approvedTurns,
-      detectedPeople,
-      frameAnalysisPeople: (data.frame_analysis?.people ??
-        []) as MarketplaceSpeakerVisualEntry[],
-      speakerVisualBindings: safeSpeakerVisualBindings,
-    });
-    const minorLock = minorSpeechSafetyLock(input.cast);
-    return [sections, minorLock].filter(Boolean).join("\n\n");
+    try {
+      const sections = buildAuthoritativeSpeakerSections({
+        shotId: input.shotId,
+        dialogue: approvedTurns,
+        detectedPeople,
+        frameAnalysisPeople: (data.frame_analysis?.people ??
+          []) as MarketplaceSpeakerVisualEntry[],
+        speakerVisualBindings: safeSpeakerVisualBindings,
+      });
+      const minorLock = minorSpeechSafetyLock(input.cast);
+      return [sections, minorLock].filter(Boolean).join("\n\n");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const unresolvedMatch =
+        message.startsWith("MARKETPLACE_VIDEO_PROMPT_SPEAKER_VISUAL_MATCH_MISSING") ||
+        message.startsWith("MARKETPLACE_VIDEO_PROMPT_FRAME_ANALYSIS_REQUIRED");
+      if (input.allowUnresolvedSpeakerVisualMapping && unresolvedMatch) {
+        return deferredSpeakerSections();
+      }
+      throw error;
+    }
   };
   let speakerSections: string;
   try {
@@ -1464,7 +1503,22 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
       usage: repairUsage.current,
     });
     generated = repaired;
-    speakerSections = buildSpeakerSections(generated.data);
+    try {
+      speakerSections = buildSpeakerSections(generated.data);
+    } catch (repairError) {
+      const repairMessage =
+        repairError instanceof Error ? repairError.message : String(repairError);
+      const unresolvedSpeakerMatch =
+        repairMessage.startsWith("MARKETPLACE_VIDEO_PROMPT_SPEAKER_VISUAL_MATCH_MISSING") ||
+        repairMessage.startsWith("MARKETPLACE_VIDEO_PROMPT_FRAME_ANALYSIS_REQUIRED");
+      if (!input.allowUnresolvedSpeakerVisualMapping || !unresolvedSpeakerMatch) {
+        throw repairError;
+      }
+      speakerSections = [
+        buildUnresolvedSpeakerSections(approvedTurns),
+        minorSpeechSafetyLock(input.cast),
+      ].filter(Boolean).join("\n\n");
+    }
   }
   const skillPrompt = generated.data.prompt.trim();
   if (/^(?:i\s+)?(?:cannot|can['’]t|am unable|am sorry|apolog)/i.test(skillPrompt)) {
@@ -1484,6 +1538,9 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
       detectedPersonIds: detectedPeople.map(person => person.id),
       derivedDialogueTurns: safeShot.dialogueTurns,
       cast: input.cast,
+      allowUnresolvedSpeakerVisualMapping:
+        input.allowUnresolvedSpeakerVisualMapping === true &&
+        speakerSections.includes("SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW"),
     })
   ) {
     const detectedPersonIds = detectedPeople.map(person => person.id);

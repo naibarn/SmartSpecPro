@@ -173,7 +173,8 @@ export function isCompleteStagedVideoPrompt(
   approvedDialogue: string,
   derivedDialogueTurns?: readonly StagedDialogueTurn[],
   cast?: readonly StagedCastMember[],
-  detectedPersonIds: readonly string[] = []
+  detectedPersonIds: readonly string[] = [],
+  allowUnresolvedSpeakerVisualMapping = false
 ): value is string {
   if (typeof value !== "string") return false;
   const prompt = value.trim();
@@ -295,6 +296,16 @@ export function isCompleteStagedVideoPrompt(
         )
     );
   });
+  const unresolvedSpeakerMapPresent = Boolean(
+    allowUnresolvedSpeakerVisualMapping &&
+    /SPEAKER VISUAL MAP FOR THIS SHOT\s*:?\s*PENDING USER REVIEW/i.test(prompt) &&
+    requiredSpeakerBindings.every(member =>
+      new RegExp(
+        `(?:^|\\n)\\s*[-*]\\s*${escapeRegExp(member.name)}\\s*:\\s*UNRESOLVED\\b`,
+        "i"
+      ).test(prompt)
+    )
+  );
   const dialogueHasVisualAnchors = (namedDialogue ?? []).every(line => {
     const member = castByName.get(normalizedName(line.speakerName));
     if (!member) return true;
@@ -362,6 +373,7 @@ export function isCompleteStagedVideoPrompt(
     !hasConcurrentCameraConflict &&
     !hasUnboundDialogueSpeaker &&
     (requiredSpeakerBindings.length === 0 ||
+      unresolvedSpeakerMapPresent ||
       (bindingDirectivePresent &&
         visualMapPresent &&
         !missingSpeakerBinding &&

@@ -3470,11 +3470,16 @@ export async function startStagedAutoReviewBulkGeneration(input: {
   const metadata = parseStagedMetadata(run);
   assertSavedImagePromptsAvailable(metadata, input.targets);
   assertStagedBulkGenerationAllowed(run, metadata, input.targets);
-  assertStagedVideoPromptSpeakerBindingsComplete({
-    metadata: metadata as unknown as Record<string, any>,
-    plan: planAndMetadataFromRun(run).plan,
-    targets: input.targets,
-  });
+  const videoDispatchTargets = input.targets.filter(
+    target => target.stage === "video" && !target.promptOnly
+  );
+  if (videoDispatchTargets.length > 0) {
+    assertStagedVideoPromptSpeakerBindingsComplete({
+      metadata: metadata as unknown as Record<string, any>,
+      plan: planAndMetadataFromRun(run).plan,
+      targets: videoDispatchTargets,
+    });
+  }
   const tenantId = requireStagedTenantId(input.auth.tenantId, run.tenantId);
   const existingJob = await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
     db,
@@ -3555,6 +3560,13 @@ export async function startStagedAutoReviewBulkGeneration(input: {
         allowAwaitingImageResult: target.promptOnly && target.refreshPrompt,
         allowProductFidelityReview: target.promptOnly && target.refreshPrompt,
       });
+      if (!target.promptOnly) {
+        assertStagedVideoPromptSpeakerBindingsComplete({
+          metadata: metadata as unknown as Record<string, any>,
+          plan: record(record((metadata as any).stagedPipeline).plan) as unknown as StagedStoryArcPlan,
+          targets: [target],
+        });
+      }
     }
     const taskKeys =
       target.stage === "image"
@@ -3645,11 +3657,16 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
   assertSavedImagePromptsAvailable(metadata, input.targets);
   assertStagedBulkGenerationAllowed(run, metadata, input.targets);
   assertStoryPlanApprovedForPromptRefresh(metadata, input.targets);
-  assertStagedVideoPromptSpeakerBindingsComplete({
-    metadata: metadata as unknown as Record<string, any>,
-    plan: planAndMetadataFromRun(run).plan,
-    targets: input.targets,
-  });
+  const videoDispatchTargets = input.targets.filter(
+    target => target.stage === "video" && !target.promptOnly
+  );
+  if (videoDispatchTargets.length > 0) {
+    assertStagedVideoPromptSpeakerBindingsComplete({
+      metadata: metadata as unknown as Record<string, any>,
+      plan: planAndMetadataFromRun(run).plan,
+      targets: videoDispatchTargets,
+    });
+  }
   const tenantId = requireStagedTenantId(input.auth.tenantId, run.tenantId);
   const requestHash = createHash("sha256")
     .update(input.requestIdempotencyKey)
@@ -5361,6 +5378,48 @@ export function findStagedVideoPromptShotsMissingSpeakerBindings(input: {
   return [...new Set(missing)].sort((a, b) => a - b);
 }
 
+function isAutoContinuationSpeakerMappingDeferred(input: {
+  metadata: Record<string, any>;
+  plan: StagedStoryArcPlan;
+  shot: Record<string, any>;
+}): boolean {
+  const continuation = record(
+    record(input.metadata.stagedPipeline).autoContinuation
+  );
+  const planRevision = Number(continuation.planRevision);
+  const imageArtifactHash = String(input.shot.imageArtifactHash ?? "").trim();
+  const shotId = Number(input.shot.shotId);
+  const safeDialogue = removeStagedMinorDialogueLines(
+    String(input.shot.dialogue ?? ""),
+    input.plan.cast
+  );
+  const warning = record(
+    record(continuation.workerJobIds).speakerMatchWarningsByShot
+  )[String(shotId)];
+  if (
+    continuation.status !== "running" ||
+    continuation.stage !== "video_prompts" ||
+    !Number.isSafeInteger(planRevision) ||
+    !imageArtifactHash ||
+    !safeDialogue.trim() ||
+    !["ambiguous_match", "attribution_unavailable"].includes(
+      String(warning.reason ?? "")
+    )
+  ) return false;
+  const expectedSourceHash = buildProductionStableHash({
+    kind: "marketplace-auto-review-speaker-match-warning-v1",
+    planRevision,
+    imageArtifactHash,
+    dialogue: safeDialogue,
+  });
+  return Boolean(
+    warning.code === "speaker_match_pending_review" &&
+    warning.imageArtifactHash === imageArtifactHash &&
+    Number(warning.planRevision) === planRevision &&
+    warning.sourceHash === expectedSourceHash
+  );
+}
+
 function assertStagedVideoPromptSpeakerBindingsComplete(input: {
   metadata: Record<string, any>;
   plan: StagedStoryArcPlan;
@@ -5796,7 +5855,16 @@ async function generateCompleteStagedShotPrompt(input: {
   const stagedShot = input.metadata.stagedSequentialStoryboard.shots.find(
     shot => shot.shotId === input.shotId
   );
-  if (input.stage === "video") {
+  const speakerMappingDeferred = Boolean(
+    input.stage === "video" &&
+    stagedShot &&
+    isAutoContinuationSpeakerMappingDeferred({
+      metadata: input.metadata as unknown as Record<string, any>,
+      plan,
+      shot: stagedShot as unknown as Record<string, any>,
+    })
+  );
+  if (input.stage === "video" && !speakerMappingDeferred) {
     assertStagedVideoPromptSpeakerBindingsComplete({
       metadata: input.metadata as unknown as Record<string, any>,
       plan,
@@ -5951,7 +6019,11 @@ async function generateCompleteStagedShotPrompt(input: {
     plan.cast,
     stagedShot.castInShot
   );
-  if (requiredSpeakerLabels.length > 0 && !savedBindings) {
+  if (
+    requiredSpeakerLabels.length > 0 &&
+    !savedBindings &&
+    !speakerMappingDeferred
+  ) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message: "staged_speaker_visual_bindings_required",
@@ -5976,6 +6048,7 @@ async function generateCompleteStagedShotPrompt(input: {
       ? { ...planShot, approvedShotAction: stagedShot.approvedShotAction }
       : planShot,
     speakerVisualBindings: savedBindings,
+    allowUnresolvedSpeakerVisualMapping: speakerMappingDeferred,
     ...(savedDetection
       ? {
           detectedPeople: savedDetection.detectedPeople,
@@ -6004,6 +6077,7 @@ async function generateCompleteStagedShotPrompt(input: {
         return !member || !isStagedCastMemberMinor(member);
       }),
       cast: plan.cast,
+      allowUnresolvedSpeakerVisualMapping: speakerMappingDeferred,
     })
   ) {
     throw new TRPCError({
@@ -6419,13 +6493,21 @@ export async function generateStagedAutoReviewShotPrompt(input: {
     });
   }
   if (input.stage === "video") {
-    assertStagedVideoPromptSpeakerBindingsComplete({
+    const plan = planAndMetadataFromRun(run).plan;
+    const speakerMappingDeferred = isAutoContinuationSpeakerMappingDeferred({
       metadata: metadata as unknown as Record<string, any>,
-      plan: planAndMetadataFromRun(run).plan,
-      targets: [
-        { shotId: input.shotId, stage: "video", refreshPrompt: true },
-      ],
+      plan,
+      shot: shot as unknown as Record<string, any>,
     });
+    if (!speakerMappingDeferred) {
+      assertStagedVideoPromptSpeakerBindingsComplete({
+        metadata: metadata as unknown as Record<string, any>,
+        plan,
+        targets: [
+          { shotId: input.shotId, stage: "video", refreshPrompt: true },
+        ],
+      });
+    }
   }
   if (input.stage === "video") {
     assertStagedVideoPromptImageReady({
