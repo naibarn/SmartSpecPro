@@ -74,6 +74,7 @@ const profileResponse = {
 
 function setup(queryState: Record<string, unknown> = {}) {
   const refetch = vi.fn();
+  const mutate = vi.fn();
   mocks.useQuery.mockReturnValue({
     data: profileResponse,
     isLoading: false,
@@ -83,8 +84,8 @@ function setup(queryState: Record<string, unknown> = {}) {
     ...queryState,
   });
   mocks.useUtils.mockReturnValue({ marketplaceCapture: { getProductComplianceProfile: { invalidate: vi.fn() } } });
-  mocks.useMutation.mockReturnValue({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false });
-  return { refetch };
+  mocks.useMutation.mockReturnValue({ mutate, mutateAsync: vi.fn(), isPending: false });
+  return { refetch, mutate };
 }
 
 beforeEach(() => {
@@ -124,6 +125,34 @@ describe("MarketplaceProductCompliancePage", () => {
     expect(screen.getByText(suggestion.summary)).toBeTruthy();
     for (const evidence of suggestion.evidence) expect(screen.getByText(evidence)).toBeTruthy();
     expect(screen.getByText(/no product authorization evidence was provided/i)).toBeTruthy();
+  });
+
+  it("lets the user save the AI category and complete analysis when the category already matches", async () => {
+    const user = userEvent.setup();
+    const suggestion = {
+      categoryId: "GENERAL",
+      productKind: "GENERAL_CONSUMER",
+      confidence: "high",
+      summary: "Women's 2-in-1 running shorts for sports and everyday use.",
+      evidence: ["The product name and description identify women's athletic shorts."],
+      uncertainties: ["No product authorization evidence was provided."],
+      skillId: "marketplace-product-classifier",
+      skillVersion: "1.0.0",
+      suggestedAt: "2026-12-02T00:00:00.000Z",
+    };
+    const productIdentity = { brand: "VIBRA", intendedUse: "Running and fitness" };
+    const { mutate } = setup({
+      data: {
+        ...profileResponse,
+        profile: { ...profileResponse.profile, categoryId: "GENERAL", productIdentity },
+        classificationSuggestion: suggestion,
+      },
+    });
+    render(<MarketplaceProductCompliancePage />);
+
+    await user.click(screen.getByRole("button", { name: /save ai category and analysis/i }));
+
+    expect(mutate).toHaveBeenCalledWith({ productId: "product-1", categoryId: "GENERAL", productIdentity });
   });
 
   it("explains a commercial hold with scoped reason, policy version, and only allowed recovery actions", () => {

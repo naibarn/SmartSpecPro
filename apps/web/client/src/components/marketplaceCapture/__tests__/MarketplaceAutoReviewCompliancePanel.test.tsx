@@ -180,7 +180,7 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
     expect(screen.getByText(/ai suggests cosmetic · review before commercial use/i)).toBeTruthy();
     expect(screen.getByText(/ai suggestion: cosmetic \(cosmetics\) · high confidence/i)).toBeTruthy();
     expect(screen.getByText(/did not check fda registration, licenses, or platform eligibility/i)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /save as unverified category proposal/i }));
+    await user.click(screen.getByRole("button", { name: /save ai category and analysis/i }));
 
     expect(saveClassification).toHaveBeenCalledWith({
       productId: "product-1",

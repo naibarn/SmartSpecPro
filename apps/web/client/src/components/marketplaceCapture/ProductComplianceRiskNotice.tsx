@@ -195,7 +195,7 @@ export function ProductComplianceRiskNotice({
       } as const)[suggestion.confidence]
     : null;
   const showSaveSuggestion = Boolean(
-    productId && suggestion && suggestion.productKind !== "UNCERTAIN" && categoryId !== suggestion.categoryId,
+    productId && suggestion && suggestion.productKind !== "UNCERTAIN",
   );
   const suggestionRiskCategory = suggestion ? riskCategoryForSuggestion(suggestion) : null;
   const classificationConflict = Boolean(
@@ -254,7 +254,7 @@ export function ProductComplianceRiskNotice({
             </Text>
             {showSaveSuggestion ? (
               <Button
-                label={thai ? "บันทึกเป็นข้อเสนอหมวดที่ยังไม่ยืนยัน" : "Save as unverified category proposal"}
+                label={thai ? "บันทึกหมวดและผลวิเคราะห์จาก AI" : "Save AI category and analysis"}
                 variant="secondary"
                 isLoading={saveMutation.isPending}
                 onClick={() => saveMutation.mutate({
