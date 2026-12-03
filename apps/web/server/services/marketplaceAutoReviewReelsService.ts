@@ -671,6 +671,7 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
       storageRef: stored.key,
       expectedSize: output.sizeBytes,
       expectedChecksum: output.checksum,
+      aspectRatio: "1:1",
     });
     try {
       if (
@@ -1044,7 +1045,12 @@ function resolveFfprobe(): string {
   ]);
 }
 
-async function stageAndInspectArtifact(input: { storageRef: string; expectedSize: number; expectedChecksum: string }) {
+async function stageAndInspectArtifact(input: {
+  storageRef: string;
+  expectedSize: number;
+  expectedChecksum: string;
+  aspectRatio?: "9:16" | "1:1";
+}) {
   const stored = await storageStreamFile(input.storageRef);
   if (!stored || stored.isPartial || stored.contentType !== "video/mp4" || stored.totalLength !== input.expectedSize) {
     fail("RENDER_ARTIFACT_STORAGE_MISMATCH", "Private MP4 object size or content type differs from its verified artifact metadata");
@@ -1075,14 +1081,16 @@ async function stageAndInspectArtifact(input: { storageRef: string; expectedSize
     const width = Number(video?.width);
     const height = Number(video?.height);
     const duration = Number(probe.format?.duration ?? video?.duration);
+    const aspectRatio = input.aspectRatio ?? "9:16";
+    const expectedAspectRatio = aspectRatio === "1:1" ? 1 : 9 / 16;
     const fpsParts = String(video?.avg_frame_rate ?? "0/1").split("/").map(Number);
     const frameRate = fpsParts[1] ? fpsParts[0] / fpsParts[1] : 0;
     if (
       probe.format?.format_name?.split(",").includes("mp4") !== true || video?.codec_name !== "h264" ||
-      width < 540 || height < 960 || Math.abs(width / height - 9 / 16) > 0.01 ||
+      width < 540 || height < 960 || Math.abs(width / height - expectedAspectRatio) > 0.01 ||
       !Number.isFinite(duration) || duration < 3 || duration > 90 || frameRate < 23 || frameRate > 61 ||
       (audio && audio.codec_name !== "aac")
-    ) fail("FACEBOOK_REELS_MEDIA_UNSUPPORTED", "Video must be H.264 MP4, 9:16, 3–90 seconds, with supported frame rate and AAC audio when present");
+    ) fail("FACEBOOK_REELS_MEDIA_UNSUPPORTED", `Video must be H.264 MP4, ${aspectRatio}, 3–90 seconds, with supported frame rate and AAC audio when present`);
     return { directory, filePath, byteCount, checksum, width, height, duration, frameRate, hasAudio: Boolean(audio) };
   } catch (error) {
     await rm(directory, { recursive: true, force: true }).catch(() => undefined);
@@ -1341,7 +1349,12 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
         : undefined,
     });
     if (pkg.artifact.id !== snapshot.finalVideoArtifactId || pkg.expectedChecksum !== snapshot.artifactChecksum || pkg.renderJob.id !== snapshot.renderWorkerJobId) fail("PUBLISH_SNAPSHOT_ARTIFACT_CHANGED", "The final artifact changed after this publishing intent was created");
-    inspected = await stageAndInspectArtifact({ storageRef: pkg.artifact.storageRef, expectedSize: pkg.expectedSize, expectedChecksum: pkg.expectedChecksum });
+    inspected = await stageAndInspectArtifact({
+      storageRef: pkg.artifact.storageRef,
+      expectedSize: pkg.expectedSize,
+      expectedChecksum: pkg.expectedChecksum,
+      aspectRatio: pkg.composition ? "1:1" : "9:16",
+    });
   } catch (error) {
     await patchMetadata({
       failureCode: error instanceof TRPCError ? error.message.slice(0, 120) : "MEDIA_PREFLIGHT_FAILED",
