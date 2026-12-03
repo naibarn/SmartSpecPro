@@ -215,6 +215,7 @@ export type TxRepo = {
     cancelledAt: Date | null;
     quarantinedAt: Date | null;
     operatorReviewReason?: string | null;
+    failedReason?: string | null;
   } | null>;
   resetOutbox(input: { id: string; nextAttemptAt: Date }): Promise<void>;
   cancelUnpublishedOutbox(input: {
@@ -1127,6 +1128,7 @@ function buildDefaultRepository(): JobControlPlaneRepository {
                     cancelledAt: workerJobOutbox.cancelledAt,
                     quarantinedAt: workerJobOutbox.quarantinedAt,
                     operatorReviewReason: workerJobOutbox.operatorReviewReason,
+                    failedReason: workerJobOutbox.failedReason,
                   })
                   .from(workerJobOutbox)
                   .where(and(...conditions))
@@ -4721,6 +4723,10 @@ export function createJobControlPlane(
         const existingOutbox = job
           ? await repo.findOutboxForAttempt(jobId, currentAttempt?.id)
           : null;
+        const outboxCancelledByJobDeadline = Boolean(
+          existingOutbox?.cancelledAt &&
+          existingOutbox.failedReason === "expired:job_deadline"
+        );
         const isQuarantinedDispatchRecovery = Boolean(
           job &&
           (job.status === "queued" || (
@@ -4734,8 +4740,9 @@ export function createJobControlPlane(
           existingOutbox &&
           existingOutbox.quarantinedAt &&
           !existingOutbox.publishedAt &&
-          !existingOutbox.cancelledAt &&
-          existingOutbox.operatorReviewReason === "adapter_contract_unsupported"
+          (!existingOutbox.cancelledAt || outboxCancelledByJobDeadline) &&
+          (existingOutbox.operatorReviewReason === "adapter_contract_unsupported" ||
+            outboxCancelledByJobDeadline)
         );
         if (
           !job ||
