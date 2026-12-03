@@ -8,13 +8,16 @@ import { socialPosts, workerJobs } from "../../drizzle/schema";
 import { getTenantFeatureFlag } from "../services/featureFlags";
 import {
   getMarketplaceAutoReviewReelsReadiness,
+  getMarketplaceAutoReviewReelsComposition,
   reconcileMarketplaceAutoReviewReelsPublication,
   resolveUnstartedReelsPublicationStatus,
   resumeMarketplaceAutoReviewReelsUpload,
   saveMarketplaceAutoReviewReelsDraft,
   startMarketplaceAutoReviewReelsPublish,
+  startMarketplaceAutoReviewReelsComposition,
   MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE,
 } from "../services/marketplaceAutoReviewReelsService";
+import { marketplaceAutoReviewReelsCompositionInputSchema } from "../services/marketplaceAutoReviewReelsComposition";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
 import { getDb } from "../db";
 import { postAffiliateCommentOnPublishedAutoReview } from "../services/marketplaceAutoReviewAffiliateCommentService";
@@ -42,11 +45,27 @@ const snapshotSchema = z.object({
   aiGenerated: z.boolean(),
   commercialDisclosure: z.string().trim().max(500).default(""),
   allowNoAffiliate: z.boolean().optional(),
+  compositionArtifactId: z.string().uuid().optional(),
+  compositionImageVariant: z.enum(["caption_source", "character_reference", "product_reference"]).optional(),
 }).strict();
 
 export const marketplaceAutoReviewReelsRouter = router({
   readiness: reelsProcedure.input(z.object({ runId: z.string().trim().min(1).max(64) }).strict())
     .query(({ ctx, input }) => getMarketplaceAutoReviewReelsReadiness({ tenantId: ctx.tenantId, userId: ctx.user.id, runId: input.runId })),
+
+  composition: reelsProcedure.input(z.object({
+    runId: z.string().trim().min(1).max(64),
+    imageVariant: marketplaceAutoReviewReelsCompositionInputSchema.shape.imageVariant,
+  }).strict()).query(({ ctx, input }) => getMarketplaceAutoReviewReelsComposition({
+    tenantId: ctx.tenantId, userId: ctx.user.id, ...input,
+  })),
+
+  compose: reelsProcedure.input(z.object({
+    runId: z.string().trim().min(1).max(64),
+    imageVariant: marketplaceAutoReviewReelsCompositionInputSchema.shape.imageVariant,
+  }).strict()).mutation(({ ctx, input }) => startMarketplaceAutoReviewReelsComposition({
+    tenantId: ctx.tenantId, userId: ctx.user.id, ...input,
+  })),
 
   saveDraft: reelsTenantProcedure.input(z.object({
     runId: z.string().trim().min(1).max(64),
@@ -164,6 +183,7 @@ export const marketplaceAutoReviewReelsRouter = router({
         return {
           id: row.id,
           status: recoveredStatus ?? metadata.videoPublicationStatus ?? row.status,
+          videoSource: typeof (metadata.snapshot as Record<string, unknown> | null)?.compositionArtifactId === "string" ? "split_screen" as const : "original" as const,
           scheduledAt: row.scheduledAt,
           affiliateLinkStatus: metadata.affiliateLinkStatus ?? "unknown",
           affiliateCommentStatus: metadata.affiliateCommentStatus ?? null,

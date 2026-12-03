@@ -60,10 +60,16 @@ import {
   marketplaceAutoReviewWorkerInputSchema,
 } from "./marketplaceAutoReviewWorkerJob";
 import {
+  executeMarketplaceAutoReviewReelsComposition,
   executeMarketplaceAutoReviewReelsPublish,
   MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE,
   marketplaceAutoReviewReelsWorkerInputSchema,
 } from "./marketplaceAutoReviewReelsService";
+import {
+  MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
+  MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
+  marketplaceAutoReviewReelsCompositionInputSchema,
+} from "./marketplaceAutoReviewReelsComposition";
 import {
   executeMarketplaceAutoReviewPhotoPostPublish,
   MARKETPLACE_AUTO_REVIEW_PHOTO_POST_JOB_TYPE,
@@ -1239,6 +1245,28 @@ defaultJobExecutorRegistry.register({
         providerPostId: "providerPostId" in result ? result.providerPostId ?? null : null,
       },
     };
+  },
+});
+
+defaultJobExecutorRegistry.register({
+  jobType: MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
+  executionClass: "long",
+  contractVersions: new Set([MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT]),
+  executor: async ({ context, reporter, lease }) => {
+    const input = marketplaceAutoReviewReelsCompositionInputSchema.safeParse(context.input);
+    if (!input.success || !Number.isSafeInteger(context.requestedByUserId) || Number(context.requestedByUserId) <= 0 || !context.tenantId) {
+      throw new Error("MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_INPUT_INVALID");
+    }
+    await reporter.progress(lease, { progress: 1, stage: "preflight" });
+    const result = await withLeaseHeartbeat(lease, reporter, () => executeMarketplaceAutoReviewReelsComposition({
+      tenantId: context.tenantId!,
+      userId: Number(context.requestedByUserId),
+      jobId: context.jobId,
+      data: input.data,
+      reportProgress: progress => reporter.progress(lease, progress),
+    }));
+    await reporter.assertActive(lease);
+    return { output: { ...result, completed: true } };
   },
 });
 

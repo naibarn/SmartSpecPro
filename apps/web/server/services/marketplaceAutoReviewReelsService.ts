@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { accessSync, constants, createReadStream, createWriteStream } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
@@ -34,10 +34,19 @@ import {
 } from "./facebookReelsPublishGateway";
 import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
 import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
-import { storageStreamFile } from "../storage";
+import { assertR2StorageActive, storagePutFromPath, storageStreamFile } from "../storage";
+import {
+  buildMarketplaceAutoReviewReelsCompositionFfmpegArgs,
+  MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
+  MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
+  MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE,
+  marketplaceAutoReviewReelsCompositionInputSchema,
+  type MarketplaceAutoReviewReelsCompositionInput,
+} from "./marketplaceAutoReviewReelsComposition";
 import {
   saveMarketplaceAutoReviewUnpublishedDraft,
 } from "./marketplaceAutoReviewDraftService";
+import { resolveMarketplaceAutoReviewPhotoVariant } from "./marketplaceAutoReviewPhotoPostService";
 
 export const MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE = "social.facebook.reels.publish";
 const MARKETPLACE_REELS_CONTRACT_VERSION = "feature-186-v1";
@@ -70,6 +79,8 @@ const publishSnapshotSchema = z.object({
   aiGenerated: z.boolean().default(true),
   commercialDisclosure: z.string().trim().max(500).default(""),
   allowNoAffiliate: z.boolean().optional(),
+  compositionArtifactId: z.string().uuid().optional(),
+  compositionImageVariant: z.enum(["caption_source", "character_reference", "product_reference"]).optional(),
 }).strict();
 
 type RunMetadata = Record<string, any>;
@@ -187,6 +198,8 @@ async function loadAuthoritativePackage(input: {
   tenantId: string;
   userId: number;
   runId: string;
+  compositionArtifactId?: string;
+  compositionImageVariant?: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
 }) {
   const [run] = await input.db.select().from(marketplaceAutoReviewRuns).where(and(
     eq(marketplaceAutoReviewRuns.id, input.runId),
@@ -257,7 +270,450 @@ async function loadAuthoritativePackage(input: {
   if (!expectedChecksum || !/^[a-f0-9]{64}$/.test(expectedChecksum) || !Number.isSafeInteger(expectedSize) || expectedSize <= 0 || expectedSize > MAX_REELS_BYTES || contentType !== "video/mp4") {
     fail("RENDER_ARTIFACT_INTEGRITY_METADATA_MISSING", "ข้อมูลยืนยันไฟล์วิดีโอรวมไม่ครบ");
   }
-  return { run, caption, hashtags, affiliateUrl, renderJob, artifact, expectedChecksum, expectedSize };
+  let selectedArtifact = artifact;
+  let selectedExpectedChecksum = expectedChecksum;
+  let selectedExpectedSize = expectedSize;
+  let composition: Record<string, any> | null = null;
+  if (input.compositionArtifactId) {
+    const [candidate] = await input.db.select().from(workerArtifacts).where(and(
+      eq(workerArtifacts.id, input.compositionArtifactId),
+      eq(workerArtifacts.artifactType, MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE),
+    )).limit(1);
+    if (!candidate?.storageRef || /^https?:\/\//i.test(candidate.storageRef)) {
+      fail("REELS_COMPOSITION_ARTIFACT_NOT_FOUND", "Split-screen Reel ยังไม่พร้อมใช้งาน", "NOT_FOUND");
+    }
+    const [compositionJob] = await input.db.select({
+      id: workerJobs.id,
+      status: workerJobs.status,
+      tenantId: workerJobs.tenantId,
+      requestedByUserId: workerJobs.requestedByUserId,
+      jobType: workerJobs.jobType,
+      outputJson: workerJobs.outputJson,
+    }).from(workerJobs).where(eq(workerJobs.id, candidate.workerJobId)).limit(1);
+    composition = record(candidate.metadataJson);
+    if (
+      !compositionJob || compositionJob.tenantId !== input.tenantId ||
+      compositionJob.requestedByUserId !== input.userId ||
+      compositionJob.jobType !== MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE ||
+      !["completed", "succeeded"].includes(String(compositionJob.status)) ||
+      nonemptyString(record(compositionJob.outputJson).artifactId) !== candidate.id ||
+      composition.runId !== run.id || composition.sourceVideoArtifactId !== artifact.id ||
+      composition.sourceVideoChecksum !== expectedChecksum || composition.sourceRenderWorkerJobId !== renderJob.id
+    ) {
+      fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "Split-screen Reel ไม่ตรงกับวิดีโอรวมของงานนี้");
+    }
+    const imageVariant = composition.imageVariant;
+    if (!["caption_source", "character_reference", "product_reference"].includes(String(imageVariant))) {
+      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ข้อมูลภาพของ Split-screen Reel ไม่ถูกต้อง");
+    }
+    if (input.compositionImageVariant && input.compositionImageVariant !== imageVariant) {
+      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ภาพที่เลือกไม่ตรงกับ Split-screen Reel ที่ render ไว้");
+    }
+    let currentImage: ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>;
+    try {
+      currentImage = resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, {
+        tenantId: input.tenantId,
+        runId: run.id,
+        variant: imageVariant as "caption_source" | "character_reference" | "product_reference",
+      });
+    } catch {
+      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปโพสต์ที่ใช้สร้าง Split-screen Reel ไม่มีแล้ว");
+    }
+    if (currentImage.storageKey !== composition.imageStorageKey || !/^[a-f0-9]{64}$/.test(String(composition.imageChecksum ?? ""))) {
+      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปโพสต์เปลี่ยนไปแล้ว กรุณา render Split-screen Reel ใหม่");
+    }
+    selectedArtifact = candidate;
+    selectedExpectedChecksum = nonemptyString(composition.checksumSha256)?.toLowerCase() ?? "";
+    selectedExpectedSize = Number(composition.sizeBytes ?? 0);
+    if (!/^[a-f0-9]{64}$/.test(selectedExpectedChecksum) || !Number.isSafeInteger(selectedExpectedSize) || selectedExpectedSize <= 0 || selectedExpectedSize > MAX_REELS_BYTES || composition.contentType !== "video/mp4" || composition.width !== 1080 || composition.height !== 1920) {
+      fail("REELS_COMPOSITION_INTEGRITY_METADATA_MISSING", "ข้อมูลยืนยันไฟล์ Split-screen Reel ไม่ครบ");
+    }
+  }
+  return {
+    run, caption, hashtags, affiliateUrl, renderJob,
+    artifact: selectedArtifact,
+    expectedChecksum: selectedExpectedChecksum,
+    expectedSize: selectedExpectedSize,
+    sourceArtifact: artifact,
+    sourceChecksum: expectedChecksum,
+    composition,
+  };
+}
+
+function compositionInputFingerprint(input: {
+  runId: string;
+  sourceVideoArtifactId: string;
+  sourceVideoChecksum: string;
+  imageVariant: string;
+  imageStorageKey: string;
+}) {
+  return hashJson({
+    version: MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
+    ...input,
+  });
+}
+
+function storedMediaUrl(storageKey: string) {
+  return `/api/storage/files/${storageKey.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+function safeTaskPart(value: string) {
+  return value.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 96) || "unknown";
+}
+
+async function loadCompositionSource(input: {
+  db: Db;
+  tenantId: string;
+  userId: number;
+  runId: string;
+  imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
+}) {
+  const pkg = await loadAuthoritativePackage(input);
+  let image: ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>;
+  try {
+    image = resolveMarketplaceAutoReviewPhotoVariant(pkg.run.metadataJson, {
+      tenantId: input.tenantId,
+      runId: pkg.run.id,
+      variant: input.imageVariant,
+    });
+  } catch {
+    fail("REELS_COMPOSITION_IMAGE_NOT_READY", "เลือกรูปโพสต์ที่สร้างเสร็จแล้วก่อนเรนเดอร์ Split-screen Reel", "PRECONDITION_FAILED");
+  }
+  return {
+    ...pkg,
+    image,
+    inputFingerprint: compositionInputFingerprint({
+      runId: pkg.run.id,
+      sourceVideoArtifactId: pkg.artifact.id,
+      sourceVideoChecksum: pkg.expectedChecksum,
+      imageVariant: image.variant,
+      imageStorageKey: image.storageKey,
+    }),
+  };
+}
+
+export async function getMarketplaceAutoReviewReelsComposition(input: {
+  tenantId: string;
+  userId: number;
+  runId: string;
+  imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
+}) {
+  const db = await resolveDb();
+  const source = await loadCompositionSource({ db, ...input });
+  const jobs = await db.select({
+    id: workerJobs.id,
+    status: workerJobs.status,
+    inputJson: workerJobs.inputJson,
+    outputJson: workerJobs.outputJson,
+    progressJson: workerJobs.progressJson,
+    errorCode: workerJobs.errorCode,
+    failureReason: workerJobs.failureReason,
+    createdAt: workerJobs.createdAt,
+  }).from(workerJobs).where(and(
+    eq(workerJobs.tenantId, input.tenantId),
+    eq(workerJobs.requestedByUserId, input.userId),
+    eq(workerJobs.jobType, MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE),
+    sql`${workerJobs.inputJson}->>'inputFingerprint' = ${source.inputFingerprint}`,
+  )).orderBy(desc(workerJobs.createdAt)).limit(10);
+
+  const completedJob = jobs.find(job => ["completed", "succeeded"].includes(String(job.status)));
+  if (completedJob) {
+    const output = record(completedJob.outputJson);
+    const artifactId = nonemptyString(output.artifactId);
+    const [artifact] = artifactId ? await db.select().from(workerArtifacts).where(and(
+      eq(workerArtifacts.id, artifactId),
+      eq(workerArtifacts.workerJobId, completedJob.id),
+      eq(workerArtifacts.artifactType, MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE),
+    )).limit(1) : [];
+    const metadata = record(artifact?.metadataJson);
+    if (
+      artifact?.storageRef &&
+      metadata.inputFingerprint === source.inputFingerprint &&
+      metadata.sourceVideoArtifactId === source.artifact.id &&
+      metadata.imageStorageKey === source.image.storageKey
+    ) {
+      return {
+        state: "completed" as const,
+        jobId: completedJob.id,
+        artifactId: artifact.id,
+        videoUrl: storedMediaUrl(artifact.storageRef),
+        width: Number(metadata.width ?? 1080),
+        height: Number(metadata.height ?? 1920),
+        durationSeconds: Number(metadata.durationSeconds ?? 0),
+        imageVariant: source.image.variant,
+        inputFingerprint: source.inputFingerprint,
+      };
+    }
+  }
+
+  const latest = jobs[0];
+  if (!latest) return { state: "not_started" as const, imageVariant: source.image.variant, inputFingerprint: source.inputFingerprint };
+  if (["pending", "queued", "leased", "claimed", "preparing", "running", "waiting_external", "retry_scheduled"].includes(String(latest.status))) {
+    const progress = record(latest.progressJson);
+    return {
+      state: "running" as const,
+      jobId: latest.id,
+      progress: Math.max(0, Math.min(99, Number(progress.progress ?? 0))),
+      stage: nonemptyString(progress.stage) ?? "queued",
+      imageVariant: source.image.variant,
+      inputFingerprint: source.inputFingerprint,
+    };
+  }
+  return {
+    state: "failed" as const,
+    jobId: latest.id,
+    errorCode: nonemptyString(latest.errorCode) ?? "REELS_COMPOSITION_FAILED",
+    imageVariant: source.image.variant,
+    inputFingerprint: source.inputFingerprint,
+  };
+}
+
+export async function startMarketplaceAutoReviewReelsComposition(input: {
+  tenantId: string;
+  userId: number;
+  runId: string;
+  imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
+}) {
+  const db = await resolveDb();
+  const source = await loadCompositionSource({ db, ...input });
+  const jobs = await db.select({
+    id: workerJobs.id,
+    status: workerJobs.status,
+    inputJson: workerJobs.inputJson,
+  }).from(workerJobs).where(and(
+    eq(workerJobs.tenantId, input.tenantId),
+    eq(workerJobs.requestedByUserId, input.userId),
+    eq(workerJobs.jobType, MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE),
+    sql`${workerJobs.inputJson}->>'inputFingerprint' = ${source.inputFingerprint}`,
+  )).orderBy(desc(workerJobs.createdAt)).limit(10);
+  const reusable = jobs.find(job => ["completed", "succeeded", "pending", "queued", "leased", "claimed", "preparing", "running", "waiting_external", "retry_scheduled"].includes(String(job.status)));
+  if (reusable) return { jobId: reusable.id, state: String(reusable.status), reused: true };
+  const attempt = Math.min(10, Math.max(0, ...jobs.map(job => Number(record(job.inputJson).attempt ?? 0))) + 1);
+  const workerInput = marketplaceAutoReviewReelsCompositionInputSchema.parse({
+    runId: source.run.id,
+    imageVariant: source.image.variant,
+    sourceVideoArtifactId: source.artifact.id,
+    sourceVideoChecksum: source.expectedChecksum,
+    imageStorageIdentity: createHash("sha256").update(source.image.storageKey).digest("hex"),
+    inputFingerprint: source.inputFingerprint,
+    attempt,
+  });
+  const idempotencyKey = `reels-compose:${source.inputFingerprint.slice(0, 48)}:${attempt}`;
+  const activeDedupeKey = `reels-compose:${source.inputFingerprint}`;
+  const job = await createControlPlaneJob({
+    context: {
+      tenantId: input.tenantId,
+      actorType: "user",
+      actorId: input.userId,
+      authorizationScope: "marketplace-auto-review:facebook-reels-compose",
+      correlationId: `marketplace-reels-compose:${source.run.id}`,
+      idempotencyKey,
+    },
+    definition: {
+      contractVersion: MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
+      jobType: MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
+      executionClass: "long",
+      input: workerInput,
+      idempotencyKey,
+      activeDedupeKey,
+      retryPolicy: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, jitter: "bounded", deadlineMs: 45 * 60_000, allowedErrorClasses: [] },
+      timeoutPolicy: { softTimeoutMs: 30 * 60_000, hardTimeoutMs: 45 * 60_000 },
+      requiredCapabilities: { runtime: "node_job_worker", provider: "ffmpeg", format: "facebook_reel" },
+    },
+    createOptions: { runtimeType: "node_job_worker", admissionMode: "durable_queue" },
+  });
+  return { jobId: job.jobId, state: "queued", reused: false };
+}
+
+function resolveFfmpeg(): string {
+  const candidates = [
+    process.env.FFMPEG_PATH,
+    "/usr/bin/ffmpeg",
+    "/usr/local/bin/ffmpeg",
+    join(homedir(), ".local/bin/ffmpeg"),
+  ];
+  return candidates.find(candidate => {
+    if (!candidate) return false;
+    try {
+      accessSync(candidate, constants.X_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  }) ?? "ffmpeg";
+}
+
+async function stageCompositionImage(storageKey: string) {
+  const stored = await storageStreamFile(storageKey);
+  if (!stored || stored.isPartial || stored.contentType !== "image/png" || !stored.totalLength || stored.totalLength > 10 * 1024 * 1024) {
+    fail("REELS_COMPOSITION_IMAGE_UNAVAILABLE", "ไม่สามารถอ่านภาพโพสต์ที่เลือกได้");
+  }
+  const directory = await mkdtemp(join(tmpdir(), "marketplace-reels-image-"));
+  const filePath = join(directory, "selected-poster.png");
+  const digest = createHash("sha256");
+  let byteCount = 0;
+  const meter = new Transform({ transform(chunk, _encoding, callback) { byteCount += chunk.length; digest.update(chunk); callback(null, chunk); } });
+  const source = stored.stream instanceof Readable ? stored.stream : Readable.fromWeb(stored.stream as ReadableStream<Uint8Array>);
+  try {
+    await pipeline(source, meter, createWriteStream(filePath, { flags: "wx" }));
+    const bytes = await readFile(filePath);
+    if (byteCount !== stored.totalLength || !bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+      fail("REELS_COMPOSITION_IMAGE_INVALID", "ไฟล์ภาพโพสต์ที่เลือกไม่ใช่ PNG ที่สมบูรณ์");
+    }
+    return { directory, filePath, checksum: digest.digest("hex"), sizeBytes: byteCount };
+  } catch (error) {
+    await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+async function runFfmpeg(args: string[]) {
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(resolveFfmpeg(), args, { stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    const timeout = setTimeout(() => {
+      child.kill("SIGKILL");
+      reject(new Error("REELS_COMPOSITION_TIMEOUT"));
+    }, 35 * 60_000);
+    child.stderr?.on("data", chunk => {
+      stderr = `${stderr}${chunk.toString()}`.slice(-4000);
+    });
+    child.on("error", error => {
+      clearTimeout(timeout);
+      reject(error);
+    });
+    child.on("close", code => {
+      clearTimeout(timeout);
+      if (code === 0) resolve();
+      else reject(new Error(`REELS_COMPOSITION_FFMPEG_FAILED:${String(code)}:${stderr.slice(-1200)}`));
+    });
+  });
+}
+
+async function checksumPath(filePath: string) {
+  const digest = createHash("sha256");
+  let sizeBytes = 0;
+  for await (const chunk of createReadStream(filePath)) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    digest.update(buffer);
+    sizeBytes += buffer.length;
+  }
+  return { checksum: digest.digest("hex"), sizeBytes };
+}
+
+export async function executeMarketplaceAutoReviewReelsComposition(input: {
+  tenantId: string;
+  userId: number;
+  jobId: string;
+  data: MarketplaceAutoReviewReelsCompositionInput;
+  reportProgress?: (progress: { progress: number; stage: string }) => void | Promise<void>;
+}) {
+  const workerInput = marketplaceAutoReviewReelsCompositionInputSchema.parse(input.data);
+  const db = await resolveDb();
+  const source = await loadCompositionSource({
+    db,
+    tenantId: input.tenantId,
+    userId: input.userId,
+    runId: workerInput.runId,
+    imageVariant: workerInput.imageVariant,
+  });
+  if (
+    source.artifact.id !== workerInput.sourceVideoArtifactId ||
+    source.expectedChecksum !== workerInput.sourceVideoChecksum ||
+    source.inputFingerprint !== workerInput.inputFingerprint ||
+    createHash("sha256").update(source.image.storageKey).digest("hex") !== workerInput.imageStorageIdentity
+  ) {
+    fail("REELS_COMPOSITION_SOURCE_CHANGED", "วิดีโอหรือรูปโพสต์เปลี่ยนไปแล้ว กรุณาสั่ง render ใหม่");
+  }
+  const [existing] = await db.select().from(workerArtifacts).where(and(
+    eq(workerArtifacts.workerJobId, input.jobId),
+    eq(workerArtifacts.artifactType, MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE),
+  )).limit(1);
+  if (existing && record(existing.metadataJson).inputFingerprint === workerInput.inputFingerprint) {
+    return { artifactId: existing.id, storageRef: existing.storageRef, inputFingerprint: workerInput.inputFingerprint };
+  }
+
+  await input.reportProgress?.({ progress: 5, stage: "verify_sources" });
+  const stagedVideo = await stageAndInspectArtifact({
+    storageRef: source.artifact.storageRef,
+    expectedSize: source.expectedSize,
+    expectedChecksum: source.expectedChecksum,
+  });
+  let stagedImage: Awaited<ReturnType<typeof stageCompositionImage>> | null = null;
+  let workDirectory: string | null = null;
+  try {
+    stagedImage = await stageCompositionImage(source.image.storageKey);
+    await input.reportProgress?.({ progress: 20, stage: "compose_video" });
+    workDirectory = await mkdtemp(join(tmpdir(), "marketplace-reels-compose-"));
+    const outputPath = join(workDirectory, "split-screen-reel.mp4");
+    await runFfmpeg(buildMarketplaceAutoReviewReelsCompositionFfmpegArgs({
+      videoPath: stagedVideo.filePath,
+      imagePath: stagedImage.filePath,
+      outputPath,
+      durationSeconds: stagedVideo.duration,
+    }));
+    await input.reportProgress?.({ progress: 85, stage: "store_artifact" });
+    const output = await checksumPath(outputPath);
+    if (!output.sizeBytes || output.sizeBytes > MAX_REELS_BYTES) {
+      fail("REELS_COMPOSITION_OUTPUT_INVALID", "ไฟล์ Split-screen Reel มีขนาดไม่ถูกต้อง");
+    }
+    const storageKey = `marketplace-auto-review/${safeTaskPart(input.tenantId)}/${safeTaskPart(workerInput.runId)}/media/reels/split/${safeTaskPart(input.jobId)}.mp4`;
+    await assertR2StorageActive();
+    const stored = await storagePutFromPath(storageKey, outputPath, "video/mp4");
+    const stagedOutput = await stageAndInspectArtifact({
+      storageRef: stored.key,
+      expectedSize: output.sizeBytes,
+      expectedChecksum: output.checksum,
+    });
+    try {
+      if (
+        stagedOutput.width !== 1080 ||
+        stagedOutput.height !== 1920 ||
+        Math.abs(stagedOutput.duration - stagedVideo.duration) > 1.25
+      ) {
+        fail("REELS_COMPOSITION_OUTPUT_PROBE_MISMATCH", "ผล render ไม่ตรงสัดส่วนหรือความยาวที่ Facebook Reels รองรับ");
+      }
+    } finally {
+      await rm(stagedOutput.directory, { recursive: true, force: true }).catch(() => undefined);
+    }
+
+    const metadata = {
+      runId: workerInput.runId,
+      inputFingerprint: workerInput.inputFingerprint,
+      sourceVideoArtifactId: source.artifact.id,
+      sourceVideoChecksum: source.expectedChecksum,
+      sourceRenderWorkerJobId: source.renderJob.id,
+      imageVariant: source.image.variant,
+      imageStorageKey: source.image.storageKey,
+      imageChecksum: stagedImage.checksum,
+      checksumSha256: output.checksum,
+      sizeBytes: output.sizeBytes,
+      contentType: "video/mp4",
+      width: stagedOutput.width,
+      height: stagedOutput.height,
+      durationSeconds: stagedOutput.duration,
+      frameRate: stagedOutput.frameRate,
+      hasAudio: stagedOutput.hasAudio,
+      composition: "video_left_poster_right",
+    };
+    const [inserted] = await db.insert(workerArtifacts).values({
+      workerJobId: input.jobId,
+      artifactType: MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE,
+      storageRef: stored.key,
+      metadataJson: metadata,
+    }).onConflictDoNothing().returning({ id: workerArtifacts.id, storageRef: workerArtifacts.storageRef });
+    const artifact = inserted ?? (await db.select({ id: workerArtifacts.id, storageRef: workerArtifacts.storageRef }).from(workerArtifacts).where(and(
+      eq(workerArtifacts.workerJobId, input.jobId),
+      eq(workerArtifacts.storageRef, stored.key),
+    )).limit(1))[0];
+    if (!artifact) throw new Error("REELS_COMPOSITION_ARTIFACT_NOT_PERSISTED");
+    await input.reportProgress?.({ progress: 100, stage: "completed" });
+    return { artifactId: artifact.id, storageRef: artifact.storageRef, inputFingerprint: workerInput.inputFingerprint };
+  } finally {
+    await rm(stagedVideo.directory, { recursive: true, force: true }).catch(() => undefined);
+    if (stagedImage) await rm(stagedImage.directory, { recursive: true, force: true }).catch(() => undefined);
+    if (workDirectory) await rm(workDirectory, { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 
 export async function getMarketplaceAutoReviewReelsReadiness(input: {
@@ -270,10 +726,10 @@ export async function getMarketplaceAutoReviewReelsReadiness(input: {
     error: error instanceof TRPCError ? error.message : "Publishing readiness could not be determined",
     canListPages: error instanceof TRPCError && error.code === "PRECONDITION_FAILED",
   }));
-  if ("error" in pkg && !pkg.canListPages) return { ready: false, reason: pkg.error, pages: [] };
+  if ("error" in pkg && !pkg.canListPages) return { ready: false, reason: pkg.error, pages: [], finalArtifactId: null, finalVideoUrl: null };
   const pages = (await (await import("./socialPublishingService")).listPublishingPages(input.tenantId, input.userId))
     .filter(page => page.provider === "meta");
-  if ("error" in pkg) return { ready: false, reason: pkg.error, pages };
+  if ("error" in pkg) return { ready: false, reason: pkg.error, pages, finalArtifactId: null, finalVideoUrl: null };
   const hasPage = pages.some(page => page.publishingReady);
   return {
     ready: hasPage,
@@ -283,6 +739,7 @@ export async function getMarketplaceAutoReviewReelsReadiness(input: {
     savedHashtags: pkg.hashtags,
     hasAffiliateLink: Boolean(pkg.affiliateUrl),
     finalArtifactId: pkg.artifact.id,
+    finalVideoUrl: storedMediaUrl(pkg.artifact.storageRef),
   };
 }
 
@@ -317,7 +774,11 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     fail("SCHEDULED_AT_TOO_SOON", "ตั้งเวลา Reel ล่วงหน้าอย่างน้อย 30 นาที เพื่อให้ Facebook รับไฟล์และจัดคิวได้ทัน", "BAD_REQUEST");
   }
   const db = await resolveDb();
-  const pkg = await loadAuthoritativePackage({ db, tenantId: input.tenantId, userId: input.userId, runId: input.runId });
+  const pkg = await loadAuthoritativePackage({
+    db, tenantId: input.tenantId, userId: input.userId, runId: input.runId,
+    compositionArtifactId: snapshot.compositionArtifactId,
+    compositionImageVariant: snapshot.compositionImageVariant,
+  });
   const { listPublishingPages } = await import("./socialPublishingService");
   const selectedPageReadiness = (await listPublishingPages(input.tenantId, input.userId))
     .find(page => page.id === input.pageId);
@@ -335,6 +796,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     finalVideoArtifactId: pkg.artifact.id,
     artifactChecksum: pkg.expectedChecksum,
     renderWorkerJobId: pkg.renderJob.id,
+    ...(snapshot.compositionArtifactId ? { compositionArtifactId: snapshot.compositionArtifactId } : {}),
     caption: snapshot.caption,
     hashtags: snapshot.hashtags,
     affiliateUrl: snapshot.affiliateMode === "none" ? null : pkg.affiliateUrl,
@@ -850,7 +1312,13 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
   let pkg: Awaited<ReturnType<typeof loadAuthoritativePackage>>;
   let inspected: Awaited<ReturnType<typeof stageAndInspectArtifact>>;
   try {
-    pkg = await loadAuthoritativePackage({ db, tenantId: input.tenantId, userId: input.userId, runId: input.runId });
+    pkg = await loadAuthoritativePackage({
+      db, tenantId: input.tenantId, userId: input.userId, runId: input.runId,
+      compositionArtifactId: typeof snapshot.compositionArtifactId === "string" ? snapshot.compositionArtifactId : undefined,
+      compositionImageVariant: typeof snapshot.compositionImageVariant === "string"
+        ? snapshot.compositionImageVariant as MarketplaceAutoReviewReelsCompositionInput["imageVariant"]
+        : undefined,
+    });
     if (pkg.artifact.id !== snapshot.finalVideoArtifactId || pkg.expectedChecksum !== snapshot.artifactChecksum || pkg.renderJob.id !== snapshot.renderWorkerJobId) fail("PUBLISH_SNAPSHOT_ARTIFACT_CHANGED", "The final artifact changed after this publishing intent was created");
     inspected = await stageAndInspectArtifact({ storageRef: pkg.artifact.storageRef, expectedSize: pkg.expectedSize, expectedChecksum: pkg.expectedChecksum });
   } catch (error) {
