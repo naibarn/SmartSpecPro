@@ -232,15 +232,15 @@ export function ProductComplianceRiskNotice({
         ? `AI แนะนำหมวด ${categoryLabel} · โปรดตรวจสอบก่อนใช้เชิงพาณิชย์`
         : `AI suggests ${categoryLabel} · review before commercial use`
     : copy.title;
-  const displayDescription = compactSaved
-    ? thai
-      ? "บันทึกข้อเสนอหมวดหมู่แล้ว · สถานะยังไม่ยืนยัน"
-      : "Saved category proposal · not verified"
-    : suggestion
+  const displayDescription = suggestion
     ? thai
       ? "ระบบวิเคราะห์ภาพ ชื่อ และรายละเอียดสินค้าแล้ว กรุณาตรวจหลักฐานสินค้าก่อนใช้ข้อเสนอนี้"
       : "The system analyzed the product image, name, and description. Review the product evidence before using this category suggestion."
     : copy.description;
+
+  if (compactSaved && suggestion) {
+    return <Banner status="warning" title={displayTitle} collapsible={false} />;
+  }
 
   return (
     <Banner status={copy.status} title={displayTitle} description={displayDescription} collapsible={false}>
