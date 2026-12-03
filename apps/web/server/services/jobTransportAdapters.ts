@@ -19,6 +19,7 @@ import { PRIVATE_DATABASE_CONTRACT, PRIVATE_DATABASE_RENEWAL_CONTRACT } from "./
 import { CLOUDFLARE_PRODUCTION_QUEUE_CONTRACT } from "./cloudflareProductionQueueProvision";
 import { CLOUDFLARE_PRODUCTION_DATABASE_CONTRACT } from "./cloudflareProductionDatabaseExecutor";
 import { M3_PARITY_CONTRACT } from "./cloudflareM3ParityJobContract";
+import { MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT } from "./marketplaceAutoReviewReelsComposition";
 
 /**
  * Canonical transports carry the envelope unchanged. Keep every contract
@@ -55,6 +56,7 @@ const POSTGRES_PULL_JOB_CONTRACT_VERSIONS: ReadonlySet<string> = new Set([
   PRODUCTION_INGRESS_CONTRACT,
   HTTP_CANDIDATE_CONTRACT,
   HTTP_RUNTIME_CONTRACT,
+  MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
 ]);
 
 export type TransportObservation = "unknown" | "published" | "consumed" | "failed";
