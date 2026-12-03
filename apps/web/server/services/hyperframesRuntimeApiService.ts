@@ -1384,6 +1384,8 @@ export async function startAutoStoryboardReviewForApi(input: {
   idempotencyKey?: string;
   overrides?: Record<string, unknown>;
   workflowMode?: "standard" | "job_workbench";
+  creativeDirection?: import("./marketplaceAutoReviewCreativeFormat").MarketplaceCreativeDirectionRequest;
+  allowBasicVideoFallback?: boolean;
   summaryLanguage?: "th" | "en";
   dialogueLanguage?: "th" | "en";
   promptLanguage?: "th" | "en";
@@ -1492,6 +1494,8 @@ export async function startAutoStoryboardReviewForApi(input: {
       summaryLanguage: input.summaryLanguage,
       dialogueLanguage: input.dialogueLanguage,
       promptLanguage: input.promptLanguage,
+      creativeDirection: input.creativeDirection,
+      allowBasicVideoFallback: input.allowBasicVideoFallback,
       creativeBrief: plan.defaults.creativeBrief,
       motionDirection: plan.defaults.motionDirection,
       characterPresenceMode: plan.defaults.characterPresenceMode,

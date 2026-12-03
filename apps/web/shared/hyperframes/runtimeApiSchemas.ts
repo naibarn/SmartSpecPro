@@ -160,11 +160,21 @@ export type GetVideoSegmentPlanPreviewOutput = z.infer<
   typeof GetVideoSegmentPlanPreviewOutputSchema
 >;
 
+export const MarketplaceAutoReviewCreativeDirectionInputSchema = z.object({
+  enabled: z.literal(true),
+  mode: z.enum(["standard", "creative", "high_creative", "experimental", "auto"]).optional(),
+  format: z.enum(["product_cinematic", "product_detail_reveal", "product_faq", "motion_graphics_product_breakdown"]).optional(),
+  hook: z.enum(["visual_reveal", "product_question", "decision_guide"]).optional(),
+  audience: z.string().trim().max(120).optional(),
+}).strict();
+
 export const StartAutoStoryboardReviewInputSchema = ProductIdInputSchema.extend(
   {
     expectedPlanHash: z.string().min(6).max(128).optional(),
     idempotencyKey: z.string().min(1).max(192).optional(),
     overrides: HyperframesAutoPlanOverrideInputSchema.optional().default({}),
+    creativeDirection: MarketplaceAutoReviewCreativeDirectionInputSchema.optional(),
+    allowBasicVideoFallback: z.boolean().optional(),
     workflowMode: z.enum(["standard", "job_workbench"]).optional(),
     summaryLanguage: z.enum(["th", "en"]).optional(),
     dialogueLanguage: z.enum(["th", "en"]).optional(),

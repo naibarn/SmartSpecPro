@@ -176,6 +176,7 @@ import {
   RepairHyperframesRenderJobOutputSchema,
   SaveHyperframesRenderToLibraryInputSchema,
   SaveHyperframesRenderToLibraryOutputSchema,
+  MarketplaceAutoReviewCreativeDirectionInputSchema,
   StartAutoStoryboardReviewInputSchema,
   StartAutoStoryboardReviewOutputSchema,
 } from "@shared/hyperframes/runtimeApiSchemas";
@@ -1197,13 +1198,8 @@ export const marketplaceCaptureRouter = router({
     .input(
       z.object({
         productId: z.string().min(1).max(64),
-        creativeDirection: z.object({
-          enabled: z.literal(true),
-          mode: z.enum(["standard", "creative", "high_creative", "experimental", "auto"]).optional(),
-          format: z.enum(["product_cinematic", "product_detail_reveal", "product_faq", "motion_graphics_product_breakdown"]).optional(),
-          hook: z.enum(["visual_reveal", "product_question", "decision_guide"]).optional(),
-          audience: z.string().trim().max(120).optional(),
-        }).strict().optional(),
+        creativeDirection: MarketplaceAutoReviewCreativeDirectionInputSchema.optional(),
+        allowBasicVideoFallback: z.boolean().optional(),
         workflowMode: z.enum(["standard", "job_workbench"]).optional(),
         creationIntent: z
           .enum(["storyboard", "video", "auto_review_video"])
@@ -1485,6 +1481,8 @@ export const marketplaceCaptureRouter = router({
         idempotencyKey: input.idempotencyKey,
         overrides: input.overrides,
         workflowMode: input.workflowMode,
+        creativeDirection: input.creativeDirection,
+        allowBasicVideoFallback: input.allowBasicVideoFallback,
         summaryLanguage: input.summaryLanguage,
         dialogueLanguage: input.dialogueLanguage,
         promptLanguage: input.promptLanguage,

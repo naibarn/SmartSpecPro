@@ -23,7 +23,8 @@ import {
   generateStagedAutoReviewShotPrompt,
   startStagedAutoReviewBulkGeneration,
 } from "./marketplaceAutoReviewStagedCheckpointRouterService";
-import { findMarketplaceAutoReviewWorkerJobByIdempotencyKey } from "./marketplaceAutoReviewWorkerJob";
+import { shouldQueueMarketplaceBasicVideo } from "./marketplaceAutoReviewBasicVideo";
+import { enqueueMarketplaceAutoReviewWorkerJob, findMarketplaceAutoReviewWorkerJobByIdempotencyKey } from "./marketplaceAutoReviewWorkerJob";
 import { removeMarketplaceViewerSideLabels } from "./marketplaceAutoReviewVideoPromptSkillRunner";
 import {
   getStagedProductFidelity,
@@ -1001,6 +1002,32 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   if (!run) return;
   const automation = continuationFromRun(run);
   if (!automation) return;
+  const persisted = record(run.metadataJson);
+  const hasSubmittedMedia = Object.values(record(record(persisted.stagedPipeline).tasks))
+    .some(task => ["pending", "processing", "submitted", "waiting_external"].includes(text(record(task).status)));
+  if (!hasSubmittedMedia && shouldQueueMarketplaceBasicVideo({
+    enabled: persisted.allowBasicVideoFallback,
+    runStatus: run.status,
+    outputMode: run.outputMode,
+    continuationStatus: automation.status,
+    continuationStage: automation.stage,
+    renderJobId: run.renderJobId ?? persisted.renderJobId,
+  })) {
+    const idempotencyKey = continuationKey(input.runId, automation.planRevision, "basic-video-fallback");
+    if (!await getJobByKey(db, input.tenantId, idempotencyKey)) {
+      await enqueueMarketplaceAutoReviewWorkerJob({
+        ...input,
+        idempotencyKey,
+        operation: {
+          operation: "advance_run",
+          runId: input.runId,
+          operationId: "basic_video_fallback",
+        },
+        priority: 50,
+      });
+      return;
+    }
+  }
   const storedManualResumeAttempts = Number(
     record(automation.workerJobIds).manualResumeAttempts ?? 0
   );

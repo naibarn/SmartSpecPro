@@ -2702,6 +2702,7 @@ export default function MarketplaceCaptureProductDetail() {
   // today's behavior exactly. Persisted per productId (route has no `key`,
   // so this component instance can survive a product-to-product
   // navigation) via the safe localStorage helpers above.
+  const [allowBasicVideoFallback, setAllowBasicVideoFallback] = useState(false);
   const [creativeMode, setCreativeMode] =
     useState<(typeof creativeModeOptions)[number]["value"]>("legacy");
   const [creativeFormat, setCreativeFormat] =
@@ -6027,6 +6028,12 @@ export default function MarketplaceCaptureProductDetail() {
       productId,
       expectedPlanHash: autoStoryboardPlan.planHash,
       idempotencyKey: `hf-auto-start:${autoStoryboardPlan.planHash}:${startAttemptKey}`,
+      ...(creativeMode !== "legacy" ? { creativeDirection: {
+        enabled: true as const,
+        mode: creativeMode,
+        ...(creativeFormat !== "auto" ? { format: creativeFormat } : {}),
+      } } : {}),
+      ...(allowBasicVideoFallback ? { allowBasicVideoFallback: true } : {}),
       overrides: autoStoryboardOverridesWithCast,
       summaryLanguage: autoReviewLanguagePlan.summaryLanguage,
       dialogueLanguage: autoReviewLanguagePlan.dialogueLanguage,
@@ -6116,6 +6123,7 @@ export default function MarketplaceCaptureProductDetail() {
       startAutoReviewMutation.mutate({
         productId,
         creationIntent: action,
+        ...(allowBasicVideoFallback ? { allowBasicVideoFallback: true } : {}),
         ...(creativeMode !== "legacy" && requestedFrameStrategy === "sequential_shot_storyboard"
           ? { creativeDirection: {
               enabled: true as const,
@@ -6169,6 +6177,7 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewCharacterPresenceMode,
       autoReviewQualityMode,
       creativeMode,
+      allowBasicVideoFallback,
       creativeFormat,
       autoReviewVisionQaModel,
       autoReviewOverlayTextMode,
@@ -6966,6 +6975,36 @@ export default function MarketplaceCaptureProductDetail() {
             </div>
           );
         })}
+        {isAutoReviewJobSetupRoute ? (
+          <Selector
+            label="แนวทางการกำกับวิดีโอ"
+            options={[...creativeModeOptions]}
+            value={creativeMode}
+            onChange={value => {
+              const option = creativeModeOptions.find(item => item.value === value);
+              if (option) setCreativeMode(option.value);
+            }}
+          />
+        ) : null}
+        {isAutoReviewJobSetupRoute && creativeMode !== "legacy" ? (
+          <Selector
+            label="รูปแบบการนำเสนอสินค้า"
+            options={[...creativeFormatOptions]}
+            value={creativeFormat}
+            onChange={value => {
+              const option = creativeFormatOptions.find(item => item.value === value);
+              if (option) setCreativeFormat(option.value);
+            }}
+          />
+        ) : null}
+        {isAutoReviewJobSetupRoute ? (
+          <CheckboxInput
+            label="รวมเป็นวิดีโอร่างเมื่อใช้การผลิตอัตโนมัติ"
+            description="ใช้คลิปเดิมและภาพอ้างอิงที่มี ระบบส่งงานเรนเดอร์ร่างหนึ่งครั้งโดยไม่สร้างคลิป AI เพิ่ม"
+            value={allowBasicVideoFallback}
+            onChange={setAllowBasicVideoFallback}
+          />
+        ) : null}
         <CheckboxInput
           label="ไม่ใส่โปรโมชัน ราคา หรือของแถมในไอเดียและเนื้อหารีวิว"
           description={
@@ -9185,28 +9224,6 @@ export default function MarketplaceCaptureProductDetail() {
                           {autoReviewQualityModeEstimateText}
                         </p>
                       </div>
-                    ) : null}
-                    {sequentialStrategyEnabled && sequentialStrategySelected ? (
-                      <Selector
-                        label="แนวทางการกำกับวิดีโอ"
-                        options={[...creativeModeOptions]}
-                        value={creativeMode}
-                        onChange={value => {
-                          const option = creativeModeOptions.find(item => item.value === value);
-                          if (option) setCreativeMode(option.value);
-                        }}
-                      />
-                    ) : null}
-                    {sequentialStrategyEnabled && sequentialStrategySelected && creativeMode !== "legacy" ? (
-                      <Selector
-                        label="รูปแบบการนำเสนอสินค้า"
-                        options={[...creativeFormatOptions]}
-                        value={creativeFormat}
-                        onChange={value => {
-                          const option = creativeFormatOptions.find(item => item.value === value);
-                          if (option) setCreativeFormat(option.value);
-                        }}
-                      />
                     ) : null}
                     <div className="rounded-lg border bg-slate-50 p-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">

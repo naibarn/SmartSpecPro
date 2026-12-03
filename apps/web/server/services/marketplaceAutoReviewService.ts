@@ -10,6 +10,11 @@ import {
   storageReadText,
   storageResolveUrl,
 } from "../storage";
+import {
+  chooseMarketplaceBasicVideoSources,
+  shouldQueueMarketplaceBasicVideo,
+} from "./marketplaceAutoReviewBasicVideo";
+import { currentStagedProductReferenceAssessment } from "./marketplaceAutoReviewStagedProductFidelity";
 import { parseManagedMediaUrl } from "./managedMediaAccessService";
 import {
   probeMarketplacePrivateRenderArtifact,
@@ -24279,6 +24284,7 @@ export type MarketplaceAutoReviewStartInput = {
   promptLanguage?: SequentialStoryboardLanguage | null;
   creativeBrief?: string | null;
   creativeDirection?: MarketplaceCreativeDirectionRequest;
+  allowBasicVideoFallback?: boolean;
   motionDirection?: string | null;
   characterPresenceMode?: MarketplaceAutoReviewCharacterPresenceMode | null;
   qualityMode?: MarketplaceAutoReviewQualityModeInput | null;
@@ -24850,6 +24856,9 @@ export async function startMarketplaceAutoReviewRun(
             ...input.creativeDirection,
             capabilities: { motionGraphics: outputMode === "full_video" },
           } }
+        : {}),
+      ...(isStagedArchitecture && outputMode === "full_video" && input.allowBasicVideoFallback === true
+        ? { allowBasicVideoFallback: true }
         : {}),
       productId: input.productId,
       creationIntent: input.creationIntent ?? referenceAnchors.creationIntent,
@@ -36277,7 +36286,7 @@ function requireMarketplaceAutoReviewVideoUrlsForShotCount(
   });
 }
 
-function stagedRemotionFinalRenderManifest(metadata: RunMetadata) {
+function stagedRemotionFinalRenderManifest(metadata: RunMetadata, useBasicVideo = false) {
   const shots = stagedRemotionFinalRenderShots(metadata);
   const plan = asRecord(asRecord(metadata.stagedPipeline).plan);
   const planRevision = Number(
@@ -36291,8 +36300,27 @@ function stagedRemotionFinalRenderManifest(metadata: RunMetadata) {
   const stagedShots = Array.isArray(stagedStoryboard.shots)
     ? stagedStoryboard.shots
     : [];
+  const checkpoints = Array.isArray(stagedStoryboard.reviewCheckpoints)
+    ? stagedStoryboard.reviewCheckpoints
+    : [];
+  const references = useBasicVideo ? currentStagedProductReferenceAssessment(metadata) : null;
+  const basicSources = useBasicVideo && chooseMarketplaceBasicVideoSources({
+    orderedShotIds: shots.map(shot => shot.shotId),
+    clips: stagedShots,
+    checkpoints,
+    primaryProductUrl: references?.status === "ready" ||
+      (references?.urls.length === 1 && references.status !== "conflicting_angles" &&
+        references.status !== "multiple_products" && cleanStringList(metadata.productImageUrls).includes(references.urls[0]))
+      ? references.urls[0] ?? null
+      : null,
+  });
+  if (useBasicVideo && !basicSources) {
+    throw new Error("staged_basic_video_source_unavailable");
+  }
   let videoClipUrls: string[];
-  if (stagedShots.length === shots.length) {
+  if (basicSources) {
+    videoClipUrls = basicSources.videoClipUrls;
+  } else if (stagedShots.length === shots.length) {
     const stagedShotsById = new Map(
       stagedShots.map((shot: any) => [Number(shot?.shotId), shot])
     );
@@ -36333,11 +36361,13 @@ function stagedRemotionFinalRenderManifest(metadata: RunMetadata) {
       shots.map(shot => `shot-${shot.shotId}`)
     );
   }
-  videoClipUrls = requireMarketplaceAutoReviewVideoUrlsForShotCount(
-    shots.length,
-    videoClipUrls,
-    shots.map(shot => `shot-${shot.shotId}`)
-  );
+  if (!basicSources) {
+    videoClipUrls = requireMarketplaceAutoReviewVideoUrlsForShotCount(
+      shots.length,
+      videoClipUrls,
+      shots.map(shot => `shot-${shot.shotId}`)
+    );
+  }
 
   const conceptShots = Array.isArray(asRecord(metadata.concept).shots)
     ? asRecord(metadata.concept).shots
@@ -36357,7 +36387,7 @@ function stagedRemotionFinalRenderManifest(metadata: RunMetadata) {
       cleanText(matchingPlanShot?.id) || `shot-${shot.shotId}`;
     return `${shotUnitId}-video`;
   });
-  const audioUrl = resolveStagedFinalRenderAudioUrl(metadata);
+  const audioUrl = basicSources ? null : resolveStagedFinalRenderAudioUrl(metadata);
   const configuredIncludeAudio = asRecord(
     asRecord(metadata.stagedPipeline).finalAssembly
   ).includeAudio;
@@ -36378,6 +36408,7 @@ function stagedRemotionFinalRenderManifest(metadata: RunMetadata) {
     videoUnitIds,
     includeAudio,
     audioUrl,
+    ...(basicSources ? { fallbackImageUrls: basicSources.fallbackImageUrls } : {}),
   };
 }
 
@@ -36390,6 +36421,7 @@ function stagedRenderManifestHash(
     videoClipUrls: manifest.videoClipUrls,
     includeAudio: manifest.includeAudio,
     audioUrl: manifest.audioUrl,
+    ...(manifest.fallbackImageUrls ? { fallbackImageUrls: manifest.fallbackImageUrls } : {}),
   });
 }
 
@@ -36408,7 +36440,7 @@ function stagedRenderSnapshotMatchesCurrent(metadata: RunMetadata): boolean {
   }
 
   try {
-    const current = stagedRemotionFinalRenderManifest(metadata);
+    const current = stagedRemotionFinalRenderManifest(metadata, metadata.stagedRenderBasicVideo === true);
     const submittedPlanRevision = Number(metadata.stagedRenderPlanRevision);
     if (
       Number.isInteger(submittedPlanRevision) &&
@@ -36541,6 +36573,7 @@ export function clearStagedRenderRefsFromMetadataForTest(
     stagedRenderManifestHash: _clearedStagedRenderManifestHash,
     stagedRenderPlanRevision: _clearedStagedRenderPlanRevision,
     privateRenderDraft: _clearedPrivateRenderDraft,
+    stagedRenderBasicVideo: _clearedStagedRenderBasicVideo,
     resultLibraryItemId: _clearedResultLibraryItemId,
     renderArtifactProbe: _clearedRenderArtifactProbe,
     finalRenderQaEnvelope: _clearedFinalRenderQaEnvelope,
@@ -37223,6 +37256,9 @@ async function reconcileStagedRemotionFinalRender(params: {
   }
   let libraryResult: Awaited<ReturnType<typeof addRenderResultToLibrary>>;
   try {
+    if (metadataWithProbe.stagedRenderBasicVideo === true) {
+      throw new Error("staged_basic_video_review_required");
+    }
     const preLibraryFinalizedMetadata = buildRenderFinalizationMetadata({
       run: params.run,
       plan: params.plan,
@@ -37253,7 +37289,9 @@ async function reconcileStagedRemotionFinalRender(params: {
         artifactId: privateArtifact.artifactId,
         checksumSha256: privateArtifact.checksumSha256,
         outputUrl: privateArtifact.outputUrl,
-        reasonCode: "finalization_evidence_pending",
+        reasonCode: metadataWithProbe.stagedRenderBasicVideo === true
+          ? "basic_product_video_review_pending"
+          : "finalization_evidence_pending",
       };
       await upsertRunStage({
         db: params.db,
@@ -37481,6 +37519,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
   auth: AuthContext;
   runtime?: RuntimeContext;
   recheckDraft?: boolean;
+  automaticBasicVideo?: boolean;
 }) {
   const db = await getDb();
   if (!db)
@@ -37496,6 +37535,20 @@ export async function submitStagedAutoReviewFinalRender(input: {
     });
   }
   let metadata = asRecord(run.metadataJson) as RunMetadata;
+  const automaticBasicVideo = input.automaticBasicVideo === true;
+  if (automaticBasicVideo) {
+    const continuation = asRecord(asRecord(metadata.stagedPipeline).autoContinuation);
+    if (!shouldQueueMarketplaceBasicVideo({
+      enabled: metadata.allowBasicVideoFallback,
+      runStatus: run.status,
+      outputMode: run.outputMode,
+      continuationStatus: continuation.status,
+      continuationStage: continuation.stage,
+      renderJobId: run.renderJobId ?? metadata.renderJobId,
+    })) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "staged_basic_video_not_authorized" });
+    }
+  }
   if (input.recheckDraft) {
     const draft = readMarketplacePrivateRenderDraft(metadata.privateRenderDraft, cleanText(run.renderJobId));
     if (run.status !== "completed" || !draft || !stagedRenderSnapshotMatchesCurrent(metadata)) {
@@ -37552,7 +37605,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
     );
   }
   const renderAttempt = Math.max(0, toNumber(metadata.stagedRenderAttempt)) + 1;
-  const renderManifest = stagedRemotionFinalRenderManifest(metadata);
+  const renderManifest = stagedRemotionFinalRenderManifest(metadata, automaticBasicVideo);
   const settings = readStagedFinalRenderSettings(metadata);
   // The AI-disclosure decision is made HERE, at submit time, by the person
   // pressing render — and it is recorded either way.
@@ -37622,6 +37675,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
     videoClipUrls: renderManifest.videoClipUrls,
     videoUnitIds: renderManifest.videoUnitIds,
     renderEngine: "remotion_queue",
+    stagedRenderBasicVideo: automaticBasicVideo,
     // Explicit resubmission re-enables the Remotion queue after an earlier TTL timeout.
     stagedRemotionQueueUnavailable: false,
   };
@@ -37660,12 +37714,13 @@ export async function submitStagedAutoReviewFinalRender(input: {
       requestedByUserId: input.auth.userId,
       videoClipUrls: renderManifest.videoClipUrls,
       shots: renderManifest.shots,
+      fallbackImageUrls: renderManifest.fallbackImageUrls,
       includeAudio: renderManifest.includeAudio,
       audioUrl: renderManifest.audioUrl,
       subtitlePresetId: settings.subtitlePresetId,
       silenceTrimEnabled: settings.silenceTrimEnabled,
-      overlayText: settings.overlayText,
-      overlayImage: settings.overlayImage,
+      overlayText: automaticBasicVideo ? null : settings.overlayText,
+      overlayImage: automaticBasicVideo ? null : settings.overlayImage,
       aiDisclosureText: burnDisclosure ? disclosureText : null,
       publicUrl: input.runtime?.publicUrl,
     });
@@ -38011,7 +38066,8 @@ export async function advanceMarketplaceAutoReviewRun(
   auth: AuthContext,
   runtime: RuntimeContext = {},
   targetShotIds?: number[],
-  reconcileOnly?: boolean
+  reconcileOnly?: boolean,
+  operationId?: string
 ) {
   const db = await getDb();
   if (!db)
@@ -38104,6 +38160,10 @@ export async function advanceMarketplaceAutoReviewRun(
       run.outputMode as MarketplaceAutoReviewOutputMode
     );
     let metadata = asRecord(run.metadataJson) as RunMetadata;
+    if (operationId === "basic_video_fallback" && isMarketplaceAutoReviewStagedMetadata(metadata)) {
+      await submitStagedAutoReviewFinalRender({ runId, auth, runtime, automaticBasicVideo: true });
+      return getMarketplaceAutoReviewRun(runId, auth);
+    }
     if (
       shouldDispatchStagedMarketplaceAutoReview(
         cleanText(metadata.planningArchitecture)

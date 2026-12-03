@@ -529,7 +529,8 @@ export async function executeMarketplaceAutoReviewWorkerJob(input: {
             schedulerSource: "worker_jobs:advance_run",
           }),
           input.job.targetShotIds,
-          input.job.reconcileOnly
+          input.job.reconcileOnly,
+          input.job.operationId
         );
       } catch (error) {
         await recordMediaAcceptanceFinalizeBlock({
@@ -540,6 +541,7 @@ export async function executeMarketplaceAutoReviewWorkerJob(input: {
         });
         throw error;
       }
+      if (input.job.operationId === "basic_video_fallback") return result;
       const resultMetadata =
         result && typeof result === "object"
           ? (result as { metadataJson?: unknown }).metadataJson

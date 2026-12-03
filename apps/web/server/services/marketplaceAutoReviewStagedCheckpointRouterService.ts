@@ -559,6 +559,7 @@ function clearStagedShotRenderRefs(
     stagedRenderPlanRevision: _stagedRenderPlanRevision,
     stagedRenderFinalizationBlocker: _stagedRenderFinalizationBlocker,
     privateRenderDraft: _privateRenderDraft,
+    stagedRenderBasicVideo: _stagedRenderBasicVideo,
     resultLibraryItemId: _resultLibraryItemId,
     renderArtifactProbe: _renderArtifactProbe,
     finalRenderQaEnvelope: _finalRenderQaEnvelope,
