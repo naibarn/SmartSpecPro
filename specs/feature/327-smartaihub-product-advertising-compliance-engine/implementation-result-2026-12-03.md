@@ -20,3 +20,12 @@
 ## Remaining work
 
 Generated-media and final-publish coverage, authenticated tenant-isolation UAT, and authorized legal/policy review remain open. SPEC-327 remains `PARTIAL`.
+
+## UI cohesion follow-up — 2026-12-03
+
+- Integrated source: `544275747749f90fc29f329944614e75a93d1d53`.
+- Moved the compact product-category warning into the Auto Review setup header, aligned with the setup column and its rows. Removed the duplicate full-width preflight panel above the workbench.
+- For a saved AI category matching the current product input, show the category and a short “AI category saved” status without repeating classification or full evidence details. The full analysis remains on Product Compliance.
+- Focused TSX syntax checks and `git diff --check` passed. No test suite or authenticated visual UAT was run.
+- The exact-source immutable release completed for `legacy-debian-dev` / `smartaihub.app`. Receipt: `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-544275747749f90fc29f329944614e75a93d1d53-7e39c2b74c1e-817.json`; artifact digest: `sha256:5eb9ffaf48195e5c4199f15f89377e9d01a500c4ace12c10d169ffbc8ebfa3c1`.
+- Runtime status reports web and Node worker healthy at source `544275747749f90fc29f329944614e75a93d1d53`, health HTTP 200, and current canonical release. The public Auto Review setup route and `MarketplaceCaptureProductDetail` bundle returned HTTP 200; the served bundle contains the new category warning strings.

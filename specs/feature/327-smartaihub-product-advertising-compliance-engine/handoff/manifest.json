@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "c556ce4570cc26dfec58f62461e9dba4d7c5340d",
+    "expected_canonical_sha": "544275747749f90fc29f329944614e75a93d1d53",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
     "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "The Auto Review product-compliance preflight panel now has a compact, clearer hierarchy and shows only the saved AI category in the preflight summary; full analysis stays on Product Compliance. Exact source 05c03aef526b52756fc0d9f74adb20ecf39617ba is deployed to legacy-debian-dev; web and Node worker are healthy, health HTTP 200, and Auto Review/product/Compliance SPA routes returned HTTP 200. UI tests and authenticated visual UAT were not run. SPEC-327 remains PARTIAL; continue remaining generated-media/final-publish coverage, authenticated tenant-isolation UAT, and authorized legal/policy review.",
+    "resume_point": "UI cohesion follow-up is integrated at 544275747749f90fc29f329944614e75a93d1d53 and deployed to legacy-debian-dev. The compact product-category warning is part of the Auto Review setup header; a saved AI proposal matching the current product digest displays the saved category and short warning without repeating classification. Runtime web and Node worker health returned HTTP 200; release status matched the canonical revision at deployment. The public Auto Review setup route and deployed MarketplaceCaptureProductDetail bundle returned HTTP 200, and the bundle contains the new Thai category warning strings. Focused TSX syntax and diff checks passed; tests and authenticated visual UAT were not run. Continue generated-media/final-publish coverage, authenticated tenant-isolation UAT, and authorized legal/policy review; SPEC-327 remains PARTIAL.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -99,7 +99,7 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:b501a34e129da8ce4acd69060d7949d5265ab34569860d3493d6f3e22915d13c",
+    "artifact_digest": "sha256:5eb9ffaf48195e5c4199f15f89377e9d01a500c4ace12c10d169ffbc8ebfa3c1",
     "environment": "DEV (legacy-debian-dev; modular-debian-dev unchanged)",
     "evidence": [
       {
@@ -230,6 +230,13 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "05c03aef526b52756fc0d9f74adb20ecf39617ba",
         "target": "legacy-debian-dev"
+      },
+      {
+        "artifact_digest": "sha256:5eb9ffaf48195e5c4199f15f89377e9d01a500c4ace12c10d169ffbc8ebfa3c1",
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-544275747749f90fc29f329944614e75a93d1d53-7e39c2b74c1e-817.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "544275747749f90fc29f329944614e75a93d1d53",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
@@ -252,7 +259,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 47,
+  "generation": 48,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -325,9 +332,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "c556ce4570cc26dfec58f62461e9dba4d7c5340d",
+    "canonical_sha": "544275747749f90fc29f329944614e75a93d1d53",
     "integrated": true,
-    "integrated_at": "2026-12-03T15:02:35+07:00"
+    "integrated_at": "2026-12-03T18:09:14+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -2791,7 +2798,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-12-03T08:16:35.671315Z",
+  "updated_at": "2026-12-03T11:09:14.293138Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -2934,6 +2941,11 @@
         "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-03.md",
         "source_sha": "05c03aef526b52756fc0d9f74adb20ecf39617ba",
         "summary": "Auto Review compliance panel visual hierarchy and spacing refined; git show --check passed, exact-source DEV release verified with web/Node health 200, and Auto Review/product/Compliance SPA routes returned 200. UI tests and authenticated visual UAT were not run."
+      },
+      {
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-03.md",
+        "source_sha": "544275747749f90fc29f329944614e75a93d1d53",
+        "summary": "Auto Review warning now shares the setup header column; a current saved AI category is displayed without repeating analysis. Focused TSX syntax/diff checks passed; exact-source release, runtime health, public route and served bundle marker verified. Tests and authenticated visual UAT were not run."
       }
     ],
     "freshness": "FRESH",
