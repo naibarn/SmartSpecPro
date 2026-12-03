@@ -8,6 +8,7 @@ import {
   socialProviderConnections,
 } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 import { decrypt } from "./crypto";
 import { publishAffiliateCommentOnce } from "./marketplaceAutoReviewAffiliateComment";
 
@@ -36,6 +37,8 @@ export async function postAffiliateCommentOnPublishedAutoReview(input: {
   postId: number;
   format: PublicationFormat;
   confirmNoExistingComment?: boolean;
+  confirmPendingConfirmation?: boolean;
+  prepareConfirmation?: boolean;
 }) {
   const db = await getDb();
   if (!db) fail("INTERNAL_SERVER_ERROR", "Database not available");
@@ -197,6 +200,18 @@ export async function postAffiliateCommentOnPublishedAutoReview(input: {
       "PRECONDITION_FAILED",
       "ไม่พบ Video ID ของ Reel สำหรับโพสต์คอมเมนต์ กรุณาตรวจสอบสถานะโพสต์"
     );
+
+  await validateLegacyCommercialPublish({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    entityRef: `social-post:${row.post.id}:affiliate-comment`,
+    platform: row.connection.provider,
+    contentText: affiliateUrl,
+    contentLink: affiliateUrl,
+    updatedAt: row.post.updatedAt,
+    destinationRef: `facebook-comment:${row.page.providerPageId}:${commentObjectId}`,
+    metadata,
+  });
 
   if (retryingUncertain) {
     const retryMetadata = { ...metadata, affiliateLinkStatus: "none" };

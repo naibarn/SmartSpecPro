@@ -24,6 +24,7 @@ export type LegacyPublishContext = {
   readonly metadata?: Record<string, unknown> | null;
   readonly updatedAt?: Date | string | null;
   readonly artifactDigest?: string | null;
+  readonly destinationRef?: string;
 };
 
 export type LegacyPublishComplianceResult = {
@@ -232,6 +233,7 @@ export function digestArtifact(context: LegacyPublishContext): string {
       metadata: context.metadata,
     }))).digest("hex"),
     artifactDigest: normalizeDigest(context.artifactDigest),
+    ...(context.destinationRef ? { destinationRef: context.destinationRef } : {}),
     metadata: selectComplianceMetadata(context.metadata),
   });
   return crypto.createHash("sha256").update(canonical).digest("hex");

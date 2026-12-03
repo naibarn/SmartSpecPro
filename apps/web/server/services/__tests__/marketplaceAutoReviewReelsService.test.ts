@@ -172,6 +172,28 @@ describe("Auto Review Reel publishing from the final render", () => {
     await expect(startMarketplaceAutoReviewReelsPublish(publication)).rejects.toThrow(code);
     expect(createControlPlaneJob).not.toHaveBeenCalled();
   });
+
+  it("keeps an explicitly private render draft out of Reel and split-Reel publishing until promotion proof is refreshed", async () => {
+    mockPackage({ run: {
+      metadataJson: {
+        stagedPipeline: { socialCaption: { caption: "Review", hashtags: ["review"] } },
+        privateRenderDraft: { state: "completed_with_warnings" },
+      },
+    } });
+
+    await expect(getMarketplaceAutoReviewReelsReadiness(scope)).resolves.toMatchObject({
+      ready: false,
+      reason: expect.stringContaining("PRIVATE_RENDER_DRAFT_PROMOTION_REQUIRED"),
+    });
+    await expect(startMarketplaceAutoReviewReelsPublish(publication)).rejects.toThrow(
+      "PRIVATE_RENDER_DRAFT_PROMOTION_REQUIRED",
+    );
+    await expect(startMarketplaceAutoReviewReelsPublish({
+      ...publication,
+      snapshot: { ...publication.snapshot, compositionArtifactId: "11111111-1111-4111-8111-111111111111" },
+    })).rejects.toThrow("PRIVATE_RENDER_DRAFT_PROMOTION_REQUIRED");
+    expect(createControlPlaneJob).not.toHaveBeenCalled();
+  });
 });
 
 describe("Marketplace Auto Review Facebook Reels contract", () => {

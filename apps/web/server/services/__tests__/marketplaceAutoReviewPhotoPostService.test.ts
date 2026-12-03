@@ -421,6 +421,56 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
     expect(publishFacebookPagePhoto).toHaveBeenCalledOnce();
   });
 
+  it("blocks the provider request when the current photo artifact fails commercial publish validation", async () => {
+    const image = await (await import("sharp")).default({
+      create: { width: 3, height: 2, channels: 3, background: "white" },
+    }).png().toBuffer();
+    const inspected = await inspectMarketplaceAutoReviewPhotoImage(image, "image/png");
+    const intentHash = "e".repeat(64);
+    const metadata = {
+      source: "marketplace_auto_review_photo_post",
+      autoReviewRunId: RUN_ID,
+      productId: "product-1",
+      intentHash,
+      imageStorageKey: IMAGE_KEY,
+      imageChecksum: inspected.checksum,
+      imageSizeBytes: inspected.size,
+      imageContentType: inspected.contentType,
+      photoPublicationStatus: "queued",
+      snapshot: { selectedVariant: "caption_source", caption: "Review caption", hashtags: [], affiliateMode: "description", affiliateUrl: "https://shop.example/item", commercialDisclosure: "" },
+    };
+    const postRow = {
+      post: { id: 12, tenantId: TENANT_ID, createdByUserId: 41, status: "draft", providerPostId: null, publishedAt: null, contentLink: "https://shop.example/item", updatedAt: new Date(), mediaRefs: null, metadata },
+      page: { id: 7, tenantId: TENANT_ID, providerPageId: "123456789", status: "active", selectedForPublishing: true, encryptedPageAccessToken: "encrypted-page-token", tokenExpiresAt: null, metadata: { canCreateContent: true } },
+      connection: { tenantId: TENANT_ID, userId: 41, provider: "meta", status: "active", grantedScopes: ["pages_manage_posts", "pages_read_engagement", "pages_show_list"], metadata: { permissionVerificationStatus: "verified" } },
+    };
+    const selectedRows = [[postRow], [{ id: RUN_ID, tenantId: TENANT_ID, userId: 41, metadataJson: runMetadata() }]];
+    storageStreamFile.mockResolvedValue({ totalLength: image.length, contentType: "image/png", stream: Readable.from([image]) });
+    decrypt.mockReturnValue("page-access-token");
+    publishFacebookPagePhoto.mockClear();
+    validateLegacyCommercialPublish.mockReset().mockRejectedValue(new Error("COMPLIANCE_BLOCKED"));
+    getDb.mockResolvedValue({
+      select: () => ({ from: () => ({
+        innerJoin: () => ({ innerJoin: () => ({ where: () => ({ limit: () => Promise.resolve(selectedRows.shift()) }) }) }),
+        where: () => ({ limit: () => Promise.resolve(selectedRows.shift()) }),
+      }) }),
+      update: () => ({ set: () => ({ where: async () => undefined }) }),
+    });
+
+    await expect(executeMarketplaceAutoReviewPhotoPostPublish({
+      tenantId: TENANT_ID, userId: 41, postId: 12, runId: RUN_ID, intentHash,
+    })).rejects.toThrow("COMPLIANCE_BLOCKED");
+
+    expect(validateLegacyCommercialPublish).toHaveBeenCalledWith(expect.objectContaining({
+      entityRef: "social-post:12",
+      platform: "meta",
+      artifactDigest: inspected.checksum,
+      mediaRefs: [IMAGE_KEY],
+    }));
+    expect(publishFacebookPagePhoto).not.toHaveBeenCalled();
+    validateLegacyCommercialPublish.mockReset().mockResolvedValue({ commercial: true, checks: [] });
+  });
+
   it("shows a deadline-expired photo job as retryable only if Facebook was never contacted", () => {
     expect(resolveUnstartedPhotoPublicationStatus({
       publicationStatus: "queued",
