@@ -16,6 +16,7 @@ import {
   marketplaceAutoReviewRuns,
   marketplaceProductAffiliateLinks,
   marketplaceProducts,
+  mediaAssets,
   socialPages,
   socialPosts,
   socialProviderConnections,
@@ -35,6 +36,7 @@ import {
 import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
 import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
 import { validateLegacyCommercialPublish } from "./legacyComplianceService";
+import { requestLegacyComplianceMediaScans } from "./legacyComplianceMediaScanService";
 import { assertR2StorageActive, storagePutFromPath, storageStreamFile } from "../storage";
 import {
   buildMarketplaceAutoReviewReelsCompositionFfmpegArgs,
@@ -449,6 +451,9 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
         durationSeconds: Number(metadata.durationSeconds ?? 0),
         imageVariant: source.image.variant,
         inputFingerprint: source.inputFingerprint,
+        mediaAssetId: Number.isSafeInteger(Number(metadata.mediaAssetId)) && Number(metadata.mediaAssetId) > 0
+          ? Number(metadata.mediaAssetId)
+          : null,
       };
     }
   }
@@ -473,6 +478,82 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
     imageVariant: source.image.variant,
     inputFingerprint: source.inputFingerprint,
   };
+}
+
+export async function requestMarketplaceAutoReviewReelsCompositionComplianceScan(input: {
+  tenantId: string;
+  userId: number;
+  runId: string;
+  imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
+  processingConsentAccepted: true;
+}) {
+  const db = await resolveDb();
+  const composition = await getMarketplaceAutoReviewReelsComposition(input);
+  if (composition.state !== "completed") {
+    fail("REELS_COMPOSITION_NOT_READY", "Render Reel แบ่งจอให้เสร็จก่อนตรวจสื่อ");
+  }
+  const [artifact] = await db.select().from(workerArtifacts).where(and(
+    eq(workerArtifacts.id, composition.artifactId),
+    eq(workerArtifacts.artifactType, MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE),
+  )).limit(1);
+  if (!artifact?.storageRef) fail("REELS_COMPOSITION_ARTIFACT_MISSING", "ไม่พบไฟล์ Reel แบ่งจอสำหรับตรวจสื่อ");
+
+  const metadata = record(artifact.metadataJson);
+  const checksum = nonemptyString(metadata.checksumSha256)?.toLowerCase();
+  const sizeBytes = Number(metadata.sizeBytes);
+  if (!checksum || !/^[a-f0-9]{64}$/.test(checksum) || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) {
+    fail("REELS_COMPOSITION_INTEGRITY_METADATA_MISSING", "ข้อมูลยืนยันไฟล์ Reel แบ่งจอไม่ครบ");
+  }
+
+  let mediaAssetId = Number(metadata.mediaAssetId);
+  if (!Number.isSafeInteger(mediaAssetId) || mediaAssetId <= 0) {
+    const [existing] = await db.select({
+      id: mediaAssets.id,
+      checksumSha256: mediaAssets.checksumSha256,
+      fileSize: mediaAssets.fileSize,
+    }).from(mediaAssets).where(and(
+      eq(mediaAssets.tenantId, input.tenantId),
+      eq(mediaAssets.userId, input.userId),
+      eq(mediaAssets.storageKey, artifact.storageRef),
+    )).limit(1);
+    if (existing) {
+      if (existing.checksumSha256?.toLowerCase() !== checksum || Number(existing.fileSize) !== sizeBytes) {
+        fail("REELS_COMPOSITION_MEDIA_ASSET_CONFLICT", "ไฟล์ Reel แบ่งจอที่ลงทะเบียนไว้ไม่ตรงกับไฟล์ปัจจุบัน");
+      }
+      mediaAssetId = existing.id;
+    } else {
+      const [created] = await db.insert(mediaAssets).values({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        sourceType: "marketplace_auto_review_reels",
+        status: "ready",
+        storageKey: artifact.storageRef,
+        originalUrl: storedMediaUrl(artifact.storageRef),
+        mimeType: "video/mp4",
+        width: Number(metadata.width ?? 1080),
+        height: Number(metadata.height ?? 1080),
+        fileSize: sizeBytes,
+        checksumSha256: checksum,
+      }).returning({ id: mediaAssets.id });
+      if (!created) fail("REELS_COMPOSITION_MEDIA_ASSET_REGISTER_FAILED", "ลงทะเบียนวิดีโอแบ่งจอสำหรับตรวจสื่อไม่สำเร็จ");
+      mediaAssetId = created.id;
+    }
+    await db.update(workerArtifacts).set({
+      metadataJson: { ...metadata, mediaAssetId },
+    }).where(and(
+      eq(workerArtifacts.id, artifact.id),
+      eq(workerArtifacts.workerJobId, artifact.workerJobId),
+    ));
+  }
+
+  const scan = await requestLegacyComplianceMediaScans({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    mediaRefs: [String(mediaAssetId)],
+    processingConsentAccepted: input.processingConsentAccepted,
+    db,
+  });
+  return { mediaAssetId, ...scan };
 }
 
 export async function startMarketplaceAutoReviewReelsComposition(input: {
@@ -1376,6 +1457,9 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
   const validateCurrentCommercialPublish = async (finalDispatch = false) => {
     if (commercialPublishValidated && !finalDispatch) return;
     try {
+      if (pkg.composition && (!Number.isSafeInteger(Number(pkg.composition.mediaAssetId)) || Number(pkg.composition.mediaAssetId) <= 0)) {
+        fail("REELS_COMPOSITION_COMPLIANCE_SCAN_REQUIRED", "ยินยอมและตรวจวิดีโอ Reel แบ่งจอก่อนเผยแพร่");
+      }
       await validateLegacyCommercialPublish({
         tenantId: input.tenantId,
         userId: input.userId,
@@ -1383,7 +1467,9 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
         platform: postRow.connection.provider,
         contentText: description,
         contentLink: snapshot.affiliateMode === "description" ? nonemptyString(snapshot.affiliateUrl) : null,
-        mediaRefs: [pkg.artifact.storageRef],
+        mediaRefs: pkg.composition
+          ? [String(pkg.composition.mediaAssetId)]
+          : [pkg.artifact.storageRef],
         metadata,
         updatedAt: postRow.post.updatedAt,
         artifactDigest: inspected.checksum,

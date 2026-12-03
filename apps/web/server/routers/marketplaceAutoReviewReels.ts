@@ -9,6 +9,7 @@ import { getTenantFeatureFlag } from "../services/featureFlags";
 import {
   getMarketplaceAutoReviewReelsReadiness,
   getMarketplaceAutoReviewReelsComposition,
+  requestMarketplaceAutoReviewReelsCompositionComplianceScan,
   reconcileMarketplaceAutoReviewReelsPublication,
   resolveUnstartedReelsPublicationStatus,
   resumeMarketplaceAutoReviewReelsUpload,
@@ -64,6 +65,14 @@ export const marketplaceAutoReviewReelsRouter = router({
     runId: z.string().trim().min(1).max(64),
     imageVariant: marketplaceAutoReviewReelsCompositionInputSchema.shape.imageVariant,
   }).strict()).mutation(({ ctx, input }) => startMarketplaceAutoReviewReelsComposition({
+    tenantId: ctx.tenantId, userId: ctx.user.id, ...input,
+  })),
+
+  requestCompositionComplianceScan: reelsProcedure.input(z.object({
+    runId: z.string().trim().min(1).max(64),
+    imageVariant: marketplaceAutoReviewReelsCompositionInputSchema.shape.imageVariant,
+    processingConsentAccepted: z.literal(true),
+  }).strict()).mutation(({ ctx, input }) => requestMarketplaceAutoReviewReelsCompositionComplianceScan({
     tenantId: ctx.tenantId, userId: ctx.user.id, ...input,
   })),
 
