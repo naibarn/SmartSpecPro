@@ -3,7 +3,7 @@ import { z } from "zod";
 export const MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE =
   "social.facebook.reels.compose";
 export const MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT =
-  "marketplace-reels-split-v1";
+  "marketplace-reels-split-v2";
 export const MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE =
   "marketplace_reels_split_screen_mp4";
 
@@ -35,10 +35,10 @@ export function buildMarketplaceAutoReviewReelsCompositionFfmpegArgs(input: {
 }): string[] {
   const duration = input.durationSeconds.toFixed(3);
   const filter = [
-    "[0:v]fps=30,scale=540:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=540:1920,setsar=1[left]",
+    "[0:v]fps=30,scale=540:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=540:1080,setsar=1[left]",
     "[1:v]split=2[posterbgsrc][postersrc]",
-    "[posterbgsrc]scale=540:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=540:1920,gblur=sigma=24,eq=brightness=-0.22:saturation=0.78[posterbg]",
-    "[postersrc]scale=540:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,setsar=1[poster]",
+    "[posterbgsrc]scale=540:1080:force_original_aspect_ratio=increase:flags=lanczos,crop=540:1080,gblur=sigma=18,eq=brightness=-0.22:saturation=0.78[posterbg]",
+    "[postersrc]scale=540:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,setsar=1[poster]",
     "[posterbg][poster]overlay=(W-w)/2:(H-h)/2:shortest=1[right]",
     "[left][right]hstack=inputs=2:shortest=1,format=yuv420p[outv]",
   ].join(";");

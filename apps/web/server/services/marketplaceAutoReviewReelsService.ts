@@ -332,7 +332,7 @@ async function loadAuthoritativePackage(input: {
     selectedArtifact = candidate;
     selectedExpectedChecksum = nonemptyString(composition.checksumSha256)?.toLowerCase() ?? "";
     selectedExpectedSize = Number(composition.sizeBytes ?? 0);
-    if (!/^[a-f0-9]{64}$/.test(selectedExpectedChecksum) || !Number.isSafeInteger(selectedExpectedSize) || selectedExpectedSize <= 0 || selectedExpectedSize > MAX_REELS_BYTES || composition.contentType !== "video/mp4" || composition.width !== 1080 || composition.height !== 1920) {
+    if (!/^[a-f0-9]{64}$/.test(selectedExpectedChecksum) || !Number.isSafeInteger(selectedExpectedSize) || selectedExpectedSize <= 0 || selectedExpectedSize > MAX_REELS_BYTES || composition.contentType !== "video/mp4" || composition.width !== 1080 || composition.height !== 1080) {
       fail("REELS_COMPOSITION_INTEGRITY_METADATA_MISSING", "ข้อมูลยืนยันไฟล์ Split-screen Reel ไม่ครบ");
     }
   }
@@ -445,7 +445,7 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
         artifactId: artifact.id,
         videoUrl: storedMediaUrl(artifact.storageRef),
         width: Number(metadata.width ?? 1080),
-        height: Number(metadata.height ?? 1920),
+        height: Number(metadata.height ?? 1080),
         durationSeconds: Number(metadata.durationSeconds ?? 0),
         imageVariant: source.image.variant,
         inputFingerprint: source.inputFingerprint,
@@ -675,10 +675,10 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
     try {
       if (
         stagedOutput.width !== 1080 ||
-        stagedOutput.height !== 1920 ||
+        stagedOutput.height !== 1080 ||
         Math.abs(stagedOutput.duration - stagedVideo.duration) > 1.25
       ) {
-        fail("REELS_COMPOSITION_OUTPUT_PROBE_MISMATCH", "ผล render ไม่ตรงสัดส่วนหรือความยาวที่ Facebook Reels รองรับ");
+        fail("REELS_COMPOSITION_OUTPUT_PROBE_MISMATCH", "ผล render ไม่ตรงสัดส่วน 1:1 หรือความยาวของวิดีโอต้นฉบับ");
       }
     } finally {
       await rm(stagedOutput.directory, { recursive: true, force: true }).catch(() => undefined);
@@ -702,6 +702,7 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
       frameRate: stagedOutput.frameRate,
       hasAudio: stagedOutput.hasAudio,
       composition: "video_left_poster_right",
+      aspectRatio: "1:1",
     };
     const [inserted] = await db.insert(workerArtifacts).values({
       workerJobId: input.jobId,
@@ -872,6 +873,15 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     intentHash,
     publishAttempt,
     snapshot: canonical,
+    creativeAttribution: (() => {
+      const direction = record(record(pkg.run.metadataJson).creativeDirection);
+      return {
+        ...(typeof direction.format === "string" ? { format: direction.format } : {}),
+        ...(typeof direction.hook === "string" ? { hook: direction.hook } : {}),
+        ...(typeof direction.mode === "string" ? { mode: direction.mode } : {}),
+        basis: "persisted_run_direction_request",
+      };
+    })(),
     ...(existingMetadata.failureCode === "COMMERCIAL_PUBLISH_REVIEW_REQUIRED" && !existingMetadata.finishRequestedAt
       ? { externalVideoId: existingMetadata.externalVideoId, uploadUrl: existingMetadata.uploadUrl }
       : {}),

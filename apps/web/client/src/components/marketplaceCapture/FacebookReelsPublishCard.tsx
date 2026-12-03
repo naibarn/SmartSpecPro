@@ -718,15 +718,15 @@ export function FacebookReelsPublishCard(props: {
           onChange={value => setReelVideoSource(value as "original" | "split_screen")}
           orientation="horizontal"
         >
-          <RadioListItem value="original" label="วิดีโอรวมเดิม" description="โพสต์วิดีโอรวมของทุกช็อตตามเดิม" />
-          <RadioListItem value="split_screen" label="วิดีโอแบ่งจอ + ภาพโพสต์" description="สร้าง Reel เพิ่มอีกแบบ โดยแสดงวิดีโอด้านซ้ายและภาพที่เลือกด้านขวา" />
+          <RadioListItem value="original" label="วิดีโอ" description="โพสต์วิดีโอรวมของทุกช็อต" />
+          <RadioListItem value="split_screen" label="วิดีโอแบบแบ่งจอ 1:1" description="สร้างโพสต์วิดีโอเพิ่มแบบสี่เหลี่ยม โดยวางวิดีโอซ้ายและภาพที่เลือกขวา" />
         </RadioList>
         {reelVideoSource === "original" && readiness.data?.finalVideoUrl ? (
           <video src={readiness.data.finalVideoUrl} controls playsInline style={{ aspectRatio: "9 / 16", borderRadius: "var(--radius-md)", maxHeight: "min(70vh, calc(var(--spacing-12) * 12))", width: "auto" }} />
         ) : null}
         {reelVideoSource === "split_screen" ? (
           <VStack gap={2}>
-            <Text type="supporting" color="secondary">วิดีโอแบ่งจอเป็นโพสต์เพิ่มเติม วิดีโอรวมเดิมและภาพทั้งสามใบจะไม่ถูกแก้ไข</Text>
+            <Text type="supporting" color="secondary">วิดีโอแบบแบ่งจอจะเรนเดอร์เป็น 1:1 (1080 × 1080) และเป็นโพสต์เพิ่มเติม วิดีโอรวมเดิมกับภาพทั้งสามใบไม่ถูกแก้ไข Meta แนะนำ 9:16 สำหรับ Reel; วิดีโอ 1:1 อาจไม่เต็มจอหรืออาจไม่รองรับในบางปลายทาง</Text>
             {readyPhotoVariants.length ? (
               <RadioList
                 label="เลือกรูปหนึ่งใบไว้ฝั่งขวาของ Reel"
@@ -750,12 +750,12 @@ export function FacebookReelsPublishCard(props: {
               onClick={() => composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant })}
             />
             {composition.isError ? <Banner title="ตรวจสถานะ Reel แบ่งจอไม่สำเร็จ" collapsible={false}><Text>โหลดสถานะใหม่ก่อนเผยแพร่</Text></Banner> : null}
-            {composition.data?.state === "running" ? <Text>กำลังสร้างวิดีโอแนวตั้งและเก็บเป็นไฟล์แยกจากต้นฉบับ · {composition.data.progress}%</Text> : null}
+            {composition.data?.state === "running" ? <Text>กำลังสร้างวิดีโอแบบแบ่งจอ 1:1 และเก็บเป็นไฟล์แยกจากต้นฉบับ · {composition.data.progress}%</Text> : null}
             {composition.data?.state === "failed" ? <Banner title="Render Reel แบ่งจอไม่สำเร็จ" collapsible={false}><Text>ลอง render ใหม่ได้ โดยวิดีโอรวมเดิมยังพร้อมใช้งาน</Text></Banner> : null}
             {composition.data?.state === "completed" ? (
               <VStack gap={1}>
                 <Text type="label">พรีวิว Reel ที่จะเผยแพร่เพิ่ม</Text>
-                <video src={composition.data.videoUrl} controls playsInline style={{ aspectRatio: "9 / 16", borderRadius: "var(--radius-md)", maxHeight: "min(70vh, calc(var(--spacing-12) * 12))", width: "auto" }} />
+                <video src={composition.data.videoUrl} controls playsInline style={{ aspectRatio: "1 / 1", borderRadius: "var(--radius-md)", maxHeight: "min(70vh, calc(var(--spacing-12) * 12))", width: "min(100%, calc(var(--spacing-12) * 12))" }} />
               </VStack>
             ) : null}
           </VStack>
