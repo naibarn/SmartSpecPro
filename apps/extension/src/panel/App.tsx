@@ -431,7 +431,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.154";
+const EXTENSION_VERSION = "0.1.155";
 const EXTENSION_BUILD_LABEL = "2026-11-14";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_AUTO_SELECTED_IMAGE_SIDE = 100;
@@ -2292,6 +2292,8 @@ export default function App() {
   const autoProductListScanUrlRef = useRef("");
   const focusCaptureReviewProductIdRef = useRef<string | null>(null);
   const forceCaptureReviewUntilRef = useRef(0);
+  const captureReviewFocusTimeoutsRef = useRef<number[]>([]);
+  const captureReviewFocusEpochRef = useRef(0);
   const productionMediaFilesRef = useRef<Record<string, ProductionMediaFileEntry>>({});
   const productionMediaPrepareInFlightRef = useRef<Set<string>>(new Set());
   const productionMediaPreviewsRef = useRef<Record<string, ProductionMediaPreviewEntry>>({});
@@ -2687,6 +2689,7 @@ export default function App() {
   function applyLiveSnapshot(snapshot: MarketplaceLiveSnapshot, options: { replace?: boolean; updateCandidates?: boolean } = {}) {
     const pageChanged = Boolean(pageUrlRef.current && pageUrlRef.current !== snapshot.page.url);
     const shouldForceCaptureReview = forceCaptureReviewUntilRef.current > Date.now();
+    const captureReviewFocusEpoch = captureReviewFocusEpochRef.current;
     pageUrlRef.current = snapshot.page.url;
     setPage(snapshot.page);
     if (shouldForceCaptureReview) setActiveTab("capture");
@@ -2735,7 +2738,14 @@ export default function App() {
       }
       if (shouldForceCaptureReview) {
         setActiveTab("capture");
-        window.setTimeout(() => setActiveTab("capture"), 100);
+        window.setTimeout(() => {
+          if (
+            captureReviewFocusEpochRef.current === captureReviewFocusEpoch
+            && forceCaptureReviewUntilRef.current > Date.now()
+          ) {
+            setActiveTab("capture");
+          }
+        }, 100);
       }
     } else if (pageChanged && snapshot.page.pageType !== "product") {
       setProduct(null);
@@ -3297,6 +3307,7 @@ export default function App() {
   }
 
   async function scanCategory() {
+    cancelCaptureReviewFocus();
     setError("");
     setStatus("Scanning visible products");
     const response = await sendToContent<CategoryScanResponse>("SCAN_CATEGORY", { limit: 100 });
@@ -3321,6 +3332,7 @@ export default function App() {
   }
 
   async function scrollScanCategory() {
+    cancelCaptureReviewFocus();
     setError("");
     setStatus("Scrolling and scanning");
     const response = await sendToContent<CategoryScanResponse>("SCROLL_AND_SCAN_CATEGORY", { steps: 5, limit: 100 });
@@ -3358,6 +3370,7 @@ export default function App() {
   }
 
   async function openProductListTab() {
+    cancelCaptureReviewFocus();
     setActiveTab("products");
     setError("");
     setStatus(candidates.length > 0 ? "Product List kept. Click Scan visible products to refresh." : "Click Scan visible products to collect Product List.");
@@ -3384,21 +3397,35 @@ export default function App() {
     setActiveTab("capture");
   }
 
+  function cancelCaptureReviewFocus() {
+    for (const timeoutId of captureReviewFocusTimeoutsRef.current) {
+      window.clearTimeout(timeoutId);
+    }
+    captureReviewFocusTimeoutsRef.current = [];
+    captureReviewFocusEpochRef.current += 1;
+    focusCaptureReviewProductIdRef.current = null;
+    forceCaptureReviewUntilRef.current = 0;
+  }
+
   function scheduleCaptureReviewFocus(candidate?: CategoryProductCandidate | null) {
+    cancelCaptureReviewFocus();
+    const focusEpoch = captureReviewFocusEpochRef.current;
     focusCaptureReviewProductIdRef.current = candidate?.externalProductId || null;
-    keepCaptureReviewFocused();
-    window.setTimeout(keepCaptureReviewFocused, 150);
-    window.setTimeout(keepCaptureReviewFocused, 900);
-    window.setTimeout(keepCaptureReviewFocused, 2500);
-    window.setTimeout(keepCaptureReviewFocused, 5000);
+    const keepFocusForRequestedProduct = () => {
+      if (captureReviewFocusEpochRef.current === focusEpoch) keepCaptureReviewFocused();
+    };
+    keepFocusForRequestedProduct();
+    captureReviewFocusTimeoutsRef.current = [150, 900, 2500, 5000]
+      .map((delayMs) => window.setTimeout(keepFocusForRequestedProduct, delayMs));
+    return focusEpoch;
   }
 
   async function openAffiliateUrlForReview(candidate: CategoryProductCandidate, rawAffiliateUrl: string, source: "request" | "saved-link") {
     const affiliateUrl = normalizedAffiliateUrl(rawAffiliateUrl);
     if (!affiliateUrl) throw new Error("Affiliate link ต้องเป็น URL แบบ http(s)");
-    scheduleCaptureReviewFocus(candidate);
+    const focusEpoch = scheduleCaptureReviewFocus(candidate);
     await chrome.tabs.create({ url: affiliateUrl });
-    scheduleCaptureReviewFocus(candidate);
+    if (captureReviewFocusEpochRef.current === focusEpoch) scheduleCaptureReviewFocus(candidate);
     await appendDiagnosticLog("affiliate_link_open_focus_capture_review", {
       source,
       url: affiliateUrl,

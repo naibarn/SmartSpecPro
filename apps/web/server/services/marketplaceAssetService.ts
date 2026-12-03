@@ -283,108 +283,131 @@ export async function mirrorMarketplaceImageCandidates(input: {
     }
   };
 
-  for (let index = 0; index < input.candidates.length; index++) {
-    const candidate = input.candidates[index];
-    if (!candidate?.url) continue;
+  const candidates = input.candidates.flatMap((candidate, index) => {
+    if (!candidate?.url) return [];
     const sourceKey = sourceUrlKey(candidate.url);
-    if (seenSourceUrls.has(sourceKey)) continue;
+    if (seenSourceUrls.has(sourceKey)) return [];
     seenSourceUrls.add(sourceKey);
-    try {
-      const fetched = await fetchRemoteMarketplaceImage({
-        url: candidate.url,
-        maxBytes: config.maxUploadBytes,
-      });
-      const imageDigest = crypto.createHash("sha256").update(fetched.buffer).digest("hex");
-      if (seenImageDigests.has(imageDigest)) continue;
-      seenImageDigests.add(imageDigest);
-      const kind = assetKindForImageCandidate(candidate.kind);
-      const imageType = productImageTypeForCandidate(candidate.kind);
-      const fileBaseName = marketplaceImageCandidateFileBaseName(
-        candidate.kind,
-        index
-      );
-      const asset = await uploadMarketplaceCaptureAsset({
-        captureId: input.captureId,
-        userId: input.userId,
-        tenantId: input.tenantId,
-        file: {
-          fieldname: "file",
-          originalname: `${fileBaseName}.${extensionForContentType(fetched.contentType)}`,
-          encoding: "7bit",
-          mimetype: fetched.contentType,
-          size: fetched.size,
-          buffer: fetched.buffer,
-        } as Express.Multer.File,
-        kind,
-        section: imageType,
-        sourceUrl: candidate.url,
-        storageFileBaseName: fileBaseName,
-        metadata: {
-          ...candidate.metadata,
-          marketplaceAsset: true,
-          productName: input.productName ?? "",
-          productDescription: description,
-          platform: input.platform,
-          sourceProductUrl: input.sourceUrl,
-          originalImageUrl: candidate.url,
-          finalImageUrl: fetched.finalUrl,
-          imageSha256: imageDigest,
-          imageKind: candidate.kind,
-          imageType,
-          sortOrder: candidate.position ?? index,
-          externalShopId: input.externalShopId ?? undefined,
-          externalProductId: input.externalProductId ?? undefined,
-          shopName: input.shopName ?? undefined,
-        },
-      });
-      const storedUrl = asset.url.startsWith("http")
-        ? asset.url
-        : `${(process.env.PUBLIC_URL || process.env.APP_BASE_URL || "").replace(/\/$/, "")}${asset.url}`;
-      void indexImageBuffer({
-        id: `marketplace-${asset.assetId}`,
-        imageBuffer: fetched.buffer,
-        imageUrl: storedUrl || asset.url,
-        tenantId: input.tenantId ?? `user:${input.userId}`,
-        filename: fileBaseName,
-        type: "marketplace_image",
-        metadata: {
-          marketplaceOnly: true,
-          source: "marketplace_capture",
-          captureId: input.captureId,
-          assetId: asset.assetId,
-          platform: input.platform,
-          productName: input.productName ?? "",
-          productDescription: description,
-          sourceProductUrl: input.sourceUrl,
-          originalSourceUrl: candidate.url,
-          imageKind: candidate.kind,
-          imageType,
-          externalShopId: input.externalShopId ?? undefined,
-          externalProductId: input.externalProductId ?? undefined,
-          shopName: input.shopName ?? undefined,
-        },
-      }).catch((error) => {
-        console.warn("[marketplace-capture] image vector indexing failed", {
-          captureId: input.captureId,
-          assetId: asset.assetId,
-          message: error?.message ?? String(error),
+    return [{ candidate, index }];
+  });
+
+  // Fetch in bounded batches so a product with many slow CDN images does not
+  // hold the extension's capture-draft request open for one timeout per image.
+  const fetchConcurrency = 8;
+  for (let offset = 0; offset < candidates.length; offset += fetchConcurrency) {
+    const batch = candidates.slice(offset, offset + fetchConcurrency);
+    const fetchResults = await Promise.all(batch.map(async ({ candidate, index }) => {
+      try {
+        const fetched = await fetchRemoteMarketplaceImage({
+          url: candidate.url,
+          maxBytes: config.maxUploadBytes,
         });
-      });
-      mirrored.push({
-        ...candidate,
-        url: asset.assetId,
-        source: "remote",
-        metadata: {
-          ...candidate.metadata,
-          captureAssetId: asset.assetId,
-          storageKey: asset.storageKey,
-          storedUrl: asset.url,
-          originalSourceUrl: candidate.url,
-          marketplaceAsset: true,
-        },
-      });
-    } catch (error: any) {
-      errors.push({ url: candidate.url, message: String(error?.message ?? error).slice(0, 240) });
+        return { candidate, index, fetched };
+      } catch (error: any) {
+        return { candidate, index, error };
+      }
+    }));
+
+    for (const result of fetchResults) {
+      const { candidate, index } = result;
+      if ("error" in result) {
+        errors.push({ url: candidate.url, message: String(result.error?.message ?? result.error).slice(0, 240) });
+        continue;
+      }
+      try {
+        const { fetched } = result;
+        const imageDigest = crypto.createHash("sha256").update(fetched.buffer).digest("hex");
+        if (seenImageDigests.has(imageDigest)) continue;
+        seenImageDigests.add(imageDigest);
+        const kind = assetKindForImageCandidate(candidate.kind);
+        const imageType = productImageTypeForCandidate(candidate.kind);
+        const fileBaseName = marketplaceImageCandidateFileBaseName(
+          candidate.kind,
+          index
+        );
+        const asset = await uploadMarketplaceCaptureAsset({
+          captureId: input.captureId,
+          userId: input.userId,
+          tenantId: input.tenantId,
+          file: {
+            fieldname: "file",
+            originalname: `${fileBaseName}.${extensionForContentType(fetched.contentType)}`,
+            encoding: "7bit",
+            mimetype: fetched.contentType,
+            size: fetched.size,
+            buffer: fetched.buffer,
+          } as Express.Multer.File,
+          kind,
+          section: imageType,
+          sourceUrl: candidate.url,
+          storageFileBaseName: fileBaseName,
+          metadata: {
+            ...candidate.metadata,
+            marketplaceAsset: true,
+            productName: input.productName ?? "",
+            productDescription: description,
+            platform: input.platform,
+            sourceProductUrl: input.sourceUrl,
+            originalImageUrl: candidate.url,
+            finalImageUrl: fetched.finalUrl,
+            imageSha256: imageDigest,
+            imageKind: candidate.kind,
+            imageType,
+            sortOrder: candidate.position ?? index,
+            externalShopId: input.externalShopId ?? undefined,
+            externalProductId: input.externalProductId ?? undefined,
+            shopName: input.shopName ?? undefined,
+          },
+        });
+        const storedUrl = asset.url.startsWith("http")
+          ? asset.url
+          : `${(process.env.PUBLIC_URL || process.env.APP_BASE_URL || "").replace(/\/$/, "")}${asset.url}`;
+        void indexImageBuffer({
+          id: `marketplace-${asset.assetId}`,
+          imageBuffer: fetched.buffer,
+          imageUrl: storedUrl || asset.url,
+          tenantId: input.tenantId ?? `user:${input.userId}`,
+          filename: fileBaseName,
+          type: "marketplace_image",
+          metadata: {
+            marketplaceOnly: true,
+            source: "marketplace_capture",
+            captureId: input.captureId,
+            assetId: asset.assetId,
+            platform: input.platform,
+            productName: input.productName ?? "",
+            productDescription: description,
+            sourceProductUrl: input.sourceUrl,
+            originalSourceUrl: candidate.url,
+            imageKind: candidate.kind,
+            imageType,
+            externalShopId: input.externalShopId ?? undefined,
+            externalProductId: input.externalProductId ?? undefined,
+            shopName: input.shopName ?? undefined,
+          },
+        }).catch((error) => {
+          console.warn("[marketplace-capture] image vector indexing failed", {
+            captureId: input.captureId,
+            assetId: asset.assetId,
+            message: error?.message ?? String(error),
+          });
+        });
+        mirrored.push({
+          ...candidate,
+          url: asset.assetId,
+          source: "remote",
+          metadata: {
+            ...candidate.metadata,
+            captureAssetId: asset.assetId,
+            storageKey: asset.storageKey,
+            storedUrl: asset.url,
+            originalSourceUrl: candidate.url,
+            marketplaceAsset: true,
+          },
+        });
+      } catch (error: any) {
+        errors.push({ url: candidate.url, message: String(error?.message ?? error).slice(0, 240) });
+      }
     }
   }
 
