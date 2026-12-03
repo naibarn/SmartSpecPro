@@ -163,6 +163,18 @@ export function getUserWorkerJobRetryPolicy(
   }
 
   if (
+    row.status === "expired" &&
+    row.statusReason === "job_deadline" &&
+    row.operatorReviewRequired === true &&
+    row.operatorReviewReason === "adapter_contract_unsupported" &&
+    evidence.hasVerifiedOutput === false &&
+    evidence.workerId === null &&
+    evidence.startedAt === null
+  ) {
+    return { mode: "dispatch_recovery", reason: "adapter_contract_unsupported" };
+  }
+
+  if (
     row.status === "failed" &&
     row.operatorReviewRequired === true &&
     row.errorCode === "UNSUPPORTED_JOB_CONTRACT" &&

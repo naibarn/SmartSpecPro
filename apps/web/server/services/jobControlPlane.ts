@@ -4721,14 +4721,22 @@ export function createJobControlPlane(
         const existingOutbox = job
           ? await repo.findOutboxForAttempt(jobId, currentAttempt?.id)
           : null;
-        const isQuarantinedDispatchRecovery =
-          job?.status === "queued" &&
+        const isQuarantinedDispatchRecovery = Boolean(
+          job &&
+          (job.status === "queued" || (
+            job.status === "expired" &&
+            job.statusReason === "job_deadline" &&
+            !job.workerId &&
+            !job.startedAt
+          )) &&
           job.operatorReviewRequired &&
-          Boolean(actionId) &&
-          existingOutbox?.quarantinedAt !== null &&
-          existingOutbox?.quarantinedAt !== undefined &&
-          existingOutbox.operatorReviewReason ===
-            "adapter_contract_unsupported";
+          actionId &&
+          existingOutbox &&
+          existingOutbox.quarantinedAt &&
+          !existingOutbox.publishedAt &&
+          !existingOutbox.cancelledAt &&
+          existingOutbox.operatorReviewReason === "adapter_contract_unsupported"
+        );
         if (
           !job ||
           (job.status !== "retry_scheduled" && !isQuarantinedDispatchRecovery)
@@ -4755,12 +4763,16 @@ export function createJobControlPlane(
           expectedTenantId: scope?.tenantId,
           expectedRequestedByUserId: scope?.requestedByUserId,
           expectedAttempt: job.attempt,
+          ...(job.status === "expired" && isQuarantinedDispatchRecovery
+            ? { allowTerminalRecovery: true }
+            : {}),
           values: {
-            ...(job.status === "retry_scheduled"
+            ...(job.status === "retry_scheduled" || job.status === "expired"
               ? { status: "queued" }
-              : {
-                  statusReason: "operator_requeue:adapter_contract_unsupported",
-                }),
+              : {}),
+            ...(isQuarantinedDispatchRecovery
+              ? { statusReason: "operator_requeue:adapter_contract_unsupported" }
+              : {}),
             ...(job.jobType === "content_protection.protect"
               ? { runtimeType: CONTENT_PROTECTION_RUNTIME_TYPE }
               : {}),
