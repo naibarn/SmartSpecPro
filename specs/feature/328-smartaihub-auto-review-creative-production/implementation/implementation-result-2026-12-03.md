@@ -24,6 +24,12 @@ Revision `7210369e87c4b304e99cf18c3048586b669d737b` is deployed to `legacy-debia
 
 The screenshot's 402 entries point to browser extension endpoints (`picker-mode` and `extension-actions`); the application route and health check are independently returning 200.
 
+## Restored basic Auto Review publishing
+
+Follow-up screenshots showed both direct Reel (including split-screen) and Photo Post attempts being returned to drafts. The failure came from the `validateLegacyCommercialPublish` preflight added in `55afd16fa`: a compliance rejection was translated into `COMMERCIAL_PUBLISH_REVIEW_REQUIRED`, so no Meta publish request was sent. The user directed restoration of the basic Auto Review publishing flow. Removed that blocking preflight from direct Reel and Photo Post workers while retaining tenant/page authorization, Meta permission/token checks, private media integrity checks, duplicate protection, and provider reconciliation. A Photo regression test failed before the change when the mocked compliance assessment rejected; both Reel and Photo service suites pass after removal (43 tests).
+
+The deployment of this new change is pending. Facebook can still reject a validly submitted post under its own platform rules.
+
 ## Remaining acceptance
 
 The full multimodal claim/shot repair and coverage matrix, all publication adapters and scheduled/resume permutations, broad tenant/legacy/export disclosure cases, and end-to-end provider-stub acceptance remain open. The focused code changes above do not establish completion of all AC-01 through AC-10. Continue from the canonical handoff and close the remaining acceptance requirements.

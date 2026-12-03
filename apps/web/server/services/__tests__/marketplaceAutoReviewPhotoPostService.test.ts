@@ -421,7 +421,7 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
     expect(publishFacebookPagePhoto).toHaveBeenCalledOnce();
   });
 
-  it("blocks the provider request when the current photo artifact fails commercial publish validation", async () => {
+  it("publishes the current photo artifact without the added commercial compliance gate", async () => {
     const image = await (await import("sharp")).default({
       create: { width: 3, height: 2, channels: 3, background: "white" },
     }).png().toBuffer();
@@ -459,15 +459,10 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
 
     await expect(executeMarketplaceAutoReviewPhotoPostPublish({
       tenantId: TENANT_ID, userId: 41, postId: 12, runId: RUN_ID, intentHash,
-    })).rejects.toThrow("COMPLIANCE_BLOCKED");
+    })).resolves.toMatchObject({ status: "published", providerPostId: "story-123" });
 
-    expect(validateLegacyCommercialPublish).toHaveBeenCalledWith(expect.objectContaining({
-      entityRef: "social-post:12",
-      platform: "meta",
-      artifactDigest: inspected.checksum,
-      mediaRefs: [IMAGE_KEY],
-    }));
-    expect(publishFacebookPagePhoto).not.toHaveBeenCalled();
+    expect(validateLegacyCommercialPublish).not.toHaveBeenCalled();
+    expect(publishFacebookPagePhoto).toHaveBeenCalledOnce();
     validateLegacyCommercialPublish.mockReset().mockResolvedValue({ commercial: true, checks: [] });
   });
 

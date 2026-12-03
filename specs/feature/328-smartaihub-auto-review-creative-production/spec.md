@@ -114,16 +114,20 @@ Metadata เพิ่มแบบอ่านได้กับงานเก�
 ## Requirements
 
 - AC-01 ระบบต้องรักษาเส้นทางเดิมเมื่อปิดส่วนเสริม และผลิต full video อัตโนมัติได้เมื่อผู้ใช้เลือกเปิด โดยไม่เพิ่มจุดอนุมัติ
-- AC-02 ผล QA ที่ timeout, malformed, ไม่ได้รับ consent หรือไม่ทราบ coverage ต้องไม่ขวางการผลิตที่ปลอดภัย และ commercial dispatch ที่หลักฐานไม่ครบต้องไม่เรียก provider
+- AC-02 ผล QA ที่ timeout, malformed, ไม่ได้รับ consent หรือไม่ทราบ coverage ต้องไม่ขวางการผลิตที่ปลอดภัย; ผล compliance ที่ไม่มีหรือไม่ผ่านเป็นข้อมูล advisory สำหรับ direct Auto Review Reel/Photo และต้องไม่ขวางผู้ใช้ที่สั่งเผยแพร่
 - AC-03 วิดีโอที่ render และ probe ผ่านต้องเปิดเป็น private draft และตรวจซ้ำด้วย digest เดิมได้โดยไม่ render ซ้ำ; ไฟล์เสียต้องไม่แสดงว่าสำเร็จ
 - AC-04 ระบบต้องแยก mismatch ออกจาก unknown และใช้ภาพสินค้าจริงของ variant ที่ผ่านการตรวจเมื่อ fallback
 - AC-05 ระบบต้องผูกผลตรวจจริงกับ shot, timestamp, claim และหลักฐานสินค้า พร้อมจำกัดการซ่อมเฉพาะส่วนที่มีหลักฐาน
 - AC-06 งานที่ล้มเหลวหรือล่าช้าต้องรักษา artifact และเครดิตที่มีอยู่ โดยไม่ให้ผลเก่าทับ revision ปัจจุบัน
-- AC-07 ทุกเส้นทางเผยแพร่ต้องตรวจ payload, destination, policy และ artifact ล่าสุดก่อนเรียก provider พร้อมป้องกันการส่งซ้ำ
+- AC-07 ทุกเส้นทางเผยแพร่ต้องตรวจ payload, destination และ artifact ล่าสุดก่อนเรียก provider พร้อมป้องกันการส่งซ้ำ; compliance assessment ของ direct Auto Review Reel/Photo เป็น advisory และไม่เพิ่มจุดบล็อกก่อนส่ง
 - AC-08 creative direction ต้องเลือกได้จากข้อมูลสินค้าและ capability โดยไม่เปลี่ยน eligibility หรือเพิ่มค่า provider โดยปริยาย
 - AC-09 artifact และข้อมูลผู้ใช้ต้องคง tenant scope, private preview แยกจาก publish, และแสดงสถานะที่ตรงกับหลักฐาน
 - AC-10 metrics ต้องแสดง coverage และแยกข้อมูลยืนยันจาก user evidence; การไม่มี analytics ต้องไม่หยุดการผลิต
 
 เริ่ม proof ด้วยชุด staged finalization/Remotion, sequential full video, draft QC, Reel/Photo publish และ worker job ที่มี เพิ่ม fixture MP4 ขนาดเล็กและ provider stub สำหรับ outage/retry/race จากนั้นทดสอบ E2E ตั้งแต่ start/resume ถึง private preview และ mock dispatch ครอบคลุมสินค้าทั่วไป คนละ variant และ Beauty ที่มีทั้งกรณีปกติและกรณีผิดเงื่อนไข ทดสอบการเผยแพร่จริงเมื่อมีสิทธิ์ตามผู้ให้บริการและขอบเขตที่อนุญาต เก็บ revision, command/scope, เวลา, resource evidence และผลตาม SPEC-224 ใช้ profile `quick` สำหรับเอกสาร, `package` สำหรับชุดทดสอบเจาะจง และ `integration` สำหรับ E2E เก็บ artifact probe/digest, decision receipt, provider call count, retry/credit evidence และเวลาเทียบ baseline พร้อมปกปิดข้อมูลลับ
+
+## Owner decision — restore basic Auto Review publishing (2026-12-03)
+
+The user reported that both split-screen Reels and Photo Posts were being returned to drafts by the added `validateLegacyCommercialPublish` worker preflight. For direct Auto Review Facebook Reel and Photo publishing, this compliance preflight is removed: missing, unavailable, or rejected compliance assessments are advisory and must not block a user-initiated publish. Keep the existing tenant/page authorization, Meta permission and token checks, private artifact integrity/type/dimension checks, duplicate protection, and provider reconciliation. Meta may still reject a request under its own platform rules; the application cannot guarantee acceptance by Facebook.
 
 ก่อนเปิด P0 ให้ยืนยันสถานะ worker dispatch ของ SPEC-327 กับ source ล่าสุด เลือก read model ของ private artifact จาก API เดิม และวัด baseline เรื่องเวลา ต้นทุน และ completion รอบนี้สิ่งส่งมอบคือเอกสาร SPEC สำหรับตรวจและใช้วางแผนการพัฒนา

@@ -23,7 +23,6 @@ import { buildMarketplaceAutoReviewPublishJobKeys, parseMarketplaceAutoReviewSch
 import { publishFacebookPagePhoto, readFacebookPagePhoto } from "./facebookPhotoPublishGateway";
 import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
 import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
-import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 import {
   saveMarketplaceAutoReviewUnpublishedDraft,
 } from "./marketplaceAutoReviewDraftService";
@@ -733,29 +732,6 @@ export async function executeMarketplaceAutoReviewPhotoPostPublish(input: {
     await patchMetadata({ failureCode: "PHOTO_CAPTION_TOO_LONG", reconciliation: { state: "not_started", checkedAt: new Date().toISOString() } }, "failed");
     await db.update(socialPosts).set({ status: "failed", errorMessage: "The final Photo Post caption exceeds Meta's character limit. Shorten it and submit again.", updatedAt: new Date() }).where(eq(socialPosts.id, input.postId));
     return { status: "failed" };
-  }
-  try {
-    await validateLegacyCommercialPublish({
-      tenantId: input.tenantId,
-      userId: input.userId,
-      entityRef: `social-post:${input.postId}`,
-      platform: row.connection.provider,
-      contentText: caption,
-      contentLink: snapshot.affiliateMode === "description" ? text(snapshot.affiliateUrl) : null,
-      mediaRefs: [String(metadata.imageStorageKey)],
-      metadata,
-      updatedAt: row.post.updatedAt,
-      artifactDigest: inspected.checksum,
-      destinationRef: `facebook-photo:${row.page.providerPageId}`,
-    });
-  } catch (error) {
-    await patchMetadata({ failureCode: "COMMERCIAL_PUBLISH_REVIEW_REQUIRED" }, "failed");
-    await db.update(socialPosts).set({
-      status: "draft",
-      errorMessage: "ภาพร่างยังอยู่ กรุณาตรวจหลักฐานก่อนส่งเผยแพร่อีกครั้ง",
-      updatedAt: new Date(),
-    }).where(eq(socialPosts.id, input.postId));
-    throw error;
   }
   await patchMetadata({ photoPublishRequestedAt: new Date().toISOString(), mediaPreflight: { status: "passed", contentType: inspected.contentType, sizeBytes: inspected.size, checksum: inspected.checksum, width: inspected.width, height: inspected.height }, reconciliation: { state: "publish_requested", checkedAt: new Date().toISOString() } }, "publish_requested");
   try {

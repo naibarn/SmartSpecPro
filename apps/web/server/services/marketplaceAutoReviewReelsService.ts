@@ -34,7 +34,6 @@ import {
 } from "./facebookReelsPublishGateway";
 import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
 import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
-import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 import { assertR2StorageActive, storagePutFromPath, storageStreamFile } from "../storage";
 import {
   buildMarketplaceAutoReviewReelsCompositionFfmpegArgs,
@@ -1372,37 +1371,6 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
     commercialDisclosure: String(snapshot.commercialDisclosure ?? ""),
     affiliateUrl: snapshot.affiliateMode === "description" && typeof snapshot.affiliateUrl === "string" ? snapshot.affiliateUrl : null,
   });
-  let commercialPublishValidated = false;
-  const validateCurrentCommercialPublish = async (finalDispatch = false) => {
-    if (commercialPublishValidated && !finalDispatch) return;
-    try {
-      await validateLegacyCommercialPublish({
-        tenantId: input.tenantId,
-        userId: input.userId,
-        entityRef: `social-post:${input.postId}`,
-        platform: postRow.connection.provider,
-        contentText: description,
-        contentLink: snapshot.affiliateMode === "description" ? nonemptyString(snapshot.affiliateUrl) : null,
-        // Split compositions are already rendered by this workflow. Keep the
-        // standard text and product checks, without requiring an extra upload
-        // and media-scan step that the normal Reel flow does not require.
-        mediaRefs: pkg.composition ? [] : [pkg.artifact.storageRef],
-        metadata,
-        updatedAt: postRow.post.updatedAt,
-        artifactDigest: inspected.checksum,
-        destinationRef: `facebook-reels:${providerPageId}`,
-      });
-    } catch (error) {
-      await patchMetadata({ failureCode: "COMMERCIAL_PUBLISH_REVIEW_REQUIRED" }, "failed");
-      await db.update(socialPosts).set({
-        status: "draft",
-        errorMessage: "วิดีโอร่างยังอยู่ กรุณาตรวจหลักฐานก่อนส่งเผยแพร่อีกครั้ง",
-        updatedAt: new Date(),
-      }).where(eq(socialPosts.id, input.postId));
-      throw error;
-    }
-    commercialPublishValidated = true;
-  };
   try {
     await input.reportProgress?.({ progress: 15, stage: "token_check" });
     await patchMetadata({ mediaPreflight: { status: "passed", ...inspected, filePath: undefined, directory: undefined } }, "token_check");
@@ -1453,7 +1421,6 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
       if (uploadStatus === "complete" || uploadStatus === "uploaded") offset = inspected.byteCount;
     } else {
       await patchMetadata({ videoPublicationStatus: "token_check", reconciliation: { state: "starting_upload_session" } }, "token_check");
-      await validateCurrentCommercialPublish();
       const session = await startFacebookReelUpload({ pageId: providerPageId, accessToken });
       externalVideoId = metaText(session.video_id);
       uploadUrl = metaText(session.upload_url);
@@ -1474,7 +1441,6 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
     if (offset < inspected.byteCount) {
       await input.reportProgress?.({ progress: 30, stage: "uploading" });
       await patchMetadata({ upload: { offset, totalBytes: inspected.byteCount } }, "uploading");
-      await validateCurrentCommercialPublish();
       const result = await uploadFacebookReelBinary({
         videoId: externalVideoId,
         accessToken,
@@ -1544,7 +1510,6 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
       await patchMetadata({ reconciliation: { state: "finish_uncertain", checkedAt: new Date().toISOString() } }, "needs_user_action");
       return { status: "needs_user_action" };
     }
-    await validateCurrentCommercialPublish(true);
     await patchMetadata({ finishRequestedAt: new Date().toISOString(), reconciliation: { state: "finish_requested" } }, "publish_requested");
     let finishResult: Record<string, unknown>;
     try {
@@ -1593,7 +1558,7 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
     }
     return { status: published ? "published" : scheduled ? "scheduled" : "processing", providerPostId: responsePostId, permalink: metaText(finishResult.permalink_url) };
   } catch (error) {
-    if (error instanceof TRPCError || metadata.failureCode === "COMMERCIAL_PUBLISH_REVIEW_REQUIRED") throw error;
+    if (error instanceof TRPCError) throw error;
     const providerError = error instanceof Error ? error.message : "";
     const connectionIssue = ["META_TOKEN_INVALID", "META_PERMISSION_MISSING"].includes(providerError);
     const terminalStatus: ReelsPublishState = connectionIssue
