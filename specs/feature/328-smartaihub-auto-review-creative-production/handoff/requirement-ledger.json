@@ -1,5 +1,5 @@
 {
-  "generation": 7,
+  "generation": 8,
   "historical_requirements": [
     {
       "applicability": "UNASSESSED",
@@ -313,257 +313,6 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
       ],
       "verification_method": "Direct Reel and Photo gate tests plus full adapter/schedule/resume dispatch matrix"
-    }
-  ],
-  "reconciliation_version": 3,
-  "requirements": [
-    {
-      "applicability": "APPLICABLE",
-      "authority_refs": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L116"
-      ],
-      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L116",
-      "blocker": null,
-      "current_relevance": "CURRENT",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
-      "final_state": "PARTIAL",
-      "implementation_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "implementation_status": "PARTIAL",
-      "next_action": "Verify full output and no added approval in the deployed runtime.",
-      "requirement_digest": "517ef7cd5f59c89a339701466c718e92f5079afbc31ea718d180873227da82ed",
-      "requirement_id": "AC-01",
-      "requirement_text": "- AC-01 ระบบต้องรักษาเส้นทางเดิมเมื่อปิดส่วนเสริม และผลิต full video อัตโนมัติได้เมื่อผู้ใช้เลือกเปิด โดยไม่เพิ่มจุดอนุมัติ",
-      "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
-      "successor_mapping": [],
-      "verification_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "verification_method": "Focused Auto Review tests and development runtime acceptance"
-    },
-    {
-      "applicability": "UNASSESSED",
-      "authority_refs": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L117"
-      ],
-      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L117",
-      "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
-      "requirement_digest": "9e085e636a5e33de789ff5b75ae02a5960bf90034cac64a470c43269bfb31d8b",
-      "requirement_id": "AC-02",
-      "requirement_text": "- AC-02 ผล QA ที่ timeout, malformed, ไม่ได้รับ consent หรือไม่ทราบ coverage ต้องไม่ขวางการผลิตที่ปลอดภัย; ผล compliance ที่ไม่มีหรือไม่ผ่านเป็นข้อมูล advisory สำหรับ direct Auto Review Reel/Photo และต้องไม่ขวางผู้ใช้ที่สั่งเผยแพร่",
-      "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
-      "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
-    },
-    {
-      "applicability": "APPLICABLE",
-      "authority_refs": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L118"
-      ],
-      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L118",
-      "blocker": null,
-      "current_relevance": "CURRENT",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
-      "final_state": "PARTIAL",
-      "implementation_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "implementation_status": "PARTIAL",
-      "next_action": "Verify draft playback and digest-stable recheck in deployed runtime.",
-      "requirement_digest": "68f4d0691af917a4ea314a0613cffcc5f50e221ec165f840c8d0dceea84fa161",
-      "requirement_id": "AC-03",
-      "requirement_text": "- AC-03 วิดีโอที่ render และ probe ผ่านต้องเปิดเป็น private draft และตรวจซ้ำด้วย digest เดิมได้โดยไม่ render ซ้ำ; ไฟล์เสียต้องไม่แสดงว่าสำเร็จ",
-      "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
-      "successor_mapping": [],
-      "verification_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "verification_method": "Private draft artifact, probe and recheck focused tests"
-    },
-    {
-      "applicability": "APPLICABLE",
-      "authority_refs": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L119"
-      ],
-      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L119",
-      "blocker": null,
-      "current_relevance": "CURRENT",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
-      "final_state": "PARTIAL",
-      "implementation_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "implementation_status": "PARTIAL",
-      "next_action": "Implement and validate SKU, scale, label and temporal continuity cases.",
-      "requirement_digest": "493cc82694754f443a244f94c26dcf3c663dc1f13be9c9ec79ab1339259575a7",
-      "requirement_id": "AC-04",
-      "requirement_text": "- AC-04 ระบบต้องแยก mismatch ออกจาก unknown และใช้ภาพสินค้าจริงของ variant ที่ผ่านการตรวจเมื่อ fallback",
-      "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
-      "successor_mapping": [],
-      "verification_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "verification_method": "Product Truth projection and approved fallback image tests"
-    },
-    {
-      "applicability": "APPLICABLE",
-      "authority_refs": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L120"
-      ],
-      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L120",
-      "blocker": null,
-      "current_relevance": "CURRENT",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Implement scan coverage for rendered video and connect evidence-backed targeted repair.",
-      "requirement_digest": "527cbf6d53f59c901633784ddd8238b3c62ed5b58284cd0a43d3fe8f01a2acc0",
-      "requirement_id": "AC-05",
-      "requirement_text": "- AC-05 ระบบต้องผูกผลตรวจจริงกับ shot, timestamp, claim และหลักฐานสินค้า พร้อมจำกัดการซ่อมเฉพาะส่วนที่มีหลักฐาน",
-      "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
-      "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Full video scan, claim-to-evidence mapping and targeted repair integration tests"
-    },
-    {
-      "applicability": "APPLICABLE",
-      "authority_refs": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L121"
-      ],
-      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L121",
-      "blocker": null,
-      "current_relevance": "CURRENT",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
-      "final_state": "PARTIAL",
-      "implementation_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "implementation_status": "PARTIAL",
-      "next_action": "Run restart, stale result, repair race and credit-ledger acceptance cases.",
-      "requirement_digest": "2930d50212b19fb726d491618d3a225926a8831d94890bf70c541f8e9fd1cb72",
-      "requirement_id": "AC-06",
-      "requirement_text": "- AC-06 งานที่ล้มเหลวหรือล่าช้าต้องรักษา artifact และเครดิตที่มีอยู่ โดยไม่ให้ผลเก่าทับ revision ปัจจุบัน",
-      "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
-      "successor_mapping": [],
-      "verification_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "verification_method": "Fallback idempotency, owner scope, retry and credit regression tests"
-    },
-    {
-      "applicability": "UNASSESSED",
-      "authority_refs": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L122"
-      ],
-      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L122",
-      "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
-      "requirement_digest": "1f9e98312a9d41715a83532b40c596d8c4ec3031291b2b05d95a312607215bde",
-      "requirement_id": "AC-07",
-      "requirement_text": "- AC-07 ทุกเส้นทางเผยแพร่ต้องตรวจ payload, destination และ artifact ล่าสุดก่อนเรียก provider พร้อมป้องกันการส่งซ้ำ; compliance assessment ของ direct Auto Review Reel/Photo เป็น advisory และไม่เพิ่มจุดบล็อกก่อนส่ง",
-      "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
-      "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
-    },
-    {
-      "applicability": "APPLICABLE",
-      "authority_refs": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L123"
-      ],
-      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L123",
-      "blocker": null,
-      "current_relevance": "CURRENT",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
-      "final_state": "PARTIAL",
-      "implementation_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "implementation_status": "PARTIAL",
-      "next_action": "Expand real-asset and no-presenter variants and verify capability-aware controls.",
-      "requirement_digest": "7f862a09e2bed28221909b5a904b56ec969216e15a8cfba145d015172b5a0e26",
-      "requirement_id": "AC-08",
-      "requirement_text": "- AC-08 creative direction ต้องเลือกได้จากข้อมูลสินค้าและ capability โดยไม่เปลี่ยน eligibility หรือเพิ่มค่า provider โดยปริยาย",
-      "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
-      "successor_mapping": [],
-      "verification_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "verification_method": "Creative registry, planner and Product Truth focused tests"
-    },
-    {
-      "applicability": "APPLICABLE",
-      "authority_refs": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L124"
-      ],
-      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L124",
-      "blocker": null,
-      "current_relevance": "CURRENT",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
-      "final_state": "PARTIAL",
-      "implementation_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "implementation_status": "PARTIAL",
-      "next_action": "Complete legacy, cross-tenant, event and export disclosure tests.",
-      "requirement_digest": "2c31e7c5290138f36ceda8d61077dad42cb897a461ecc57f7a18e7351611e1ab",
-      "requirement_id": "AC-09",
-      "requirement_text": "- AC-09 artifact และข้อมูลผู้ใช้ต้องคง tenant scope, private preview แยกจาก publish, และแสดงสถานะที่ตรงกับหลักฐาน",
-      "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
-      "successor_mapping": [],
-      "verification_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "verification_method": "Tenant ownership, legacy draft and disclosure regression matrix"
-    },
-    {
-      "applicability": "APPLICABLE",
-      "authority_refs": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L125"
-      ],
-      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L125",
-      "blocker": null,
-      "current_relevance": "CURRENT",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
-      "final_state": "PARTIAL",
-      "implementation_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "implementation_status": "PARTIAL",
-      "next_action": "Verify opt-in creative analytics and missing-provider metric states in deployed runtime.",
-      "requirement_digest": "1ad6ee8c9546c1ee1765f5b1347893fa301ed977f772bbbff9f087fd7d5e0dc6",
-      "requirement_id": "AC-10",
-      "requirement_text": "- AC-10 metrics ต้องแสดง coverage และแยกข้อมูลยืนยันจาก user evidence; การไม่มี analytics ต้องไม่หยุดการผลิต",
-      "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
-      "successor_mapping": [],
-      "verification_evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
-      ],
-      "verification_method": "Creative analytics attribution, partial metric coverage and evidence intake tests"
     },
     {
       "applicability": "APPLICABLE",
@@ -594,7 +343,280 @@
       "verification_method": "Focused Reel/Photo service suites (43 tests), source confirms the direct Auto Review workers no longer call the legacy compliance preflight, and deployed runtime SHA is verified."
     }
   ],
+  "reconciliation_version": 3,
+  "requirements": [
+    {
+      "applicability": "APPLICABLE",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L116"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L116",
+      "blocker": null,
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "STALE",
+      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Verify full output and no added approval in the deployed runtime.",
+      "requirement_digest": "517ef7cd5f59c89a339701466c718e92f5079afbc31ea718d180873227da82ed",
+      "requirement_id": "AC-01",
+      "requirement_text": "- AC-01 ระบบต้องรักษาเส้นทางเดิมเมื่อปิดส่วนเสริม และผลิต full video อัตโนมัติได้เมื่อผู้ใช้เลือกเปิด โดยไม่เพิ่มจุดอนุมัติ",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "verification_method": "Focused Auto Review tests and development runtime acceptance"
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L117"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L117",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "9e085e636a5e33de789ff5b75ae02a5960bf90034cac64a470c43269bfb31d8b",
+      "requirement_id": "AC-02",
+      "requirement_text": "- AC-02 ผล QA ที่ timeout, malformed, ไม่ได้รับ consent หรือไม่ทราบ coverage ต้องไม่ขวางการผลิตที่ปลอดภัย; ผล compliance ที่ไม่มีหรือไม่ผ่านเป็นข้อมูล advisory สำหรับ direct Auto Review Reel/Photo และต้องไม่ขวางผู้ใช้ที่สั่งเผยแพร่",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    },
+    {
+      "applicability": "APPLICABLE",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L118"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L118",
+      "blocker": null,
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "STALE",
+      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Verify draft playback and digest-stable recheck in deployed runtime.",
+      "requirement_digest": "68f4d0691af917a4ea314a0613cffcc5f50e221ec165f840c8d0dceea84fa161",
+      "requirement_id": "AC-03",
+      "requirement_text": "- AC-03 วิดีโอที่ render และ probe ผ่านต้องเปิดเป็น private draft และตรวจซ้ำด้วย digest เดิมได้โดยไม่ render ซ้ำ; ไฟล์เสียต้องไม่แสดงว่าสำเร็จ",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "verification_method": "Private draft artifact, probe and recheck focused tests"
+    },
+    {
+      "applicability": "APPLICABLE",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L119"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L119",
+      "blocker": null,
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "STALE",
+      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Implement and validate SKU, scale, label and temporal continuity cases.",
+      "requirement_digest": "493cc82694754f443a244f94c26dcf3c663dc1f13be9c9ec79ab1339259575a7",
+      "requirement_id": "AC-04",
+      "requirement_text": "- AC-04 ระบบต้องแยก mismatch ออกจาก unknown และใช้ภาพสินค้าจริงของ variant ที่ผ่านการตรวจเมื่อ fallback",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "verification_method": "Product Truth projection and approved fallback image tests"
+    },
+    {
+      "applicability": "APPLICABLE",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L120"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L120",
+      "blocker": null,
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Implement scan coverage for rendered video and connect evidence-backed targeted repair.",
+      "requirement_digest": "527cbf6d53f59c901633784ddd8238b3c62ed5b58284cd0a43d3fe8f01a2acc0",
+      "requirement_id": "AC-05",
+      "requirement_text": "- AC-05 ระบบต้องผูกผลตรวจจริงกับ shot, timestamp, claim และหลักฐานสินค้า พร้อมจำกัดการซ่อมเฉพาะส่วนที่มีหลักฐาน",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Full video scan, claim-to-evidence mapping and targeted repair integration tests"
+    },
+    {
+      "applicability": "APPLICABLE",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L121"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L121",
+      "blocker": null,
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "STALE",
+      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Run restart, stale result, repair race and credit-ledger acceptance cases.",
+      "requirement_digest": "2930d50212b19fb726d491618d3a225926a8831d94890bf70c541f8e9fd1cb72",
+      "requirement_id": "AC-06",
+      "requirement_text": "- AC-06 งานที่ล้มเหลวหรือล่าช้าต้องรักษา artifact และเครดิตที่มีอยู่ โดยไม่ให้ผลเก่าทับ revision ปัจจุบัน",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "verification_method": "Fallback idempotency, owner scope, retry and credit regression tests"
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L122"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L122",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "1f9e98312a9d41715a83532b40c596d8c4ec3031291b2b05d95a312607215bde",
+      "requirement_id": "AC-07",
+      "requirement_text": "- AC-07 ทุกเส้นทางเผยแพร่ต้องตรวจ payload, destination และ artifact ล่าสุดก่อนเรียก provider พร้อมป้องกันการส่งซ้ำ; compliance assessment ของ direct Auto Review Reel/Photo เป็น advisory และไม่เพิ่มจุดบล็อกก่อนส่ง",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    },
+    {
+      "applicability": "APPLICABLE",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L123"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L123",
+      "blocker": null,
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "STALE",
+      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Expand real-asset and no-presenter variants and verify capability-aware controls.",
+      "requirement_digest": "7f862a09e2bed28221909b5a904b56ec969216e15a8cfba145d015172b5a0e26",
+      "requirement_id": "AC-08",
+      "requirement_text": "- AC-08 creative direction ต้องเลือกได้จากข้อมูลสินค้าและ capability โดยไม่เปลี่ยน eligibility หรือเพิ่มค่า provider โดยปริยาย",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "verification_method": "Creative registry, planner and Product Truth focused tests"
+    },
+    {
+      "applicability": "APPLICABLE",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L124"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L124",
+      "blocker": null,
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "STALE",
+      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Complete legacy, cross-tenant, event and export disclosure tests.",
+      "requirement_digest": "2c31e7c5290138f36ceda8d61077dad42cb897a461ecc57f7a18e7351611e1ab",
+      "requirement_id": "AC-09",
+      "requirement_text": "- AC-09 artifact และข้อมูลผู้ใช้ต้องคง tenant scope, private preview แยกจาก publish, และแสดงสถานะที่ตรงกับหลักฐาน",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "verification_method": "Tenant ownership, legacy draft and disclosure regression matrix"
+    },
+    {
+      "applicability": "APPLICABLE",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L125"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L125",
+      "blocker": null,
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "STALE",
+      "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Verify opt-in creative analytics and missing-provider metric states in deployed runtime.",
+      "requirement_digest": "1ad6ee8c9546c1ee1765f5b1347893fa301ed977f772bbbff9f087fd7d5e0dc6",
+      "requirement_id": "AC-10",
+      "requirement_text": "- AC-10 metrics ต้องแสดง coverage และแยกข้อมูลยืนยันจาก user evidence; การไม่มี analytics ต้องไม่หยุดการผลิต",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "verification_method": "Creative analytics attribution, partial metric coverage and evidence intake tests"
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L131"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L131",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "44c3fc61da66d0d1f175bed80680918697b2dac2662ca9d49dfbe5e512172137",
+      "requirement_id": "REQ-0CD9BB377012",
+      "requirement_text": "The user reported that both split-screen Reels and Photo Posts were being returned to drafts by the added `validateLegacyCommercialPublish` worker preflight, and later reported that the split-screen Reel published without its Affiliate first comment. For direct Auto Review Facebook Reel/Photo publishing and Affiliate first-comment delivery, this compliance preflight is removed: missing, unavailable, or rejected compliance assessments are advisory and must not block a user-initiated publish or comment. Keep the existing tenant/page authorization, Meta permission and token checks, private artifact integrity/type/dimension checks, duplicate protection, and provider reconciliation. Meta may still reject a request under its own platform rules; the application cannot guarantee acceptance by Facebook.",
+      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    }
+  ],
   "schema_version": 1,
-  "spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
+  "spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
   "spec_id": "328"
 }

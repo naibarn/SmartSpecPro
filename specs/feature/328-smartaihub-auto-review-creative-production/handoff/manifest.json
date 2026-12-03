@@ -18,7 +18,7 @@
   "blockers": [],
   "concurrency": {
     "expected_canonical_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
-    "expected_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b"
+    "expected_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8"
   },
   "continuation": {
     "next_action": "Continue the remaining SPEC-328 acceptance work: rendered-video evidence/repair, publication route permutations and tenant/disclosure acceptance.",
@@ -62,13 +62,13 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 10,
+  "generation": 11,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
-    "digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
+    "digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
     "metadata": {
       "implementation_last_touched_at": null,
-      "last_evidence_at": "2026-12-03T10:39:34.126523Z",
+      "last_evidence_at": "2026-12-03T12:24:47.213232Z",
       "last_runtime_reference_at": null,
       "spec_created_at": "2026-12-03T10:13:09+07:00",
       "spec_last_changed_at": "2026-12-03T10:13:09+07:00"
@@ -444,10 +444,10 @@
       "continuation_assessment.decision"
     ],
     "mode": "AUTOMATED_CONSERVATIVE",
-    "reconciled_at": "2026-12-03T10:39:34.126523Z",
+    "reconciled_at": "2026-12-03T12:24:47.213232Z",
     "sources": [
       {
-        "digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
+        "digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md"
       },
@@ -457,22 +457,22 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "9346c65a6467140715a56ea908c33c73c6edcc8d1b70bc637113ab8fdc95c7d2",
+        "digest": "bafae48cc2dc711cf89e9509858d28fd0d728abd6c741b1b91a5ee7f1e3aea55",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/HANDOFF.md"
       },
       {
-        "digest": "8bf176d56d1ca72656720e72d9b7a18825650887feb230e506a7d549eeada4d8",
+        "digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json"
       },
       {
-        "digest": "f4d747acdd2093f507a5e3c6b43d5d27d16fd4cc927c958a472345d8622b3516",
+        "digest": "8b6b8e2de615a6bd8c4f1aa7bb48f481e97665f9da83ada6ce6528db88bf8378",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/handoff_history.jsonl"
       },
       {
-        "digest": "13947d7ce487c96d0e9d1e2ec6abaaf32be1b0a51dce4214c851948a39ec040a",
+        "digest": "d2d4c86cfe4ef46b5899cd536f2c65e7a73bba07c05ecb8b94a8f06a918452a1",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
       },
@@ -487,7 +487,7 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-01-production-draft-and-fallback.md"
       },
       {
-        "digest": "789fd3531fcf64dd9933c27a3299f55e7a1427b76c597b0ac0d9739770b29046",
+        "digest": "74c929db2d76382c9057710908aa0e9e89dbe015b5d0402af2dcc18cf39f5a9c",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-02-commercial-dispatch.md"
       },
@@ -512,7 +512,7 @@
         "line": null,
         "section": "section-01-production-draft-and-fallback",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "8bf176d56d1ca72656720e72d9b7a18825650887feb230e506a7d549eeada4d8",
+        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
         "value": "checkpointed"
       },
       {
@@ -526,7 +526,7 @@
         "line": null,
         "section": "section-02-commercial-dispatch",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "8bf176d56d1ca72656720e72d9b7a18825650887feb230e506a7d549eeada4d8",
+        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
         "value": "checkpointed"
       },
       {
@@ -540,7 +540,7 @@
         "line": null,
         "section": "section-03-fidelity-and-creative",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "8bf176d56d1ca72656720e72d9b7a18825650887feb230e506a7d549eeada4d8",
+        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
         "value": "checkpointed"
       },
       {
@@ -554,7 +554,7 @@
         "line": null,
         "section": "section-04-performance-and-dev-proof",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "8bf176d56d1ca72656720e72d9b7a18825650887feb230e506a7d549eeada4d8",
+        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
         "value": "checkpointed"
       },
       {
@@ -565,7 +565,7 @@
         "kind": "AUTHOR_DECLARED_CLAIM",
         "line": 7,
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
-        "source_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
+        "source_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
         "value": "IN_PROGRESS"
       }
     ],
@@ -599,7 +599,7 @@
         "line": null,
         "section": "section-01-production-draft-and-fallback",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "8bf176d56d1ca72656720e72d9b7a18825650887feb230e506a7d549eeada4d8",
+        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
         "value": "checkpointed"
       },
       {
@@ -612,7 +612,7 @@
         "line": null,
         "section": "section-02-commercial-dispatch",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "8bf176d56d1ca72656720e72d9b7a18825650887feb230e506a7d549eeada4d8",
+        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
         "value": "checkpointed"
       },
       {
@@ -625,7 +625,7 @@
         "line": null,
         "section": "section-03-fidelity-and-creative",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "8bf176d56d1ca72656720e72d9b7a18825650887feb230e506a7d549eeada4d8",
+        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
         "value": "checkpointed"
       },
       {
@@ -638,7 +638,7 @@
         "line": null,
         "section": "section-04-performance-and-dev-proof",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "8bf176d56d1ca72656720e72d9b7a18825650887feb230e506a7d549eeada4d8",
+        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
         "value": "checkpointed"
       },
       {
@@ -648,14 +648,14 @@
         "excerpt": "status: IN_PROGRESS",
         "line": 7,
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
-        "source_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
+        "source_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
         "value": "IN_PROGRESS"
       }
     ],
     "deployment_reality": "UNVERIFIED",
     "evidence": [
       {
-        "digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
+        "digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md"
       },
@@ -665,22 +665,22 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "9346c65a6467140715a56ea908c33c73c6edcc8d1b70bc637113ab8fdc95c7d2",
+        "digest": "bafae48cc2dc711cf89e9509858d28fd0d728abd6c741b1b91a5ee7f1e3aea55",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/HANDOFF.md"
       },
       {
-        "digest": "8bf176d56d1ca72656720e72d9b7a18825650887feb230e506a7d549eeada4d8",
+        "digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json"
       },
       {
-        "digest": "f4d747acdd2093f507a5e3c6b43d5d27d16fd4cc927c958a472345d8622b3516",
+        "digest": "8b6b8e2de615a6bd8c4f1aa7bb48f481e97665f9da83ada6ce6528db88bf8378",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/handoff_history.jsonl"
       },
       {
-        "digest": "13947d7ce487c96d0e9d1e2ec6abaaf32be1b0a51dce4214c851948a39ec040a",
+        "digest": "d2d4c86cfe4ef46b5899cd536f2c65e7a73bba07c05ecb8b94a8f06a918452a1",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
       },
@@ -695,7 +695,7 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-01-production-draft-and-fallback.md"
       },
       {
-        "digest": "789fd3531fcf64dd9933c27a3299f55e7a1427b76c597b0ac0d9739770b29046",
+        "digest": "74c929db2d76382c9057710908aa0e9e89dbe015b5d0402af2dcc18cf39f5a9c",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-02-commercial-dispatch.md"
       },
@@ -716,16 +716,16 @@
     "successor_or_supersession": "UNASSESSED"
   },
   "requirements_summary": {
-    "applicable": 9,
+    "applicable": 8,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
-    "pass": 1,
+    "pass": 0,
     "total": 11,
-    "unresolved": 10
+    "unresolved": 11
   },
   "schema_version": 1,
-  "updated_at": "2026-12-03T10:45:40.615842Z",
+  "updated_at": "2026-12-03T12:24:47.213232Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [

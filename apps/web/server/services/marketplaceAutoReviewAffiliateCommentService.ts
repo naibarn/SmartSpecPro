@@ -8,7 +8,6 @@ import {
   socialProviderConnections,
 } from "../../drizzle/schema";
 import { getDb } from "../db";
-import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 import { decrypt } from "./crypto";
 import { publishAffiliateCommentOnce } from "./marketplaceAutoReviewAffiliateComment";
 
@@ -26,9 +25,10 @@ function text(value: unknown): string | null {
 
 function fail(
   code: ConstructorParameters<typeof TRPCError>[0]["code"],
-  message: string
+  message: string,
+  reasonCode?: string,
 ): never {
-  throw new TRPCError({ code, message });
+  throw new TRPCError({ code, message, ...(reasonCode ? { cause: { reasonCode } } : {}) });
 }
 
 export async function postAffiliateCommentOnPublishedAutoReview(input: {
@@ -181,7 +181,8 @@ export async function postAffiliateCommentOnPublishedAutoReview(input: {
   ) {
     fail(
       "PRECONDITION_FAILED",
-      "Facebook Page ยังไม่มีสิทธิ์ pages_manage_engagement กรุณาเชื่อมต่อเพจใหม่"
+      "Facebook Page ยังไม่มีสิทธิ์ pages_manage_engagement กรุณาเชื่อมต่อเพจใหม่",
+      "META_COMMENT_PERMISSION_MISSING",
     );
   }
   const accessToken = decrypt(row.page.encryptedPageAccessToken);
@@ -200,18 +201,6 @@ export async function postAffiliateCommentOnPublishedAutoReview(input: {
       "PRECONDITION_FAILED",
       "ไม่พบ Video ID ของ Reel สำหรับโพสต์คอมเมนต์ กรุณาตรวจสอบสถานะโพสต์"
     );
-
-  await validateLegacyCommercialPublish({
-    tenantId: input.tenantId,
-    userId: input.userId,
-    entityRef: `social-post:${row.post.id}:affiliate-comment`,
-    platform: row.connection.provider,
-    contentText: affiliateUrl,
-    contentLink: affiliateUrl,
-    updatedAt: row.post.updatedAt,
-    destinationRef: `facebook-comment:${row.page.providerPageId}:${commentObjectId}`,
-    metadata,
-  });
 
   if (retryingUncertain) {
     const retryMetadata = { ...metadata, affiliateLinkStatus: "none" };

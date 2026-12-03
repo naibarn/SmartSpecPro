@@ -119,11 +119,14 @@ async function queueAndPublishPhotoAffiliateComment(input: {
       confirmPendingConfirmation: true,
     });
     return result.status;
-  } catch {
+  } catch (error) {
+    const reasonCode = error instanceof TRPCError ? record(error.cause).reasonCode : null;
+    const commentFailureCode = typeof reasonCode === "string" ? reasonCode : "COMMENT_ACTION_REQUIRED";
     const nextMetadata = {
       ...input.metadata,
       affiliateCommentStatus: "needs_user_action",
-      affiliateLinkStatus: "comment_permission_missing",
+      affiliateCommentFailureCode: commentFailureCode,
+      affiliateLinkStatus: commentFailureCode === "META_COMMENT_PERMISSION_MISSING" ? "comment_permission_missing" : "manual_handoff",
     };
     Object.assign(input.metadata, nextMetadata);
     await input.db.update(socialPosts)

@@ -30,6 +30,10 @@ Follow-up screenshots showed both direct Reel (including split-screen) and Photo
 
 Revision `bb069939b80a5143df437a4076c0a4255be57b58` is deployed to `legacy-debian-dev`. The release receipt reports `DEPLOYED_VERIFIED` with artifact digest `sha256:fa996633f8ddc11685be53a73bfb32d7960b1e5f1e52c452ced063353613bc11`; web and worker runtime revisions match, public `/healthz` returns HTTP 200, and `smartaihub.app` returns HTTP 200. Failed Reel and Photo attempts from the removed preflight are retryable through the existing publish controls. Facebook can still reject a submitted post under its own platform rules.
 
+## Affiliate first-comment failure diagnosis and fix
+
+The follow-up screenshot showed the split-screen Reel was published, but its Affiliate first comment remained pending and displayed `comment_permission_missing`. The shared first-comment service still called `validateLegacyCommercialPublish` after the Reel publish guard had been removed. Its caller caught every error from the comment service and mislabeled it `comment_permission_missing`, so a compliance rejection could look like a missing Meta permission. This check is shared by original and split-screen Reels; there is no separate split-screen Affiliate comment implementation. Removed the remaining compliance preflight from Affiliate comment delivery and made the failure label depend on the explicit `pages_manage_engagement` reason code. The focused Reel/Photo/comment service suites pass (46 tests); deployment of this follow-up is pending.
+
 ## Remaining acceptance
 
 The full multimodal claim/shot repair and coverage matrix, all publication adapters and scheduled/resume permutations, broad tenant/legacy/export disclosure cases, and end-to-end provider-stub acceptance remain open. The focused code changes above do not establish completion of all AC-01 through AC-10. Continue from the canonical handoff and close the remaining acceptance requirements.
