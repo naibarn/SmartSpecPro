@@ -198,7 +198,7 @@ describe("FacebookReelsPublishCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Reel" }));
     expect(mocks.mutate).toHaveBeenCalledWith({
       runId: "run-1", pageId: 12,
-      snapshot: { caption: "Saved caption", hashtags: ["#saved"], affiliateMode: "description", aiGenerated: true, commercialDisclosure: "Affiliate disclosure" },
+      snapshot: { caption: "Saved caption", hashtags: ["#saved"], affiliateMode: "first_comment", aiGenerated: true, commercialDisclosure: "Affiliate disclosure" },
     });
   });
 
@@ -212,7 +212,7 @@ describe("FacebookReelsPublishCard", () => {
       snapshot: {
         caption: "Saved caption",
         hashtags: ["#saved"],
-        affiliateMode: "description",
+        affiliateMode: "first_comment",
         aiGenerated: true,
         commercialDisclosure: "",
       },
@@ -263,7 +263,7 @@ describe("FacebookReelsPublishCard", () => {
         variant: "caption_source",
         caption: "Photo draft",
         hashtags: ["#photo_tag"],
-        affiliateMode: "description",
+        affiliateMode: "first_comment",
       }),
     });
     expect(mocks.photoMutate).not.toHaveBeenCalled();
@@ -393,7 +393,7 @@ describe("FacebookReelsPublishCard", () => {
   });
 
   it("prevents a new publication when the previous result is uncertain", () => {
-    mocks.history = [{ id: 7, status: "needs_user_action", affiliateLinkStatus: "pending", commercialDisclosureStatus: "included", attributionVerificationStatus: "unverified", providerPostId: null, permalink: null, errorMessage: null }];
+    mocks.history = [{ id: 7, status: "needs_user_action", videoSource: "original", affiliateLinkStatus: "pending", commercialDisclosureStatus: "included", attributionVerificationStatus: "unverified", providerPostId: null, permalink: null, errorMessage: null }];
     render(<FacebookReelsPublishCard runId="run-1" />);
     fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText("ข้อความเปิดเผยความสัมพันธ์เชิงพาณิชย์ (ถ้ามี)"), { target: { value: "Affiliate disclosure" } });
@@ -464,7 +464,7 @@ describe("FacebookReelsPublishCard", () => {
   it("uses the safe Facebook post-ID fallback when the permalink is unavailable", () => {
     mocks.history = [{ id: 8, status: "published", affiliateLinkStatus: "included_unverified", commercialDisclosureStatus: "included", attributionVerificationStatus: "unverified", providerPostId: "123", permalink: "https://attacker.example/video", errorMessage: null }];
     render(<FacebookReelsPublishCard runId="run-1" />);
-    expect(screen.getByText("Facebook ยืนยันเผยแพร่แล้ว")).toBeInTheDocument();
+    expect(screen.getByText(/Facebook ยืนยันเผยแพร่แล้ว/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "ดู Reel บน Facebook" })).toHaveAttribute("href", "https://www.facebook.com/123");
   });
 
@@ -510,7 +510,7 @@ describe("FacebookReelsPublishCard", () => {
     fireEvent.click(publish);
     expect(mocks.photoMutate).toHaveBeenCalledWith({
       runId: "run-1", pageId: 12,
-      snapshot: { variant: "product_reference", caption: "Product photo story", hashtags: ["#กระเป๋า"], affiliateMode: "description", commercialDisclosure: "" },
+      snapshot: { variant: "product_reference", caption: "Product photo story", hashtags: ["#กระเป๋า"], affiliateMode: "first_comment", commercialDisclosure: "" },
     });
     expect(screen.getAllByRole("radio").filter((radio: HTMLElement) => (radio as HTMLInputElement).checked)).toHaveLength(1);
   });
