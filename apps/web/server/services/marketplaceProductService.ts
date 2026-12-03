@@ -6,6 +6,7 @@ import {
   marketplaceCaptureSessions,
   marketplaceCaptureInsights,
   marketplaceProductAffiliateLinks,
+  marketplaceProductComplianceEvidence,
   marketplaceProductComplianceProfiles,
   marketplaceProductGroupShares,
   marketplaceProductImages,
@@ -203,6 +204,10 @@ function excludeSyntheticStoryboardProductsWhere() {
     OR COALESCE(${marketplaceProducts.platformRawJson}->>'manualStoryboardReview', 'false') = 'true'
     OR COALESCE(${marketplaceProducts.platformRawJson}->>'sourceSurface', '') = 'storyboard_review'
   )`;
+}
+
+function excludeDeletedMarketplaceProductsWhere() {
+  return sql`${marketplaceProducts.status} IS DISTINCT FROM 'deleted'`;
 }
 
 function countText(value: number | null | undefined, fallback: string | null | undefined): string | null {
@@ -607,6 +612,7 @@ async function findAccessibleDuplicate(capture: { platform: MarketplacePlatform;
       marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
       inArray(marketplaceProductGroupShares.groupId, groupIds),
       eq(marketplaceProductGroupShares.permission, "read_update"),
+      excludeDeletedMarketplaceProductsWhere(),
       identityWhere,
     ))
     .limit(1);
@@ -1323,6 +1329,7 @@ export async function confirmMarketplaceCapture(captureId: string, input: unknow
           specsJson: nextSpecsJson,
           platformRawJson: nextPlatformRawJson,
           coverImageAssetId: coverImageAssetId ?? existing.coverImageAssetId,
+          status: "active",
           updatedAt: new Date(),
         })
         .where(and(
@@ -1700,6 +1707,7 @@ export async function listMarketplaceProductsWithAccess(
       eq(marketplaceProducts.userId, auth.userId),
       marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
       excludeSyntheticStoryboardProductsWhere(),
+      excludeDeletedMarketplaceProductsWhere(),
       platformWhere,
       searchWhere,
       categoryWhere,
@@ -1726,6 +1734,7 @@ export async function listMarketplaceProductsWithAccess(
           inArray(marketplaceProductGroupShares.groupId, groupIds),
           or(eq(marketplaceProductGroupShares.permission, "read"), eq(marketplaceProductGroupShares.permission, "read_update")),
           excludeSyntheticStoryboardProductsWhere(),
+          excludeDeletedMarketplaceProductsWhere(),
           platformWhere,
           searchWhere,
           categoryWhere,
@@ -2783,6 +2792,33 @@ export async function deleteMarketplaceProduct(productId: string, auth: { userId
 
   if (!product) {
     throw new Error("Product not found or cannot be deleted by this user");
+  }
+
+  // Compliance evidence is append-only and restricts deleting its profile.
+  // Archive the product from Marketplace Capture while retaining that evidence.
+  const [complianceEvidence] = await db.select({ id: marketplaceProductComplianceEvidence.id })
+    .from(marketplaceProductComplianceEvidence)
+    .innerJoin(
+      marketplaceProductComplianceProfiles,
+      eq(marketplaceProductComplianceProfiles.id, marketplaceProductComplianceEvidence.profileId),
+    )
+    .where(eq(marketplaceProductComplianceProfiles.productId, productId))
+    .limit(1);
+
+  if (complianceEvidence) {
+    await db.update(marketplaceProducts)
+      .set({ status: "deleted", updatedAt: new Date() })
+      .where(and(
+        eq(marketplaceProducts.id, productId),
+        eq(marketplaceProducts.userId, auth.userId),
+        marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
+      ));
+
+    return {
+      productId,
+      productName: product.productName,
+      deleted: true,
+    };
   }
 
   await db.delete(marketplaceProducts)
