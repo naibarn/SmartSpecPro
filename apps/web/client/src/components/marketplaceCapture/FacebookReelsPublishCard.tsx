@@ -159,7 +159,6 @@ export function FacebookReelsPublishCard(props: {
   const [format, setFormat] = useState<"reel" | "photo">("reel");
   const [reelVideoSource, setReelVideoSource] = useState<"original" | "split_screen">("original");
   const [compositionImageVariant, setCompositionImageVariant] = useState<PhotoVariant>("caption_source");
-  const [compositionScanConsentAccepted, setCompositionScanConsentAccepted] = useState(false);
   const [photoVariant, setPhotoVariant] = useState("caption_source");
   const [photoDrafts, setPhotoDrafts] = useState<
     Partial<Record<PhotoVariant, { caption: string; hashtags: string }>>
@@ -182,25 +181,6 @@ export function FacebookReelsPublishCard(props: {
     retry: false,
     enabled: format === "reel" && reelVideoSource === "split_screen",
     refetchInterval: query => query.state.data?.state === "running" ? 3_000 : false,
-  });
-  const compositionMediaAssetId = composition.data?.state === "completed"
-    ? composition.data.mediaAssetId
-    : null;
-  const compositionComplianceScans = trpc.marketplaceCapture.listComplianceMediaScans.useQuery({
-    mediaRefs: compositionMediaAssetId ? [String(compositionMediaAssetId)] : [],
-  }, {
-    enabled: format === "reel" && reelVideoSource === "split_screen" && Boolean(compositionMediaAssetId),
-    retry: false,
-    refetchInterval: query => query.state.data?.scans.some(scan => ["QUEUED", "RUNNING"].includes(scan.status)) ? 3_000 : false,
-  });
-  const compositionComplianceScan = compositionComplianceScans.data?.scans[0];
-  const compositionComplianceScanReady = compositionComplianceScan?.status === "COMPLETE";
-  const requestCompositionComplianceScan = trpc.marketplaceAutoReviewReels.requestCompositionComplianceScan.useMutation({
-    onSuccess: async () => {
-      setError(null);
-      await composition.refetch();
-    },
-    onError: error => setError(error.message.replace(/^[A-Z0-9_]+:\s*/, "") || "เริ่มตรวจสื่อ Reel แบ่งจอไม่สำเร็จ กรุณาลองใหม่"),
   });
   const composeReel = trpc.marketplaceAutoReviewReels.compose.useMutation({
     onSuccess: async () => { setError(null); await composition.refetch(); },
@@ -411,7 +391,6 @@ export function FacebookReelsPublishCard(props: {
   const noLinkConfirmed = affiliateMode !== "none" || allowNoAffiliate;
   const canPublish = Boolean(
     readiness.data?.ready && sourceReady && selectedPage?.publishingReady && caption.trim() &&
-    (reelVideoSource !== "split_screen" || compositionComplianceScanReady) &&
     caption.length <= 2000 && commercialDisclosure.length <= 500 && !invalidHashtags &&
     (affiliateMode === "description" ? readiness.data?.hasAffiliateLink : affiliateMode === "first_comment" ? readiness.data?.hasAffiliateLink : affiliateMode === "none") &&
     noLinkConfirmed && !activePublication && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending
@@ -781,36 +760,6 @@ export function FacebookReelsPublishCard(props: {
               <VStack gap={1}>
                 <Text type="label">พรีวิว Reel ที่จะเผยแพร่เพิ่ม</Text>
                 <video src={composition.data.videoUrl} controls playsInline style={{ aspectRatio: "1 / 1", borderRadius: "var(--radius-md)", maxHeight: "min(70vh, calc(var(--spacing-12) * 12))", width: "min(100%, calc(var(--spacing-12) * 12))" }} />
-                <Heading level={4}>ตรวจสื่อก่อนเผยแพร่</Heading>
-                {compositionComplianceScans.isError ? <Banner title="โหลดสถานะตรวจสื่อไม่สำเร็จ" collapsible={false}><Text>ลองโหลดหน้านี้ใหม่ก่อนเผยแพร่</Text></Banner> : null}
-                {compositionComplianceScan?.status === "COMPLETE" ? (
-                  <Banner title="ตรวจวิดีโอแบ่งจอแล้ว" collapsible={false}><Text>ผ่านขั้นตอนตรวจสื่อที่ต้องใช้ก่อนส่ง Reel เชิงพาณิชย์</Text></Banner>
-                ) : null}
-                {compositionComplianceScan && ["QUEUED", "RUNNING"].includes(compositionComplianceScan.status) ? (
-                  <Text>กำลังตรวจวิดีโอและเสียงก่อนเผยแพร่ กรุณารอจนตรวจเสร็จ</Text>
-                ) : null}
-                {!compositionComplianceScanReady && !(["QUEUED", "RUNNING"].includes(compositionComplianceScan?.status ?? "")) ? (
-                  <VStack gap={1}>
-                    <CheckboxInput
-                      label="ยินยอมให้ตรวจวิดีโอและเสียงของ Reel แบบแบ่งจอก่อนเผยแพร่"
-                      description="ระบบจะส่งสื่อของ Workspace นี้ไปวิเคราะห์ข้อความ ภาพ และเสียงผ่านเส้นทางตรวจสื่อที่เปิดใช้งาน"
-                      value={compositionScanConsentAccepted}
-                      onChange={setCompositionScanConsentAccepted}
-                      isRequired
-                    />
-                    <Button
-                      label={compositionComplianceScan ? "ยินยอมและตรวจสื่ออีกครั้ง" : "ยินยอมและเริ่มตรวจสื่อ"}
-                      variant="secondary"
-                      isLoading={requestCompositionComplianceScan.isPending}
-                      isDisabled={!compositionScanConsentAccepted || requestCompositionComplianceScan.isPending || compositionComplianceScans.isError}
-                      onClick={() => requestCompositionComplianceScan.mutate({
-                        runId: props.runId,
-                        imageVariant: compositionImageVariant,
-                        processingConsentAccepted: true,
-                      })}
-                    />
-                  </VStack>
-                ) : null}
               </VStack>
             ) : null}
           </VStack>
