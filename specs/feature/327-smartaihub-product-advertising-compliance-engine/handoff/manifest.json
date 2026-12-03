@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
+    "expected_canonical_sha": "c556ce4570cc26dfec58f62461e9dba4d7c5340d",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
     "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Saved AI classification is compact in Auto Review: when the saved input digest still matches, show only the category line; keep full analysis on Product Compliance. Exact source 8477438a8ddafc9bddd1debeed5c51951abe7780 is integrated and deployed to legacy-debian-dev. Product and Auto Review SPA routes returned HTTP 200; runtime health is 200. UI-only test suite was not run for this change. SPEC-327 remains PARTIAL; continue remaining generation/final-publish coverage, authenticated tenant-isolation UAT, and authorized policy review.",
+    "resume_point": "The Auto Review product-compliance preflight panel now has a compact, clearer hierarchy and shows only the saved AI category in the preflight summary; full analysis stays on Product Compliance. Exact source 05c03aef526b52756fc0d9f74adb20ecf39617ba is deployed to legacy-debian-dev; web and Node worker are healthy, health HTTP 200, and Auto Review/product/Compliance SPA routes returned HTTP 200. UI tests and authenticated visual UAT were not run. SPEC-327 remains PARTIAL; continue remaining generated-media/final-publish coverage, authenticated tenant-isolation UAT, and authorized legal/policy review.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -99,7 +99,7 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:1a523bd9487d5b66a70e9f46824afbbdf339f8bd732ff1dbf5154cbae6030c2a",
+    "artifact_digest": "sha256:b501a34e129da8ce4acd69060d7949d5265ab34569860d3493d6f3e22915d13c",
     "environment": "DEV (legacy-debian-dev; modular-debian-dev unchanged)",
     "evidence": [
       {
@@ -223,11 +223,18 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
         "target": "legacy-debian-dev"
+      },
+      {
+        "artifact_digest": "sha256:b501a34e129da8ce4acd69060d7949d5265ab34569860d3493d6f3e22915d13c",
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-05c03aef526b52756fc0d9f74adb20ecf39617ba-6865f00ee6d1-813.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "05c03aef526b52756fc0d9f74adb20ecf39617ba",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
-    "source_sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
-    "status": "PASS"
+    "source_sha": "05c03aef526b52756fc0d9f74adb20ecf39617ba",
+    "status": "DEPLOYED_VERIFIED"
   },
   "disposition": {
     "confidence": "HIGH",
@@ -245,7 +252,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 46,
+  "generation": 47,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -318,9 +325,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
+    "canonical_sha": "c556ce4570cc26dfec58f62461e9dba4d7c5340d",
     "integrated": true,
-    "integrated_at": "2026-12-03T08:19:44+07:00"
+    "integrated_at": "2026-12-03T15:02:35+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -337,9 +344,10 @@
       "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
       "a953bb274fc6f532223a10df536174fc66d63791",
       "ab187e3bdea63717a493683b514989379ba62d0c",
-      "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
       "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
-      "8477438a8ddafc9bddd1debeed5c51951abe7780"
+      "8477438a8ddafc9bddd1debeed5c51951abe7780",
+      "05c03aef526b52756fc0d9f74adb20ecf39617ba",
+      "c556ce4570cc26dfec58f62461e9dba4d7c5340d"
     ]
   },
   "manual_decisions": {
@@ -416,9 +424,10 @@
         "1943eb8edac088f3fdb3bdcf1fd002ec7ea6ecc7",
         "a953bb274fc6f532223a10df536174fc66d63791",
         "ab187e3bdea63717a493683b514989379ba62d0c",
-        "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
         "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
-        "8477438a8ddafc9bddd1debeed5c51951abe7780"
+        "8477438a8ddafc9bddd1debeed5c51951abe7780",
+        "05c03aef526b52756fc0d9f74adb20ecf39617ba",
+        "c556ce4570cc26dfec58f62461e9dba4d7c5340d"
       ]
     },
     "reconciliation_confidence": {
@@ -2782,7 +2791,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-12-03T01:27:37.721141Z",
+  "updated_at": "2026-12-03T08:16:35.671315Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -2920,6 +2929,11 @@
         "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-8477438a8ddafc9bddd1debeed5c51951abe7780-681dccc4130a-804.json; https://smartaihub.app/marketplace-capture/products/mp_2ac4a321b377043bd88bc4b7c071cb9e; https://smartaihub.app/marketplace/auto-review/new/mp_2ac4a321b377043bd88bc4b7c071cb9e",
         "source_sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
         "summary": "Saved AI product classification now renders as a single category warning in Auto Review; exact-source canonical build and legacy-debian-dev runtime health verified, product and Auto Review routes returned HTTP 200. Tests were not run for this UI-only change."
+      },
+      {
+        "path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-03.md",
+        "source_sha": "05c03aef526b52756fc0d9f74adb20ecf39617ba",
+        "summary": "Auto Review compliance panel visual hierarchy and spacing refined; git show --check passed, exact-source DEV release verified with web/Node health 200, and Auto Review/product/Compliance SPA routes returned 200. UI tests and authenticated visual UAT were not run."
       }
     ],
     "freshness": "FRESH",
@@ -2927,7 +2941,7 @@
       "package",
       "integration"
     ],
-    "sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
+    "sha": "c556ce4570cc26dfec58f62461e9dba4d7c5340d",
     "status": "PARTIAL",
     "task_regressions": []
   }
