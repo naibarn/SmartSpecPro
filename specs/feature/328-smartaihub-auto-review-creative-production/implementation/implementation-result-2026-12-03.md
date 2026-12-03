@@ -16,8 +16,14 @@ The two latest implementation checkpoints are integrated on `main`; verification
 - The staged TypeScript parse and `git diff --cached --check` passed for the fallback checkpoint.
 - Production client/widget build for `dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce` passed and produced an immutable `legacy-debian-dev` artifact. The artifact skipped Cloudflare staging publication.
 
-## Deployment and remaining acceptance
+## Runtime crash fix and deployment
 
-Promotion to `legacy-debian-dev` is pending. Another release process for `fb77b103cfa26363e996c98e444474916ec15f1c` already owned the same target and is waiting for the Node job worker to drain two active jobs. The web service is currently inactive while that controller operation is in progress. This checkpoint did not stop, replace, or bypass the other release. Do not claim runtime deployment until the controller is idle, the `dcbe2ade3a` artifact is promoted, and health verifies `smartaihub.app`.
+The Auto Review screen supplied in the follow-up screenshot crashed with `ReferenceError: setCompositionScanConsentAccepted is not defined`. Commit `c556ce4570` had removed the split-screen consent state and UI but left the reset `useEffect`. A regression test reproduced the same error before the effect was removed. The focused Facebook Reel/Photo card suite now passes all 29 tests.
 
-The full multimodal claim/shot repair and coverage matrix, all publication adapters and scheduled/resume permutations, broad tenant/legacy/export disclosure cases, and end-to-end provider-stub acceptance remain open. The focused code changes above do not establish completion of all AC-01 through AC-10. Continue from the canonical handoff and rerun only the required focused acceptance after target promotion.
+Revision `7210369e87c4b304e99cf18c3048586b669d737b` is deployed to `legacy-debian-dev`. The immutable release receipt reports `DEPLOYED_VERIFIED`, web and worker runtime revision match, local and public `/healthz` return HTTP 200, and the public Auto Review route returns HTTP 200. The deployed JavaScript assets no longer contain `setCompositionScanConsentAccepted`. The later `ed42df0c4` commit only synchronizes test expectations and is not a runtime code change.
+
+The screenshot's 402 entries point to browser extension endpoints (`picker-mode` and `extension-actions`); the application route and health check are independently returning 200.
+
+## Remaining acceptance
+
+The full multimodal claim/shot repair and coverage matrix, all publication adapters and scheduled/resume permutations, broad tenant/legacy/export disclosure cases, and end-to-end provider-stub acceptance remain open. The focused code changes above do not establish completion of all AC-01 through AC-10. Continue from the canonical handoff and close the remaining acceptance requirements.

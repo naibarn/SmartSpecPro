@@ -17,14 +17,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+    "expected_canonical_sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6",
     "expected_spec_digest": "41111ea41f135ca19ccacf7809e1015d72157bc206390d529fd4b73f4639b22e"
   },
   "continuation": {
-    "next_action": "Wait for the current legacy-debian-dev promotion to finish draining active worker jobs, then release dcbe2ade3a and verify smartaihub.app.",
-    "next_ready_workunit": "legacy-debian-dev promotion and health verification",
+    "next_action": "Continue unresolved SPEC-328 acceptance criteria; begin with rendered-video claim/evidence coverage (AC-05), then complete the publication, disclosure and end-to-end acceptance matrices.",
+    "next_ready_workunit": "Implement and verify remaining SPEC-328 acceptance criteria",
     "reactivation_predicate": null,
-    "resume_point": "DEPLOYMENT",
+    "resume_point": "OPEN_ACCEPTANCE",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -33,8 +33,8 @@
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
     ],
-    "next_action": "Wait for the current target release and worker drain to finish; then promote the verified dcbe2ade3a artifact and verify target health, and continue open AC work.",
-    "rationale": "Implementation is partial. Complete unresolved acceptance requirements and verify deployment at the explicit legacy development target.",
+    "next_action": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
+    "rationale": "The screenshot crash is fixed and the integrated runtime revision 7210369e87 is deployed and health-verified at legacy-debian-dev. The full SPEC remains partial because multimodal scanning, publication permutations, disclosure cases and end-to-end acceptance remain open.",
     "residual_requirements": []
   },
   "dependencies": {
@@ -44,14 +44,14 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": null,
+    "artifact_digest": "sha256:7f4c76ac2858397692f27738b1930993d985db2946de7f2026b447618ba9713e",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
     ],
     "required": true,
-    "source_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
-    "status": "WAITING_EXISTING_RELEASE"
+    "source_sha": "7210369e87c4b304e99cf18c3048586b669d737b",
+    "status": "PASS"
   },
   "disposition": {
     "confidence": "HIGH",
@@ -62,7 +62,7 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 6,
+  "generation": 7,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
     "digest": "41111ea41f135ca19ccacf7809e1015d72157bc206390d529fd4b73f4639b22e",
@@ -98,9 +98,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+    "canonical_sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6",
     "integrated": true,
-    "integrated_at": "2026-12-03T13:30:17+07:00"
+    "integrated_at": "2026-12-03T16:06:11+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -128,8 +128,8 @@
       "evidence": [
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
       ],
-      "next_action": "Wait for the current target release and worker drain to finish; then promote the verified dcbe2ade3a artifact and verify target health, and continue open AC work.",
-      "rationale": "Implementation is partial. Complete unresolved acceptance requirements and verify deployment at the explicit legacy development target.",
+      "next_action": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
+      "rationale": "The screenshot crash is fixed and the integrated runtime revision 7210369e87 is deployed and health-verified at legacy-debian-dev. The full SPEC remains partial because multimodal scanning, publication permutations, disclosure cases and end-to-end acceptance remain open.",
       "residual_requirements": []
     },
     "disposition": {
@@ -697,7 +697,7 @@
     "unresolved": 10
   },
   "schema_version": 1,
-  "updated_at": "2026-12-03T06:39:57.428824Z",
+  "updated_at": "2026-12-03T09:09:58.022487Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -707,8 +707,8 @@
     "required_profiles": [
       "package"
     ],
-    "sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
-    "status": "PARTIAL",
+    "sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6",
+    "status": "PASS",
     "task_regressions": []
   }
 }

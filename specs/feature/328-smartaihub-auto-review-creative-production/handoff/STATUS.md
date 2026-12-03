@@ -5,8 +5,8 @@
 - Lifecycle: `PARTIAL_INTEGRATED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 10 unresolved of 10
-- Next action: Wait for the current target release and worker drain to finish; then promote the verified dcbe2ade3a artifact and verify target health, and continue open AC work.
-- Manifest generation: 6
+- Next action: Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.
+- Manifest generation: 7
 
 ## Source-declared status and relationship claims
 
