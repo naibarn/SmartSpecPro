@@ -799,6 +799,56 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
   // First-comment permission is checked after publishing; the user's mode selection authorizes the comment.
   if (["description", "first_comment"].includes(snapshot.affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
   if (snapshot.affiliateMode === "none" && !snapshot.allowNoAffiliate) fail("NO_AFFILIATE_CONFIRMATION_REQUIRED", "Explicitly confirm publishing without the affiliate link");
+  const sourcePublicationRows = await db.select({
+    id: socialPosts.id,
+    status: socialPosts.status,
+    metadata: socialPosts.metadata,
+  }).from(socialPosts).where(and(
+    eq(socialPosts.tenantId, input.tenantId),
+    eq(socialPosts.pageId, input.pageId),
+    sql`${socialPosts.metadata}->>'source' = 'marketplace_auto_review_reels'`,
+    sql`${socialPosts.metadata}->>'autoReviewRunId' = ${pkg.run.id}`,
+    snapshot.compositionArtifactId
+      ? sql`${socialPosts.metadata}->'snapshot'->>'compositionArtifactId' IS NOT NULL`
+      : sql`${socialPosts.metadata}->'snapshot'->>'compositionArtifactId' IS NULL`,
+  )).orderBy(desc(socialPosts.createdAt));
+  const sameSourceRows = sourcePublicationRows;
+  const sourcePostIds = sameSourceRows.map(row => String(row.id));
+  const sourceJobs = sourcePostIds.length ? await db.select({
+    id: workerJobs.id,
+    status: workerJobs.status,
+    startedAt: workerJobs.startedAt,
+    inputPostId: sql<string | null>`${workerJobs.inputJson}->>'postId'`,
+  }).from(workerJobs).where(and(
+    eq(workerJobs.tenantId, input.tenantId),
+    eq(workerJobs.requestedByUserId, input.userId),
+    eq(workerJobs.jobType, MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE),
+    inArray(sql<string>`${workerJobs.inputJson}->>'postId'`, sourcePostIds),
+  )).orderBy(desc(workerJobs.createdAt)) : [];
+  const sourceJobByPostId = new Map<string, typeof sourceJobs[number]>();
+  for (const job of sourceJobs) {
+    if (job.inputPostId && !sourceJobByPostId.has(job.inputPostId)) sourceJobByPostId.set(job.inputPostId, job);
+  }
+  for (const row of sameSourceRows) {
+    const metadata = record(row.metadata);
+    const linkedJob = typeof metadata.publishingWorkerJobId === "string"
+      ? sourceJobs.find(job => job.id === metadata.publishingWorkerJobId) ?? sourceJobByPostId.get(String(row.id))
+      : sourceJobByPostId.get(String(row.id));
+    const storedStatus = String(metadata.videoPublicationStatus ?? row.status);
+    const recoveredStatus = linkedJob ? resolveUnstartedReelsPublicationStatus({
+      publicationStatus: storedStatus,
+      jobStatus: String(linkedJob.status),
+      jobStartedAt: linkedJob.startedAt,
+      hasExternalVideoSession: Boolean(metadata.externalVideoId || metadata.finishRequestedAt),
+    }) : null;
+    const status = recoveredStatus ?? storedStatus;
+    if (status === "published") {
+      fail("REEL_SOURCE_ALREADY_PUBLISHED", "วิดีโอชนิดนี้เผยแพร่บน Facebook Page ที่เลือกแล้ว ไม่สามารถส่งซ้ำได้", "PRECONDITION_FAILED");
+    }
+    if (ACTIVE_REELS_PUBLISH_STATES.has(status) || status === "needs_user_action") {
+      fail("REEL_SOURCE_PUBLICATION_IN_PROGRESS", "วิดีโอชนิดนี้มีงานเผยแพร่ค้างอยู่ กรุณาตรวจสอบสถานะเดิมก่อนส่งซ้ำ", "PRECONDITION_FAILED");
+    }
+  }
   const canonical = {
     tenantId: input.tenantId,
     userId: input.userId,

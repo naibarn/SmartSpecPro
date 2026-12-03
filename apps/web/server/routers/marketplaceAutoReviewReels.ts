@@ -131,6 +131,7 @@ export const marketplaceAutoReviewReelsRouter = router({
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database not available" });
       const rows = await db.select({
         id: socialPosts.id,
+        pageId: socialPosts.pageId,
         status: socialPosts.status,
         scheduledAt: socialPosts.scheduledAt,
         contentText: socialPosts.contentText,
@@ -145,7 +146,7 @@ export const marketplaceAutoReviewReelsRouter = router({
         eq(socialPosts.createdByUserId, ctx.user.id),
         sql`${socialPosts.metadata}->>'source' = 'marketplace_auto_review_reels'`,
         sql`${socialPosts.metadata}->>'autoReviewRunId' = ${input.runId}`,
-      )).orderBy(desc(socialPosts.createdAt)).limit(20);
+      )).orderBy(desc(socialPosts.createdAt));
       const postIds = rows.map(row => String(row.id));
       const linkedJobIds = rows.flatMap(row => {
         const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
@@ -182,6 +183,7 @@ export const marketplaceAutoReviewReelsRouter = router({
         }) : null;
         return {
           id: row.id,
+          pageId: row.pageId,
           status: recoveredStatus ?? metadata.videoPublicationStatus ?? row.status,
           videoSource: typeof (metadata.snapshot as Record<string, unknown> | null)?.compositionArtifactId === "string" ? "split_screen" as const : "original" as const,
           scheduledAt: row.scheduledAt,

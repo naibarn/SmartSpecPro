@@ -22,7 +22,7 @@ import { trpc } from "@/lib/trpc";
 type AffiliateMode = "description" | "first_comment" | "manual_native" | "none";
 
 const IN_PROGRESS = new Set([
-  "queued", "preflight", "token_check", "uploading", "processing",
+  "queued", "scheduled", "preflight", "token_check", "uploading", "processing",
   "publish_requested", "reconciling",
 ]);
 const PHOTO_IN_PROGRESS = new Set(["queued", "uploading", "publish_requested", "reconciling"]);
@@ -100,6 +100,10 @@ function publishErrorMessage(message: string, minimumScheduleMinutes = 30): stri
       return "เพจของซีรีส์เปลี่ยนแล้ว กรุณาตรวจเพจปลายทางก่อนกดเผยแพร่อีกครั้ง";
     case "FACEBOOK_PAGE_NOT_READY":
       return "เพจที่เลือกยังเผยแพร่ไม่ได้ กรุณาตรวจสิทธิ์เผยแพร่ของเพจใน Social Channels หรือเลือกเพจอื่น";
+    case "REEL_SOURCE_ALREADY_PUBLISHED":
+      return "วิดีโอชนิดนี้เผยแพร่บน Facebook Page ที่เลือกแล้ว ระบบปิดการเผยแพร่ซ้ำไว้ให้แล้ว";
+    case "REEL_SOURCE_PUBLICATION_IN_PROGRESS":
+      return "วิดีโอชนิดนี้มีงานเผยแพร่ค้างอยู่ กรุณาตรวจสถานะงานเดิมก่อนส่งซ้ำ";
     case "FINAL_VIDEO_NOT_READY":
     case "PRIVATE_RENDER_ARTIFACT_UNAVAILABLE":
     case "RENDER_ARTIFACT_INTEGRITY_METADATA_MISSING":
@@ -381,21 +385,35 @@ export function FacebookReelsPublishCard(props: {
   const sourceReady = reelVideoSource === "original"
     ? Boolean(readiness.data?.finalArtifactId)
     : Boolean(selectedCompositionArtifactId);
-  const activePublication = (history.data ?? []).some(item =>
-    (item.videoSource === (reelVideoSource === "split_screen" ? "split_screen" : "original")) &&
-    (IN_PROGRESS.has(String(item.status)) || ["scheduled", "needs_user_action"].includes(String(item.status)))
+  const selectedVideoSource = reelVideoSource === "split_screen" ? "split_screen" : "original";
+  const selectedVideoSourceLabel = reelVideoSource === "split_screen" ? "วิดีโอแบ่งจอ" : "วิดีโอรวมเดิม";
+  const selectedSourceHistory = (history.data ?? []).filter(item =>
+    item.videoSource === selectedVideoSource &&
+    Number(item.pageId) === Number(pageId)
   );
+  const selectedSourceAlreadyPublished = selectedSourceHistory.some(item => String(item.status) === "published");
+  const selectedSourceActiveItem = selectedSourceHistory.find(item =>
+    IN_PROGRESS.has(String(item.status)) || ["scheduled", "needs_user_action"].includes(String(item.status))
+  );
+  const activePublication = Boolean(selectedSourceActiveItem);
+  const selectedSourceStatus = selectedSourceAlreadyPublished
+    ? "Facebook ยืนยันเผยแพร่แล้ว"
+    : selectedSourceActiveItem
+      ? STATUS_LABELS[String(selectedSourceActiveItem.status)] ?? String(selectedSourceActiveItem.status)
+      : selectedSourceHistory[0]
+        ? STATUS_LABELS[String(selectedSourceHistory[0].status)] ?? String(selectedSourceHistory[0].status)
+        : "ยังไม่เผยแพร่";
   const noLinkConfirmed = affiliateMode !== "none" || allowNoAffiliate;
   const canPublish = Boolean(
     readiness.data?.ready && sourceReady && selectedPage?.publishingReady && caption.trim() &&
     caption.length <= 2000 && commercialDisclosure.length <= 500 && !invalidHashtags &&
     (affiliateMode === "description" ? readiness.data?.hasAffiliateLink : affiliateMode === "first_comment" ? readiness.data?.hasAffiliateLink : affiliateMode === "none") &&
-    noLinkConfirmed && !activePublication && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending
+    noLinkConfirmed && !activePublication && !selectedSourceAlreadyPublished && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending
   );
   const canPrepareManualHandoff = Boolean(
     affiliateMode === "manual_native" && readiness.data?.ready && sourceReady && selectedPage?.publishingReady &&
     caption.trim() && caption.length <= 2000 && commercialDisclosure.length <= 500 && !invalidHashtags &&
-    !activePublication && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending
+    !activePublication && !selectedSourceAlreadyPublished && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending
   );
   const readyPhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "completed" && image.imageUrl) ?? [];
   const unavailablePhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "failed") ?? [];
@@ -834,9 +852,21 @@ export function FacebookReelsPublishCard(props: {
         {reelDraftQuery.data ? <Banner title="มีฉบับร่าง Reel ที่ยังไม่เผยแพร่" collapsible={false}><Text>บันทึกเมื่อ {formatScheduledAt(reelDraftQuery.data.savedAt) ?? reelDraftQuery.data.savedAt}</Text><Button label="โหลดฉบับร่าง" variant="secondary" onClick={restoreReelDraft} /></Banner> : null}
         {draftSavedAt ? <Banner title="บันทึกฉบับร่างแล้ว" collapsible={false}><Text>ฉบับร่างนี้ยังไม่ถูกส่งไป Facebook</Text></Banner> : null}
         {error ? <Banner title="ส่งงานไม่สำเร็จ" collapsible={false}><Text>{error}</Text></Banner> : null}
+        <Text type="supporting" color="secondary">
+          สถานะของ{selectedVideoSourceLabel}สำหรับ Facebook Page ที่เลือก: {history.isLoading ? "กำลังตรวจสอบ" : history.isError ? "ตรวจสอบไม่ได้" : selectedSourceStatus}
+        </Text>
+        {selectedSourceAlreadyPublished ? (
+          <Banner title={`${selectedVideoSourceLabel}เผยแพร่แล้ว`} collapsible={false}>
+            <Text>ปิดการเผยแพร่ซ้ำสำหรับวิดีโอชนิดนี้และ Facebook Page นี้แล้ว สถานะของวิดีโอรวมเดิมกับวิดีโอแบ่งจอแยกจากกัน</Text>
+          </Banner>
+        ) : activePublication ? (
+          <Banner title={`${selectedVideoSourceLabel}มีงานเผยแพร่ค้างอยู่`} collapsible={false}>
+            <Text>{selectedSourceStatus} — ระบบปิดการส่งซ้ำจนกว่าสถานะของวิดีโอชนิดนี้จะชัดเจน</Text>
+          </Banner>
+        ) : null}
         <HStack hAlign="end">
           <Button label="บันทึกฉบับร่าง Reel" variant="secondary" isLoading={saveReelDraft.isPending} isDisabled={!caption.trim() || invalidHashtags} onClick={saveReelUnpublishedDraft} />
-          <Button label={affiliateMode === "manual_native" ? "เตรียมส่งต่อให้ติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Reel" : "เผยแพร่ Reel"} variant="primary" isLoading={publish.isPending} isDisabled={(!canPublish && !canPrepareManualHandoff) || (scheduleEnabled && (!scheduleAt || affiliateMode === "manual_native"))} onClick={submit} />
+          <Button label={selectedSourceAlreadyPublished ? "เผยแพร่แล้ว" : activePublication ? selectedSourceStatus : affiliateMode === "manual_native" ? "เตรียมส่งต่อให้ติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Reel" : "เผยแพร่ Reel"} variant="primary" isLoading={publish.isPending} isDisabled={(!canPublish && !canPrepareManualHandoff) || (scheduleEnabled && (!scheduleAt || affiliateMode === "manual_native"))} onClick={submit} />
         </HStack>
         <Heading level={4}>สถานะและประวัติการเผยแพร่</Heading>
         {history.isLoading ? <Text>กำลังโหลดประวัติ</Text> : null}
