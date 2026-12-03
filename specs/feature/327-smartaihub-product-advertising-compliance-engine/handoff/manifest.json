@@ -33,14 +33,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "a88501696da273f3bc2451c7e1317675c055956b",
+    "expected_canonical_sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
     "expected_spec_digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22"
   },
   "continuation": {
     "next_action": "Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "Auto Review and Vertical Drama Tie-in now use a saved classification proposal only when its inputDigest and category still match the current product. The preflight shows the category, unverified warning, and no-repeat disclaimer; full AI summary/evidence remains on Product Compliance. Product edits invalidate the saved state and allow fresh classification. Focused UI/service tests passed (20/20) and Tie-in tests passed (3/3). Commit a88501696da273f3bc2451c7e1317675c055956b is integrated and deployed to legacy-debian-dev; web and worker health are verified, public Compliance route and shared JS asset returned HTTP 200. SPEC-327 remains PARTIAL; continue remaining generation/final-publish coverage, authenticated tenant-isolation UAT, and authorized policy review.",
+    "resume_point": "Saved AI classification is compact in Auto Review: when the saved input digest still matches, show only the category line; keep full analysis on Product Compliance. Exact source 8477438a8ddafc9bddd1debeed5c51951abe7780 is integrated and deployed to legacy-debian-dev. Product and Auto Review SPA routes returned HTTP 200; runtime health is 200. UI-only test suite was not run for this change. SPEC-327 remains PARTIAL; continue remaining generation/final-publish coverage, authenticated tenant-isolation UAT, and authorized policy review.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -99,7 +99,7 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:80676057e6f6f9d5507ab86e8145fc4d2b5a53cc283467cac6ff51d414b4b0da",
+    "artifact_digest": "sha256:1a523bd9487d5b66a70e9f46824afbbdf339f8bd732ff1dbf5154cbae6030c2a",
     "environment": "DEV (legacy-debian-dev; modular-debian-dev unchanged)",
     "evidence": [
       {
@@ -216,10 +216,17 @@
         "result": "DEPLOYED_VERIFIED",
         "source_sha": "a88501696da273f3bc2451c7e1317675c055956b",
         "target": "legacy-debian-dev"
+      },
+      {
+        "artifact_digest": "sha256:1a523bd9487d5b66a70e9f46824afbbdf339f8bd732ff1dbf5154cbae6030c2a",
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-8477438a8ddafc9bddd1debeed5c51951abe7780-681dccc4130a-804.json",
+        "result": "DEPLOYED_VERIFIED",
+        "source_sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
+        "target": "legacy-debian-dev"
       }
     ],
     "required": true,
-    "source_sha": "a88501696da273f3bc2451c7e1317675c055956b",
+    "source_sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
     "status": "PASS"
   },
   "disposition": {
@@ -238,7 +245,7 @@
     "rationale": "Owner explicitly approved this canonical SPEC and authorized implementation for DEV; source audit and current Modular Core/Legacy integration surfaces provide direct architecture evidence. Production is excluded.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 45,
+  "generation": 46,
   "identity": {
     "canonical_path": "specs/feature/327-smartaihub-product-advertising-compliance-engine/spec.md",
     "digest": "dbf33552404697382af7d73d3668a7a1832ae590d1a57f20aacfded8a2456f22",
@@ -311,9 +318,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "a88501696da273f3bc2451c7e1317675c055956b",
+    "canonical_sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
     "integrated": true,
-    "integrated_at": "2026-12-02T13:34:45+07:00"
+    "integrated_at": "2026-12-03T08:19:44+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -331,7 +338,8 @@
       "a953bb274fc6f532223a10df536174fc66d63791",
       "ab187e3bdea63717a493683b514989379ba62d0c",
       "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
-      "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713"
+      "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
+      "8477438a8ddafc9bddd1debeed5c51951abe7780"
     ]
   },
   "manual_decisions": {
@@ -409,7 +417,8 @@
         "a953bb274fc6f532223a10df536174fc66d63791",
         "ab187e3bdea63717a493683b514989379ba62d0c",
         "specs/feature/327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md",
-        "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713"
+        "382dcdd45f0647fe2a5e4fd1076c2eeefd7dc713",
+        "8477438a8ddafc9bddd1debeed5c51951abe7780"
       ]
     },
     "reconciliation_confidence": {
@@ -2773,7 +2782,7 @@
     "unresolved": 52
   },
   "schema_version": 1,
-  "updated_at": "2026-12-02T06:34:45.942160Z",
+  "updated_at": "2026-12-03T01:27:37.721141Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -2906,6 +2915,11 @@
         "path": "https://smartaihub.app/marketplace-capture/products/mp_2ac4a321b377043bd88bc4b7c071cb9e/compliance; https://smartaihub.app/assets/ProductComplianceRiskNotice-D6VaZf2t.js",
         "source_sha": "a88501696da273f3bc2451c7e1317675c055956b",
         "summary": "Public compliance SPA route and deployed shared compliance JavaScript asset returned HTTP 200; the asset contains the new unverified disclaimer copy."
+      },
+      {
+        "path": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-8477438a8ddafc9bddd1debeed5c51951abe7780-681dccc4130a-804.json; https://smartaihub.app/marketplace-capture/products/mp_2ac4a321b377043bd88bc4b7c071cb9e; https://smartaihub.app/marketplace/auto-review/new/mp_2ac4a321b377043bd88bc4b7c071cb9e",
+        "source_sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
+        "summary": "Saved AI product classification now renders as a single category warning in Auto Review; exact-source canonical build and legacy-debian-dev runtime health verified, product and Auto Review routes returned HTTP 200. Tests were not run for this UI-only change."
       }
     ],
     "freshness": "FRESH",
@@ -2913,7 +2927,7 @@
       "package",
       "integration"
     ],
-    "sha": "a88501696da273f3bc2451c7e1317675c055956b",
+    "sha": "8477438a8ddafc9bddd1debeed5c51951abe7780",
     "status": "PARTIAL",
     "task_regressions": []
   }
