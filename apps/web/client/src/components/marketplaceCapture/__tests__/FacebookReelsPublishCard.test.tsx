@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   readiness: {
     ready: true,
     reason: null,
+    finalArtifactId: "artifact-1",
+    finalVideoUrl: "/final.mp4",
     pages: [{ id: 12, label: "Test Page", publishingReady: true, firstCommentReady: true, publishingIssue: null }],
     savedCaption: "Saved caption",
     savedHashtags: ["#saved"],
@@ -49,6 +51,8 @@ vi.mock("@/lib/trpc", () => ({
     },
     marketplaceAutoReviewReels: {
       readiness: { useQuery: () => ({ data: mocks.readiness, isLoading: false, isError: false }) },
+      composition: { useQuery: () => ({ data: { state: "idle", artifactId: null }, refetch: mocks.refetch, isLoading: false, isError: false }) },
+      compose: { useMutation: () => ({ mutate: mocks.mutate, isPending: false }) },
       draft: { useQuery: () => ({ data: mocks.reelDraft, refetch: mocks.refetch }) },
       history: { useQuery: () => ({ data: mocks.history, isLoading: false, isError: mocks.historyError, refetch: mocks.refetch }) },
       publish: { useMutation: () => ({ mutate: mocks.mutate, isPending: false }) },
@@ -125,6 +129,8 @@ describe("FacebookReelsPublishCard", () => {
     mocks.readiness = {
       ready: true,
       reason: null,
+      finalArtifactId: "artifact-1",
+      finalVideoUrl: "/final.mp4",
       pages: [{ id: 12, label: "Test Page", publishingReady: true, firstCommentReady: true, publishingIssue: null }],
       savedCaption: "Saved caption",
       savedHashtags: ["#saved"],
@@ -146,6 +152,10 @@ describe("FacebookReelsPublishCard", () => {
       hasAffiliateLink: true,
       firstCommentReady: true,
     };
+  });
+
+  it("renders after split-screen consent controls have been removed", () => {
+    expect(() => render(<FacebookReelsPublishCard runId="run-1" />)).not.toThrow();
   });
 
   it("selects the series Page for both formats and records only a deliberate override", () => {

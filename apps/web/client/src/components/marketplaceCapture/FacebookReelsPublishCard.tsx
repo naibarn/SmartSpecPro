@@ -355,10 +355,6 @@ export function FacebookReelsPublishCard(props: {
     }
   }, [photoReadiness.data, compositionImageVariant]);
 
-  useEffect(() => {
-    setCompositionScanConsentAccepted(false);
-  }, [compositionImageVariant, composition.data?.artifactId]);
-
   const blockedPhotoVariants = useMemo(() => {
     const blocked = new Set<string>();
     for (const item of photoHistory.data ?? []) {
