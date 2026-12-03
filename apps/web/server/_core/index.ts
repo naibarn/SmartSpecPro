@@ -9,6 +9,8 @@ initSentry();
 import express from "express";
 import { register as prometheusRegister } from "prom-client";
 import { stat } from "fs/promises";
+import { pipeline } from "node:stream/promises";
+import type { Readable } from "node:stream";
 import { fileURLToPath } from "url";
 import path from "path";
 import { createServer, request as httpRequest } from "http";
@@ -120,6 +122,7 @@ import { sdk } from "./sdk";
 import { signBearerToken } from "./tokens";
 import { authorizeRequest } from "./authz";
 import { storageHeadFile, storageStreamFile } from "../storage";
+import { toNodeStorageResponseBody } from "../services/storageResponseBody";
 import { resolveUploadsManagedPath } from "../services/managedMediaAccessService";
 import { canReadManagedStorageKey } from "../services/managedStorageAuthorizationService";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
@@ -720,6 +723,7 @@ app.get("/uploads/*", async (req, res) => {
 // This avoids broken R2 public URLs (SSL issues) and presigned URL expiration.
 // Supports HTTP Range requests for video seeking.
 app.get("/api/storage/files/*", async (req, res) => {
+  let body: Readable | undefined;
   try {
     const rawKey = normalizeManagedMediaKey((req.params as any)[0] || "");
     if (!rawKey) {
@@ -810,6 +814,8 @@ app.get("/api/storage/files/*", async (req, res) => {
       return;
     }
 
+    body = toNodeStorageResponseBody(result.stream);
+    if (res.destroyed) return;
     const etag = getProtectedMediaEtag(result);
     res.setHeader("Cache-Control", PROTECTED_MEDIA_CACHE_CONTROL);
     res.setHeader("Vary", PROTECTED_MEDIA_VARY);
@@ -833,13 +839,7 @@ app.get("/api/storage/files/*", async (req, res) => {
       res.setHeader("Content-Type", "image/jpeg");
       res.setHeader("Accept-Ranges", "bytes");
       res.setHeader("X-Content-Type-Options", "nosniff");
-      const nodeStream = result.stream as NodeJS.ReadableStream;
-      const transformStream = sharp().jpeg({ quality: 90 });
-      if (typeof (nodeStream as any).pipe === "function") {
-        (nodeStream as any).pipe(transformStream).pipe(res);
-      } else {
-        res.status(500).json({ error: "Cannot convert stream" });
-      }
+      await pipeline(body, sharp().jpeg({ quality: 90 }), res);
       return;
     }
 
@@ -865,29 +865,21 @@ app.get("/api/storage/files/*", async (req, res) => {
         res.setHeader("Content-Length", result.contentLength);
     }
 
-    const nodeStream = result.stream as NodeJS.ReadableStream;
-    if (typeof (nodeStream as any).pipe === "function") {
-      (nodeStream as any).pipe(res);
-    } else {
-      const reader = (result.stream as ReadableStream).getReader();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-          res.end();
-          break;
-        }
-        res.write(value);
-      }
-    }
+    await pipeline(body, res);
   } catch (error: any) {
+    if (res.destroyed && error?.code === "ERR_STREAM_PREMATURE_CLOSE") return;
     if (error.name === "NoSuchKey" || error.$metadata?.httpStatusCode === 404) {
-      res.status(404).json({ error: "File not found" });
+      if (!res.headersSent && !res.destroyed) {
+        res.status(404).json({ error: "File not found" });
+      }
       return;
     }
     debugError("StorageProxy", "Failed to stream file", error);
-    if (!res.headersSent) {
+    if (!res.headersSent && !res.destroyed) {
       res.status(500).json({ error: "Failed to stream file" });
     }
+  } finally {
+    body?.destroy();
   }
 });
 

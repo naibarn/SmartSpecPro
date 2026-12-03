@@ -1,8 +1,10 @@
+import { pipeline } from "node:stream/promises";
 import { Router } from "express";
 import type { Request, Response } from "express";
 
 import { getGalleryItemById } from "../db";
 import { storageStreamFile } from "../storage";
+import { toNodeStorageResponseBody } from "../services/storageResponseBody";
 import {
   normalizeManagedMediaKey,
   parseManagedMediaUrl,
@@ -89,62 +91,57 @@ async function pipeGalleryMedia(
     return;
   }
 
-  const etag = getProtectedMediaEtag(result);
-  if (matchesIfNoneMatch(req.headers["if-none-match"], etag)) {
-    res.status(304).end();
-    return;
-  }
-
-  res.status(result.isPartial ? 206 : 200);
-  res.setHeader(
-    "Cache-Control",
-    "public, max-age=300, stale-while-revalidate=86400"
-  );
-  res.setHeader("ETag", etag);
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader(
-    "Content-Type",
-    result.contentType || "application/octet-stream"
-  );
-  res.setHeader("Accept-Ranges", "bytes");
-  if (download) {
-    const mediaType = item.type === "video" ? "video" : "image";
-    const filename = buildMediaDownloadFilename({
-      title: item.title,
-      mediaType,
-      sourceFilename: key,
-    });
-    res.setHeader("Content-Disposition", buildMediaContentDisposition(filename));
-  }
-
-  if (result.contentLength != null) {
-    res.setHeader("Content-Length", String(result.contentLength));
-  }
-  if (
-    result.isPartial &&
-    result.rangeStart != null &&
-    result.rangeEnd != null
-  ) {
-    res.setHeader(
-      "Content-Range",
-      `bytes ${result.rangeStart}-${result.rangeEnd}/${result.totalLength ?? "*"}`
-    );
-  }
-
-  const stream = result.stream as NodeJS.ReadableStream | ReadableStream;
-  if (typeof (stream as NodeJS.ReadableStream).pipe === "function") {
-    (stream as NodeJS.ReadableStream).pipe(res);
-    return;
-  }
-
-  const reader = (stream as ReadableStream).getReader();
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      res.end();
+  const body = toNodeStorageResponseBody(result.stream);
+  try {
+    if (res.destroyed) return;
+    const etag = getProtectedMediaEtag(result);
+    if (matchesIfNoneMatch(req.headers["if-none-match"], etag)) {
+      res.status(304).end();
       return;
     }
-    res.write(value);
+
+    res.status(result.isPartial ? 206 : 200);
+    res.setHeader(
+      "Cache-Control",
+      "public, max-age=300, stale-while-revalidate=86400"
+    );
+    res.setHeader("ETag", etag);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader(
+      "Content-Type",
+      result.contentType || "application/octet-stream"
+    );
+    res.setHeader("Accept-Ranges", "bytes");
+    if (download) {
+      const mediaType = item.type === "video" ? "video" : "image";
+      const filename = buildMediaDownloadFilename({
+        title: item.title,
+        mediaType,
+        sourceFilename: key,
+      });
+      res.setHeader(
+        "Content-Disposition",
+        buildMediaContentDisposition(filename)
+      );
+    }
+
+    if (result.contentLength != null) {
+      res.setHeader("Content-Length", String(result.contentLength));
+    }
+    if (
+      result.isPartial &&
+      result.rangeStart != null &&
+      result.rangeEnd != null
+    ) {
+      res.setHeader(
+        "Content-Range",
+        `bytes ${result.rangeStart}-${result.rangeEnd}/${result.totalLength ?? "*"}`
+      );
+    }
+
+    await pipeline(body, res);
+  } finally {
+    body.destroy();
   }
 }
 
@@ -197,11 +194,17 @@ export function createPublicGalleryMediaRouter(): Router {
 
       res.status(404).json({ error: "Gallery media not found" });
     } catch (error) {
+      if (
+        res.destroyed &&
+        (error as NodeJS.ErrnoException)?.code === "ERR_STREAM_PREMATURE_CLOSE"
+      ) {
+        return;
+      }
       console.error(
         "[PublicGalleryMedia] Failed to stream gallery media",
         error
       );
-      if (!res.headersSent) {
+      if (!res.headersSent && !res.destroyed) {
         res.status(500).json({ error: "Failed to load gallery media" });
       }
     }

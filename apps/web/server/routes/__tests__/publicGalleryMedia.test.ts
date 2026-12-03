@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { once } from "node:events";
+import { get } from "node:http";
 import express from "express";
 import request from "supertest";
-import { Readable } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 
 import { createPublicGalleryMediaRouter } from "../publicGalleryMedia";
 import { getGalleryItemById } from "../../db";
@@ -102,6 +104,58 @@ describe("public gallery media", () => {
       "gallery/videos/item-16.mp4",
       "bytes=0-9"
     );
+  });
+
+  it("closes the unread storage body when returning 304", async () => {
+    mockGetGalleryItemById.mockResolvedValue(publishedImage as any);
+    const stream = new PassThrough();
+    mockStorageStreamFile.mockResolvedValue({
+      stream,
+      contentType: "image/jpeg",
+      etag: '"gallery-item-15"',
+      isPartial: false,
+    });
+
+    try {
+      const response = await request(makeApp())
+        .get("/api/gallery/media/15/thumbnail")
+        .set("If-None-Match", '"gallery-item-15"');
+
+      expect(response.status).toBe(304);
+      expect(stream.destroyed).toBe(true);
+    } finally {
+      stream.destroy();
+    }
+  });
+
+  it("closes the storage body when the browser stops downloading", async () => {
+    mockGetGalleryItemById.mockResolvedValue(publishedImage as any);
+    const stream = new PassThrough();
+    stream.write("partial-media");
+    mockStorageStreamFile.mockResolvedValue({
+      stream,
+      contentType: "image/jpeg",
+      isPartial: false,
+    });
+
+    const server = makeApp().listen(0, "127.0.0.1");
+    try {
+      await once(server, "listening");
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("No test port");
+      const req = get(
+        `http://127.0.0.1:${address.port}/api/gallery/media/15/file`
+      );
+      const [response] = await once(req, "response");
+      await once(response, "data");
+      response.destroy();
+
+      await vi.waitFor(() => expect(stream.destroyed).toBe(true));
+    } finally {
+      stream.destroy();
+      server.closeAllConnections();
+      server.close();
+    }
   });
 
   it("sets a meaningful attachment filename only for explicit downloads", async () => {
