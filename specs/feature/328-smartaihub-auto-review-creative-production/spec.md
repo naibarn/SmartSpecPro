@@ -1,0 +1,116 @@
+---
+spec_id: 328
+semantic_id: smartaihub.auto-review-creative-production
+title: Auto Review Creative Production and Non-Blocking Quality Review
+revision: R0.1
+date: 2026-12-03
+status: PROPOSED
+scope: Legacy SmartAIHub Marketplace Auto Review
+---
+
+# SPEC-328 — ยกระดับ Auto Review โดยให้ระบบผลิตวิดีโอต่อได้
+
+## 1. เป้าหมายและขอบเขต
+
+Auto Review ใช้ข้อมูลสินค้าและภาพอ้างอิงชุดเดียวกันตลอดงาน เพื่อสร้างคลิปที่หลากหลายและยังนำเสนอสินค้าตรงรุ่น ตรงข้อเท็จจริง และตรงสินค้าที่ลิงก์ไปหา เมื่อเครื่องมือตรวจคุณภาพมีปัญหาหรือผลตรวจยังไม่ครบ ระบบเลือกวิธีผลิตที่ทำได้ในงบเดิมและเก็บผลลัพธ์ให้เจ้าของงานเปิดดูได้ การส่งไปยังแพลตฟอร์มเชิงพาณิชย์ยังผ่านการตรวจตาม SPEC-327 ณ จุดส่งจริง
+
+ข้อเสนอนี้ต่อยอด [SPEC-117](../117-production-director-agents-sdk-auto-storyboard-video/spec.md) ซึ่งเป็นเจ้าของขั้นตอนของ Auto Review และใช้ [SPEC-327](../327-smartaihub-product-advertising-compliance-engine/spec.md) สำหรับทะเบียนนโยบาย หลักฐาน คำวินิจฉัย และการส่งเผยแพร่ ใช้ [SPEC-300](../../quick/300-marketplace-auto-review-worker-jobs/request.md) สำหรับ Worker Jobs และ [SPEC-302](../../quick/302-split-screen-marketplace-reels/request.md) สำหรับ split-screen composition ขอบเขตเริ่มที่ Marketplace Auto Review บน Legacy SmartAIHub ส่วน Vertical Drama, Modular Core และ Mini App อื่นอยู่ในงานของเจ้าของเดิม
+
+ต้นทางคือเอกสารแนบ *Auto Review — Compliance-Aware Creative Production Engine* หัวข้อ 1–31 สำรวจ checkout หลักด้วยการค้นแบบเจาะจงและอ่านฟังก์ชันกับผลทดสอบที่มีอยู่ ตรวจเทียบข้อค้นพบสำคัญกับ Git ฐาน `fe88a756b7389fb4a23bc447933271153a46295e` เพราะมีการแก้ Auto Review ค้างใน workspace การประเมินรอบนี้ใช้หลักฐานระดับ source ส่วนความพร้อมของระบบที่รันจริงอ้างตาม [หลักฐาน DEV ของ SPEC-327](../327-smartaihub-product-advertising-compliance-engine/implementation-result-2026-12-01.md)
+
+## 2. ช่องว่างในระบบปัจจุบัน
+
+| ลำดับ | สิ่งที่พบในโค้ด | สิ่งที่ต้องปรับ |
+| --- | --- | --- |
+| P0 | `reconcileStagedRemotionFinalRender` เก็บ URL เมื่อเรนเดอร์เสร็จแต่หลักฐาน finalization ไม่ครบ แล้วเขียน `blocked_needs_user` ก่อนส่งเข้าคลัง มีเงื่อนไขเข้าคลังที่ผูกกับหลักฐานชุด publishable | บันทึกผลเรนเดอร์ที่ตรวจว่าเปิดเล่นได้เป็น private draft แยกจากการยกระดับเป็น publishable package และใช้ไฟล์เดิมเมื่อตรวจซ้ำ |
+| P0 | Staged pipeline มี Vision ตรวจภาพรายช็อตและลองสร้างใหม่ได้ ขณะจะใช้ video prompt ส่งงานไป provider ฟังก์ชัน `consumeCheckpoint` ตรวจ product fidelity ของเฟรมปัจจุบัน | รักษาการป้องกันการใช้เฟรมผิดจริง แล้วต่อทางเลือกจากภาพต้นฉบับหรือช็อตทดแทนเข้าโหมดอัตโนมัติ ให้ช็อตอื่นและ assembly เดินต่อได้ |
+| P0 | Native Social Publishing และ Upload-Post เรียก `validateLegacyCommercialPublish` ส่วน worker ที่ส่ง Reel/Photo ไป Facebook โดยตรงมี media preflight และเช็กเวลาตาม `LOCAL_COMPLIANCE_GATE` แต่ยังไม่พบการเรียกตัวตรวจร่วมก่อนส่งจริงในสองเส้นทางนี้ | ปิดช่องว่างผ่าน SPEC-327 และพิสูจน์ทุกเส้นทางส่งจริง รวม split Reel, Photo, งานตามเวลา และการ resume |
+| P1 | มี `ProductTruth`, product evidence manifest, claim mapping, preflight UI และ Vision ที่ตรวจรูปทรง สี ชิ้นส่วน และจำนวนในภาพ ตัวตรวจปัจจุบันยอมรับโลโก้หรือข้อความที่อ่านไม่ได้ และให้ `review` เมื่อหลักฐานอ่อน | ผูก SKU/variant และแหล่งข้อมูลรายฟิลด์กับผลลัพธ์ ตรวจขนาดสัมพันธ์ ฉลาก การใช้งาน และความต่อเนื่อง พร้อมกำกับขอบเขตที่ตรวจได้ |
+| P1 | Sequential gate ตรวจรูปแบบและร่องรอย claim บางส่วน Draft QC ตรวจและเสนอแก้ร่างได้ SPEC-327 มี scan ผูก consent และ asset revision พร้อม OCR/ASR/frame sampling แต่ยังเปิดงานเชื่อม Auto Review หลายจุด | ต่อผลจากบทและสตอรีบอร์ดถึงภาพ คลิป ไฟล์รวม และข้อความโพสต์ ตรวจความเกี่ยวข้องและ claim ของสิ่งที่สร้างจริง แล้วซ่อมตามช่วงที่พบ |
+| P2 | มี concept alternatives, Story Arc Planner, การจำ concept ซ้ำ, skill แต่ง motion prompt, staged audio และ overlays ใน Remotion รวมถึง HyperFrames, Motion Studio และ split composition ในขอบเขตเดิม | เพิ่ม format/hook ที่ผูกกับข้อมูลสินค้าและ capability ใช้ creative score เพื่อเลือกแนวทาง ตรวจความซ้ำข้ามคลิป และเพิ่มเสียง/โมชั่นตามความสามารถที่พิสูจน์ได้ |
+| P3 | `socialAnalyticsService` อ่าน Meta Insights ตามสิทธิ์และมีข้อมูลระดับโพสต์ | ผูกโพสต์กลับไปยัง run/variant/format/hook เก็บผลทดลองและเหตุการณ์ละเมิด พร้อมแสดงขอบเขตข้อมูลของแต่ละแหล่ง |
+
+หลักฐานตรวจย้อนจาก [Auto Review service](../../../apps/web/server/services/marketplaceAutoReviewService.ts), [staged pipeline](../../../apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts), [product fidelity](../../../apps/web/server/services/marketplaceAutoReviewStagedProductFidelity.ts), [draft QC](../../../apps/web/server/services/marketplaceAutoReviewDraftQualityQc.ts), [sequential gate](../../../apps/web/server/services/marketplaceAutoReviewSequentialGate.ts), [Reel dispatch](../../../apps/web/server/services/marketplaceAutoReviewReelsService.ts), [Photo dispatch](../../../apps/web/server/services/marketplaceAutoReviewPhotoPostService.ts), [shared publish validator](../../../apps/web/server/services/legacyComplianceService.ts), [media scan](../../../apps/web/server/services/legacyComplianceMediaScanService.ts), [concept history](../../../apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts) และ [social analytics](../../../apps/web/server/services/socialAnalyticsService.ts)
+
+## 3. พฤติกรรมเมื่อการผลิตหรือการตรวจสะดุด
+
+สถานะการผลิต ผลตรวจ และสิทธิ์เผยแพร่เป็นข้อมูลอิสระ เพิ่มฟิลด์ในสัญญาเดิมและแสดงผ่าน UI เดิม ร่างเก่าอ่านได้และมีผลตรวจเป็น unknown จนมีหลักฐานของ revision นั้น
+
+| เหตุการณ์ | สิ่งที่ระบบทำกับการผลิต | สิ่งที่ระบบทำกับการเผยแพร่ |
+| --- | --- | --- |
+| คะแนน creative/cinematic ต่ำ พบความซ้ำ หรือการปรับแผนหมดเวลา | ใช้ plan เดิมหรือรูปแบบพื้นฐานที่ทำได้ บันทึกคำเตือน โหมดอัตโนมัติเดินต่อเอง | ประเมินตามผลของ SPEC-327 สำหรับปลายทางนั้น |
+| ข้อมูลสินค้าไม่พอ หรือ OCR/ASR/Vision ตรวจได้บางส่วน | ใช้ข้อเท็จจริงและมุมภาพที่มีหลักฐาน ตัดข้อความหรือการสาธิตที่ต้องคาดเดา เก็บผลตรวจเป็น unknown/needs review | เมื่อหลักฐานที่นโยบายต้องใช้ยังขาด ให้พักเฉพาะการส่งเชิงพาณิชย์ที่ได้รับผล |
+| สินค้าผิดรุ่น สีหรือขนาดผิดชัดเจน หรือข้อความเกินหลักฐาน | ตัดเฟรม/ข้อความนั้นออกจากตัวเลือกของช็อต ซ่อมเฉพาะจุด ใช้ภาพจริงทดแทนหรือข้ามช็อตโดยจัด timeline ให้สมบูรณ์ | ประเมินไฟล์ใหม่ ผลเดิมใช้ได้กับ revision เดิม |
+| ได้ MP4 ที่ probe ผ่านและเจ้าของเข้าถึงได้ แต่ QA หรือหลักฐานเผยแพร่ยังไม่ครบ | เก็บไฟล์และเปิด private preview/download ตามสิทธิ์เดิม แสดงผลิตเสร็จแบบร่างและสาเหตุที่ตรวจค้าง | publishable package รอหลักฐานตามข้อกำหนด |
+| เรนเดอร์/จัดเก็บล้มเหลว หรือไม่มี asset ที่ใช้ได้จริง | เก็บ storyboard, script, audio และช็อตที่มี ใช้ partial หรือ failed พร้อมสาเหตุและจุดเริ่มซ้ำ | ส่งได้เมื่อมีผลเรนเดอร์ที่ตรวจยืนยันได้และผ่านการประเมิน |
+| ยกเลิก สิทธิ์ข้าม tenant หาย safety เดิมปฏิเสธ หรือไม่มีงบที่อนุมัติ | เคารพการยกเลิกและ hard guard เดิม ใช้ artifact/fallback ตามสิทธิ์และงบ | ใช้สิทธิ์และ guard เดิม ณ จุดส่งจริง |
+
+ผลตรวจแสดง `PASS`, `WARNING`, `NEEDS_REVIEW` และ `REPAIR_REQUIRED` ตามรายการที่ตรวจและ coverage ส่วน `PUBLISH_BLOCKED` เป็นสถานะรายปลายทางจาก SPEC-327 เมื่อ rule หรือหลักฐานที่จำเป็นเรียกร้อง เก็บเวลา เหตุผล และ artifact/revision ปัจจุบัน คะแนนสูง การเปลี่ยน creative mode และการยืนยันของผู้ใช้ในหน้าผลิตไม่มีผลต่อคำวินิจฉัยของ SPEC-327
+
+เส้นทางอัตโนมัติเลือก concept, fallback และเดินขั้นถัดไปเองตาม dispatch intent และเครดิตที่มี รักษา checkpoint ที่ผู้ใช้เลือกอนุมัติเองและการกดส่ง final render ใน staged mode เดิม ใช้การอนุญาตเดิมตาม revision, hash, model/provider, แหล่งอ้างอิง และวงเงิน งานที่ผู้ใช้ตั้งให้ทำด้วยมือหรือมีเครดิตเพิ่มต้องใช้การอนุญาตที่ครอบคลุมงานนั้น
+
+## 4. Product Truth และการซ่อมตามหลักฐาน
+
+- ใช้ product record, product evidence manifest และหลักฐาน SPEC-327 สร้าง snapshot เพิ่มจากข้อมูลเดิม ผูก product ID, SKU/variant หรือสถานะยังระบุไม่ได้, listing/affiliate link, ภาพจริงรายมุม, ฉลาก, ขนาด/หน่วย, ปริมาณ, วัสดุ/ส่วนประกอบ, วิธีใช้, ข้อควรระวัง และ claim ที่มีหลักฐาน อ้าง source/evidence และสถานะ verified, observed, unverified หรือ unknown รายฟิลด์ ข้อมูล listing ใช้ยืนยันว่าสินค้าถูกระบุอย่างไร การอนุญาตให้กล่าวอ้างใช้หลักฐานตาม SPEC-327
+- Concept, script, storyboard, image/video prompt และ revision ของโพสต์อ้าง snapshot และระบุหน้าที่ของสินค้าในแต่ละ beat ตรวจ Hook, บทพูด, VO, ซับไตเติล, OCR บนภาพ, CTA, caption, hashtag, disclosure และปลายทาง affiliate ช็อตเล่าบริบทใช้งานได้เมื่ออธิบายความเกี่ยวข้องได้ ตรวจ SKU/variant ที่ปรากฏเทียบสินค้าที่ลิงก์ด้วย
+- ตรวจรูปร่าง สี ฉลาก โลโก้ จำนวน กลไก และสัดส่วนสินค้าเทียบมือหรือฉากเมื่อมีหลักฐาน ยอมรับ close-up ตามมุมกล้อง ถ้ามีภาพด้านเดียวให้ใช้มุมที่ยืนยันได้หรือใช้ crop, pan และ parallax จากภาพจริง ถ้ารายละเอียดอ่านไม่ได้ให้ระบุ unknown และใช้ช็อตฉลากจริงเมื่อรายละเอียดนั้นจำเป็น
+- ทดสอบสินค้า Beauty ด้วย before/after, ผลลัพธ์สังเคราะห์, ผู้เชี่ยวชาญหรือคำรับรองปลอม, first-person testimonial, การปรับสี/ผิวที่สื่อผลลัพธ์ และ claim ด้านการแพทย์หรือการรับรองที่ไม่มีหลักฐาน โมเดลชี้ประเด็นจากภาพและเสียง ระดับ enforcement ใช้ rule/evidence ที่ตรวจยืนยันตาม SPEC-327
+- ซ่อมตาม shot หรือ timestamp เช่น สร้างภาพใหม่ เปลี่ยนภาพสินค้า ปรับสเกล ตัด claim แล้วสร้างเสียง/ซับใหม่เฉพาะช่วง หรือเปลี่ยน overlay, เพลง, Hook และ CTA เก็บ artifact เดิมพร้อมประวัติและอัปเดตเฉพาะงานที่ใช้ชิ้นนั้น เปลี่ยน caption อย่างเดียวใช้ไฟล์เดิมได้ การแก้ timeline หรือเสียงในไฟล์รวมต้องประกอบและตรวจไฟล์รวมใหม่
+- ทางสำรองตามลำดับคือ advanced → simplified → ภาพ/ฟุตเทจจริงประกอบฉาก → ภาพจริงเคลื่อนไหวสองมิติพร้อมข้อความที่มีหลักฐาน → คลิปพื้นฐานจากสินทรัพย์ที่มี ใช้ renderer และ worker เดิม ช็อตทดแทนต้องรักษา timeline, ความต่อเนื่องเสียง/ซับ และสาระสินค้าที่ตรวจได้ เมื่อไม่มี asset ที่ใช้ได้ให้เก็บ partial draft ส่วนที่ตรวจไม่สำเร็จมีสถานะ unknown แม้ไฟล์เปิดเล่นได้
+
+## 5. จุดตรวจและการเผยแพร่
+
+| จุดตรวจ | หลักฐานและผลที่ต้องเก็บ |
+| --- | --- |
+| 1. Product intake | ความครบและความน่าเชื่อถือของ snapshot, category hint, applicable profile และแหล่งหลักฐาน |
+| 2. Concept/Hook | Product role และเหตุผลที่ hook สัมพันธ์กับสินค้า ส่ง concept ที่มีข้อมูลรองรับเข้าจัดอันดับ |
+| 3. Script | Claim/evidence, CTA, disclosure, บทพูดแต่ละช่วงและทางแก้แบบตัดหรือเขียนใหม่ |
+| 4. Storyboard และ prompts | หน้าที่ช็อต, visual anchor, สเกลที่ตั้งใจ, action, overlay/คำพูดและแผน fallback |
+| 5. ภาพ/คลิปรายช็อต | ตรวจ asset จริง ผูก hash กับผลตรวจ SKU/variant, scale, label, continuity, OCR/ASR ตาม capability |
+| 6. ไฟล์รวม | Probe และ checksum ก่อนเปิด private artifact ตรวจภาพ/เสียง/ข้อความจริงตามช่วง รวม subtitle/motion graphic และสิทธิ์เสียง แสดงส่วนที่ sample และส่วนที่ยังไม่ตรวจ |
+| 7. Dispatch | ประเมิน SPEC-327 บน tenant, product/variant, destination, โหมดโพสต์, ประเทศที่เกี่ยวข้อง, artifact digest, caption/hashtags, affiliate destination และ disclosure ล่าสุด |
+
+ใช้ policy registry เดิมที่ผูก rule ID, origin, jurisdiction, effective date, source, verified date, severity, enforcement และ version ข้อสังเกตจากโมเดลหรือ violation feedback รอการยืนยันตาม SPEC-327 ระบุโปรไฟล์ตามการใช้งานจริง ได้แก่ Facebook Reels/affiliate/ads, TikTok organic/Shop/ads, Instagram Reels และ YouTube Shorts ตาม capability ของ adapter และ rule pack ที่ยืนยันได้ ใช้ไฟล์ร่วมเมื่อข้อกำหนดอยู่ร่วมกันได้ และสร้าง variant เฉพาะปลายทางเมื่อข้อกำหนดต่างกัน
+
+ตรวจที่ server สำหรับ Native, Upload-Post, direct Reel/Photo และงานตามเวลา ณ จุด worker ก่อนเริ่มหรือทำต่อในคำสั่งที่ทำให้โพสต์เผยแพร่ การ reconcile แบบอ่าน provider status ทำได้ตามสิทธิ์เดิม เมื่อแก้ artifact/caption/link/destination หรือ receipt หมดอายุหรือ policy เปลี่ยน ให้ประเมินใหม่ราย scope Commerciality มาจากหลักฐานฝั่ง server การเตรียม manual handoff และดาวน์โหลดส่วนตัวทำได้ตามสิทธิ์เดิมและแสดงสถานะตามจริง
+
+## 6. Creative Direction, การตั้งค่า และรายงาน
+
+- ใช้ Story Arc Planner, concept history และ prompt skills เดิมเพิ่ม creative format registry แผนระบุ format, intensity, audience, hook, narrative, camera, lighting, product placement, graphics, sound/edit rhythm, closing, duration และต้นทุนที่คาด ชุดเริ่มต้นใช้ Product Cinematic, Product Detail Reveal, Product FAQ และ Motion Graphics Product Breakdown กับภาพต้นฉบับ เพิ่ม Investigation, Product Only ASMR, Anti-Sell, Product Debate, Reverse Review, Multi-Perspective, Visual Choreography, Editorial, Myth & Fact และ Decision Guide ตาม capability และหลักฐานสินค้า
+- รองรับ Standard, Creative, High Creative, Experimental และ Auto เลือก Hook จากภาพ/เสียง, คำถาม, รายละเอียดสินค้า, มุมตัดสินใจซื้อ, reveal, pattern interrupt หรือมุกที่เกี่ยวข้อง ทำได้ทั้งมีและไม่มี presenter เสนอ 2–3 concept ในโหมดเสริมเมื่อวงเงินพอ หากเวลาหรืองบจำกัดให้ใช้ concept ที่ทำได้ทันที รองรับผู้ใช้เลือกเองและระบบเลือกเองตามโหมด
+- Creative score ให้น้ำหนักเริ่มต้นตามต้นทาง ได้แก่ Scroll-Stopping 20%, Originality 20%, Curiosity/Retention 15%, Emotional Impact 10%, Shareability 10%, Product Presentation 10%, Purchase Interest 10%, Memorability 5% ปรับตามเป้าหมาย ใช้จัดอันดับ creative แยกจาก claim/risk เก็บ format/hook/บท/เสียง/องค์ประกอบการตัดต่อในประวัติเฉพาะ tenant และ account ที่ได้รับสิทธิ์ การตรวจซ้ำเป็นสัญญาณหาแนวทางอื่นภายในงบ
+- ใช้ Remotion/staged compositor เป็นทางหลักของ motion และ fallback สินค้า ใช้ Motion Studio, HyperFrames หรือ split composition ตาม renderer และ asset ที่ใช้ได้จริง เพิ่ม typography, callout, subtitle, layouts, camera/lighting/edit effects ที่รักษารูปร่างสินค้า ใช้ orbit/หลายมุม/3D เมื่อแหล่งอ้างอิงรองรับ เสียงรองรับ VO หลายคน, เสียงสินค้าเมื่อมีแหล่งอ้างอิง, SFX, beat, silence และ mixing ตาม capability พร้อมตรวจสิทธิ์เสียงสำหรับการใช้งานเชิงพาณิชย์
+- ใช้หน้า Auto Review และ Compliance Panel เดิม Simple ใช้ค่าเดิมหรือค่าที่ระบบเลือกตามโหมด Advanced เปิด format/intensity, platform/content type, เวลา/กลุ่มเป้าหมาย, presenter/voice/camera, motion/audio, ระดับอารมณ์ขันและการขาย, fidelity/profile, budget, จำนวน concept และ auto repair ตามความสามารถ แสดง “วิดีโอร่างพร้อมดู” แยกจาก “รอตรวจเพื่อเผยแพร่” รายงานเปิดตามช็อตหรือตำแหน่งเวลา เห็นขอบเขตการตรวจ หลักฐาน รุ่นนโยบาย คำแนะนำ ประวัติซ่อม และสั่งซ่อมเฉพาะจุดได้ ข้อมูลใน UI, API, event, notification และ export ใช้ข้อความกับตัวอ้างอิงที่เปิดเผยได้ตามสิทธิ์
+- ระยะหลังใช้ Social Analytics และ publishing receipts ผูกโพสต์กับ variant และ creative revision เก็บ reach, impressions, views/watch time, retention, engagement, CTR, conversion/revenue และ violation ตามสิทธิ์ พร้อมระบุ metric ที่ unavailable เก็บมิติ product/account, platform, model, duration, cost และ policy version การทดลอง A/B เปลี่ยนทีละปัจจัย เทียบช่วงเวลาและ reach ประกอบผล และคุมความถี่ในการโพสต์ ค่าเริ่มต้นของการสร้าง variant เก็บเป็นร่าง รับ violation ผ่าน API หรือหลักฐานผู้ใช้ แยกคำแจ้งจาก platform กับข้อสันนิษฐาน เก็บการแก้ไขและเสนอปรับ policy ผ่าน registry review
+
+## 7. ลำดับพัฒนาและความเข้ากันได้
+
+| ระยะ | ขอบเขตและจุดเชื่อม | หลักฐานก่อนเปิดใช้ |
+| --- | --- | --- |
+| P0 — การผลิตเดินต่อและส่งอย่างมีหลักฐาน | บันทึกพฤติกรรม baseline ของ legacy/sequential และ staged แก้ finalization ให้เก็บ private draft แยกจาก promotion เชื่อม fallback รายช็อตขั้นต่ำกับ renderer เดิม และปิดช่อง dispatch ผ่าน SPEC-327 | เล่น MP4 ใน private preview ได้เมื่อ QA ขาด ไม่มีค่าเรนเดอร์ซ้ำ และ direct/scheduled dispatch ที่ขาดหลักฐานบังคับส่ง provider 0 ครั้ง |
+| P1 — Product Truth, จุดตรวจและรายงาน | เพิ่ม snapshot/claim refs และผลตรวจบทถึง media ณ จุดเดิม ใช้ consent/ownership/scan ของ SPEC-327 และ targeted repair เดิม | ทดสอบ variant, สเกล, ฉลาก, claim, ความเกี่ยวข้อง และ Beauty พร้อม timestamp และ revision ตรงไฟล์ |
+| P2 — Creative formats, motion และเสียง | ใช้ planner/skills, renderer/audio assembly และ Settings เดิม เปิด starter formats ทีละกลุ่มหลังทดสอบ fallback | สินค้าเดียวได้อย่างน้อยสองแนว รวมแบบไม่มี presenter และแบบภาพจริง เมื่อ motion/audio ล้มเหลวยังประกอบคลิปได้ |
+| P3 — เรียนรู้จากผลเผยแพร่ | ต่อ social metrics, controlled variants และ violation feedback เมื่อมีสิทธิ์ข้อมูลและ adapter รองรับ | เชื่อม receipt ถึง variant ได้ เห็น metric coverage และการผลิตเดินต่อเมื่อไม่มี API/metric |
+
+งาน LLM, media, scan, repair และ render ที่ใช้เวลานานเข้าผ่าน `worker_jobs` + outbox เดิม พร้อม execution binding/source SHA ตาม SPEC-224 ใช้ idempotency ตาม tenant, run, revision, stage, shot/segment, operation และ source artifact เท่าที่เกี่ยวข้อง ป้องกัน late result ทับ revision ล่าสุดและป้องกันจองหรือหักเครดิตซ้ำเมื่อ retry/resume เก็บ artifact lineage และเครดิตตาม ledger เดิม
+
+Metadata เพิ่มแบบอ่านได้กับงานเก่า เปิด capability เสริมกับงานใหม่แบบทยอยใช้ เริ่มเก็บผลแบบ advisory ก่อนเปิด targeted repair เมื่อปิดส่วนเสริมงานใหม่กลับไปตามค่าเดิมและร่างที่มีอยู่ยังเปิดดูได้ การตรวจสิทธิ์และการตรวจเผยแพร่ของ SPEC-327 ทำงานตลอด ใช้เพดาน retries, credit และเวลาของงานเดิม สำหรับ P0 เสนอซ่อมอัตโนมัติเพิ่มได้สูงสุดหนึ่งครั้งต่อหน่วยที่เสีย ภายใต้งบคงเหลือและเพดานรวมที่มีอยู่ เมื่อตัดสินใจ fallback ให้จบที่ทางเลือกที่ทำได้ในรอบนั้น พร้อมแสดง retry, credits และสาเหตุจริง
+
+## 8. เกณฑ์ตรวจรับ
+
+| ID | สถานการณ์ | หลักฐานที่ต้องตรวจได้ |
+| --- | --- | --- |
+| AC-01 | ชุด baseline โหมดเดิม, โหมดอัตโนมัติ และ staged แบบกดอนุมัติ | ขั้นตอนเริ่ม/อนุมัติ/ส่งเรนเดอร์เหมือน baseline เมื่อปิดส่วนเสริม เปิดส่วนเสริมแล้วรัน auto ถึงไฟล์เต็มโดยไม่มีขั้นอนุมัติเพิ่ม |
+| AC-02 | คะแนนต่ำ, QC timeout, malformed response, scan ไม่มี consent หรือ policy service ล่ม | มีวิดีโอที่ probe ผ่านเมื่อ source, สิทธิ์ และ renderer พร้อม ผลตรวจ unknown ตาม coverage และ commercial dispatch ที่ขาดหลักฐานไม่เรียก provider |
+| AC-03 | เรนเดอร์สำเร็จแต่หลักฐาน QA ค้าง เทียบกับเรนเดอร์พังหรือไฟล์เสียจริง | กรณีแรกเปิดร่างได้และตรวจซ้ำบน digest เดิมโดยไม่มีค่าเรนเดอร์ซ้ำ กรณีหลังแสดง partial/failed และเปิดเฉพาะผลที่มี |
+| AC-04 | SKU/variant ผิด, สเกลผิด, ฉลากผิด, ภาพมุมเดียว, close-up ถูกต้อง และหลายช็อตต่อเนื่อง | ตรวจพบกรณีที่มีหลักฐานชัด ยอมรับ perspective ที่ถูกต้อง ระบุ unknown ที่ตรวจไม่ได้ fallback ใช้ภาพจริงของ variant ที่ตรงและไม่มีมุมที่แต่งขึ้น |
+| AC-05 | ช็อตนอกเรื่อง, link ผิดสินค้า, claim ไร้หลักฐาน, synthetic testimonial/result และ Beauty หลายแบบ | เชื่อม shot/timestamp/ข้อความกับ evidence และแก้เฉพาะช่วง ตรวจซ้ำวิดีโอจริงและ metadata โพสต์ตามส่วนที่เปลี่ยน |
+| AC-06 | Media/overlay/เสียงล้มเหลว, retry หมดงบ, restart, งานย้อนลำดับ หรือซ่อมพร้อมกัน | ช็อตอื่นและร่างเดิมยังใช้ได้ fallback มีไฟล์เล่นได้เมื่อมี input ที่ใช้ได้ หลักฐานและเครดิตไม่ซ้ำ active revision ไม่ถอยหลัง |
+| AC-07 | Native, Upload-Post, direct Reel/Photo/split Reel, immediate, scheduled และ resume หลังเปลี่ยน policy/artifact/caption | ทดสอบ allowed และ blocked บน payload จริงของงาน ยืนยันจำนวน provider calls และการกันส่งซ้ำ ตรวจสิทธิ์ราย destination และทดสอบ client พยายาม downgrade commerciality |
+| AC-08 | Creative หลาย concept/format และไม่มี presenter | UI และ auto เลือกได้ มี format ที่ใช้ original asset และ motion/audio ตาม capability คะแนนไม่ทำให้ eligibility เปลี่ยน |
+| AC-09 | Legacy data, tenant อื่น, ฉบับร่างเก่า และการเปิดเผยข้อมูล | ตรวจ scope ของ artifact, evidence, insights, events และ export สิทธิ์ private preview/download แยกจากสิทธิ์ publish และข้อความผู้ใช้ตรงกับสถานะ |
+| AC-10 | Metrics และ violations มีข้อมูลบางส่วนหรือไม่มีสิทธิ์ | แสดง coverage, เชื่อมข้อมูลที่มีไปยังโพสต์/variant และแยกข้อมูลยืนยันจากการวิเคราะห์ โดยเส้นทางผลิตยังทำงาน |
+
+เริ่ม proof ด้วยชุด staged finalization/Remotion, sequential full video, draft QC, Reel/Photo publish และ worker job ที่มี เพิ่ม fixture MP4 ขนาดเล็กและ provider stub สำหรับ outage/retry/race จากนั้นทดสอบ E2E ตั้งแต่ start/resume ถึง private preview และ mock dispatch ครอบคลุมสินค้าทั่วไป คนละ variant และ Beauty ที่มีทั้งกรณีปกติและกรณีผิดเงื่อนไข ทดสอบการเผยแพร่จริงเมื่อมีสิทธิ์ตามผู้ให้บริการและขอบเขตที่อนุญาต เก็บ revision, command/scope, เวลา, resource evidence และผลตาม SPEC-224 ใช้ profile `quick` สำหรับเอกสาร, `package` สำหรับชุดทดสอบเจาะจง และ `integration` สำหรับ E2E เก็บ artifact probe/digest, decision receipt, provider call count, retry/credit evidence และเวลาเทียบ baseline พร้อมปกปิดข้อมูลลับ
+
+ก่อนเปิด P0 ให้ยืนยันสถานะ worker dispatch ของ SPEC-327 กับ source ล่าสุด เลือก read model ของ private artifact จาก API เดิม และวัด baseline เรื่องเวลา ต้นทุน และ completion รอบนี้สิ่งส่งมอบคือเอกสาร SPEC สำหรับตรวจและใช้วางแผนการพัฒนา
