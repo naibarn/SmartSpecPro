@@ -904,6 +904,13 @@ export function MarketplaceAutoReviewJobNavigator({
                                   ? ` · ${facebookScheduleLabel(run.facebookPublicationProgress.videoScheduledAt)}`
                                   : ""}
                               </span>
+                              <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-semibold ${facebookPublicationTone(run.facebookPublicationProgress.splitScreenVideo, isLight)}`}>
+                                <Video className="h-3.5 w-3.5" aria-hidden="true" />
+                                วิดีโอแบบแบ่งจอ: {facebookPublicationLabel(run.facebookPublicationProgress.splitScreenVideo)}
+                                {run.facebookPublicationProgress.splitScreenVideo === "scheduled" && facebookScheduleLabel(run.facebookPublicationProgress.splitScreenVideoScheduledAt)
+                                  ? ` · ${facebookScheduleLabel(run.facebookPublicationProgress.splitScreenVideoScheduledAt)}`
+                                  : ""}
+                              </span>
                               <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-semibold ${run.facebookPublicationProgress.publishedPhotoCount === 3 ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-100 text-slate-700"}`}>
                                 <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
                                 ภาพ: โพสต์แล้ว {run.facebookPublicationProgress.publishedPhotoCount}/3 ภาพ

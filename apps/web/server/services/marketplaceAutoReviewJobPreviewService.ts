@@ -114,6 +114,8 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       facebookPublicationProgress: {
         video: string;
         videoScheduledAt: Date | null;
+        splitScreenVideo: string;
+        splitScreenVideoScheduledAt: Date | null;
         photos: { variant: string; status: string; scheduledAt: Date | null }[];
         publishedPhotoCount: number;
         allComplete: boolean;
@@ -132,6 +134,8 @@ export async function attachMarketplaceAutoReviewJobPreviews<
     facebookPublicationProgress: {
       video: "not_published",
       videoScheduledAt: null,
+      splitScreenVideo: "not_published",
+      splitScreenVideoScheduledAt: null,
       photos: ["caption_source", "character_reference", "product_reference"].map(variant => ({ variant, status: "not_published", scheduledAt: null })),
       publishedPhotoCount: 0,
       allComplete: false,
@@ -485,16 +489,29 @@ export async function attachMarketplaceAutoReviewJobPreviews<
     const videoPosts = facebookPosts.filter(post =>
       record(post.metadata).source === "marketplace_auto_review_reels"
     );
-    const videoPost = videoPosts[0];
+    const originalVideoPosts = videoPosts.filter(post =>
+      typeof record(record(post.metadata).snapshot).compositionArtifactId !== "string"
+    );
+    const splitScreenVideoPosts = videoPosts.filter(post =>
+      typeof record(record(post.metadata).snapshot).compositionArtifactId === "string"
+    );
     const photoVariants = ["caption_source", "character_reference", "product_reference"] as const;
-    const videoPostMetadata = record(videoPost?.metadata);
-    const hasPublishedVideo = videoPosts.some(post => post.status === "published" && Boolean(post.providerPostId));
-    const latestVideoStatus = String(videoPostMetadata.videoPublicationStatus ?? videoPost?.status ?? "not_published");
-    const videoStatus = hasPublishedVideo
-      ? "published"
-      : latestVideoStatus === "published"
-        ? "reconciling"
-        : latestVideoStatus;
+    const publicationState = (posts: typeof videoPosts) => {
+      const latestPost = posts[0];
+      const metadata = record(latestPost?.metadata);
+      const latestStatus = String(metadata.videoPublicationStatus ?? latestPost?.status ?? "not_published");
+      return {
+        status: posts.some(post => post.status === "published" && Boolean(post.providerPostId))
+          ? "published"
+          : latestStatus === "published"
+            ? "reconciling"
+            : latestStatus,
+        scheduledAt: latestPost?.scheduledAt instanceof Date ? latestPost.scheduledAt : null,
+      };
+    };
+    const originalVideoPublication = publicationState(originalVideoPosts);
+    const splitScreenVideoPublication = publicationState(splitScreenVideoPosts);
+    const videoStatus = originalVideoPublication.status;
     const photoStatuses = photoVariants.map(variant => {
       const matchingPosts = facebookPosts.filter(post => {
         const metadata = record(post.metadata);
@@ -517,7 +534,9 @@ export async function attachMarketplaceAutoReviewJobPreviews<
     const publishedPhotoCount = photoStatuses.filter(photo => photo.status === "published").length;
     const facebookPublicationProgress = {
       video: videoStatus,
-      videoScheduledAt: videoPost?.scheduledAt instanceof Date ? videoPost.scheduledAt : null,
+      videoScheduledAt: originalVideoPublication.scheduledAt,
+      splitScreenVideo: splitScreenVideoPublication.status,
+      splitScreenVideoScheduledAt: splitScreenVideoPublication.scheduledAt,
       photos: photoStatuses,
       publishedPhotoCount,
       allComplete: videoStatus === "published" && publishedPhotoCount === photoVariants.length,
