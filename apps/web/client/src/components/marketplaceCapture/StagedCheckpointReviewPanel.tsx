@@ -305,6 +305,7 @@ export type StagedReviewState = {
     submittedAt?: number | null;
     outputUrl?: string | null;
     awaitingFinalization?: boolean;
+    privateDraftReady?: boolean;
     probe?: {
       durationSeconds?: number | null;
       width?: number | null;
@@ -332,6 +333,12 @@ export type StagedReviewState = {
     generatedProductReferenceUrl?: string | null;
     productReferenceNeedsSelection?: boolean;
     productFidelity?: StagedProductFidelity | null;
+    productTruthEvidence?: {
+      coverage: {
+        scale: "verified" | "mismatch" | "unknown";
+        label: "verified" | "mismatch" | "unknown";
+      };
+    };
     videoArtifactUrl?: string | null;
     videoArtifactHash?: string | null;
     imageTaskStatus?: string | null;
@@ -1228,7 +1235,7 @@ export function StagedCheckpointReviewPanel(props: {
       NonNullable<StagedReviewState["finalRender"]>["settings"]
     >["overlayImage"];
   }) => void;
-  onSubmitFinalRender?: () => void;
+  onSubmitFinalRender?: (recheckDraft?: boolean) => void;
   /** Uploads an overlay image and resolves to its storage URL. */
   onUploadOverlayImage?: (file: {
     fileName: string;
@@ -3702,7 +3709,17 @@ export function StagedCheckpointReviewPanel(props: {
               >
                 {finalVideoUrl ? (
                   <figure className="m-0 space-y-2 p-4" aria-label="วิดีโอรวม">
-                    {props.state?.finalRender?.awaitingFinalization ? (
+                    {props.state?.finalRender?.privateDraftReady ? (
+                      <figcaption className="text-xs text-amber-800">
+                        วิดีโอร่างพร้อมดูและดาวน์โหลด · รอตรวจหลักฐานก่อนเผยแพร่
+                        <Button
+                          label="ตรวจหลักฐานของวิดีโอร่างอีกครั้ง"
+                          variant="secondary"
+                          onClick={() => props.onSubmitFinalRender?.(true)}
+                          isLoading={isThisActionRunning("submit-final-render")}
+                        />
+                      </figcaption>
+                    ) : props.state?.finalRender?.awaitingFinalization ? (
                       <figcaption className="text-xs text-amber-800">
                         ไฟล์เล่นและดาวน์โหลดได้แล้ว ระบบกำลังตรวจขั้นตอนบันทึกเข้า Library
                       </figcaption>
@@ -5559,6 +5576,12 @@ export function StagedCheckpointReviewPanel(props: {
                               <Text as="p" type="supporting">ช็อตนี้อ้างอิงภาพหลัก @Image1 และรักษาสี/สูตรที่เห็น ระบบเลือกโฟกัสตามเนื้อหาช็อตโดยไม่ต้องเปลี่ยนภาพหลัก</Text>
                             </VStack>
                           </HStack>
+                        ) : null}
+                        {shot.productTruthEvidence?.coverage.scale === "unknown" &&
+                        shot.productTruthEvidence.coverage.label === "unknown" ? (
+                          <Text as="p" type="supporting">
+                            ขนาดจริงและข้อความบนฉลากยังไม่ได้รับการยืนยันจากภาพนี้
+                          </Text>
                         ) : null}
                         {shot.productFidelity && productFidelityHeld ? (
                           <VStack gap={2}>

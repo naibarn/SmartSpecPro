@@ -23,6 +23,11 @@ import {
   normalizeStagedDialogueTranscript,
   normalizeStagedSpeakerLine,
 } from "../../shared/marketplaceAutoReview/stagedDialogue";
+import {
+  resolveMarketplaceCreativeDirection,
+  type MarketplaceCreativeDirection,
+  type MarketplaceCreativeDirectionRequest,
+} from "./marketplaceAutoReviewCreativeFormat";
 
 function clean(value: string | null | undefined): string {
   return value?.trim() ?? "";
@@ -1022,6 +1027,8 @@ export type StagedStoryArcPlan = {
   languagePlan?: StagedStoryArcLanguagePlan;
   conceptOptions?: StagedStoryConceptOption[];
   selectedConceptId?: string;
+  /** Opt-in evidence-bound creative metadata. Absent for every legacy run. */
+  creativeDirection?: MarketplaceCreativeDirection;
   // Additive (opt-in): only present when at least one cast member was
   // supplied. Absent entirely for every existing product-only/solo caller.
   cast?: StagedCastMember[];
@@ -1595,6 +1602,7 @@ export function buildStagedPlanView(plan: StagedStoryArcPlan) {
     shots: plan.shots,
     referenceManifestHash: plan.referenceManifestHash,
     ...(plan.languagePlan ? { languagePlan: plan.languagePlan } : {}),
+    ...(plan.creativeDirection ? { creativeDirection: plan.creativeDirection } : {}),
   };
 }
 
@@ -1673,6 +1681,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   selectedConcept?: StagedStoryConceptOption;
   conceptsOnly?: boolean;
   usedReviewConcepts?: UsedReviewConcept[];
+  /** Parsed from run metadata by the staged pipeline; omitted is legacy-safe. */
+  creativeDirection?: MarketplaceCreativeDirectionRequest | null;
 }): Promise<StagedStoryArcPlan> {
   let chosenModel = input.model?.trim();
   if (!chosenModel || chosenModel === "__automatic__") {
@@ -1716,6 +1726,15 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   if (productDescription.length > STAGED_STORY_PLAN_PRODUCT_DESCRIPTION_MAX_CHARS) {
     throw new Error("STAGED_STORY_PLAN_PRODUCT_DESCRIPTION_TOO_LONG");
   }
+  const creativeDirection = resolveMarketplaceCreativeDirection({
+    request: input.creativeDirection,
+    product: {
+      productName,
+      description: productDescription || null,
+      specs: input.product.specs,
+      imageUrls: input.product.imageUrls,
+    },
+  });
   // Keep Auto as an explicit skill-owned decision. Resolving it here to a
   // fixed tone/structure prevents the story skill from adapting to the
   // selected product and concept.
@@ -1863,6 +1882,9 @@ Marketplace Auto Review Story Arc skill runtime context:
 - selected review_tone: ${toneKey}
 - dialogue duration target: ${dialogueWindowMinSeconds}-${shotDurationSeconds} seconds per shot. Write only dialogue that can be spoken naturally within this window; shorten the line while preserving its key story beat instead of rushing or padding it.
 - dialogue naturalness: ${dialogueStyleDirection}
+${creativeDirection
+    ? `- creative direction (opt-in): ${creativeDirection.format}; hook=${creativeDirection.hook}; mode=${creativeDirection.mode}; evidence=${creativeDirection.evidence.join(",")}; ${creativeDirection.promptDirection}`
+    : ""}
 - The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Keep every shot purposeful and action-led; show a visible gesture, reaction, or product-use action that matches its dialogue rather than repeating static talking-head scenes. Persuade through relevant evidence, demonstration, and honest product fit; avoid hard-selling and unsupported outcomes. Apply any explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
   const systemPrompt = `${skillInstructions}\n\n${runtimeInstructions}`;
 
@@ -1877,6 +1899,7 @@ Marketplace Auto Review Story Arc skill runtime context:
       excludePromotionalContent: input.excludePromotionalContent !== false,
       revisionNotes: revisionNotes || undefined,
       selectedConcept: input.selectedConcept,
+      ...(creativeDirection ? { creativeDirection } : {}),
       ...(input.conceptsOnly ? { usedReviewConcepts } : {}),
       // Include the full roster so supporting characters keep their identity
       // and age/minor grounding through image and video prompt generation.
@@ -2055,6 +2078,7 @@ Marketplace Auto Review Story Arc skill runtime context:
           runId: input.runId,
           planRevision,
           conceptOptions,
+          ...(creativeDirection ? { creativeDirection } : {}),
           referenceManifestHash,
         }),
         source: "llm_story_arc",
@@ -2064,6 +2088,7 @@ Marketplace Auto Review Story Arc skill runtime context:
           creditsUsed: llmRes.creditsUsed,
         },
         languagePlan: input.languagePlan,
+        ...(creativeDirection ? { creativeDirection } : {}),
         ...(input.cast && input.cast.length > 0
           ? { cast: input.cast, conversationMode }
           : {}),
@@ -2372,6 +2397,7 @@ Marketplace Auto Review Story Arc skill runtime context:
           planRevision,
           selectedConceptId,
           conceptOptions,
+          ...(creativeDirection ? { creativeDirection } : {}),
           storySummary,
           shots: qualityCheckedShots.map(s => `${s.shotId}:${s.title}:${s.dialogue}`),
         });
@@ -2403,6 +2429,7 @@ Marketplace Auto Review Story Arc skill runtime context:
             creditsUsed: llmRes.creditsUsed + dialogueQcRes.creditsUsed,
           },
           languagePlan: input.languagePlan,
+          ...(creativeDirection ? { creativeDirection } : {}),
           ...(input.cast && input.cast.length > 0
             ? { cast: input.cast, conversationMode }
             : {}),

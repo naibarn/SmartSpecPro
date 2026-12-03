@@ -1352,6 +1352,7 @@ export async function buildStagedPlanAndMetadataForInit(
     userId: run.userId ?? undefined,
     tenantId: run.tenantId ?? undefined,
     product,
+    ...(base.creativeDirection?.enabled === true ? { creativeDirection: base.creativeDirection } : {}),
     referenceManifestHash,
     revision: options?.revision,
     previousStorySummary: options?.previousStorySummary,
@@ -1505,6 +1506,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
   const sharedPlanInput = {
     runId: params.run.id,
     product: current.product,
+    ...(base.creativeDirection?.enabled === true ? { creativeDirection: base.creativeDirection } : {}),
     referenceManifestHash: current.referenceManifestHash,
     revision: current.planRevision + 1,
     languagePlan: current.languagePlan

@@ -422,6 +422,8 @@ export function readStagedFinalRenderSettings(
 export interface StagedRemotionClipInput {
   url: string;
   durationSec: number;
+  type?: "video" | "image";
+  fallbackShotId?: number;
 }
 
 /**
@@ -550,23 +552,41 @@ export function buildStagedRemotionTemplate(input: {
   let cursorFrame = 0;
   for (const clip of input.clips) {
     const durationFrames = Math.max(1, Math.round(clip.durationSec * fps));
-    layers.push({
-      id: `clip-${layers.length + 1}`,
-      type: "video",
-      startFrame: cursorFrame,
-      durationFrames,
-      x: 0,
-      y: 0,
-      width: 100,
-      height: 100,
-      rotationDeg: 0,
-      opacity: 1,
-      zIndex: 0,
-      src: clip.url,
-      trimStartSec: 0,
-      volume: 1,
-      muted: false,
-    });
+    if (clip.type === "image") {
+      layers.push({
+        id: `fallback-image-${clip.fallbackShotId ?? layers.length + 1}`,
+        type: "image",
+        startFrame: cursorFrame,
+        durationFrames,
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+        rotationDeg: 0,
+        opacity: 1,
+        zIndex: 0,
+        src: clip.url,
+        fit: "cover",
+      });
+    } else {
+      layers.push({
+        id: `clip-${layers.length + 1}`,
+        type: "video",
+        startFrame: cursorFrame,
+        durationFrames,
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 100,
+        rotationDeg: 0,
+        opacity: 1,
+        zIndex: 0,
+        src: clip.url,
+        trimStartSec: 0,
+        volume: 1,
+        muted: false,
+      });
+    }
     cursorFrame += durationFrames;
   }
   const durationInFrames = Math.max(1, cursorFrame);
@@ -784,6 +804,10 @@ export interface StagedAudioProbeResult {
   sha256: string;
 }
 
+export interface StagedImageProbeResult {
+  sha256: string;
+}
+
 /**
  * Stages the run's dialogue-audio mix the SAME way video clips are staged —
  * downloads it and hashes the real bytes — so the asset-manifest checksum
@@ -804,6 +828,21 @@ async function defaultStageAudio(
     const bytes = await fsp.readFile(dest);
     const sha256 = createHash("sha256").update(bytes).digest("hex");
     return { sha256 };
+  } finally {
+    await fsp.rm(workspace, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+async function defaultStageImage(
+  url: string,
+  publicUrl: string | null | undefined,
+): Promise<StagedImageProbeResult> {
+  const workspace = mkdtempSync(path.join(os.tmpdir(), "smartspec-staged-remotion-image-"));
+  try {
+    const dest = path.join(workspace, `image${inferDownloadExtension(url, ".png")}`);
+    await downloadClipToFile(url, dest, publicUrl ?? "");
+    const bytes = await fsp.readFile(dest);
+    return { sha256: createHash("sha256").update(bytes).digest("hex") };
   } finally {
     await fsp.rm(workspace, { recursive: true, force: true }).catch(() => undefined);
   }
@@ -831,6 +870,10 @@ export interface SubmitStagedRemotionFinalRenderInput {
   /** Ordered 1:1 with `shots` (index `i` is shot `shots[i]`'s approved clip
    *  URL, or empty/undefined if missing). */
   videoClipUrls: (string | null | undefined)[];
+  /** Optional approved still image keyed by shot ID. Used only when that
+   * shot's provider video is unavailable; it is rendered as an actual image
+   * layer for the approved shot duration, never masqueraded as a video. */
+  fallbackImageUrls?: Record<number, string | null | undefined>;
   shots: StagedRemotionRenderShotInput[];
   includeAudio: boolean;
   audioUrl?: string | null;
@@ -858,6 +901,10 @@ export interface StagedRemotionRenderDeps {
     url: string,
     publicUrl: string | null | undefined,
   ) => Promise<StagedAudioProbeResult>;
+  stageImage?: (
+    url: string,
+    publicUrl: string | null | undefined,
+  ) => Promise<StagedImageProbeResult>;
   resolveWorkerAssetUrls?: (
     urls: string[],
     viewer: { userId: number; tenantId: string } | undefined,
@@ -919,12 +966,21 @@ export async function submitStagedRemotionFinalRender(
   const stageClip = deps.stageClip ?? defaultStageClip;
   const queueJob = deps.queueJob ?? queueRemotionRenderVideoJob;
   const stageAudio = deps.stageAudio ?? defaultStageAudio;
+  const stageImage = deps.stageImage ?? defaultStageImage;
   const resolveWorkerAssetUrls =
     deps.resolveWorkerAssetUrls ?? resolveExternalMediaReferenceUrls;
 
   const orderedClips = input.shots.map((shot, index) => {
     const assetUrl = (input.videoClipUrls[index] ?? "").toString().trim();
-    if (!assetUrl) {
+    if (assetUrl) {
+      return {
+        shot,
+        role: "video" as const,
+        url: resolveStagedFinalRenderAssetUrl(assetUrl, input.publicUrl),
+      };
+    }
+    const fallbackImageUrl = (input.fallbackImageUrls?.[shot.shotId] ?? "").toString().trim();
+    if (!fallbackImageUrl) {
       throw new StagedRemotionRenderError(
         "clip_url_missing",
         `Approved video clip URL is missing for shot ${shot.shotId}`,
@@ -932,7 +988,8 @@ export async function submitStagedRemotionFinalRender(
     }
     return {
       shot,
-      url: resolveStagedFinalRenderAssetUrl(assetUrl, input.publicUrl),
+      role: "image" as const,
+      url: resolveStagedFinalRenderAssetUrl(fallbackImageUrl, input.publicUrl),
     };
   });
 
@@ -944,8 +1001,21 @@ export async function submitStagedRemotionFinalRender(
   }
 
   const staged = await Promise.all(
-    orderedClips.map(item => stageClip(item.url, item.shot.durationSeconds, input.publicUrl)),
+    orderedClips.map(item => item.role === "video"
+      ? stageClip(item.url, item.shot.durationSeconds, input.publicUrl)
+      : stageImage(item.url, input.publicUrl)),
   );
+  const clipDurationsSec = orderedClips.map((item, index) => {
+    if (item.role === "video") return (staged[index] as StagedClipProbeResult).durationSec;
+    const duration = Number(item.shot.durationSeconds);
+    if (!Number.isFinite(duration) || duration <= 0) {
+      throw new StagedRemotionRenderError(
+        "fallback_image_duration_missing",
+        `Fallback image for shot ${item.shot.shotId} needs an approved positive shot duration`,
+      );
+    }
+    return duration;
+  });
 
   const subtitlePresetId: StagedSubtitlePresetId =
     (input.subtitlePresetId as StagedSubtitlePresetId) || "classic_box";
@@ -988,7 +1058,9 @@ export async function submitStagedRemotionFinalRender(
   const { template, durationInFrames } = buildStagedRemotionTemplate({
     clips: orderedClips.map((item, index) => ({
       url: workerClipUrls[index],
-      durationSec: staged[index].durationSec,
+      durationSec: clipDurationsSec[index],
+      type: item.role,
+      ...(item.role === "image" ? { fallbackShotId: item.shot.shotId } : {}),
     })),
     audio: audioIncluded ? { url: workerAudioUrl! } : null,
     overlayText: input.overlayText ?? null,
@@ -1000,16 +1072,16 @@ export async function submitStagedRemotionFinalRender(
     ? buildStagedCaptionLines({
         shots: orderedClips.map(item => ({
           shotId: item.shot.shotId,
-          dialogue: item.shot.dialogue,
-          dialogueTurns: item.shot.dialogueTurns,
+          dialogue: item.role === "image" ? "" : item.shot.dialogue,
+          dialogueTurns: item.role === "image" ? undefined : item.shot.dialogueTurns,
         })),
-        clipDurationsSec: staged.map(clip => clip.durationSec),
+        clipDurationsSec,
       })
     : undefined;
 
   const assetManifestSources = [
     ...orderedClips.map((item, index) => ({
-      role: "video" as const,
+      role: item.role,
       url: workerClipUrls[index],
       sha256: staged[index].sha256,
     })),

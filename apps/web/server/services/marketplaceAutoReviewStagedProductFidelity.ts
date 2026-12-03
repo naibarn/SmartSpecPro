@@ -18,6 +18,122 @@ const referenceAssessmentSchema = z.object({
 });
 const MAX_VISION_REFERENCES = 8;
 
+/**
+ * Read-model only Product Truth projection.  It deliberately consumes the
+ * already persisted frame-fidelity receipt: asking vision a second time here
+ * would spend credits and could turn an advisory panel into a second gate.
+ */
+export type StagedProductTruthCoverage = "verified" | "mismatch" | "unknown";
+
+export type StagedProductTruthProjection = {
+  status: "PASS" | "WARNING" | "NEEDS_REVIEW" | "REPAIR_REQUIRED";
+  artifactHash: string | null;
+  referenceManifestHash?: string;
+  product: {
+    sku?: string;
+    variant?: string;
+  };
+  coverage: {
+    sku: StagedProductTruthCoverage;
+    variant: StagedProductTruthCoverage;
+    reference: StagedProductTruthCoverage;
+    appearance: StagedProductTruthCoverage;
+    scale: StagedProductTruthCoverage;
+    label: StagedProductTruthCoverage;
+  };
+  sources: Array<{
+    field: "sku" | "variant" | "reference" | "appearance" | "scale" | "label";
+    source: "product_snapshot" | "reference_manifest" | "staged_product_fidelity";
+    artifactHash?: string;
+    verdict?: StagedProductFidelity["verdict"];
+    reason?: StagedProductFidelity["reason"];
+  }>;
+  advisory: true;
+  reasonCodes: string[];
+};
+
+function truthText(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const cleaned = value.trim();
+  return cleaned ? Array.from(cleaned).slice(0, 160).join("") : undefined;
+}
+
+/**
+ * Projects only what existing evidence can prove about the generated output.
+ * SKU/variant declarations identify the intended product but are never marked
+ * verified from a frame unless an explicit SKU/variant recognizer is added.
+ * Likewise, this fidelity receipt does not read labels or measure real-world
+ * scale, so those fields remain unknown rather than fabricated.
+ */
+export function projectStagedProductTruthEvidence(input: {
+  imageArtifactHash?: string | null;
+  productFidelity?: StagedProductFidelity | null;
+  referenceManifestHash?: string;
+  product?: { sku?: unknown; variant?: unknown };
+}): StagedProductTruthProjection {
+  const artifactHash = truthText(input.imageArtifactHash);
+  const fidelity = input.productFidelity && artifactHash &&
+    input.productFidelity.imageArtifactHash === artifactHash
+    ? input.productFidelity
+    : null;
+  const sku = truthText(input.product?.sku);
+  const variant = truthText(input.product?.variant);
+  const sources: StagedProductTruthProjection["sources"] = [];
+  if (sku) sources.push({ field: "sku", source: "product_snapshot" });
+  if (variant) sources.push({ field: "variant", source: "product_snapshot" });
+  if (input.referenceManifestHash) {
+    sources.push({ field: "reference", source: "reference_manifest" });
+  }
+  if (fidelity) {
+    sources.push({
+      field: "appearance",
+      source: "staged_product_fidelity",
+      artifactHash,
+      verdict: fidelity.verdict,
+      reason: fidelity.reason,
+    });
+  }
+  const appearance: StagedProductTruthCoverage = fidelity?.verdict === "matched"
+    ? "verified"
+    : fidelity?.verdict === "mismatch"
+      ? "mismatch"
+      : "unknown";
+  const reference: StagedProductTruthCoverage = input.referenceManifestHash && fidelity
+    ? appearance
+    : "unknown";
+  const reasonCodes = [
+    ...(fidelity?.verdict === "mismatch"
+      ? [`product_appearance_mismatch:${fidelity.reason}`]
+      : []),
+    ...(!fidelity ? ["product_fidelity_unavailable"] : []),
+    "product_scale_not_verified",
+    "product_label_not_verified",
+    ...(sku ? ["sku_declared_not_frame_verified"] : []),
+    ...(variant ? ["variant_declared_not_frame_verified"] : []),
+  ];
+  return {
+    status: appearance === "mismatch"
+      ? "REPAIR_REQUIRED"
+      : appearance === "verified"
+        ? "WARNING"
+        : "NEEDS_REVIEW",
+    artifactHash: artifactHash ?? null,
+    ...(input.referenceManifestHash ? { referenceManifestHash: input.referenceManifestHash } : {}),
+    product: { ...(sku ? { sku } : {}), ...(variant ? { variant } : {}) },
+    coverage: {
+      sku: "unknown",
+      variant: "unknown",
+      reference,
+      appearance,
+      scale: "unknown",
+      label: "unknown",
+    },
+    sources,
+    advisory: true,
+    reasonCodes,
+  };
+}
+
 type VisionContext = {
   userId: number;
   tenantId: string;

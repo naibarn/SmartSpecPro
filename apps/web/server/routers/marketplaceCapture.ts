@@ -1197,6 +1197,13 @@ export const marketplaceCaptureRouter = router({
     .input(
       z.object({
         productId: z.string().min(1).max(64),
+        creativeDirection: z.object({
+          enabled: z.literal(true),
+          mode: z.enum(["standard", "creative", "high_creative", "experimental", "auto"]).optional(),
+          format: z.enum(["product_cinematic", "product_detail_reveal", "product_faq", "motion_graphics_product_breakdown"]).optional(),
+          hook: z.enum(["visual_reveal", "product_question", "decision_guide"]).optional(),
+          audience: z.string().trim().max(120).optional(),
+        }).strict().optional(),
         workflowMode: z.enum(["standard", "job_workbench"]).optional(),
         creationIntent: z
           .enum(["storyboard", "video", "auto_review_video"])
@@ -2831,11 +2838,11 @@ export const marketplaceCaptureRouter = router({
     ),
 
   submitStagedAutoReviewFinalRender: protectedProcedure
-    .input(z.object({ runId: z.string().min(1).max(64) }))
+    .input(z.object({ runId: z.string().min(1).max(64), recheckDraft: z.boolean().optional() }))
     .output(z.any())
     .mutation(async ({ input, ctx }) =>
       submitStagedAutoReviewFinalRender({
-        runId: input.runId,
+        ...input,
         auth: authFromCtx(ctx),
         runtime: { publicUrl: (await getAppRuntimeConfig()).publicUrl },
       })

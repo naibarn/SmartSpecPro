@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { readMarketplacePrivateRenderDraft } from "./marketplaceAutoReviewPrivateRenderDraft";
 import { createHash } from "node:crypto";
 import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
@@ -118,6 +119,7 @@ import {
 import {
   assessStagedProductReferenceImages,
   currentStagedProductReferenceAssessment,
+  projectStagedProductTruthEvidence,
   stagedProductReferenceSet,
 } from "./marketplaceAutoReviewStagedProductFidelity";
 import { stageMarketplaceInlineImageReferences } from "./mediaGenerationService";
@@ -556,6 +558,7 @@ function clearStagedShotRenderRefs(
     stagedRenderManifestHash: _stagedRenderManifestHash,
     stagedRenderPlanRevision: _stagedRenderPlanRevision,
     stagedRenderFinalizationBlocker: _stagedRenderFinalizationBlocker,
+    privateRenderDraft: _privateRenderDraft,
     resultLibraryItemId: _resultLibraryItemId,
     renderArtifactProbe: _renderArtifactProbe,
     finalRenderQaEnvelope: _finalRenderQaEnvelope,
@@ -579,6 +582,8 @@ function clearStagedShotRenderResult(value: unknown) {
     libraryItemId: _libraryItemId,
     jobId: _jobId,
     cached: _cached,
+    privateRenderDraft: _privateRenderDraft,
+    finalizationBlocked: _finalizationBlocked,
     publishableAssetPackage: _publishableAssetPackage,
     ...cleanResult
   } = record(value);
@@ -1064,15 +1069,21 @@ export async function getStagedAutoReviewCheckpointState(
   const renderJobIdForArtifact =
     stagedTextOrEmpty((metadata as Record<string, any>).renderJobId) ||
     stagedTextOrEmpty((run as Record<string, any>).renderJobId);
+  const privateRenderDraft = readMarketplacePrivateRenderDraft(base.privateRenderDraft, renderJobIdForArtifact);
   let publishedRenderArtifactUrl = "";
   if (
     renderJobIdForArtifact &&
+    !privateRenderDraft &&
     !stagedTextOrEmpty((metadata as Record<string, any>).renderUrl)
   ) {
     const [renderJobRow] = await db
       .select({ outputJson: workerJobs.outputJson, status: workerJobs.status })
       .from(workerJobs)
-      .where(eq(workerJobs.id, renderJobIdForArtifact))
+      .where(and(
+        eq(workerJobs.id, renderJobIdForArtifact),
+        eq(workerJobs.requestedByUserId, auth.userId),
+        eq(workerJobs.tenantId, requireStagedTenantId(auth.tenantId, run.tenantId))
+      ))
       .limit(1);
     if (renderJobRow && renderJobRow.status === "completed") {
       const output = (renderJobRow.outputJson ?? {}) as Record<string, any>;
@@ -1185,6 +1196,14 @@ export async function getStagedAutoReviewCheckpointState(
       productReferenceNeedsSelection: productVisible &&
         stagedProductReferenceNeedsSelection(productReferences.status, productReferences.bundle),
       productFidelity: getStagedProductFidelity(shot),
+      ...(productVisible ? {
+        productTruthEvidence: projectStagedProductTruthEvidence({
+          imageArtifactHash: shot.imageArtifactHash,
+          productFidelity: getStagedProductFidelity(shot),
+          referenceManifestHash: stagedTextOrEmpty(stagedPipeline?.plan?.referenceManifestHash) || undefined,
+          product: { sku: record(base.productTruth).sku, variant: record(base.productTruth).variant },
+        }),
+      } : {}),
       videoArtifactUrl: safeArtifactUrl(shot.videoArtifactUrl),
       imageTaskStatus: stagedTaskStatus(stagedPipeline, `image:${shot.shotId}`),
       videoTaskStatus: stagedTaskStatus(stagedPipeline, `video:${shot.shotId}`),
@@ -1425,8 +1444,10 @@ export async function getStagedAutoReviewCheckpointState(
       // artifact URL remains visible while finalization is still pending.
       outputUrl:
         stagedTextOrEmpty((metadata as Record<string, any>).renderUrl) ||
+        privateRenderDraft?.outputUrl ||
         publishedRenderArtifactUrl ||
         null,
+      privateDraftReady: Boolean(privateRenderDraft),
       /** True when the file is playable but Library finalization has not
        *  completed yet — the panel says so instead of implying it is done. */
       awaitingFinalization: Boolean(
@@ -7100,6 +7121,7 @@ export async function redraftStagedAutoReviewPlan(input: {
     userId: input.auth.userId,
     tenantId,
     product: current.product,
+    ...(record(base.creativeDirection).enabled === true ? { creativeDirection: base.creativeDirection as any } : {}),
     referenceManifestHash: current.referenceManifestHash,
     revision: metadata.planReview.planRevision + 1,
     reviewTone,

@@ -62,6 +62,7 @@ import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm/ConfirmProvider";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { useTenantFeatureFlags } from "@/hooks/useTenantFeatureFlag";
+import { Selector } from "@astryxdesign/core/Selector";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { MarketplaceInsightsSection } from "@/components/marketplace/MarketplaceInsightsSection";
 import { MarketplaceAutoReviewLaunchModeSwitch } from "@/components/marketplaceCapture/MarketplaceAutoReviewLaunchModeSwitch";
@@ -310,6 +311,23 @@ type AutoReviewImageModel = string;
 // the server falls back to its own "balanced" default). Values must match
 // the router's own enum verbatim (server/routers/marketplaceCapture.ts
 // `startAutoReview` input, `qualityMode`) — never invent new strings here.
+const creativeModeOptions = [
+  { value: "legacy", label: "รูปแบบเดิม" },
+  { value: "auto", label: "ให้ระบบเลือก" },
+  { value: "standard", label: "มาตรฐาน (Standard)" },
+  { value: "creative", label: "สร้างสรรค์ (Creative)" },
+  { value: "high_creative", label: "สร้างสรรค์สูง (High Creative)" },
+  { value: "experimental", label: "ทดลอง (Experimental)" },
+] as const;
+
+const creativeFormatOptions = [
+  { value: "auto", label: "ให้ระบบเลือก" },
+  { value: "product_cinematic", label: "ภาพยนตร์สินค้า" },
+  { value: "product_detail_reveal", label: "เปิดเผยรายละเอียดสินค้า" },
+  { value: "product_faq", label: "คำถามเกี่ยวกับสินค้า" },
+  { value: "motion_graphics_product_breakdown", label: "อธิบายสินค้าด้วย Motion Graphics" },
+] as const;
+
 type AutoReviewQualityMode =
   | ""
   | "fast_draft"
@@ -2684,6 +2702,10 @@ export default function MarketplaceCaptureProductDetail() {
   // today's behavior exactly. Persisted per productId (route has no `key`,
   // so this component instance can survive a product-to-product
   // navigation) via the safe localStorage helpers above.
+  const [creativeMode, setCreativeMode] =
+    useState<(typeof creativeModeOptions)[number]["value"]>("legacy");
+  const [creativeFormat, setCreativeFormat] =
+    useState<(typeof creativeFormatOptions)[number]["value"]>("auto");
   const [autoReviewQualityMode, setAutoReviewQualityMode] =
     useState<AutoReviewQualityMode>(() =>
       loadStoredAutoReviewQualityMode(productId)
@@ -6094,6 +6116,13 @@ export default function MarketplaceCaptureProductDetail() {
       startAutoReviewMutation.mutate({
         productId,
         creationIntent: action,
+        ...(creativeMode !== "legacy" && requestedFrameStrategy === "sequential_shot_storyboard"
+          ? { creativeDirection: {
+              enabled: true as const,
+              mode: creativeMode,
+              ...(creativeFormat !== "auto" ? { format: creativeFormat } : {}),
+            } }
+          : {}),
         outputMode: requestedOutputMode,
         frameStrategy: requestedFrameStrategy,
         audioStrategy: requestedAudioStrategy,
@@ -6139,6 +6168,8 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewMotionDirection,
       autoReviewCharacterPresenceMode,
       autoReviewQualityMode,
+      creativeMode,
+      creativeFormat,
       autoReviewVisionQaModel,
       autoReviewOverlayTextMode,
       autoReviewRunItems,
@@ -9154,6 +9185,28 @@ export default function MarketplaceCaptureProductDetail() {
                           {autoReviewQualityModeEstimateText}
                         </p>
                       </div>
+                    ) : null}
+                    {sequentialStrategyEnabled && sequentialStrategySelected ? (
+                      <Selector
+                        label="แนวทางการกำกับวิดีโอ"
+                        options={[...creativeModeOptions]}
+                        value={creativeMode}
+                        onChange={value => {
+                          const option = creativeModeOptions.find(item => item.value === value);
+                          if (option) setCreativeMode(option.value);
+                        }}
+                      />
+                    ) : null}
+                    {sequentialStrategyEnabled && sequentialStrategySelected && creativeMode !== "legacy" ? (
+                      <Selector
+                        label="รูปแบบการนำเสนอสินค้า"
+                        options={[...creativeFormatOptions]}
+                        value={creativeFormat}
+                        onChange={value => {
+                          const option = creativeFormatOptions.find(item => item.value === value);
+                          if (option) setCreativeFormat(option.value);
+                        }}
+                      />
                     ) : null}
                     <div className="rounded-lg border bg-slate-50 p-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">

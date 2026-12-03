@@ -586,11 +586,11 @@ export function StagedCheckpointReviewSurface(props: {
     if (!url) throw new Error("เซิร์ฟเวอร์ไม่ได้คืน URL ของภาพ");
     return url;
   };
-  const onSubmitFinalRender = () => {
+  const onSubmitFinalRender = (recheckDraft?: boolean) => {
     // Deliberately NOT gated on `requireStateDigest()` — this mutation takes
     // no digest, so a not-yet-loaded snapshot is irrelevant to it and
     // blocking on one would be another silent dead button.
-    submitFinalRenderMutation.mutate({ runId });
+    submitFinalRenderMutation.mutate(recheckDraft ? { runId, recheckDraft } : { runId });
   };
   const onRetry = (input: StagedCheckpointRetry) => {
     if (!requireStateDigest()) return;

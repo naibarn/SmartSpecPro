@@ -10,6 +10,12 @@ import {
   storageReadText,
   storageResolveUrl,
 } from "../storage";
+import { parseManagedMediaUrl } from "./managedMediaAccessService";
+import {
+  probeMarketplacePrivateRenderArtifact,
+  readMarketplacePrivateRenderDraft,
+} from "./marketplaceAutoReviewPrivateRenderDraft";
+import type { MarketplaceCreativeDirectionRequest } from "./marketplaceAutoReviewCreativeFormat";
 import { getAppRuntimeConfig } from "./appRuntimeConfig";
 import { loadEnabledLlmModelRows } from "./enabledLlmModels";
 import { selectLlmModelCandidates } from "./intelligentModelSelector";
@@ -20576,6 +20582,7 @@ async function claimMarketplaceAutoReviewAdvanceLease(params: {
   run: MarketplaceAutoReviewRun;
   auth: AuthContext;
   runtime: RuntimeContext;
+  recheckDraft?: boolean;
 }): Promise<{
   claimed: boolean;
   ownerToken: string;
@@ -20709,7 +20716,7 @@ async function claimMarketplaceAutoReviewAdvanceLease(params: {
         eq(marketplaceAutoReviewRuns.id, params.run.id),
         inArray(
           marketplaceAutoReviewRuns.status,
-          ADVANCE_CLAIMABLE_RUN_STATUSES
+          params.recheckDraft ? ["completed"] : ADVANCE_CLAIMABLE_RUN_STATUSES
         ),
         or(...leaseClaimClauses)
       )
@@ -24271,6 +24278,7 @@ export type MarketplaceAutoReviewStartInput = {
   dialogueLanguage?: SequentialStoryboardLanguage | null;
   promptLanguage?: SequentialStoryboardLanguage | null;
   creativeBrief?: string | null;
+  creativeDirection?: MarketplaceCreativeDirectionRequest;
   motionDirection?: string | null;
   characterPresenceMode?: MarketplaceAutoReviewCharacterPresenceMode | null;
   qualityMode?: MarketplaceAutoReviewQualityModeInput | null;
@@ -24836,6 +24844,12 @@ export async function startMarketplaceAutoReviewRun(
             planningArchitectureVersion: 1,
             humanApprovalPolicy: "all_checkpoints_required" as const,
           }
+        : {}),
+      ...(isStagedArchitecture && input.creativeDirection?.enabled === true
+        ? { creativeDirection: {
+            ...input.creativeDirection,
+            capabilities: { motionGraphics: outputMode === "full_video" },
+          } }
         : {}),
       productId: input.productId,
       creationIntent: input.creationIntent ?? referenceAnchors.creationIntent,
@@ -36526,6 +36540,7 @@ export function clearStagedRenderRefsFromMetadataForTest(
     renderResultUrl: _clearedRenderResultUrl,
     stagedRenderManifestHash: _clearedStagedRenderManifestHash,
     stagedRenderPlanRevision: _clearedStagedRenderPlanRevision,
+    privateRenderDraft: _clearedPrivateRenderDraft,
     resultLibraryItemId: _clearedResultLibraryItemId,
     renderArtifactProbe: _clearedRenderArtifactProbe,
     finalRenderQaEnvelope: _clearedFinalRenderQaEnvelope,
@@ -36549,6 +36564,8 @@ export function clearStagedRenderRefsFromResultJsonForTest(
     libraryItemId: _clearedLibraryItemId,
     jobId: _clearedJobId,
     cached: _clearedCached,
+    privateRenderDraft: _clearedPrivateRenderDraft,
+    finalizationBlocked: _clearedFinalizationBlocked,
     publishableAssetPackage: _clearedPublishableAssetPackage,
     ...resultWithoutRenderRefs
   } = asRecord(resultJson);
@@ -36894,9 +36911,15 @@ async function reconcileStagedRemotionFinalRender(params: {
   run: MarketplaceAutoReviewRun;
   plan: AutoReviewPlan;
   metadata: RunMetadata;
+  recheckDraft?: boolean;
 }): Promise<void> {
   const jobId = cleanText(params.metadata.renderJobId);
   if (!jobId) return;
+  const currentDraft = readMarketplacePrivateRenderDraft(
+    params.metadata.privateRenderDraft,
+    jobId
+  );
+  if (currentDraft && !params.recheckDraft) return;
   const finalizationBlocker = asRecord(
     params.metadata.stagedRenderFinalizationBlocker
   );
@@ -36909,7 +36932,11 @@ async function reconcileStagedRemotionFinalRender(params: {
   const [job] = await params.db
     .select()
     .from(workerJobs)
-    .where(eq(workerJobs.id, jobId))
+    .where(and(
+      eq(workerJobs.id, jobId),
+      eq(workerJobs.tenantId, params.tenantId),
+      eq(workerJobs.requestedByUserId, params.auth.userId)
+    ))
     .limit(1);
   if (!job) {
     if (isTimedOutSince(params.metadata.renderSubmittedAt)) {
@@ -37057,19 +37084,71 @@ async function reconcileStagedRemotionFinalRender(params: {
     /^https?:\/\//i.test(outputUrl) || !publicOrigin
       ? outputUrl
       : new URL(outputUrl, publicOrigin).toString();
-  const renderArtifactProbe = await probeStagedRemotionWorkerArtifact({
-    db: params.db,
-    runId: params.run.id,
-    job: job as WorkerJob,
-    resultUrl: absoluteOutputUrl,
-  });
+  const resolvedUrl = /^https?:\/\//i.test(outputUrl)
+    ? new URL(outputUrl).pathname
+    : outputUrl;
+  const workerOutput = asRecord(job.outputJson);
+  const outputRef = asRecord(workerOutput.outputArtifactRef);
+  const managed = parseManagedMediaUrl(resolvedUrl);
+  const storageRef = cleanText(outputRef.storageRef) ||
+    (managed?.kind === "storage" ? managed.key : rawOutputUrl);
+  const workerStoragePrefix = `worker-artifacts/${params.tenantId}/${jobId}/`;
+  let privateArtifact: Awaited<ReturnType<typeof probeMarketplacePrivateRenderArtifact>> = null;
+  if (storageRef.startsWith(workerStoragePrefix)) {
+    const artifactId = cleanText(outputRef.artifactId);
+    const [receipt] = await params.db.select().from(workerArtifacts).where(and(
+      eq(workerArtifacts.workerJobId, jobId),
+      eq(workerArtifacts.storageRef, storageRef),
+      eq(workerArtifacts.artifactType, "remotion_render_mp4"),
+      artifactId ? eq(workerArtifacts.id, artifactId) : undefined
+    )).limit(1);
+    privateArtifact = await probeMarketplacePrivateRenderArtifact({
+      receipt,
+      jobId,
+      storageRef,
+      head: storageHeadFile,
+    });
+  }
+  if (currentDraft && (
+    !privateArtifact ||
+    currentDraft.artifactId !== privateArtifact.artifactId ||
+    currentDraft.checksumSha256 !== privateArtifact.checksumSha256
+  )) {
+    throw new Error("staged_render_draft_artifact_changed");
+  }
+  const finalOutputUrl = privateArtifact?.outputUrl || absoluteOutputUrl;
+  const renderArtifactProbe = privateArtifact
+    ? {
+        probeId: `render-probe:${params.run.id}:${privateArtifact.checksumSha256.slice(0, 12)}`,
+        status: "passed",
+        resultUrl: finalOutputUrl,
+        checkedAt: nowIso(),
+        method: "worker_mp4_receipt_and_storage_head",
+        contentType: "video/mp4",
+        sizeBytes: privateArtifact.sizeBytes,
+        checksumSha256: privateArtifact.checksumSha256,
+        checks: ["worker_receipt", "storage_size_matches"],
+      }
+    : storageRef.startsWith(workerStoragePrefix)
+      ? { status: "failed", reasonCodes: ["worker_render_artifact_unverified"] }
+      : await probeStagedRemotionWorkerArtifact({
+          db: params.db,
+          runId: params.run.id,
+          job: job as WorkerJob,
+          resultUrl: finalOutputUrl,
+        });
   const audioContinuityQaEnvelope = stagedRenderAudioContinuityQa(
     params.metadata,
     params.run.id,
     params.plan
   );
+  const {
+    privateRenderDraft: _privateRenderDraft,
+    stagedRenderFinalizationBlocker: _oldFinalizationBlocker,
+    ...metadataForPromotion
+  } = params.metadata;
   const metadataWithProbe = withUpdatedCreditSummary({
-    ...params.metadata,
+    ...metadataForPromotion,
     renderArtifactProbe,
     // Continuity QA envelopes. The LEGACY pipeline produces these from its own
     // automated passes; the STAGED pipeline replaces those passes with
@@ -37142,18 +37221,85 @@ async function reconcileStagedRemotionFinalRender(params: {
   if (!audioContinuityQaEnvelope) {
     delete metadataWithProbe.audioContinuityQaEnvelope;
   }
-  let preLibraryFinalizedMetadata: RunMetadata;
+  let libraryResult: Awaited<ReturnType<typeof addRenderResultToLibrary>>;
   try {
-    preLibraryFinalizedMetadata = buildRenderFinalizationMetadata({
+    const preLibraryFinalizedMetadata = buildRenderFinalizationMetadata({
       run: params.run,
       plan: params.plan,
       metadata: metadataWithProbe,
       jobId,
-      resultUrl: absoluteOutputUrl,
+      resultUrl: finalOutputUrl,
       libraryItemId: null,
       allowPendingLibraryLink: true,
     });
+    libraryResult = await addRenderResultToLibrary({
+      db: params.db,
+      tenantId: params.tenantId,
+      auth: params.auth,
+      run: {
+        ...params.run,
+        metadataJson: preLibraryFinalizedMetadata,
+      } as MarketplaceAutoReviewRun,
+      plan: params.plan,
+      jobId,
+      sourceUrl: finalOutputUrl,
+      librarySourceUrl: privateArtifact?.outputUrl ?? stagedRenderLibrarySourceUrl(outputUrl, absoluteOutputUrl),
+      finalizedMetadata: preLibraryFinalizedMetadata,
+    });
   } catch (error) {
+    if (privateArtifact) {
+      const draft = {
+        jobId,
+        artifactId: privateArtifact.artifactId,
+        checksumSha256: privateArtifact.checksumSha256,
+        outputUrl: privateArtifact.outputUrl,
+        reasonCode: "finalization_evidence_pending",
+      };
+      await upsertRunStage({
+        db: params.db,
+        runId: params.run.id,
+        stageKey: "render",
+        stageOrder: stageIndex("render", FULL_VIDEO_STAGES),
+        status: "completed_with_warnings",
+        output: {
+          jobId,
+          renderEngine: "remotion_queue",
+          resultUrl: draft.outputUrl,
+          statusDetail: {
+            state: "completed_with_warnings",
+            severity: "warning",
+            reasonCodes: [draft.reasonCode],
+            safeMessage: "วิดีโอร่างพร้อมดู · รอตรวจหลักฐานก่อนเผยแพร่",
+            userActionRequired: false,
+            retryable: true,
+          },
+        },
+        stageCompletionEvidence: {
+          requiredRefs: ["renderArtifactProbe", "privateRenderDraft"],
+          artifactRefs: [`worker-artifact:${draft.artifactId}`],
+          policyRefs: ["private-render-draft"],
+        },
+      });
+      await updateRun({
+        db: params.db,
+        runId: params.run.id,
+        status: "completed",
+        currentStage: "render",
+        resultLibraryItemId: null,
+        errorMessage: null,
+        completedAt: params.run.completedAt ?? nowDate(),
+        resultJson: {
+          ...clearStagedRenderRefsFromResultJsonForTest(params.run.resultJson),
+          privateRenderDraft: draft,
+        },
+        metadataJson: {
+          ...metadataWithProbe,
+          privateRenderDraft: draft,
+        },
+      });
+      return;
+    }
+
     const reasonCode = "render_finalization_evidence_invalid";
     const missingRefs = ["finalizationEvidence"];
     const safeMessage =
@@ -37177,7 +37323,7 @@ async function reconcileStagedRemotionFinalRender(params: {
       errorMessage: `STAGED_RENDER_FINALIZATION_BLOCKED:${reasonCode}`,
       resultJson: {
         ...asRecord(params.run.resultJson),
-        renderUrl: absoluteOutputUrl,
+        ...(renderArtifactProbe.status === "passed" ? { renderUrl: finalOutputUrl } : {}),
         jobId,
         finalizationBlocked: true,
       },
@@ -37192,7 +37338,7 @@ async function reconcileStagedRemotionFinalRender(params: {
       errorMessage: `STAGED_RENDER_FINALIZATION_BLOCKED:${reasonCode}`,
       output: {
         jobId,
-        resultUrl: absoluteOutputUrl,
+        ...(renderArtifactProbe.status === "passed" ? { resultUrl: finalOutputUrl } : {}),
         renderEngine: "remotion_queue",
         statusDetail: {
           state: "render_finalization_evidence_blocked",
@@ -37206,9 +37352,7 @@ async function reconcileStagedRemotionFinalRender(params: {
       },
       stageCompletionEvidence: {
         status: "user_blocked",
-        requiredRefs: missingAudioQa
-          ? ["renderResultUrl", "audioContinuityQaEnvelope"]
-          : ["renderResultUrl", "finalizationEvidence"],
+        requiredRefs: ["renderResultUrl", "finalizationEvidence"],
         artifactRefs: [absoluteOutputUrl, `worker-job:${jobId}`],
         policyRefs: ["final-render-evidence-required"],
         missingRefs,
@@ -37216,23 +37360,6 @@ async function reconcileStagedRemotionFinalRender(params: {
     });
     return;
   }
-  const libraryResult = await addRenderResultToLibrary({
-    db: params.db,
-    tenantId: params.tenantId,
-    auth: params.auth,
-    run: {
-      ...params.run,
-      metadataJson: preLibraryFinalizedMetadata,
-    } as MarketplaceAutoReviewRun,
-    plan: params.plan,
-    jobId,
-    sourceUrl: absoluteOutputUrl,
-    librarySourceUrl: stagedRenderLibrarySourceUrl(
-      outputUrl,
-      absoluteOutputUrl,
-    ),
-    finalizedMetadata: preLibraryFinalizedMetadata,
-  });
   const libraryItemId = libraryResult.libraryItemId;
   const finalizedMetadata = libraryResult.finalizedMetadata;
   await upsertRunStage({
@@ -37243,7 +37370,7 @@ async function reconcileStagedRemotionFinalRender(params: {
     status: "completed",
     output: {
       jobId,
-      resultUrl: absoluteOutputUrl,
+      resultUrl: finalOutputUrl,
       renderEngine: "remotion_queue",
     },
     stageCompletionEvidence: {
@@ -37253,7 +37380,7 @@ async function reconcileStagedRemotionFinalRender(params: {
         "renderStorageEnvelope",
         "renderDistributionProfile",
       ],
-      artifactRefs: [absoluteOutputUrl, `worker-job:${jobId}`],
+      artifactRefs: [finalOutputUrl, `worker-job:${jobId}`],
       qaVerdictRefs: [
         cleanText(
           asRecord(finalizedMetadata.finalRenderQaEnvelope).qaEnvelopeId
@@ -37281,7 +37408,7 @@ async function reconcileStagedRemotionFinalRender(params: {
     stageKey: "library_finalize",
     stageOrder: stageIndex("library_finalize", FULL_VIDEO_STAGES),
     status: "completed",
-    output: { libraryItemId, resultUrl: outputUrl },
+    output: { libraryItemId, resultUrl: finalOutputUrl },
     stageCompletionEvidence: {
       requiredRefs: [
         "libraryItemId",
@@ -37291,7 +37418,7 @@ async function reconcileStagedRemotionFinalRender(params: {
         "renderArtifactProbe",
         "finalQaRefs",
       ],
-      artifactRefs: [`libraryItem:${libraryItemId}`, outputUrl],
+      artifactRefs: [`libraryItem:${libraryItemId}`, finalOutputUrl],
       qaVerdictRefs: [
         cleanText(
           asRecord(finalizedMetadata.finalRenderQaEnvelope).qaEnvelopeId
@@ -37317,7 +37444,7 @@ async function reconcileStagedRemotionFinalRender(params: {
     currentStage: "library_finalize",
     resultLibraryItemId: libraryItemId,
     resultJson: {
-      renderUrl: outputUrl,
+      renderUrl: finalOutputUrl,
       libraryItemId,
       jobId,
       publishableAssetPackage: finalizedMetadata.publishableAssetPackage,
@@ -37353,6 +37480,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
   runId: string;
   auth: AuthContext;
   runtime?: RuntimeContext;
+  recheckDraft?: boolean;
 }) {
   const db = await getDb();
   if (!db)
@@ -37368,6 +37496,26 @@ export async function submitStagedAutoReviewFinalRender(input: {
     });
   }
   let metadata = asRecord(run.metadataJson) as RunMetadata;
+  if (input.recheckDraft) {
+    const draft = readMarketplacePrivateRenderDraft(metadata.privateRenderDraft, cleanText(run.renderJobId));
+    if (run.status !== "completed" || !draft || !stagedRenderSnapshotMatchesCurrent(metadata)) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "staged_render_draft_changed" });
+    }
+    const recheck = await enqueueMarketplaceAutoReviewWorkerJob({
+      tenantId: tenantIdForRun(run, input.auth),
+      userId: input.auth.userId,
+      runId: run.id,
+      operation: {
+        operation: "advance_run",
+        runId: run.id,
+        targetStage: "render",
+        reconcileOnly: true,
+      },
+      idempotencyKey: `marketplace-auto-review:${run.id}:recheck-draft:${draft.jobId}:${Math.floor(Date.now() / 60_000)}`,
+      priority: 50,
+    });
+    return { ...recheck, recheckingDraft: true };
+  }
   // A live render remains idempotent. Terminal failures are immutable worker
   // rows, so clear only those stale references and give the next submit a new
   // render-attempt identity.
@@ -37687,10 +37835,14 @@ async function advanceMarketplaceAutoReviewStagedArchitecture(params: {
         run: refreshed,
         plan,
         metadata,
+        recheckDraft: params.reconcileOnly,
       });
       return getMarketplaceAutoReviewRun(run.id, params.auth);
     }
 
+    if (params.run.status === "completed" && params.reconcileOnly) {
+      return getMarketplaceAutoReviewRun(run.id, params.auth);
+    }
     const renderJobId =
       cleanText(initialMetadata.renderJobId) || cleanText(run.renderJobId);
     const stagedPipeline = asRecord(initialMetadata.stagedPipeline);
@@ -37868,8 +38020,12 @@ export async function advanceMarketplaceAutoReviewRun(
       message: "Database unavailable",
     });
   let run = await reloadRun(db, runId, auth);
+  const recheckDraft = Boolean(
+    reconcileOnly && !targetShotIds?.length && run.status === "completed" &&
+    readMarketplacePrivateRenderDraft(asRecord(run.metadataJson).privateRenderDraft, cleanText(run.renderJobId))
+  );
   if (
-    run.status === "completed" ||
+    (run.status === "completed" && !recheckDraft) ||
     run.status === "failed" ||
     run.status === "cancelled"
   ) {
@@ -37936,6 +38092,7 @@ export async function advanceMarketplaceAutoReviewRun(
     run,
     auth,
     runtime,
+    recheckDraft,
   });
   if (!lease.claimed) {
     return getMarketplaceAutoReviewRun(runId, auth);
