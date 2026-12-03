@@ -1,8 +1,10 @@
-import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Link } from "wouter";
@@ -22,6 +24,13 @@ function humanize(value: unknown): string {
   return typeof value === "string"
     ? value.replaceAll("_", " ").toLowerCase().replace(/^\w/, letter => letter.toUpperCase())
     : "Unverified";
+}
+
+function statusLabel(value: unknown, thai: boolean): string {
+  if (value === "VERIFIED") return thai ? "ยืนยันแล้ว" : "Verified";
+  if (value === "UNVERIFIED") return thai ? "ยังไม่ยืนยัน" : "Unverified";
+  if (value === "CLASSIFICATION_REQUIRED") return thai ? "ต้องตรวจหมวดหมู่" : "Classification required";
+  return humanize(value);
 }
 
 function decisionText(value: unknown, thai: boolean): string {
@@ -73,10 +82,9 @@ export function MarketplaceAutoReviewCompliancePanel({ productId }: { productId:
     adLicense: "ใบอนุญาตโฆษณา",
     verification: "สถานะหลักฐาน",
     noAssessment: "ยังไม่มีผลตรวจสินค้า",
-    categoryUnknown: "ยังไม่ได้จัดประเภท",
     recheckFailed: "ตรวจสินค้าอีกครั้งไม่สำเร็จ งานที่บันทึกไว้ยังอยู่ กรุณาลองใหม่",
     recheckSaved: "บันทึกผลตรวจสินค้าแล้ว",
-    finalGate: "การตรวจนี้ครอบคลุมเฉพาะข้อมูลสินค้า การสร้างเรื่องยังทำต่อได้ในฐานะฉบับร่าง แต่ก่อนเผยแพร่ระบบจะตรวจบท สื่อ ใบอนุญาต และแพลตฟอร์มซ้ำ",
+    finalGate: "นี่เป็นการคัดกรองข้อมูลสินค้าเบื้องต้น ทำเรื่องหรือบันทึกร่างต่อได้ ก่อนเผยแพร่ระบบจะตรวจบท สื่อ ใบอนุญาต และแพลตฟอร์มอีกครั้ง",
     findings: "สิ่งที่ต้องตรวจสอบ",
     policies: "เวอร์ชันนโยบาย",
     source: "เปิดแหล่งนโยบาย",
@@ -92,10 +100,9 @@ export function MarketplaceAutoReviewCompliancePanel({ productId }: { productId:
     adLicense: "Advertising license",
     verification: "Evidence status",
     noAssessment: "No product assessment yet",
-    categoryUnknown: "Not classified yet",
     recheckFailed: "Product recheck failed. Saved work remains available; try again.",
     recheckSaved: "Product assessment saved",
-    finalGate: "This check covers product intake only. Story generation can continue as a draft; publishing rechecks the script, media, licenses, and platform rules.",
+    finalGate: "This is an initial product check. Continue the story or save a draft; publishing rechecks the script, media, licenses, and platform rules.",
     findings: "Items to review",
     policies: "Policy versions",
     source: "Open policy source",
@@ -113,14 +120,18 @@ export function MarketplaceAutoReviewCompliancePanel({ productId }: { productId:
   });
 
   if (profileQuery.isLoading) {
-    return <Text role="status">{copy.loading}</Text>;
+    return (
+      <Card padding={3}>
+        <Text role="status">{copy.loading}</Text>
+      </Card>
+    );
   }
 
   if (profileQuery.isError || !profileQuery.data) {
     return (
-      <Card>
-        <VStack gap={3} padding={3}>
-          <Heading level={2}>{copy.title}</Heading>
+      <Card padding={3}>
+        <VStack gap={2}>
+          <Heading level={3}>{copy.title}</Heading>
           <Text role="alert">{copy.unavailable}</Text>
           <Button label={copy.retry} variant="secondary" onClick={() => void profileQuery.refetch()} />
         </VStack>
@@ -135,32 +146,53 @@ export function MarketplaceAutoReviewCompliancePanel({ productId }: { productId:
   const passedIntake = assessment?.checkpoint === "PRODUCT_INTAKE" &&
     assessment.verificationStatus === "VERIFIED" && ["ALLOW", "WARN"].includes(assessment.decision);
   const assessmentIsUnverified = Boolean(assessment && assessment.verificationStatus !== "VERIFIED");
+  const decisionVariant = !assessment || assessmentIsUnverified
+    ? "warning"
+    : assessment.decision === "BLOCK"
+      ? "error"
+      : assessment.decision === "ALLOW"
+        ? "success"
+        : "warning";
+  const complianceStatuses = [
+    { key: "classification", label: copy.classification, value: profile.classificationStatus },
+    { key: "authorization", label: copy.authorization, value: profile.productAuthorizationStatus },
+    { key: "advertising-license", label: copy.adLicense, value: profile.advertisingAuthorizationStatus },
+    ...(assessment ? [{ key: "verification", label: copy.verification, value: assessment.verificationStatus }] : []),
+  ];
 
   return (
-    <Card>
-      <VStack gap={3} padding={3}>
-        <VStack gap={1}>
-          <Heading level={2}>{copy.title}</Heading>
-          {profileQuery.data.product.productName ? (
-            <Text type="supporting">{profileQuery.data.product.productName}</Text>
-          ) : null}
-          {assessment ? (
-            <>
-              <Text role={passedIntake ? "status" : "alert"} weight="semibold">
-                {assessmentIsUnverified && assessment.decision === "ALLOW"
-                  ? thai ? "ผลประเมิน ALLOW ยังไม่ยืนยัน" : "Provisional ALLOW · unverified"
-                  : decisionText(assessment.decision, thai)}
-              </Text>
-              {assessmentIsUnverified ? (
-                <Text role="alert" weight="semibold">
-                  {humanize(assessment.verificationStatus)} · {thai
-                    ? "ผลตรวจยังไม่ใช่การยืนยันสิทธิ์โฆษณา"
-                    : "Assessment is not verified advertising clearance"}
-                </Text>
-              ) : null}
-            </>
-          ) : <Text role="alert" weight="semibold">{copy.noAssessment}</Text>}
-        </VStack>
+    <Card padding={3}>
+      <VStack gap={2}>
+        <HStack gap={2} wrap="wrap" hAlign="between" vAlign="center">
+          <VStack gap={0.5}>
+            <Heading level={3}>{copy.title}</Heading>
+            {profileQuery.data.product.productName ? (
+              <Text type="supporting" maxLines={2}>{profileQuery.data.product.productName}</Text>
+            ) : null}
+          </VStack>
+          <HStack gap={1} vAlign="center">
+            <StatusDot
+              variant={decisionVariant}
+              label={assessment ? decisionText(assessment.decision, thai) : copy.noAssessment}
+            />
+            <Text
+              type="supporting"
+              role={assessment && passedIntake ? "status" : "alert"}
+              weight="semibold"
+            >
+              {assessmentIsUnverified && assessment?.decision === "ALLOW"
+                ? thai ? "ผลประเมิน ALLOW ยังไม่ยืนยัน" : "Provisional ALLOW · unverified"
+                : assessment ? decisionText(assessment.decision, thai) : copy.noAssessment}
+            </Text>
+          </HStack>
+        </HStack>
+        {assessmentIsUnverified ? (
+          <Text type="supporting" role="alert">
+            {statusLabel(assessment?.verificationStatus, thai)} · {thai
+              ? "ผลตรวจยังไม่ใช่การยืนยันสิทธิ์โฆษณา"
+              : "Assessment is not verified advertising clearance"}
+          </Text>
+        ) : null}
         <ProductComplianceRiskNotice
           productId={productId}
           lang={thai ? "th" : "en"}
@@ -177,40 +209,59 @@ export function MarketplaceAutoReviewCompliancePanel({ productId }: { productId:
           verificationStatus={assessment?.verificationStatus}
           compactSavedClassification
         />
-        <HStack gap={2} wrap="wrap">
-          <Badge label={`${copy.classification}: ${profile.categoryId ?? copy.categoryUnknown} · ${humanize(profile.classificationStatus)}`} variant={profile.classificationStatus === "VERIFIED" ? "success" : "warning"} />
-          <Badge label={`${copy.authorization}: ${humanize(profile.productAuthorizationStatus)}`} variant={profile.productAuthorizationStatus === "VERIFIED" ? "success" : "warning"} />
-          <Badge label={`${copy.adLicense}: ${humanize(profile.advertisingAuthorizationStatus)}`} variant={profile.advertisingAuthorizationStatus === "VERIFIED" ? "success" : "warning"} />
-          {assessment ? <Badge label={`${copy.verification}: ${humanize(assessment.verificationStatus)}`} variant={assessment.verificationStatus === "VERIFIED" ? "success" : "warning"} /> : null}
-        </HStack>
+        <MetadataList orientation="horizontal">
+          {complianceStatuses.map(item => {
+            const label = statusLabel(item.value, thai);
+            return (
+              <MetadataListItem key={item.key} label={item.label}>
+                <HStack gap={1} vAlign="center">
+                  <StatusDot
+                    variant={item.value === "VERIFIED" ? "success" : "warning"}
+                    label={label}
+                  />
+                  <Text weight="semibold">{label}</Text>
+                </HStack>
+              </MetadataListItem>
+            );
+          })}
+        </MetadataList>
         <Text type="supporting">{copy.finalGate}</Text>
         {findings.length > 0 ? (
-          <VStack as="ul" gap={1} aria-label={copy.findings}>
-            {findings.map((finding, index) => (
-              <VStack as="li" key={`${String(finding.reasonCode)}:${index}`} gap={0.5}>
-                <Text weight="semibold">{reasonText(finding.reasonCode, thai)}</Text>
-                {typeof finding.scope === "string" ? <Text type="supporting">{humanize(finding.scope)} · {humanize(finding.affectedScope)}</Text> : null}
-                {safeSourceUrl(finding.sourceUrl) ? <a href={safeSourceUrl(finding.sourceUrl) ?? undefined} target="_blank" rel="noreferrer">{copy.source}</a> : null}
-              </VStack>
-            ))}
+          <VStack gap={1}>
+            <Divider />
+            <Heading level={4}>{copy.findings}</Heading>
+            <VStack as="ul" gap={1} aria-label={copy.findings}>
+              {findings.map((finding, index) => (
+                <VStack as="li" key={`${String(finding.reasonCode)}:${index}`} gap={0.5}>
+                  <Text weight="semibold">{reasonText(finding.reasonCode, thai)}</Text>
+                  {typeof finding.scope === "string" ? <Text type="supporting">{humanize(finding.scope)} · {humanize(finding.affectedScope)}</Text> : null}
+                  {safeSourceUrl(finding.sourceUrl) ? <a href={safeSourceUrl(finding.sourceUrl) ?? undefined} target="_blank" rel="noreferrer">{copy.source}</a> : null}
+                </VStack>
+              ))}
+            </VStack>
           </VStack>
         ) : null}
         {policyVersions.length > 0 ? (
           <VStack gap={1}>
             <Text weight="semibold">{copy.policies}</Text>
-            {policyVersions.map(item => <Text key={`${item.packId}:${item.version}`} type="supporting">{item.packId} · {item.version}</Text>)}
+            <Text type="supporting">
+              {policyVersions.map(item => `${item.packId} · ${item.version}`).join(" · ")}
+            </Text>
           </VStack>
         ) : null}
-        <HStack gap={2} wrap="wrap">
+        <HStack gap={2} wrap="wrap" hAlign="end">
           <Button
             label={copy.recheck}
-            variant="secondary"
+            variant="ghost"
             isLoading={recheckMutation.isPending}
             onClick={() => recheckMutation.mutate({ productId })}
           />
-          <Link href={`/marketplace-capture/products/${encodeURIComponent(productId)}/compliance`}>
-            {copy.review}
-          </Link>
+          <Button
+            as={Link}
+            href={`/marketplace-capture/products/${encodeURIComponent(productId)}/compliance`}
+            label={copy.review}
+            variant="secondary"
+          />
         </HStack>
         {recheckMutation.isError ? <Text role="alert">{copy.recheckFailed}</Text> : null}
         {recheckMutation.isSuccess ? <Text role="status">{copy.recheckSaved}</Text> : null}
