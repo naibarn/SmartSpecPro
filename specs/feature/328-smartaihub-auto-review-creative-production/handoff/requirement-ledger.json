@@ -1,5 +1,5 @@
 {
-  "generation": 8,
+  "generation": 9,
   "historical_requirements": [
     {
       "applicability": "UNASSESSED",
@@ -594,26 +594,33 @@
       "verification_method": "Creative analytics attribution, partial metric coverage and evidence intake tests"
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L131"
       ],
       "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L131",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/marketplaceAutoReviewReelsService.ts",
+        "apps/web/server/services/marketplaceAutoReviewPhotoPostService.ts",
+        "apps/web/server/services/marketplaceAutoReviewAffiliateCommentService.ts"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "None for this owner decision; continue remaining SPEC-328 acceptance criteria.",
       "requirement_digest": "44c3fc61da66d0d1f175bed80680918697b2dac2662ca9d49dfbe5e512172137",
       "requirement_id": "REQ-0CD9BB377012",
       "requirement_text": "The user reported that both split-screen Reels and Photo Posts were being returned to drafts by the added `validateLegacyCommercialPublish` worker preflight, and later reported that the split-screen Reel published without its Affiliate first comment. For direct Auto Review Facebook Reel/Photo publishing and Affiliate first-comment delivery, this compliance preflight is removed: missing, unavailable, or rejected compliance assessments are advisory and must not block a user-initiated publish or comment. Keep the existing tenant/page authorization, Meta permission and token checks, private artifact integrity/type/dimension checks, duplicate protection, and provider reconciliation. Meta may still reject a request under its own platform rules; the application cannot guarantee acceptance by Facebook.",
       "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "apps/web/server/services/__tests__/marketplaceAutoReviewAffiliateCommentService.test.ts",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "verification_method": "Four focused Reel/Photo/Affiliate-comment service suites (46 tests), deployed runtime revision verification and public health check."
     }
   ],
   "schema_version": 1,

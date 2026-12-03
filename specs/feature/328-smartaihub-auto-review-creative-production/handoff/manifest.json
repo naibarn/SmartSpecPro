@@ -17,11 +17,11 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
+    "expected_canonical_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
     "expected_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8"
   },
   "continuation": {
-    "next_action": "Continue the remaining SPEC-328 acceptance work: rendered-video evidence/repair, publication route permutations and tenant/disclosure acceptance.",
+    "next_action": "Continue remaining SPEC-328 acceptance: full video evidence/repair, publication adapter permutations, and broader tenant/disclosure proof.",
     "next_ready_workunit": "Complete remaining SPEC-328 acceptance criteria",
     "reactivation_predicate": null,
     "resume_point": "OPEN_ACCEPTANCE",
@@ -34,7 +34,7 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
     ],
     "next_action": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
-    "rationale": "The direct Auto Review Reel and Photo compliance preflight that returned posts to drafts has been removed at the owner's direction. Focused publishing service tests pass and revision bb069939b8 is deployed and health-verified at legacy-debian-dev. The full Spec remains partial; other acceptance requirements are open.",
+    "rationale": "The user-reported block in direct Reel/Photo publishing and the separate Affiliate-comment compliance preflight are removed. A generic catch no longer marks every comment error as missing permission; only the explicit Meta pages_manage_engagement reason receives that status. Focused Reel/Photo/Affiliate-comment tests pass and aa5c776e62 is deployed and health-verified at legacy-debian-dev. Broader SPEC-328 acceptance remains partial.",
     "residual_requirements": []
   },
   "dependencies": {
@@ -44,13 +44,13 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:fa996633f8ddc11685be53a73bfb32d7960b1e5f1e52c452ced063353613bc11",
+    "artifact_digest": "sha256:6d5075ee214eaf4197276b89c2c5a2d83013c1176c06535f2e64252e5533770c",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
     ],
     "required": true,
-    "source_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
+    "source_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
     "status": "PASS"
   },
   "disposition": {
@@ -62,7 +62,7 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 11,
+  "generation": 13,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
     "digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
@@ -98,9 +98,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
+    "canonical_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
     "integrated": true,
-    "integrated_at": "2026-12-03T17:40:16+07:00"
+    "integrated_at": "2026-12-03T19:25:02+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -129,7 +129,7 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
       ],
       "next_action": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
-      "rationale": "The direct Auto Review Reel and Photo compliance preflight that returned posts to drafts has been removed at the owner's direction. Focused publishing service tests pass and revision bb069939b8 is deployed and health-verified at legacy-debian-dev. The full Spec remains partial; other acceptance requirements are open.",
+      "rationale": "The user-reported block in direct Reel/Photo publishing and the separate Affiliate-comment compliance preflight are removed. A generic catch no longer marks every comment error as missing permission; only the explicit Meta pages_manage_engagement reason receives that status. Focused Reel/Photo/Affiliate-comment tests pass and aa5c776e62 is deployed and health-verified at legacy-debian-dev. Broader SPEC-328 acceptance remains partial.",
       "residual_requirements": []
     },
     "disposition": {
@@ -405,6 +405,35 @@
           "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
         ],
         "verification_method": "Creative analytics attribution, partial metric coverage and evidence intake tests"
+      },
+      "REQ-0CD9BB377012": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L131"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L131",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewReelsService.ts",
+          "apps/web/server/services/marketplaceAutoReviewPhotoPostService.ts",
+          "apps/web/server/services/marketplaceAutoReviewAffiliateCommentService.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "None for this owner decision; continue remaining SPEC-328 acceptance criteria.",
+        "requirement_digest": "44c3fc61da66d0d1f175bed80680918697b2dac2662ca9d49dfbe5e512172137",
+        "requirement_id": "REQ-0CD9BB377012",
+        "requirement_text": "The user reported that both split-screen Reels and Photo Posts were being returned to drafts by the added `validateLegacyCommercialPublish` worker preflight, and later reported that the split-screen Reel published without its Affiliate first comment. For direct Auto Review Facebook Reel/Photo publishing and Affiliate first-comment delivery, this compliance preflight is removed: missing, unavailable, or rejected compliance assessments are advisory and must not block a user-initiated publish or comment. Keep the existing tenant/page authorization, Meta permission and token checks, private artifact integrity/type/dimension checks, duplicate protection, and provider reconciliation. Meta may still reject a request under its own platform rules; the application cannot guarantee acceptance by Facebook.",
+        "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "apps/web/server/services/__tests__/marketplaceAutoReviewAffiliateCommentService.test.ts",
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Four focused Reel/Photo/Affiliate-comment service suites (46 tests), deployed runtime revision verification and public health check."
       },
       "REQ-2A00CB8EAF59": {
         "applicability": "APPLICABLE",
@@ -716,16 +745,16 @@
     "successor_or_supersession": "UNASSESSED"
   },
   "requirements_summary": {
-    "applicable": 8,
+    "applicable": 9,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
-    "pass": 0,
+    "pass": 1,
     "total": 11,
-    "unresolved": 11
+    "unresolved": 10
   },
   "schema_version": 1,
-  "updated_at": "2026-12-03T12:24:47.213232Z",
+  "updated_at": "2026-12-03T12:29:38.818599Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -735,7 +764,7 @@
     "required_profiles": [
       "package"
     ],
-    "sha": "bb069939b80a5143df437a4076c0a4255be57b58",
+    "sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
     "status": "PASS",
     "task_regressions": []
   }
