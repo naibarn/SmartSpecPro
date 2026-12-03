@@ -98,18 +98,38 @@ beforeEach(() => {
 });
 
 describe("MarketplaceAutoReviewCompliancePanel", () => {
-  it("shows product hold, evidence states, source, and review navigation without blocking story generation", () => {
+  it("keeps a saved AI category and the advertising-clearance warning compact", () => {
+    const suggestion = {
+      categoryId: "HERBAL",
+      productKind: "HERBAL_PRODUCT",
+      confidence: "high",
+      summary: "Herbal balm for external use.",
+      evidence: ["The product name says herbal balm"],
+      uncertainties: ["Authorization details were not provided"],
+      skillId: "marketplace-product-classifier",
+      skillVersion: "1.0.0",
+      suggestedAt: "2026-12-01T00:00:00.000Z",
+    };
+    const { suggest } = setup({
+      data: {
+        ...profileResponse,
+        product: { ...profileResponse.product, classificationInputDigest: "digest-current" },
+        classificationSuggestion: suggestion,
+        savedClassificationProposal: {
+          categoryId: "HERBAL",
+          inputDigest: "digest-current",
+          suggestion,
+          savedAt: "2026-12-01T00:00:00.000Z",
+        },
+      },
+    });
     render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
 
-    expect(screen.getByText(/product group to review: herbal products/i)).toBeTruthy();
-    expect(screen.getByText(/does not decide whether an advertising license is required/i)).toBeTruthy();
-    expect(screen.getByText(/license evidence is required/i)).toBeTruthy();
-    expect(screen.getByText(/product authorization needs review/i)).toBeTruthy();
-    expect(screen.getByText(/this check covers product intake only/i)).toBeTruthy();
-    expect(screen.getByText(/TH_FDA_HERBAL · 2026-11-30-r1/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /open policy source/i }).getAttribute("href")).toBe("https://example.org/fda-policy");
-    expect(screen.getByRole("link", { name: /review category and evidence/i }).getAttribute("href"))
-      .toBe("/marketplace-capture/products/product-1/compliance");
+    expect(screen.getByText(/category: herbal product \(herbal\)/i)).toBeTruthy();
+    expect(screen.getByText(/ai category saved · this result is not advertising clearance/i)).toBeTruthy();
+    expect(screen.queryByText(/TH_FDA_HERBAL · 2026-11-30-r1/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /recheck product/i })).toBeNull();
+    expect(suggest).not.toHaveBeenCalled();
   });
 
   it("warns when product metadata is not enough to classify risk before starting generation", () => {
@@ -150,6 +170,8 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
     });
     render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
 
+    expect(screen.getByText(/category: cosmetics \(cosmetics\)/i)).toBeTruthy();
+    expect(screen.getByText(/category verified · this result is not advertising clearance/i)).toBeTruthy();
     expect(suggest).not.toHaveBeenCalled();
   });
 
@@ -218,8 +240,9 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
     render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
 
     expect(screen.getByText(/category: cosmetic \(cosmetics\)/i)).toBeTruthy();
-    expect(screen.getByText(/not verified: no product registration details were provided/i)).toBeTruthy();
-    expect(screen.getByText(/did not check fda registration, licenses, or platform eligibility/i)).toBeTruthy();
+    expect(screen.getByText(/category needs review · this result is not advertising clearance/i)).toBeTruthy();
+    expect(screen.queryByText(/no product registration details were provided/i)).toBeNull();
+    expect(screen.queryByText(/did not check fda registration, licenses, or platform eligibility/i)).toBeNull();
     expect(screen.queryByText("A rinse-off body cleanser for external skin use.")).toBeNull();
     expect(screen.queryByText("The title says shower cream")).toBeNull();
     expect(screen.queryByRole("button", { name: /save ai category and analysis/i })).toBeNull();
@@ -296,9 +319,8 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("rechecks product intake on request while explaining that final publish is checked separately", async () => {
-    const user = userEvent.setup();
-    const { mutate } = setup({
+  it("keeps assessment details out of the compact pre-generation warning", () => {
+    setup({
       data: {
         ...profileResponse,
         latestAssessment: {
@@ -311,10 +333,10 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
     });
     render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
 
-    expect(screen.getByText(/allowed at product intake/i)).toBeTruthy();
-    expect(screen.getByText(/publishing rechecks the script, media, licenses, and platform rules/i)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /recheck product/i }));
-    expect(mutate).toHaveBeenCalledWith({ productId: "product-1" });
+    expect(screen.getByText(/category needs review · this result is not advertising clearance/i)).toBeTruthy();
+    expect(screen.queryByText(/allowed at product intake/i)).toBeNull();
+    expect(screen.queryByText(/publishing rechecks the script, media, licenses, and platform rules/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /recheck product/i })).toBeNull();
   });
 
   it("does not present an unverified ALLOW decision as advertising clearance", () => {
@@ -330,7 +352,7 @@ describe("MarketplaceAutoReviewCompliancePanel", () => {
     });
     render(<MarketplaceAutoReviewCompliancePanel productId="product-1" />);
 
-    expect(screen.getAllByRole("alert").some(element => /not verified advertising clearance/i.test(element.textContent ?? ""))).toBe(true);
+    expect(screen.getAllByRole("alert").some(element => /not advertising clearance/i.test(element.textContent ?? ""))).toBe(true);
     expect(screen.queryByText(/allowed at product intake/i)).toBeNull();
   });
 });
