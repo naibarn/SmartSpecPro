@@ -7,6 +7,7 @@ import SocialAnalytics from "../SocialAnalytics";
 const apiState = vi.hoisted(() => ({
   pagesQuery: vi.fn(),
   dashboardQuery: vi.fn(),
+  creativePerformanceQuery: vi.fn(),
   syncQuery: vi.fn(),
   syncMutation: vi.fn(),
 }));
@@ -16,6 +17,7 @@ vi.mock("@/lib/trpc", () => ({
     socialAnalytics: {
       listPages: { useQuery: apiState.pagesQuery },
       dashboard: { useQuery: apiState.dashboardQuery },
+      creativePerformance: { useQuery: apiState.creativePerformanceQuery },
       syncStatus: { useQuery: apiState.syncQuery },
       requestSync: { useMutation: apiState.syncMutation },
     },
@@ -85,6 +87,34 @@ describe("Social Analytics trend chart", () => {
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
+    });
+    apiState.creativePerformanceQuery.mockReturnValue({
+      data: {
+        dataSource: {
+          scope: "published Auto Review receipts matched to Meta post IDs",
+          unavailableMetrics: ["reach", "ctr"],
+        },
+        attribution: [
+          {
+            socialPostId: 8,
+            runId: "run-8",
+            variant: "lifestyle",
+            format: "facebook_photo_post",
+            hook: "problem_solution",
+            metrics: { views: 40, likes: 4, comments: null, shares: 1 },
+            metricCoverage: {
+              available: ["views", "likes", "shares"],
+              unavailable: ["comments", "reach", "ctr"],
+            },
+            violationFeedback: {
+              platformCount: 0,
+              userEvidenceCount: 1,
+            },
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
     });
     apiState.syncQuery.mockReturnValue({ data: undefined });
     apiState.syncMutation.mockReturnValue({
@@ -163,6 +193,30 @@ describe("Social Analytics trend chart", () => {
     fireEvent.mouseLeave(firstPoint!);
     expect(screen.getByRole("status")).toHaveTextContent(
       "analytics.metrics.likes • 2026-12-01: 2"
+    );
+  });
+
+  it("keeps creative performance opt-in until the analyst requests it", () => {
+    render(<SocialAnalytics />);
+
+    expect(
+      screen.getByRole("switch", { name: "Show creative performance" })
+    ).not.toBeChecked();
+    expect(apiState.creativePerformanceQuery).toHaveBeenCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ enabled: false })
+    );
+
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Show creative performance" })
+    );
+    expect(
+      screen.getByRole("heading", { name: "Creative performance" })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/User evidence reports: 1\./)).toBeInTheDocument();
+    expect(apiState.creativePerformanceQuery).toHaveBeenLastCalledWith(
+      expect.any(Object),
+      expect.objectContaining({ enabled: true })
     );
   });
 });

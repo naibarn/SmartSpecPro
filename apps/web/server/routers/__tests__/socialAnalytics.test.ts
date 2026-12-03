@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   getTenantFeatureFlag: vi.fn(),
   resolveTenantIdVarchar: vi.fn(),
   listSocialAnalyticsPages: vi.fn(),
+  recordSocialViolationFeedback: vi.fn(),
 }));
 
 vi.mock("../../services/jobControlPlaneGateway", () => ({
@@ -24,6 +25,7 @@ vi.mock("../../services/socialAnalyticsService", () => ({
   getSocialAnalyticsDashboard: vi.fn(),
   getSocialAnalyticsSyncStatus: vi.fn(),
   listSocialAnalyticsPages: mocks.listSocialAnalyticsPages,
+  recordSocialViolationFeedback: mocks.recordSocialViolationFeedback,
   SOCIAL_ANALYTICS_SYNC_JOB_TYPE: "social.analytics.sync",
 }));
 
@@ -79,5 +81,45 @@ describe("socialAnalyticsRouter requestSync", () => {
         createOptions: { admissionMode: "durable_queue" },
       })
     );
+  });
+
+  it("records user evidence against only the current tenant's publishing receipt", async () => {
+    mocks.recordSocialViolationFeedback.mockResolvedValue({
+      socialPostId: 44,
+      runId: "run-44",
+      verificationStatus: "unverified",
+    });
+
+    await expect(
+      createCaller().recordViolationFeedback({
+        pageId: 10,
+        socialPostId: 44,
+        source: "user_evidence",
+        category: "misleading_claim",
+        evidenceRef: "https://example.com/evidence/44",
+      })
+    ).resolves.toMatchObject({ verificationStatus: "unverified" });
+
+    expect(mocks.recordSocialViolationFeedback).toHaveBeenCalledWith({
+      tenantId: "tenant-1",
+      userId: 42,
+      pageId: 10,
+      socialPostId: 44,
+      source: "user_evidence",
+      category: "misleading_claim",
+      evidenceRef: "https://example.com/evidence/44",
+    });
+  });
+
+  it("does not let a user-submitted report claim platform verification", async () => {
+    await expect(
+      createCaller().recordViolationFeedback({
+        pageId: 10,
+        socialPostId: 44,
+        source: "platform",
+        category: "policy",
+      } as any)
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(mocks.recordSocialViolationFeedback).not.toHaveBeenCalled();
   });
 });

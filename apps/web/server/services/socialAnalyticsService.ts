@@ -4,6 +4,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import {
   socialPageAnalyticsDaily,
   socialPages,
+  socialPosts,
   socialPostAnalyticsSnapshots,
   socialProviderConnections,
   workerJobs,
@@ -99,6 +100,45 @@ type PostRow = {
   shares: string | number | null;
 };
 
+type SocialCreativeMetricInput = {
+  views: string | number | null;
+  likes: string | number | null;
+  comments: string | number | null;
+  shares: string | number | null;
+};
+
+type SocialCreativeAttributionInput = {
+  socialPostId: number;
+  providerPostId: string;
+  metadata: unknown;
+  runMetadata?: unknown;
+  metrics: SocialCreativeMetricInput;
+};
+
+const CREATIVE_POST_SOURCES = new Set([
+  "marketplace_auto_review_reels",
+  "marketplace_auto_review_photo_post",
+]);
+const UNAVAILABLE_CREATIVE_METRICS = [
+  "reach",
+  "impressions",
+  "watchTime",
+  "retention",
+  "ctr",
+  "conversions",
+  "revenue",
+] as const;
+
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
 function asNumber(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined || value === "") return null;
   const parsed = Number(value);
@@ -151,6 +191,63 @@ export function compareSocialMetric(
       current !== null && previous !== null && previous > 0
         ? ((current - previous) / previous) * 100
         : null,
+  };
+}
+
+/**
+ * Projects only receipt-bound creative facts. It deliberately does not infer a
+ * variant, hook, conversion, or policy outcome when the source did not retain
+ * one.
+ */
+export function buildSocialCreativeAttribution(
+  input: SocialCreativeAttributionInput
+) {
+  const metadata = record(input.metadata);
+  if (!CREATIVE_POST_SOURCES.has(String(metadata.source))) return null;
+
+  const snapshot = record(metadata.snapshot);
+  const creativeAttribution = record(metadata.creativeAttribution);
+  const violationFeedback = Array.isArray(metadata.violationFeedback)
+    ? metadata.violationFeedback.map(record)
+    : [];
+  const metrics = {
+    views: asNumber(input.metrics.views),
+    likes: asNumber(input.metrics.likes),
+    comments: asNumber(input.metrics.comments),
+    shares: asNumber(input.metrics.shares),
+  };
+  const available = Object.entries(metrics)
+    .filter(([, value]) => value !== null)
+    .map(([name]) => name);
+
+  return {
+    socialPostId: input.socialPostId,
+    providerPostId: input.providerPostId,
+    runId: text(metadata.autoReviewRunId),
+    variant:
+      text(metadata.selectedPhotoVariant) ?? text(snapshot.selectedVariant),
+    format:
+      text(creativeAttribution.format) ??
+      text(metadata.publicationFormat) ??
+      text(snapshot.publicationFormat),
+    hook: text(creativeAttribution.hook),
+    metrics,
+    metricCoverage: {
+      available,
+      unavailable: [
+        ...Object.keys(metrics).filter(name => !available.includes(name)),
+        ...UNAVAILABLE_CREATIVE_METRICS,
+      ],
+    },
+    violationFeedback: {
+      count: violationFeedback.length,
+      platformCount: violationFeedback.filter(
+        entry => entry.source === "platform"
+      ).length,
+      userEvidenceCount: violationFeedback.filter(
+        entry => entry.source === "user_evidence"
+      ).length,
+    },
   };
 }
 
@@ -805,6 +902,177 @@ export async function getSocialAnalyticsDashboard(input: {
     hasData: daily.length > 0 || posts.length > 0,
     postMetricsNote:
       "Post likes, comments, and shares are lifetime totals for posts published in the selected period.",
+  };
+}
+
+type CreativeAttributionRow = {
+  social_post_id: number;
+  provider_post_id: string;
+  metadata: unknown;
+  run_metadata: unknown;
+  views: string | number | null;
+  likes: string | number | null;
+  comments: string | number | null;
+  shares: string | number | null;
+};
+
+/** Returns only published Auto Review receipts whose post IDs Meta can match. */
+export async function getSocialCreativePerformance(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  dateFrom: string;
+  dateTo: string;
+}) {
+  const dateFrom = safeDate(input.dateFrom, "dateFrom");
+  const dateTo = safeDate(input.dateTo, "dateTo");
+  if (dateFrom > dateTo) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "dateFrom must not be after dateTo",
+    });
+  }
+  await getOwnedPage(input.tenantId, input.pageId, input.userId);
+  const db = await getDb();
+  if (!db) throw new Error("DATABASE_UNAVAILABLE");
+  const rows = await db.execute(sql<CreativeAttributionRow[]>`
+    SELECT DISTINCT ON (p.id)
+      p.id AS social_post_id,
+      p."providerPostId" AS provider_post_id,
+      p.metadata AS metadata,
+      s.views::text AS views,
+      s.likes::text AS likes,
+      s.comments::text AS comments,
+      s.shares::text AS shares
+    FROM "social_posts" p
+    LEFT JOIN "social_post_analytics_snapshots" s
+      ON s."tenantId" = p."tenantId"
+      AND s."pageId" = p."pageId"
+      AND s."providerPostId" = p."providerPostId"
+      AND s."snapshotDate" <= ${dateTo}::date
+    WHERE p."tenantId" = ${input.tenantId}
+      AND p."pageId" = ${input.pageId}
+      AND p."createdByUserId" = ${input.userId}
+      AND p.status = 'published'
+      AND p."providerPostId" IS NOT NULL
+      AND p."publishedAt" >= ${dateFrom}::date
+      AND p."publishedAt" < (${dateTo}::date + 1)
+      AND p.metadata->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')
+    ORDER BY p.id, s."snapshotDate" DESC NULLS LAST
+  `);
+  const attribution = rows
+    .map(row =>
+      buildSocialCreativeAttribution({
+        socialPostId: row.social_post_id,
+        providerPostId: row.provider_post_id,
+        metadata: row.metadata,
+        metrics: row,
+      })
+    )
+    .filter((row): row is NonNullable<typeof row> => row !== null);
+
+  return {
+    pageId: input.pageId,
+    dateFrom,
+    dateTo,
+    attribution,
+    dataSource: {
+      provider: "meta",
+      scope: "published Auto Review receipts matched to Meta post IDs",
+      unavailableMetrics: UNAVAILABLE_CREATIVE_METRICS,
+      note: "Feedback is evidence intake only; it is not a verified policy decision.",
+    },
+  };
+}
+
+export async function recordSocialViolationFeedback(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  socialPostId: number;
+  source: "user_evidence";
+  category: string;
+  ruleId?: string;
+  summary?: string;
+  evidenceRef?: string;
+}) {
+  await getOwnedPage(input.tenantId, input.pageId, input.userId);
+  const db = await getDb();
+  if (!db) throw new Error("DATABASE_UNAVAILABLE");
+  const [post] = await db
+    .select({
+      id: socialPosts.id,
+      metadata: socialPosts.metadata,
+      status: socialPosts.status,
+      updatedAt: socialPosts.updatedAt,
+    })
+    .from(socialPosts)
+    .where(
+      and(
+        eq(socialPosts.id, input.socialPostId),
+        eq(socialPosts.tenantId, input.tenantId),
+        eq(socialPosts.pageId, input.pageId)
+      )
+    )
+    .limit(1);
+  if (!post) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Published post not found",
+    });
+  }
+  if (post.status !== "published") {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "Violation feedback can be attached only to published posts",
+    });
+  }
+  const metadata = record(post.metadata);
+  if (!CREATIVE_POST_SOURCES.has(String(metadata.source))) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "Post is not an Auto Review publishing receipt",
+    });
+  }
+  const existing = Array.isArray(metadata.violationFeedback)
+    ? metadata.violationFeedback.map(record)
+    : [];
+  const feedback = {
+    source: input.source,
+    category: input.category,
+    ...(input.ruleId ? { ruleId: input.ruleId } : {}),
+    ...(input.summary ? { summary: input.summary } : {}),
+    ...(input.evidenceRef ? { evidenceRef: input.evidenceRef } : {}),
+    reportedByUserId: input.userId,
+    reportedAt: new Date().toISOString(),
+    verificationStatus: "unverified",
+  };
+  const [updated] = await db
+    .update(socialPosts)
+    .set({
+      metadata: {
+        ...metadata,
+        violationFeedback: [...existing.slice(-19), feedback],
+      },
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(socialPosts.id, post.id),
+        eq(socialPosts.updatedAt, post.updatedAt)
+      )
+    )
+    .returning({ id: socialPosts.id });
+  if (!updated) {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "Post feedback changed; reload and submit again",
+    });
+  }
+  return {
+    socialPostId: post.id,
+    runId: text(metadata.autoReviewRunId),
+    verificationStatus: "unverified" as const,
   };
 }
 

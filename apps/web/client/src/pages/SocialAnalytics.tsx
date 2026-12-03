@@ -23,6 +23,7 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Selector } from "@astryxdesign/core/Selector";
+import { Switch } from "@astryxdesign/core/Switch";
 import { Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -336,6 +337,7 @@ export default function SocialAnalytics() {
   const [pageId, setPageId] = useState("");
   const [days, setDays] = useState("30");
   const [activeJobId, setActiveJobId] = useState("");
+  const [showCreativePerformance, setShowCreativePerformance] = useState(false);
   const dateTo = localDateString();
   const dateFrom = subtractDays(dateTo, Number(days) - 1);
 
@@ -354,6 +356,15 @@ export default function SocialAnalytics() {
     },
     { enabled: Boolean(pageId) }
   );
+  const creativePerformanceQuery =
+    trpc.socialAnalytics.creativePerformance.useQuery(
+      {
+        pageId: Number(pageId),
+        dateFrom,
+        dateTo,
+      },
+      { enabled: Boolean(pageId) && showCreativePerformance }
+    );
 
   const syncMutation = trpc.socialAnalytics.requestSync.useMutation({
     onSuccess: result => setActiveJobId(result.jobId),
@@ -609,6 +620,82 @@ export default function SocialAnalytics() {
               })}
             </Grid>
             <Text type="supporting">{t("analytics.metricsCohortNote")}</Text>
+
+            <Card>
+              <VStack gap={3}>
+                <Switch
+                  label="Show creative performance"
+                  description="Optional: match published Auto Review receipts to available Meta post metrics."
+                  value={showCreativePerformance}
+                  onChange={setShowCreativePerformance}
+                />
+                {showCreativePerformance ? (
+                  <VStack gap={3}>
+                    <Heading level={2}>Creative performance</Heading>
+                    <Text type="supporting">
+                      {creativePerformanceQuery.data?.dataSource.scope ??
+                        "Only published Auto Review receipts matched to Meta post IDs are shown."}
+                    </Text>
+                    <Text type="supporting">
+                      {creativePerformanceQuery.data
+                        ? `Unavailable from this source: ${creativePerformanceQuery.data.dataSource.unavailableMetrics.join(", ")}.`
+                        : "Metrics and coverage load only after you opt in."}
+                    </Text>
+                    {creativePerformanceQuery.isLoading ? (
+                      <Text type="supporting">
+                        Loading creative performance…
+                      </Text>
+                    ) : null}
+                    {creativePerformanceQuery.isError ? (
+                      <Text type="supporting">
+                        Creative performance could not be loaded.
+                      </Text>
+                    ) : null}
+                    {creativePerformanceQuery.data ? (
+                      creativePerformanceQuery.data.attribution.length ? (
+                        <Table
+                          data={creativePerformanceQuery.data.attribution.map(
+                            row => ({
+                              socialPostId: row.socialPostId,
+                              run: row.runId ?? "—",
+                              variant: row.variant ?? "—",
+                              format: row.format ?? "—",
+                              hook: row.hook ?? "—",
+                              views: numberLabel(row.metrics.views),
+                              engagement: numberLabel(
+                                (row.metrics.likes ?? 0) +
+                                  (row.metrics.comments ?? 0) +
+                                  (row.metrics.shares ?? 0)
+                              ),
+                              coverage: `Available: ${row.metricCoverage.available.join(", ") || "—"}. Unavailable: ${row.metricCoverage.unavailable.join(", ")}.`,
+                              feedback: `Unverified platform notices: ${row.violationFeedback.platformCount}. User evidence reports: ${row.violationFeedback.userEvidenceCount}.`,
+                            })
+                          )}
+                          idKey="socialPostId"
+                          density="compact"
+                          textOverflow="truncate"
+                          columns={[
+                            { key: "run", header: "Run" },
+                            { key: "variant", header: "Variant" },
+                            { key: "format", header: "Format" },
+                            { key: "hook", header: "Hook" },
+                            { key: "views", header: "Views" },
+                            { key: "engagement", header: "Engagement" },
+                            { key: "coverage", header: "Metric coverage" },
+                            { key: "feedback", header: "Violation feedback" },
+                          ]}
+                        />
+                      ) : (
+                        <Text type="supporting">
+                          No published Auto Review receipts matched this page
+                          and period.
+                        </Text>
+                      )
+                    ) : null}
+                  </VStack>
+                ) : null}
+              </VStack>
+            </Card>
 
             <VStack gap={3}>
               <Heading level={2}>{t("analytics.trend.title")}</Heading>

@@ -7,9 +7,11 @@ import { createControlPlaneJob } from "../services/jobControlPlaneGateway";
 import { getTenantFeatureFlag } from "../services/featureFlags";
 import {
   defaultSocialAnalyticsDateRange,
+  getSocialCreativePerformance,
   getSocialAnalyticsDashboard,
   getSocialAnalyticsSyncStatus,
   listSocialAnalyticsPages,
+  recordSocialViolationFeedback,
   SOCIAL_ANALYTICS_SYNC_JOB_TYPE,
 } from "../services/socialAnalyticsService";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
@@ -77,6 +79,42 @@ export const socialAnalyticsRouter = router({
         pageId: input.pageId,
         dateFrom: input.dateFrom,
         dateTo: input.dateTo,
+      })
+    ),
+
+  creativePerformance: socialAnalyticsProcedure
+    .input(
+      z.object({
+        pageId: z.number().int().positive(),
+        dateFrom: dateSchema,
+        dateTo: dateSchema,
+      })
+    )
+    .query(({ ctx, input }) =>
+      getSocialCreativePerformance({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  recordViolationFeedback: socialAnalyticsProcedure
+    .input(
+      z.object({
+        pageId: z.number().int().positive(),
+        socialPostId: z.number().int().positive(),
+        source: z.literal("user_evidence"),
+        category: z.string().trim().min(1).max(64),
+        ruleId: z.string().trim().min(1).max(128).optional(),
+        summary: z.string().trim().min(1).max(1000).optional(),
+        evidenceRef: z.string().trim().min(1).max(512).optional(),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      recordSocialViolationFeedback({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
       })
     ),
 
