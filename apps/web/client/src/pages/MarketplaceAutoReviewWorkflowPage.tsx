@@ -15,6 +15,7 @@ import { StagedCheckpointReviewSurface } from "@/components/marketplaceCapture/S
 import { MarketplaceAutoReviewJobNavigator } from "@/components/marketplaceCapture/MarketplaceAutoReviewJobNavigator";
 import { MarketplaceAutoReviewLegacyDetails } from "@/components/marketplaceCapture/MarketplaceAutoReviewLegacyDetails";
 import { trpc } from "@/lib/trpc";
+import { savedMarketplaceAiCategoryLabel } from "@/lib/marketplaceSavedAiCategory";
 import { projectSequentialShotCards } from "@/lib/marketplaceSequentialStoryboardUi";
 
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
@@ -233,6 +234,11 @@ export default function MarketplaceAutoReviewWorkflowPage() {
     { productId },
     { enabled: Boolean(productId), retry: false, staleTime: 60_000 }
   );
+  const productComplianceProfile =
+    trpc.marketplaceCapture.getProductComplianceProfile.useQuery(
+      { productId },
+      { enabled: Boolean(productId), retry: false, staleTime: 60_000 }
+    );
   const product = (productQuery.data as any)?.product ?? productQuery.data;
   const productTitle =
     typeof product?.productName === "string" && product.productName.trim()
@@ -826,6 +832,9 @@ export default function MarketplaceAutoReviewWorkflowPage() {
                 void jobsQuery.refetch();
               }}
               productName={productTitle}
+              productAiCategory={savedMarketplaceAiCategoryLabel(
+                productComplianceProfile.data
+              )}
               productDescription={
                 typeof product?.descriptionText === "string"
                   ? product.descriptionText

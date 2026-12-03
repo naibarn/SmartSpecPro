@@ -21,6 +21,7 @@ export function StagedCheckpointReviewSurface(props: {
   enabled?: boolean;
   productDescription?: string;
   productName?: string;
+  productAiCategory?: string;
   className?: string;
   onStoryConceptConfirmed?: () => void;
   onAutoContinuationResumed?: () => void;
@@ -944,6 +945,7 @@ export function StagedCheckpointReviewSurface(props: {
         state={state}
         productDescription={props.productDescription}
         productName={props.productName}
+        productAiCategory={props.productAiCategory}
         loading={stateQuery.isLoading}
         error={
           actionError ??

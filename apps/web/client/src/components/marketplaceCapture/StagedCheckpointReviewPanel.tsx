@@ -1147,6 +1147,7 @@ export function StagedCheckpointReviewPanel(props: {
   state: StagedReviewState | null | undefined;
   productDescription?: string;
   productName?: string;
+  productAiCategory?: string;
   loading?: boolean;
   error?: string | null;
   notice?: string | null;
@@ -4321,21 +4322,20 @@ export function StagedCheckpointReviewPanel(props: {
                   <summary className="cursor-pointer select-none text-xs font-semibold text-sky-900">
                     ข้อมูลสินค้า — เปิดดูเพื่อเทียบกับเนื้อหาและบทพูด
                   </summary>
-                  <Text
-                    type="label"
-                    color="primary"
-                    className="mt-2 rounded-md bg-sky-50/70 p-3"
-                  >
-                    ชื่อสินค้า: {props.productName?.trim() || "ไม่พบชื่อสินค้า"}
-                  </Text>
-                  <Text
-                    type="supporting"
-                    color="secondary"
-                    className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-sky-50/70 p-3"
-                  >
+                  <p className="mt-2 break-words rounded-md bg-sky-50/70 p-3 text-sm leading-7 text-slate-900 [overflow-wrap:anywhere]">
+                    <strong>ชื่อสินค้า:</strong>{" "}
+                    {props.productName?.trim() || "ไม่พบชื่อสินค้า"}
+                  </p>
+                  {props.productAiCategory?.trim() ? (
+                    <p className="mt-2 break-words rounded-md bg-sky-50/70 p-3 text-sm leading-7 text-slate-900 [overflow-wrap:anywhere]">
+                      <strong>หมวดหมู่ที่วิเคราะห์ด้วย AI และบันทึกไว้:</strong>{" "}
+                      {props.productAiCategory.trim()}
+                    </p>
+                  ) : null}
+                  <p className="mt-2 max-h-72 overflow-auto break-words whitespace-pre-wrap rounded-md bg-sky-50/70 p-3 text-sm leading-7 text-slate-700 [overflow-wrap:anywhere]">
                     {props.productDescription?.trim() ||
                       "ไม่มี Description ของสินค้านี้"}
-                  </Text>
+                  </p>
                 </details>
 
                 {/* Product Images Grid */}
@@ -4349,13 +4349,24 @@ export function StagedCheckpointReviewPanel(props: {
                           : "border-slate-200 bg-slate-50"
                       }`}
                     >
-                      <AuthenticatedMediaImage
-                        src={item.url}
-                        alt={item.label || `Product ${idx + 1}`}
-                        className={`h-24 w-full rounded object-cover ${
-                          item.active === false ? "opacity-60" : ""
-                        }`}
-                      />
+                      <button
+                        type="button"
+                        className="block w-full cursor-zoom-in"
+                        aria-label={`ขยายภาพสินค้า ${item.label || idx + 1}`}
+                        onClick={() => {
+                          setLightboxUrl(item.url);
+                          setLightboxType("image");
+                        }}
+                      >
+                        <AuthenticatedMediaImage
+                          src={item.url}
+                          alt={item.label || `Product ${idx + 1}`}
+                          className={`h-24 w-full rounded object-cover ${
+                            item.active === false ? "opacity-60" : ""
+                          }`}
+                        />
+                        <span className="sr-only">คลิกเพื่อขยายภาพเต็มจอ</span>
+                      </button>
                       <div className="mt-1.5 space-y-1">
                         <label className="flex items-center gap-1.5 cursor-pointer text-[10px] font-semibold text-slate-800">
                           <input
@@ -5528,7 +5539,10 @@ export function StagedCheckpointReviewPanel(props: {
                               type="button"
                               className="shrink-0 overflow-hidden rounded-md border border-border bg-background"
                               aria-label="ขยายภาพสินค้าหลัก"
-                              onClick={() => setLightboxUrl(nextProductReference)}
+                              onClick={() => {
+                                setLightboxUrl(nextProductReference);
+                                setLightboxType("image");
+                              }}
                             >
                               <AuthenticatedMediaImage
                                 src={nextProductReference}

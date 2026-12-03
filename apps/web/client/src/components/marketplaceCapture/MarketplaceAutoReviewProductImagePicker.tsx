@@ -1,5 +1,13 @@
+import { useState } from "react";
 import { CheckCircle2, Circle, ImageIcon } from "lucide-react";
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   isSequentialEvidenceOnlyAngleLabel,
   SEQUENTIAL_ANGLE_LABELS,
@@ -53,6 +61,8 @@ export function MarketplaceAutoReviewProductImagePicker({
   onToggleSupportingImage,
   onAngleLabelChange,
 }: MarketplaceAutoReviewProductImagePickerProps) {
+  const [lightboxImage, setLightboxImage] =
+    useState<MarketplaceAutoReviewProductImageOption | null>(null);
   const primaryImage =
     images.find(image => image.id === primaryImageId) ?? null;
 
@@ -68,9 +78,9 @@ export function MarketplaceAutoReviewProductImagePicker({
             ภาพสินค้าอ้างอิง
           </span>
           <span className="mt-1 block max-w-3xl text-xs leading-5 text-sky-800">
-            คลิกภาพเพื่อเลือกเป็น Product Anchor และ Hero หลัก
-            แตะภาพหลักอีกครั้งเพื่อยกเลิก และใช้ปุ่มภาพมุมเสริมเพื่อเพิ่ม reference
-            ให้ storyboard นี้
+            เปิดภาพเพื่อดูเต็มจอ แล้วใช้ปุ่มเลือกเพื่อกำหนด Product Anchor และ
+            Hero หลัก แตะภาพหลักอีกครั้งเพื่อยกเลิก และใช้ปุ่มภาพมุมเสริมเพื่อเพิ่ม
+            reference ให้ storyboard นี้
           </span>
         </span>
         <span className="rounded-full border border-sky-200 bg-white px-3 py-1 text-xs font-semibold text-sky-800">
@@ -106,36 +116,43 @@ export function MarketplaceAutoReviewProductImagePicker({
                     }`}
                   >
                     <button
-                      type="button"
-                      className="block w-full text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-inset"
-                      onClick={() => {
-                        onPrimaryChange(isPrimary ? null : image.id);
-                      }}
-                      aria-pressed={isPrimary}
-                      aria-label={
-                        isPrimary
-                          ? `ยกเลิกภาพสินค้า ${index + 1} จาก Product Anchor / Hero หลัก`
-                          : `เลือกภาพสินค้า ${index + 1} เป็น Product Anchor / Hero หลัก`
-                      }
-                    >
-                      <span className="relative block aspect-[4/3] bg-slate-50 p-2">
-                        <AuthenticatedMediaImage
-                          src={image.url}
-                          alt={imageLabel(image, index)}
-                          className="h-full w-full object-contain"
-                          loading="lazy"
-                        />
-                        <span className="absolute left-2 top-2 rounded-full bg-white/95 p-1.5 text-slate-600 shadow-sm">
-                          {isPrimary || isSupporting ? (
-                            <CheckCircle2
-                              className={`h-4 w-4 ${isPrimary ? "text-sky-600" : "text-violet-600"}`}
-                            />
-                          ) : (
-                            <Circle className="h-4 w-4" />
-                          )}
+                        type="button"
+                        className="relative block w-full cursor-zoom-in bg-slate-50 p-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-inset"
+                        onClick={() => setLightboxImage(image)}
+                        aria-label={`ขยายภาพสินค้า ${index + 1} เต็มจอ`}
+                      >
+                        <span className="relative block aspect-[4/3]">
+                          <AuthenticatedMediaImage
+                            src={image.url}
+                            alt={imageLabel(image, index)}
+                            className="h-full w-full object-contain"
+                            loading="lazy"
+                          />
+                          <span className="absolute left-2 top-2 rounded-full bg-white/95 p-1.5 text-slate-600 shadow-sm">
+                            {isPrimary || isSupporting ? (
+                              <CheckCircle2
+                                className={`h-4 w-4 ${isPrimary ? "text-sky-600" : "text-violet-600"}`}
+                              />
+                            ) : (
+                              <Circle className="h-4 w-4" />
+                            )}
+                          </span>
+                          <span className="absolute bottom-2 right-2 rounded-full bg-slate-950/75 px-2 py-1 text-[11px] font-semibold text-white">
+                            ขยายภาพ
+                          </span>
                         </span>
-                      </span>
-                      <span className="block p-3">
+                    </button>
+                    <button
+                        type="button"
+                        className="block w-full p-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-inset"
+                        onClick={() => onPrimaryChange(isPrimary ? null : image.id)}
+                        aria-pressed={isPrimary}
+                        aria-label={
+                          isPrimary
+                            ? `ยกเลิกภาพสินค้า ${index + 1} จาก Product Anchor / Hero หลัก`
+                            : `เลือกภาพสินค้า ${index + 1} เป็น Product Anchor / Hero หลัก`
+                        }
+                      >
                         <span className="block truncate text-sm font-semibold text-slate-900">
                           {imageLabel(image, index)}
                         </span>
@@ -152,7 +169,6 @@ export function MarketplaceAutoReviewProductImagePicker({
                             ภาพมุมเสริมที่เลือก
                           </span>
                         ) : null}
-                      </span>
                     </button>
                     {isPrimary ? (
                       <button
@@ -212,7 +228,7 @@ export function MarketplaceAutoReviewProductImagePicker({
           </ul>
           <p className="mt-3 text-xs leading-5 text-sky-800">
             {sequentialEnabled
-              ? "คลิกภาพเพื่อเลือกเป็น Product Anchor / Hero หลัก แตะซ้ำเพื่อยกเลิก; ปุ่มภาพมุมเสริมใช้เพิ่ม reference เข้า Job โดยไม่เปลี่ยนข้อมูลสินค้าเดิม"
+              ? "ใช้ปุ่มเลือกภาพเพื่อกำหนด Product Anchor / Hero หลัก แตะซ้ำเพื่อยกเลิก; ปุ่มภาพมุมเสริมใช้เพิ่ม reference เข้า Job โดยไม่เปลี่ยนข้อมูลสินค้าเดิม"
               : `ภาพที่เลือก: ${primaryImage ? imageLabel(primaryImage, images.indexOf(primaryImage)) : "ยังไม่ได้เลือก"}`}
           </p>
           <div className="mt-3">
@@ -227,6 +243,32 @@ export function MarketplaceAutoReviewProductImagePicker({
           </div>
         </>
       )}
+      <Dialog
+        open={Boolean(lightboxImage)}
+        onOpenChange={open => {
+          if (!open) setLightboxImage(null);
+        }}
+      >
+        <DialogContent className="max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-6xl border-slate-700 bg-slate-950 p-3 text-white sm:p-5">
+          <DialogHeader>
+            <DialogTitle>
+              {lightboxImage
+                ? imageLabel(lightboxImage, images.indexOf(lightboxImage))
+                : "ภาพสินค้า"}
+            </DialogTitle>
+            <DialogDescription className="text-slate-300">
+              ภาพอ้างอิงสินค้าแบบเต็มจอ
+            </DialogDescription>
+          </DialogHeader>
+          {lightboxImage ? (
+            <AuthenticatedMediaImage
+              src={lightboxImage.url}
+              alt={imageLabel(lightboxImage, images.indexOf(lightboxImage))}
+              className="mx-auto max-h-[80vh] max-w-full object-contain"
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

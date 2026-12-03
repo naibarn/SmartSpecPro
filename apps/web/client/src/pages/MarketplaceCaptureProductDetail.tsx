@@ -23,6 +23,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { trpc } from "@/lib/trpc";
+import { savedMarketplaceAiCategoryLabel } from "@/lib/marketplaceSavedAiCategory";
 import { isLostUpstreamApiErrorMessage } from "@/lib/apiResponseDiagnostics";
 import {
   resolveMarketplaceAutoReviewLaunchMode,
@@ -2912,7 +2913,7 @@ export default function MarketplaceCaptureProductDetail() {
   const [autoReviewCharacterStyle, setAutoReviewCharacterStyle] =
     useState("friendly_everyday");
   const [autoReviewTone, setAutoReviewTone] =
-    useState<AutoReviewReviewTone>("");
+    useState<AutoReviewReviewTone>("irritated_problem");
   const [autoReviewFormat, setAutoReviewFormat] =
     useState<AutoReviewFormat>("");
   const [autoReviewStorytellingStructure, setAutoReviewStorytellingStructure] =
@@ -2960,6 +2961,11 @@ export default function MarketplaceCaptureProductDetail() {
     { productId },
     { enabled: Boolean(productId) }
   );
+  const productComplianceProfile =
+    trpc.marketplaceCapture.getProductComplianceProfile.useQuery(
+      { productId },
+      { enabled: Boolean(productId), retry: false, staleTime: 60_000 }
+    );
   const productData = product.data as any;
   const productItem = productData?.product ?? productData;
   const productInsights =
@@ -7106,6 +7112,15 @@ export default function MarketplaceCaptureProductDetail() {
             {conceptSelectionRunId ? (
               <StagedCheckpointReviewSurface
                 runId={conceptSelectionRunId}
+                productName={firstCompactText(
+                  item.productName,
+                  item.title,
+                  item.name
+                )}
+                productDescription={compactText(item.descriptionText)}
+                productAiCategory={savedMarketplaceAiCategoryLabel(
+                  productComplianceProfile.data
+                )}
                 onStoryConceptConfirmed={() => {
                   window.location.assign(
                     `/marketplace/auto-review/${encodeURIComponent(conceptSelectionRunId)}`
