@@ -17,12 +17,12 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6",
+    "expected_canonical_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
     "expected_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b"
   },
   "continuation": {
-    "next_action": "Continue unresolved SPEC-328 acceptance criteria; begin with rendered-video claim/evidence coverage (AC-05), then complete the publication, disclosure and end-to-end acceptance matrices.",
-    "next_ready_workunit": "Implement and verify remaining SPEC-328 acceptance criteria",
+    "next_action": "Continue the remaining SPEC-328 acceptance work: rendered-video evidence/repair, publication route permutations and tenant/disclosure acceptance.",
+    "next_ready_workunit": "Complete remaining SPEC-328 acceptance criteria",
     "reactivation_predicate": null,
     "resume_point": "OPEN_ACCEPTANCE",
     "waiting_predicate": null
@@ -34,7 +34,7 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
     ],
     "next_action": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
-    "rationale": "The screenshot crash is fixed and the integrated runtime revision 7210369e87 is deployed and health-verified at legacy-debian-dev. The full SPEC remains partial because multimodal scanning, publication permutations, disclosure cases and end-to-end acceptance remain open.",
+    "rationale": "The direct Auto Review Reel and Photo compliance preflight that returned posts to drafts has been removed at the owner's direction. Focused publishing service tests pass and revision bb069939b8 is deployed and health-verified at legacy-debian-dev. The full Spec remains partial; other acceptance requirements are open.",
     "residual_requirements": []
   },
   "dependencies": {
@@ -44,13 +44,13 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:7f4c76ac2858397692f27738b1930993d985db2946de7f2026b447618ba9713e",
+    "artifact_digest": "sha256:fa996633f8ddc11685be53a73bfb32d7960b1e5f1e52c452ced063353613bc11",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
     ],
     "required": true,
-    "source_sha": "7210369e87c4b304e99cf18c3048586b669d737b",
+    "source_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
     "status": "PASS"
   },
   "disposition": {
@@ -62,7 +62,7 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 8,
+  "generation": 10,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
     "digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
@@ -98,9 +98,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6",
+    "canonical_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
     "integrated": true,
-    "integrated_at": "2026-12-03T16:06:11+07:00"
+    "integrated_at": "2026-12-03T17:40:16+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -129,7 +129,7 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
       ],
       "next_action": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
-      "rationale": "The screenshot crash is fixed and the integrated runtime revision 7210369e87 is deployed and health-verified at legacy-debian-dev. The full SPEC remains partial because multimodal scanning, publication permutations, disclosure cases and end-to-end acceptance remain open.",
+      "rationale": "The direct Auto Review Reel and Photo compliance preflight that returned posts to drafts has been removed at the owner's direction. Focused publishing service tests pass and revision bb069939b8 is deployed and health-verified at legacy-debian-dev. The full Spec remains partial; other acceptance requirements are open.",
       "residual_requirements": []
     },
     "disposition": {
@@ -405,6 +405,34 @@
           "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
         ],
         "verification_method": "Creative analytics attribution, partial metric coverage and evidence intake tests"
+      },
+      "REQ-2A00CB8EAF59": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L131"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L131",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewReelsService.ts",
+          "apps/web/server/services/marketplaceAutoReviewPhotoPostService.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "None for this owner decision; continue remaining SPEC-328 acceptance criteria.",
+        "requirement_digest": "5b80e97c4172f5ce7c7f9c3d79ffc98d2c94f8114c95105d3059ca156cf3fc7e",
+        "requirement_id": "REQ-2A00CB8EAF59",
+        "requirement_text": "The user reported that both split-screen Reels and Photo Posts were being returned to drafts by the added `validateLegacyCommercialPublish` worker preflight. For direct Auto Review Facebook Reel and Photo publishing, this compliance preflight is removed: missing, unavailable, or rejected compliance assessments are advisory and must not block a user-initiated publish. Keep the existing tenant/page authorization, Meta permission and token checks, private artifact integrity/type/dimension checks, duplicate protection, and provider reconciliation. Meta may still reject a request under its own platform rules; the application cannot guarantee acceptance by Facebook.",
+        "source_spec_digest": "2dd631c7cca2cce86d54ea154636c4333f4a8ca19e69a8d110efdf7d8301a06b",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "apps/web/server/services/__tests__/marketplaceAutoReviewPhotoPostService.test.ts",
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Focused Reel/Photo service suites (43 tests), source confirms the direct Auto Review workers no longer call the legacy compliance preflight, and deployed runtime SHA is verified."
       }
     }
   },
@@ -688,16 +716,16 @@
     "successor_or_supersession": "UNASSESSED"
   },
   "requirements_summary": {
-    "applicable": 8,
+    "applicable": 9,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
-    "pass": 0,
+    "pass": 1,
     "total": 11,
-    "unresolved": 11
+    "unresolved": 10
   },
   "schema_version": 1,
-  "updated_at": "2026-12-03T10:39:34.126523Z",
+  "updated_at": "2026-12-03T10:45:40.615842Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -707,7 +735,7 @@
     "required_profiles": [
       "package"
     ],
-    "sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6",
+    "sha": "bb069939b80a5143df437a4076c0a4255be57b58",
     "status": "PASS",
     "task_regressions": []
   }

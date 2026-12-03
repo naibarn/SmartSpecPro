@@ -17,25 +17,25 @@
       "status": "checkpointed",
       "next_action": "Continue remaining product truth, safe production continuity and deployed behavior acceptance in AC-01/03/04.",
       "checkpoint_sha": "8e7f22370",
-      "merged_main_sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6"
+      "merged_main_sha": "bb069939b80a5143df437a4076c0a4255be57b58"
     },
     "section-02-commercial-dispatch": {
-      "checkpoint_sha": "55afd16fa",
+      "checkpoint_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
       "status": "checkpointed",
-      "merged_main_sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6",
-      "next_action": "Complete publication adapter, scheduled and resume acceptance matrix for AC-07."
+      "merged_main_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
+      "next_action": "Complete native, Upload-Post, split, scheduled, resume and remaining provider-dispatch acceptance matrix (AC-07)."
     },
     "section-03-fidelity-and-creative": {
       "checkpoint_sha": "7a59a7149",
       "status": "checkpointed",
-      "merged_main_sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6",
+      "merged_main_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
       "next_action": "Implement remaining SKU, scale, label and full-video claim/evidence scan cases."
     },
     "section-04-performance-and-dev-proof": {
       "checkpoint_sha": "dcbe2ade3a",
       "status": "checkpointed",
       "next_action": "Continue open SPEC-328 acceptance requirements; start with rendered-video claim/evidence coverage (AC-05).",
-      "merged_main_sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6"
+      "merged_main_sha": "bb069939b80a5143df437a4076c0a4255be57b58"
     }
   },
   "pre_commit": {
@@ -47,16 +47,16 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T03:29:55.228284+00:00",
-  "generation": 7,
-  "updated_at": "2026-12-03T09:10:00+00:00",
+  "generation": 8,
+  "updated_at": "2026-12-03T10:46:16.313890+00:00",
   "progress": {
-    "active_section": "section-04-performance-and-dev-proof",
-    "next_action": "Continue open SPEC-328 acceptance requirements; start with rendered-video claim/evidence coverage (AC-05), then complete the publication, disclosure and end-to-end acceptance matrices.",
-    "merged_main_sha": "ed42df0c42e0576e623b95bab11c7f9b68cfb2b6",
+    "active_section": "section-02-commercial-dispatch",
+    "next_action": "Complete native, Upload-Post, split, scheduled, resume and remaining provider-dispatch acceptance matrix (AC-07).",
+    "merged_main_sha": "bb069939b80a5143df437a4076c0a4255be57b58",
     "gaps": [
       "AC-05 full rendered-video scan and evidence-backed repair remain unimplemented.",
       "Other AC rows remain partial; complete the publication, disclosure and end-to-end acceptance matrix.",
-      "Deployment source 7210369e87 is health-verified; latest main ed42df0c4 only updates test expectations and has not been separately promoted."
+      "Direct Reel/Photo compliance preflight is advisory per owner decision; complete the remaining adapter and provider acceptance matrix."
     ]
   }
 }

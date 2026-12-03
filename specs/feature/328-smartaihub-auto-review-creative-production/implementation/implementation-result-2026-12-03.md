@@ -28,7 +28,7 @@ The screenshot's 402 entries point to browser extension endpoints (`picker-mode`
 
 Follow-up screenshots showed both direct Reel (including split-screen) and Photo Post attempts being returned to drafts. The failure came from the `validateLegacyCommercialPublish` preflight added in `55afd16fa`: a compliance rejection was translated into `COMMERCIAL_PUBLISH_REVIEW_REQUIRED`, so no Meta publish request was sent. The user directed restoration of the basic Auto Review publishing flow. Removed that blocking preflight from direct Reel and Photo Post workers while retaining tenant/page authorization, Meta permission/token checks, private media integrity checks, duplicate protection, and provider reconciliation. A Photo regression test failed before the change when the mocked compliance assessment rejected; both Reel and Photo service suites pass after removal (43 tests).
 
-The deployment of this new change is pending. Facebook can still reject a validly submitted post under its own platform rules.
+Revision `bb069939b80a5143df437a4076c0a4255be57b58` is deployed to `legacy-debian-dev`. The release receipt reports `DEPLOYED_VERIFIED` with artifact digest `sha256:fa996633f8ddc11685be53a73bfb32d7960b1e5f1e52c452ced063353613bc11`; web and worker runtime revisions match, public `/healthz` returns HTTP 200, and `smartaihub.app` returns HTTP 200. Failed Reel and Photo attempts from the removed preflight are retryable through the existing publish controls. Facebook can still reject a submitted post under its own platform rules.
 
 ## Remaining acceptance
 

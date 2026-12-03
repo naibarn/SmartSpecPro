@@ -4,9 +4,9 @@
 - Disposition: `ACTIVE_CANONICAL` (HIGH)
 - Lifecycle: `PARTIAL_INTEGRATED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
-- Requirements: 0 pass / 11 unresolved of 11
+- Requirements: 1 pass / 10 unresolved of 11
 - Next action: Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.
-- Manifest generation: 8
+- Manifest generation: 10
 
 ## Source-declared status and relationship claims
 
