@@ -224,6 +224,10 @@ export type StagedReviewState = {
           status: "pending" | "running" | "completed" | "failed";
           imageUrl: string | null;
           sourceLabel: string;
+          errorCode?: string | null;
+          lastRepairStatus?: "failed" | "completed" | null;
+          lastRepairErrorCode?: string | null;
+          repairRequested?: boolean;
           progress: number | null;
           promptCreditsUsed: number | null;
           imageCreditsUsed: number | null;

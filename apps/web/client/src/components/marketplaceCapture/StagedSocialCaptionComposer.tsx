@@ -22,6 +22,7 @@ import type {
   ReferenceManifestItem,
   StagedReviewState,
 } from "./StagedCheckpointReviewPanel";
+import { marketplaceSocialImageFailureMessage } from "./marketplaceSocialImageFailurePresentation";
 
 type CaptionSourceOption = {
   value: string;
@@ -115,6 +116,9 @@ export function StagedSocialCaptionComposer(props: {
 }) {
   const [selectedSource, setSelectedSource] = useState("");
   const [selectedImageModel, setSelectedImageModel] = useState("");
+  const [repairInstructions, setRepairInstructions] = useState<
+    Partial<Record<SocialImageVariant, string>>
+  >({});
   const [selectedAspectRatio, setSelectedAspectRatio] = useState<
     "4:5" | "9:16"
   >("4:5");
@@ -277,7 +281,11 @@ export function StagedSocialCaptionComposer(props: {
                     ? "โมเดลที่เลือกไม่รองรับภาพอ้างอิงครบตาม job กรุณาเลือกโมเดลที่รองรับภาพอ้างอิงได้มากขึ้น"
                     : message.includes("in_progress")
                       ? "กำลังสร้างภาพชุดนี้อยู่"
-                      : "ส่งงานสร้างภาพโพสต์ไม่สำเร็จ กรุณาลองอีกครั้ง"
+                      : message.includes("staged_social_image_replacement_requires")
+                        ? "สถานะภาพเปลี่ยนไปแล้ว กรุณารีเฟรชเพื่อตรวจภาพก่อนสั่งสร้างใหม่"
+                        : message.includes("staged_social_image_variant_already_completed")
+                          ? "ภาพนี้สร้างเสร็จแล้ว กรุณาใช้ปุ่มสร้างภาพนี้ใหม่เฉพาะใบ"
+                          : "ส่งงานสร้างภาพโพสต์ไม่สำเร็จ กรุณาลองอีกครั้ง"
           );
         },
       }
@@ -356,6 +364,8 @@ export function StagedSocialCaptionComposer(props: {
     variants?: SocialImageVariant[];
     modelId?: string;
     aspectRatio?: "4:5" | "9:16";
+    replaceCompletedVariants?: boolean;
+    repairInstructions?: Partial<Record<SocialImageVariant, string>>;
   }) => {
     const modelId = options?.modelId ?? selectedImageModel;
     if (!hasCaption || !props.state?.stateDigest || !modelId) {
@@ -372,6 +382,12 @@ export function StagedSocialCaptionComposer(props: {
       requestIdempotencyKey: crypto.randomUUID(),
       modelId,
       aspectRatio: options?.aspectRatio ?? selectedAspectRatio,
+      ...(options?.replaceCompletedVariants
+        ? { replaceCompletedVariants: true }
+        : {}),
+      ...(options?.repairInstructions
+        ? { repairInstructions: options.repairInstructions }
+        : {}),
       variants: options?.variants ?? [
         "caption_source",
         "character_reference",
@@ -617,7 +633,11 @@ export function StagedSocialCaptionComposer(props: {
             </Text>
           ) : null}
           {postImages ? (
-            <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
+            <VStack gap={2}>
+              <Text type="supporting" color="secondary">
+                ระบบแจ้งเหตุขัดข้องด้านการสร้างและไฟล์ภาพได้ หากภาพไม่ผ่านด้านข้อความ สี หรือองค์ประกอบ ให้ระบุจุดที่ต้องแก้ในช่องของภาพนั้น แล้วสร้างใหม่เฉพาะใบนั้น
+              </Text>
+              <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
               {SOCIAL_IMAGE_VARIANTS.map(variant => {
                 const image = postImages.variants[variant.key];
                 const galleryIndex = galleryImages.findIndex(
@@ -636,6 +656,26 @@ export function StagedSocialCaptionComposer(props: {
                   <Card key={variant.key} variant="muted">
                     <VStack gap={2}>
                       <Heading level={5}>{variant.label}</Heading>
+                      {image?.repairRequested ? (
+                        <Text type="supporting" color="secondary">
+                          กำลังสร้างภาพทดแทนเฉพาะใบนี้ วิดีโอและภาพใบอื่นทำงานต่อได้
+                        </Text>
+                      ) : null}
+                      {image?.status === "failed" ? (
+                        <Text type="supporting" color="secondary">
+                          สาเหตุ: {marketplaceSocialImageFailureMessage(image.errorCode)}
+                        </Text>
+                      ) : null}
+                      {image?.lastRepairStatus === "failed" ? (
+                        <Text type="supporting" color="secondary">
+                          สร้างภาพทดแทนไม่สำเร็จ: {marketplaceSocialImageFailureMessage(image.lastRepairErrorCode)} ภาพเดิมยังใช้งานได้
+                        </Text>
+                      ) : null}
+                      {image?.lastRepairStatus === "completed" ? (
+                        <Text type="supporting" color="secondary">
+                          สร้างภาพทดแทนใบนี้เสร็จแล้ว
+                        </Text>
+                      ) : null}
                       {image?.status === "completed" && image.imageUrl ? (
                         <>
                           <AuthenticatedMediaImage
@@ -676,24 +716,67 @@ export function StagedSocialCaptionComposer(props: {
                               : "รอสร้างภาพ"}
                         </Text>
                       )}
+                      <TextArea
+                        label="สิ่งที่ไม่ผ่านหรือสิ่งที่ต้องการแก้ในภาพนี้ (ไม่บังคับ)"
+                        value={repairInstructions[variant.key] ?? ""}
+                        onChange={value =>
+                          setRepairInstructions(current => ({
+                            ...current,
+                            [variant.key]: value,
+                          }))
+                        }
+                        rows={2}
+                        maxLength={500}
+                        width="100%"
+                        placeholder="เช่น ทำให้ฉลากสินค้าอ่านชัดขึ้น และคงสี/รูปทรงสินค้าให้ตรงภาพอ้างอิง"
+                      />
                       {image?.status === "completed" && image.imageUrl ? (
-                        <Button
-                          label="ดาวน์โหลดภาพ"
-                          variant="secondary"
-                          onClick={() =>
-                            void downloadSocialImage(
-                              image.imageUrl!,
-                              variant.key
-                            )
-                          }
-                        />
+                        <VStack gap={1}>
+                          <Button
+                            label="ดาวน์โหลดภาพ"
+                            variant="secondary"
+                            onClick={() =>
+                              void downloadSocialImage(
+                                image.imageUrl!,
+                                variant.key
+                              )
+                            }
+                          />
+                          <Button
+                            label="สร้างภาพนี้ใหม่เฉพาะใบ"
+                            variant="secondary"
+                            isLoading={postImagesMutation.isPending}
+                            isDisabled={
+                              !postImages.requestHash ||
+                              !postImages.modelId ||
+                              postImagesMutation.isPending ||
+                              activePostImageJob ||
+                              image.repairRequested
+                            }
+                            onClick={() =>
+                              generateSocialPostImages({
+                                batchId: postImages.batchId,
+                                expectedRequestHash: postImages.requestHash,
+                                variants: [variant.key],
+                                modelId: postImages.modelId,
+                                aspectRatio: postImages.aspectRatio,
+                                replaceCompletedVariants: true,
+                                repairInstructions: {
+                                  [variant.key]: repairInstructions[variant.key] ?? "",
+                                },
+                              })
+                            }
+                          />
+                        </VStack>
                       ) : canRetry && !activePostImageJob ? (
                         <Button
                           label="ลองสร้างภาพนี้ใหม่"
                           variant="secondary"
                           isLoading={postImagesMutation.isPending}
                           isDisabled={
-                            !postImages.requestHash || !postImages.modelId
+                            !postImages.requestHash ||
+                            !postImages.modelId ||
+                            postImagesMutation.isPending
                           }
                           onClick={() =>
                             generateSocialPostImages({
@@ -702,6 +785,9 @@ export function StagedSocialCaptionComposer(props: {
                               variants: [variant.key],
                               modelId: postImages.modelId,
                               aspectRatio: postImages.aspectRatio,
+                              repairInstructions: {
+                                [variant.key]: repairInstructions[variant.key] ?? "",
+                              },
                             })
                           }
                         />
@@ -710,7 +796,8 @@ export function StagedSocialCaptionComposer(props: {
                   </Card>
                 );
               })}
-            </Grid>
+              </Grid>
+            </VStack>
           ) : null}
           {postImages ? (
             <VStack gap={2}>

@@ -656,7 +656,10 @@ export function projectStagedSocialPhotoCaptionsForTest(value: unknown) {
   return stagedSocialPhotoCaptionsProjection(value);
 }
 
-function stagedSocialCaptionProjection(value: unknown) {
+function stagedSocialCaptionProjection(
+  value: unknown,
+  scope?: { tenantId: string; runId: string }
+) {
   const caption = record(value);
   const text = stagedTextOrEmpty(caption.caption).slice(0, 2000);
   const hashtags = Array.isArray(caption.hashtags)
@@ -689,7 +692,7 @@ function stagedSocialCaptionProjection(value: unknown) {
         : null,
     sourceLabel: stagedTextOrEmpty(caption.sourceLabel).slice(0, 240),
     generatedAt: stagedTextOrEmpty(caption.generatedAt).slice(0, 64),
-    postImages: stagedSocialPostImagesProjection(caption.postImages),
+    postImages: stagedSocialPostImagesProjection(caption.postImages, scope),
     photoCaptions: stagedSocialPhotoCaptionsProjection(caption.photoCaptions),
   };
 }
@@ -730,7 +733,10 @@ function storedSocialPostImageUrl(value: unknown): string | null {
   return `/api/storage/files/${key.split("/").map(encodeURIComponent).join("/")}`;
 }
 
-function stagedSocialPostImagesProjection(value: unknown) {
+function stagedSocialPostImagesProjection(
+  value: unknown,
+  scope?: { tenantId: string; runId: string }
+) {
   const postImages = record(value);
   if (!stagedTextOrEmpty(postImages.batchId)) return null;
   const variants = record(postImages.variants);
@@ -765,13 +771,63 @@ function stagedSocialPostImagesProjection(value: unknown) {
         )
           ? String(entry.status)
           : "pending";
-        const imageUrl = storedSocialPostImageUrl(entry.imageStorageKey);
+        const scopedStorageKey = scope
+          ? safeSocialPostImageStorageKey({
+              ...scope,
+              variant,
+              value: entry.imageStorageKey,
+            })
+          : null;
+        const imageUrl = scope
+          ? scopedStorageKey
+            ? storedSocialPostImageUrl(scopedStorageKey)
+            : null
+          : storedSocialPostImageUrl(entry.imageStorageKey);
+        const repairInProgressWithPreviousImage = Boolean(
+          entry.repairRequested === true &&
+            imageUrl &&
+            (status === "pending" || status === "running")
+        );
+        const projectedStatus = repairInProgressWithPreviousImage
+          ? "completed"
+          : status;
+        const completedImageMissing = status === "completed" && !imageUrl;
+        const rawErrorCode = stagedTextOrEmpty(entry.errorCode);
+        const rawLastRepairErrorCode = stagedTextOrEmpty(
+          entry.lastRepairErrorCode
+        );
+        const errorCode = /^[A-Z0-9_:-]{1,160}$/.test(rawErrorCode)
+          ? rawErrorCode
+          : null;
+        const lastRepairErrorCode = /^[A-Z0-9_:-]{1,160}$/.test(
+          rawLastRepairErrorCode
+        )
+          ? rawLastRepairErrorCode
+          : null;
         return [
           variant,
           {
-            status,
-            imageUrl: status === "completed" ? imageUrl : null,
+            status: completedImageMissing ? "failed" : projectedStatus,
+            imageUrl:
+              projectedStatus === "completed" ? imageUrl : null,
             sourceLabel: stagedTextOrEmpty(entry.sourceLabel).slice(0, 240),
+            errorCode: completedImageMissing
+              ? "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID"
+              : errorCode ||
+                (status === "failed"
+                  ? "SOCIAL_POST_IMAGE_GENERATION_FAILED"
+                  : null),
+            lastRepairStatus:
+              entry.lastRepairStatus === "failed" ||
+              entry.lastRepairStatus === "completed"
+                ? entry.lastRepairStatus
+                : null,
+            lastRepairErrorCode:
+              lastRepairErrorCode ||
+              (entry.lastRepairStatus === "failed"
+                ? "SOCIAL_POST_IMAGE_GENERATION_FAILED"
+                : null),
+            repairRequested: entry.repairRequested === true,
             progress: Number.isFinite(Number(entry.progress))
               ? Math.max(0, Math.min(100, Number(entry.progress)))
               : null,
@@ -1490,7 +1546,10 @@ export async function getStagedAutoReviewCheckpointState(
       (stagedPipeline as Record<string, any> | null)?.correctionRequired ??
       null,
     storyPlan: stagedPipeline?.planView ?? null,
-    socialCaption: stagedSocialCaptionProjection(stagedPipeline?.socialCaption),
+    socialCaption: stagedSocialCaptionProjection(stagedPipeline?.socialCaption, {
+      tenantId: requireStagedTenantId(auth.tenantId, run.tenantId),
+      runId: run.id,
+    }),
     shots: stagedShots,
     checkpoints: projectStagedCheckpoints(
       metadata.stagedSequentialStoryboard.reviewCheckpoints
@@ -2492,6 +2551,8 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
   variants: MarketplaceSocialImageVariant[];
+  replaceCompletedVariants?: boolean;
+  repairInstructions?: Partial<Record<MarketplaceSocialImageVariant, string>>;
   auth: StagedCheckpointAuth;
   runtime?: StagedCheckpointRuntime;
   workerExecution?: boolean;
@@ -2699,12 +2760,16 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           }
         }
         if (
+          input.replaceCompletedVariants !== true &&
           variants.some(
             variant =>
               record(previousVariants[variant]).status === "completed" &&
-              storedSocialPostImageUrl(
-                record(previousVariants[variant]).imageStorageKey
-              )
+              safeSocialPostImageStorageKey({
+                tenantId,
+                runId: lockedRun.id,
+                variant,
+                value: record(previousVariants[variant]).imageStorageKey,
+              })
           )
         ) {
           throw new TRPCError({
@@ -2712,6 +2777,33 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             message: "staged_social_image_variant_already_completed",
           });
         }
+        if (input.replaceCompletedVariants === true) {
+          const allTargetsCompleted = variants.every(variant => {
+            const previous = record(previousVariants[variant]);
+            return (
+              previous.status === "completed" &&
+              Boolean(
+                safeSocialPostImageStorageKey({
+                  tenantId,
+                  runId: lockedRun.id,
+                  variant,
+                  value: previous.imageStorageKey,
+                })
+              )
+            );
+          });
+          if (!allTargetsCompleted) {
+            throw new TRPCError({
+              code: "BAD_REQUEST",
+              message: "staged_social_image_replacement_requires_completed_image",
+            });
+          }
+        }
+      } else if (input.replaceCompletedVariants === true) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "staged_social_image_replacement_requires_existing_batch",
+        });
       } else if (
         variants.length !== STAGED_SOCIAL_IMAGE_VARIANTS.length ||
         STAGED_SOCIAL_IMAGE_VARIANTS.some(
@@ -2742,6 +2834,8 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       );
       for (const variant of variants) {
         const previousVariantState = record(variantStates[variant]);
+        const repairInstruction =
+          input.repairInstructions?.[variant]?.trim().slice(0, 500) ?? "";
         const previousAttempts = Number(
           previousVariantState.generationAttempts
         );
@@ -2753,6 +2847,10 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
               : 0
             : 0,
           status: "pending",
+          repairRequested: input.replaceCompletedVariants === true,
+          repairInstruction: repairInstruction || undefined,
+          lastRepairStatus: undefined,
+          lastRepairErrorCode: undefined,
           sourceLabel: lockedContext.sources[variant].label,
           progress: 0,
           errorCode: undefined,
@@ -2956,6 +3054,9 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         caption: context.caption,
         product: context.product,
         reusablePrompt,
+        repairInstruction: stagedTextOrEmpty(
+          previousVariant.repairInstruction
+        ).slice(0, 500),
         sources: context.sources[variant].references,
         onProgress: async progress => {
           const variantProgress = Math.max(
@@ -2984,8 +3085,17 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       const errorCode = /^[A-Z0-9_:-]{1,160}$/.test(rawCode)
         ? rawCode
         : "SOCIAL_POST_IMAGE_GENERATION_FAILED";
+      const canKeepPreviousImage = Boolean(
+        previousVariant.repairRequested === true &&
+          safeSocialPostImageStorageKey({
+            tenantId,
+            runId: run.id,
+            variant,
+            value: previousVariant.imageStorageKey,
+          })
+      );
       await persistVariant(variant, {
-        status: "failed",
+        status: canKeepPreviousImage ? "completed" : "failed",
         progress: 100,
         generationAttempts,
         ...(error instanceof MarketplaceSocialPostImageFailure
@@ -3004,13 +3114,23 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
                 : {}),
             }
           : {}),
-        errorCode,
+        errorCode: canKeepPreviousImage ? undefined : errorCode,
+        repairRequested: false,
+        repairInstruction: undefined,
+        ...(canKeepPreviousImage
+          ? { lastRepairStatus: "failed", lastRepairErrorCode: errorCode }
+          : {}),
       });
       finalVariantStates[variant] = {
         ...previousVariant,
-        status: "failed",
+        status: canKeepPreviousImage ? "completed" : "failed",
         generationAttempts,
-        errorCode,
+        errorCode: canKeepPreviousImage ? undefined : errorCode,
+        repairRequested: false,
+        repairInstruction: undefined,
+        ...(canKeepPreviousImage
+          ? { lastRepairStatus: "failed", lastRepairErrorCode: errorCode }
+          : {}),
         ...(error instanceof MarketplaceSocialPostImageFailure &&
         error.reusablePrompt
           ? {
@@ -3042,12 +3162,22 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       promptProvider: generated.promptProvider,
       sourceLabel: context.sources[variant].label,
       errorCode: undefined,
+      repairRequested: false,
+      repairInstruction: undefined,
+      lastRepairStatus:
+        previousVariant.repairRequested === true ? "completed" : undefined,
+      lastRepairErrorCode: undefined,
     });
     finalVariantStates[variant] = {
       ...previousVariant,
       status: "completed",
       generationAttempts,
       imageStorageKey: generated.imageStorageKey,
+      repairRequested: false,
+      repairInstruction: undefined,
+      lastRepairStatus:
+        previousVariant.repairRequested === true ? "completed" : undefined,
+      lastRepairErrorCode: undefined,
     };
   }
   const failedVariantsForRetry = variants.flatMap(variant => {
@@ -3091,6 +3221,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
   const captionTargets = variants.filter(
     variant =>
       record(finalVariantStates[variant]).status === "completed" &&
+      record(finalVariantStates[variant]).lastRepairStatus !== "failed" &&
       storedSocialPostImageUrl(
         record(finalVariantStates[variant]).imageStorageKey
       )

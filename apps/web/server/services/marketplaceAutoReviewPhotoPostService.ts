@@ -164,7 +164,12 @@ export function resolveMarketplaceAutoReviewPhotoVariant(
   const socialCaption = record(staged.socialCaption);
   const postImages = record(socialCaption.postImages);
   const image = record(record(postImages.variants)[input.variant]);
-  if (image.status !== "completed") throw new Error("PHOTO_VARIANT_NOT_COMPLETED");
+  const repairInProgressWithPreviousImage =
+    image.repairRequested === true &&
+    (image.status === "pending" || image.status === "running");
+  if (image.status !== "completed" && !repairInProgressWithPreviousImage) {
+    throw new Error("PHOTO_VARIANT_NOT_COMPLETED");
+  }
   const storageKey = text(image.imageStorageKey);
   const prefix = `marketplace-auto-review/${safeTaskPart(input.tenantId)}/${safeTaskPart(input.runId)}/media/image/`;
   const name = storageKey?.slice(prefix.length) ?? "";
@@ -180,6 +185,7 @@ export function resolveMarketplaceAutoReviewPhotoVariant(
     storageKey,
     imageUrl: photoPreviewUrl(storageKey),
     sourceLabel: text(image.sourceLabel) ?? input.variant,
+    repairRequested: repairInProgressWithPreviousImage,
   };
 }
 
@@ -298,7 +304,22 @@ function projectPhotoVariants(metadata: unknown, tenantId: string, runId: string
       const resolved = resolveMarketplaceAutoReviewPhotoVariant(metadata, { tenantId, runId, variant });
       return { ...resolved, status: "completed" as const };
     } catch {
-      return { variant, status, imageUrl: null, sourceLabel: text(record(variants[variant]).sourceLabel) ?? variant };
+      const entry = record(variants[variant]);
+      const rawErrorCode = text(entry.errorCode);
+      const errorCode = /^[A-Z0-9_:-]{1,160}$/.test(rawErrorCode ?? "")
+        ? rawErrorCode
+        : status === "completed"
+          ? "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID"
+          : status === "failed"
+            ? "SOCIAL_POST_IMAGE_GENERATION_FAILED"
+            : null;
+      return {
+        variant,
+        status: status === "completed" ? "failed" : status,
+        imageUrl: null,
+        errorCode,
+        sourceLabel: text(entry.sourceLabel) ?? variant,
+      };
     }
   });
 }

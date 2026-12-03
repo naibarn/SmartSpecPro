@@ -1,0 +1,34 @@
+const SOCIAL_IMAGE_FAILURE_MESSAGES: Record<string, string> = {
+  MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_UNAVAILABLE:
+    "โมเดลภาพไม่พร้อมใช้งานแล้ว กรุณาเลือกโมเดลที่ยังเปิดใช้งาน",
+  MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_NEEDS_REFERENCE_SUPPORT:
+    "โมเดลนี้ไม่รองรับการใช้ภาพอ้างอิง กรุณาเลือกโมเดลที่รองรับ",
+  MARKETPLACE_SOCIAL_POST_IMAGE_REFERENCE_LIMIT:
+    "โมเดลนี้รองรับภาพอ้างอิงไม่ครบตามที่งานต้องใช้ กรุณาเลือกโมเดลอื่น",
+  MARKETPLACE_SOCIAL_POST_IMAGE_ASPECT_RATIO_UNSUPPORTED:
+    "โมเดลนี้ไม่รองรับสัดส่วนภาพที่เลือก กรุณาเลือกโมเดลหรือสัดส่วนใหม่",
+  MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_PRICING_INVALID:
+    "ระบบยังไม่มีข้อมูลราคาเครดิตของโมเดลนี้ กรุณาเลือกโมเดลอื่น",
+  MARKETPLACE_SOCIAL_POST_IMAGE_INSUFFICIENT_CREDITS:
+    "เครดิตไม่เพียงพอสำหรับสร้างภาพนี้",
+  MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT:
+    "ผู้ให้บริการสร้างภาพใช้เวลานานเกินกำหนด ภาพใหม่ยังไม่เสร็จ",
+  MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED:
+    "ผู้ให้บริการสร้างภาพไม่สำเร็จ ลองสร้างภาพนี้ใหม่ได้",
+  MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE:
+    "สร้างภาพแล้วแต่ระบบบันทึกไฟล์ภาพไว้ใช้งานไม่ได้",
+  SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID:
+    "ชื่อหรือตำแหน่งไฟล์ภาพไม่ตรงกับชนิดภาพหรือรหัสงาน จึงยังใช้โพสต์ไม่ได้ กรุณาสร้างภาพนี้ใหม่",
+  SOCIAL_POST_IMAGE_GENERATION_FAILED:
+    "ระบบสร้างภาพไม่สำเร็จ ลองสร้างภาพนี้ใหม่ได้",
+};
+
+export function marketplaceSocialImageFailureMessage(
+  errorCode: string | null | undefined
+) {
+  if (!errorCode) return "ไม่พบรหัสสาเหตุจากระบบสร้างภาพ";
+  return (
+    SOCIAL_IMAGE_FAILURE_MESSAGES[errorCode] ??
+    `ระบบสร้างภาพรายงานข้อผิดพลาดรหัส ${errorCode}`
+  );
+}

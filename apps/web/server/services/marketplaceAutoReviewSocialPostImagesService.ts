@@ -45,6 +45,7 @@ export type GenerateMarketplaceSocialPostImageInput = {
     specs?: Record<string, unknown>;
   };
   reusablePrompt?: MarketplaceSocialImagePromptResult | null;
+  repairInstruction?: string;
   sources: Array<{
     label: string;
     imageUrl: string;
@@ -270,7 +271,7 @@ export async function generateMarketplaceSocialPostImage(
       progress: 10,
       message: "กำลังสร้าง prompt ภาพโฆษณาจาก Caption และภาพอ้างอิง",
     });
-    const prompt =
+    const basePrompt =
       reusablePrompt ??
       (await generateMarketplaceSocialImagePrompt({
         userId: input.userId,
@@ -285,6 +286,13 @@ export async function generateMarketplaceSocialPostImage(
         sources: input.sources,
         aspectRatio: input.aspectRatio,
       }));
+    const repairInstruction = input.repairInstruction?.trim().slice(0, 500);
+    const prompt = repairInstruction
+      ? {
+          ...basePrompt,
+          imagePrompt: `${basePrompt.imagePrompt}\n\nSpecific revision request: ${repairInstruction}`,
+        }
+      : basePrompt;
     reusablePrompt = prompt;
     promptCreditsUsed = prompt.creditsUsed;
     const userToken = createInternalTokenFromAuth(

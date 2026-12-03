@@ -16,6 +16,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { AUTO_REVIEW_PUBLISH_HASHTAG, AUTO_REVIEW_PUBLISH_MAX_HASHTAGS } from "@shared/marketplaceAutoReview/publishingHashtags";
 
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
+import { marketplaceSocialImageFailureMessage } from "./marketplaceSocialImageFailurePresentation";
 import { trpc } from "@/lib/trpc";
 
 type AffiliateMode = "description" | "first_comment" | "manual_native" | "none";
@@ -397,6 +398,7 @@ export function FacebookReelsPublishCard(props: {
     !activePublication && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending
   );
   const readyPhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "completed" && image.imageUrl) ?? [];
+  const unavailablePhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "failed") ?? [];
   const selectedPhotoPage = (photoReadiness.data?.pages ?? []).find(page => String(page.id) === pageId);
   const selectedPhotoHistory = (photoHistory.data ?? []).filter(item => item.selectedVariant === photoVariant || (
     !item.selectedVariant && PHOTO_VARIANT_BLOCKING.has(String(item.status))
@@ -742,6 +744,16 @@ export function FacebookReelsPublishCard(props: {
                 ))}
               </RadioList>
             ) : <Text>ยังไม่มีภาพที่สร้างเสร็จ เลือกใช้รูปแบบเดิมได้ หรือกลับมาสร้าง Reel แบ่งจอภายหลัง</Text>}
+            {readyPhotoVariants.filter(image => image.repairRequested).map(image => (
+              <Text key={`repairing-${image.variant}`} type="supporting" color="secondary">
+                กำลังสร้างภาพทดแทน {PHOTO_VARIANT_LABELS[image.variant] ?? image.variant} — ใช้ภาพเดิม render ได้ระหว่างนี้
+              </Text>
+            ))}
+            {unavailablePhotoVariants.map(image => (
+              <Text key={`unavailable-${image.variant}`} type="supporting" color="primary">
+                {PHOTO_VARIANT_LABELS[image.variant] ?? image.variant}: {marketplaceSocialImageFailureMessage(image.errorCode)} กลับไปที่ส่วนภาพโพสต์เพื่อสร้างภาพนี้ใหม่เฉพาะใบ
+              </Text>
+            ))}
             <Button
               label={composition.data?.state === "running" ? "กำลัง render Reel แบ่งจอ" : composition.data?.state === "completed" ? "Render ใหม่ด้วยรูปที่เลือก" : "Render Reel แบ่งจอ"}
               variant="secondary"

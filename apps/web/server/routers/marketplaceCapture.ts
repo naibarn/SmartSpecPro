@@ -2280,6 +2280,17 @@ export const marketplaceCaptureRouter = router({
           requestIdempotencyKey: z.string().min(8).max(200),
           modelId: z.string().trim().min(1).max(200),
           aspectRatio: z.enum(["4:5", "9:16"]),
+          replaceCompletedVariants: z.boolean().optional(),
+          repairInstructions: z
+            .record(
+              z.enum([
+                "caption_source",
+                "character_reference",
+                "product_reference",
+              ]),
+              z.string().trim().max(500)
+            )
+            .optional(),
           variants: z
             .array(
               z.enum([
