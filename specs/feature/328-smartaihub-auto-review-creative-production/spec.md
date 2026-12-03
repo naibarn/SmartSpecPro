@@ -4,7 +4,7 @@ semantic_id: smartaihub.auto-review-creative-production
 title: Auto Review Creative Production and Non-Blocking Quality Review
 revision: R0.1
 date: 2026-12-03
-status: PROPOSED
+status: IN_PROGRESS
 scope: Legacy SmartAIHub Marketplace Auto Review
 ---
 
@@ -110,6 +110,19 @@ Metadata เพิ่มแบบอ่านได้กับงานเก�
 | AC-08 | Creative หลาย concept/format และไม่มี presenter | UI และ auto เลือกได้ มี format ที่ใช้ original asset และ motion/audio ตาม capability คะแนนไม่ทำให้ eligibility เปลี่ยน |
 | AC-09 | Legacy data, tenant อื่น, ฉบับร่างเก่า และการเปิดเผยข้อมูล | ตรวจ scope ของ artifact, evidence, insights, events และ export สิทธิ์ private preview/download แยกจากสิทธิ์ publish และข้อความผู้ใช้ตรงกับสถานะ |
 | AC-10 | Metrics และ violations มีข้อมูลบางส่วนหรือไม่มีสิทธิ์ | แสดง coverage, เชื่อมข้อมูลที่มีไปยังโพสต์/variant และแยกข้อมูลยืนยันจากการวิเคราะห์ โดยเส้นทางผลิตยังทำงาน |
+
+## Requirements
+
+- AC-01 ระบบต้องรักษาเส้นทางเดิมเมื่อปิดส่วนเสริม และผลิต full video อัตโนมัติได้เมื่อผู้ใช้เลือกเปิด โดยไม่เพิ่มจุดอนุมัติ
+- AC-02 ผล QA ที่ timeout, malformed, ไม่ได้รับ consent หรือไม่ทราบ coverage ต้องไม่ขวางการผลิตที่ปลอดภัย และ commercial dispatch ที่หลักฐานไม่ครบต้องไม่เรียก provider
+- AC-03 วิดีโอที่ render และ probe ผ่านต้องเปิดเป็น private draft และตรวจซ้ำด้วย digest เดิมได้โดยไม่ render ซ้ำ; ไฟล์เสียต้องไม่แสดงว่าสำเร็จ
+- AC-04 ระบบต้องแยก mismatch ออกจาก unknown และใช้ภาพสินค้าจริงของ variant ที่ผ่านการตรวจเมื่อ fallback
+- AC-05 ระบบต้องผูกผลตรวจจริงกับ shot, timestamp, claim และหลักฐานสินค้า พร้อมจำกัดการซ่อมเฉพาะส่วนที่มีหลักฐาน
+- AC-06 งานที่ล้มเหลวหรือล่าช้าต้องรักษา artifact และเครดิตที่มีอยู่ โดยไม่ให้ผลเก่าทับ revision ปัจจุบัน
+- AC-07 ทุกเส้นทางเผยแพร่ต้องตรวจ payload, destination, policy และ artifact ล่าสุดก่อนเรียก provider พร้อมป้องกันการส่งซ้ำ
+- AC-08 creative direction ต้องเลือกได้จากข้อมูลสินค้าและ capability โดยไม่เปลี่ยน eligibility หรือเพิ่มค่า provider โดยปริยาย
+- AC-09 artifact และข้อมูลผู้ใช้ต้องคง tenant scope, private preview แยกจาก publish, และแสดงสถานะที่ตรงกับหลักฐาน
+- AC-10 metrics ต้องแสดง coverage และแยกข้อมูลยืนยันจาก user evidence; การไม่มี analytics ต้องไม่หยุดการผลิต
 
 เริ่ม proof ด้วยชุด staged finalization/Remotion, sequential full video, draft QC, Reel/Photo publish และ worker job ที่มี เพิ่ม fixture MP4 ขนาดเล็กและ provider stub สำหรับ outage/retry/race จากนั้นทดสอบ E2E ตั้งแต่ start/resume ถึง private preview และ mock dispatch ครอบคลุมสินค้าทั่วไป คนละ variant และ Beauty ที่มีทั้งกรณีปกติและกรณีผิดเงื่อนไข ทดสอบการเผยแพร่จริงเมื่อมีสิทธิ์ตามผู้ให้บริการและขอบเขตที่อนุญาต เก็บ revision, command/scope, เวลา, resource evidence และผลตาม SPEC-224 ใช้ profile `quick` สำหรับเอกสาร, `package` สำหรับชุดทดสอบเจาะจง และ `integration` สำหรับ E2E เก็บ artifact probe/digest, decision receipt, provider call count, retry/credit evidence และเวลาเทียบ baseline พร้อมปกปิดข้อมูลลับ
 

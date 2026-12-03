@@ -1,5 +1,7 @@
-# P3 ผลการเผยแพร่และหลักฐาน DEV
+# P3 creative performance และหลักฐาน DEV
 
-AC-01 ถึง AC-10. เชื่อมผลจาก provider ตามสิทธิ์กับ creative revision วัด coverage และยืนยัน flow ด้วย focused tests และ runtime DEV ตาม deployment target เดิม.
+สถานะ: code integrated (`dcbe2ade3a`); runtime promotion pending.
 
-รายละเอียดพฤติกรรมและเกณฑ์ตรวจรับอยู่ใน [SPEC-328](../spec.md)
+ส่งมอบ creative performance แบบ opt-in สำหรับโพสต์ Auto Review ที่เผยแพร่แล้ว, receipt-bound creative attribution, metric coverage และ user-evidence intake ที่ยังระบุ unverified. Query จำกัด tenant/user/page และไม่ทำให้ analytics เป็น dependency ของ production.
+
+หลักฐานและข้อจำกัด: [implementation result](../implementation/implementation-result-2026-12-03.md). Build artifact ผ่าน; deployment และ runtime health ยังไม่ยืนยันเพราะมี release เก่ากำลังรอ worker drain. AC-10 และ deployment proof ยังไม่ปิด.

@@ -1,0 +1,63 @@
+{
+  "plugin_root": "/home/dev/.codex/skills/deep-implement",
+  "sections_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/328-smartaihub-auto-review-creative-production/sections",
+  "target_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+  "state_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/328-smartaihub-auto-review-creative-production/implementation",
+  "git_root": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+  "commit_style": "conventional",
+  "test_command": "uv run pytest",
+  "sections": [
+    "section-01-production-draft-and-fallback",
+    "section-02-commercial-dispatch",
+    "section-03-fidelity-and-creative",
+    "section-04-performance-and-dev-proof"
+  ],
+  "sections_state": {
+    "section-01-production-draft-and-fallback": {
+      "status": "checkpointed",
+      "next_action": "Wait for active worker job drain, then promote dcbe2ade3a and verify legacy-debian-dev runtime.",
+      "checkpoint_sha": "8e7f22370",
+      "merged_main_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce"
+    },
+    "section-02-commercial-dispatch": {
+      "checkpoint_sha": "55afd16fa",
+      "status": "checkpointed",
+      "merged_main_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+      "next_action": "Complete publication adapter, scheduled and resume acceptance matrix for AC-07."
+    },
+    "section-03-fidelity-and-creative": {
+      "checkpoint_sha": "7a59a7149",
+      "status": "checkpointed",
+      "merged_main_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+      "next_action": "Implement remaining SKU, scale, label and full-video claim/evidence scan cases."
+    },
+    "section-04-performance-and-dev-proof": {
+      "checkpoint_sha": "dcbe2ade3a",
+      "status": "checkpointed",
+      "next_action": "Wait for target release lock/drain, retry exact verified artifact, and capture runtime health evidence."
+    }
+  },
+  "pre_commit": {
+    "present": false,
+    "type": "none",
+    "config_file": null,
+    "native_hook": null,
+    "may_modify_files": false,
+    "detected_formatters": []
+  },
+  "created_at": "2026-12-03T03:29:55.228284+00:00",
+  "generation": 6,
+  "updated_at": "2026-12-03T06:39:31.838341+00:00",
+  "progress": {
+    "active_section": "section-04-performance-and-dev-proof",
+    "next_action": "Wait for target release lock/drain, retry exact verified artifact, and capture runtime health evidence.",
+    "merged_main_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+    "gaps": [
+      "Full AC-01/02/03/06/09 acceptance and runtime health remain unverified.",
+      "Native, Upload-Post, split, scheduled and full resume matrix is open.",
+      "AC-04/05/08 need full implementation and validation.",
+      "Target release is waiting for another promotion to drain two worker jobs; application health not yet verified.",
+      "Full AC-10 evidence and end-to-end runtime acceptance remain open."
+    ]
+  }
+}

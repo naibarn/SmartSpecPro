@@ -1,5 +1,7 @@
-# P0 การตรวจ ณ จุดเผยแพร่
+# P0 การตรวจ commercial dispatch ณ จุดส่งจริง
 
-AC-07, AC-09. ใช้ SPEC-327 กับ direct Reel, split Reel, Photo และ affiliate dispatch เมื่อเกี่ยวข้อง ตรวจ receipt ปลายทางและไฟล์จริง คุ้มครอง scheduled/resume และรักษา provider reconciliation.
+สถานะ: implementation integrated (`55afd16fa`)
 
-รายละเอียดพฤติกรรมและเกณฑ์ตรวจรับอยู่ใน [SPEC-328](../spec.md)
+Direct Meta Reel/Photo dispatch ตรวจ compliance ตามข้อมูล destination และ artifact ที่อ่านซ้ำ ณ จุดส่ง ปฏิเสธแล้วคงเป็น draft และ recheck ก่อน finish; สถานะโพสต์ที่ส่งไปแล้วอ่าน/ reconcile ได้ตามเดิม. มี focused Reel/Photo และ shared compliance tests.
+
+หลักฐานและข้อจำกัด: [implementation result](../implementation/implementation-result-2026-12-03.md). ชุดทดสอบเต็ม native, Upload-Post, split, scheduled, resume และ policy/artifact races ตาม AC-07 ยังเปิดอยู่.

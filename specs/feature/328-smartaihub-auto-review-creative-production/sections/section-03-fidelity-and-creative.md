@@ -1,5 +1,7 @@
-# P1–P2 ข้อมูลสินค้า การตรวจและแนวครีเอทีฟ
+# P1 Product Truth และ creative direction
 
-AC-04, AC-05, AC-08, AC-09. ใช้หลักฐานสินค้า ไฟล์จริง และ planner/renderer เดิม เพิ่มผลตรวจและแนวสร้างสรรค์แบบเสริม ทดสอบการรักษา baseline เมื่อข้อมูลไม่พอ.
+สถานะ: implementation checkpoint integrated (`7a59a7149`)
 
-รายละเอียดพฤติกรรมและเกณฑ์ตรวจรับอยู่ใน [SPEC-328](../spec.md)
+ส่งมอบ product-truth projection แบบ matched/mismatch/unknown ต่อช็อต, fallback ที่ยึดภาพอ้างอิงที่อนุมัติ และ creative direction registry/planner ที่เลือก cinematic, detail reveal, FAQ หรือ motion graphics ตามข้อมูลสินค้าและ capability. มี test สำหรับภาพอ้างอิงและ direction.
+
+หลักฐานและข้อจำกัด: [implementation result](../implementation/implementation-result-2026-12-03.md). การตรวจ SKU/scale/label/temporal continuity, full-video scan, claim-to-evidence repair และ coverage ของ Beauty ยังไม่ครบตาม AC-04/05/08.

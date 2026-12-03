@@ -1,0 +1,714 @@
+{
+  "acceptance": {
+    "evidence": [],
+    "required": false,
+    "status": "UNKNOWN"
+  },
+  "authority": {
+    "claims": [],
+    "confidence": "HIGH",
+    "conflicts": [],
+    "evidence": [
+      "specs/feature/328-smartaihub-auto-review-creative-production/spec.md"
+    ],
+    "predecessors": [],
+    "status": "ACTIVE_CANONICAL",
+    "successors": []
+  },
+  "blockers": [],
+  "concurrency": {
+    "expected_canonical_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+    "expected_spec_digest": "41111ea41f135ca19ccacf7809e1015d72157bc206390d529fd4b73f4639b22e"
+  },
+  "continuation": {
+    "next_action": "Wait for the current legacy-debian-dev promotion to finish draining active worker jobs, then release dcbe2ade3a and verify smartaihub.app.",
+    "next_ready_workunit": "legacy-debian-dev promotion and health verification",
+    "reactivation_predicate": null,
+    "resume_point": "DEPLOYMENT",
+    "waiting_predicate": null
+  },
+  "continuation_assessment": {
+    "confidence": "HIGH",
+    "decision": "CONTINUE_REQUIRED",
+    "evidence": [
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+    ],
+    "next_action": "Wait for the current target release and worker drain to finish; then promote the verified dcbe2ade3a artifact and verify target health, and continue open AC work.",
+    "rationale": "Implementation is partial. Complete unresolved acceptance requirements and verify deployment at the explicit legacy development target.",
+    "residual_requirements": []
+  },
+  "dependencies": {
+    "predicates": [],
+    "runtime_capabilities": [],
+    "satisfaction_evidence": [],
+    "specs": []
+  },
+  "deployment": {
+    "artifact_digest": null,
+    "environment": "legacy-debian-dev",
+    "evidence": [
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+    ],
+    "required": true,
+    "source_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+    "status": "WAITING_EXISTING_RELEASE"
+  },
+  "disposition": {
+    "confidence": "HIGH",
+    "evidence": [
+      "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+    ],
+    "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
+    "value": "ACTIVE_CANONICAL"
+  },
+  "generation": 6,
+  "identity": {
+    "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
+    "digest": "41111ea41f135ca19ccacf7809e1015d72157bc206390d529fd4b73f4639b22e",
+    "metadata": {
+      "implementation_last_touched_at": null,
+      "last_evidence_at": "2026-12-03T06:39:57.428824Z",
+      "last_runtime_reference_at": null,
+      "spec_created_at": "2026-12-03T10:13:09+07:00",
+      "spec_last_changed_at": "2026-12-03T10:13:09+07:00"
+    },
+    "revision": "0.1",
+    "slug": "328-smartaihub-auto-review-creative-production",
+    "spec_id": "328",
+    "title": "Auto Review Creative Production and Non-Blocking Quality Review"
+  },
+  "implementation": {
+    "checkpoint_shas": [
+      "55afd16fa",
+      "7a59a7149",
+      "8e7f22370",
+      "dcbe2ade3a"
+    ],
+    "mapping": [],
+    "source_paths": [
+      "apps/web/server/services/marketplaceAutoReviewService.ts",
+      "apps/web/server/services/marketplaceAutoReviewBasicVideo.ts",
+      "apps/web/server/services/socialAnalyticsService.ts",
+      "apps/web/server/services/marketplaceAutoReviewReelsService.ts",
+      "apps/web/server/services/marketplaceAutoReviewPhotoPostService.ts"
+    ],
+    "started": true,
+    "status": "PARTIAL_INTEGRATED"
+  },
+  "integration": {
+    "canonical_ref": "refs/heads/main",
+    "canonical_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+    "integrated": true,
+    "integrated_at": "2026-12-03T13:30:17+07:00"
+  },
+  "lifecycle": {
+    "current_state": "PARTIAL_INTEGRATED",
+    "previous_state": "VALIDATION_PENDING",
+    "state_evidence": [
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+    ],
+    "updated_at": "2026-12-03T06:35:10.776480Z"
+  },
+  "manual_decisions": {
+    "authority": {
+      "claims": [],
+      "confidence": "HIGH",
+      "conflicts": [],
+      "evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md"
+      ],
+      "predecessors": [],
+      "status": "ACTIVE_CANONICAL",
+      "successors": []
+    },
+    "continuation_assessment": {
+      "confidence": "HIGH",
+      "decision": "CONTINUE_REQUIRED",
+      "evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "next_action": "Wait for the current target release and worker drain to finish; then promote the verified dcbe2ade3a artifact and verify target health, and continue open AC work.",
+      "rationale": "Implementation is partial. Complete unresolved acceptance requirements and verify deployment at the explicit legacy development target.",
+      "residual_requirements": []
+    },
+    "disposition": {
+      "confidence": "HIGH",
+      "evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
+      "value": "ACTIVE_CANONICAL"
+    },
+    "lifecycle": {
+      "current_state": "PARTIAL_INTEGRATED",
+      "previous_state": "VALIDATION_PENDING",
+      "state_evidence": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      ],
+      "updated_at": "2026-12-03T06:35:10.776480Z"
+    },
+    "requirements": {
+      "AC-01": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L116"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L116",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Verify full output and no added approval in the deployed runtime.",
+        "requirement_digest": "517ef7cd5f59c89a339701466c718e92f5079afbc31ea718d180873227da82ed",
+        "requirement_id": "AC-01",
+        "requirement_text": "- AC-01 ระบบต้องรักษาเส้นทางเดิมเมื่อปิดส่วนเสริม และผลิต full video อัตโนมัติได้เมื่อผู้ใช้เลือกเปิด โดยไม่เพิ่มจุดอนุมัติ",
+        "source_spec_digest": "5de8dc3103276472b26f72c91f1d47c03702afd84dc21e9d52ae469c8d25356d",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Focused Auto Review tests and development runtime acceptance"
+      },
+      "AC-02": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L117"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L117",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Add and run the full adversarial QA, consent and policy-service outage matrix.",
+        "requirement_digest": "1de966d6843b4a0cb8da5c585b0480cfe299f31073f9fc3573d8ab11a4f8a01a",
+        "requirement_id": "AC-02",
+        "requirement_text": "- AC-02 ผล QA ที่ timeout, malformed, ไม่ได้รับ consent หรือไม่ทราบ coverage ต้องไม่ขวางการผลิตที่ปลอดภัย และ commercial dispatch ที่หลักฐานไม่ครบต้องไม่เรียก provider",
+        "source_spec_digest": "5de8dc3103276472b26f72c91f1d47c03702afd84dc21e9d52ae469c8d25356d",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Targeted outage, timeout, malformed response and consent tests"
+      },
+      "AC-03": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L118"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L118",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Verify draft playback and digest-stable recheck in deployed runtime.",
+        "requirement_digest": "68f4d0691af917a4ea314a0613cffcc5f50e221ec165f840c8d0dceea84fa161",
+        "requirement_id": "AC-03",
+        "requirement_text": "- AC-03 วิดีโอที่ render และ probe ผ่านต้องเปิดเป็น private draft และตรวจซ้ำด้วย digest เดิมได้โดยไม่ render ซ้ำ; ไฟล์เสียต้องไม่แสดงว่าสำเร็จ",
+        "source_spec_digest": "5de8dc3103276472b26f72c91f1d47c03702afd84dc21e9d52ae469c8d25356d",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Private draft artifact, probe and recheck focused tests"
+      },
+      "AC-04": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L119"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L119",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Implement and validate SKU, scale, label and temporal continuity cases.",
+        "requirement_digest": "493cc82694754f443a244f94c26dcf3c663dc1f13be9c9ec79ab1339259575a7",
+        "requirement_id": "AC-04",
+        "requirement_text": "- AC-04 ระบบต้องแยก mismatch ออกจาก unknown และใช้ภาพสินค้าจริงของ variant ที่ผ่านการตรวจเมื่อ fallback",
+        "source_spec_digest": "5de8dc3103276472b26f72c91f1d47c03702afd84dc21e9d52ae469c8d25356d",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Product Truth projection and approved fallback image tests"
+      },
+      "AC-05": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L120"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L120",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "UNKNOWN",
+        "evidence_sha": null,
+        "final_state": "OPEN",
+        "implementation_evidence": [],
+        "implementation_status": "UNVERIFIED",
+        "next_action": "Implement scan coverage for rendered video and connect evidence-backed targeted repair.",
+        "requirement_digest": "527cbf6d53f59c901633784ddd8238b3c62ed5b58284cd0a43d3fe8f01a2acc0",
+        "requirement_id": "AC-05",
+        "requirement_text": "- AC-05 ระบบต้องผูกผลตรวจจริงกับ shot, timestamp, claim และหลักฐานสินค้า พร้อมจำกัดการซ่อมเฉพาะส่วนที่มีหลักฐาน",
+        "source_spec_digest": "5de8dc3103276472b26f72c91f1d47c03702afd84dc21e9d52ae469c8d25356d",
+        "successor_mapping": [],
+        "verification_evidence": [],
+        "verification_method": "Full video scan, claim-to-evidence mapping and targeted repair integration tests"
+      },
+      "AC-06": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L121"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L121",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Run restart, stale result, repair race and credit-ledger acceptance cases.",
+        "requirement_digest": "2930d50212b19fb726d491618d3a225926a8831d94890bf70c541f8e9fd1cb72",
+        "requirement_id": "AC-06",
+        "requirement_text": "- AC-06 งานที่ล้มเหลวหรือล่าช้าต้องรักษา artifact และเครดิตที่มีอยู่ โดยไม่ให้ผลเก่าทับ revision ปัจจุบัน",
+        "source_spec_digest": "5de8dc3103276472b26f72c91f1d47c03702afd84dc21e9d52ae469c8d25356d",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Fallback idempotency, owner scope, retry and credit regression tests"
+      },
+      "AC-07": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L122"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L122",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Complete allowed/blocked tests for native, Upload-Post, Reel, Photo, split, scheduled and resume paths.",
+        "requirement_digest": "0b1295e7ea02e4d54c29a47cc59751c4fdd973303fe2015d8cddb4bf57562683",
+        "requirement_id": "AC-07",
+        "requirement_text": "- AC-07 ทุกเส้นทางเผยแพร่ต้องตรวจ payload, destination, policy และ artifact ล่าสุดก่อนเรียก provider พร้อมป้องกันการส่งซ้ำ",
+        "source_spec_digest": "5de8dc3103276472b26f72c91f1d47c03702afd84dc21e9d52ae469c8d25356d",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Direct Reel and Photo gate tests plus full adapter/schedule/resume dispatch matrix"
+      },
+      "AC-08": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L123"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L123",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Expand real-asset and no-presenter variants and verify capability-aware controls.",
+        "requirement_digest": "7f862a09e2bed28221909b5a904b56ec969216e15a8cfba145d015172b5a0e26",
+        "requirement_id": "AC-08",
+        "requirement_text": "- AC-08 creative direction ต้องเลือกได้จากข้อมูลสินค้าและ capability โดยไม่เปลี่ยน eligibility หรือเพิ่มค่า provider โดยปริยาย",
+        "source_spec_digest": "5de8dc3103276472b26f72c91f1d47c03702afd84dc21e9d52ae469c8d25356d",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Creative registry, planner and Product Truth focused tests"
+      },
+      "AC-09": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L124"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L124",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Complete legacy, cross-tenant, event and export disclosure tests.",
+        "requirement_digest": "2c31e7c5290138f36ceda8d61077dad42cb897a461ecc57f7a18e7351611e1ab",
+        "requirement_id": "AC-09",
+        "requirement_text": "- AC-09 artifact และข้อมูลผู้ใช้ต้องคง tenant scope, private preview แยกจาก publish, และแสดงสถานะที่ตรงกับหลักฐาน",
+        "source_spec_digest": "5de8dc3103276472b26f72c91f1d47c03702afd84dc21e9d52ae469c8d25356d",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Tenant ownership, legacy draft and disclosure regression matrix"
+      },
+      "AC-10": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L125"
+        ],
+        "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L125",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Verify opt-in creative analytics and missing-provider metric states in deployed runtime.",
+        "requirement_digest": "1ad6ee8c9546c1ee1765f5b1347893fa301ed977f772bbbff9f087fd7d5e0dc6",
+        "requirement_id": "AC-10",
+        "requirement_text": "- AC-10 metrics ต้องแสดง coverage และแยกข้อมูลยืนยันจาก user evidence; การไม่มี analytics ต้องไม่หยุดการผลิต",
+        "source_spec_digest": "5de8dc3103276472b26f72c91f1d47c03702afd84dc21e9d52ae469c8d25356d",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        ],
+        "verification_method": "Creative analytics attribution, partial metric coverage and evidence intake tests"
+      }
+    }
+  },
+  "reconciliation": {
+    "confidence": "LOW",
+    "inferred_fields": [
+      "authority.status",
+      "disposition.value",
+      "continuation_assessment.decision"
+    ],
+    "mode": "AUTOMATED_CONSERVATIVE",
+    "reconciled_at": "2026-12-03T06:39:57.428824Z",
+    "sources": [
+      {
+        "digest": "41111ea41f135ca19ccacf7809e1015d72157bc206390d529fd4b73f4639b22e",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md"
+      },
+      {
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/.deep_implement_state.lock"
+      },
+      {
+        "digest": "fa50ef9241480d45b1d9d225bfdaa8ee7b01016ee6b2a85f8adb97a15e6aa763",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/HANDOFF.md"
+      },
+      {
+        "digest": "1a11d0886f5383ad7d2eca3e93bdd401566cb702ddf5aa39d64d9be45f448e3d",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json"
+      },
+      {
+        "digest": "b1b9bd813a26e00359b2ccd557ae2da5c14afec774a034214c5b209899f10b99",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/handoff_history.jsonl"
+      },
+      {
+        "digest": "74326e707f1b6f87b25943f2318652354d0e3e872255bc03278f3932abb85469",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      },
+      {
+        "digest": "7e09ae1bf19b9034321fd5ad3995abcd07bf7739654a53c835d5c6162821d311",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/index.md"
+      },
+      {
+        "digest": "d81db43e62d960080aa9a989c5d8eb48a0885577a5ff7a5ef8056c180317864c",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-01-production-draft-and-fallback.md"
+      },
+      {
+        "digest": "89c7550a5a0114954d822010daadf0cc8f78e348587422a1cfddc7c85d52a1a0",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-02-commercial-dispatch.md"
+      },
+      {
+        "digest": "a5776cfa6761e5e86c408eff2170cf99a5a7e92965f0c7daece5af94ba598c3b",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-03-fidelity-and-creative.md"
+      },
+      {
+        "digest": "1a51bbb877ffd77c657ef3ce202d72a775ae32bfecafb604cfd0de4454c3729d",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-04-performance-and-dev-proof.md"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-01-production-draft-and-fallback: checkpointed; commit_hash=missing",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": null,
+        "section": "section-01-production-draft-and-fallback",
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
+        "source_digest": "1a11d0886f5383ad7d2eca3e93bdd401566cb702ddf5aa39d64d9be45f448e3d",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-02-commercial-dispatch: checkpointed; commit_hash=missing",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": null,
+        "section": "section-02-commercial-dispatch",
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
+        "source_digest": "1a11d0886f5383ad7d2eca3e93bdd401566cb702ddf5aa39d64d9be45f448e3d",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-03-fidelity-and-creative: checkpointed; commit_hash=missing",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": null,
+        "section": "section-03-fidelity-and-creative",
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
+        "source_digest": "1a11d0886f5383ad7d2eca3e93bdd401566cb702ddf5aa39d64d9be45f448e3d",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-04-performance-and-dev-proof: checkpointed; commit_hash=missing",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": null,
+        "section": "section-04-performance-and-dev-proof",
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
+        "source_digest": "1a11d0886f5383ad7d2eca3e93bdd401566cb702ddf5aa39d64d9be45f448e3d",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "DECLARED_STATUS",
+        "confidence": "LOW",
+        "excerpt": "status: IN_PROGRESS",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": 7,
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
+        "source_digest": "41111ea41f135ca19ccacf7809e1015d72157bc206390d529fd4b73f4639b22e",
+        "value": "IN_PROGRESS"
+      }
+    ],
+    "stale_fields": [
+      "continuation_assessment",
+      "implementation_mapping",
+      "requirements",
+      "verification"
+    ],
+    "unproven_fields": [
+      "current relevance",
+      "implementation equivalence",
+      "deployment reality",
+      "acceptance"
+    ]
+  },
+  "relevance_assessment": {
+    "active_references": [],
+    "conflict_duplication_risk": "UNASSESSED",
+    "current_architecture_fit": "UNASSESSED",
+    "current_product_relevance": "UNASSESSED",
+    "current_runtime_dependency": "NO_DIRECT_REFERENCE_FOUND",
+    "declared_claims": [
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-01-production-draft-and-fallback: checkpointed; commit_hash=missing",
+        "line": null,
+        "section": "section-01-production-draft-and-fallback",
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
+        "source_digest": "1a11d0886f5383ad7d2eca3e93bdd401566cb702ddf5aa39d64d9be45f448e3d",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-02-commercial-dispatch: checkpointed; commit_hash=missing",
+        "line": null,
+        "section": "section-02-commercial-dispatch",
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
+        "source_digest": "1a11d0886f5383ad7d2eca3e93bdd401566cb702ddf5aa39d64d9be45f448e3d",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-03-fidelity-and-creative: checkpointed; commit_hash=missing",
+        "line": null,
+        "section": "section-03-fidelity-and-creative",
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
+        "source_digest": "1a11d0886f5383ad7d2eca3e93bdd401566cb702ddf5aa39d64d9be45f448e3d",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-04-performance-and-dev-proof: checkpointed; commit_hash=missing",
+        "line": null,
+        "section": "section-04-performance-and-dev-proof",
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
+        "source_digest": "1a11d0886f5383ad7d2eca3e93bdd401566cb702ddf5aa39d64d9be45f448e3d",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "DECLARED_STATUS",
+        "confidence": "LOW",
+        "excerpt": "status: IN_PROGRESS",
+        "line": 7,
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
+        "source_digest": "41111ea41f135ca19ccacf7809e1015d72157bc206390d529fd4b73f4639b22e",
+        "value": "IN_PROGRESS"
+      }
+    ],
+    "deployment_reality": "UNVERIFIED",
+    "evidence": [
+      {
+        "digest": "41111ea41f135ca19ccacf7809e1015d72157bc206390d529fd4b73f4639b22e",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md"
+      },
+      {
+        "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/.deep_implement_state.lock"
+      },
+      {
+        "digest": "fa50ef9241480d45b1d9d225bfdaa8ee7b01016ee6b2a85f8adb97a15e6aa763",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/HANDOFF.md"
+      },
+      {
+        "digest": "1a11d0886f5383ad7d2eca3e93bdd401566cb702ddf5aa39d64d9be45f448e3d",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json"
+      },
+      {
+        "digest": "b1b9bd813a26e00359b2ccd557ae2da5c14afec774a034214c5b209899f10b99",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/handoff_history.jsonl"
+      },
+      {
+        "digest": "74326e707f1b6f87b25943f2318652354d0e3e872255bc03278f3932abb85469",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      },
+      {
+        "digest": "7e09ae1bf19b9034321fd5ad3995abcd07bf7739654a53c835d5c6162821d311",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/index.md"
+      },
+      {
+        "digest": "d81db43e62d960080aa9a989c5d8eb48a0885577a5ff7a5ef8056c180317864c",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-01-production-draft-and-fallback.md"
+      },
+      {
+        "digest": "89c7550a5a0114954d822010daadf0cc8f78e348587422a1cfddc7c85d52a1a0",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-02-commercial-dispatch.md"
+      },
+      {
+        "digest": "a5776cfa6761e5e86c408eff2170cf99a5a7e92965f0c7daece5af94ba598c3b",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-03-fidelity-and-creative.md"
+      },
+      {
+        "digest": "1a51bbb877ffd77c657ef3ce202d72a775ae32bfecafb604cfd0de4454c3729d",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-04-performance-and-dev-proof.md"
+      }
+    ],
+    "implementation_equivalence": "UNASSESSED",
+    "residual_requirements": [],
+    "security_data_compliance_obligations": "REVIEW_REQUIRED",
+    "successor_or_supersession": "UNASSESSED"
+  },
+  "requirements_summary": {
+    "applicable": 10,
+    "blocked_true_external": 0,
+    "fail": 0,
+    "not_applicable": 0,
+    "pass": 0,
+    "total": 10,
+    "unresolved": 10
+  },
+  "schema_version": 1,
+  "updated_at": "2026-12-03T06:39:57.428824Z",
+  "verification": {
+    "baseline_issues": [],
+    "evidence": [
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+    ],
+    "freshness": "FRESH",
+    "required_profiles": [
+      "package"
+    ],
+    "sha": "dcbe2ade3a9d9e84076323b0e7ca740bdb5512ce",
+    "status": "PARTIAL",
+    "task_regressions": []
+  }
+}
