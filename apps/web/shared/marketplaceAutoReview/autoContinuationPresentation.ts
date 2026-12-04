@@ -29,6 +29,7 @@ const MANUALLY_RESUMABLE_FAILURES: Partial<
     "automatic_step_failed",
   ],
   speaker_matching: [
+    "speaker_match_image_unavailable",
     "speaker_matching_failed",
     "automatic_step_failed",
   ],
@@ -53,7 +54,7 @@ const NEXT_ACTION_BY_STAGE: Record<MarketplaceAutoContinuationStage, string> = {
   image_prompts: 'กด "ทำต่อจาก Run เดิม" เพื่อสร้าง Prompt ที่ยังขาด',
   images: 'กด "ทำต่อจาก Run เดิม" เพื่อสร้างภาพที่ยังขาด',
   speaker_matching:
-    'กด "ทำต่อจาก Run เดิม" แล้วตรวจช็อตที่ยังจับคู่ผู้พูดไม่ครบ',
+    'เติมและตรวจภาพที่ยังขาดให้ผ่านก่อน แล้วกด "ทำต่อจาก Run เดิม" เพื่อจับคู่ผู้พูดต่อ',
   video_prompts: 'กด "ทำต่อจาก Run เดิม" เพื่อสร้าง Prompt วิดีโอที่ยังขาด',
   complete: "ตรวจ Prompt วิดีโอของแต่ละช็อตด้านล่าง",
 };
