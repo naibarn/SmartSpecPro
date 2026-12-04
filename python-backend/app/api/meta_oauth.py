@@ -554,10 +554,20 @@ async def status(
             page_token = decrypt_smartspecweb(str(page_row[12] or ""))
             if page_token:
                 async with httpx.AsyncClient(timeout=8.0) as client:
-                    page_check = await client.get(
-                        f"https://graph.facebook.com/{cfg['metaGraphApiVersion'].strip('/')}/{page_row[1]}",
-                        params={"fields": "id,name,category", "access_token": page_token},
-                    )
+                    page_endpoint = f"https://graph.facebook.com/{cfg['metaGraphApiVersion'].strip('/')}/{page_row[1]}"
+                    try:
+                        page_check = await client.get(
+                            page_endpoint,
+                            params={"fields": "id,name,category,instagram_business_account{id,username}", "access_token": page_token},
+                        )
+                        page_check.raise_for_status()
+                    except httpx.HTTPStatusError:
+                        # Existing Facebook connections may not have Instagram
+                        # permissions yet. Keep their Page status available.
+                        page_check = await client.get(
+                            page_endpoint,
+                            params={"fields": "id,name,category", "access_token": page_token},
+                        )
                 if page_check.is_success:
                     page_token_validity = "valid"
                     try:
@@ -574,24 +584,35 @@ async def status(
                             page_name = current_name
                         if isinstance(current_category, str) and current_category.strip():
                             page_category = current_category
+                        if "instagram_business_account" in current_page:
+                            instagram_account = current_page.get("instagram_business_account")
+                            page_metadata["instagramBusinessAccount"] = (
+                                instagram_account if isinstance(instagram_account, dict) else None
+                            )
                 else:
                     page_token_validity = "invalid"
         except Exception:
             page_token_validity = "unknown"
-        if page_name != page_row[2] or page_category != page_row[3]:
+        if (
+            page_name != page_row[2]
+            or page_category != page_row[3]
+            or page_metadata != (page_row[11] if isinstance(page_row[11], dict) else {})
+        ):
             await db.execute(
                 text(
                     """
                     UPDATE social_pages
                     SET "pageName" = :page_name,
                         "pageCategory" = :page_category,
+                        metadata = :metadata,
                         "updatedAt" = NOW()
                     WHERE id = :page_id AND "tenantId" = :tenant_id
                     """
-                ),
+                ).bindparams(bindparam("metadata", type_=JSON)),
                 {
                     "page_name": page_name,
                     "page_category": page_category,
+                    "metadata": page_metadata,
                     "page_id": int(page_row[0]),
                     "tenant_id": tenant_id,
                 },

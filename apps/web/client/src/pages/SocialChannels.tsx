@@ -218,7 +218,7 @@ function PageSettingsCard({
                 ? `${page.instagramBusinessAccount.username ? `@${page.instagramBusinessAccount.username}` : page.instagramBusinessAccount.id} · ${t("channels.page.instagramLinked")}`
                 : t("channels.page.instagramNotLinked")}
             </p>
-            {page.instagramBusinessAccount?.id && page.missingInstagramScopes?.length ? (
+            {page.missingInstagramScopes?.length ? (
               <p className="mt-1 text-sm text-amber-700">
                 {t("channels.page.instagramMissingScopes", { scopes: page.missingInstagramScopes.join(", ") })}
               </p>
