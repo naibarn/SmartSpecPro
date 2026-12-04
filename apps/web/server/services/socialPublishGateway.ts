@@ -6,6 +6,8 @@ const PY_TIMEOUT_MS = 30_000;
 export interface SocialPublishGatewayRequest {
   provider: string;
   pageId: string;
+  targetPlatform?: "facebook" | "instagram";
+  instagramUserId?: string | null;
   accessToken: string;
   message?: string | null;
   link?: string | null;
@@ -39,6 +41,8 @@ export async function publishSocialContentViaPythonBackend(
     body: JSON.stringify({
       provider: payload.provider,
       page_id: payload.pageId,
+      target_platform: payload.targetPlatform ?? "facebook",
+      instagram_user_id: payload.instagramUserId ?? undefined,
       access_token: payload.accessToken,
       message: payload.message ?? undefined,
       link: payload.link ?? undefined,

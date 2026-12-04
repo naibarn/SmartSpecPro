@@ -65,6 +65,7 @@ export interface SocialPublishingPostSummary {
   pageId: number;
   pageName: string | null;
   provider: string;
+  targetPlatform: "facebook" | "instagram";
   status: SocialPublishingStatus;
   mediaType: SocialPublishingMediaType;
   source: string | null;
@@ -146,12 +147,12 @@ function jsonText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function safeFacebookPermalink(value: unknown): string | null {
+function safeSocialPermalink(value: unknown): string | null {
   const candidate = jsonText(value);
   if (!candidate) return null;
   try {
     const url = new URL(candidate);
-    if (url.protocol !== "https:" || !["facebook.com", "www.facebook.com", "m.facebook.com", "fb.watch"].includes(url.hostname)) return null;
+    if (url.protocol !== "https:" || !["facebook.com", "www.facebook.com", "m.facebook.com", "fb.watch", "instagram.com", "www.instagram.com"].includes(url.hostname)) return null;
     return url.toString();
   } catch {
     return null;
@@ -217,6 +218,9 @@ function toSummaryRow(row: {
   updatedAt: Date;
 }): SocialPublishingPostSummary {
   const metadata = row.metadata ?? {};
+  const snapshot = metadata.snapshot && typeof metadata.snapshot === "object" && !Array.isArray(metadata.snapshot)
+    ? metadata.snapshot as Record<string, unknown>
+    : {};
   const source = jsonText(metadata.source);
   const mediaType: SocialPublishingMediaType = source === "marketplace_auto_review_reels"
     ? "video"
@@ -228,11 +232,12 @@ function toSummaryRow(row: {
     pageId: row.pageId,
     pageName: row.pageName,
     provider: row.provider ?? "meta",
+    targetPlatform: metadata.targetPlatform === "instagram" || snapshot.targetPlatform === "instagram" ? "instagram" : "facebook",
     status: resolveSocialPublishingPostStatus({ status: row.status, providerPostId: row.providerPostId, metadata }),
     mediaType,
     source,
     autoReviewRunId: jsonText(metadata.autoReviewRunId),
-    permalink: safeFacebookPermalink(metadata.permalink),
+    permalink: safeSocialPermalink(metadata.permalink),
     mediaPreviewUrl: mediaType === "image" && row.pageTenantId ? photoPreviewUrl(metadata, row.pageTenantId) : null,
     contentText: row.contentText,
     contentLink: row.contentLink,
@@ -816,6 +821,7 @@ export async function createPublishingDraft(params: {
   tenantId: string;
   userId: number;
   pageId: number;
+  targetPlatform?: "facebook" | "instagram";
   contentText?: string | null;
   contentLink?: string | null;
   mediaRefs?: string[] | null;
@@ -840,7 +846,7 @@ export async function createPublishingDraft(params: {
     .map((value) => (typeof value === "string" ? value.trim() : ""))
     .filter((value) => value.length > 0);
 
-  if (page.provider === "meta" && !contentText) {
+  if (page.provider === "meta" && (params.targetPlatform ?? "facebook") === "facebook" && !contentText) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Post content is required for Meta publishing",
@@ -892,7 +898,10 @@ export async function createPublishingDraft(params: {
       contentText: contentText || null,
       contentLink: params.contentLink ?? null,
       mediaRefs: mediaRefs.length > 0 ? mediaRefs : null,
-      metadata: complianceMetadata,
+      metadata: {
+        ...(complianceMetadata ?? {}),
+        targetPlatform: params.targetPlatform ?? "facebook",
+      },
       createdByUserId: params.userId,
       errorMessage: null,
       scheduledAt: null,
@@ -948,6 +957,7 @@ export async function publishPublishingPostNow(params: {
   postId: number;
 }): Promise<SocialPublishingPostSummary> {
   const context = await loadPostContext(params.postId, params.tenantId, params.userId);
+  const targetPlatform = context.post.metadata?.targetPlatform === "instagram" ? "instagram" : "facebook";
   if (normalizePublishingStatus(context.post.status) === "published") {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
@@ -972,7 +982,7 @@ export async function publishPublishingPostNow(params: {
     tenantId: params.tenantId,
     userId: params.userId,
     entityRef: `social-post:${context.post.id}`,
-    platform: context.page.provider,
+    platform: targetPlatform,
     contentText: context.post.contentText,
     contentLink: context.post.contentLink,
     mediaRefs: context.post.mediaRefs,
@@ -999,16 +1009,25 @@ export async function publishPublishingPostNow(params: {
   }
 
   const now = new Date();
+  const pageMetadata = context.page.pageMetadata && typeof context.page.pageMetadata === "object"
+    ? context.page.pageMetadata
+    : {};
+  const instagramBusinessAccount = pageMetadata.instagramBusinessAccount && typeof pageMetadata.instagramBusinessAccount === "object"
+    ? pageMetadata.instagramBusinessAccount as Record<string, unknown>
+    : {};
   try {
     const response = await publishSocialContentViaPythonBackend({
       provider: context.page.provider,
       pageId: context.page.providerPageId,
+      targetPlatform,
+      instagramUserId: typeof instagramBusinessAccount.id === "string" ? instagramBusinessAccount.id : null,
       accessToken,
       message: context.post.contentText || undefined,
       link: context.post.contentLink || undefined,
       mediaUrls: context.post.mediaRefs ?? undefined,
       title: context.post.contentText || undefined,
       description: context.post.contentText || undefined,
+      timeoutMs: targetPlatform === "instagram" ? 180_000 : undefined,
     });
 
     if (!response.ok) {
@@ -1070,6 +1089,7 @@ export async function publishPublishingPostNow(params: {
       pageId: context.post.pageId,
       pageName: context.page.pageName,
       provider: context.page.provider,
+      metadata: context.post.metadata,
       providerPostId,
       status: "published",
       contentText: context.post.contentText,
@@ -1122,6 +1142,7 @@ export async function schedulePublishingPost(params: {
   scheduledAt: string;
 }): Promise<SocialPublishingPostSummary> {
   const context = await loadPostContext(params.postId, params.tenantId, params.userId);
+  const targetPlatform = context.post.metadata?.targetPlatform === "instagram" ? "instagram" : "facebook";
   if (!["draft", "failed"].includes(normalizePublishingStatus(context.post.status))) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
@@ -1146,7 +1167,7 @@ export async function schedulePublishingPost(params: {
     tenantId: params.tenantId,
     userId: params.userId,
     entityRef: `social-post:${context.post.id}`,
-    platform: context.page.provider,
+    platform: targetPlatform,
     contentText: context.post.contentText,
     contentLink: context.post.contentLink,
     mediaRefs: context.post.mediaRefs,

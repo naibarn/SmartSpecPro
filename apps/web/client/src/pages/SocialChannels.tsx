@@ -43,6 +43,8 @@ type MetaPage = {
   canCreateContent?: boolean;
   pageTasks?: string[];
   pageTokenValidity?: "valid" | "invalid" | "unknown";
+  instagramBusinessAccount?: { id?: string; username?: string } | null;
+  missingInstagramScopes?: string[];
 };
 
 type MetaConfigurationDiagnostics = {
@@ -211,6 +213,16 @@ function PageSettingsCard({
             <p className="mt-1 text-sm text-slate-500">
               Publishing access: {page.pageTokenValidity ?? "unknown"} · CREATE_CONTENT: {page.canCreateContent ? "yes" : "not verified"}
             </p>
+            <p className="mt-1 text-sm text-slate-500">
+              {t("channels.page.instagramAccount")}: {page.instagramBusinessAccount?.id
+                ? `${page.instagramBusinessAccount.username ? `@${page.instagramBusinessAccount.username}` : page.instagramBusinessAccount.id} · ${t("channels.page.instagramLinked")}`
+                : t("channels.page.instagramNotLinked")}
+            </p>
+            {page.instagramBusinessAccount?.id && page.missingInstagramScopes?.length ? (
+              <p className="mt-1 text-sm text-amber-700">
+                {t("channels.page.instagramMissingScopes", { scopes: page.missingInstagramScopes.join(", ") })}
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
             <Button

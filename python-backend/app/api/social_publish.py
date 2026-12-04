@@ -44,6 +44,8 @@ class VideoMetadata(BaseModel):
 class PublishSocialRequest(BaseModel):
     provider: Literal["meta", "tiktok", "youtube"]
     page_id: str = Field(min_length=1, max_length=255)
+    target_platform: Literal["facebook", "instagram"] = "facebook"
+    instagram_user_id: str | None = Field(default=None, min_length=1, max_length=255, pattern=r"^\d+$")
     access_token: str = Field(min_length=1)
     message: str | None = Field(default=None, max_length=2000)
     link: str | None = Field(default=None, max_length=2048)
@@ -356,6 +358,8 @@ async def publish_social_post(
     try:
         result = await publish_social_content(
             provider=request.provider,
+            target_platform=request.target_platform,
+            instagram_user_id=request.instagram_user_id,
             access_token=request.access_token,
             page_id=request.page_id,
             message=request.message,

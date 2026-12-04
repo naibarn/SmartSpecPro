@@ -273,6 +273,8 @@ export interface SocialPublishingPageOption {
   pageName?: string | null;
   pageCategory?: string | null;
   providerPageId?: string;
+  instagramBusinessAccountId?: string | null;
+  instagramUsername?: string | null;
   publishingReady?: boolean;
   publishingIssueCode?:
     | "ready"
@@ -353,6 +355,7 @@ export interface SocialPublishingPostSummary {
   pageId: number;
   pageName: string | null;
   provider: string;
+  targetPlatform?: "facebook" | "instagram";
   status: SocialPublishingStatus;
   mediaType: "video" | "image" | "other";
   source: string | null;

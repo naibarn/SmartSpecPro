@@ -91,6 +91,7 @@ export default function SocialPublishing() {
   const utils = trpc.useUtils();
   const [publishGateway, setPublishGateway] = useState<"native" | "upload_post">("native");
   const [selectedPageId, setSelectedPageId] = useState<number | undefined>(undefined);
+  const [targetPlatform, setTargetPlatform] = useState<"facebook" | "instagram">("facebook");
   const [historyPageId, setHistoryPageId] = useState<number | undefined>(undefined);
   const [statusFilter, setStatusFilter] = useState<SocialPublishingFilterStatus>("all");
   const [historyDateRange, setHistoryDateRange] = useState(defaultHistoryDateRange);
@@ -329,6 +330,11 @@ export default function SocialPublishing() {
       .filter((value) => value.length > 0),
     [mediaRefsText],
   );
+  useEffect(() => {
+    if (targetPlatform === "instagram" && !selectedPage?.instagramBusinessAccountId) {
+      setTargetPlatform("facebook");
+    }
+  }, [selectedPage?.instagramBusinessAccountId, targetPlatform]);
   const mediaRefLimitExceeded = mediaRefs.length > 10 || mediaRefs.some(ref => ref.length > 2048);
   const complianceMediaScansQuery = trpc.marketplaceCapture.listComplianceMediaScans.useQuery({ mediaRefs }, {
     enabled: mediaRefs.length > 0 && !mediaRefLimitExceeded,
@@ -370,7 +376,7 @@ export default function SocialPublishing() {
                 : mediaScanComplete
                   ? { status: "info" as const, title: t("publishing.compliance.scanCompleteTitle"), description: t("publishing.compliance.scanCompleteDescription", { count: mediaScanRows.reduce((sum, scan) => sum + scan.candidates.length, 0) }) }
                   : { status: "info" as const, title: t("publishing.compliance.scanNeededTitle"), description: t("publishing.compliance.scanNeededDescription") };
-  const requiresMediaRefs = publishGateway === "native" && selectedPage?.provider !== "meta";
+  const requiresMediaRefs = publishGateway === "native" && (selectedPage?.provider !== "meta" || targetPlatform === "instagram");
   const selectedPageReady = selectedPage ? selectedPage.publishingReady !== false : false;
   const selectedPageReadyLabel = selectedPageReady ? t("publishing.readyToPublish") : t("publishing.actionRequired");
   const selectedPageIssue = selectedPage?.publishingIssue ?? null;
@@ -506,6 +512,7 @@ export default function SocialPublishing() {
 
   const resetComposer = () => {
     setContentText("");
+    setTargetPlatform("facebook");
     setContentLink("");
     setComplianceProductRef("");
     setSelectedComplianceProduct(null);
@@ -522,6 +529,7 @@ export default function SocialPublishing() {
     }
     return createDraftMutation.mutateAsync({
       pageId: selectedPageId,
+      targetPlatform: publishGateway === "native" ? targetPlatform : "facebook",
       contentText: contentText.trim() || null,
       contentLink: contentLink.trim() ? contentLink.trim() : null,
       mediaRefs: mediaRefs.length > 0 ? mediaRefs : undefined,
@@ -1137,6 +1145,23 @@ export default function SocialPublishing() {
                 </div>
               </div>
 
+              {publishGateway === "native" && selectedPage?.provider === "meta" ? (
+                <label className="block max-w-sm space-y-2">
+                  <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500">{t("publishing.composer.targetPlatform")}</span>
+                  <select
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
+                    value={targetPlatform}
+                    onChange={(event) => setTargetPlatform(event.target.value as "facebook" | "instagram")}
+                    aria-label={t("publishing.composer.targetPlatform")}
+                  >
+                    <option value="facebook">Facebook Page</option>
+                    {selectedPage.instagramBusinessAccountId ? (
+                      <option value="instagram">Instagram {selectedPage.instagramUsername ? `@${selectedPage.instagramUsername}` : "Professional Account"}</option>
+                    ) : null}
+                  </select>
+                </label>
+              ) : null}
+
               <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3">
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
@@ -1543,7 +1568,7 @@ export default function SocialPublishing() {
                             </p>
                             {post.permalink ? (
                               <a href={post.permalink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 underline">
-                                {t("publishing.history.openFacebookPost")}
+                                {t("publishing.history.openPost")}
                               </a>
                             ) : null}
                           </div>
@@ -1551,7 +1576,9 @@ export default function SocialPublishing() {
                         <td className="px-4 py-4 text-sm text-slate-700">{post.pageName || t("publishing.history.pageFallback", { pageId: post.pageId })}</td>
                         <td className="px-4 py-4 text-sm text-slate-700">
                           <Badge className="rounded-full bg-slate-100 text-slate-600 hover:bg-slate-100">
-                            {post.provider}
+                            {post.provider === "meta"
+                              ? `Meta · ${post.targetPlatform === "instagram" ? "Instagram" : "Facebook"}`
+                              : post.provider}
                           </Badge>
                         </td>
                         <td className="px-4 py-4 text-sm text-slate-500">{formatRelativeTime(post.createdAt)}</td>

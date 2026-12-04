@@ -471,6 +471,60 @@ class MetaGraphClient(SocialProviderClient):
             base_url=self._instagram_base_url,
         )
 
+    async def publish_instagram_media(
+        self, *, instagram_user_id: str, media_urls: list[str], caption: str,
+    ) -> dict[str, Any]:
+        """Publish Instagram feed media or a Reel using Facebook Login Graph API."""
+        user_id = self._instagram_id(instagram_user_id)
+        if not media_urls:
+            raise ValueError("Instagram publishing requires media")
+
+        containers: list[str] = []
+        for media_url in media_urls:
+            parsed = urlsplit(media_url)
+            suffix = parsed.path.lower().rsplit(".", 1)[-1] if "." in parsed.path else ""
+            is_video = suffix in {"mp4", "mov", "m4v"}
+            payload: dict[str, Any] = {"is_carousel_item": len(media_urls) > 1}
+            if is_video:
+                payload.update({"media_type": "VIDEO" if len(media_urls) > 1 else "REELS", "video_url": media_url})
+            else:
+                payload["image_url"] = media_url
+            if len(media_urls) == 1:
+                payload["caption"] = caption
+            container = await self._request(
+                "POST", f"{user_id}/media", json_body=payload,
+                retry_transient=False, base_url=self._instagram_base_url,
+            )
+            container_id = container.get("id")
+            if not isinstance(container_id, str) or not container_id.isascii() or not container_id.isdigit():
+                raise MetaApiError("Meta did not return a valid Instagram media container")
+            containers.append(container_id)
+
+        publish_container_id = containers[0]
+        if len(containers) > 1:
+            parent = await self._request(
+                "POST", f"{user_id}/media",
+                json_body={"media_type": "CAROUSEL", "children": ",".join(containers), "caption": caption},
+                retry_transient=False, base_url=self._instagram_base_url,
+            )
+            publish_container_id = self._instagram_id(str(parent.get("id") or ""))
+
+        for _ in range(45):
+            status = await self.get_instagram_reel_container_status(publish_container_id)
+            status_code = str(status.get("status_code") or "").upper()
+            if status_code == "FINISHED":
+                break
+            if status_code in {"ERROR", "EXPIRED"}:
+                raise MetaApiError(str(status.get("status") or f"Instagram media processing failed: {status_code}"))
+            await asyncio.sleep(2)
+        else:
+            raise MetaApiError("Instagram media is still processing; try publishing again later")
+
+        return await self.publish_instagram_reel_container(
+            instagram_user_id=user_id,
+            container_id=publish_container_id,
+        )
+
     async def publish_instagram_reel_container(
         self, *, instagram_user_id: str, container_id: str,
     ) -> dict[str, Any]:

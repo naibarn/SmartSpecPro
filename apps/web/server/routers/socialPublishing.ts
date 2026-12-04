@@ -75,6 +75,7 @@ export const socialPublishingRouter = router({
   createDraft: socialPublishingProcedure
     .input(z.object({
       pageId: z.number().int().positive(),
+      targetPlatform: z.enum(["facebook", "instagram"]).default("facebook"),
       contentText: z.string().trim().max(2000).optional().nullable(),
       contentLink: z.string().url().optional().nullable(),
       mediaRefs: z.array(z.string().trim().url()).max(10).optional(),
@@ -85,6 +86,7 @@ export const socialPublishingRouter = router({
         tenantId: ctx.tenantId,
         userId: ctx.user.id,
         pageId: input.pageId,
+        targetPlatform: input.targetPlatform,
         contentText: input.contentText ?? null,
         contentLink: input.contentLink ?? null,
         mediaRefs: input.mediaRefs ?? null,

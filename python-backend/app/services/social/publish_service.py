@@ -147,6 +147,8 @@ def _build_youtube_credentials(access_token: str) -> Any:
 async def publish_social_content(
     *,
     provider: str,
+    target_platform: str = "facebook",
+    instagram_user_id: str | None = None,
     access_token: str,
     page_id: str,
     message: str | None = None,
@@ -169,8 +171,30 @@ async def publish_social_content(
         publish_at_dt = datetime.fromtimestamp(int(scheduled_publish_time), tz=timezone.utc)
 
     if provider_id == "meta":
-        client = MetaGraphClient(access_token, page_id=page_id)
+        client = MetaGraphClient(
+            access_token,
+            page_id=page_id,
+            timeout=180.0 if target_platform == "instagram" else 30.0,
+        )
         try:
+            if target_platform == "instagram":
+                if not instagram_user_id:
+                    raise MetaApiError("Instagram Professional Account is not linked to this Facebook Page")
+                if not media_urls:
+                    raise MetaApiError("Instagram publishing requires at least one media URL")
+                caption = "\n".join(part for part in (message_text, link_text) if part)
+                result = await client.publish_instagram_media(
+                    instagram_user_id=instagram_user_id,
+                    media_urls=media_urls,
+                    caption=caption,
+                )
+                return {
+                    "provider": provider_id,
+                    "target_platform": "instagram",
+                    "status": "published",
+                    "provider_post_id": _extract_provider_post_id(result),
+                    "result": result,
+                }
             result = await client.create_post(message_text, link_text, scheduled_at=scheduled_publish_time)
         finally:
             await client.close()
