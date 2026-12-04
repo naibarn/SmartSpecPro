@@ -87,7 +87,7 @@ export default function MarketplaceCapturePreview() {
   const imageMirrorJobFailed = ["failed", "canceled", "cancelled", "expired"].includes(String(imageMirrorJob?.status ?? ""));
   const imageMirrorPending = (imageMirror?.status === "queued" || imageMirror?.status === "processing") && !imageMirrorJobFailed;
   const imageMirrorIncomplete = imageMirrorJobFailed || imageMirror?.status === "partial" || imageMirror?.status === "failed" || imageMirror?.status === "queue_failed";
-  const imageMirrorErrorCode = imageMirrorJob?.errorCode ?? imageMirror.errors?.[0]?.code;
+  const imageMirrorErrorCode = imageMirrorJob?.errorCode ?? imageMirror?.errors?.[0]?.code;
   const imageMirrorCanRetry = ["queue_failed", "partial", "failed"].includes(String(imageMirror?.status ?? ""))
     && Array.isArray(capture?.imageCandidatesJson)
     && capture.imageCandidatesJson.length > 0;
@@ -185,6 +185,24 @@ export default function MarketplaceCapturePreview() {
   }, [assets, capture, captureId, extraction]);
 
   if (captureQuery.isLoading) return <main className="p-8">Loading capture...</main>;
+  if (captureQuery.error) {
+    const errorCode = String((captureQuery.error as any)?.data?.code ?? "capture_load_failed");
+    return (
+      <main className="p-8">
+        <section className="rounded-md border border-red-200 bg-red-50 p-4 text-red-800" role="alert">
+          <h1 className="text-lg font-semibold">โหลดข้อมูล capture ไม่สำเร็จ</h1>
+          <p>รหัสข้อผิดพลาด: {errorCode} กรุณาลองโหลดหน้าใหม่</p>
+          <button
+            type="button"
+            className="rounded-md border border-red-300 bg-white px-3 py-2 font-medium"
+            onClick={() => void captureQuery.refetch()}
+          >
+            ลองอีกครั้ง
+          </button>
+        </section>
+      </main>
+    );
+  }
   if (!capture) return <main className="p-8">Capture not found</main>;
 
   const isConfirmed = capture.status === "confirmed" || Boolean(confirmMutation.data);
@@ -258,7 +276,7 @@ export default function MarketplaceCapturePreview() {
         {imageMirrorIncomplete ? (
           <section className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
             <p className="m-0 break-words">
-              {imageMirror.status === "queue_failed" ? "จัดคิว sync รูปไม่สำเร็จ" : "sync รูปได้ไม่ครบ"} ({imageMirror.mirrored ?? 0}/{imageMirror.requested ?? 0}) — {imageMirrorJob?.failureReason ?? imageMirror.errors?.[0]?.message ?? "ไม่สามารถ sync รูปได้ กรุณาลองอีกครั้งหรือตรวจสอบ log"}
+              {imageMirror?.status === "queue_failed" ? "จัดคิว sync รูปไม่สำเร็จ" : "sync รูปได้ไม่ครบ"} ({imageMirror?.mirrored ?? 0}/{imageMirror?.requested ?? 0}) — {imageMirrorJob?.failureReason ?? imageMirror?.errors?.[0]?.message ?? "ไม่สามารถ sync รูปได้ กรุณาลองอีกครั้งหรือตรวจสอบ log"}
             </p>
             {imageMirrorErrorCode ? <p className="mt-1 break-words font-mono text-xs">รหัสข้อผิดพลาด: {imageMirrorErrorCode}</p> : null}
             {imageMirrorCanRetry ? (
