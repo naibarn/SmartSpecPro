@@ -161,7 +161,7 @@ export function inferJobFamily(input: {
   // canonical job type, so classify it by its actual workload family instead
   // of applying the short general-job deadline.
   if (type === "marketplace.auto_review.execute") return "video";
-  if (queue === "video" || type.includes("video") || input.executionClass === "video") return "video";
+  if (queue === "video" || type.includes("video") || type.includes("reel") || input.executionClass === "video") return "video";
   if (queue === "image" || type.includes("image") || type.includes("character_prompt") || type.includes("cover")) return "image";
   if (queue === "audio" || type.includes("audio") || type.includes("speech") || type.includes("tts")) return "audio";
   if (input.runtimeType === "python_job_worker" || type.startsWith("python.") || type.includes("skill")) return "python";
@@ -288,7 +288,7 @@ export async function getWorkerJobDeadlineMetrics(): Promise<DeadlineMetric[]> {
           WHERE a."startedAt" IS NOT NULL AND a."finishedAt" IS NOT NULL
         ) AS "attemptExecutionMs",
         CASE
-          WHEN lower(j."jobType") LIKE '%video%' OR lower(COALESCE(j."inputJson"->>'queue', '')) = 'video' THEN 'video'
+          WHEN lower(j."jobType") LIKE '%video%' OR lower(j."jobType") LIKE '%reel%' OR lower(COALESCE(j."inputJson"->>'queue', '')) = 'video' THEN 'video'
           WHEN lower(j."jobType") LIKE '%image%' OR lower(j."jobType") LIKE '%character_prompt%' OR lower(j."jobType") LIKE '%cover%'
             OR lower(COALESCE(j."inputJson"->>'queue', '')) = 'image' THEN 'image'
           WHEN lower(j."jobType") LIKE '%audio%' OR lower(j."jobType") LIKE '%speech%' OR lower(j."jobType") LIKE '%tts%'

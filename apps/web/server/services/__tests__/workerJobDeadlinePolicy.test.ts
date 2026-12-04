@@ -42,6 +42,14 @@ describe("worker job deadline policy", () => {
     expect(inferJobFamily({ jobType: "notification.digest", runtimeType: "node_job_worker" })).toBe("general");
   });
 
+  it.each(["social.facebook.reels.compose", "social.facebook.reels.publish"])(
+    "classifies %s jobs as video work for deadline selection",
+    jobType => {
+      expect(inferJobFamily({ jobType, runtimeType: "node_job_worker", executionClass: "long", input: { runId: "mar_example" } }))
+        .toBe("video");
+    },
+  );
+
   it("bounds adaptive recommendations by the administrator maximum", () => {
     const result = recommendRetryDeadlineMs(
       { retryMinutes: 10, maxMinutes: 20 },
