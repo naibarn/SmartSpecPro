@@ -466,7 +466,7 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
 
   const latest = jobs[0];
   if (!latest) return { state: "not_started" as const, imageVariant: source.image.variant, inputFingerprint: source.inputFingerprint };
-  if (["pending", "queued", "leased", "claimed", "preparing", "running", "waiting_external", "retry_scheduled"].includes(String(latest.status))) {
+  if (["pending", "queued", "leased", "claimed", "preparing", "running", "uploading", "publishing", "indexing", "waiting_external", "retry_scheduled"].includes(String(latest.status))) {
     const progress = record(latest.progressJson);
     return {
       state: "running" as const,

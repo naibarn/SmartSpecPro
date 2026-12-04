@@ -165,6 +165,10 @@ export function FacebookReelsPublishCard(props: {
   const [reelTargetPlatform, setReelTargetPlatform] = useState<"facebook" | "instagram">("facebook");
   const [reelVideoSource, setReelVideoSource] = useState<"original" | "split_screen">("original");
   const [compositionImageVariant, setCompositionImageVariant] = useState<PhotoVariant>("caption_source");
+  const [compositionJobToWatch, setCompositionJobToWatch] = useState<{
+    jobId: string | null;
+    imageVariant: PhotoVariant;
+  } | null>(null);
   const [photoVariant, setPhotoVariant] = useState("caption_source");
   const [photoDrafts, setPhotoDrafts] = useState<
     Partial<Record<PhotoVariant, { caption: string; hashtags: string }>>
@@ -186,11 +190,25 @@ export function FacebookReelsPublishCard(props: {
   const composition = trpc.marketplaceAutoReviewReels.composition.useQuery({ runId: props.runId, imageVariant: compositionImageVariant }, {
     retry: false,
     enabled: format === "reel" && reelVideoSource === "split_screen",
-    refetchInterval: query => query.state.data?.state === "running" ? 3_000 : false,
+    refetchInterval: query => {
+      const data = query.state.data;
+      const watchingSubmittedJob = compositionJobToWatch !== null &&
+        compositionJobToWatch.imageVariant === compositionImageVariant &&
+        (!compositionJobToWatch.jobId || data?.jobId !== compositionJobToWatch.jobId);
+      return data?.state === "running" || watchingSubmittedJob ? 3_000 : false;
+    },
+    refetchIntervalInBackground: true,
   });
   const composeReel = trpc.marketplaceAutoReviewReels.compose.useMutation({
-    onSuccess: async () => { setError(null); await composition.refetch(); },
-    onError: error => setError(error.message.replace(/^[A-Z0-9_]+:\s*/, "") || "สร้างวิดีโอแบ่งจอไม่สำเร็จ กรุณาลองใหม่"),
+    onSuccess: async (result, variables) => {
+      setError(null);
+      setCompositionJobToWatch({ jobId: result.jobId, imageVariant: variables.imageVariant });
+      await composition.refetch();
+    },
+    onError: error => {
+      setCompositionJobToWatch(null);
+      setError(error.message.replace(/^[A-Z0-9_]+:\s*/, "") || "สร้างวิดีโอแบ่งจอไม่สำเร็จ กรุณาลองใหม่");
+    },
   });
   const reelDraftQuery = trpc.marketplaceAutoReviewReels.draft.useQuery({ runId: props.runId }, { retry: false });
   const history = trpc.marketplaceAutoReviewReels.history.useQuery({ runId: props.runId }, {
@@ -301,6 +319,7 @@ export function FacebookReelsPublishCard(props: {
     setFormat("reel");
     setReelVideoSource("original");
     setCompositionImageVariant("caption_source");
+    setCompositionJobToWatch(null);
     setPhotoVariant("caption_source");
     setPhotoDrafts({});
     setAffiliateMode("first_comment");
@@ -313,6 +332,18 @@ export function FacebookReelsPublishCard(props: {
     setDraftSavedAt(null);
     setReelDraftOverride(null);
   }, [props.runId]);
+
+  useEffect(() => {
+    const watchedJob = compositionJobToWatch;
+    if (!watchedJob?.jobId || watchedJob.imageVariant !== compositionImageVariant) return;
+    const data = composition.data;
+    if (
+      data?.jobId === watchedJob.jobId &&
+      (data.state === "completed" || data.state === "failed")
+    ) {
+      setCompositionJobToWatch(current => current?.jobId === watchedJob.jobId ? null : current);
+    }
+  }, [composition.data, compositionImageVariant, compositionJobToWatch]);
 
   useEffect(() => {
     setPhotoDrafts({});
@@ -799,7 +830,10 @@ export function FacebookReelsPublishCard(props: {
               variant="secondary"
               isLoading={composeReel.isPending || composition.data?.state === "running"}
               isDisabled={!readyPhotoVariants.some(image => image.variant === compositionImageVariant) || composeReel.isPending || composition.data?.state === "running"}
-              onClick={() => composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant })}
+              onClick={() => {
+                setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant });
+                composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant });
+              }}
             />
             {composition.isError ? <Banner title="ตรวจสถานะ Reel แบ่งจอไม่สำเร็จ" collapsible={false}><Text>โหลดสถานะใหม่ก่อนเผยแพร่</Text></Banner> : null}
             {composition.data?.state === "running" ? <Text>กำลังสร้างวิดีโอแบบแบ่งจอ 1:1 และเก็บเป็นไฟล์แยกจากต้นฉบับ · {composition.data.progress}%</Text> : null}
