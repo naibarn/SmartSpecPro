@@ -52,6 +52,8 @@ export interface SocialPublishingPageSummary {
   pageName: string | null;
   pageCategory: string | null;
   providerPageId: string;
+  instagramBusinessAccountId: string | null;
+  instagramUsername: string | null;
   publishingReady: boolean;
   firstCommentReady: boolean;
   publishingIssueCode: SocialPublishingReadinessCode;
@@ -565,6 +567,9 @@ export async function listPublishingPages(tenantId: string, userId: number): Pro
 
   return rows.map((row) => {
     const readiness = resolvePagePublishingReadiness(row);
+    const instagramAccount = row.pageMetadata?.instagramBusinessAccount && typeof row.pageMetadata.instagramBusinessAccount === "object"
+      ? row.pageMetadata.instagramBusinessAccount as Record<string, unknown>
+      : {};
     return {
       id: row.id,
       label: row.pageName || `Page ${row.providerPageId}`,
@@ -573,6 +578,8 @@ export async function listPublishingPages(tenantId: string, userId: number): Pro
       pageName: row.pageName,
       pageCategory: row.pageCategory,
       providerPageId: row.providerPageId,
+      instagramBusinessAccountId: typeof instagramAccount.id === "string" ? instagramAccount.id : null,
+      instagramUsername: typeof instagramAccount.username === "string" ? instagramAccount.username : null,
       publishingReady: readiness.ready,
       firstCommentReady: readiness.ready && row.connectionMetadata?.permissionVerificationStatus === "verified" && Array.isArray(row.grantedScopes) && row.grantedScopes.includes("pages_manage_engagement"),
       publishingIssueCode: readiness.code,

@@ -162,6 +162,7 @@ export function FacebookReelsPublishCard(props: {
 }) {
   const [manualPage, setManualPage] = useState<{ runId: string; pageId: number } | null>(null);
   const [format, setFormat] = useState<"reel" | "photo">("reel");
+  const [reelTargetPlatform, setReelTargetPlatform] = useState<"facebook" | "instagram">("facebook");
   const [reelVideoSource, setReelVideoSource] = useState<"original" | "split_screen">("original");
   const [compositionImageVariant, setCompositionImageVariant] = useState<PhotoVariant>("caption_source");
   const [photoVariant, setPhotoVariant] = useState("caption_source");
@@ -317,18 +318,23 @@ export function FacebookReelsPublishCard(props: {
     setPhotoDrafts({});
   }, [props.runId, props.photoImagesRevision]);
 
-  const readyPages = (format === "photo" ? photoReadiness.data?.pages : readiness.data?.pages)
-    ?.filter(page => page.publishingReady) ?? [];
+  const pagesForCurrentFormat = (format === "photo" ? photoReadiness.data?.pages : readiness.data?.pages) ?? [];
+  const readyPages = pagesForCurrentFormat.filter(page => page.publishingReady &&
+    (format === "photo" || reelTargetPlatform !== "instagram" || Boolean(page.instagramBusinessAccountId)));
   const preference = pagePreference.data;
   const overridePageId = (manualPage?.runId === props.runId ? manualPage.pageId : null) ?? preference?.pageId;
-  const preferredPageId = overridePageId ?? preference?.seriesPageId;
+  const preferredPageId = reelTargetPlatform === "instagram"
+    ? (manualPage?.runId === props.runId ? manualPage.pageId : null)
+    : overridePageId ?? preference?.seriesPageId;
   const pageId = preferredPageId
     ? readyPages.some(page => page.id === preferredPageId) ? String(preferredPageId) : ""
-    : preference && (!preference.seriesRouting || preference.seriesRouting === "no_series") && readyPages.length === 1
+    : (reelTargetPlatform === "instagram" || preference && (!preference.seriesRouting || preference.seriesRouting === "no_series")) && readyPages.length === 1
       ? String(readyPages[0].id)
       : "";
-  const useSeriesPage = Boolean(pageId && !overridePageId && preference?.seriesPageId);
-  const pageDescription = useSeriesPage
+  const useSeriesPage = reelTargetPlatform === "facebook" && Boolean(pageId && !overridePageId && preference?.seriesPageId);
+  const pageDescription = reelTargetPlatform === "instagram"
+    ? "เลือก Instagram Professional Account ที่เชื่อมกับ Facebook Page"
+    : useSeriesPage
     ? "เลือกตามซีรีส์ของงานนี้ เปลี่ยนเพจได้ก่อนเผยแพร่"
     : pageId && overridePageId
       ? "เลือกเพจเองสำหรับงานนี้"
@@ -343,7 +349,7 @@ export function FacebookReelsPublishCard(props: {
     if (!readyPages.some(page => page.id === selectedPageId)) return;
     setManualPage({ runId: props.runId, pageId: selectedPageId });
     setError(null);
-    if (selectedPageId !== preference?.pageId) savePagePreference.mutate({ runId: props.runId, pageId: selectedPageId });
+    if (reelTargetPlatform === "facebook" && selectedPageId !== preference?.pageId) savePagePreference.mutate({ runId: props.runId, pageId: selectedPageId });
   };
 
   useEffect(() => {
@@ -389,6 +395,7 @@ export function FacebookReelsPublishCard(props: {
   const selectedVideoSourceLabel = reelVideoSource === "split_screen" ? "วิดีโอแบ่งจอ" : "วิดีโอรวมเดิม";
   const selectedSourceHistory = (history.data ?? []).filter(item =>
     item.videoSource === selectedVideoSource &&
+    (item.targetPlatform ?? "facebook") === reelTargetPlatform &&
     Number(item.pageId) === Number(pageId)
   );
   const selectedSourceAlreadyPublished = selectedSourceHistory.some(item => String(item.status) === "published");
@@ -397,7 +404,7 @@ export function FacebookReelsPublishCard(props: {
   );
   const activePublication = Boolean(selectedSourceActiveItem);
   const selectedSourceStatus = selectedSourceAlreadyPublished
-    ? "Facebook ยืนยันเผยแพร่แล้ว"
+    ? `${reelTargetPlatform === "instagram" ? "Instagram" : "Facebook"} ยืนยันเผยแพร่แล้ว`
     : selectedSourceActiveItem
       ? STATUS_LABELS[String(selectedSourceActiveItem.status)] ?? String(selectedSourceActiveItem.status)
       : selectedSourceHistory[0]
@@ -627,6 +634,7 @@ export function FacebookReelsPublishCard(props: {
     publish.mutate({
       runId: props.runId,
       pageId: Number(pageId),
+      targetPlatform: reelTargetPlatform,
       ...(useSeriesPage ? { useSeriesPage: true as const } : {}),
       ...(scheduleEnabled ? { scheduledAt: new Date(scheduleAt).toISOString() } : {}),
       snapshot: {
@@ -716,7 +724,7 @@ export function FacebookReelsPublishCard(props: {
           <Button label="Facebook Reel" variant="primary" onClick={() => setFormat("reel")} />
           <Button label="Facebook Photo Post" variant="secondary" onClick={() => setFormat("photo")} />
         </HStack>
-        <Heading level={3}>เผยแพร่ Facebook Reel</Heading>
+        <Heading level={3}>เผยแพร่ {reelTargetPlatform === "instagram" ? "Instagram" : "Facebook"} Reel</Heading>
         <Text type="supporting" color="secondary">
           {reelVideoSource === "original" ? "โพสต์วิดีโอรวมของงานเดิม" : "โพสต์ Reel แบ่งจอเพิ่ม โดยวิดีโอรวมเดิมยังเลือกโพสต์ได้แยกต่างหาก"} พร้อม Caption และ Hashtag จากส่วน Caption สำหรับโพสต์โซเชียล
         </Text>
@@ -732,6 +740,20 @@ export function FacebookReelsPublishCard(props: {
             <Text>{readiness.data.reason?.replace(/^[A-Z0-9_]+:\s*/, "") || "ตรวจไฟล์วิดีโอรวมและการเชื่อมต่อ Facebook Page"}</Text>
           </Banner>
         ) : null}
+        <RadioList
+          label="แพลตฟอร์มที่จะเผยแพร่ Reel"
+          value={reelTargetPlatform}
+          onChange={value => {
+            const platform = value as "facebook" | "instagram";
+            setReelTargetPlatform(platform);
+            setAffiliateMode(platform === "instagram" ? "description" : "first_comment");
+            setError(null);
+          }}
+          orientation="horizontal"
+        >
+          <RadioListItem value="facebook" label="Facebook Reel" description="เผยแพร่ไปยัง Page ที่เลือก" />
+          <RadioListItem value="instagram" label="Instagram Reel" description="เผยแพร่ไปยัง Instagram Professional Account ที่เชื่อมกับ Page" />
+        </RadioList>
         <RadioList
           label="เลือกวิดีโอสำหรับโพสต์ Reel"
           value={reelVideoSource}
@@ -791,14 +813,19 @@ export function FacebookReelsPublishCard(props: {
           </VStack>
         ) : null}
         <Selector
-          label="Facebook Page"
+          label={reelTargetPlatform === "instagram" ? "Instagram Professional Account" : "Facebook Page"}
           description={pageDescription}
-          options={pages.map(page => ({ value: String(page.id), label: page.label, disabled: !page.publishingReady, description: page.publishingIssue ?? undefined }))}
+          options={pagesForCurrentFormat.map(page => ({
+            value: String(page.id),
+            label: reelTargetPlatform === "instagram" && page.instagramUsername ? `@${page.instagramUsername}` : page.label,
+            disabled: !page.publishingReady || reelTargetPlatform === "instagram" && !page.instagramBusinessAccountId,
+            description: reelTargetPlatform === "instagram" && !page.instagramBusinessAccountId ? "Page นี้ยังไม่มี Instagram Professional Account ที่เชื่อมอยู่" : page.publishingIssue ?? undefined,
+          }))}
           value={pageId}
           onChange={selectFacebookPage}
-          placeholder="เลือก Page ที่จะเผยแพร่"
-          emptyText="ยังไม่มี Page ที่เปิดใช้การเผยแพร่"
-          isDisabled={!pages.length}
+          placeholder={reelTargetPlatform === "instagram" ? "เลือก Instagram account ที่จะเผยแพร่" : "เลือก Page ที่จะเผยแพร่"}
+          emptyText={reelTargetPlatform === "instagram" ? "ยังไม่มี Instagram account ที่เชื่อมกับ Page" : "ยังไม่มี Page ที่เปิดใช้การเผยแพร่"}
+          isDisabled={!pagesForCurrentFormat.length}
           width="100%"
         />
         <VStack gap={1}>
@@ -808,27 +835,27 @@ export function FacebookReelsPublishCard(props: {
           <Text type="supporting" color="secondary">ใช้ Caption และ Hashtag ที่บันทึกไว้ใน Auto Review โดยแก้ไขได้จากส่วน Caption สำหรับโพสต์โซเชียล</Text>
         </VStack>
         <Selector
-          label="ตำแหน่ง Affiliate Link เดิม"
+          label={reelTargetPlatform === "instagram" ? "ตำแหน่ง Affiliate Link ใน Instagram" : "ตำแหน่ง Affiliate Link เดิม"}
           value={affiliateMode}
           onChange={value => { setAffiliateMode(value as AffiliateMode); setAllowNoAffiliate(false); }}
           options={[
-            { value: "description", label: "ใส่ Affiliate URL ในคำอธิบาย", disabled: !readiness.data?.hasAffiliateLink },
-            { value: "first_comment", label: "ใส่ในความคิดเห็นแรก", disabled: !readiness.data?.hasAffiliateLink },
-            { value: "manual_native", label: "ติดแท็กสินค้าผ่าน Facebook ด้วยตนเอง" },
+            { value: "description", label: reelTargetPlatform === "instagram" ? "ใส่ URL เป็นข้อความใน Caption" : "ใส่ Affiliate URL ในคำอธิบาย", disabled: !readiness.data?.hasAffiliateLink },
+            ...(reelTargetPlatform === "facebook" ? [{ value: "first_comment", label: "ใส่ในความคิดเห็นแรก", disabled: !readiness.data?.hasAffiliateLink }] : []),
+            { value: "manual_native", label: `ติดแท็กสินค้าผ่าน ${reelTargetPlatform === "instagram" ? "Instagram" : "Facebook"} ด้วยตนเอง` },
             { value: "none", label: "เผยแพร่โดยไม่ใส่ Affiliate link" },
           ]}
           width="100%"
         />
         <Text type="supporting" color="secondary">
-          Affiliate Link: {readiness.data?.hasAffiliateLink ? "Available" : "Not configured"} · ใช้ URL ที่บันทึกไว้และคง tracking เดิม การคลิกและ Affiliate Attribution ต้องตรวจสอบกับ Meta อีกครั้ง
+          Affiliate Link: {readiness.data?.hasAffiliateLink ? "Available" : "Not configured"} · ใช้ URL ที่บันทึกไว้และคง tracking เดิม {reelTargetPlatform === "instagram" ? "URL ใน Caption และความคิดเห็น Instagram เป็นข้อความที่กดไม่ได้ ใช้ Caption ชวนกดลิงก์ใน Bio หรือใช้ Instagram Shopping เพื่อให้เข้าถึงสินค้าได้" : "การคลิกและ Affiliate Attribution ต้องตรวจสอบกับ Meta อีกครั้ง"}
         </Text>
         {affiliateMode === "first_comment" && selectedPage?.firstCommentReady ? <Text type="supporting" color="secondary">เมื่อ Facebook ยืนยันเผยแพร่ Reel แล้ว ระบบจะใส่ Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
-        {affiliateMode === "first_comment" && selectedPage && !selectedPage.firstCommentReady ? <Banner title="ยังส่ง Affiliate Link ในคอมเมนต์อัตโนมัติไม่ได้" collapsible={false}><Text>เผยแพร่หรือตั้งเวลา Reel ได้ แต่ Facebook Page นี้ต้องมีสิทธิ์ pages_manage_engagement ก่อน ระบบจึงจะส่งลิงก์เป็นความคิดเห็นแรกได้ หลังโพสต์สำเร็จจะมีปุ่มให้ยืนยันส่งอีกครั้ง</Text></Banner> : null}
+        {affiliateMode === "first_comment" && selectedPage && !selectedPage.firstCommentReady ? <Text type="supporting" color="secondary">Reel ยังเผยแพร่ได้ และระบบจะแยกสถานะการส่ง Affiliate Link ออกจากสถานะวิดีโอ</Text> : null}
         <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />
         {scheduleEnabled ? <VStack gap={1}>
           <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={value => setScheduleAt(value ?? "")} min={toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000))} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
           <Text type="supporting" color="secondary">ตั้งเวลาได้ล่วงหน้า {scheduleMinimumMinutes} นาทีถึง 30 วัน ตามเขตเวลาของเครื่องนี้</Text>
-          <Text type="supporting" color="secondary">ระบบจะส่งวิดีโอให้ Facebook จัดคิวเผยแพร่ตามเวลานี้{affiliateMode === "first_comment" ? selectedPage?.firstCommentReady ? " และจะใส่ Affiliate Link ในความคิดเห็นแรกเมื่อ Reel เผยแพร่สำเร็จ" : " แล้วให้ยืนยันส่งลิงก์ในคอมเมนต์หลัง Reel เผยแพร่สำเร็จ" : ""}</Text>
+          <Text type="supporting" color="secondary">ระบบจะส่งวิดีโอให้ {reelTargetPlatform === "instagram" ? "Instagram" : "Facebook"} จัดคิวเผยแพร่ตามเวลานี้{affiliateMode === "first_comment" ? " และจะใส่ Affiliate Link ในความคิดเห็นแรกเมื่อ Reel เผยแพร่สำเร็จ" : ""}</Text>
         </VStack> : null}
         {affiliateMode === "manual_native" ? (
           <Banner title="ดำเนินการติดแท็กสินค้าใน Facebook ด้วยตนเอง" collapsible={false}>
@@ -853,7 +880,7 @@ export function FacebookReelsPublishCard(props: {
         {draftSavedAt ? <Banner title="บันทึกฉบับร่างแล้ว" collapsible={false}><Text>ฉบับร่างนี้ยังไม่ถูกส่งไป Facebook</Text></Banner> : null}
         {error ? <Banner title="ส่งงานไม่สำเร็จ" collapsible={false}><Text>{error}</Text></Banner> : null}
         <Text type="supporting" color="secondary">
-          สถานะของ{selectedVideoSourceLabel}สำหรับ Facebook Page ที่เลือก: {history.isLoading ? "กำลังตรวจสอบ" : history.isError ? "ตรวจสอบไม่ได้" : selectedSourceStatus}
+          สถานะของ{selectedVideoSourceLabel}สำหรับ {reelTargetPlatform === "instagram" ? "Instagram account" : "Facebook Page"} ที่เลือก: {history.isLoading ? "กำลังตรวจสอบ" : history.isError ? "ตรวจสอบไม่ได้" : selectedSourceStatus}
         </Text>
         {selectedSourceAlreadyPublished ? (
           <Banner title={`${selectedVideoSourceLabel}เผยแพร่แล้ว`} collapsible={false}>
@@ -873,29 +900,34 @@ export function FacebookReelsPublishCard(props: {
         {history.isError ? <Text>โหลดประวัติไม่สำเร็จ กรุณาลองใหม่ก่อนส่งงาน</Text> : null}
         {!history.isLoading && !history.isError && !history.data?.length ? <Text type="supporting" color="secondary">ยังไม่มีประวัติการเผยแพร่</Text> : null}
         {(history.data ?? []).map(item => {
-          const permalink = safeFacebookPermalink(item.permalink) ?? (item.status === "published" ? facebookPostFallback(item.providerPostId) : null);
+          const isInstagram = item.targetPlatform === "instagram";
+          const permalink = isInstagram
+            ? typeof item.permalink === "string" && /^https:\/\/(www\.)?instagram\.com\//.test(item.permalink)
+              ? item.permalink
+              : null
+            : safeFacebookPermalink(item.permalink) ?? (item.status === "published" ? facebookPostFallback(item.providerPostId) : null);
           const status = String(item.status);
           return (
             <VStack key={item.id} gap={1}>
-              <Text type="label">{item.videoSource === "split_screen" ? "Reel แบ่งจอ" : "Reel วิดีโอรวมเดิม"} · {STATUS_LABELS[status] ?? status}</Text>
+              <Text type="label">{isInstagram ? "Instagram" : "Facebook"} · {item.videoSource === "split_screen" ? "Reel แบ่งจอ" : "Reel วิดีโอรวม"} · {STATUS_LABELS[status] ?? status}</Text>
               {status === "scheduled" && item.scheduledAt ? <Text type="supporting">กำหนดเผยแพร่ {formatScheduledAt(item.scheduledAt)}</Text> : null}
               <Text type="supporting">Affiliate: {String(item.affiliateLinkStatus)}{item.affiliateCommentStatus ? ` · คอมเมนต์: ${COMMENT_STATUS_LABELS[String(item.affiliateCommentStatus)] ?? String(item.affiliateCommentStatus)}` : ""} · การเปิดเผยเชิงพาณิชย์: {String(item.commercialDisclosureStatus)} · การระบุยอดขาย: {String(item.attributionVerificationStatus)}</Text>
-              {item.affiliateCommentStatus === "pending_confirmation" ? <Banner title="งานคอมเมนต์ค้างรอยืนยัน" collapsible={false}><Text>โพสต์ Facebook สำเร็จแล้ว แต่ยังไม่ได้ส่ง Affiliate Link กรุณาตรวจสอบโพสต์และลิงก์ แล้วกดยืนยันส่งคอมเมนต์</Text></Banner> : null}
-              {item.affiliateCommentStatus === "uncertain" ? <Banner title="ตรวจคอมเมนต์ Affiliate ก่อนส่งซ้ำ" collapsible={false}><Text>Facebook อาจรับคอมเมนต์แล้ว กรุณาเปิดโพสต์ตรวจสอบก่อน เพื่อป้องกันการลงลิงก์ซ้ำ</Text></Banner> : null}
-              {item.providerPostId ? <Text type="supporting">Facebook ID: {item.providerPostId}</Text> : null}
-              {status === "published" && item.providerPostId && readiness.data?.hasAffiliateLink && item.affiliateCommentStatus === "pending_confirmation" ? (
+              {!isInstagram && item.affiliateCommentStatus === "pending_confirmation" ? <Banner title="งานคอมเมนต์ค้างรอยืนยัน" collapsible={false}><Text>โพสต์ Facebook สำเร็จแล้ว แต่ยังไม่ได้ส่ง Affiliate Link กรุณาตรวจสอบโพสต์และลิงก์ แล้วกดยืนยันส่งคอมเมนต์</Text></Banner> : null}
+              {!isInstagram && item.affiliateCommentStatus === "uncertain" ? <Banner title="ตรวจคอมเมนต์ Affiliate ก่อนส่งซ้ำ" collapsible={false}><Text>Facebook อาจรับคอมเมนต์แล้ว กรุณาเปิดโพสต์ตรวจสอบก่อน เพื่อป้องกันการลงลิงก์ซ้ำ</Text></Banner> : null}
+              {item.providerPostId ? <Text type="supporting">{isInstagram ? "Instagram" : "Facebook"} ID: {item.providerPostId}</Text> : null}
+              {status === "published" && !isInstagram && item.providerPostId && readiness.data?.hasAffiliateLink && item.affiliateCommentStatus === "pending_confirmation" ? (
                 <Button label="ยืนยันส่ง Affiliate Link ในคอมเมนต์" variant="primary" isLoading={postAffiliateComment.isPending} onClick={() => postAffiliateComment.mutate({ postId: item.id, confirmPendingConfirmation: true })} />
               ) : null}
-              {status === "published" && item.providerPostId && readiness.data?.hasAffiliateLink && (item.affiliateCommentStatus === "uncertain" || ((!item.affiliateCommentStatus || item.affiliateCommentStatus === "needs_user_action") && ["none", "pending_first_comment", "comment_permission_missing", "manual_handoff"].includes(String(item.affiliateLinkStatus)))) ? (
+              {status === "published" && !isInstagram && item.providerPostId && readiness.data?.hasAffiliateLink && (item.affiliateCommentStatus === "uncertain" || ((!item.affiliateCommentStatus || item.affiliateCommentStatus === "needs_user_action") && ["none", "pending_first_comment", "comment_permission_missing", "manual_handoff"].includes(String(item.affiliateLinkStatus)))) ? (
                 <Button label={item.affiliateCommentStatus === "uncertain" ? "ตรวจแล้วไม่พบคอมเมนต์ · ส่งใหม่" : "เพิ่มงาน Affiliate Link ในคอมเมนต์"} variant="secondary" isLoading={postAffiliateComment.isPending} onClick={() => {
                   const confirmNoExistingComment = item.affiliateCommentStatus === "uncertain";
-                  if (confirmNoExistingComment && !window.confirm("กรุณาตรวจโพสต์บน Facebook ก่อน หากไม่พบคอมเมนต์ Affiliate ให้กดยืนยันส่งใหม่")) return;
+                  if (confirmNoExistingComment && !window.confirm(`กรุณาตรวจโพสต์บน ${isInstagram ? "Instagram" : "Facebook"} ก่อน หากไม่พบคอมเมนต์ Affiliate ให้กดยืนยันส่งใหม่`)) return;
                   postAffiliateComment.mutate({ postId: item.id, ...(confirmNoExistingComment ? { confirmNoExistingComment: true } : { prepareConfirmation: true }) });
                 }} />
               ) : null}
-              {item.affiliateCommentStatus === "requesting" ? <Text>กำลังส่ง Affiliate Link ไปยังคอมเมนต์ Facebook</Text> : null}
+              {!isInstagram && item.affiliateCommentStatus === "requesting" ? <Text>กำลังส่ง Affiliate Link ไปยังคอมเมนต์ Facebook</Text> : null}
               {item.errorMessage ? <Text>{item.errorMessage}</Text> : null}
-              {["needs_user_action", "reconciling"].includes(status) ? <Text>Facebook อาจได้รับคำขอแล้ว กรุณาตรวจสถานะก่อนส่งซ้ำเพื่อป้องกันโพสต์ซ้ำ</Text> : null}
+              {["needs_user_action", "reconciling"].includes(status) ? <Text>{isInstagram ? "Instagram" : "Facebook"} อาจได้รับคำขอแล้ว กรุณาตรวจสถานะก่อนส่งซ้ำเพื่อป้องกันโพสต์ซ้ำ</Text> : null}
               {item.manualHandoff && typeof item.manualHandoff === "object" ? (
                 <VStack gap={1}>
                   <Text>{String((item.manualHandoff as Record<string, unknown>).instructions ?? "ไปที่ Library แล้วดำเนินการติดแท็กสินค้าผ่าน Facebook ด้วยตนเอง")}</Text>
@@ -909,7 +941,7 @@ export function FacebookReelsPublishCard(props: {
               {item.canResume ? (
                 <Button label="ดำเนินการอัปโหลดต่ออย่างปลอดภัย" variant="secondary" isLoading={resume.isPending} onClick={() => resume.mutate({ postId: item.id })} />
               ) : null}
-              {permalink ? <Link href={permalink} target="_blank" isStandalone isExternalLink hasUnderline>ดู Reel บน Facebook</Link> : null}
+              {permalink ? <Link href={permalink} target="_blank" isStandalone isExternalLink hasUnderline>ดู Reel บน {isInstagram ? "Instagram" : "Facebook"}</Link> : null}
             </VStack>
           );
         })}

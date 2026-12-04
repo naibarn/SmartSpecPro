@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from urllib.parse import quote
 from uuid import UUID
 
@@ -33,8 +34,13 @@ META_OAUTH_SCOPES = [
     "pages_manage_posts",
     "pages_manage_engagement",
     "read_insights",
+    "instagram_basic",
+    "instagram_content_publish",
 ]
 META_REELS_REQUIRED_SCOPES = ["pages_show_list", "pages_manage_posts", "pages_read_engagement"]
+META_INSTAGRAM_REELS_REQUIRED_SCOPES = [
+    "instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement",
+]
 
 
 async def _verify_internal_token(
@@ -221,12 +227,22 @@ async def _fetch_meta_permissions(cfg: dict[str, str], access_token: str) -> lis
         })
 
 
-async def _fetch_meta_pages(cfg: dict[str, str], access_token: str) -> list[dict[str, str]]:
+async def _fetch_meta_pages(cfg: dict[str, str], access_token: str) -> list[dict[str, Any]]:
     async with httpx.AsyncClient(timeout=20.0) as client:
-        response = await client.get(
-            f"https://graph.facebook.com/{cfg['metaGraphApiVersion'].strip('/')}/me/accounts",
-            params={"fields": "id,name,category,access_token,tasks", "access_token": access_token},
-        )
+        endpoint = f"https://graph.facebook.com/{cfg['metaGraphApiVersion'].strip('/')}/me/accounts"
+        try:
+            response = await client.get(
+                endpoint,
+                params={"fields": "id,name,category,access_token,tasks,instagram_business_account{id,username}", "access_token": access_token},
+            )
+            response.raise_for_status()
+        except httpx.HTTPStatusError:
+            # Keep Facebook Page connections working when an existing Meta app
+            # has not yet enabled Instagram permissions in its Login config.
+            response = await client.get(
+                endpoint,
+                params={"fields": "id,name,category,access_token,tasks", "access_token": access_token},
+            )
         response.raise_for_status()
         payload = response.json()
         return [item for item in payload.get("data", []) if isinstance(item, dict)]
@@ -362,6 +378,7 @@ async def callback(
         page_can_create_content = "CREATE_CONTENT" in page_tasks
         page_metadata = {
             "providerPage": {"id": page_id, "tasks": page_tasks},
+            "instagramBusinessAccount": page.get("instagram_business_account") if isinstance(page.get("instagram_business_account"), dict) else None,
             "permissionsVerifiedAt": datetime.now(UTC).isoformat(),
             "canCreateContent": page_can_create_content,
         }
@@ -446,6 +463,8 @@ async def callback(
                 "status": "active",
                 "canCreateContent": page_can_create_content,
                 "missingRequiredScopes": [scope for scope in META_REELS_REQUIRED_SCOPES if scope not in granted_scopes],
+                "instagramBusinessAccount": page_metadata["instagramBusinessAccount"],
+                "missingInstagramScopes": [scope for scope in META_INSTAGRAM_REELS_REQUIRED_SCOPES if scope not in granted_scopes],
             }
         )
 
@@ -592,6 +611,8 @@ async def status(
             "tokenExpiresAt": page_row[10].isoformat() if page_row[10] else None,
             "pageTasks": page_metadata.get("providerPage", {}).get("tasks", []),
             "canCreateContent": bool(page_metadata.get("canCreateContent")),
+            "instagramBusinessAccount": page_metadata.get("instagramBusinessAccount"),
+            "missingInstagramScopes": [scope for scope in META_INSTAGRAM_REELS_REQUIRED_SCOPES if scope not in granted_scopes],
             "pagePermissionsVerified": bool(page_metadata.get("permissionsVerifiedAt")),
             "pageTokenValidity": page_token_validity,
         })

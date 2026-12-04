@@ -88,6 +88,7 @@ export const marketplaceAutoReviewReelsRouter = router({
   publish: reelsProcedure.input(z.object({
     runId: z.string().trim().min(1).max(64),
     pageId: z.number().int().positive(),
+    targetPlatform: z.enum(["facebook", "instagram"]).default("facebook"),
     useSeriesPage: z.literal(true).optional(),
     scheduledAt: z.string().datetime().optional(),
     snapshot: snapshotSchema,
@@ -184,6 +185,7 @@ export const marketplaceAutoReviewReelsRouter = router({
         return {
           id: row.id,
           pageId: row.pageId,
+          targetPlatform: (metadata.snapshot as Record<string, unknown> | null)?.targetPlatform === "instagram" ? "instagram" as const : "facebook" as const,
           status: recoveredStatus ?? metadata.videoPublicationStatus ?? row.status,
           videoSource: typeof (metadata.snapshot as Record<string, unknown> | null)?.compositionArtifactId === "string" ? "split_screen" as const : "original" as const,
           scheduledAt: row.scheduledAt,
@@ -193,8 +195,10 @@ export const marketplaceAutoReviewReelsRouter = router({
           attributionVerificationStatus: metadata.attributionVerificationStatus ?? "unverified",
           providerPostId: row.providerPostId,
           permalink: typeof metadata.permalink === "string" ? metadata.permalink : null,
-          canReconcile: typeof metadata.externalVideoId === "string",
-          canResume: typeof metadata.uploadUrl === "string" && typeof metadata.externalVideoId === "string" && !metadata.finishRequestedAt,
+          canReconcile: typeof metadata.externalVideoId === "string" || typeof metadata.instagramContainerId === "string",
+          canResume: typeof metadata.externalVideoId === "string" &&
+            ((typeof metadata.instagramContainerId === "string" && typeof metadata.instagramUploadUrl === "string" && !metadata.instagramPublishRequestedAt) ||
+              (typeof metadata.uploadUrl === "string" && !metadata.finishRequestedAt)),
           manualHandoff: metadata.manualHandoff ?? null,
           errorMessage: recoveredStatus === "failed"
             ? "งานเผยแพร่หมดอายุก่อนเริ่มอัปโหลด วิดีโอยังไม่ถูกส่งไป Facebook และสามารถลองเผยแพร่ใหม่ได้"

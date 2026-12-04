@@ -393,6 +393,98 @@ class MetaGraphClient(SocialProviderClient):
             raise MetaApiError("Meta did not confirm the Reels publication request")
         return result
 
+    @staticmethod
+    def _instagram_id(value: str) -> str:
+        if not isinstance(value, str) or not value.isascii() or not value.isdigit():
+            raise ValueError("Invalid Instagram media ID")
+        return value
+
+    @property
+    def _instagram_base_url(self) -> str:
+        return f"https://graph.facebook.com/{REELS_GRAPH_API_VERSION}"
+
+    async def create_instagram_reel_container(
+        self, *, instagram_user_id: str, caption: str, is_ai_generated: bool,
+    ) -> dict[str, Any]:
+        """Create an Instagram Reels container for a resumable local-file upload."""
+        user_id = self._instagram_id(instagram_user_id)
+        result = await self._request(
+            "POST", f"{user_id}/media",
+            json_body={
+                "media_type": "REELS",
+                "upload_type": "resumable",
+                "caption": caption,
+                "is_ai_generated": is_ai_generated,
+            },
+            retry_transient=False,
+            base_url=self._instagram_base_url,
+        )
+        container_id = result.get("id")
+        if not isinstance(container_id, str) or not container_id.isascii() or not container_id.isdigit():
+            raise MetaApiError("Meta did not return a valid Instagram Reels container")
+        return {**result, "upload_url": f"https://rupload.facebook.com/ig-api-upload/{REELS_GRAPH_API_VERSION}/{container_id}"}
+
+    @classmethod
+    def _validate_instagram_upload_url(cls, upload_url: str, container_id: str) -> None:
+        cls._instagram_id(container_id)
+        parsed = urlsplit(upload_url)
+        valid_paths = {
+            f"/ig-api-upload/{REELS_GRAPH_API_VERSION}/{container_id}",
+            f"/ig-api-upload/{container_id}",
+        }
+        if (parsed.scheme != "https" or parsed.netloc != "rupload.facebook.com"
+                or parsed.path not in valid_paths or parsed.query or parsed.fragment):
+            raise ValueError("Invalid Instagram Reels upload URL")
+
+    async def upload_instagram_reel_binary(
+        self, *, container_id: str, upload_url: str, content: AsyncIterable[bytes],
+        file_size: int, offset: int = 0,
+    ) -> dict[str, Any]:
+        self._validate_instagram_upload_url(upload_url, container_id)
+        if (not isinstance(file_size, int) or isinstance(file_size, bool)
+                or not isinstance(offset, int) or isinstance(offset, bool)
+                or file_size <= 0 or not 0 <= offset < file_size):
+            raise ValueError("Invalid Instagram Reels upload size or offset")
+        try:
+            response = await self._get_client().request(
+                "POST", upload_url,
+                headers={"Authorization": f"OAuth {self.access_token}", "offset": str(offset),
+                         "file_size": str(file_size), "Content-Type": "application/octet-stream",
+                         "Content-Length": str(file_size - offset)},
+                content=content, follow_redirects=False,
+            )
+        except httpx.RequestError as exc:
+            raise MetaApiError(f"Meta upload failed: {exc.__class__.__name__}") from exc
+        if response.status_code >= 300:
+            raise self._parse_error(response)
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise MetaApiError("Meta returned an invalid upload response") from exc
+        if not isinstance(payload, dict) or payload.get("success") is not True:
+            raise MetaApiError("Meta did not confirm the Instagram Reels upload")
+        return payload
+
+    async def get_instagram_reel_container_status(self, container_id: str) -> dict[str, Any]:
+        return await self._request(
+            "GET", self._instagram_id(container_id), params={"fields": "status_code,status"},
+            base_url=self._instagram_base_url,
+        )
+
+    async def publish_instagram_reel_container(
+        self, *, instagram_user_id: str, container_id: str,
+    ) -> dict[str, Any]:
+        result = await self._request(
+            "POST", f"{self._instagram_id(instagram_user_id)}/media_publish",
+            json_body={"creation_id": self._instagram_id(container_id)},
+            retry_transient=False,
+            base_url=self._instagram_base_url,
+        )
+        media_id = result.get("id")
+        if not isinstance(media_id, str) or not media_id.isascii() or not media_id.isdigit():
+            raise MetaApiError("Meta did not confirm the Instagram Reels publication")
+        return result
+
     async def get_comments(self, object_id: str, limit: int = 25, after: str | None = None) -> dict[str, Any]:
         params: dict[str, Any] = {"limit": limit}
         if after:

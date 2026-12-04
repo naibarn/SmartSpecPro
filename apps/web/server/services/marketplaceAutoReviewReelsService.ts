@@ -32,6 +32,12 @@ import {
   startFacebookReelUpload,
   uploadFacebookReelBinary,
 } from "./facebookReelsPublishGateway";
+import {
+  createInstagramReelContainer,
+  getInstagramReelContainerStatus,
+  publishInstagramReelContainer,
+  uploadInstagramReelBinary,
+} from "./instagramReelsPublishGateway";
 import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
 import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
 import { assertR2StorageActive, storagePutFromPath, storageStreamFile } from "../storage";
@@ -106,6 +112,7 @@ async function queueAndPublishReelsAffiliateComment(input: {
     metadata: unknown;
   };
 }) {
+  if (record(input.metadata.snapshot).targetPlatform === "instagram") return "not_applicable" as const;
   if (record(input.metadata.snapshot).affiliateMode !== "first_comment") return null;
 
   await queueAffiliateCommentForConfirmation({
@@ -775,9 +782,11 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
   userId: number;
   runId: string;
   pageId: number;
+  targetPlatform?: "facebook" | "instagram";
   scheduledAt?: string;
   snapshot: z.infer<typeof publishSnapshotSchema>;
 }) {
+  const targetPlatform = input.targetPlatform ?? "facebook";
   const snapshot = publishSnapshotSchema.parse(input.snapshot);
   const scheduledAt = parseMarketplaceAutoReviewScheduledAt(input.scheduledAt);
   if (scheduledAt && snapshot.affiliateMode === "manual_native") fail("MANUAL_HANDOFF_CANNOT_BE_SCHEDULED", "Manual Facebook product tagging cannot be scheduled", "BAD_REQUEST");
@@ -811,6 +820,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     snapshot.compositionArtifactId
       ? sql`${socialPosts.metadata}->'snapshot'->>'compositionArtifactId' IS NOT NULL`
       : sql`${socialPosts.metadata}->'snapshot'->>'compositionArtifactId' IS NULL`,
+    sql`COALESCE(${socialPosts.metadata}->'snapshot'->>'targetPlatform', 'facebook') = ${targetPlatform}`,
   )).orderBy(desc(socialPosts.createdAt));
   const sameSourceRows = sourcePublicationRows;
   const sourcePostIds = sameSourceRows.map(row => String(row.id));
@@ -862,10 +872,11 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     hashtags: snapshot.hashtags,
     affiliateUrl: snapshot.affiliateMode === "none" ? null : pkg.affiliateUrl,
     targetPageId: input.pageId,
+    targetPlatform,
     affiliateMode: snapshot.affiliateMode,
     aiGenerated: snapshot.aiGenerated,
     commercialDisclosure: snapshot.commercialDisclosure,
-    publicationFormat: "facebook_reel",
+    publicationFormat: targetPlatform === "instagram" ? "instagram_reel" : "facebook_reel",
     scheduledAt: scheduledAt?.toISOString() ?? null,
     scheduleDispatchMode: scheduledAt ? "LOCAL_COMPLIANCE_GATE" : null,
   };
@@ -1018,8 +1029,8 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
         ...(libraryItem ? { libraryItemId: libraryItem.id } : {}),
         affiliateUrl: pkg.affiliateUrl,
         instructions: libraryItem
-          ? "เปิดวิดีโอรวมใน Library แล้วใช้เครื่องมือสร้าง Reel ของ Facebook เพื่อติดแท็กสินค้าและเปิดเผยความสัมพันธ์เชิงพาณิชย์ก่อนเผยแพร่"
-          : "ดาวน์โหลดวิดีโอรวมจากงาน Auto Review นี้ แล้วใช้เครื่องมือสร้าง Reel ของ Facebook เพื่อติดแท็กสินค้าและเปิดเผยความสัมพันธ์เชิงพาณิชย์ก่อนเผยแพร่",
+          ? `เปิดวิดีโอรวมใน Library แล้วใช้เครื่องมือสร้าง Reel ของ ${targetPlatform === "instagram" ? "Instagram" : "Facebook"} เพื่อติดแท็กสินค้าและเปิดเผยความสัมพันธ์เชิงพาณิชย์ก่อนเผยแพร่`
+          : `ดาวน์โหลดวิดีโอรวมจากงาน Auto Review นี้ แล้วใช้เครื่องมือสร้าง Reel ของ ${targetPlatform === "instagram" ? "Instagram" : "Facebook"} เพื่อติดแท็กสินค้าและเปิดเผยความสัมพันธ์เชิงพาณิชย์ก่อนเผยแพร่`,
       },
     };
     await db.update(socialPosts).set({
@@ -1042,7 +1053,9 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
         tenantId: input.tenantId,
         actorType: "user",
         actorId: input.userId,
-        authorizationScope: "marketplace-auto-review:facebook-reels-publish",
+      authorizationScope: targetPlatform === "instagram"
+        ? "marketplace-auto-review:instagram-reels-publish"
+        : "marketplace-auto-review:facebook-reels-publish",
         correlationId: `marketplace-reels:${pkg.run.id}`,
         idempotencyKey: jobKeys.idempotencyKey,
       },
@@ -1056,6 +1069,8 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
         activeDedupeKey: jobKeys.activeDedupeKey,
         retryPolicy: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, jitter: "bounded", deadlineMs: 30 * 60_000, allowedErrorClasses: [] },
         timeoutPolicy: { softTimeoutMs: 15 * 60_000, hardTimeoutMs: 30 * 60_000 },
+        // Instagram shares the existing Meta Reel worker path; do not add a
+        // separate capability that would leave jobs waiting for a new worker.
         requiredCapabilities: { runtime: "node_job_worker", provider: "meta", format: "facebook_reel" },
       },
       createOptions: { runtimeType: "node_job_worker", admissionMode: "durable_queue" },
@@ -1203,6 +1218,41 @@ export async function reconcileMarketplaceAutoReviewReelsPublication(input: {
     )).limit(1);
   if (!row) fail("PUBLISH_INTENT_NOT_FOUND", "Publishing intent is unavailable", "NOT_FOUND");
   const metadata = record(row.post.metadata);
+  const targetPlatform = record(metadata.snapshot).targetPlatform === "instagram" ? "instagram" : "facebook";
+  if (targetPlatform === "instagram") {
+    const containerId = nonemptyString(metadata.instagramContainerId);
+    if (metadata.source !== "marketplace_auto_review_reels" || !containerId) fail("META_RECONCILIATION_UNAVAILABLE", "No persisted Instagram Reels container is available");
+    const accessToken = decrypt(row.page.encryptedPageAccessToken ?? "");
+    if (!accessToken) fail("META_RECONNECT_REQUIRED", "Reconnect the Meta Page before checking its status");
+    const providerStatus = await getInstagramReelContainerStatus({ containerId, accessToken });
+    const state = String(providerStatus.status_code ?? "unknown").toUpperCase();
+    const isPublished = state === "PUBLISHED";
+    const isProcessing = state === "IN_PROGRESS" || state === "FINISHED";
+    const providerPostId = nonemptyString(metadata.instagramMediaId) ?? row.post.providerPostId;
+    const nextMetadata = {
+      ...metadata,
+      externalStatus: providerStatus,
+      reconciliation: { state: state.toLowerCase(), checkedAt: new Date().toISOString() },
+      videoPublicationStatus: isPublished ? "published" : isProcessing ? "processing" : "needs_user_action",
+      ...(isPublished ? { publishedAt: new Date().toISOString() } : {}),
+    };
+    await db.update(socialPosts).set({
+      metadata: nextMetadata,
+      status: isPublished ? "published" : isProcessing ? "draft" : "draft",
+      providerPostId,
+      publishedAt: isPublished ? new Date() : row.post.publishedAt,
+      errorMessage: isPublished ? null : row.post.errorMessage,
+      updatedAt: new Date(),
+    }).where(eq(socialPosts.id, input.postId));
+    if (isPublished) {
+      await queueAndPublishReelsAffiliateComment({
+        db, postId: input.postId, tenantId: input.tenantId, userId: input.userId,
+        metadata: nextMetadata, affiliateUrl: nonemptyString(record(metadata.snapshot).affiliateUrl),
+        page: row.page, connection: row.connection,
+      });
+    }
+    return { status: nextMetadata.videoPublicationStatus, providerPostId, permalink: null, checkedAt: nextMetadata.reconciliation.checkedAt };
+  }
   const videoId = nonemptyString(metadata.externalVideoId);
   if (metadata.source !== "marketplace_auto_review_reels" || !videoId) fail("META_RECONCILIATION_UNAVAILABLE", "No persisted Facebook Reels video ID is available");
   const accessToken = decrypt(row.page.encryptedPageAccessToken ?? "");
@@ -1268,7 +1318,12 @@ export async function resumeMarketplaceAutoReviewReelsUpload(input: {
     )).limit(1);
   if (!post) fail("PUBLISH_INTENT_NOT_FOUND", "Publishing intent is unavailable", "NOT_FOUND");
   const metadata = record(post.metadata);
-  if (metadata.source !== "marketplace_auto_review_reels" || !nonemptyString(metadata.externalVideoId) || !nonemptyString(metadata.uploadUrl) || metadata.finishRequestedAt) {
+  const targetPlatform = record(metadata.snapshot).targetPlatform === "instagram" ? "instagram" : "facebook";
+  const hasUploadSession = targetPlatform === "instagram"
+    ? Boolean(nonemptyString(metadata.instagramContainerId) && nonemptyString(metadata.instagramUploadUrl))
+    : Boolean(nonemptyString(metadata.externalVideoId) && nonemptyString(metadata.uploadUrl));
+  if (metadata.source !== "marketplace_auto_review_reels" || !hasUploadSession ||
+      (targetPlatform === "instagram" ? metadata.instagramPublishRequestedAt : metadata.finishRequestedAt)) {
     fail("REELS_UPLOAD_NOT_RESUMABLE", "This Reel is not in a safely resumable upload state");
   }
   const attempt = Math.min(10, Math.max(1, Number(metadata.resumeAttempt ?? 0) + 1));
@@ -1286,7 +1341,7 @@ export async function resumeMarketplaceAutoReviewReelsUpload(input: {
         tenantId: input.tenantId,
         actorType: "user",
         actorId: input.userId,
-        authorizationScope: "marketplace-auto-review:facebook-reels-resume",
+        authorizationScope: targetPlatform === "instagram" ? "marketplace-auto-review:instagram-reels-resume" : "marketplace-auto-review:facebook-reels-resume",
         correlationId: `marketplace-reels:${runId}`,
         idempotencyKey,
       },
@@ -1355,12 +1410,16 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
   const page = postRow.page;
   const connectionMetadata = record(postRow.connection.metadata);
   const pageMetadata = record(page.metadata);
+  const targetPlatform = snapshot.targetPlatform === "instagram" ? "instagram" : "facebook";
+  const instagramAccount = record(pageMetadata.instagramBusinessAccount);
+  const instagramUserId = metaText(instagramAccount.id);
   const grantedScopes = Array.isArray(postRow.connection.grantedScopes) ? postRow.connection.grantedScopes : [];
+  const requiredScopes = targetPlatform === "instagram"
+    ? ["instagram_basic", "instagram_content_publish", "pages_show_list", "pages_read_engagement"]
+    : ["pages_manage_posts", "pages_read_engagement", "pages_show_list"];
   if (
     connectionMetadata.permissionVerificationStatus !== "verified" ||
-    !grantedScopes.includes("pages_manage_posts") ||
-    !grantedScopes.includes("pages_read_engagement") ||
-    !grantedScopes.includes("pages_show_list") ||
+    !requiredScopes.every(scope => grantedScopes.includes(scope)) ||
     pageMetadata.canCreateContent !== true
   ) {
     await patchMetadata({ failureCode: "META_PERMISSION_OR_PAGE_TASK_MISSING" }, "needs_connection");
@@ -1427,6 +1486,118 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
   try {
     await input.reportProgress?.({ progress: 15, stage: "token_check" });
     await patchMetadata({ mediaPreflight: { status: "passed", ...inspected, filePath: undefined, directory: undefined } }, "token_check");
+    if (targetPlatform === "instagram") {
+      if (!instagramUserId) throw new Error("INSTAGRAM_ACCOUNT_NOT_CONNECTED");
+      let containerId = metaText(metadata.instagramContainerId);
+      let instagramUploadUrl = metaText(metadata.instagramUploadUrl);
+      if (!containerId) {
+        await patchMetadata({ reconciliation: { state: "creating_instagram_container" } }, "token_check");
+        const session = await createInstagramReelContainer({
+          instagramUserId,
+          accessToken,
+          caption: description,
+          isAiGenerated: Boolean(snapshot.aiGenerated),
+        });
+        containerId = metaText(session.id);
+        instagramUploadUrl = metaText(session.upload_url);
+        if (!containerId || !instagramUploadUrl) throw new Error("INSTAGRAM_REELS_CONTAINER_UNCONFIRMED");
+        externalVideoId = containerId;
+        await patchMetadata({
+          instagramContainerId: containerId,
+          externalVideoId: containerId,
+          instagramUploadUrl,
+          externalSessionStartedAt: new Date().toISOString(),
+          reconciliation: { state: "instagram_container_persisted" },
+        }, "uploading");
+      } else {
+        externalVideoId = containerId;
+      }
+
+      const saveInstagramPublished = async (mediaId: string | null, externalStatus: Record<string, unknown>) => {
+        await patchMetadata({
+          instagramMediaId: mediaId,
+          externalStatus,
+          publishedAt: new Date().toISOString(),
+          reconciliation: { state: "published", checkedAt: new Date().toISOString() },
+          videoPublicationStatus: "published",
+          affiliateLinkStatus: snapshot.affiliateMode === "description" ? "included_unverified" : snapshot.affiliateMode === "none" ? "none" : snapshot.affiliateMode === "first_comment" ? "pending_first_comment" : "manual_handoff",
+          attributionVerificationStatus: "unverified",
+        }, "published");
+        await db.update(socialPosts).set({
+          status: "published",
+          providerPostId: mediaId,
+          publishedAt: new Date(),
+          errorMessage: null,
+          updatedAt: new Date(),
+        }).where(eq(socialPosts.id, input.postId));
+        await queueAndPublishReelsAffiliateComment({
+          db,
+          postId: input.postId,
+          tenantId: input.tenantId,
+          userId: input.userId,
+          metadata,
+          affiliateUrl: nonemptyString(snapshot.affiliateUrl),
+          page,
+          connection: postRow.connection,
+        });
+        return { status: "published", providerPostId: mediaId };
+      };
+
+      let containerStatus = await getInstagramReelContainerStatus({ containerId, accessToken });
+      let statusCode = String(containerStatus.status_code ?? "").toUpperCase();
+      if (statusCode === "PUBLISHED") {
+        return await saveInstagramPublished(metaText(metadata.instagramMediaId) ?? postRow.post.providerPostId, containerStatus);
+      }
+      if (statusCode !== "FINISHED" && !metadata.instagramUploadCompletedAt) {
+        if (!instagramUploadUrl) throw new Error("INSTAGRAM_REELS_UPLOAD_SESSION_UNCONFIRMED");
+        await input.reportProgress?.({ progress: 30, stage: "uploading" });
+        await patchMetadata({ upload: { offset: 0, totalBytes: inspected.byteCount } }, "uploading");
+        await uploadInstagramReelBinary({
+          containerId,
+          accessToken,
+          uploadUrl: instagramUploadUrl,
+          fileSize: inspected.byteCount,
+          offset: 0,
+          body: Readable.toWeb(createReadStream(inspected.filePath)) as ReadableStream<Uint8Array>,
+        });
+        await patchMetadata({
+          instagramUploadCompletedAt: new Date().toISOString(),
+          upload: { offset: inspected.byteCount, totalBytes: inspected.byteCount, completedAt: new Date().toISOString() },
+        }, "processing");
+      }
+
+      await input.reportProgress?.({ progress: 70, stage: "processing" });
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        containerStatus = await getInstagramReelContainerStatus({ containerId, accessToken });
+        statusCode = String(containerStatus.status_code ?? "").toUpperCase();
+        if (statusCode !== "IN_PROGRESS") break;
+        if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 60_000));
+      }
+      if (statusCode === "PUBLISHED") {
+        return await saveInstagramPublished(metaText(metadata.instagramMediaId) ?? postRow.post.providerPostId, containerStatus);
+      }
+      if (statusCode === "IN_PROGRESS") {
+        await patchMetadata({ externalStatus: containerStatus, reconciliation: { state: "processing", checkedAt: new Date().toISOString() } }, "processing");
+        return { status: "processing" };
+      }
+      if (statusCode !== "FINISHED") throw new Error(`INSTAGRAM_REELS_CONTAINER_${statusCode || "STATUS_UNCONFIRMED"}`);
+
+      await patchMetadata({ instagramPublishRequestedAt: new Date().toISOString(), reconciliation: { state: "instagram_publish_requested" } }, "publish_requested");
+      let publishResult: Record<string, unknown>;
+      try {
+        publishResult = await publishInstagramReelContainer({ instagramUserId, containerId, accessToken });
+      } catch {
+        const afterUncertainPublish = await getInstagramReelContainerStatus({ containerId, accessToken }).catch(() => null);
+        if (String(afterUncertainPublish?.status_code ?? "").toUpperCase() === "PUBLISHED") {
+          return await saveInstagramPublished(metaText(metadata.instagramMediaId), record(afterUncertainPublish));
+        }
+        await patchMetadata({ externalStatus: afterUncertainPublish, reconciliation: { state: "publish_uncertain", checkedAt: new Date().toISOString() } }, "reconciling");
+        return { status: "reconciling" };
+      }
+      const mediaId = metaText(publishResult.id);
+      await patchMetadata({ instagramMediaId: mediaId, finishResponse: publishResult }, "published");
+      return await saveInstagramPublished(mediaId, publishResult);
+    }
     if (externalVideoId) {
       const external = await getFacebookReelStatus({ pageId: providerPageId, videoId: externalVideoId, accessToken });
       const externalStatus = record(external.status);
@@ -1624,10 +1795,10 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
     await db.update(socialPosts).set({
       status: externalVideoId ? "draft" : "failed",
       errorMessage: connectionIssue
-        ? "Reconnect the Facebook Page or grant the required Page permission, then check status before continuing."
+        ? `Reconnect the Meta ${targetPlatform === "instagram" ? "account" : "Page"} or grant the required permission, then check status before continuing.`
         : externalVideoId
-          ? "Facebook may have received this video. Check its status before resuming to avoid duplicate publication."
-          : "Facebook Reels publishing failed before an external video session was created.",
+          ? `${targetPlatform === "instagram" ? "Instagram" : "Facebook"} may have received this video. Check its status before resuming to avoid duplicate publication.`
+          : `${targetPlatform === "instagram" ? "Instagram" : "Facebook"} Reels publishing failed before an external video session was created.`,
       updatedAt: new Date(),
     }).where(eq(socialPosts.id, input.postId));
     return { status: terminalStatus };
