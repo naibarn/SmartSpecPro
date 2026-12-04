@@ -49,6 +49,8 @@ vi.mock("../marketplaceAutoReviewMediaAssetService", () => ({
     mocks.ensureMarketplaceAutoReviewTaskResultDurable,
 }));
 vi.mock("../marketplaceAutoReviewSocialImagePromptSkillRunner", () => ({
+  MARKETPLACE_SOCIAL_IMAGE_BRAND_FREE_DIRECTIVE:
+    "MANDATORY BRAND-FREE OUTPUT: Never render trademarks, brand names, logos, wordmarks, or branded label text.",
   generateMarketplaceSocialImagePrompt:
     mocks.generateMarketplaceSocialImagePrompt,
 }));
@@ -171,7 +173,9 @@ describe("marketplace social post image generation billing", () => {
         aspectRatio: "4:5",
         referenceImageUrls: params.sources.map(source => source.imageUrl),
         preserveReferenceOrder: true,
-        prompt: expect.stringContaining("Portrait studio photograph"),
+        prompt: expect.stringContaining(
+          "MANDATORY BRAND-FREE OUTPUT: Never render trademarks, brand names, logos, wordmarks, or branded label text."
+        ),
         extraParams: expect.objectContaining({
           __auto_review_run_id: "mar_run_1",
           __unit_id: "social-post-social-set-1-product_reference",
@@ -197,7 +201,9 @@ describe("marketplace social post image generation billing", () => {
       promptCreditsUsed: 12,
       imageCreditsUsed: 0,
       reusablePrompt: {
-        imagePrompt: "Portrait studio photograph of the referenced product.",
+        imagePrompt: expect.stringContaining(
+          "Portrait studio photograph of the referenced product."
+        ),
         model: "vision-model-a",
         provider: "openrouter",
       },
@@ -225,8 +231,13 @@ describe("marketplace social post image generation billing", () => {
     expect(result.promptCreditsUsed).toBe(12);
     expect(mocks.generateMarketplaceSocialImagePrompt).not.toHaveBeenCalled();
     expect(mocks.generateImageAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ prompt: reusablePrompt.imagePrompt }),
+      expect.objectContaining({
+        prompt: expect.stringContaining(reusablePrompt.imagePrompt),
+      }),
       "worker-media-token"
+    );
+    expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(
+      "MANDATORY BRAND-FREE OUTPUT: Never render trademarks, brand names, logos, wordmarks, or branded label text."
     );
     expect(mocks.deductCredits).toHaveBeenCalledTimes(1);
     expect(mocks.deductCredits).toHaveBeenCalledWith(

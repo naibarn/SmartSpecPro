@@ -53,6 +53,7 @@ describe("social commerce post image prompt skill", () => {
     if (!skillExists) return;
 
     const skill = readFileSync(canonicalSkillPath, "utf8");
+    const normalizedSkill = skill.replace(/\s+/g, " ");
     expect(skill).toContain("name: social-commerce-post-image-prompt");
     expect(skill).toContain('"imagePrompt"');
     expect(skill).toContain('"negativePrompt"');
@@ -60,12 +61,19 @@ describe("social commerce post image prompt skill", () => {
       "same complete reference set for all three variants"
     );
     expect(skill).toContain("one cohesive scene");
-    expect(skill).toContain("short, legible product headline");
-    expect(skill).toContain("one supporting description");
-    expect(skill).toContain("verified facts");
-    expect(skill).toContain("Preserve the exact product shape");
-    expect(skill).toContain("Preserve each referenced character's identity");
-    expect(skill).toContain("Product claims must come from");
+    expect(skill).toContain("generic, non-branded product headline");
+    expect(normalizedSkill).toContain(
+      "Never render a brand, company, or product name"
+    );
+    expect(normalizedSkill).toContain(
+      "Remove visible brand marks from the references"
+    );
+    expect(normalizedSkill).toContain("verified facts");
+    expect(normalizedSkill).toContain("Preserve the product's generic shape");
+    expect(normalizedSkill).toContain(
+      "Preserve each referenced character's identity"
+    );
+    expect(normalizedSkill).toContain("Product claims must come from");
     expect(readFileSync(runtimeSkillPath, "utf8")).toBe(skill);
   });
 });
@@ -162,7 +170,7 @@ describe("marketplace social image prompt runner billing", () => {
     expect(call.userPromptText).toContain("character_reference");
     expect(call.userPromptText).toContain("4:5");
     expect(JSON.parse(call.userPromptText).output.imagePrompt).toContain(
-      "short, legible on-image product headline and supporting description"
+      "generic, non-branded headline"
     );
     expect(JSON.parse(call.userPromptText).output.imagePrompt).toContain(
       "verified product facts"
@@ -177,7 +185,10 @@ describe("marketplace social image prompt runner billing", () => {
       "integrate the product with the referenced character"
     );
     expect(call.systemPrompt).toContain(
-      "Include the exact short product copy in the image"
+      "Never render a brand, company, or product name"
+    );
+    expect(call.systemPrompt).toContain(
+      "Remove visible brand marks from the references"
     );
     expect(call.systemPrompt).not.toContain("Do not add text");
     expect(mocks.calculateCreditsForLLMDynamic).toHaveBeenCalledWith(

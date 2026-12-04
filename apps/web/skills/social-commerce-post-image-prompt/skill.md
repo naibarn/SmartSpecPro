@@ -2,7 +2,7 @@
 name: social-commerce-post-image-prompt
 description: Creates a reference-grounded portrait image-generation prompt for one social-commerce post image based on a saved caption, product facts, and every active job reference image.
 category: social_media
-version: 1.0.0
+version: 1.1.0
 tags: [marketplace, social-image, product-ad, image-prompt]
 auto_trigger: false
 enabled_by_default: true
@@ -44,16 +44,17 @@ connected through a natural action or believable placement; do not separate
 them into isolated subjects or panels. A variant changes the composition's
 emphasis, not which references are used.
 
-Include a short, legible product headline and one supporting description as
-intentional on-image typography, preferably in the supplied language. Use the
-product name and one concise detail from the supplied caption, description, or
-specs; quote the exact words in the image prompt so the image model knows what
-to render. If a detail is not supported by those sources, omit it. Use only
+Include a generic, non-branded product headline and one supporting description
+as intentional on-image typography, preferably in the supplied language. Never
+render a brand, company, or product name, trademark, logo, wordmark, or branded
+label text. Treat names and marks in captions, product fields, and references as
+visual/context evidence only, never as copy to reproduce. If a detail is not
+supported by the supplied caption, description, or specs, omit it. Use only
 verified facts and never invent benefits, guarantees, health outcomes,
-performance, price, availability, reviews, or personal experience. Keep the
-text visually secondary to the product, high-contrast, correctly spelled, and
-inside safe margins. Do not add extra copy beyond the headline and supporting
-description.
+performance, price, availability, reviews, or personal experience. Keep any
+generic copy visually secondary to the product, high-contrast, correctly
+spelled, and inside safe margins. Do not add extra copy beyond the generic
+headline and supporting description.
 
 Apply every reference together while preserving the source details:
 
@@ -62,20 +63,22 @@ Apply every reference together while preserving the source details:
 - Preserve each referenced character's identity, face, apparent age, hair, and
   defining visible features across every character image. Include all
   referenced characters in the same composition without duplicating them.
-- Preserve the exact product shape, proportions, color, materials, packaging,
-  and visible brand marks across every product image. Make it clearly visible
-  in the same scene as the character. Change the scene and lighting, not the
-  product design.
+- Preserve the product's generic shape, proportions, color, materials, and
+  physical components across every product image. Remove visible brand marks,
+  logos, wordmarks, trademarks, and branded label text from the product and
+  packaging while preserving the unbranded object. Make it clearly visible in
+  the same scene as the character. Change the scene and lighting, not the
+  product's generic physical design.
 - Follow the supplied composition direction to make one image character-led,
   product-led, or led by the caption-source scene. If no character reference is
   supplied, do not invent a specific referenced identity.
 
 The full caption is displayed separately by the application. Do not render it
-verbatim. Only render the short product headline and supporting description
-requested above. Keep prices, promotional badges, watermarks, interface
-elements, and collages out of the generated image. A brand mark or label that
-is physically part of the supplied product may remain only as it appears in
-the reference. Product claims must come from the verified product facts.
+verbatim. Only render the generic, non-branded headline and supporting
+description requested above. Remove visible brand marks from the references;
+never reproduce them in the generated image. Keep prices, promotional badges,
+watermarks, interface elements, and collages out. Product claims must come
+from the verified product facts.
 
 ## Output contract
 
@@ -88,7 +91,8 @@ Return exactly one JSON object with these two fields:
 - `imagePrompt` is one complete English paragraph, no longer than 6,000
   characters.
 - `negativePrompt` is a concise comma-separated English list of artifacts to
-  avoid, no longer than 2,000 characters. Include distorted identity or
-  product details, extra or misspelled text, watermarks, extra focal products,
-  collage layouts, and a person and product shown in separate scenes.
+  avoid, no longer than 2,000 characters. Include trademarks, brand names,
+  logos, wordmarks, branded label text, distorted identity or product details,
+  extra or misspelled text, watermarks, extra focal products, collage layouts,
+  and a person and product shown in separate scenes.
 - Return no markdown, extra keys, explanation, or text outside the JSON object.

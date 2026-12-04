@@ -12,6 +12,7 @@ import {
 import { resolveEnabledMediaModelSelection } from "./enabledMediaModelSelection";
 import { ensureMarketplaceAutoReviewTaskResultDurable } from "./marketplaceAutoReviewMediaAssetService";
 import {
+  MARKETPLACE_SOCIAL_IMAGE_BRAND_FREE_DIRECTIVE,
   generateMarketplaceSocialImagePrompt,
   type MarketplaceSocialImagePromptResult,
   type MarketplaceSocialImageVariant,
@@ -197,6 +198,14 @@ function reportVariantProgress(input: {
   });
 }
 
+function ensureBrandFreeImagePrompt(prompt: string): string {
+  const cleaned = prompt.trim();
+  if (cleaned.includes(MARKETPLACE_SOCIAL_IMAGE_BRAND_FREE_DIRECTIVE)) {
+    return cleaned;
+  }
+  return `${cleaned}\n\n${MARKETPLACE_SOCIAL_IMAGE_BRAND_FREE_DIRECTIVE}`;
+}
+
 async function waitForImageTask(input: {
   request: GenerateMarketplaceSocialPostImageInput;
   task: MediaTask;
@@ -293,7 +302,8 @@ export async function generateMarketplaceSocialPostImage(
           imagePrompt: `${basePrompt.imagePrompt}\n\nSpecific revision request: ${repairInstruction}`,
         }
       : basePrompt;
-    reusablePrompt = prompt;
+    const imagePrompt = ensureBrandFreeImagePrompt(prompt.imagePrompt);
+    reusablePrompt = { ...prompt, imagePrompt };
     promptCreditsUsed = prompt.creditsUsed;
     const userToken = createInternalTokenFromAuth(
       { userId: input.userId, tenantId: input.tenantId },
@@ -309,7 +319,9 @@ export async function generateMarketplaceSocialPostImage(
     });
     const submittedTask = await mediaGenerationService.generateImageAsync(
       {
-        prompt: prompt.imagePrompt,
+        // The brand policy is part of the main prompt because the selected
+        // media provider may ignore the separate negativePrompt field.
+        prompt: imagePrompt,
         negativePrompt: prompt.negativePrompt,
         model: model.modelId,
         strictModelSelection: true,
@@ -355,7 +367,7 @@ export async function generateMarketplaceSocialPostImage(
       aspectRatio: model.aspectRatio,
       imageCreditsUsed: model.creditCost,
       promptCreditsUsed: prompt.creditsUsed,
-      imagePrompt: prompt.imagePrompt,
+      imagePrompt,
       negativePrompt: prompt.negativePrompt,
       promptModel: prompt.model,
       promptProvider: prompt.provider,
