@@ -57,6 +57,8 @@ import { resolveMarketplaceAutoReviewPhotoVariant } from "./marketplaceAutoRevie
 export const MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE = "social.facebook.reels.publish";
 const MARKETPLACE_REELS_CONTRACT_VERSION = "feature-186-v1";
 const MAX_REELS_BYTES = 1024 * 1024 * 1024;
+const MAX_REELS_DURATION_SECONDS = 90;
+const MAX_REELS_COMPOSITION_SOURCE_DURATION_SECONDS = MAX_REELS_DURATION_SECONDS + 5;
 const ACTIVE_JOB_STATUSES = ["pending", "queued", "leased", "claimed", "preparing", "running", "waiting_external", "retry_scheduled", "uploading", "publishing", "indexing"] as const;
 const affiliateModeSchema = z.enum(["description", "first_comment", "manual_native", "none"]);
 const ACTIVE_REELS_PUBLISH_STATES = new Set([
@@ -654,7 +656,9 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
     storageRef: source.artifact.storageRef,
     expectedSize: source.expectedSize,
     expectedChecksum: source.expectedChecksum,
+    maxDurationSeconds: MAX_REELS_COMPOSITION_SOURCE_DURATION_SECONDS,
   });
+  const outputDurationSeconds = Math.min(stagedVideo.duration, MAX_REELS_DURATION_SECONDS);
   let stagedImage: Awaited<ReturnType<typeof stageCompositionImage>> | null = null;
   let workDirectory: string | null = null;
   try {
@@ -666,7 +670,7 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
       videoPath: stagedVideo.filePath,
       imagePath: stagedImage.filePath,
       outputPath,
-      durationSeconds: stagedVideo.duration,
+      durationSeconds: outputDurationSeconds,
     }));
     await input.reportProgress?.({ progress: 85, stage: "store_artifact" });
     const output = await checksumPath(outputPath);
@@ -686,9 +690,9 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
       if (
         stagedOutput.width !== 1080 ||
         stagedOutput.height !== 1080 ||
-        Math.abs(stagedOutput.duration - stagedVideo.duration) > 1.25
+        Math.abs(stagedOutput.duration - outputDurationSeconds) > 1.25
       ) {
-        fail("REELS_COMPOSITION_OUTPUT_PROBE_MISMATCH", "ผล render ไม่ตรงสัดส่วน 1:1 หรือความยาวของวิดีโอต้นฉบับ");
+        fail("REELS_COMPOSITION_OUTPUT_PROBE_MISMATCH", "ผล render ไม่ตรงสัดส่วน 1:1 หรือความยาวเป้าหมายของวิดีโอ");
       }
     } finally {
       await rm(stagedOutput.directory, { recursive: true, force: true }).catch(() => undefined);
@@ -1117,6 +1121,7 @@ async function stageAndInspectArtifact(input: {
   expectedSize: number;
   expectedChecksum: string;
   aspectRatio?: "9:16" | "1:1";
+  maxDurationSeconds?: number;
 }) {
   const stored = await storageStreamFile(input.storageRef);
   if (!stored || stored.isPartial || stored.contentType !== "video/mp4" || stored.totalLength !== input.expectedSize) {
@@ -1152,12 +1157,16 @@ async function stageAndInspectArtifact(input: {
     const expectedAspectRatio = aspectRatio === "1:1" ? 1 : 9 / 16;
     const fpsParts = String(video?.avg_frame_rate ?? "0/1").split("/").map(Number);
     const frameRate = fpsParts[1] ? fpsParts[0] / fpsParts[1] : 0;
+    const maxDurationSeconds = input.maxDurationSeconds ?? MAX_REELS_DURATION_SECONDS;
+    if (!Number.isFinite(duration) || duration < 3 || duration > maxDurationSeconds) {
+      const durationLabel = Number.isFinite(duration) ? `${duration.toFixed(2)} seconds` : "an unknown duration";
+      fail("FACEBOOK_REELS_MEDIA_UNSUPPORTED", `Video duration must be 3–${maxDurationSeconds} seconds; received ${durationLabel}`);
+    }
     if (
       probe.format?.format_name?.split(",").includes("mp4") !== true || video?.codec_name !== "h264" ||
       width < 540 || height < 960 || Math.abs(width / height - expectedAspectRatio) > 0.01 ||
-      !Number.isFinite(duration) || duration < 3 || duration > 90 || frameRate < 23 || frameRate > 61 ||
-      (audio && audio.codec_name !== "aac")
-    ) fail("FACEBOOK_REELS_MEDIA_UNSUPPORTED", `Video must be H.264 MP4, ${aspectRatio}, 3–90 seconds, with supported frame rate and AAC audio when present`);
+      frameRate < 23 || frameRate > 61 || (audio && audio.codec_name !== "aac")
+    ) fail("FACEBOOK_REELS_MEDIA_UNSUPPORTED", `Video must be H.264 MP4, ${aspectRatio}, with supported frame rate and AAC audio when present`);
     return { directory, filePath, byteCount, checksum, width, height, duration, frameRate, hasAudio: Boolean(audio) };
   } catch (error) {
     await rm(directory, { recursive: true, force: true }).catch(() => undefined);
