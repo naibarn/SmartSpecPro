@@ -88,7 +88,7 @@ export default function MarketplaceCapturePreview() {
   const imageMirrorPending = (imageMirror?.status === "queued" || imageMirror?.status === "processing") && !imageMirrorJobFailed;
   const imageMirrorIncomplete = imageMirrorJobFailed || imageMirror?.status === "partial" || imageMirror?.status === "failed" || imageMirror?.status === "queue_failed";
   const imageMirrorErrorCode = imageMirrorJob?.errorCode ?? imageMirror?.errors?.[0]?.code;
-  const imageMirrorCanRetry = ["queue_failed", "partial", "failed"].includes(String(imageMirror?.status ?? ""))
+  const imageMirrorCanRetry = (imageMirrorJobFailed || ["queue_failed", "partial", "failed"].includes(String(imageMirror?.status ?? "")))
     && Array.isArray(capture?.imageCandidatesJson)
     && capture.imageCandidatesJson.length > 0;
   const extraction = useMemo(() => (capture?.normalizedResultJson ?? capture?.llmResultJson ?? {}) as any, [capture]);

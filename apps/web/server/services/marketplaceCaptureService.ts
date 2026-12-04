@@ -599,7 +599,22 @@ export async function retryMarketplaceCaptureImageMirror(captureId: string, auth
   const rawPayload = asRecord(capture.rawPayloadJson);
   const previousState = asRecord(rawPayload.marketplaceImageMirror);
   const previousGeneration = String(previousState.generation ?? "").trim();
-  if (!previousGeneration || !["queue_failed", "failed", "partial"].includes(String(previousState.status))) {
+  const previousMirrorStatus = String(previousState.status ?? "");
+  const terminalMirrorFailure = ["queue_failed", "failed", "partial"].includes(previousMirrorStatus);
+  let terminalJobFailure = false;
+  if (!terminalMirrorFailure && previousGeneration && ["queued", "processing"].includes(previousMirrorStatus) && previousState.jobId) {
+    const [previousJob] = await db.select({ status: workerJobs.status })
+      .from(workerJobs)
+      .where(and(
+        eq(workerJobs.id, String(previousState.jobId)),
+        eq(workerJobs.tenantId, tenantId),
+        eq(workerJobs.requestedByUserId, auth.userId),
+        eq(workerJobs.jobType, "marketplace_capture.image_mirror"),
+      ))
+      .limit(1);
+    terminalJobFailure = ["failed", "canceled", "cancelled", "expired"].includes(String(previousJob?.status ?? ""));
+  }
+  if (!previousGeneration || (!terminalMirrorFailure && !terminalJobFailure)) {
     throw marketplaceCaptureError("image_mirror_not_retryable", "Image sync is already running or has no retryable failure", 409);
   }
 
@@ -625,7 +640,7 @@ export async function retryMarketplaceCaptureImageMirror(captureId: string, auth
       eq(marketplaceCaptureSessions.userId, auth.userId),
       marketplaceOwnerTenantScope(marketplaceCaptureSessions.tenantId, tenantId),
       sql`${marketplaceCaptureSessions.rawPayloadJson}->'marketplaceImageMirror'->>'generation' = ${previousGeneration}`,
-      sql`${marketplaceCaptureSessions.rawPayloadJson}->'marketplaceImageMirror'->>'status' IN ('queue_failed', 'failed', 'partial')`,
+      sql`${marketplaceCaptureSessions.rawPayloadJson}->'marketplaceImageMirror'->>'status' IN ('queue_failed', 'failed', 'partial', 'queued', 'processing')`,
       sql`${marketplaceCaptureSessions.status} NOT IN ('confirmed', 'discarded')`,
     ))
     .returning({ id: marketplaceCaptureSessions.id });
