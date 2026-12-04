@@ -2044,21 +2044,9 @@ export function StagedCheckpointReviewPanel(props: {
     })
     .map(shot => shot.shotId);
   const renderReadyShotCount = renderReadyShotIds.length;
-  const allRenderShotsReady =
+  const canSubmitFinalRender =
     renderShotCount > 0 &&
     renderReadyShotCount === renderShotCount;
-  const finalAssemblyReady = Boolean(
-    props.state?.finalAssembly?.shotCount === renderShotCount &&
-      finalCheckpoint?.state === "approved"
-  );
-  const renderAssemblyApprovalPending = Boolean(
-    allRenderShotsReady &&
-      props.state?.finalAssembly?.shotCount === renderShotCount &&
-      finalCheckpoint?.state === "awaiting"
-  );
-  const renderPreparationPending =
-    allRenderShotsReady && !finalAssemblyReady && !renderAssemblyApprovalPending;
-  const canSubmitFinalRender = allRenderShotsReady && finalAssemblyReady;
   const missingRenderShotIds = (props.state?.shots ?? [])
     .filter(shot => !shot.videoArtifactUrl?.trim())
     .map(shot => shot.shotId);
@@ -3698,12 +3686,6 @@ export function StagedCheckpointReviewPanel(props: {
                     {unapprovedRenderShotIds.length > 0
                       ? ` · ยังตรวจรับช็อต ${unapprovedRenderShotIds.join(", ")}`
                       : ""}
-                    {renderPreparationPending
-                      ? " · ระบบกำลังเตรียมเสียงและหลักฐานประกอบวิดีโอ"
-                      : ""}
-                    {renderAssemblyApprovalPending
-                      ? " · กรุณายืนยันการประกอบขั้นสุดท้ายก่อนส่ง Render"
-                      : ""}
                   </>
                 }
                 endContent={
@@ -3725,11 +3707,7 @@ export function StagedCheckpointReviewPanel(props: {
                           ? "ตรวจสอบงานรวมวิดีโอ"
                           : canSubmitFinalRender
                             ? `รวม ${renderShotCount} ช็อตเป็นวิดีโอเดียว`
-                            : renderPreparationPending
-                              ? "รอระบบเตรียมเสียงและประกอบวิดีโอ"
-                              : renderAssemblyApprovalPending
-                                ? "รอยืนยันการประกอบขั้นสุดท้าย"
-                                : `รอวิดีโอครบ ${renderShotCount} ช็อต`
+                          : `รอวิดีโอครบ ${renderShotCount} ช็อต`
                       }
                       variant="primary"
                       size="lg"
