@@ -90,7 +90,10 @@ export async function enqueueMarketplaceCaptureImageMirrorJob(input: {
   userId: number;
   tenantId: string;
 }) {
-  const parsed = marketplaceCaptureImageMirrorInputSchema.parse(input);
+  const parsed = marketplaceCaptureImageMirrorInputSchema.parse({
+    captureId: input.captureId,
+    generation: input.generation,
+  });
   const idempotencyKey = `marketplace-capture-image-mirror:${parsed.captureId}:${parsed.generation}`;
   return createControlPlaneJob({
     context: {
