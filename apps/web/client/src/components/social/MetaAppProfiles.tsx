@@ -18,8 +18,6 @@ export type MetaAppProfile = {
   graphApiVersion: string;
   redirectUri: string;
   webhookCallbackUrl: string;
-  threadsAppId?: string | null;
-  threadsAppConfigured?: boolean;
   threadsRedirectUri?: string;
 };
 
@@ -30,8 +28,6 @@ type MetaAppProfileDraft = {
   webhookVerifyToken: string;
   loginConfigId: string;
   graphApiVersion: string;
-  threadsAppId: string;
-  threadsAppSecret: string;
 };
 
 const emptyDraft = (): MetaAppProfileDraft => ({
@@ -41,8 +37,6 @@ const emptyDraft = (): MetaAppProfileDraft => ({
   webhookVerifyToken: "",
   loginConfigId: "",
   graphApiVersion: "v25.0",
-  threadsAppId: "",
-  threadsAppSecret: "",
 });
 
 function profileDraft(
@@ -56,8 +50,6 @@ function profileDraft(
     webhookVerifyToken: "",
     loginConfigId: profile.loginConfigId ?? "",
     graphApiVersion: profile.graphApiVersion,
-    threadsAppId: profile.threadsAppId ?? "",
-    threadsAppSecret: "",
   };
 }
 
@@ -94,7 +86,6 @@ export function MetaAppProfiles({
     selected?.id,
     selected?.label,
     selected?.loginConfigId,
-    selected?.threadsAppId,
   ]);
 
   const update = (key: keyof MetaAppProfileDraft, value: string) => {
@@ -121,14 +112,11 @@ export function MetaAppProfiles({
         webhookVerifyToken: draft.webhookVerifyToken.trim(),
         loginConfigId: draft.loginConfigId.trim(),
         graphApiVersion: draft.graphApiVersion.trim(),
-        threadsAppId: draft.threadsAppId.trim(),
-        threadsAppSecret: draft.threadsAppSecret.trim(),
       });
       setDraft(current => ({
         ...current,
         appSecret: "",
         webhookVerifyToken: "",
-        threadsAppSecret: "",
       }));
     } catch (saveError) {
       setError(
@@ -237,24 +225,6 @@ export function MetaAppProfiles({
                 onChange={value => update("graphApiVersion", value)}
                 isRequired
               />
-              <TextInput
-                label="Threads App ID"
-                value={draft.threadsAppId}
-                onChange={value => update("threadsAppId", value)}
-                autoCapitalize="off"
-                hasAutoCorrect={false}
-                description="App ID ของ Threads Login use case ซึ่งอาจต่างจาก Meta App ID"
-                isOptional
-              />
-              <TextInput
-                label="Threads App Secret"
-                value={draft.threadsAppSecret}
-                onChange={value => update("threadsAppSecret", value)}
-                type="password"
-                autoComplete="new-password"
-                description={selected?.threadsAppConfigured ? "เว้นว่างเพื่อใช้ secret ที่บันทึกไว้" : "ใช้ secret ของ Threads App เดียวกับ Threads App ID"}
-                isOptional
-              />
               {error ? <Text type="supporting">{error}</Text> : null}
               <Button
                 label={
@@ -288,7 +258,7 @@ export function MetaAppProfiles({
                 onClick={() => void copy(selected.redirectUri)}
               />
             </HStack>
-            {selected.threadsAppId ? (
+            {selected.threadsRedirectUri ? (
               <>
                 <TextInput
                   label="Threads OAuth Redirect URI"
@@ -297,7 +267,7 @@ export function MetaAppProfiles({
                   isReadOnly
                   width="100%"
                 />
-                <Text type="supporting">เพิ่ม callback นี้ใน Threads App settings และใช้ Threads App ID/Secret แยกจาก Facebook Login</Text>
+                <Text type="supporting">ใช้ Meta App เดียวกัน โดยเปิด Threads API use case และเพิ่ม callback นี้ใน Threads settings</Text>
               </>
             ) : null}
             <TextInput

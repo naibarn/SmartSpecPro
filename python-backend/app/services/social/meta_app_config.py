@@ -19,8 +19,7 @@ async def _load_config(
 
     query = """
         SELECT "appId", "encryptedAppSecret", "encryptedWebhookVerifyToken",
-               "redirectUri", "graphApiVersion", "loginConfigId",
-               "threadsAppId", "encryptedThreadsAppSecret"
+               "redirectUri", "graphApiVersion", "loginConfigId"
           FROM meta_app_configurations WHERE id = :config_id
     """
     args: dict[str, object] = {"config_id": identifier}
@@ -34,7 +33,6 @@ async def _load_config(
     try:
         app_secret = decrypt_smartspecweb(row[1])
         webhook_verify_token = decrypt_smartspecweb(row[2])
-        threads_app_secret = decrypt_smartspecweb(row[7]) if row[7] else ""
     except Exception:
         raise HTTPException(status_code=503, detail="Meta app credentials are unavailable") from None
     if not app_secret or not webhook_verify_token:
@@ -46,8 +44,6 @@ async def _load_config(
         "metaRedirectUri": row[3],
         "metaGraphApiVersion": row[4],
         "metaLoginConfigId": row[5] or "",
-        "threadsAppId": row[6] or "",
-        "threadsAppSecret": threads_app_secret,
     }
 
 

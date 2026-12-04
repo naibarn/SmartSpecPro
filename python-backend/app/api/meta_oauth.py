@@ -139,11 +139,12 @@ def _threads_redirect_uri(cfg: dict[str, str]) -> str:
 async def _resolve_threads_config(
     db: AsyncSession, tenant_id: str, user_id: int, config_id: UUID | None,
 ) -> dict[str, str]:
-    if config_id is None:
-        raise HTTPException(status_code=400, detail="Select a Meta app profile with Threads credentials")
-    cfg = await load_owned_meta_app_config(db, str(config_id), tenant_id, user_id)
-    if not cfg.get("threadsAppId") or not cfg.get("threadsAppSecret"):
-        raise HTTPException(status_code=503, detail="Threads App ID and secret are not configured for this profile")
+    if config_id is not None:
+        cfg = await load_owned_meta_app_config(db, str(config_id), tenant_id, user_id)
+    else:
+        if not await _can_use_platform_meta_app(db, user_id):
+            raise HTTPException(status_code=403, detail="Register your own Meta app before connecting")
+        cfg = await _resolve_meta_config(db)
     cfg["threadsRedirectUri"] = _threads_redirect_uri(cfg)
     return cfg
 
@@ -163,12 +164,12 @@ async def threads_authorize(
         "user_id": user_id,
         "created_at": datetime.now(UTC).isoformat(),
         "redirect_uri": cfg["threadsRedirectUri"],
-        "threads_app_id": cfg["threadsAppId"],
-        "meta_app_config_id": str(meta_app_config_id),
+        "meta_app_id": cfg["metaAppId"],
+        "meta_app_config_id": str(meta_app_config_id) if meta_app_config_id else "platform",
     }
     await put_value("threads_oauth_state", state, payload, 600)
     auth_url = "https://threads.com/oauth/authorize?" + "&".join((
-        f"client_id={quote(cfg['threadsAppId'], safe='')}",
+        f"client_id={quote(cfg['metaAppId'], safe='')}",
         f"redirect_uri={quote(cfg['threadsRedirectUri'], safe='')}",
         "scope=threads_basic%2Cthreads_content_publish",
         "response_type=code",
@@ -185,8 +186,7 @@ async def threads_status(
     _auth: None = Depends(_verify_internal_token),
     meta_app_config_id: UUID | None = None,
 ):
-    if meta_app_config_id is None:
-        return {"status": "not_connected", "accounts": []}
+    await _resolve_threads_config(db, tenant_id, user_id, meta_app_config_id)
     rows = await db.execute(text("""
         SELECT c.id, c."providerUserId", c.status, p.id, p."providerPageId", p."pageName", p.status
           FROM social_provider_connections c
@@ -194,7 +194,7 @@ async def threads_status(
          WHERE c."tenantId" = :tenant_id AND c."userId" = :user_id
            AND c.provider = 'threads' AND c.metadata->>'metaAppConfigId' = :config_id
          ORDER BY c.id DESC, p.id DESC
-    """), {"tenant_id": tenant_id, "user_id": user_id, "config_id": str(meta_app_config_id)})
+    """), {"tenant_id": tenant_id, "user_id": user_id, "config_id": str(meta_app_config_id) if meta_app_config_id else "platform"})
     accounts = [{"pageId": int(r[3]), "providerUserId": r[4], "username": str(r[5] or "").lstrip("@"), "status": r[6]}
                 for r in rows.fetchall() if r[3] is not None]
     return {"status": "connected" if accounts else "not_connected", "accounts": accounts}
@@ -209,15 +209,16 @@ async def threads_callback(
     state_data = await take_value("threads_oauth_state", request.state)
     if not isinstance(state_data, dict) or state_data.get("tenant_id") != request.tenant_id or state_data.get("user_id") != request.user_id:
         raise HTTPException(status_code=403, detail="Invalid or expired OAuth state")
-    config_id = UUID(str(state_data.get("meta_app_config_id")))
+    raw_config_id = str(state_data.get("meta_app_config_id") or "")
+    config_id = UUID(raw_config_id) if raw_config_id != "platform" else None
     cfg = await _resolve_threads_config(db, request.tenant_id, request.user_id, config_id)
-    if state_data.get("threads_app_id") != cfg["threadsAppId"] or state_data.get("redirect_uri") != cfg["threadsRedirectUri"]:
+    if state_data.get("meta_app_id") != cfg["metaAppId"] or state_data.get("redirect_uri") != cfg["threadsRedirectUri"]:
         raise HTTPException(status_code=409, detail="Threads app settings changed. Start the connection again.")
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             exchanged = await client.post("https://graph.threads.com/oauth/access_token", data={
-                "client_id": cfg["threadsAppId"],
-                "client_secret": cfg["threadsAppSecret"],
+                "client_id": cfg["metaAppId"],
+                "client_secret": cfg["metaAppSecret"],
                 "grant_type": "authorization_code",
                 "redirect_uri": cfg["threadsRedirectUri"],
                 "code": request.code,
@@ -229,7 +230,7 @@ async def threads_callback(
                 raise ValueError("Missing Threads access token")
             long_response = await client.get("https://graph.threads.com/access_token", params={
                 "grant_type": "th_exchange_token",
-                "client_secret": cfg["threadsAppSecret"],
+                "client_secret": cfg["metaAppSecret"],
                 "access_token": short_token,
             })
             long_response.raise_for_status()
@@ -249,7 +250,7 @@ async def threads_callback(
     encrypted_token = encrypt_smartspecweb(access_token)
     token_expiry = datetime.now(UTC) + timedelta(seconds=expires_in) if expires_in else None
     username = str(profile.get("username") or provider_user_id)
-    metadata = {"username": username, "metaAppConfigId": str(config_id)}
+    metadata = {"username": username, "metaAppConfigId": str(config_id) if config_id else "platform"}
     existing = await db.execute(text("""
         SELECT id FROM social_provider_connections
          WHERE "tenantId" = :tenant_id AND "userId" = :user_id AND provider = 'threads'

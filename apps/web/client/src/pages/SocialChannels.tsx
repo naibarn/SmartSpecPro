@@ -435,10 +435,9 @@ export default function SocialChannels() {
     retry: false,
     },
   );
-  const threadsProfile = metaApps.find(app => app.id === activeMetaAppConfigId);
   const threadsStatusQuery = trpc.metaChannels.getThreadsConnectionStatus.useQuery(
     activeMetaAppConfigId ? { metaAppConfigId: activeMetaAppConfigId } : undefined,
-    { enabled: Boolean(activeMetaAppConfigId), refetchOnWindowFocus: false },
+    { enabled: Boolean(activeMetaAppConfigId || canConnectWithPlatformApp), refetchOnWindowFocus: false },
   );
   const threadsAuthUrlQuery = trpc.metaChannels.getThreadsAuthUrl.useQuery(
     activeMetaAppConfigId ? { metaAppConfigId: activeMetaAppConfigId } : undefined,
@@ -694,11 +693,13 @@ export default function SocialChannels() {
   };
 
   const handleConnectThreads = async () => {
-    if (!activeMetaAppConfigId || !threadsProfile?.threadsAppConfigured) {
-      setNotice("เลือก App Profile ที่ตั้งค่า Threads App ID และ Secret ไว้ก่อน");
+    if (!activeMetaAppConfigId && !canConnectWithPlatformApp) {
+      setNotice(t("channels.metaApps.choosePersonalApp"));
       return;
     }
     setNotice(null);
+    if (activeMetaAppConfigId) sessionStorage.setItem("socialChannels.metaAppConfigId", activeMetaAppConfigId);
+    else sessionStorage.removeItem("socialChannels.metaAppConfigId");
     const result = await threadsAuthUrlQuery.refetch();
     if (!result.data?.authorization_url) {
       setNotice(threadsAuthUrlQuery.error?.message || "ไม่สามารถเริ่มเชื่อมต่อ Threads ได้");
@@ -786,16 +787,14 @@ export default function SocialChannels() {
               <Text type="supporting">
                 {threadsStatusQuery.data?.status === "connected"
                   ? (threadsStatusQuery.data.accounts ?? []).map(account => `@${account.username}`).join(", ")
-                  : threadsProfile?.threadsAppConfigured
-                    ? "เชื่อมบัญชี Threads ผ่าน Threads OAuth แล้วจะปรากฏในรายการเผยแพร่"
-                    : "ตั้งค่า Threads App ID และ Secret ใน App Profile ก่อนเชื่อมบัญชี"}
+                  : "ใช้ Meta App ที่เลือก โดยเปิด Threads API use case และสิทธิ์ threads_basic กับ threads_content_publish ก่อนเชื่อมบัญชี"}
               </Text>
             </div>
             <Button
               type="button"
               variant="outline"
               onClick={() => void handleConnectThreads()}
-              disabled={!threadsProfile?.threadsAppConfigured || threadsAuthUrlQuery.isFetching}
+              disabled={(!activeMetaAppConfigId && !canConnectWithPlatformApp) || threadsAuthUrlQuery.isFetching}
             >
               <MessageCircle className="mr-2 h-4 w-4" />
               {threadsStatusQuery.data?.status === "connected" ? "เชื่อม Threads เพิ่ม" : "เชื่อม Threads"}

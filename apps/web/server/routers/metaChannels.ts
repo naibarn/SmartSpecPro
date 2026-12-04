@@ -43,8 +43,6 @@ type PublicMetaApp = {
   graphApiVersion: string;
   redirectUri: string;
   webhookCallbackUrl: string;
-  threadsAppId?: string | null;
-  threadsAppConfigured?: boolean;
   threadsRedirectUri?: string;
 };
 
@@ -246,8 +244,6 @@ export const metaChannelsRouter = router({
           loginConfigId: metaAppConfigurations.loginConfigId,
           graphApiVersion: metaAppConfigurations.graphApiVersion,
           redirectUri: metaAppConfigurations.redirectUri,
-          threadsAppId: metaAppConfigurations.threadsAppId,
-          threadsAppConfigured: isNotNull(metaAppConfigurations.encryptedThreadsAppSecret),
         })
         .from(metaAppConfigurations)
         .where(
@@ -274,8 +270,6 @@ export const metaChannelsRouter = router({
         label: z.string().trim().min(1).max(100),
         appId: metaAppIdSchema,
         appSecret: z.string().trim().min(1).max(4096),
-        threadsAppId: z.string().trim().regex(/^\d{5,32}$/).optional(),
-        threadsAppSecret: z.string().trim().max(4096).optional(),
         webhookVerifyToken: z.string().trim().min(1).max(4096),
         loginConfigId: z
           .string()
@@ -359,8 +353,6 @@ export const metaChannelsRouter = router({
         loginConfigId: input.loginConfigId ?? null,
         redirectUri,
         graphApiVersion: input.graphApiVersion,
-        ...(input.threadsAppId ? { threadsAppId: input.threadsAppId } : {}),
-        ...(input.threadsAppSecret ? { encryptedThreadsAppSecret: encrypt(input.threadsAppSecret) } : {}),
         updatedAt: new Date(),
       };
       let saved: Array<Omit<PublicMetaApp, "webhookCallbackUrl">>;
@@ -388,8 +380,6 @@ export const metaChannelsRouter = router({
             loginConfigId: metaAppConfigurations.loginConfigId,
             graphApiVersion: metaAppConfigurations.graphApiVersion,
             redirectUri: metaAppConfigurations.redirectUri,
-            threadsAppId: metaAppConfigurations.threadsAppId,
-            threadsAppConfigured: isNotNull(metaAppConfigurations.encryptedThreadsAppSecret),
           });
       } catch (error) {
         const dbError = error as { code?: string; cause?: { code?: string } };
@@ -432,10 +422,10 @@ export const metaChannelsRouter = router({
   getThreadsConnectionStatus: metaChannelsProcedure
     .input(z.object({ metaAppConfigId: z.string().uuid() }).optional())
     .query(async ({ ctx, input }) => {
-      if (!input?.metaAppConfigId) return { status: "not_connected", accounts: [] };
+      if (!input?.metaAppConfigId && !canUsePlatformMetaApp(ctx.user)) return { status: "not_connected", accounts: [] };
       const tenantId = resolveMetaTenantId(ctx);
       const response = await callPythonBackend(
-        `/api/oauth/meta/threads/status?tenant_id=${encodeURIComponent(tenantId)}&user_id=${encodeURIComponent(String(ctx.user.id))}&meta_app_config_id=${encodeURIComponent(input.metaAppConfigId)}`,
+        `/api/oauth/meta/threads/status?tenant_id=${encodeURIComponent(tenantId)}&user_id=${encodeURIComponent(String(ctx.user.id))}${input?.metaAppConfigId ? `&meta_app_config_id=${encodeURIComponent(input.metaAppConfigId)}` : ""}`,
         { method: "GET" }
       );
       if (!response.ok) {
@@ -448,10 +438,10 @@ export const metaChannelsRouter = router({
   getThreadsAuthUrl: metaChannelsProcedure
     .input(z.object({ metaAppConfigId: z.string().uuid() }).optional())
     .query(async ({ ctx, input }) => {
-      if (!input?.metaAppConfigId) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Select a profile with Threads credentials" });
+      if (!input?.metaAppConfigId && !canUsePlatformMetaApp(ctx.user)) throw new TRPCError({ code: "FORBIDDEN", message: "Meta App configuration is required" });
       const tenantId = resolveMetaTenantId(ctx);
       const response = await callPythonBackend(
-        `/api/oauth/meta/threads/authorize?tenant_id=${encodeURIComponent(tenantId)}&user_id=${encodeURIComponent(String(ctx.user.id))}&meta_app_config_id=${encodeURIComponent(input.metaAppConfigId)}`,
+        `/api/oauth/meta/threads/authorize?tenant_id=${encodeURIComponent(tenantId)}&user_id=${encodeURIComponent(String(ctx.user.id))}${input?.metaAppConfigId ? `&meta_app_config_id=${encodeURIComponent(input.metaAppConfigId)}` : ""}`,
         { method: "GET" }
       );
       if (!response.ok) {

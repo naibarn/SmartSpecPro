@@ -23808,8 +23808,6 @@ export const metaAppConfigurations = pgTable(
     label: varchar("label", { length: 100 }).notNull(),
     appId: varchar("appId", { length: 32 }).notNull(),
     encryptedAppSecret: text("encryptedAppSecret").notNull(),
-    threadsAppId: varchar("threadsAppId", { length: 32 }),
-    encryptedThreadsAppSecret: text("encryptedThreadsAppSecret"),
     encryptedWebhookVerifyToken: text("encryptedWebhookVerifyToken").notNull(),
     loginConfigId: varchar("loginConfigId", { length: 32 }),
     redirectUri: text("redirectUri").notNull(),
