@@ -711,6 +711,19 @@ const STAGED_SOCIAL_IMAGE_MAX_GENERATION_ATTEMPTS = 3;
 const STAGED_SOCIAL_IMAGE_AUTO_RETRYABLE_ERRORS = new Set([
   "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
 ]);
+const STAGED_SOCIAL_IMAGE_PUBLIC_FAILURE_CODES = new Set([
+  "MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_UNAVAILABLE",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_NEEDS_REFERENCE_SUPPORT",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_REFERENCE_LIMIT",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_ASPECT_RATIO_UNSUPPORTED",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_PRICING_INVALID",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_INSUFFICIENT_CREDITS",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE",
+  "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID",
+  "SOCIAL_POST_IMAGE_GENERATION_FAILED",
+]);
 const ACTIVE_STAGED_SOCIAL_IMAGE_JOB_STATUSES = new Set([
   "pending",
   "queued",
@@ -796,14 +809,27 @@ function stagedSocialPostImagesProjection(
         const rawLastRepairErrorCode = stagedTextOrEmpty(
           entry.lastRepairErrorCode
         );
-        const errorCode = /^[A-Z0-9_:-]{1,160}$/.test(rawErrorCode)
+        const errorCode = STAGED_SOCIAL_IMAGE_PUBLIC_FAILURE_CODES.has(
+          rawErrorCode
+        )
           ? rawErrorCode
           : null;
-        const lastRepairErrorCode = /^[A-Z0-9_:-]{1,160}$/.test(
+        const lastRepairErrorCode = STAGED_SOCIAL_IMAGE_PUBLIC_FAILURE_CODES.has(
           rawLastRepairErrorCode
         )
           ? rawLastRepairErrorCode
           : null;
+        const projectedErrorCode = completedImageMissing
+          ? "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID"
+          : errorCode ??
+            (!rawErrorCode && status === "failed"
+              ? "SOCIAL_POST_IMAGE_GENERATION_FAILED"
+              : null);
+        const projectedLastRepairErrorCode =
+          lastRepairErrorCode ??
+          (!rawLastRepairErrorCode && entry.lastRepairStatus === "failed"
+            ? "SOCIAL_POST_IMAGE_GENERATION_FAILED"
+            : null);
         return [
           variant,
           {
@@ -811,22 +837,15 @@ function stagedSocialPostImagesProjection(
             imageUrl:
               projectedStatus === "completed" ? imageUrl : null,
             sourceLabel: stagedTextOrEmpty(entry.sourceLabel).slice(0, 240),
-            errorCode: completedImageMissing
-              ? "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID"
-              : errorCode ||
-                (status === "failed"
-                  ? "SOCIAL_POST_IMAGE_GENERATION_FAILED"
-                  : null),
+            ...(projectedErrorCode ? { errorCode: projectedErrorCode } : {}),
             lastRepairStatus:
               entry.lastRepairStatus === "failed" ||
               entry.lastRepairStatus === "completed"
                 ? entry.lastRepairStatus
                 : null,
-            lastRepairErrorCode:
-              lastRepairErrorCode ||
-              (entry.lastRepairStatus === "failed"
-                ? "SOCIAL_POST_IMAGE_GENERATION_FAILED"
-                : null),
+            ...(projectedLastRepairErrorCode
+              ? { lastRepairErrorCode: projectedLastRepairErrorCode }
+              : {}),
             repairRequested: entry.repairRequested === true,
             progress: Number.isFinite(Number(entry.progress))
               ? Math.max(0, Math.min(100, Number(entry.progress)))
@@ -5126,15 +5145,6 @@ function resolveStagedSocialPostImagesContext(input: {
     input.metadata,
     captionSourceRef
   );
-  if (
-    !stagedTextOrEmpty(socialCaption.sourceHash) ||
-    socialCaption.sourceHash !== captionSource.sourceHash
-  ) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "staged_social_caption_source_changed",
-    });
-  }
   let manifest: Array<Record<string, any>> = [];
   try {
     manifest = requireStagedReferenceManifest(record(input.run.metadataJson));

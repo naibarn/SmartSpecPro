@@ -267,19 +267,24 @@ describe("staged social post image context and projection", () => {
     ]);
   });
 
-  it("rejects a saved caption whose source fingerprint has changed", () => {
+  it("uses the current shot image with a saved caption after its source changes", () => {
     const { run, metadata } = makeContext();
     metadata.stagedSequentialStoryboard.shots[0].imageArtifactHash =
       "shot-hash-updated";
+    metadata.stagedSequentialStoryboard.shots[0].imageArtifactUrl =
+      "/api/storage/files/shot-1-updated.jpg";
 
-    expect(() =>
-      resolveStagedSocialPostImagesContextForTest({
-        run,
-        metadata,
-        modelId: "image-model-a",
-        aspectRatio: "4:5",
-      })
-    ).toThrow("staged_social_caption_source_changed");
+    const context = resolveStagedSocialPostImagesContextForTest({
+      run,
+      metadata,
+      modelId: "image-model-a",
+      aspectRatio: "4:5",
+    });
+
+    expect(context.caption).toBe("ดูแลผิวให้นุ่มชุ่มชื้นในทุกวัน");
+    expect(context.sources.caption_source.imageUrls).toContain(
+      "/api/storage/files/shot-1-updated.jpg"
+    );
   });
 
   it("projects only completed app storage URLs and safe status metadata", () => {
@@ -301,6 +306,10 @@ describe("staged social post image context and projection", () => {
           imageStorageKey: "https://provider.example.test/failed.png",
           errorCode: "PRIVATE_PROVIDER_ERROR",
         },
+        product_reference: {
+          status: "failed",
+          errorCode: "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
+        },
       },
     });
 
@@ -312,6 +321,10 @@ describe("staged social post image context and projection", () => {
     expect(projection.variants.character_reference).toMatchObject({
       status: "failed",
       imageUrl: null,
+    });
+    expect(projection.variants.product_reference).toMatchObject({
+      status: "failed",
+      errorCode: "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
     });
     expect(projection.variants.caption_source).not.toHaveProperty(
       "imagePrompt"
