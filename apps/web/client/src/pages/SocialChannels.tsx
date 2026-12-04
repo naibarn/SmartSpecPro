@@ -435,6 +435,15 @@ export default function SocialChannels() {
     retry: false,
     },
   );
+  const threadsProfile = metaApps.find(app => app.id === activeMetaAppConfigId);
+  const threadsStatusQuery = trpc.metaChannels.getThreadsConnectionStatus.useQuery(
+    activeMetaAppConfigId ? { metaAppConfigId: activeMetaAppConfigId } : undefined,
+    { enabled: Boolean(activeMetaAppConfigId), refetchOnWindowFocus: false },
+  );
+  const threadsAuthUrlQuery = trpc.metaChannels.getThreadsAuthUrl.useQuery(
+    activeMetaAppConfigId ? { metaAppConfigId: activeMetaAppConfigId } : undefined,
+    { enabled: false, retry: false },
+  );
   const connection = connectionQuery.data as ConnectionResponse | undefined;
   const platformIsConnected = platformConnectionQuery.data?.status === "connected";
   useEffect(() => {
@@ -684,6 +693,21 @@ export default function SocialChannels() {
     window.location.assign(authorizationUrl);
   };
 
+  const handleConnectThreads = async () => {
+    if (!activeMetaAppConfigId || !threadsProfile?.threadsAppConfigured) {
+      setNotice("เลือก App Profile ที่ตั้งค่า Threads App ID และ Secret ไว้ก่อน");
+      return;
+    }
+    setNotice(null);
+    const result = await threadsAuthUrlQuery.refetch();
+    if (!result.data?.authorization_url) {
+      setNotice(threadsAuthUrlQuery.error?.message || "ไม่สามารถเริ่มเชื่อมต่อ Threads ได้");
+      return;
+    }
+    sessionStorage.setItem("oauth_state", result.data.state);
+    window.location.assign(result.data.authorization_url);
+  };
+
   const canStartOAuth = selectedMetaAppId !== "new" && (Boolean(activeMetaAppConfigId) || canConnectWithPlatformApp);
 
   const handleSavePage = async (
@@ -754,6 +778,30 @@ export default function SocialChannels() {
           onSelect={selectMetaApp}
           t={t}
         />
+
+        <DashboardCard className="border-slate-200/80 bg-white/90 shadow-sm">
+          <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <Heading level={5}>Threads</Heading>
+              <Text type="supporting">
+                {threadsStatusQuery.data?.status === "connected"
+                  ? (threadsStatusQuery.data.accounts ?? []).map(account => `@${account.username}`).join(", ")
+                  : threadsProfile?.threadsAppConfigured
+                    ? "เชื่อมบัญชี Threads ผ่าน Threads OAuth แล้วจะปรากฏในรายการเผยแพร่"
+                    : "ตั้งค่า Threads App ID และ Secret ใน App Profile ก่อนเชื่อมบัญชี"}
+              </Text>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void handleConnectThreads()}
+              disabled={!threadsProfile?.threadsAppConfigured || threadsAuthUrlQuery.isFetching}
+            >
+              <MessageCircle className="mr-2 h-4 w-4" />
+              {threadsStatusQuery.data?.status === "connected" ? "เชื่อม Threads เพิ่ม" : "เชื่อม Threads"}
+            </Button>
+          </div>
+        </DashboardCard>
 
         {connectionQuery.isLoading ? (
           <DashboardCard className="border-slate-200 bg-white/90 shadow-sm">

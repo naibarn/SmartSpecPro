@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import asyncio
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -205,6 +206,53 @@ async def publish_social_content(
             "provider": provider_id,
             "status": status,
             "provider_post_id": provider_post_id,
+            "result": result,
+        }
+
+    if provider_id == "threads":
+        caption = "\n".join(part for part in (message_text, link_text) if part)
+        graph_url = "https://graph.threads.com/v1.0"
+        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=15.0)) as client:
+            params: dict[str, Any] = {"access_token": access_token}
+            if media_urls:
+                media_url = media_urls[0]
+                is_video = Path(urlparse(media_url).path).suffix.lower() in {".mp4", ".mov", ".m4v"}
+                params["media_type"] = "VIDEO" if is_video else "IMAGE"
+                params["video_url" if is_video else "image_url"] = media_url
+                if caption:
+                    params["text"] = caption
+            else:
+                params["media_type"] = "TEXT"
+                params["text"] = caption
+            created = await client.post(f"{graph_url}/{page_id}/threads", data=params)
+            created.raise_for_status()
+            container_id = str(created.json().get("id") or "")
+            if not container_id:
+                raise ValueError("Threads did not return a media container id")
+            if media_urls:
+                for _ in range(30):
+                    state = await client.get(f"{graph_url}/{container_id}", params={
+                        "fields": "status,error_message", "access_token": access_token,
+                    })
+                    state.raise_for_status()
+                    state_data = state.json()
+                    status = str(state_data.get("status") or "").upper()
+                    if status == "FINISHED":
+                        break
+                    if status in {"ERROR", "EXPIRED"}:
+                        raise ValueError(str(state_data.get("error_message") or "Threads media processing failed"))
+                    await asyncio.sleep(2)
+            published = await client.post(f"{graph_url}/{page_id}/threads_publish", data={
+                "creation_id": container_id,
+                "access_token": access_token,
+            })
+            published.raise_for_status()
+            result = published.json()
+        return {
+            "provider": provider_id,
+            "target_platform": "threads",
+            "status": "published",
+            "provider_post_id": _extract_provider_post_id(result),
             "result": result,
         }
 

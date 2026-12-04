@@ -12,6 +12,8 @@ type MetaAppProfileDraft = {
   webhookVerifyToken: string;
   loginConfigId: string;
   graphApiVersion: string;
+  threadsAppId: string;
+  threadsAppSecret: string;
 };
 
 export function MetaAppSettingsPanel() {
@@ -29,6 +31,8 @@ export function MetaAppSettingsPanel() {
     const saved = await saveMutation.mutateAsync({
       ...draft,
       loginConfigId: draft.loginConfigId || undefined,
+      threadsAppId: draft.threadsAppId || undefined,
+      threadsAppSecret: draft.threadsAppSecret || undefined,
     });
     await utils.metaChannels.listMetaApps.invalidate();
     if (saved.id) setSelectedId(saved.id);

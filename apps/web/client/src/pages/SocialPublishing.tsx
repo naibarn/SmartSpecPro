@@ -91,7 +91,7 @@ export default function SocialPublishing() {
   const utils = trpc.useUtils();
   const [publishGateway, setPublishGateway] = useState<"native" | "upload_post">("native");
   const [selectedPageId, setSelectedPageId] = useState<number | undefined>(undefined);
-  const [targetPlatform, setTargetPlatform] = useState<"facebook" | "instagram">("facebook");
+  const [targetPlatform, setTargetPlatform] = useState<"facebook" | "instagram" | "threads">("facebook");
   const [historyPageId, setHistoryPageId] = useState<number | undefined>(undefined);
   const [statusFilter, setStatusFilter] = useState<SocialPublishingFilterStatus>("all");
   const [historyDateRange, setHistoryDateRange] = useState(defaultHistoryDateRange);
@@ -376,7 +376,7 @@ export default function SocialPublishing() {
                 : mediaScanComplete
                   ? { status: "info" as const, title: t("publishing.compliance.scanCompleteTitle"), description: t("publishing.compliance.scanCompleteDescription", { count: mediaScanRows.reduce((sum, scan) => sum + scan.candidates.length, 0) }) }
                   : { status: "info" as const, title: t("publishing.compliance.scanNeededTitle"), description: t("publishing.compliance.scanNeededDescription") };
-  const requiresMediaRefs = publishGateway === "native" && (selectedPage?.provider !== "meta" || targetPlatform === "instagram");
+  const requiresMediaRefs = publishGateway === "native" && (selectedPage?.provider === "tiktok" || selectedPage?.provider === "youtube" || (selectedPage?.provider === "meta" && targetPlatform === "instagram"));
   const selectedPageReady = selectedPage ? selectedPage.publishingReady !== false : false;
   const selectedPageReadyLabel = selectedPageReady ? t("publishing.readyToPublish") : t("publishing.actionRequired");
   const selectedPageIssue = selectedPage?.publishingIssue ?? null;
@@ -1151,7 +1151,7 @@ export default function SocialPublishing() {
                   <select
                     className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 shadow-sm outline-none transition focus:border-slate-400"
                     value={targetPlatform}
-                    onChange={(event) => setTargetPlatform(event.target.value as "facebook" | "instagram")}
+                    onChange={(event) => setTargetPlatform(event.target.value as "facebook" | "instagram" | "threads")}
                     aria-label={t("publishing.composer.targetPlatform")}
                   >
                     <option value="facebook">Facebook Page</option>

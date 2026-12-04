@@ -6,7 +6,7 @@ const PY_TIMEOUT_MS = 30_000;
 export interface SocialPublishGatewayRequest {
   provider: string;
   pageId: string;
-  targetPlatform?: "facebook" | "instagram";
+  targetPlatform?: "facebook" | "instagram" | "threads";
   instagramUserId?: string | null;
   accessToken: string;
   message?: string | null;

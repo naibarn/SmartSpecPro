@@ -126,6 +126,187 @@ def _build_auth_url(cfg: dict[str, str], state: str) -> str:
         f"config_id={quote(login_config_id, safe='')}&override_default_response_type=true"
         if login_config_id else f"scope={quote(','.join(META_OAUTH_SCOPES), safe='')}"
     )
+
+
+def _threads_redirect_uri(cfg: dict[str, str]) -> str:
+    current = cfg.get("metaRedirectUri", "")
+    marker = "/auth/callback/meta"
+    if current.endswith(marker):
+        return current[:-len(marker)] + "/auth/callback/threads"
+    return current.rsplit("/", 1)[0] + "/threads"
+
+
+async def _resolve_threads_config(
+    db: AsyncSession, tenant_id: str, user_id: int, config_id: UUID | None,
+) -> dict[str, str]:
+    if config_id is None:
+        raise HTTPException(status_code=400, detail="Select a Meta app profile with Threads credentials")
+    cfg = await load_owned_meta_app_config(db, str(config_id), tenant_id, user_id)
+    if not cfg.get("threadsAppId") or not cfg.get("threadsAppSecret"):
+        raise HTTPException(status_code=503, detail="Threads App ID and secret are not configured for this profile")
+    cfg["threadsRedirectUri"] = _threads_redirect_uri(cfg)
+    return cfg
+
+
+@router.get("/threads/authorize")
+async def threads_authorize(
+    tenant_id: str = Query(..., min_length=1),
+    user_id: int = Query(..., ge=1),
+    db: AsyncSession = Depends(get_db),
+    _auth: None = Depends(_verify_internal_token),
+    meta_app_config_id: UUID | None = None,
+):
+    cfg = await _resolve_threads_config(db, tenant_id, user_id, meta_app_config_id)
+    state = secrets.token_urlsafe(32)
+    payload = {
+        "tenant_id": tenant_id,
+        "user_id": user_id,
+        "created_at": datetime.now(UTC).isoformat(),
+        "redirect_uri": cfg["threadsRedirectUri"],
+        "threads_app_id": cfg["threadsAppId"],
+        "meta_app_config_id": str(meta_app_config_id),
+    }
+    await put_value("threads_oauth_state", state, payload, 600)
+    auth_url = "https://threads.com/oauth/authorize?" + "&".join((
+        f"client_id={quote(cfg['threadsAppId'], safe='')}",
+        f"redirect_uri={quote(cfg['threadsRedirectUri'], safe='')}",
+        "scope=threads_basic%2Cthreads_content_publish",
+        "response_type=code",
+        f"state={quote(state, safe='')}",
+    ))
+    return {"authorization_url": auth_url, "state": state, "expires_in": 600}
+
+
+@router.get("/threads/status")
+async def threads_status(
+    tenant_id: str = Query(..., min_length=1),
+    user_id: int = Query(..., ge=1),
+    db: AsyncSession = Depends(get_db),
+    _auth: None = Depends(_verify_internal_token),
+    meta_app_config_id: UUID | None = None,
+):
+    if meta_app_config_id is None:
+        return {"status": "not_connected", "accounts": []}
+    rows = await db.execute(text("""
+        SELECT c.id, c."providerUserId", c.status, p.id, p."providerPageId", p."pageName", p.status
+          FROM social_provider_connections c
+          LEFT JOIN social_pages p ON p."connectionId" = c.id AND p."tenantId" = c."tenantId"
+         WHERE c."tenantId" = :tenant_id AND c."userId" = :user_id
+           AND c.provider = 'threads' AND c.metadata->>'metaAppConfigId' = :config_id
+         ORDER BY c.id DESC, p.id DESC
+    """), {"tenant_id": tenant_id, "user_id": user_id, "config_id": str(meta_app_config_id)})
+    accounts = [{"pageId": int(r[3]), "providerUserId": r[4], "username": str(r[5] or "").lstrip("@"), "status": r[6]}
+                for r in rows.fetchall() if r[3] is not None]
+    return {"status": "connected" if accounts else "not_connected", "accounts": accounts}
+
+
+@router.post("/threads/callback")
+async def threads_callback(
+    request: MetaOAuthCallbackRequest,
+    db: AsyncSession = Depends(get_db),
+    _auth: None = Depends(_verify_internal_token),
+):
+    state_data = await take_value("threads_oauth_state", request.state)
+    if not isinstance(state_data, dict) or state_data.get("tenant_id") != request.tenant_id or state_data.get("user_id") != request.user_id:
+        raise HTTPException(status_code=403, detail="Invalid or expired OAuth state")
+    config_id = UUID(str(state_data.get("meta_app_config_id")))
+    cfg = await _resolve_threads_config(db, request.tenant_id, request.user_id, config_id)
+    if state_data.get("threads_app_id") != cfg["threadsAppId"] or state_data.get("redirect_uri") != cfg["threadsRedirectUri"]:
+        raise HTTPException(status_code=409, detail="Threads app settings changed. Start the connection again.")
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            exchanged = await client.post("https://graph.threads.com/oauth/access_token", data={
+                "client_id": cfg["threadsAppId"],
+                "client_secret": cfg["threadsAppSecret"],
+                "grant_type": "authorization_code",
+                "redirect_uri": cfg["threadsRedirectUri"],
+                "code": request.code,
+            })
+            exchanged.raise_for_status()
+            short = exchanged.json()
+            short_token = str(short.get("access_token") or "")
+            if not short_token:
+                raise ValueError("Missing Threads access token")
+            long_response = await client.get("https://graph.threads.com/access_token", params={
+                "grant_type": "th_exchange_token",
+                "client_secret": cfg["threadsAppSecret"],
+                "access_token": short_token,
+            })
+            long_response.raise_for_status()
+            token_payload = long_response.json()
+            access_token = str(token_payload.get("access_token") or short_token)
+            expires_in = int(token_payload.get("expires_in") or short.get("expires_in") or 0)
+            profile_response = await client.get("https://graph.threads.com/v1.0/me", params={
+                "fields": "id,username", "access_token": access_token,
+            })
+            profile_response.raise_for_status()
+            profile = profile_response.json()
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        raise HTTPException(status_code=502, detail="Threads could not complete the connection") from None
+    provider_user_id = str(profile.get("id") or "")
+    if not provider_user_id:
+        raise HTTPException(status_code=502, detail="Threads profile could not be loaded")
+    encrypted_token = encrypt_smartspecweb(access_token)
+    token_expiry = datetime.now(UTC) + timedelta(seconds=expires_in) if expires_in else None
+    username = str(profile.get("username") or provider_user_id)
+    metadata = {"username": username, "metaAppConfigId": str(config_id)}
+    existing = await db.execute(text("""
+        SELECT id FROM social_provider_connections
+         WHERE "tenantId" = :tenant_id AND "userId" = :user_id AND provider = 'threads'
+           AND "providerUserId" = :provider_user_id
+         ORDER BY id DESC LIMIT 1
+    """), {"tenant_id": request.tenant_id, "user_id": request.user_id, "provider_user_id": provider_user_id})
+    connection_row = existing.fetchone()
+    if connection_row:
+        connection_id = int(connection_row[0])
+        await db.execute(text("""
+            UPDATE social_provider_connections SET status='active', "grantedScopes"=:scopes,
+              "encryptedAccessToken"=:token, "tokenExpiresAt"=:expires, metadata=:metadata, "updatedAt"=NOW()
+             WHERE id=:id
+        """).bindparams(bindparam("scopes", type_=JSON), bindparam("metadata", type_=JSON)), {
+            "scopes": ["threads_basic", "threads_content_publish"], "token": encrypted_token,
+            "expires": token_expiry, "metadata": metadata, "id": connection_id,
+        })
+    else:
+        inserted = await db.execute(text("""
+            INSERT INTO social_provider_connections ("tenantId", "userId", provider, "providerUserId", status,
+              "grantedScopes", "encryptedAccessToken", "tokenExpiresAt", metadata, "createdAt", "updatedAt")
+            VALUES (:tenant_id, :user_id, 'threads', :provider_user_id, 'active', :scopes, :token, :expires, :metadata, NOW(), NOW())
+            RETURNING id
+        """).bindparams(bindparam("scopes", type_=JSON), bindparam("metadata", type_=JSON)), {
+            "tenant_id": request.tenant_id, "user_id": request.user_id, "provider_user_id": provider_user_id,
+            "scopes": ["threads_basic", "threads_content_publish"], "token": encrypted_token,
+            "expires": token_expiry, "metadata": metadata,
+        })
+        connection_id = int(inserted.scalar_one())
+    account_page = await db.execute(text("""
+        SELECT id FROM social_pages WHERE "tenantId"=:tenant_id AND "connectionId"=:connection_id
+          AND "providerPageId"=:provider_user_id ORDER BY id DESC LIMIT 1
+    """), {"tenant_id": request.tenant_id, "connection_id": connection_id, "provider_user_id": provider_user_id})
+    page_row = account_page.fetchone()
+    page_metadata = {"threadsUserId": provider_user_id, "username": username}
+    if page_row:
+        page_id = int(page_row[0])
+        await db.execute(text("""
+            UPDATE social_pages SET "pageName"=:page_name, "pageCategory"='Threads', status='active',
+              "selectedForPublishing"=true, metadata=:metadata, "updatedAt"=NOW() WHERE id=:id
+        """).bindparams(bindparam("metadata", type_=JSON)), {
+            "page_name": f"@{username}", "metadata": page_metadata, "id": page_id,
+        })
+    else:
+        page_result = await db.execute(text("""
+            INSERT INTO social_pages ("tenantId", "connectionId", "providerPageId", "pageName", "pageCategory", status,
+              "selectedForInbox", "selectedForPublishing", "selectedForModeration", "aiActionMode", "autoSendConfidenceThreshold",
+              metadata, "createdAt", "updatedAt")
+            VALUES (:tenant_id, :connection_id, :provider_user_id, :page_name, 'Threads', 'active', false, true, false,
+              'off', 0.95, :metadata, NOW(), NOW()) RETURNING id
+        """).bindparams(bindparam("metadata", type_=JSON)), {
+            "tenant_id": request.tenant_id, "connection_id": connection_id, "provider_user_id": provider_user_id,
+            "page_name": f"@{username}", "metadata": page_metadata,
+        })
+        page_id = int(page_result.scalar_one())
+    await db.commit()
+    return {"status": "connected", "account": {"pageId": page_id, "id": provider_user_id, "username": username}}
     return (
         f"{base}"
         f"?client_id={quote(cfg['metaAppId'], safe='')}"
@@ -531,9 +712,11 @@ async def status(
     )
     page_rows = pages.fetchall()
     token_validity = "unknown"
+    user_access_token = ""
     try:
         access_token = decrypt_smartspecweb(str(row[3] or ""))
         if access_token:
+            user_access_token = access_token
             async with httpx.AsyncClient(timeout=8.0) as client:
                 check = await client.get(
                     f"https://graph.facebook.com/{cfg['metaGraphApiVersion'].strip('/')}/me",
@@ -555,25 +738,37 @@ async def status(
             if page_token:
                 async with httpx.AsyncClient(timeout=8.0) as client:
                     page_endpoint = f"https://graph.facebook.com/{cfg['metaGraphApiVersion'].strip('/')}/{page_row[1]}"
-                    try:
-                        page_check = await client.get(
-                            page_endpoint,
-                            params={"fields": "id,name,category,instagram_business_account{id,username}", "access_token": page_token},
-                        )
-                        page_check.raise_for_status()
-                    except httpx.HTTPStatusError:
-                        # Existing Facebook connections may not have Instagram
-                        # permissions yet. Keep their Page status available.
-                        page_check = await client.get(
-                            page_endpoint,
-                            params={"fields": "id,name,category", "access_token": page_token},
-                        )
+                    page_check = await client.get(
+                        page_endpoint,
+                        params={"fields": "id,name,category", "access_token": page_token},
+                    )
+                    page_check.raise_for_status()
+                    # Meta requires the user token to resolve a Page's linked
+                    # Instagram professional account. The Page token remains
+                    # the right token for validating publishing access.
+                    instagram_check = await client.get(
+                        page_endpoint,
+                        params={
+                            "fields": "id,instagram_business_account{id,username}",
+                            "access_token": user_access_token,
+                        },
+                    ) if user_access_token else None
                 if page_check.is_success:
                     page_token_validity = "valid"
                     try:
                         current_page = page_check.json()
                     except Exception:
                         current_page = None
+                    if instagram_check is not None and instagram_check.is_success:
+                        try:
+                            instagram_data = instagram_check.json()
+                            if isinstance(instagram_data, dict) and str(instagram_data.get("id") or "") == str(page_row[1]):
+                                current_page = {
+                                    **(current_page if isinstance(current_page, dict) else {}),
+                                    **instagram_data,
+                                }
+                        except Exception:
+                            pass
                     if (
                         isinstance(current_page, dict)
                         and str(current_page.get("id") or "") == str(page_row[1])

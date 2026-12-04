@@ -42,9 +42,9 @@ class VideoMetadata(BaseModel):
 
 
 class PublishSocialRequest(BaseModel):
-    provider: Literal["meta", "tiktok", "youtube"]
+    provider: Literal["meta", "threads", "tiktok", "youtube"]
     page_id: str = Field(min_length=1, max_length=255)
-    target_platform: Literal["facebook", "instagram"] = "facebook"
+    target_platform: Literal["facebook", "instagram", "threads"] = "facebook"
     instagram_user_id: str | None = Field(default=None, min_length=1, max_length=255, pattern=r"^\d+$")
     access_token: str = Field(min_length=1)
     message: str | None = Field(default=None, max_length=2000)

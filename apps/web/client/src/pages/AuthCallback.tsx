@@ -40,6 +40,18 @@ export default function AuthCallback() {
       }, 3000);
     },
   });
+  const threadsCompleteOAuth = trpc.metaChannels.completeThreadsOAuth.useMutation({
+    onSuccess: () => {
+      setStatus('success');
+      setMessage('Threads connected. Redirecting...');
+      setTimeout(() => setLocation('/social/channels'), 1200);
+    },
+    onError: (error) => {
+      setStatus('error');
+      setMessage(error.message || 'Threads connection failed');
+      setTimeout(() => setLocation('/social/channels'), 3000);
+    },
+  });
 
   const redirectAfterAuth = (returnUrl: string) => {
     if (returnUrl.startsWith('http://') || returnUrl.startsWith('https://')) {
@@ -80,6 +92,10 @@ export default function AuthCallback() {
 
         if (provider === 'meta') {
           metaCompleteOAuth.mutate({ code, state });
+          return;
+        }
+        if (provider === 'threads') {
+          threadsCompleteOAuth.mutate({ code, state });
           return;
         }
 

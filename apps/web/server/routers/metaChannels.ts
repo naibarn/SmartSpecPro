@@ -43,6 +43,9 @@ type PublicMetaApp = {
   graphApiVersion: string;
   redirectUri: string;
   webhookCallbackUrl: string;
+  threadsAppId?: string | null;
+  threadsAppConfigured?: boolean;
+  threadsRedirectUri?: string;
 };
 
 function canUsePlatformMetaApp(user: {
@@ -84,6 +87,7 @@ function publicMetaApp(
   return {
     ...row,
     webhookCallbackUrl: metaWebhookCallbackUrl(publicBaseUrl, row.id),
+    threadsRedirectUri: `${publicBaseUrl}/auth/callback/threads`,
   };
 }
 
@@ -242,6 +246,8 @@ export const metaChannelsRouter = router({
           loginConfigId: metaAppConfigurations.loginConfigId,
           graphApiVersion: metaAppConfigurations.graphApiVersion,
           redirectUri: metaAppConfigurations.redirectUri,
+          threadsAppId: metaAppConfigurations.threadsAppId,
+          threadsAppConfigured: isNotNull(metaAppConfigurations.encryptedThreadsAppSecret),
         })
         .from(metaAppConfigurations)
         .where(
@@ -268,6 +274,8 @@ export const metaChannelsRouter = router({
         label: z.string().trim().min(1).max(100),
         appId: metaAppIdSchema,
         appSecret: z.string().trim().min(1).max(4096),
+        threadsAppId: z.string().trim().regex(/^\d{5,32}$/).optional(),
+        threadsAppSecret: z.string().trim().max(4096).optional(),
         webhookVerifyToken: z.string().trim().min(1).max(4096),
         loginConfigId: z
           .string()
@@ -351,6 +359,8 @@ export const metaChannelsRouter = router({
         loginConfigId: input.loginConfigId ?? null,
         redirectUri,
         graphApiVersion: input.graphApiVersion,
+        ...(input.threadsAppId ? { threadsAppId: input.threadsAppId } : {}),
+        ...(input.threadsAppSecret ? { encryptedThreadsAppSecret: encrypt(input.threadsAppSecret) } : {}),
         updatedAt: new Date(),
       };
       let saved: Array<Omit<PublicMetaApp, "webhookCallbackUrl">>;
@@ -378,6 +388,8 @@ export const metaChannelsRouter = router({
             loginConfigId: metaAppConfigurations.loginConfigId,
             graphApiVersion: metaAppConfigurations.graphApiVersion,
             redirectUri: metaAppConfigurations.redirectUri,
+            threadsAppId: metaAppConfigurations.threadsAppId,
+            threadsAppConfigured: isNotNull(metaAppConfigurations.encryptedThreadsAppSecret),
           });
       } catch (error) {
         const dbError = error as { code?: string; cause?: { code?: string } };
@@ -415,6 +427,53 @@ export const metaChannelsRouter = router({
       }
 
       return response.json() as Promise<Record<string, unknown>>;
+    }),
+
+  getThreadsConnectionStatus: metaChannelsProcedure
+    .input(z.object({ metaAppConfigId: z.string().uuid() }).optional())
+    .query(async ({ ctx, input }) => {
+      if (!input?.metaAppConfigId) return { status: "not_connected", accounts: [] };
+      const tenantId = resolveMetaTenantId(ctx);
+      const response = await callPythonBackend(
+        `/api/oauth/meta/threads/status?tenant_id=${encodeURIComponent(tenantId)}&user_id=${encodeURIComponent(String(ctx.user.id))}&meta_app_config_id=${encodeURIComponent(input.metaAppConfigId)}`,
+        { method: "GET" }
+      );
+      if (!response.ok) {
+        const detail = await readPythonError(response);
+        throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: detail || "Failed to fetch Threads connection status" });
+      }
+      return response.json() as Promise<{ status: string; accounts: Array<{ pageId: number; providerUserId: string; username: string; status: string }> }>;
+    }),
+
+  getThreadsAuthUrl: metaChannelsProcedure
+    .input(z.object({ metaAppConfigId: z.string().uuid() }).optional())
+    .query(async ({ ctx, input }) => {
+      if (!input?.metaAppConfigId) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Select a profile with Threads credentials" });
+      const tenantId = resolveMetaTenantId(ctx);
+      const response = await callPythonBackend(
+        `/api/oauth/meta/threads/authorize?tenant_id=${encodeURIComponent(tenantId)}&user_id=${encodeURIComponent(String(ctx.user.id))}&meta_app_config_id=${encodeURIComponent(input.metaAppConfigId)}`,
+        { method: "GET" }
+      );
+      if (!response.ok) {
+        const detail = await readPythonError(response);
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: detail || "Failed to get Threads authorization URL" });
+      }
+      return response.json() as Promise<{ authorization_url: string; state: string; expires_in: number }>;
+    }),
+
+  completeThreadsOAuth: rateLimitedMetaOAuthProcedure
+    .input(z.object({ code: z.string().min(1), state: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const tenantId = resolveMetaTenantId(ctx);
+      const response = await callPythonBackend("/api/oauth/meta/threads/callback", {
+        method: "POST",
+        body: { code: input.code, state: input.state, tenant_id: tenantId, user_id: ctx.user.id },
+      });
+      if (!response.ok) {
+        const detail = await readPythonError(response);
+        throw new TRPCError({ code: response.status === 403 ? "FORBIDDEN" : "INTERNAL_SERVER_ERROR", message: detail || "Threads OAuth completion failed" });
+      }
+      return response.json() as Promise<{ status: string; account: { pageId: number; id: string; username: string } }>;
     }),
 
   getAuthUrl: metaChannelsProcedure

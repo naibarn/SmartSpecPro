@@ -6,7 +6,7 @@
  */
 
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 
 import { marketplaceProducts, socialPages, socialPosts, socialProviderConnections } from "../../drizzle/schema";
 import { type DrizzleDB, getDb } from "../db";
@@ -65,7 +65,7 @@ export interface SocialPublishingPostSummary {
   pageId: number;
   pageName: string | null;
   provider: string;
-  targetPlatform: "facebook" | "instagram";
+  targetPlatform: "facebook" | "instagram" | "threads";
   status: SocialPublishingStatus;
   mediaType: SocialPublishingMediaType;
   source: string | null;
@@ -152,7 +152,7 @@ function safeSocialPermalink(value: unknown): string | null {
   if (!candidate) return null;
   try {
     const url = new URL(candidate);
-    if (url.protocol !== "https:" || !["facebook.com", "www.facebook.com", "m.facebook.com", "fb.watch", "instagram.com", "www.instagram.com"].includes(url.hostname)) return null;
+    if (url.protocol !== "https:" || !["facebook.com", "www.facebook.com", "m.facebook.com", "fb.watch", "instagram.com", "www.instagram.com", "threads.net", "www.threads.net"].includes(url.hostname)) return null;
     return url.toString();
   } catch {
     return null;
@@ -232,7 +232,9 @@ function toSummaryRow(row: {
     pageId: row.pageId,
     pageName: row.pageName,
     provider: row.provider ?? "meta",
-    targetPlatform: metadata.targetPlatform === "instagram" || snapshot.targetPlatform === "instagram" ? "instagram" : "facebook",
+    targetPlatform: metadata.targetPlatform === "threads" || snapshot.targetPlatform === "threads"
+      ? "threads"
+      : metadata.targetPlatform === "instagram" || snapshot.targetPlatform === "instagram" ? "instagram" : "facebook",
     status: resolveSocialPublishingPostStatus({ status: row.status, providerPostId: row.providerPostId, metadata }),
     mediaType,
     source,
@@ -607,7 +609,7 @@ export async function listPublishingHistoryPages(tenantId: string): Promise<Arra
       eq(socialPosts.tenantId, tenantId),
       eq(socialPages.tenantId, tenantId),
       eq(socialProviderConnections.tenantId, tenantId),
-      eq(socialProviderConnections.provider, "meta"),
+      inArray(socialProviderConnections.provider, ["meta", "threads"]),
     ))
     .orderBy(asc(socialPages.pageName), asc(socialPages.id));
   return rows.map(row => ({
@@ -691,7 +693,7 @@ export async function getPublishingHistorySummary(input: {
   const sourceWhere = sql`p."tenantId" = ${input.tenantId}
     AND sp."tenantId" = p."tenantId"
     AND pc."tenantId" = p."tenantId"
-    AND pc."provider" = 'meta'
+    AND pc."provider" IN ('meta', 'threads')
     AND p."status" = 'published'
     AND p."providerPostId" IS NOT NULL
     AND p."publishedAt" IS NOT NULL
@@ -821,7 +823,7 @@ export async function createPublishingDraft(params: {
   tenantId: string;
   userId: number;
   pageId: number;
-  targetPlatform?: "facebook" | "instagram";
+  targetPlatform?: "facebook" | "instagram" | "threads";
   contentText?: string | null;
   contentLink?: string | null;
   mediaRefs?: string[] | null;
@@ -842,17 +844,18 @@ export async function createPublishingDraft(params: {
   }
 
   const contentText = (params.contentText ?? "").trim();
+  const targetPlatform = page.provider === "threads" ? "threads" : (params.targetPlatform ?? "facebook");
   const mediaRefs = (params.mediaRefs ?? [])
     .map((value) => (typeof value === "string" ? value.trim() : ""))
     .filter((value) => value.length > 0);
 
-  if (page.provider === "meta" && (params.targetPlatform ?? "facebook") === "facebook" && !contentText) {
+  if (page.provider === "meta" && targetPlatform === "facebook" && !contentText) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Post content is required for Meta publishing",
     });
   }
-  if (page.provider !== "meta" && mediaRefs.length === 0) {
+  if (page.provider !== "meta" && page.provider !== "threads" && mediaRefs.length === 0) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: `At least one media URL is required for ${page.provider} publishing`,
@@ -900,7 +903,7 @@ export async function createPublishingDraft(params: {
       mediaRefs: mediaRefs.length > 0 ? mediaRefs : null,
       metadata: {
         ...(complianceMetadata ?? {}),
-        targetPlatform: params.targetPlatform ?? "facebook",
+        targetPlatform,
       },
       createdByUserId: params.userId,
       errorMessage: null,
@@ -957,7 +960,9 @@ export async function publishPublishingPostNow(params: {
   postId: number;
 }): Promise<SocialPublishingPostSummary> {
   const context = await loadPostContext(params.postId, params.tenantId, params.userId);
-  const targetPlatform = context.post.metadata?.targetPlatform === "instagram" ? "instagram" : "facebook";
+  const targetPlatform = context.page.provider === "threads"
+    ? "threads"
+    : context.post.metadata?.targetPlatform === "instagram" ? "instagram" : "facebook";
   if (normalizePublishingStatus(context.post.status) === "published") {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
@@ -1027,7 +1032,7 @@ export async function publishPublishingPostNow(params: {
       mediaUrls: context.post.mediaRefs ?? undefined,
       title: context.post.contentText || undefined,
       description: context.post.contentText || undefined,
-      timeoutMs: targetPlatform === "instagram" ? 180_000 : undefined,
+      timeoutMs: targetPlatform === "instagram" || targetPlatform === "threads" ? 180_000 : undefined,
     });
 
     if (!response.ok) {
@@ -1142,7 +1147,9 @@ export async function schedulePublishingPost(params: {
   scheduledAt: string;
 }): Promise<SocialPublishingPostSummary> {
   const context = await loadPostContext(params.postId, params.tenantId, params.userId);
-  const targetPlatform = context.post.metadata?.targetPlatform === "instagram" ? "instagram" : "facebook";
+  const targetPlatform = context.page.provider === "threads"
+    ? "threads"
+    : context.post.metadata?.targetPlatform === "instagram" ? "instagram" : "facebook";
   if (!["draft", "failed"].includes(normalizePublishingStatus(context.post.status))) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
