@@ -5130,7 +5130,10 @@ function resolveStagedSocialPostImagesContext(input: {
     !stagedTextOrEmpty(socialCaption.sourceHash) ||
     socialCaption.sourceHash !== captionSource.sourceHash
   ) {
-    throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "staged_social_caption_source_changed",
+    });
   }
   let manifest: Array<Record<string, any>> = [];
   try {

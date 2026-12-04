@@ -279,7 +279,7 @@ describe("staged social post image context and projection", () => {
         modelId: "image-model-a",
         aspectRatio: "4:5",
       })
-    ).toThrow("staged_state_drift");
+    ).toThrow("staged_social_caption_source_changed");
   });
 
   it("projects only completed app storage URLs and safe status metadata", () => {

@@ -1,4 +1,6 @@
 const SOCIAL_IMAGE_FAILURE_MESSAGES: Record<string, string> = {
+  staged_social_caption_source_changed:
+    "ภาพหรือข้อมูลต้นทางเปลี่ยนจากตอนสร้าง Caption แล้ว กรุณาสร้าง Caption และ Hashtag ใหม่ก่อนสร้างภาพโพสต์",
   MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_UNAVAILABLE:
     "โมเดลภาพไม่พร้อมใช้งานแล้ว กรุณาเลือกโมเดลที่ยังเปิดใช้งาน",
   MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_NEEDS_REFERENCE_SUPPORT:

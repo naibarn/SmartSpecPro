@@ -269,23 +269,35 @@ export function StagedSocialCaptionComposer(props: {
         },
         onError: (error: { message: string }) => {
           const message = error.message;
+          if (message === "staged_social_caption_source_changed") {
+            setActionError(
+              "ภาพหรือข้อมูลต้นทางเปลี่ยนจากตอนสร้าง Caption แล้ว กรุณาสร้าง Caption และ Hashtag ใหม่ก่อนสร้างภาพโพสต์"
+            );
+            void Promise.resolve(props.onRefresh()).catch(() => undefined);
+            return;
+          }
+          if (message === "staged_state_drift") {
+            setActionError(
+              "ข้อมูล Auto Review เปลี่ยนระหว่างส่งงาน ระบบกำลังโหลดสถานะล่าสุด กรุณาลองอีกครั้ง"
+            );
+            void Promise.resolve(props.onRefresh()).catch(() => undefined);
+            return;
+          }
           setActionError(
-            message === "staged_state_drift"
-              ? "Caption หรือภาพอ้างอิงเปลี่ยนระหว่างส่งงาน กรุณารีเฟรชแล้วลองใหม่"
-              : message.includes("INSUFFICIENT_CREDITS")
-                ? "เครดิตไม่เพียงพอสำหรับสร้างภาพโพสต์"
-                : message.includes("MODEL_UNAVAILABLE") ||
-                    message.includes("ASPECT_RATIO_UNSUPPORTED")
-                  ? "โมเดลภาพนี้ไม่พร้อมใช้กับอัตราส่วนที่เลือก กรุณาเลือกโมเดลหรืออัตราส่วนใหม่"
-                  : message.includes("REFERENCE_LIMIT")
-                    ? "โมเดลที่เลือกไม่รองรับภาพอ้างอิงครบตาม job กรุณาเลือกโมเดลที่รองรับภาพอ้างอิงได้มากขึ้น"
-                    : message.includes("in_progress")
-                      ? "กำลังสร้างภาพชุดนี้อยู่"
-                      : message.includes("staged_social_image_replacement_requires")
-                        ? "สถานะภาพเปลี่ยนไปแล้ว กรุณารีเฟรชเพื่อตรวจภาพก่อนสั่งสร้างใหม่"
-                        : message.includes("staged_social_image_variant_already_completed")
-                          ? "ภาพนี้สร้างเสร็จแล้ว กรุณาใช้ปุ่มสร้างภาพนี้ใหม่เฉพาะใบ"
-                          : "ส่งงานสร้างภาพโพสต์ไม่สำเร็จ กรุณาลองอีกครั้ง"
+            message.includes("INSUFFICIENT_CREDITS")
+              ? "เครดิตไม่เพียงพอสำหรับสร้างภาพโพสต์"
+              : message.includes("MODEL_UNAVAILABLE") ||
+                  message.includes("ASPECT_RATIO_UNSUPPORTED")
+                ? "โมเดลภาพนี้ไม่พร้อมใช้กับอัตราส่วนที่เลือก กรุณาเลือกโมเดลหรืออัตราส่วนใหม่"
+                : message.includes("REFERENCE_LIMIT")
+                  ? "โมเดลที่เลือกไม่รองรับภาพอ้างอิงครบตาม job กรุณาเลือกโมเดลที่รองรับภาพอ้างอิงได้มากขึ้น"
+                  : message.includes("in_progress")
+                    ? "กำลังสร้างภาพชุดนี้อยู่"
+                    : message.includes("staged_social_image_replacement_requires")
+                      ? "สถานะภาพเปลี่ยนไปแล้ว กรุณารีเฟรชเพื่อตรวจภาพก่อนสั่งสร้างใหม่"
+                      : message.includes("staged_social_image_variant_already_completed")
+                        ? "ภาพนี้สร้างเสร็จแล้ว กรุณาใช้ปุ่มสร้างภาพนี้ใหม่เฉพาะใบ"
+                        : "ส่งงานสร้างภาพโพสต์ไม่สำเร็จ กรุณาลองอีกครั้ง"
           );
         },
       }
