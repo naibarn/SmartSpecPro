@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Facebook,
+  Instagram,
   PlugZap,
   RefreshCcw,
   ShieldCheck,
@@ -513,6 +514,13 @@ export default function SocialChannels() {
     ? connection.connection.pages
     : [];
   const connectedPagesCount = pages.length;
+  const instagramAccounts = Array.from(
+    new Map(
+      pages
+        .filter((page) => page.instagramBusinessAccount?.id)
+        .map((page) => [page.instagramBusinessAccount!.id!, page.instagramBusinessAccount!] as const),
+    ).values(),
+  );
   const inboxPagesCount = pages.filter((page) => page.selectedForInbox).length;
   const publishingPagesCount = pages.filter((page) => page.selectedForPublishing).length;
   const moderationPagesCount = pages.filter((page) => page.selectedForModeration).length;
@@ -541,7 +549,7 @@ export default function SocialChannels() {
   ];
   const routingMax = Math.max(...routingStats.map((stat) => stat.value), 1);
   const hero = connection?.status === "connected" ? (
-    <div className="grid gap-3 xl:grid-cols-[1.2fr_0.9fr_0.9fr_0.9fr]">
+    <div className="grid gap-3 xl:grid-cols-[1.2fr_0.9fr_0.9fr_0.9fr_0.9fr]">
       <div className="rounded-2xl border border-sky-200 bg-sky-50/80 p-4 xl:col-span-2">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -626,6 +634,24 @@ export default function SocialChannels() {
         <div className="mt-4 flex items-center gap-2 text-xs font-medium text-violet-700">
           <Workflow className="h-4 w-4" />
           {t("channels.metrics.policyLane")}
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-fuchsia-100 bg-white/90 p-4 shadow-sm shadow-slate-200/60">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{t("channels.instagram.title")}</p>
+        <p className="mt-2 text-3xl font-semibold text-slate-900">{instagramAccounts.length}</p>
+        <p className="mt-2 text-sm text-slate-500">{t("channels.instagram.description")}</p>
+        <div className="mt-4 flex items-start gap-2 text-xs font-medium text-fuchsia-700">
+          <Instagram className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            {instagramAccounts.length
+              ? t("channels.instagram.accounts", {
+                  accounts: instagramAccounts
+                    .map((account) => account.username ? `@${account.username}` : account.id)
+                    .join(", "),
+                })
+              : t("channels.instagram.none")}
+          </span>
         </div>
       </div>
     </div>
