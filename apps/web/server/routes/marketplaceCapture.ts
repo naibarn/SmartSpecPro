@@ -8,6 +8,7 @@ import {
   libraryItems,
   marketplaceAutoReviewRuns,
   marketplaceProducts,
+  workerJobs,
   mediaProductionRuns,
   mediaProductionSpaces,
   mediaStudioStoryboardReviews,
@@ -43,15 +44,46 @@ import {
   getMarketplaceAutoReviewProjectForExtension,
 } from "../services/marketplaceAutoReviewExtensionReadService";
 
+function sanitizeMarketplaceErrorMessage(value: unknown, maxLength = 600): string {
+  return String(value ?? "Request failed")
+    .replace(/https?:\/\/[^\s"'<>]+/gi, (rawUrl) => {
+      try {
+        const url = new URL(rawUrl);
+        return `${url.protocol}//${url.host}${url.pathname}`;
+      } catch {
+        return "[URL]";
+      }
+    })
+    .replace(/\bauthorization\s*[:=]\s*bearer\s+[^\s,;]+/gi, "Authorization: [redacted]")
+    .replace(/\bbearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [redacted]")
+    .replace(/\b(token|secret)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .slice(0, maxLength);
+}
+
 function sendError(res: Response, error: any) {
   const status = Number(error?.status || (error instanceof z.ZodError ? 400 : 500));
-  const code = String(error?.code || (error instanceof z.ZodError ? "invalid_request" : "internal_error"));
+  const requestId = res.locals.requestId;
+  const code = status >= 500
+    ? "internal_error"
+    : String(error?.code || (error instanceof z.ZodError ? "invalid_request" : "request_failed"));
+  if (status >= 500) {
+    console.error("[marketplace-capture] request failed", {
+      requestId,
+      status,
+      errorName: String(error?.name ?? "Error").slice(0, 80),
+      errorCode: String(error?.code ?? "internal_error").slice(0, 100),
+      message: sanitizeMarketplaceErrorMessage(error?.message ?? error),
+      stack: typeof error?.stack === "string" ? sanitizeMarketplaceErrorMessage(error.stack, 4_000) : undefined,
+    });
+  }
   res.status(status).json({
     error: {
       code,
-      message: error instanceof z.ZodError ? error.errors[0]?.message ?? "Invalid request" : String(error?.message ?? "Internal server error"),
+      message: status >= 500
+        ? "An unexpected server error stopped this capture. Contact support with the request ID to locate the detailed server log."
+        : error instanceof z.ZodError ? error.errors[0]?.message ?? "Invalid request" : sanitizeMarketplaceErrorMessage(error?.message ?? "Request failed"),
       retryable: Boolean(error?.retryable),
-      requestId: res.locals.requestId ?? undefined,
+      requestId: requestId ?? undefined,
     },
   });
 }
@@ -70,11 +102,13 @@ const productHistoryLookupQuerySchema = z.object({
 });
 
 function marketplaceCors(req: Request, res: Response, next: NextFunction) {
+  res.locals.requestId = (req as any).requestId;
+  res.setHeader("Access-Control-Expose-Headers", "X-Request-ID");
   const origin = String(req.headers.origin ?? "");
   if (origin && isAllowedMarketplaceOrigin(origin)) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Requested-With, X-Marketplace-Device-Id, X-Marketplace-Extension-Origin");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Requested-With, X-Request-ID, X-Marketplace-Device-Id, X-Marketplace-Extension-Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Max-Age", "600");
   }
@@ -888,6 +922,33 @@ export function registerMarketplaceCaptureRoutes(app: Express) {
       fields: 8,
     },
   });
+  const uploadSingleAsset = (req: Request, res: Response, next: NextFunction) => {
+    upload.single("file")(req, res, (error: any) => {
+      if (!error) return next();
+      const tooLarge = error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE";
+      const code = tooLarge ? "asset_too_large" : error instanceof multer.MulterError ? "asset_upload_limit_exceeded" : "asset_upload_failed";
+      const requestId = res.locals.requestId ?? (req as any).requestId;
+      const message = tooLarge
+        ? `Uploaded evidence exceeds the ${Math.floor(config.maxUploadBytes / (1024 * 1024))} MiB per-file limit.`
+        : "Evidence upload could not be read. Check the selected file and retry.";
+      console.warn("[marketplace-capture] evidence upload rejected", {
+        requestId,
+        code,
+        field: typeof error?.field === "string" ? error.field : undefined,
+        limitBytes: tooLarge ? config.maxUploadBytes : undefined,
+        message: sanitizeMarketplaceErrorMessage(error?.message ?? error, 240),
+      });
+      return res.status(tooLarge ? 413 : 400).json({
+        error: {
+          code,
+          message,
+          retryable: false,
+          requestId,
+          ...(tooLarge ? { limitBytes: config.maxUploadBytes } : {}),
+        },
+      });
+    });
+  };
 
   router.use(marketplaceCors);
 
@@ -918,10 +979,56 @@ export function registerMarketplaceCaptureRoutes(app: Express) {
     try {
       const auth = await requireMarketplaceAuth(req, "marketplace:read");
       const { capture } = await getMarketplaceCaptureForUser(req.params.captureId, auth);
+      const rawPayload = capture.rawPayloadJson && typeof capture.rawPayloadJson === "object"
+        ? capture.rawPayloadJson as Record<string, any>
+        : {};
+      const mirror = rawPayload.marketplaceImageMirror && typeof rawPayload.marketplaceImageMirror === "object"
+        ? rawPayload.marketplaceImageMirror as Record<string, any>
+        : null;
+      const [mirrorJob] = mirror?.jobId && auth.tenantId
+        ? await getDb().select({
+          status: workerJobs.status,
+          progressJson: workerJobs.progressJson,
+          errorCode: workerJobs.errorCode,
+          failureReason: workerJobs.failureReason,
+        }).from(workerJobs).where(and(
+          eq(workerJobs.id, String(mirror.jobId)),
+          eq(workerJobs.tenantId, auth.tenantId),
+          eq(workerJobs.requestedByUserId, auth.userId),
+          eq(workerJobs.jobType, "marketplace_capture.image_mirror"),
+        )).limit(1)
+        : [];
+      const mirrorProgress = mirrorJob?.progressJson && typeof mirrorJob.progressJson === "object"
+        ? mirrorJob.progressJson as Record<string, any>
+        : {};
       res.json({
         captureId: capture.id,
         status: capture.status,
-        errorMessage: capture.errorMessage,
+        errorMessage: capture.errorMessage ? sanitizeMarketplaceErrorMessage(capture.errorMessage) : null,
+        imageMirror: mirror ? {
+          status: String(mirror.status ?? "unknown"),
+          requested: Number(mirror.requested ?? 0),
+          attempted: Number(mirror.attempted ?? 0),
+          mirrored: Number(mirror.mirrored ?? 0),
+          failed: Number(mirror.failed ?? 0),
+          jobId: typeof mirror.jobId === "string" ? mirror.jobId : undefined,
+          job: mirrorJob ? {
+            status: mirrorJob.status,
+            progress: Number.isFinite(mirrorProgress.progress) ? Number(mirrorProgress.progress) : undefined,
+            stage: typeof mirrorProgress.stage === "string" ? mirrorProgress.stage : undefined,
+            errorCode: mirrorJob.errorCode ?? undefined,
+            failureReason: mirrorJob.failureReason ? sanitizeMarketplaceErrorMessage(mirrorJob.failureReason, 240) : undefined,
+          } : undefined,
+          totalBytes: Number.isFinite(mirror.totalBytes) ? Number(mirror.totalBytes) : undefined,
+          maxCaptureBytes: Number.isFinite(mirror.maxCaptureBytes) ? Number(mirror.maxCaptureBytes) : undefined,
+          durationMs: Number.isFinite(mirror.durationMs) ? Number(mirror.durationMs) : undefined,
+          errors: Array.isArray(mirror.errors) ? mirror.errors.slice(0, 20).map((item: any) => ({
+            candidateIndex: Number.isInteger(item?.candidateIndex) ? item.candidateIndex : undefined,
+            host: typeof item?.host === "string" ? item.host : null,
+            code: String(item?.code ?? "image_mirror_failed").slice(0, 80),
+            message: sanitizeMarketplaceErrorMessage(item?.message ?? "Image mirroring failed", 240),
+          })) : [],
+        } : null,
         previewUrl: `/marketplace-capture/captures/${capture.id}/preview`,
       });
     } catch (error) {
@@ -1160,8 +1267,8 @@ export function registerMarketplaceCaptureRoutes(app: Express) {
     }
   };
 
-  router.post("/captures/:captureId/assets", upload.single("file") as any, handleUploadAsset);
-  router.post("/:captureId/assets", upload.single("file") as any, handleUploadAsset);
+  router.post("/captures/:captureId/assets", uploadSingleAsset as any, handleUploadAsset);
+  router.post("/:captureId/assets", uploadSingleAsset as any, handleUploadAsset);
 
   const handleAnalyzeCapture = async (req: Request, res: Response) => {
     try {

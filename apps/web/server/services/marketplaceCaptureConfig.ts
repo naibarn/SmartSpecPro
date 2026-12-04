@@ -33,6 +33,7 @@ export function getMarketplaceCaptureConfig() {
     maxUploadBytes: Number.isFinite(maxUploadMb)
       ? maxUploadMb * 1024 * 1024
       : MARKETPLACE_CAPTURE_LIMITS.maxUploadBytes,
+    maxCaptureBytes: MARKETPLACE_CAPTURE_LIMITS.maxCaptureBytes,
     allowedAssetMimeTypes: new Set([
       "image/png",
       "image/jpeg",

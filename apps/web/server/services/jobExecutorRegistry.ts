@@ -60,6 +60,12 @@ import {
   marketplaceAutoReviewWorkerInputSchema,
 } from "./marketplaceAutoReviewWorkerJob";
 import {
+  executeMarketplaceCaptureImageMirrorJob,
+  MARKETPLACE_CAPTURE_IMAGE_MIRROR_CONTRACT_VERSION,
+  MARKETPLACE_CAPTURE_IMAGE_MIRROR_JOB_TYPE,
+  marketplaceCaptureImageMirrorInputSchema,
+} from "./marketplaceCaptureImageMirrorJob";
+import {
   executeMarketplaceAutoReviewReelsComposition,
   executeMarketplaceAutoReviewReelsPublish,
   MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE,
@@ -2012,5 +2018,34 @@ defaultJobExecutorRegistry.register({
       "./autoTeamRecoveryEvaluationExecutor"
     );
     return executeAutoTeamRecoveryEvaluation(input);
+  },
+});
+
+defaultJobExecutorRegistry.register({
+  jobType: MARKETPLACE_CAPTURE_IMAGE_MIRROR_JOB_TYPE,
+  executionClass: "long",
+  contractVersions: new Set([MARKETPLACE_CAPTURE_IMAGE_MIRROR_CONTRACT_VERSION]),
+  executor: async ({ context, lease, reporter }) => {
+    const input = marketplaceCaptureImageMirrorInputSchema.safeParse(context.input);
+    if (
+      !input.success ||
+      !context.tenantId ||
+      !Number.isSafeInteger(context.requestedByUserId) ||
+      Number(context.requestedByUserId) <= 0
+    ) {
+      throw new Error("MARKETPLACE_CAPTURE_IMAGE_MIRROR_JOB_INPUT_INVALID");
+    }
+    await reporter.progress(lease, { progress: 1, stage: "marketplace_capture_image_mirror" });
+    const result = await withLeaseHeartbeat(lease, reporter, () =>
+      executeMarketplaceCaptureImageMirrorJob({
+        ...input.data,
+        userId: Number(context.requestedByUserId),
+        tenantId: context.tenantId,
+        jobId: context.jobId,
+        reportProgress: progress => reporter.progress(lease, progress),
+      }),
+    );
+    await reporter.assertActive(lease);
+    return result;
   },
 });

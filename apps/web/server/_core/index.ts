@@ -396,8 +396,11 @@ app.use((req, res, next) => {
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader(
       "Access-Control-Allow-Headers",
-      "Content-Type, Authorization, X-Api-Key, Idempotency-Key, Mcp-Session-Id, MCP-Protocol-Version, Mcp-Method, Mcp-Name, x-private-vault-token, x-protected-surface-token, X-Marketplace-Device-Id, X-Marketplace-Extension-Origin"
+      "Content-Type, Authorization, X-Api-Key, Idempotency-Key, Mcp-Session-Id, MCP-Protocol-Version, Mcp-Method, Mcp-Name, x-private-vault-token, x-protected-surface-token, X-Request-ID, X-Marketplace-Device-Id, X-Marketplace-Extension-Origin"
     );
+    if (isMarketplaceCaptureRequest) {
+      res.setHeader("Access-Control-Expose-Headers", "X-Request-ID");
+    }
   }
 
   // Handle preflight requests
@@ -494,12 +497,28 @@ app.use("/_miniapp-runtime", express.json({ limit: "72kb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use((err: any, req: any, res: any, next: any) => {
   if (err?.type === "entity.too.large") {
+    const marketplaceCaptureRequest = /\/api\/marketplace-captures\/captures(?:\/|$)/.test(String(req.originalUrl ?? req.url ?? ""));
+    const requestId = res.locals.requestId ?? req.requestId;
+    const receivedBytes = Number(req.headers?.["content-length"]);
+    if (marketplaceCaptureRequest) {
+      console.warn("[marketplace-capture] JSON request exceeded body limit", {
+        requestId,
+        method: req.method,
+        path: req.path,
+        receivedBytes: Number.isFinite(receivedBytes) ? receivedBytes : null,
+        limitBytes: Number.isFinite(err.limit) ? err.limit : null,
+      });
+    }
     debugError("Request Body", `Payload too large for ${req.url}`, err);
     return res.status(413).json({
       error: {
-        message:
-          "Request body too large. Generated presentation media should be saved as storage URLs before importing slides.",
+        message: marketplaceCaptureRequest
+          ? "Marketplace capture data exceeded the 10 MB JSON request limit. Turn off raw HTML evidence and retry; selected product images are fetched separately by the server."
+          : "Request body too large. Generated presentation media should be saved as storage URLs before importing slides.",
         code: "REQUEST_BODY_TOO_LARGE",
+        ...(requestId ? { requestId } : {}),
+        ...(Number.isFinite(err.limit) ? { limitBytes: err.limit } : {}),
+        ...(Number.isFinite(receivedBytes) ? { receivedBytes } : {}),
       },
     });
   }
@@ -509,7 +528,7 @@ app.use((err: any, req: any, res: any, next: any) => {
     debugError("JSON Parse", `Failed to parse JSON body for ${req.url}`, err);
     return res
       .status(400)
-      .json({ error: { message: "Invalid JSON in request body" } });
+      .json({ error: { code: "INVALID_JSON", message: "Invalid JSON in request body", requestId: req.requestId } });
   }
   next(err);
 });

@@ -53,7 +53,10 @@ export const MARKETPLACE_CAPTURE_LIMITS = {
   maxDomTextChars: 80_000,
   maxHtmlBlockChars: 20_000,
   maxUploadBytes: 10 * 1024 * 1024,
-  maxCaptureBytes: 50 * 1024 * 1024,
+  // A capture can include 50 selected candidates, each capped at 10 MiB.
+  // Keep the aggregate cap aligned with that contract so normal image sets
+  // do not fail just because many full-resolution product images were selected.
+  maxCaptureBytes: 500 * 1024 * 1024,
   localAIProductTitleChars: 300,
   localAIDescriptionChars: 4_000,
   localAIReviewCount: 30,

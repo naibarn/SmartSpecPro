@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { CaptureEvidenceViewer } from "@/components/marketplace/CaptureEvidenceViewer";
 import { MarketplaceInsightsSection } from "@/components/marketplace/MarketplaceInsightsSection";
@@ -41,7 +41,16 @@ export default function MarketplaceCapturePreview() {
   const [location] = useLocation();
   const captureId = getCaptureId(location);
   const utils = trpc.useUtils();
-  const captureQuery = trpc.marketplaceCapture.getCapture.useQuery({ captureId }, { enabled: Boolean(captureId) });
+  const captureQuery = trpc.marketplaceCapture.getCapture.useQuery({ captureId }, {
+    enabled: Boolean(captureId),
+    refetchInterval: (query) => {
+      const data = query.state.data as any;
+      const mirrorStatus = data?.capture?.rawPayloadJson?.marketplaceImageMirror?.status;
+      const jobStatus = data?.imageMirrorJob?.status;
+      const terminalJob = ["completed", "failed", "succeeded", "canceled", "cancelled", "expired"].includes(String(jobStatus ?? ""));
+      return ["queued", "processing"].includes(String(mirrorStatus ?? "")) && !terminalJob ? 3_000 : false;
+    },
+  });
   const insightsQuery = trpc.marketplaceCapture.listInsightsByCapture.useQuery({ captureId }, { enabled: Boolean(captureId) });
   const analyzeMutation = trpc.marketplaceCapture.analyzeCapture.useMutation({
     onSuccess: () => utils.marketplaceCapture.getCapture.invalidate({ captureId }),
@@ -60,21 +69,30 @@ export default function MarketplaceCapturePreview() {
   });
   const capture = captureQuery.data?.capture as any;
   const assets = (captureQuery.data?.assets as any[] | undefined) ?? [];
+  const imageMirror = capture?.rawPayloadJson?.marketplaceImageMirror as {
+    status?: string;
+    requested?: number;
+    attempted?: number;
+    mirrored?: number;
+    errors?: Array<{ message?: string }>;
+  } | undefined;
+  const imageMirrorJob = captureQuery.data?.imageMirrorJob as {
+    status?: string;
+    errorCode?: string;
+    failureReason?: string;
+  } | null | undefined;
+  const imageMirrorJobFailed = ["failed", "canceled", "cancelled", "expired"].includes(String(imageMirrorJob?.status ?? ""));
+  const imageMirrorPending = (imageMirror?.status === "queued" || imageMirror?.status === "processing") && !imageMirrorJobFailed;
+  const imageMirrorIncomplete = imageMirrorJobFailed || imageMirror?.status === "partial" || imageMirror?.status === "failed" || imageMirror?.status === "queue_failed";
   const extraction = useMemo(() => (capture?.normalizedResultJson ?? capture?.llmResultJson ?? {}) as any, [capture]);
   const [form, setForm] = useState<ProductFormValue>(() => productFormFromExtraction({}));
   const [images, setImages] = useState<ProductImageSelection>({ main: [], description: [], review: [], relatedExcluded: [], coverAssetId: null });
   const [highlightedEvidence, setHighlightedEvidence] = useState<string | null>(null);
+  const initializedCaptureId = useRef<string | null>(null);
+  const knownImageAssetIds = useRef(new Set<string>());
 
   useEffect(() => {
     if (!capture) return;
-    const next = productFormFromExtraction({
-      ...extraction,
-      platformRawJson: {
-        ...((capture.rawPayloadJson ?? {}) as Record<string, unknown>),
-        ...((extraction.platformRawJson ?? {}) as Record<string, unknown>),
-      },
-    });
-    setForm(next);
     const imageAssets = assets
       .filter((asset) => isProductImageAsset(asset) && String(asset.contentType ?? "").startsWith("image/"));
     const mainAssetImageIds = imageAssets
@@ -105,14 +123,59 @@ export default function MarketplaceCapturePreview() {
         asset.metadataJson?.originalImageUrl === requestedHero
       )?.id)
       .find(Boolean);
-    setImages({
-      main,
-      description: [...descriptionAssetImageIds, ...extractedDescription].slice(0, 20),
-      review: [...reviewAssetImageIds, ...extractedReview].slice(0, 30),
-      relatedExcluded: Array.isArray(extraction?.images?.excludedRelated) ? extraction.images.excludedRelated.filter(Boolean) : [],
-      coverAssetId: heroAssetId || mainAssetImageIds[0] || imageAssets[0]?.id || null,
-    });
-  }, [assets, capture, extraction]);
+    const assetIds = imageAssets.map((asset) => String(asset.id));
+    if (initializedCaptureId.current !== captureId) {
+      const next = productFormFromExtraction({
+        ...extraction,
+        platformRawJson: {
+          ...((capture.rawPayloadJson ?? {}) as Record<string, unknown>),
+          ...((extraction.platformRawJson ?? {}) as Record<string, unknown>),
+        },
+      });
+      setForm(next);
+      setImages({
+        main,
+        description: [...descriptionAssetImageIds, ...extractedDescription].slice(0, 20),
+        review: [...reviewAssetImageIds, ...extractedReview].slice(0, 30),
+        relatedExcluded: Array.isArray(extraction?.images?.excludedRelated) ? extraction.images.excludedRelated.filter(Boolean) : [],
+        coverAssetId: heroAssetId || mainAssetImageIds[0] || imageAssets[0]?.id || null,
+      });
+      initializedCaptureId.current = captureId;
+      knownImageAssetIds.current = new Set(assetIds);
+      return;
+    }
+
+    const newlyAvailable = imageAssets.filter((asset) => !knownImageAssetIds.current.has(String(asset.id)));
+    if (newlyAvailable.length === 0) return;
+    newlyAvailable.forEach((asset) => knownImageAssetIds.current.add(String(asset.id)));
+    const newlyAvailableMain = newlyAvailable.filter((asset) => asset.kind === "main_image").map((asset) => asset.id);
+    const newlyAvailableDescription = newlyAvailable.filter((asset) => asset.kind === "description_image").map((asset) => asset.id);
+    const newlyAvailableReview = newlyAvailable.filter((asset) => asset.kind === "review_image").map((asset) => asset.id);
+    const sourceReplacementMap = (kind: string) => new Map(
+      newlyAvailable
+        .filter((asset) => asset.kind === kind && typeof asset.sourceUrl === "string")
+        .map((asset) => [asset.sourceUrl, asset.id] as const),
+    );
+    const mainReplacement = sourceReplacementMap("main_image");
+    const descriptionReplacement = sourceReplacementMap("description_image");
+    const reviewReplacement = sourceReplacementMap("review_image");
+    setImages((current) => ({
+      ...current,
+      main: Array.from(new Set([
+        ...current.main.map((value) => mainReplacement.get(value) ?? value),
+        ...newlyAvailableMain,
+      ])).slice(0, 20),
+      description: Array.from(new Set([
+        ...current.description.map((value) => descriptionReplacement.get(value) ?? value),
+        ...newlyAvailableDescription,
+      ])).slice(0, 20),
+      review: Array.from(new Set([
+        ...current.review.map((value) => reviewReplacement.get(value) ?? value),
+        ...newlyAvailableReview,
+      ])).slice(0, 30),
+      coverAssetId: current.coverAssetId || heroAssetId || newlyAvailableMain[0] || newlyAvailable[0]?.id || null,
+    }));
+  }, [assets, capture, captureId, extraction]);
 
   if (captureQuery.isLoading) return <main className="p-8">Loading capture...</main>;
   if (!capture) return <main className="p-8">Capture not found</main>;
@@ -179,6 +242,17 @@ export default function MarketplaceCapturePreview() {
             </button>
           </div>
         </header>
+
+        {imageMirrorPending ? (
+          <p className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+            กำลัง sync รูปสินค้าในเบื้องหลัง ({imageMirror.attempted ?? imageMirror.mirrored ?? 0}/{imageMirror.requested ?? 0} ตรวจแล้ว, เก็บได้ {imageMirror.mirrored ?? 0}) รูปจะทยอยปรากฏในรายการนี้โดยอัตโนมัติ
+          </p>
+        ) : null}
+        {imageMirrorIncomplete ? (
+          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            sync รูปได้บางส่วน ({imageMirror.mirrored ?? 0}/{imageMirror.requested ?? 0}) — {imageMirrorJob?.failureReason ?? imageMirrorJob?.errorCode ?? imageMirror.errors?.[0]?.message ?? "เปิด Refresh หรือตรวจสอบ log หากต้องการรายละเอียด"}
+          </p>
+        ) : null}
 
         {confirmMutation.isPending ? (
           <p className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">

@@ -2,11 +2,11 @@ import crypto from "crypto";
 import dns from "dns/promises";
 import net from "net";
 import path from "path";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { assertR2StorageActive, storagePut } from "../storage";
 import { getDb } from "../db";
 import { marketplaceCaptureAssets, marketplaceCaptureSessions } from "../../drizzle/schema";
-import { marketplaceAssetKinds, type MarketplaceAssetKind, type ImageCandidate } from "@shared/marketplaceCapture";
+import { MARKETPLACE_CAPTURE_LIMITS, marketplaceAssetKinds, type MarketplaceAssetKind, type ImageCandidate } from "@shared/marketplaceCapture";
 import { getMarketplaceCaptureConfig, marketplaceCaptureError } from "./marketplaceCaptureConfig";
 import { indexImageBuffer } from "./vectorize-indexing";
 import { marketplaceOwnerTenantScope } from "./marketplaceTenantScope";
@@ -47,6 +47,22 @@ function productImageTypeForCandidate(kind: string): string {
 function marketplaceImageCandidateFileBaseName(kind: string, index: number): string {
   const imageType = productImageTypeForCandidate(kind);
   return `product_${imageType}_${String(index + 1).padStart(2, "0")}`;
+}
+
+function safeMarketplaceImageErrorMessage(value: unknown): string {
+  return String(value ?? "Image mirroring failed")
+    .replace(/https?:\/\/[^\s"'<>]+/gi, (rawUrl) => {
+      try {
+        const url = new URL(rawUrl);
+        return `${url.protocol}//${url.host}${url.pathname}`;
+      } catch {
+        return "[remote image URL]";
+      }
+    })
+    .replace(/\bauthorization\s*[:=]\s*bearer\s+[^\s,;]+/gi, "Authorization: [redacted]")
+    .replace(/\bbearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [redacted]")
+    .replace(/\b(token|secret)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .slice(0, 240);
 }
 
 export function marketplaceImageCandidateFileBaseNameForTest(kind: string, index: number): string {
@@ -242,6 +258,7 @@ export async function uploadMarketplaceCaptureAsset(input: {
       eq(marketplaceCaptureSessions.id, input.captureId),
       eq(marketplaceCaptureSessions.userId, input.userId),
       marketplaceOwnerTenantScope(marketplaceCaptureSessions.tenantId, input.tenantId),
+      sql`${marketplaceCaptureSessions.status} NOT IN ('analyzing', 'analyzed', 'confirmed', 'discarded')`,
     ));
 
   return {
@@ -265,13 +282,25 @@ export async function mirrorMarketplaceImageCandidates(input: {
   externalShopId?: string | null;
   externalProductId?: string | null;
   shopName?: string | null;
+  isCurrent?: () => Promise<boolean>;
+  onProgress?: (progress: {
+    requested: number;
+    unique: number;
+    attempted: number;
+    mirrored: number;
+    failed: number;
+    totalBytes: number;
+  }) => Promise<void>;
 }) {
   const config = getMarketplaceCaptureConfig();
   const mirrored: ImageCandidate[] = [];
-  const errors: Array<{ url: string; message: string }> = [];
+  const errors: Array<{ candidateIndex: number; host: string | null; code: string; message: string }> = [];
   const seenSourceUrls = new Set<string>();
   const seenImageDigests = new Set<string>();
   const description = String(input.productDescription ?? "").slice(0, 1000);
+  const startedAt = Date.now();
+  let totalBytes = 0;
+  let attempted = 0;
 
   const sourceUrlKey = (value: string) => {
     try {
@@ -290,12 +319,67 @@ export async function mirrorMarketplaceImageCandidates(input: {
     seenSourceUrls.add(sourceKey);
     return [{ candidate, index }];
   });
+  const database = getDb();
+  const sourceUrls = candidates.map(({ candidate }) => candidate.url);
+  const existingAssets = sourceUrls.length > 0
+    ? await database.select({
+      id: marketplaceCaptureAssets.id,
+      url: marketplaceCaptureAssets.url,
+      sourceUrl: marketplaceCaptureAssets.sourceUrl,
+      storageKey: marketplaceCaptureAssets.storageKey,
+    }).from(marketplaceCaptureAssets).where(and(
+      eq(marketplaceCaptureAssets.captureId, input.captureId),
+      eq(marketplaceCaptureAssets.userId, input.userId),
+      marketplaceOwnerTenantScope(marketplaceCaptureAssets.tenantId, input.tenantId),
+      inArray(marketplaceCaptureAssets.sourceUrl, sourceUrls),
+      inArray(marketplaceCaptureAssets.kind, ["main_image", "description_image", "review_image"]),
+    ))
+    : [];
+  const existingAssetBySourceUrl = new Map(existingAssets.map((asset) => [asset.sourceUrl, asset]));
+  for (const { candidate } of candidates) {
+    const existingAsset = existingAssetBySourceUrl.get(candidate.url);
+    if (!existingAsset) continue;
+    mirrored.push({
+      ...candidate,
+      url: existingAsset.id,
+      source: "remote",
+      metadata: {
+        ...candidate.metadata,
+        captureAssetId: existingAsset.id,
+        storageKey: existingAsset.storageKey,
+        storedUrl: existingAsset.url,
+        originalSourceUrl: candidate.url,
+        marketplaceAsset: true,
+      },
+    });
+  }
+  const candidatesToFetch = candidates.filter(({ candidate }) => !existingAssetBySourceUrl.has(candidate.url));
 
   // Fetch in bounded batches so a product with many slow CDN images does not
-  // hold the extension's capture-draft request open for one timeout per image.
-  const fetchConcurrency = 8;
-  for (let offset = 0; offset < candidates.length; offset += fetchConcurrency) {
-    const batch = candidates.slice(offset, offset + fetchConcurrency);
+  // hold a worker lease open for one timeout per image.
+  // Keep memory bounded while handling large/slow image sets. At the 10 MiB
+  // per-image cap, four concurrent downloads use at most ~40 MiB of buffers.
+  const fetchConcurrency = 4;
+  let superseded = false;
+  for (let offset = 0; offset < candidatesToFetch.length; offset += fetchConcurrency) {
+    if (input.isCurrent && !(await input.isCurrent())) {
+      superseded = true;
+      break;
+    }
+    const batch = candidatesToFetch.slice(offset, offset + fetchConcurrency);
+    if (totalBytes >= config.maxCaptureBytes) {
+      for (const { candidate, index } of candidatesToFetch.slice(offset)) {
+        let host: string | null = null;
+        try { host = new URL(candidate.url).hostname; } catch { /* validated earlier when fetched */ }
+        errors.push({
+          candidateIndex: index,
+          host,
+          code: "capture_images_too_large",
+          message: `Selected image set exceeds the ${Math.floor(config.maxCaptureBytes / (1024 * 1024))} MiB total image limit`,
+        });
+      }
+      break;
+    }
     const fetchResults = await Promise.all(batch.map(async ({ candidate, index }) => {
       try {
         const fetched = await fetchRemoteMarketplaceImage({
@@ -309,13 +393,37 @@ export async function mirrorMarketplaceImageCandidates(input: {
     }));
 
     for (const result of fetchResults) {
+      if (input.isCurrent && !(await input.isCurrent())) {
+        superseded = true;
+        break;
+      }
       const { candidate, index } = result;
+      attempted += 1;
       if ("error" in result) {
-        errors.push({ url: candidate.url, message: String(result.error?.message ?? result.error).slice(0, 240) });
+        let host: string | null = null;
+        try { host = new URL(candidate.url).hostname; } catch { /* invalid URLs have no safe host */ }
+        errors.push({
+          candidateIndex: index,
+          host,
+          code: String(result.error?.code ?? "image_fetch_failed").slice(0, 80),
+          message: safeMarketplaceImageErrorMessage(result.error?.message ?? result.error),
+        });
         continue;
       }
       try {
         const { fetched } = result;
+        if (totalBytes + fetched.size > config.maxCaptureBytes) {
+          let host: string | null = null;
+          try { host = new URL(candidate.url).hostname; } catch { /* validated fetch URL */ }
+          errors.push({
+            candidateIndex: index,
+            host,
+            code: "capture_images_too_large",
+            message: `Selected image set exceeds the ${Math.floor(config.maxCaptureBytes / (1024 * 1024))} MiB total image limit`,
+          });
+          continue;
+        }
+        totalBytes += fetched.size;
         const imageDigest = crypto.createHash("sha256").update(fetched.buffer).digest("hex");
         if (seenImageDigests.has(imageDigest)) continue;
         seenImageDigests.add(imageDigest);
@@ -389,7 +497,7 @@ export async function mirrorMarketplaceImageCandidates(input: {
           console.warn("[marketplace-capture] image vector indexing failed", {
             captureId: input.captureId,
             assetId: asset.assetId,
-            message: error?.message ?? String(error),
+            message: safeMarketplaceImageErrorMessage(error?.message ?? error),
           });
         });
         mirrored.push({
@@ -406,10 +514,61 @@ export async function mirrorMarketplaceImageCandidates(input: {
           },
         });
       } catch (error: any) {
-        errors.push({ url: candidate.url, message: String(error?.message ?? error).slice(0, 240) });
+        let host: string | null = null;
+        try { host = new URL(candidate.url).hostname; } catch { /* invalid URLs have no safe host */ }
+        errors.push({
+          candidateIndex: index,
+          host,
+          code: String(error?.code ?? "image_storage_failed").slice(0, 80),
+          message: safeMarketplaceImageErrorMessage(error?.message ?? error),
+        });
       }
     }
+    if (input.onProgress) {
+      await input.onProgress({
+        requested: input.candidates.length,
+        unique: candidates.length,
+        attempted,
+        mirrored: mirrored.length,
+        failed: errors.length,
+        totalBytes,
+      });
+    }
+    console.info("[marketplace-capture] image mirror batch completed", {
+      captureId: input.captureId,
+      batch: Math.floor(offset / fetchConcurrency) + 1,
+      attempted,
+      requested: input.candidates.length,
+      mirrored: mirrored.length,
+      failed: errors.length,
+      totalBytes,
+      superseded,
+    });
+    if (superseded) break;
   }
 
-  return { imageCandidates: mirrored, errors };
+  const summary = {
+    requested: input.candidates.length,
+    unique: candidates.length,
+    attempted,
+    mirrored: mirrored.length,
+    failed: errors.length,
+    superseded,
+    totalBytes,
+    maxCaptureBytes: config.maxCaptureBytes || MARKETPLACE_CAPTURE_LIMITS.maxCaptureBytes,
+    durationMs: Date.now() - startedAt,
+  };
+  if (errors.length > 0) {
+    console.warn("[marketplace-capture] image mirror completed with failures", {
+      captureId: input.captureId,
+      ...summary,
+      errors: errors.slice(0, 20),
+    });
+  } else {
+    console.info("[marketplace-capture] image mirror completed", {
+      captureId: input.captureId,
+      ...summary,
+    });
+  }
+  return { imageCandidates: mirrored, errors, summary };
 }

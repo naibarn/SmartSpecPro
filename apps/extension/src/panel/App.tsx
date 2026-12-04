@@ -417,7 +417,7 @@ const CAPTURE_STEPS = [
   "Detecting page",
   "Collecting DOM text",
   "Showing local review",
-  "Applying edits/selections",
+  "Saving draft & queueing image sync",
   "Uploading selected evidence",
   "Calling LLM extraction",
   "Preview ready",
@@ -883,29 +883,40 @@ function userFriendlyErrorMessage(error: unknown, extensionOrigin?: string): str
   if (raw === "local_ai_endpoint_must_be_localhost_http") return "Local AI endpoint must be http://localhost or http://127.0.0.1.";
   try {
     const parsed = JSON.parse(raw);
-    const code = parsed?.error?.code ?? parsed?.code;
-    const message = parsed?.error?.message ?? parsed?.message;
+    const details = parsed?.error ?? parsed;
+    const code = details?.code;
+    const message = details?.message;
+    const context = [
+      typeof details?.stage === "string" ? `ขั้นตอน: ${details.stage}` : "",
+      typeof details?.captureId === "string" && details.captureId ? `Capture ID: ${details.captureId}` : "",
+      Number.isFinite(details?.httpStatus) ? `HTTP ${details.httpStatus}` : "",
+      typeof code === "string" && code ? `รหัส: ${code}` : "",
+      typeof details?.requestId === "string" && details.requestId ? `Request ID: ${details.requestId}` : "",
+      Number.isFinite(details?.limitBytes) ? `ขีดจำกัด ${Math.round(details.limitBytes / (1024 * 1024))} MB` : "",
+      Number.isFinite(details?.receivedBytes) ? `ส่งมา ${Math.round(details.receivedBytes / (1024 * 1024))} MB` : "",
+    ].filter(Boolean).join(" · ");
+    const withContext = (text: string) => context ? `${text} (${context})` : text;
     if (code === "extension_device_required") {
-      return "Token ยังไม่หมดอายุ แต่ request นี้ไม่มี device binding header กรุณากด Save connection อีกครั้ง ถ้ายังไม่หายให้กด Connect SmartAIHub เพื่อออก token ใหม่จาก extension นี้";
+      return withContext("Token ยังไม่หมดอายุ แต่ request นี้ไม่มี device binding header กรุณากด Save connection อีกครั้ง ถ้ายังไม่หายให้กด Connect SmartAIHub เพื่อออก token ใหม่จาก extension นี้");
     }
     if (code === "extension_device_mismatch") {
-      return "Token นี้ผูกกับ Chrome Extension คนละตัว/คนละเครื่อง กรุณากด Connect SmartAIHub เพื่อออก token ใหม่จาก extension นี้";
+      return withContext("Token นี้ผูกกับ Chrome Extension คนละตัว/คนละเครื่อง กรุณากด Connect SmartAIHub เพื่อออก token ใหม่จาก extension นี้");
     }
     if (code === "extension_origin_mismatch") {
       const origin = extensionOrigin || "chrome-extension://<extension-id>";
-      return `Token นี้ออกให้ Chrome Extension ID คนละตัวกับตัวที่กำลังใช้อยู่ (${origin}) กรุณากด Replace token หรือ Connect SmartAIHub เพื่อออก token ใหม่จาก extension นี้`;
+      return withContext(`Token นี้ออกให้ Chrome Extension ID คนละตัวกับตัวที่กำลังใช้อยู่ (${origin}) กรุณากด Replace token หรือ Connect SmartAIHub เพื่อออก token ใหม่จาก extension นี้`);
     }
     if (code === "extension_token_mismatch" || code === "extension_pairing_expired" || code === "extension_pairing_inactive") {
-      return "Token นี้ถูก revoke หรือ pairing ไม่ตรงแล้ว กรุณากด Connect SmartAIHub เพื่อออก token ใหม่";
+      return withContext("Token นี้ถูก revoke หรือ pairing ไม่ตรงแล้ว กรุณากด Connect SmartAIHub เพื่อออก token ใหม่");
     }
     if (message === "local_ai_ollama_origin_forbidden" || message === "local_ai_http_403") {
       const origin = extensionOrigin || "chrome-extension://<extension-id>";
-      return `Ollama rejected the Chrome extension origin (403). Set OLLAMA_ORIGINS=${origin} or use OLLAMA_ORIGINS=* for development only, then restart Ollama.`;
+      return withContext(`Ollama rejected the Chrome extension origin (403). Set OLLAMA_ORIGINS=${origin} or use OLLAMA_ORIGINS=* for development only, then restart Ollama.`);
     }
     if (message === "local_ai_provider_not_allowed") {
-      return "Local AI provider is not selected. Choose Ollama for /api/chat, choose an OpenAI-compatible provider for /v1/chat/completions, or keep Auto with one of those endpoint paths.";
+      return withContext("Local AI provider is not selected. Choose Ollama for /api/chat, choose an OpenAI-compatible provider for /v1/chat/completions, or keep Auto with one of those endpoint paths.");
     }
-    if (typeof message === "string" && message.trim()) return message;
+    if (typeof message === "string" && message.trim()) return withContext(message);
   } catch {
     // Raw message is already plain text.
   }
@@ -2153,6 +2164,136 @@ async function appendDiagnosticLog(event: string, details: Record<string, unknow
   await chrome.storage.local.set({ [DIAGNOSTIC_LOG_KEY]: [...existing, entry].slice(-DIAGNOSTIC_LOG_LIMIT) });
 }
 
+async function requestCaptureJson<T>(input: {
+  url: string;
+  endpoint: string;
+  stage: string;
+  init: RequestInit;
+  bodyBytes?: number;
+  captureId?: string;
+}): Promise<T> {
+  const startedAt = Date.now();
+  const requestId = crypto.randomUUID();
+  const headers = new Headers(input.init.headers);
+  headers.set("X-Request-ID", requestId);
+  let response: Response;
+  try {
+    response = await fetch(input.url, { ...input.init, headers });
+  } catch (error: any) {
+    const message = String(error?.message ?? error ?? "Network request failed").slice(0, 240);
+    await appendDiagnosticLog("capture_request_failed", {
+      endpoint: input.endpoint,
+      stage: input.stage,
+      captureId: input.captureId,
+      requestId,
+      bodyBytes: input.bodyBytes,
+      durationMs: Date.now() - startedAt,
+      errorName: String(error?.name ?? "Error").slice(0, 80),
+      message,
+    }).catch(() => undefined);
+    throw new Error(JSON.stringify({
+      error: {
+        stage: input.stage,
+        captureId: input.captureId,
+        requestId,
+        code: "NETWORK_REQUEST_FAILED",
+        message: `ติดต่อ server ไม่สำเร็จระหว่าง${input.stage}: ${message}`,
+      },
+    }));
+  }
+
+  let responseText: string;
+  try {
+    responseText = await response.text();
+  } catch (error: any) {
+    const responseRequestId = response.headers.get("x-request-id") || requestId;
+    const message = String(error?.message ?? error ?? "Response read failed").slice(0, 180);
+    await appendDiagnosticLog("capture_response_read_failed", {
+      endpoint: input.endpoint,
+      stage: input.stage,
+      captureId: input.captureId,
+      httpStatus: response.status,
+      requestId: responseRequestId,
+      durationMs: Date.now() - startedAt,
+      errorName: String(error?.name ?? "Error").slice(0, 80),
+      message,
+    }).catch(() => undefined);
+    throw new Error(JSON.stringify({
+      error: {
+        stage: input.stage,
+        captureId: input.captureId,
+        httpStatus: response.status,
+        requestId: responseRequestId,
+        code: "RESPONSE_READ_FAILED",
+        message: `อ่านผลตอบกลับจาก server ไม่สำเร็จ: ${message}`,
+      },
+    }));
+  }
+  let payload: any = null;
+  if (responseText) {
+    try {
+      payload = JSON.parse(responseText);
+    } catch {
+      payload = { error: { code: "INVALID_SERVER_RESPONSE", message: `Server returned a non-JSON response (HTTP ${response.status})` } };
+    }
+  }
+  const apiError = payload?.error && typeof payload.error === "object" ? payload.error : {};
+  const responseRequestId = response.headers.get("x-request-id") || apiError.requestId || requestId;
+  await appendDiagnosticLog("capture_request_completed", {
+    endpoint: input.endpoint,
+    stage: input.stage,
+    captureId: input.captureId ?? payload?.captureId,
+    bodyBytes: input.bodyBytes,
+    httpStatus: response.status,
+    ok: response.ok,
+    durationMs: Date.now() - startedAt,
+    requestId: responseRequestId,
+    responseCode: apiError.code ?? undefined,
+    responseMessage: typeof apiError.message === "string" ? apiError.message.slice(0, 360) : undefined,
+    imageMirror: payload?.imageMirror ? {
+      status: payload.imageMirror.status,
+      jobId: payload.imageMirror.jobId,
+      requested: payload.imageMirror.requested,
+      mirrored: payload.imageMirror.mirrored,
+      failed: payload.imageMirror.failed,
+      totalBytes: payload.imageMirror.totalBytes,
+      maxCaptureBytes: payload.imageMirror.maxCaptureBytes,
+      durationMs: payload.imageMirror.durationMs,
+      errors: Array.isArray(payload.imageMirror.errors) ? payload.imageMirror.errors.slice(0, 10) : [],
+    } : undefined,
+  }).catch(() => undefined);
+
+  if (!response.ok) {
+    throw new Error(JSON.stringify({
+      error: {
+        stage: input.stage,
+        captureId: input.captureId,
+        httpStatus: response.status,
+        requestId: responseRequestId,
+        limitBytes: apiError.limitBytes,
+        receivedBytes: apiError.receivedBytes,
+        code: apiError.code ?? "HTTP_REQUEST_FAILED",
+        message: typeof apiError.message === "string" && apiError.message.trim()
+          ? apiError.message.trim().slice(0, 500)
+          : `Server ตอบกลับ HTTP ${response.status} โดยไม่มีรายละเอียด error`,
+      },
+    }));
+  }
+  if (!payload || typeof payload !== "object") {
+    throw new Error(JSON.stringify({
+      error: {
+        stage: input.stage,
+        captureId: input.captureId,
+        httpStatus: response.status,
+        requestId: responseRequestId,
+        code: "INVALID_SERVER_RESPONSE",
+        message: "Server ตอบกลับสำเร็จแต่รูปแบบข้อมูลไม่ถูกต้อง",
+      },
+    }));
+  }
+  return payload as T;
+}
+
 const TIKTOK_START_URLS = [
   { label: "TikTok Showcase", url: "https://shop.tiktok.com/streamer/showcase/product/list" },
   { label: "TikTok Shop TH", url: "https://www.tiktok.com/shop/th?source=ecommerce_shoppingguide" },
@@ -2212,6 +2353,7 @@ export default function App() {
   const [progress, setProgress] = useState<ProgressStep[]>(CAPTURE_STEPS.map((label) => ({ label, status: "pending" })));
   const [status, setStatus] = useState("Ready");
   const [error, setError] = useState("");
+  const [captureNotice, setCaptureNotice] = useState("");
   const [extensionUpdateNotice, setExtensionUpdateNotice] = useState<ExtensionUpdateNotice>(null);
   const [localAISettings, setLocalAISettings] = useState<LocalAISettings>(defaultLocalAISettings);
   const extensionOrigin = `chrome-extension://${chrome.runtime.id}`;
@@ -3579,6 +3721,8 @@ export default function App() {
     if (!settings.token) throw new Error("กรุณาใส่ extension token ก่อน");
     if (commissionRateInvalid) throw new Error("Commission rate ต้องเป็นเปอร์เซ็นต์ 0-100");
     if (affiliateUrlInvalid) throw new Error("Affiliate link ต้องเป็น URL แบบ http(s)");
+    setError("");
+    setCaptureNotice("");
     const reviewedProduct = buildReviewedProductPayload({ product, editable, selectedImages, heroImageUrl });
     const currentSelectedImageUrls = Array.from(new Set(reviewedProduct.imageCandidates
       .filter((image) => image.selected && image.kind !== "related")
@@ -3620,45 +3764,93 @@ export default function App() {
       setStatus("Upload cancelled");
       return;
     }
-    setStatus("Creating capture draft");
-    updateProgress("Applying edits/selections", ["Detecting page", "Collecting DOM text", "Showing local review"]);
+    setStatus("Saving product draft and syncing selected images");
+    updateProgress("Saving draft & queueing image sync", ["Detecting page", "Collecting DOM text", "Showing local review"]);
     const domText = [
       evidence.domHeader ? product.rawDomText.slice(0, 30_000) : "",
       evidence.domDescription ? editable.descriptionText : "",
     ].filter(Boolean).join("\n\n");
     const htmlBlocks = evidence.rawHtmlBlocks ? product.htmlBlocks : product.htmlBlocks.map((block) => ({ ...block, outerHTML: undefined }));
-    const draft = await fetch(`${serverBaseUrl}/api/marketplace-captures/captures`, {
-      method: "POST",
-      headers: await extensionAuthHeaders("application/json"),
-      body: JSON.stringify({
-        platform: product.platform,
-        sourceUrl: product.sourceUrl,
-        originalSourceUrl: product.originalSourceUrl,
-        cleanSourceUrl: product.cleanSourceUrl,
-        canonicalSourceUrl: product.canonicalSourceUrl,
-        productPageUrl: product.productPageUrl || product.canonicalSourceUrl || product.cleanSourceUrl || product.sourceUrl,
-        sourceUrlFormat: product.sourceUrlFormat,
-        pageType: product.pageType,
-        externalProductId: product.externalProductId,
-        externalShopId: product.externalShopId,
-        affiliateUrl: reviewedProduct.affiliateUrl,
-        pageTitle: product.pageTitle,
-        domText,
-        htmlBlocks,
-        imageCandidates: selected,
-        rawPayload: {
-          ...reviewedProduct,
-          productPageUrl: reviewedProduct.productPageUrl || reviewedProduct.canonicalSourceUrl || reviewedProduct.cleanSourceUrl || reviewedProduct.sourceUrl,
-          imageCandidates: selected,
-          brand: editable.brand,
-          heroImageUrl,
-          dataQualityWarnings,
-        },
-      }),
+    const compactReviewedProduct = Object.fromEntries(
+      Object.entries(reviewedProduct).filter(([key]) => !["rawDomText", "htmlBlocks", "imageCandidates"].includes(key)),
+    );
+    const draftPayload = {
+      platform: product.platform,
+      sourceUrl: product.sourceUrl,
+      originalSourceUrl: product.originalSourceUrl,
+      cleanSourceUrl: product.cleanSourceUrl,
+      canonicalSourceUrl: product.canonicalSourceUrl,
+      productPageUrl: product.productPageUrl || product.canonicalSourceUrl || product.cleanSourceUrl || product.sourceUrl,
+      sourceUrlFormat: product.sourceUrlFormat,
+      pageType: product.pageType,
+      externalProductId: product.externalProductId,
+      externalShopId: product.externalShopId,
+      affiliateUrl: reviewedProduct.affiliateUrl,
+      pageTitle: product.pageTitle,
+      domText,
+      htmlBlocks,
+      imageCandidates: selected,
+      rawPayload: {
+        ...compactReviewedProduct,
+        productPageUrl: reviewedProduct.productPageUrl || reviewedProduct.canonicalSourceUrl || reviewedProduct.cleanSourceUrl || reviewedProduct.sourceUrl,
+        brand: editable.brand,
+        heroImageUrl,
+        dataQualityWarnings,
+      },
+    };
+    const draftBody = JSON.stringify(draftPayload);
+    const draftBodyBytes = new TextEncoder().encode(draftBody).byteLength;
+    await appendDiagnosticLog("capture_upload_started", {
+      platform: product.platform,
+      imageCandidateCount: selected.length,
+      htmlBlockCount: htmlBlocks.length,
+      rawHtmlIncluded: evidence.rawHtmlBlocks,
+      domTextChars: domText.length,
+      bodyBytes: draftBodyBytes,
+      screenshotCount: Number(evidence.headerScreenshot) + Number(evidence.descriptionScreenshot),
+    }).catch(() => undefined);
+    const draftJson = await requestCaptureJson<{
+      captureId?: string;
+      next: { uploadAssets: string; analyze: string };
+      imageMirror?: { status: string; jobId?: string; requested?: number; mirrored?: number; failed?: number; totalBytes?: number; maxCaptureBytes?: number; errors?: Array<{ candidateIndex?: number; host?: string | null; code?: string; message?: string }> } | null;
+    }>({
+      url: `${serverBaseUrl}/api/marketplace-captures/captures`,
+      endpoint: "create_capture_draft",
+      stage: "บันทึกสินค้าและ sync รูป",
+      bodyBytes: draftBodyBytes,
+      init: {
+        method: "POST",
+        headers: await extensionAuthHeaders("application/json"),
+        body: draftBody,
+      },
     });
-    if (!draft.ok) throw new Error(await draft.text());
-    const draftJson = await draft.json();
     const captureId = typeof draftJson.captureId === "string" ? draftJson.captureId : "";
+    if (!captureId || !draftJson.next?.uploadAssets || !draftJson.next?.analyze) {
+      throw new Error(JSON.stringify({
+        error: {
+          stage: "บันทึกสินค้าและ sync รูป",
+          captureId: captureId || undefined,
+          code: "INVALID_CAPTURE_DRAFT_RESPONSE",
+          message: "Server บันทึกคำขอแล้วแต่ไม่ได้ส่ง capture ID หรือขั้นตอนถัดไปกลับมา",
+        },
+      }));
+    }
+    if (draftJson.imageMirror?.status === "queued") {
+      const queuedCount = Number(draftJson.imageMirror.requested ?? selected.length);
+      const jobDetail = draftJson.imageMirror.jobId ? ` Job ID: ${draftJson.imageMirror.jobId}.` : "";
+      setCaptureNotice(`บันทึกข้อมูลสินค้าแล้ว กำลัง sync รูป ${queuedCount} รูปในเบื้องหลัง${jobDetail}`);
+    } else if (draftJson.imageMirror?.status === "partial" || draftJson.imageMirror?.status === "failed" || draftJson.imageMirror?.status === "queue_failed") {
+      const mirroredCount = Number(draftJson.imageMirror.mirrored ?? 0);
+      const requestedCount = Number(draftJson.imageMirror.requested ?? selected.length);
+      const firstImageError = draftJson.imageMirror.errors?.[0];
+      const failedImage = Number.isInteger(firstImageError?.candidateIndex) && Number(firstImageError?.candidateIndex) >= 0
+        ? `รูปที่ ${Number(firstImageError?.candidateIndex) + 1}${firstImageError?.host ? ` (${firstImageError.host})` : ""}`
+        : "ชุดรูปภาพ";
+      const detail = firstImageError?.message
+        ? ` รายละเอียด: ${failedImage}${firstImageError.code ? ` [${firstImageError.code}]` : ""}: ${firstImageError.message}`
+        : "";
+      setCaptureNotice(`บันทึกข้อมูลสินค้าแล้ว แต่ sync รูปได้ ${mirroredCount}/${requestedCount} รูป${detail}`);
+    }
     if (captureId && insightMatchesCurrentProduct && productBrief && sanitizedAIInput) {
       try {
         setStatus("Syncing AI insights to capture");
@@ -3685,7 +3877,7 @@ export default function App() {
         setError(`AI insight sync failed: ${userFriendlyErrorMessage(err, extensionOrigin)}`);
       }
     }
-    updateProgress("Uploading selected evidence", ["Detecting page", "Collecting DOM text", "Showing local review", "Applying edits/selections"]);
+    updateProgress("Uploading selected evidence", ["Detecting page", "Collecting DOM text", "Showing local review", "Saving draft & queueing image sync"]);
 
     async function uploadScreenshot(section: "product_header" | "description", fileName: string, sortOrder: number) {
       if (section === "product_header") {
@@ -3696,19 +3888,49 @@ export default function App() {
         await sendToContent("SCROLL_PRODUCT_DESCRIPTION").catch(() => undefined);
         await delay(800);
       }
-      const screenshot = await chrome.runtime.sendMessage({ type: "CAPTURE_VISIBLE_TAB" });
+      const screenshot = await chrome.runtime.sendMessage({ type: "CAPTURE_VISIBLE_TAB" }).catch((error: any) => ({
+        ok: false,
+        error: String(error?.message ?? error ?? "Chrome screenshot request failed").slice(0, 240),
+      }));
       if (screenshot?.ok) {
         const form = new FormData();
-        form.set("file", dataUrlToBlob(screenshot.dataUrl), fileName);
+        const screenshotBlob = dataUrlToBlob(screenshot.dataUrl);
+        form.set("file", screenshotBlob, fileName);
         form.set("kind", "screenshot");
         form.set("section", section);
         form.set("metadata", JSON.stringify({ source: "visible_tab", sortOrder }));
-        const upload = await fetch(`${serverBaseUrl}${draftJson.next.uploadAssets}`, {
-          method: "POST",
-          headers: await extensionAuthHeaders(),
-          body: form,
-        });
-        if (!upload.ok) throw new Error(await upload.text());
+        const fileBytes = screenshotBlob.size;
+        try {
+          await requestCaptureJson({
+            url: `${serverBaseUrl}${draftJson.next.uploadAssets}`,
+            endpoint: `upload_screenshot_${section}`,
+            stage: `อัปโหลดภาพหน้าจอ ${section}`,
+            captureId,
+            bodyBytes: Math.floor(fileBytes),
+            init: {
+              method: "POST",
+              headers: await extensionAuthHeaders(),
+              body: form,
+            },
+          });
+        } catch (error: any) {
+          const detail = userFriendlyErrorMessage(error, extensionOrigin);
+          await appendDiagnosticLog("capture_optional_evidence_failed", {
+            captureId,
+            section,
+            fileBytes,
+            message: detail,
+          }).catch(() => undefined);
+          setCaptureNotice((current) => [current, `บันทึกสินค้าแล้ว แต่ไม่สามารถแนบภาพหน้าจอ ${section} ได้: ${detail}`].filter(Boolean).join(" | "));
+        }
+      } else {
+        const message = String(screenshot?.error ?? "Chrome ไม่สามารถจับภาพหน้าจอได้").slice(0, 240);
+        await appendDiagnosticLog("capture_screenshot_failed", {
+          captureId,
+          section,
+          message,
+        }).catch(() => undefined);
+        setCaptureNotice((current) => [current, `ข้ามภาพหน้าจอ ${section}: ${message}`].filter(Boolean).join(" | "));
       }
     }
     if (evidence.headerScreenshot) {
@@ -3721,14 +3943,30 @@ export default function App() {
     }
 
     setStatus("Analyzing capture");
-    updateProgress("Calling LLM extraction", ["Detecting page", "Collecting DOM text", "Showing local review", "Applying edits/selections", "Uploading selected evidence"]);
-    const analyze = await fetch(`${serverBaseUrl}${draftJson.next.analyze}`, {
-      method: "POST",
-      headers: await extensionAuthHeaders("application/json"),
-      body: JSON.stringify({ forceRerun: false, language: "th" }),
+    updateProgress("Calling LLM extraction", ["Detecting page", "Collecting DOM text", "Showing local review", "Saving draft & queueing image sync", "Uploading selected evidence"]);
+    const analyzeBody = JSON.stringify({ forceRerun: false, language: "th" });
+    const analyzeJson = await requestCaptureJson<{ previewUrl: string }>({
+      url: `${serverBaseUrl}${draftJson.next.analyze}`,
+      endpoint: "analyze_capture",
+      stage: "วิเคราะห์ข้อมูลสินค้า",
+      captureId,
+      bodyBytes: new TextEncoder().encode(analyzeBody).byteLength,
+      init: {
+        method: "POST",
+        headers: await extensionAuthHeaders("application/json"),
+        body: analyzeBody,
+      },
     });
-    if (!analyze.ok) throw new Error(await analyze.text());
-    const analyzeJson = await analyze.json();
+    if (!analyzeJson.previewUrl) {
+      throw new Error(JSON.stringify({
+        error: {
+          stage: "วิเคราะห์ข้อมูลสินค้า",
+          captureId,
+          code: "PREVIEW_URL_MISSING",
+          message: "วิเคราะห์ข้อมูลเสร็จแต่ server ไม่ได้ส่งลิงก์ Preview กลับมา",
+        },
+      }));
+    }
     setStatus("Preview ready");
     markProgressDone();
     if (queuedCurrentProduct) removeQueue(candidateStableKey(queuedCurrentProduct));
@@ -4651,6 +4889,15 @@ export default function App() {
     try {
       await action();
     } catch (err: any) {
+      const failedStep = progress.find((step) => step.status === "active");
+      if (activeTab === "capture" && failedStep) {
+        await appendDiagnosticLog("capture_flow_failed", {
+          stage: failedStep.label,
+          errorName: String(err?.name ?? "Error").slice(0, 80),
+          errorCode: extensionAuthErrorCode(err) || undefined,
+          message: userFriendlyErrorMessage(err, extensionOrigin).slice(0, 600),
+        }).catch(() => undefined);
+      }
       setError(userFriendlyErrorMessage(err, extensionOrigin));
       if (shouldReplaceExtensionToken(err)) {
         setTokenEditorOpen(true);
@@ -5060,7 +5307,7 @@ export default function App() {
         </button>
       </div>
 
-      {error ? <div className="section error">{error}</div> : null}
+      {error && activeTab !== "capture" ? <div className="section error" role="alert">{error}</div> : null}
 
       {activeTab === "config" ? (
       <div className="tab-panel" role="tabpanel" aria-label="Config">
@@ -5090,7 +5337,7 @@ export default function App() {
                 ))}
               </div>
             ) : (
-              <div className="muted" style={{ marginTop: 8 }}>No logs loaded. Click Load logs after reproducing a scan, link click, or Magnific drop.</div>
+              <div className="muted" style={{ marginTop: 8 }}>No logs loaded. Click Load logs after reproducing an upload/capture failure, scan, link click, or Magnific drop.</div>
             )}
           </div>
           <div className="grid" style={{ marginTop: 10 }}>
@@ -6757,6 +7004,8 @@ export default function App() {
             <span>{step.label}</span>
           </div>
         ))}
+        {error && activeTab === "capture" ? <p className="section error" role="alert">{error}</p> : null}
+        {captureNotice ? <p className="section warning" role="status">{captureNotice}</p> : null}
       </div>
 
       {product || liveProduct ? (

@@ -7,6 +7,7 @@ import {
   marketplaceExtensionPairings,
   marketplaceCaptureAssets,
   marketplaceCaptureSessions,
+  workerJobs,
   marketplaceProductImages,
   marketplaceProducts,
 } from "../../drizzle/schema";
@@ -20,7 +21,12 @@ import {
   type CreateMarketplaceCaptureDraftInput,
 } from "@shared/marketplaceCapture";
 import { marketplaceCaptureError } from "./marketplaceCaptureConfig";
-import { mirrorMarketplaceImageCandidates } from "./marketplaceAssetService";
+import {
+  enqueueMarketplaceCaptureImageMirrorJob,
+  mergeMarketplaceCaptureImageMirrorState,
+  sanitizeMarketplaceImageMirrorErrorMessage,
+  type MarketplaceCaptureImageMirrorState,
+} from "./marketplaceCaptureImageMirrorJob";
 import { marketplaceAssetMediaUrl, marketplaceMediaUrl } from "./marketplaceMediaUrl";
 import { marketplaceOwnerTenantScope } from "./marketplaceTenantScope";
 
@@ -292,6 +298,17 @@ export async function createMarketplaceCaptureDraft(input: CreateMarketplaceCapt
   const affiliateUrl = normalizeOptionalHttpUrl(parsed.affiliateUrl ?? (parsed.rawPayload as Record<string, unknown>)?.affiliateUrl);
   const now = new Date();
   const db = getDb();
+  const imageMirrorGeneration = parsed.imageCandidates.length > 0 ? id("imgmirror") : null;
+  const queuedImageMirror: MarketplaceCaptureImageMirrorState | null = imageMirrorGeneration
+    ? {
+      status: "queued",
+      generation: imageMirrorGeneration,
+      requested: parsed.imageCandidates.length,
+      mirrored: 0,
+      failed: 0,
+      queuedAt: now.toISOString(),
+    }
+    : null;
   const rawPayloadJson = {
     ...(parsed.rawPayload as Record<string, unknown>),
     affiliateUrl,
@@ -302,6 +319,7 @@ export async function createMarketplaceCaptureDraft(input: CreateMarketplaceCapt
     sourceUrlFormat: parsed.sourceUrlFormat ?? shopeeUrl?.format ?? tiktokUrl?.format,
     shopeeUrl,
     tiktokUrl,
+    ...(queuedImageMirror ? { marketplaceImageMirror: queuedImageMirror } : {}),
   };
 
   let existingCapture: typeof marketplaceCaptureSessions.$inferSelect | null = null;
@@ -378,53 +396,72 @@ export async function createMarketplaceCaptureDraft(input: CreateMarketplaceCapt
     });
   }
 
-  if (parsed.imageCandidates.length > 0) {
-    const payload = parsed.rawPayload as Record<string, any>;
-    const shopName = typeof payload.shopName === "string"
-      ? payload.shopName
-      : typeof payload.shopNameText === "string"
-        ? payload.shopNameText
-        : typeof payload.shop?.name === "string"
-          ? payload.shop.name as string
-          : null;
-
-    const mirrored = await mirrorMarketplaceImageCandidates({
-      captureId,
-      userId: auth.userId,
-      tenantId: auth.tenantId,
-      candidates: parsed.imageCandidates,
-      productName: String(payload.productName ?? parsed.pageTitle ?? ""),
-      productDescription: String(payload.descriptionText ?? ""),
-      platform: parsed.platform,
-      sourceUrl,
-      externalShopId,
-      externalProductId,
-      shopName,
-    });
-    await db.update(marketplaceCaptureSessions)
-      .set({
-        imageCandidatesJson: mirrored.imageCandidates,
-        rawPayloadJson: {
-          ...rawPayloadJson,
-          marketplaceImageMirror: {
-            requested: parsed.imageCandidates.length,
-            mirrored: mirrored.imageCandidates.length,
-            failed: mirrored.errors.length,
-            errors: mirrored.errors.slice(0, 10),
-          },
-        },
-        updatedAt: new Date(),
-      })
-      .where(and(
-        eq(marketplaceCaptureSessions.id, captureId),
-        eq(marketplaceCaptureSessions.userId, auth.userId),
-        marketplaceOwnerTenantScope(marketplaceCaptureSessions.tenantId, auth.tenantId),
-      ));
+  let imageMirror = queuedImageMirror;
+  if (queuedImageMirror && imageMirrorGeneration) {
+    try {
+      if (!auth.tenantId) throw new Error("MARKETPLACE_CAPTURE_IMAGE_MIRROR_TENANT_REQUIRED");
+      const job = await enqueueMarketplaceCaptureImageMirrorJob({
+        captureId,
+        generation: imageMirrorGeneration,
+        userId: auth.userId,
+        tenantId: auth.tenantId,
+      });
+      imageMirror = { ...queuedImageMirror, jobId: job.jobId };
+      // Merge only the job reference. A fast worker may already have changed
+      // the state to processing/completed, so do not overwrite that state.
+      await mergeMarketplaceCaptureImageMirrorState({
+        captureId,
+        generation: imageMirrorGeneration,
+        userId: auth.userId,
+        tenantId: auth.tenantId,
+        state: { jobId: job.jobId },
+      }).catch((persistError: any) => {
+        console.error("[marketplace-capture] image mirror job reference persistence failed", {
+          captureId,
+          jobId: job.jobId,
+          code: String(persistError?.code ?? "database_error").slice(0, 80),
+          message: sanitizeMarketplaceImageMirrorErrorMessage(persistError?.message ?? persistError),
+        });
+      });
+    } catch (error: any) {
+      const code = String(error?.code ?? "image_mirror_queue_failed").slice(0, 80);
+      const message = sanitizeMarketplaceImageMirrorErrorMessage(error?.message ?? error ?? "Image mirror could not be queued");
+      imageMirror = {
+        ...queuedImageMirror,
+        status: "queue_failed",
+        failed: parsed.imageCandidates.length,
+        errors: [{ candidateIndex: -1, host: null, code, message }],
+        finishedAt: new Date().toISOString(),
+      };
+      console.error("[marketplace-capture] image mirror job admission failed; keeping product draft", {
+        captureId,
+        platform: parsed.platform,
+        candidateCount: parsed.imageCandidates.length,
+        code,
+        message,
+      });
+      const rawPayloadWithFailure = { ...rawPayloadJson, marketplaceImageMirror: imageMirror };
+      await db.update(marketplaceCaptureSessions)
+        .set({ rawPayloadJson: rawPayloadWithFailure, updatedAt: new Date() })
+        .where(and(
+          eq(marketplaceCaptureSessions.id, captureId),
+          eq(marketplaceCaptureSessions.userId, auth.userId),
+          marketplaceOwnerTenantScope(marketplaceCaptureSessions.tenantId, auth.tenantId),
+        ))
+        .catch((persistError: any) => {
+          console.error("[marketplace-capture] image mirror queue failure persistence failed", {
+            captureId,
+            code: String(persistError?.code ?? "database_error").slice(0, 80),
+            message: String(persistError?.message ?? persistError).slice(0, 240),
+          });
+        });
+    }
   }
 
   return {
     captureId,
     status: "captured",
+    imageMirror,
     uploadUrlMode: "multipart",
     next: {
       uploadAssets: `/api/marketplace-captures/captures/${captureId}/assets`,
@@ -449,7 +486,16 @@ export async function getMarketplaceCaptureForUser(captureId: string, auth: { us
     await db.update(marketplaceCaptureSessions)
       .set({
         affiliateUrl: enriched.capture.affiliateUrl,
-        rawPayloadJson: enriched.capture.rawPayloadJson,
+          rawPayloadJson: sql`CASE
+            WHEN ${marketplaceCaptureSessions.rawPayloadJson} ? 'marketplaceImageMirror'
+              THEN jsonb_set(
+                ${JSON.stringify(enriched.capture.rawPayloadJson)}::jsonb,
+                '{marketplaceImageMirror}',
+                ${marketplaceCaptureSessions.rawPayloadJson}->'marketplaceImageMirror',
+                true
+              )
+            ELSE ${JSON.stringify(enriched.capture.rawPayloadJson)}::jsonb
+          END`,
         normalizedResultJson: enriched.capture.normalizedResultJson,
         updatedAt: new Date(),
       })
@@ -466,8 +512,33 @@ export async function getMarketplaceCaptureForUser(captureId: string, auth: { us
       marketplaceOwnerTenantScope(marketplaceCaptureAssets.tenantId, auth.tenantId),
     ))
     .orderBy(marketplaceCaptureAssets.sortOrder, marketplaceCaptureAssets.createdAt);
+  const rawPayload = asRecord(enriched.capture.rawPayloadJson);
+  const imageMirror = asRecord(rawPayload.marketplaceImageMirror);
+  const [imageMirrorJob] = imageMirror.jobId && auth.tenantId
+    ? await db.select({
+      status: workerJobs.status,
+      progressJson: workerJobs.progressJson,
+      errorCode: workerJobs.errorCode,
+      failureReason: workerJobs.failureReason,
+    }).from(workerJobs).where(and(
+      eq(workerJobs.id, String(imageMirror.jobId)),
+      eq(workerJobs.tenantId, auth.tenantId),
+      eq(workerJobs.requestedByUserId, auth.userId),
+      eq(workerJobs.jobType, "marketplace_capture.image_mirror"),
+    )).limit(1)
+    : [];
+  const imageMirrorProgress = asRecord(imageMirrorJob?.progressJson);
   return {
     capture: enriched.capture,
+    imageMirrorJob: imageMirrorJob ? {
+      status: imageMirrorJob.status,
+      progress: Number.isFinite(imageMirrorProgress.progress) ? Number(imageMirrorProgress.progress) : undefined,
+      stage: typeof imageMirrorProgress.stage === "string" ? imageMirrorProgress.stage : undefined,
+      errorCode: imageMirrorJob.errorCode ?? undefined,
+      failureReason: imageMirrorJob.failureReason
+        ? sanitizeMarketplaceImageMirrorErrorMessage(imageMirrorJob.failureReason)
+        : undefined,
+    } : null,
     assets: assets.map((asset) => ({
       ...asset,
       url: marketplaceAssetMediaUrl(asset),
