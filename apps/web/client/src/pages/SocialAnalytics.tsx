@@ -720,6 +720,34 @@ export default function SocialAnalytics() {
             </VStack>
 
             <VStack gap={3}>
+              <Heading level={2}>{t("analytics.allPagesTrend.title")}</Heading>
+              <Text type="supporting">
+                {t("analytics.allPagesTrend.description", {
+                  count: pages.length,
+                })}
+              </Text>
+              <Text type="supporting">
+                {t("analytics.trend.scaleNote")}
+              </Text>
+              {data.allPagesHasData ? (
+                <TrendChart
+                  daily={data.allPagesDaily}
+                  labels={trendLabels}
+                  pointHint={t("analytics.trend.pointHint")}
+                  formatPointValue={(metric, date, value) =>
+                    t("analytics.trend.pointValue", {
+                      metric: trendLabels[metric],
+                      date,
+                      value: numberLabel(value),
+                    })
+                  }
+                />
+              ) : (
+                <Text type="supporting">{t("analytics.noData")}</Text>
+              )}
+            </VStack>
+
+            <VStack gap={3}>
               <Heading level={2}>{t("analytics.posts.title")}</Heading>
               <Text type="supporting">{t("analytics.posts.description")}</Text>
               {postRows.length ? (

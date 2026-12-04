@@ -606,6 +606,8 @@
   "analytics.metricsCohortNote": "Views, likes, engagements, and new follows are daily totals. Comments and shares are lifetime totals from posts published in the selected period.",
   "analytics.trend.title": "Daily trends",
   "analytics.trend.description": "Daily direction for views, likes, and engagements",
+  "analytics.allPagesTrend.title": "Combined trends across all Pages",
+  "analytics.allPagesTrend.description": "Daily views, likes, and engagements summed across all {{count}} connected Pages",
   "analytics.trend.scaleNote": "Each line has its own numeric scale. Tap the chart or focus a point to see the exact date and count.",
   "analytics.trend.pointHint": "Tap anywhere along a chart row or focus a point to see its exact date and count. The value stays visible until you select another point.",
   "analytics.trend.pointValue": "{{metric}} • {{date}}: {{value}}",

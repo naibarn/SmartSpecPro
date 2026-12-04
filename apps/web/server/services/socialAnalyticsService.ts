@@ -659,6 +659,42 @@ async function readDailyRows(input: {
   `);
 }
 
+async function readAllPagesDailyRows(input: {
+  tenantId: string;
+  userId: number;
+  dateFrom: string;
+  dateTo: string;
+}): Promise<DailyRow[]> {
+  const db = await getDb();
+  if (!db)
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Database not available",
+    });
+  return db.execute(sql<DailyRow[]>`
+    SELECT analytics."metricDate"::text AS metric_date,
+      SUM(analytics."views")::text AS views,
+      SUM(analytics."likes")::text AS likes,
+      SUM(analytics."engagements")::text AS engagements,
+      SUM(analytics."follows")::text AS follows
+    FROM "social_page_analytics_daily" AS analytics
+    INNER JOIN "social_pages" AS page
+      ON page."id" = analytics."pageId"
+      AND page."tenantId" = analytics."tenantId"
+    INNER JOIN "social_provider_connections" AS connection
+      ON connection."id" = page."connectionId"
+      AND connection."tenantId" = page."tenantId"
+    WHERE analytics."tenantId" = ${input.tenantId}
+      AND connection."userId" = ${input.userId}
+      AND connection."provider" = 'meta'
+      AND connection."status" = 'active'
+      AND page."status" = 'active'
+      AND analytics."metricDate" BETWEEN ${input.dateFrom}::date AND ${input.dateTo}::date
+    GROUP BY analytics."metricDate"
+    ORDER BY analytics."metricDate" ASC
+  `);
+}
+
 async function readPostRows(input: {
   tenantId: string;
   pageId: number;
@@ -802,6 +838,7 @@ export async function getSocialAnalyticsDashboard(input: {
   const previousFrom = addDays(previousTo, -(dayCount - 1));
   const [
     daily,
+    allPagesDaily,
     previousDaily,
     posts,
     previousPosts,
@@ -811,6 +848,12 @@ export async function getSocialAnalyticsDashboard(input: {
     readDailyRows({
       tenantId: input.tenantId,
       pageId: input.pageId,
+      dateFrom,
+      dateTo,
+    }),
+    readAllPagesDailyRows({
+      tenantId: input.tenantId,
+      userId: input.userId,
       dateFrom,
       dateTo,
     }),
@@ -884,6 +927,8 @@ export async function getSocialAnalyticsDashboard(input: {
       ),
     },
     daily: toDailyTrend(daily, dateFrom, dateTo),
+    allPagesDaily: toDailyTrend(allPagesDaily, dateFrom, dateTo),
+    allPagesHasData: allPagesDaily.length > 0,
     metricCoverage: {
       viewsDays: daily.filter(row => asNumber(row.views) !== null).length,
       likesDays: daily.filter(row => asNumber(row.likes) !== null).length,
