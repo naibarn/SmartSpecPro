@@ -55,6 +55,9 @@ export default function MarketplaceCapturePreview() {
   const analyzeMutation = trpc.marketplaceCapture.analyzeCapture.useMutation({
     onSuccess: () => utils.marketplaceCapture.getCapture.invalidate({ captureId }),
   });
+  const retryImageMirrorMutation = trpc.marketplaceCapture.retryImageMirror.useMutation({
+    onSuccess: () => utils.marketplaceCapture.getCapture.invalidate({ captureId }),
+  });
   const saveDraftMutation = trpc.marketplaceCapture.saveDraftEdits.useMutation({
     onSuccess: () => utils.marketplaceCapture.getCapture.invalidate({ captureId }),
   });
@@ -84,6 +87,10 @@ export default function MarketplaceCapturePreview() {
   const imageMirrorJobFailed = ["failed", "canceled", "cancelled", "expired"].includes(String(imageMirrorJob?.status ?? ""));
   const imageMirrorPending = (imageMirror?.status === "queued" || imageMirror?.status === "processing") && !imageMirrorJobFailed;
   const imageMirrorIncomplete = imageMirrorJobFailed || imageMirror?.status === "partial" || imageMirror?.status === "failed" || imageMirror?.status === "queue_failed";
+  const imageMirrorErrorCode = imageMirrorJob?.errorCode ?? imageMirror.errors?.[0]?.code;
+  const imageMirrorCanRetry = ["queue_failed", "partial", "failed"].includes(String(imageMirror?.status ?? ""))
+    && Array.isArray(capture?.imageCandidatesJson)
+    && capture.imageCandidatesJson.length > 0;
   const extraction = useMemo(() => (capture?.normalizedResultJson ?? capture?.llmResultJson ?? {}) as any, [capture]);
   const [form, setForm] = useState<ProductFormValue>(() => productFormFromExtraction({}));
   const [images, setImages] = useState<ProductImageSelection>({ main: [], description: [], review: [], relatedExcluded: [], coverAssetId: null });
@@ -249,9 +256,27 @@ export default function MarketplaceCapturePreview() {
           </p>
         ) : null}
         {imageMirrorIncomplete ? (
-          <p className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            sync รูปได้บางส่วน ({imageMirror.mirrored ?? 0}/{imageMirror.requested ?? 0}) — {imageMirrorJob?.failureReason ?? imageMirrorJob?.errorCode ?? imageMirror.errors?.[0]?.message ?? "เปิด Refresh หรือตรวจสอบ log หากต้องการรายละเอียด"}
-          </p>
+          <section className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+            <p className="m-0 break-words">
+              {imageMirror.status === "queue_failed" ? "จัดคิว sync รูปไม่สำเร็จ" : "sync รูปได้ไม่ครบ"} ({imageMirror.mirrored ?? 0}/{imageMirror.requested ?? 0}) — {imageMirrorJob?.failureReason ?? imageMirror.errors?.[0]?.message ?? "ไม่สามารถ sync รูปได้ กรุณาลองอีกครั้งหรือตรวจสอบ log"}
+            </p>
+            {imageMirrorErrorCode ? <p className="mt-1 break-words font-mono text-xs">รหัสข้อผิดพลาด: {imageMirrorErrorCode}</p> : null}
+            {imageMirrorCanRetry ? (
+              <button
+                type="button"
+                className="mt-2 rounded-md border border-amber-300 bg-white px-3 py-2 font-medium disabled:opacity-60"
+                disabled={retryImageMirrorMutation.isPending}
+                onClick={() => retryImageMirrorMutation.mutate({ captureId })}
+              >
+                {retryImageMirrorMutation.isPending ? "กำลังจัดคิว sync รูป..." : "ลอง sync รูปอีกครั้ง"}
+              </button>
+            ) : null}
+            {retryImageMirrorMutation.error ? (
+              <p className="mt-2 break-words text-red-800" role="alert">
+                จัดคิว sync รูปไม่สำเร็จ: {mutationErrorMessage(retryImageMirrorMutation.error)}
+              </p>
+            ) : null}
+          </section>
         ) : null}
 
         {confirmMutation.isPending ? (

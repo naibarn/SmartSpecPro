@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { getDb } from "../db";
 import {
   marketplaceCandidateBatches,
@@ -14,6 +15,7 @@ import {
 import {
   categoryCandidatesUploadSchema,
   createMarketplaceCaptureDraftSchema,
+  imageCandidateSchema,
   marketplaceConfirmProductSchema,
   normalizeTextSnippet,
   parseShopeeProductUrl,
@@ -32,6 +34,31 @@ import { marketplaceOwnerTenantScope } from "./marketplaceTenantScope";
 
 function id(prefix: string) {
   return `${prefix}_${crypto.randomBytes(16).toString("hex")}`;
+}
+
+function imageMirrorQueueFailureDetails(error: any) {
+  const issues = Array.isArray(error?.issues) ? error.issues.slice(0, 8) : [];
+  const issueDetails = issues.map((issue: any) => ({
+    code: String(issue?.code ?? "validation_error").slice(0, 80),
+    path: Array.isArray(issue?.path) ? issue.path.map((part: unknown) => String(part).slice(0, 80)) : [],
+    keys: Array.isArray(issue?.keys) ? issue.keys.map((key: unknown) => String(key).slice(0, 80)) : undefined,
+    message: sanitizeMarketplaceImageMirrorErrorMessage(issue?.message ?? "Invalid image mirror request"),
+  }));
+  const code = String(issueDetails[0]?.code ?? error?.code ?? "image_mirror_queue_failed").slice(0, 80);
+  const message = issueDetails.length > 0
+    ? issueDetails.map((issue: (typeof issueDetails)[number]) => {
+      if (issue.code === "unrecognized_keys" && issue.keys?.length) {
+        return `Unexpected field(s): ${issue.keys.join(", ")}`;
+      }
+      const path = issue.path.length ? issue.path.join(".") : "request";
+      return `${path}: ${issue.message}`;
+    }).join("; ")
+    : String(error?.message ?? error ?? "Image mirror could not be queued");
+  return {
+    code,
+    message: sanitizeMarketplaceImageMirrorErrorMessage(message),
+    issues: issueDetails,
+  };
 }
 
 export function createMarketplaceId(prefix: string) {
@@ -424,8 +451,8 @@ export async function createMarketplaceCaptureDraft(input: CreateMarketplaceCapt
         });
       });
     } catch (error: any) {
-      const code = String(error?.code ?? "image_mirror_queue_failed").slice(0, 80);
-      const message = sanitizeMarketplaceImageMirrorErrorMessage(error?.message ?? error ?? "Image mirror could not be queued");
+      const failure = imageMirrorQueueFailureDetails(error);
+      const { code, message } = failure;
       imageMirror = {
         ...queuedImageMirror,
         status: "queue_failed",
@@ -439,6 +466,7 @@ export async function createMarketplaceCaptureDraft(input: CreateMarketplaceCapt
         candidateCount: parsed.imageCandidates.length,
         code,
         message,
+        issues: failure.issues,
       });
       const rawPayloadWithFailure = { ...rawPayloadJson, marketplaceImageMirror: imageMirror };
       await db.update(marketplaceCaptureSessions)
@@ -544,6 +572,121 @@ export async function getMarketplaceCaptureForUser(captureId: string, auth: { us
       url: marketplaceAssetMediaUrl(asset),
     })),
   };
+}
+
+export async function retryMarketplaceCaptureImageMirror(captureId: string, auth: { userId: number; tenantId?: string }) {
+  const tenantId = String(auth.tenantId ?? "").trim();
+  if (!tenantId) {
+    throw marketplaceCaptureError("image_mirror_tenant_required", "A tenant is required to retry image sync", 403);
+  }
+
+  const db = getDb();
+  const [capture] = await db.select().from(marketplaceCaptureSessions)
+    .where(and(
+      eq(marketplaceCaptureSessions.id, captureId),
+      eq(marketplaceCaptureSessions.userId, auth.userId),
+      marketplaceOwnerTenantScope(marketplaceCaptureSessions.tenantId, tenantId),
+      sql`${marketplaceCaptureSessions.status} NOT IN ('confirmed', 'discarded')`,
+    ))
+    .limit(1);
+  if (!capture) throw marketplaceCaptureError("capture_not_found", "Capture not found", 404);
+
+  const parsedCandidates = z.array(imageCandidateSchema).safeParse(capture.imageCandidatesJson);
+  if (!parsedCandidates.success || parsedCandidates.data.length === 0) {
+    throw marketplaceCaptureError("image_mirror_candidates_missing", "This capture has no valid product images to sync", 409);
+  }
+
+  const rawPayload = asRecord(capture.rawPayloadJson);
+  const previousState = asRecord(rawPayload.marketplaceImageMirror);
+  const previousGeneration = String(previousState.generation ?? "").trim();
+  if (!previousGeneration || !["queue_failed", "failed", "partial"].includes(String(previousState.status))) {
+    throw marketplaceCaptureError("image_mirror_not_retryable", "Image sync is already running or has no retryable failure", 409);
+  }
+
+  const generation = id("imgmirror");
+  const queuedAt = new Date().toISOString();
+  const queuedState: MarketplaceCaptureImageMirrorState = {
+    status: "queued",
+    generation,
+    requested: parsedCandidates.data.length,
+    mirrored: 0,
+    failed: 0,
+    queuedAt,
+  };
+  const [updated] = await db.update(marketplaceCaptureSessions)
+    .set({
+      rawPayloadJson: sql`coalesce(${marketplaceCaptureSessions.rawPayloadJson}, '{}'::jsonb) || jsonb_build_object(
+        'marketplaceImageMirror', ${JSON.stringify(queuedState)}::jsonb
+      )`,
+      updatedAt: new Date(),
+    })
+    .where(and(
+      eq(marketplaceCaptureSessions.id, captureId),
+      eq(marketplaceCaptureSessions.userId, auth.userId),
+      marketplaceOwnerTenantScope(marketplaceCaptureSessions.tenantId, tenantId),
+      sql`${marketplaceCaptureSessions.rawPayloadJson}->'marketplaceImageMirror'->>'generation' = ${previousGeneration}`,
+      sql`${marketplaceCaptureSessions.rawPayloadJson}->'marketplaceImageMirror'->>'status' IN ('queue_failed', 'failed', 'partial')`,
+      sql`${marketplaceCaptureSessions.status} NOT IN ('confirmed', 'discarded')`,
+    ))
+    .returning({ id: marketplaceCaptureSessions.id });
+  if (!updated) {
+    throw marketplaceCaptureError("image_mirror_retry_conflict", "Image sync state changed; refresh the capture and try again", 409);
+  }
+
+  let job: Awaited<ReturnType<typeof enqueueMarketplaceCaptureImageMirrorJob>>;
+  try {
+    job = await enqueueMarketplaceCaptureImageMirrorJob({
+      captureId,
+      generation,
+      userId: auth.userId,
+      tenantId,
+    });
+  } catch (error: any) {
+    const failure = imageMirrorQueueFailureDetails(error);
+    const { code, message } = failure;
+    await mergeMarketplaceCaptureImageMirrorState({
+      captureId,
+      generation,
+      userId: auth.userId,
+      tenantId,
+      state: {
+        status: "queue_failed",
+        failed: parsedCandidates.data.length,
+        errors: [{ candidateIndex: -1, host: null, code, message }],
+        finishedAt: new Date().toISOString(),
+      },
+    }).catch((persistError: any) => {
+      console.error("[marketplace-capture] image mirror retry failure persistence failed", {
+        captureId,
+        code: String(persistError?.code ?? "database_error").slice(0, 80),
+        message: sanitizeMarketplaceImageMirrorErrorMessage(persistError?.message ?? persistError),
+      });
+    });
+    console.error("[marketplace-capture] image mirror retry admission failed", {
+      captureId,
+      candidateCount: parsedCandidates.data.length,
+      code,
+      message,
+      issues: failure.issues,
+    });
+    throw marketplaceCaptureError("image_mirror_retry_failed", message, 503, true);
+  }
+
+  await mergeMarketplaceCaptureImageMirrorState({
+    captureId,
+    generation,
+    userId: auth.userId,
+    tenantId,
+    state: { jobId: job.jobId },
+  }).catch((persistError: any) => {
+    console.error("[marketplace-capture] image mirror retry job reference persistence failed", {
+      captureId,
+      jobId: job.jobId,
+      code: String(persistError?.code ?? "database_error").slice(0, 80),
+      message: sanitizeMarketplaceImageMirrorErrorMessage(persistError?.message ?? persistError),
+    });
+  });
+  return { status: "queued" as const, jobId: job.jobId, requested: parsedCandidates.data.length };
 }
 
 export async function saveMarketplaceCaptureDraftEdits(captureId: string, input: unknown, auth: { userId: number; tenantId?: string }) {

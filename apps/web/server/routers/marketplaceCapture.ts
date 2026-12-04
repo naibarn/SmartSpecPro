@@ -44,6 +44,7 @@ import {
   listMarketplaceCapturesForUser,
   saveMarketplaceCaptureDraftEdits,
   discardMarketplaceCapture,
+  retryMarketplaceCaptureImageMirror,
   getMarketplaceCaptureAdminOverview,
 } from "../services/marketplaceCaptureService";
 import { analyzeMarketplaceCapture } from "../services/marketplaceExtractionService";
@@ -696,6 +697,12 @@ export const marketplaceCaptureRouter = router({
     .input(z.object({ captureId: z.string().min(1).max(64) }))
     .query(async ({ input, ctx }) =>
       getMarketplaceCaptureForUser(input.captureId, authFromCtx(ctx))
+    ),
+
+  retryImageMirror: protectedProcedure
+    .input(z.object({ captureId: z.string().min(1).max(64) }))
+    .mutation(async ({ input, ctx }) =>
+      retryMarketplaceCaptureImageMirror(input.captureId, authFromCtx(ctx))
     ),
 
   listInsightsByCapture: protectedProcedure
