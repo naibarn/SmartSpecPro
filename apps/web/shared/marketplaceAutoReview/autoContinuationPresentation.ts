@@ -54,7 +54,7 @@ const NEXT_ACTION_BY_STAGE: Record<MarketplaceAutoContinuationStage, string> = {
   image_prompts: 'กด "ทำต่อจาก Run เดิม" เพื่อสร้าง Prompt ที่ยังขาด',
   images: 'กด "ทำต่อจาก Run เดิม" เพื่อสร้างภาพที่ยังขาด',
   speaker_matching:
-    'เติมและตรวจภาพที่ยังขาดให้ผ่านก่อน แล้วกด "ทำต่อจาก Run เดิม" เพื่อจับคู่ผู้พูดต่อ',
+    'แก้หรือสร้างภาพช็อตที่ยังไม่ผ่านให้ได้รับอนุมัติก่อน ปุ่ม "ทำต่อจาก Run เดิม" จึงจะกดได้',
   video_prompts: 'กด "ทำต่อจาก Run เดิม" เพื่อสร้าง Prompt วิดีโอที่ยังขาด',
   complete: "ตรวจ Prompt วิดีโอของแต่ละช็อตด้านล่าง",
 };

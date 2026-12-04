@@ -2703,6 +2703,32 @@ export function StagedCheckpointReviewPanel(props: {
         })
         .map(shot => shot.shotId)
     : [];
+  const autoContinuationBlockedImageShotIds =
+    autoContinuation?.status === "paused_error" &&
+    autoContinuation.stage === "speaker_matching" &&
+    autoContinuation.errorCode === "speaker_match_image_unavailable"
+      ? autoContinuationShots
+          .filter(shot => {
+            const needsSpeakerMatch =
+              (dialogueSpeakerLabels(shot.dialogue).length > 0 ||
+                Boolean(shot.speakerFallbackName?.trim())) &&
+              !isSpeakerMappingComplete(shot);
+            if (!needsSpeakerMatch) return false;
+            const imageResultCheckpoint = activeCheckpointByKey.get(
+              `image_result:${shot.shotId}`
+            );
+            return !(
+              shot.imageArtifactHash &&
+              shot.imageArtifactUrl &&
+              imageResultCheckpoint?.state === "approved" &&
+              imageResultCheckpoint.contentHash === shot.imageArtifactHash
+            );
+          })
+          .map(shot => shot.shotId)
+      : [];
+  const canResumeAutoContinuation =
+    autoContinuation?.canResume === true &&
+    autoContinuationBlockedImageShotIds.length === 0;
   const autoContinuationOperationMatchesStage = (job: {
     operation: string;
     targetStage?: "image" | "video" | null;
@@ -2846,6 +2872,12 @@ export function StagedCheckpointReviewPanel(props: {
                   ช็อตที่ยังขาด: {autoContinuationMissingShotIds.join(", ")}
                 </Text>
               ) : null}
+              {autoContinuationBlockedImageShotIds.length > 0 ? (
+                <Text type="supporting" color="primary" role="status">
+                  ภาพที่ยังไม่ผ่าน checkpoint: ช็อต {autoContinuationBlockedImageShotIds.join(", ")}
+                  — แก้หรือสร้างภาพใหม่ แล้วตรวจจนอนุมัติก่อน ปุ่มทำต่อจึงจะใช้ได้
+                </Text>
+              ) : null}
               {autoContinuation.warningShotIds?.length ? (
                 <Text type="supporting" color="secondary">
                   คำเตือนสินค้าอยู่ที่ช็อต: {autoContinuation.warningShotIds.join(", ")} — ระบบจะใช้ภาพเดิมทำ Prompt ต่อและแสดงจุดนี้ไว้ให้ซ่อมภายหลัง
@@ -2853,7 +2885,7 @@ export function StagedCheckpointReviewPanel(props: {
               ) : null}
               {autoContinuation.stage !== "story_draft" &&
               autoContinuation.stage !== "complete" &&
-              autoContinuation.canResume === true &&
+              canResumeAutoContinuation &&
               props.onResumeAutoContinuation ? (
                 <VStack gap={1}>
                   <Text type="supporting" color="secondary">
