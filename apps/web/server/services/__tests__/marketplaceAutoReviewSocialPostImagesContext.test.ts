@@ -57,6 +57,10 @@ function makeContext() {
           productName: "Daily Cream",
           description: "A light moisturizer.",
           specs: { size: "30 ml" },
+          imageUrls: [
+            "/api/storage/files/job-product-1.jpg",
+            "/api/storage/files/job-product-2.jpg",
+          ],
         },
         languagePlan: { summaryLanguage: "th" },
         shots: [
@@ -150,8 +154,6 @@ describe("staged social post image context and projection", () => {
       language: "th",
       sources: {
         caption_source: {
-          label:
-            "Shot 1 · ภาพเริ่มต้น, Mali, Ani, Daily Cream, Daily Cream detail",
           imageUrls: [
             "/api/storage/files/shot-1.jpg",
             "/api/storage/files/character-1.jpg",
@@ -162,8 +164,6 @@ describe("staged social post image context and projection", () => {
           context: expect.stringContaining("Morning routine"),
         },
         character_reference: {
-          label:
-            "Shot 1 · ภาพเริ่มต้น, Mali, Ani, Daily Cream, Daily Cream detail",
           imageUrls: [
             "/api/storage/files/shot-1.jpg",
             "/api/storage/files/character-1.jpg",
@@ -173,8 +173,6 @@ describe("staged social post image context and projection", () => {
           ],
         },
         product_reference: {
-          label:
-            "Shot 1 · ภาพเริ่มต้น, Mali, Ani, Daily Cream, Daily Cream detail",
           imageUrls: [
             "/api/storage/files/shot-1.jpg",
             "/api/storage/files/character-1.jpg",
@@ -185,6 +183,24 @@ describe("staged social post image context and projection", () => {
         },
       },
     });
+    expect(context.sources.caption_source.label).toContain(
+      "Caption context only: Shot 1"
+    );
+    expect(context.sources.character_reference.label).toContain(
+      "Character identity reference 1: Mali"
+    );
+    expect(context.sources.product_reference.label).toContain(
+      "Product package reference 1: Daily Cream"
+    );
+    expect(
+      context.sources.product_reference.references.map(ref => ref.roles)
+    ).toEqual([
+      ["caption_context"],
+      ["character_reference"],
+      ["character_reference"],
+      ["product_reference"],
+      ["product_reference"],
+    ]);
   });
 
   it("fingerprints caption, selected references, model, and portrait ratio", () => {
@@ -224,7 +240,7 @@ describe("staged social post image context and projection", () => {
     expect(updatedSecondProduct).not.toBe(updatedProduct);
   });
 
-  it("uses the caption source when the job has no character or product references", () => {
+  it("uses the job's product images when no product manifest references are active", () => {
     const { run, metadata } = makeContext();
     metadata.customReferenceManifest.forEach(item => {
       item.active = false;
@@ -239,12 +255,26 @@ describe("staged social post image context and projection", () => {
 
     expect(context.sources.caption_source.imageUrls).toEqual([
       "/api/storage/files/shot-1.jpg",
+      "/api/storage/files/job-product-1.jpg",
+      "/api/storage/files/job-product-2.jpg",
     ]);
     expect(context.sources.character_reference.imageUrls).toEqual(
       context.sources.caption_source.imageUrls
     );
-    expect(context.sources.product_reference.imageUrls).toEqual(
-      context.sources.caption_source.imageUrls
+    expect(
+      context.sources.product_reference.references
+        .filter(reference => reference.roles.includes("product_reference"))
+        .map(reference => reference.imageUrl)
+    ).toEqual([
+      "/api/storage/files/job-product-1.jpg",
+      "/api/storage/files/job-product-2.jpg",
+    ]);
+    expect(context.sources.product_reference.references).toContainEqual(
+      expect.objectContaining({
+        label: "Product package reference 1: job product image 1",
+        imageUrl: "/api/storage/files/job-product-1.jpg",
+        roles: ["product_reference"],
+      })
     );
   });
 
@@ -261,10 +291,37 @@ describe("staged social post image context and projection", () => {
 
     expect(context.sources.character_reference.imageUrls).toEqual([
       "/api/storage/files/shot-1.jpg",
+      "/api/storage/files/job-product-1.jpg",
+      "/api/storage/files/job-product-2.jpg",
     ]);
-    expect(context.sources.product_reference.imageUrls).toEqual([
-      "/api/storage/files/shot-1.jpg",
+    expect(
+      context.sources.product_reference.references
+        .filter(reference => reference.roles.includes("product_reference"))
+        .map(reference => reference.imageUrl)
+    ).toEqual([
+      "/api/storage/files/job-product-1.jpg",
+      "/api/storage/files/job-product-2.jpg",
     ]);
+  });
+
+  it("changes the request hash when the fallback product image changes", () => {
+    const { run, metadata } = makeContext();
+    metadata.customReferenceManifest.forEach(item => {
+      if (item.role === "product") item.active = false;
+    });
+    const getRequestHash = () =>
+      resolveStagedSocialPostImagesContextForTest({
+        run,
+        metadata,
+        modelId: "image-model-a",
+        aspectRatio: "4:5",
+      }).requestHash;
+
+    const original = getRequestHash();
+    metadata.stagedPipeline.plan.product.imageUrls[0] =
+      "/api/storage/files/job-product-updated.jpg";
+
+    expect(getRequestHash()).not.toBe(original);
   });
 
   it("uses the current shot image with a saved caption after its source changes", () => {

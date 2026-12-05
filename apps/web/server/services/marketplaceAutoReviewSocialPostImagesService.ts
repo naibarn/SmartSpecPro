@@ -14,6 +14,7 @@ import { ensureMarketplaceAutoReviewTaskResultDurable } from "./marketplaceAutoR
 import {
   MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE,
   generateMarketplaceSocialImagePrompt,
+  type MarketplaceSocialImageReferenceRole,
   type MarketplaceSocialImagePromptResult,
   type MarketplaceSocialImageVariant,
 } from "./marketplaceAutoReviewSocialImagePromptSkillRunner";
@@ -52,6 +53,7 @@ export type GenerateMarketplaceSocialPostImageInput = {
     label: string;
     imageUrl: string;
     context?: string;
+    roles: MarketplaceSocialImageReferenceRole[];
   }>;
   onProgress?: (progress: {
     progress: number;
@@ -199,12 +201,32 @@ function reportVariantProgress(input: {
   });
 }
 
-function ensureProductBrandFidelity(prompt: string): string {
+function ensureProductBrandFidelity(
+  prompt: string,
+  sources: GenerateMarketplaceSocialPostImageInput["sources"]
+): string {
   const cleaned = prompt.trim();
-  if (cleaned.includes(MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE)) {
-    return cleaned;
+  const productReferenceIndices = sources.flatMap((source, index) =>
+    source.roles?.includes("product_reference") ? [index + 1] : []
+  );
+  if (productReferenceIndices.length === 0) {
+    throw new Error("MARKETPLACE_SOCIAL_IMAGE_PRODUCT_REFERENCE_REQUIRED");
   }
-  return `${cleaned}\n\n${MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE}`;
+  const referenceLabel =
+    productReferenceIndices.length === 1
+      ? `Reference image ${productReferenceIndices[0]}`
+      : `Reference images ${productReferenceIndices.join(", ")}`;
+  const productReferenceLock = `PRODUCT REFERENCE LOCK: ${referenceLabel} ${productReferenceIndices.length === 1 ? "is" : "are"} the only source of truth for the exact product and packaging. Preserve the same package silhouette, proportions, colors, materials, closure, label layout, and visible product marks in their original placement. Do not substitute, redesign, or create a lookalike. Caption-context images guide the story only; character references identify people only.`;
+  const promptBody = cleaned
+    .replace(MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE, "")
+    .trim();
+  const fixedInstructions = `${productReferenceLock}\n\n${MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE}`;
+  const availablePromptLength = Math.max(
+    0,
+    6000 - fixedInstructions.length - 2
+  );
+  const boundedPrompt = promptBody.slice(0, availablePromptLength).trimEnd();
+  return `${boundedPrompt}\n\n${fixedInstructions}`;
 }
 
 async function waitForImageTask(input: {
@@ -236,6 +258,11 @@ async function waitForImageTask(input: {
 export async function generateMarketplaceSocialPostImage(
   input: GenerateMarketplaceSocialPostImageInput
 ): Promise<MarketplaceSocialPostImageResult> {
+  if (
+    !input.sources.some(source => source.roles?.includes("product_reference"))
+  ) {
+    throw new Error("MARKETPLACE_SOCIAL_IMAGE_PRODUCT_REFERENCE_REQUIRED");
+  }
   const model = await resolveMarketplaceSocialPostImageModel({
     modelId: input.modelId,
     aspectRatio: input.aspectRatio,
@@ -306,7 +333,10 @@ export async function generateMarketplaceSocialPostImage(
           imagePrompt: `${basePrompt.imagePrompt}\n\nSpecific revision request: ${repairInstruction}`,
         }
       : basePrompt;
-    const imagePrompt = ensureProductBrandFidelity(prompt.imagePrompt);
+    const imagePrompt = ensureProductBrandFidelity(
+      prompt.imagePrompt,
+      input.sources
+    );
     reusablePrompt = { ...prompt, imagePrompt };
     promptCreditsUsed = prompt.creditsUsed;
     const userToken = createInternalTokenFromAuth(

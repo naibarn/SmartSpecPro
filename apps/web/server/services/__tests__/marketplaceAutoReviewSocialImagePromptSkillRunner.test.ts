@@ -144,10 +144,17 @@ describe("marketplace social image prompt runner billing", () => {
       {
         label: "Mali reference portrait",
         imageUrl: "https://media.example.test/character.jpg",
+        roles: ["character_reference" as const],
       },
       {
         label: "Ani reference portrait",
         imageUrl: "https://media.example.test/character-2.jpg",
+        roles: ["character_reference" as const],
+      },
+      {
+        label: "Daily Cream product packaging",
+        imageUrl: "https://media.example.test/product.jpg",
+        roles: ["product_reference" as const],
       },
     ],
     aspectRatio: "4:5" as const,
@@ -167,7 +174,16 @@ describe("marketplace social image prompt runner billing", () => {
     expect(call.images).toEqual([
       expect.objectContaining({ url: input.sources[0].imageUrl }),
       expect.objectContaining({ url: input.sources[1].imageUrl }),
+      expect.objectContaining({ url: input.sources[2].imageUrl }),
     ]);
+    expect(JSON.parse(call.userPromptText).sourceImages).toMatchObject([
+      { imageIndex: 1, roles: ["character_reference"] },
+      { imageIndex: 2, roles: ["character_reference"] },
+      { imageIndex: 3, roles: ["product_reference"] },
+    ]);
+    expect(call.systemPrompt).toContain(
+      "product_reference images define the exact product and package"
+    );
     expect(call.hasVision).toBe(true);
     expect(call.disableTextFallback).toBe(true);
     expect(call.disableProviderFallbacks).toBe(true);

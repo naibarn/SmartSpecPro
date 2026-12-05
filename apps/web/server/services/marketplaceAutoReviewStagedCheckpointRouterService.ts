@@ -84,6 +84,7 @@ import {
 } from "./marketplaceAutoReviewSocialPostImagesService";
 import type {
   MarketplaceSocialImagePromptResult,
+  MarketplaceSocialImageReferenceRole,
   MarketplaceSocialImageVariant,
 } from "./marketplaceAutoReviewSocialImagePromptSkillRunner";
 import {
@@ -5092,6 +5093,13 @@ export function resolveStagedSocialCaptionContextForTest(
   return resolveStagedSocialCaptionContext(run, metadata, sourceRef);
 }
 
+type StagedSocialImageReference = {
+  label: string;
+  imageUrl: string;
+  context?: string;
+  roles: MarketplaceSocialImageReferenceRole[];
+};
+
 type StagedSocialPostImagesContext = {
   requestHash: string;
   caption: string;
@@ -5106,7 +5114,7 @@ type StagedSocialPostImagesContext = {
     {
       label: string;
       imageUrls: string[];
-      references: Array<{ label: string; imageUrl: string }>;
+      references: StagedSocialImageReference[];
       context?: string;
     }
   >;
@@ -5205,45 +5213,73 @@ function resolveStagedSocialPostImagesContext(input: {
   const characterReferences = referenceItems("character");
   const productReferences = referenceItems("product");
   const captionSourceContext = captionSource.source;
-  const captionSourceImage = {
-    label: captionSourceContext.label,
+  const captionSourceImage: StagedSocialImageReference = {
+    label: `Caption context only: ${captionSourceContext.label}`,
     imageUrl: captionSourceContext.imageUrl,
     context: captionSourceContext.shotContext,
+    roles: ["caption_context"],
   };
-  const characterSources = characterReferences.length
-    ? characterReferences.map(reference => ({
-        label: reference.label,
+  const characterSources: StagedSocialImageReference[] =
+    characterReferences.length
+      ? characterReferences.map((reference, index) => ({
+        label: `Character identity reference ${index + 1}: ${reference.label}`,
         imageUrl: reference.imageUrl,
+        roles: ["character_reference"],
       }))
-    : [
-        {
-          ...captionSourceImage,
-          label: `${captionSourceImage.label} · ใช้แทนภาพตัวละครอ้างอิง`,
-        },
-      ];
-  const productSources = productReferences.length
-    ? productReferences.map(reference => ({
-        label: reference.label,
+      : [];
+  const baseMetadata = record(input.run.metadataJson);
+  const planProduct = record(
+    record(record(baseMetadata.stagedPipeline).plan).product
+  );
+  const jobProductImages = [
+    ...(Array.isArray(planProduct.imageUrls) ? planProduct.imageUrls : []),
+    ...(Array.isArray(baseMetadata.productImageUrls)
+      ? baseMetadata.productImageUrls
+      : []),
+  ]
+    .map(safeArtifactUrl)
+    .filter((url): url is string => Boolean(url))
+    .filter((url, index, urls) => urls.indexOf(url) === index)
+    .slice(0, 5);
+  const productSources: StagedSocialImageReference[] = productReferences.length
+    ? productReferences.map((reference, index) => ({
+        label: `Product package reference ${index + 1}: ${reference.label}`,
         imageUrl: reference.imageUrl,
+        roles: ["product_reference"],
       }))
-    : [
-        {
-          ...captionSourceImage,
-          label: `${captionSourceImage.label} · ใช้แทนภาพสินค้าอ้างอิง`,
-        },
-      ];
-  const combinedReferences = new Map<
-    string,
-    { label: string; imageUrl: string; context?: string }
-  >();
+    : jobProductImages.map((imageUrl, index) => ({
+        label: `Product package reference ${index + 1}: job product image ${index + 1}`,
+        imageUrl,
+        roles: ["product_reference"],
+      }));
+  if (productSources.length === 0) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_social_product_reference_required",
+    });
+  }
+  const combinedReferences = new Map<string, StagedSocialImageReference>();
   for (const source of [
     captionSourceImage,
     ...characterSources,
     ...productSources,
   ]) {
     const imageUrl = source.imageUrl.trim();
-    if (!imageUrl || combinedReferences.has(imageUrl)) continue;
-    combinedReferences.set(imageUrl, { ...source, imageUrl });
+    if (!imageUrl) continue;
+    const existing = combinedReferences.get(imageUrl);
+    if (existing) {
+      if (!existing.label.split(" | ").includes(source.label)) {
+        existing.label = `${existing.label} | ${source.label}`;
+      }
+      existing.roles = [...new Set([...existing.roles, ...source.roles])];
+      existing.context ??= source.context;
+      continue;
+    }
+    combinedReferences.set(imageUrl, {
+      ...source,
+      imageUrl,
+      roles: [...source.roles],
+    });
   }
   const adReferences = [...combinedReferences.values()];
   const adReferenceLabel = adReferences.map(source => source.label).join(", ");
@@ -5260,7 +5296,14 @@ function resolveStagedSocialPostImagesContext(input: {
     product: captionSource.product,
     language: captionSource.language,
     characterReferences: characterReferences.map(refFingerprint),
-    productReferences: productReferences.map(refFingerprint),
+    productReferences: productReferences.length
+      ? productReferences.map(refFingerprint)
+      : productSources.map((source, index) => ({
+          index: index + 1,
+          role: "product",
+          imageUrl: source.imageUrl,
+          source: "job_product_image",
+        })),
     characterFallbackUsed: characterReferences.length === 0,
     productFallbackUsed: productReferences.length === 0,
     imageModelId: input.modelId.trim(),

@@ -77,10 +77,12 @@ const params = {
     {
       label: "Daily Cream main image",
       imageUrl: "https://media.example.test/product.jpg",
+      roles: ["product_reference" as const],
     },
     {
       label: "Daily Cream detail image",
       imageUrl: "https://media.example.test/product-detail.jpg",
+      roles: ["product_reference" as const],
     },
   ],
 };
@@ -183,7 +185,25 @@ describe("marketplace social post image generation billing", () => {
       }),
       "worker-media-token"
     );
+    expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(
+      "PRODUCT REFERENCE LOCK: Reference images 1, 2 are the only source of truth for the exact product and packaging."
+    );
     expect(mocks.refundCredits).not.toHaveBeenCalled();
+  });
+
+  it("requires an actual product reference before reserving image credits", async () => {
+    await expect(
+      generateMarketplaceSocialPostImage({
+        ...params,
+        sources: params.sources.map(source => ({
+          ...source,
+          roles: ["caption_context" as const],
+        })),
+      })
+    ).rejects.toThrow("MARKETPLACE_SOCIAL_IMAGE_PRODUCT_REFERENCE_REQUIRED");
+
+    expect(mocks.deductCredits).not.toHaveBeenCalled();
+    expect(mocks.generateImageAsync).not.toHaveBeenCalled();
   });
 
   it("refunds the reserved image credits when the provider reports failure", async () => {
