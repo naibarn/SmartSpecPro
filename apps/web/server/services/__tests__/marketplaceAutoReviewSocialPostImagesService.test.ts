@@ -49,8 +49,8 @@ vi.mock("../marketplaceAutoReviewMediaAssetService", () => ({
     mocks.ensureMarketplaceAutoReviewTaskResultDurable,
 }));
 vi.mock("../marketplaceAutoReviewSocialImagePromptSkillRunner", () => ({
-  MARKETPLACE_SOCIAL_IMAGE_BRAND_FREE_DIRECTIVE:
-    "MANDATORY BRAND-FREE OUTPUT: Never render trademarks, brand names, logos, wordmarks, or branded label text.",
+  MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE:
+    "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product.",
   generateMarketplaceSocialImagePrompt:
     mocks.generateMarketplaceSocialImagePrompt,
 }));
@@ -174,7 +174,7 @@ describe("marketplace social post image generation billing", () => {
         referenceImageUrls: params.sources.map(source => source.imageUrl),
         preserveReferenceOrder: true,
         prompt: expect.stringContaining(
-          "MANDATORY BRAND-FREE OUTPUT: Never render trademarks, brand names, logos, wordmarks, or branded label text."
+          "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product."
         ),
         extraParams: expect.objectContaining({
           __auto_review_run_id: "mar_run_1",
@@ -237,7 +237,7 @@ describe("marketplace social post image generation billing", () => {
       "worker-media-token"
     );
     expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(
-      "MANDATORY BRAND-FREE OUTPUT: Never render trademarks, brand names, logos, wordmarks, or branded label text."
+      "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product."
     );
     expect(mocks.deductCredits).toHaveBeenCalledTimes(1);
     expect(mocks.deductCredits).toHaveBeenCalledWith(

@@ -12,7 +12,7 @@ import {
 import { resolveEnabledMediaModelSelection } from "./enabledMediaModelSelection";
 import { ensureMarketplaceAutoReviewTaskResultDurable } from "./marketplaceAutoReviewMediaAssetService";
 import {
-  MARKETPLACE_SOCIAL_IMAGE_BRAND_FREE_DIRECTIVE,
+  MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE,
   generateMarketplaceSocialImagePrompt,
   type MarketplaceSocialImagePromptResult,
   type MarketplaceSocialImageVariant,
@@ -25,6 +25,7 @@ import { resolveAdBannerImageModelPricing } from "./verticalDramaAdBanner";
 
 const IMAGE_TASK_TIMEOUT_MS = 15 * 60_000;
 const IMAGE_TASK_POLL_INTERVAL_MS = 2_500;
+const LEGACY_BRAND_FREE_PROMPT_MARKER = "MANDATORY BRAND-FREE OUTPUT:";
 
 export type MarketplaceSocialPostAspectRatio = "4:5" | "9:16";
 
@@ -198,12 +199,12 @@ function reportVariantProgress(input: {
   });
 }
 
-function ensureBrandFreeImagePrompt(prompt: string): string {
+function ensureProductBrandFidelity(prompt: string): string {
   const cleaned = prompt.trim();
-  if (cleaned.includes(MARKETPLACE_SOCIAL_IMAGE_BRAND_FREE_DIRECTIVE)) {
+  if (cleaned.includes(MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE)) {
     return cleaned;
   }
-  return `${cleaned}\n\n${MARKETPLACE_SOCIAL_IMAGE_BRAND_FREE_DIRECTIVE}`;
+  return `${cleaned}\n\n${MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE}`;
 }
 
 async function waitForImageTask(input: {
@@ -252,6 +253,9 @@ export async function generateMarketplaceSocialPostImage(
   let providerCompleted = false;
   let taskId: string | null = null;
   let reusablePrompt = input.reusablePrompt ?? null;
+  if (reusablePrompt?.imagePrompt.includes(LEGACY_BRAND_FREE_PROMPT_MARKER)) {
+    reusablePrompt = null;
+  }
   let promptCreditsUsed = reusablePrompt?.creditsUsed ?? 0;
   if (model.creditCost > 0) {
     await deductCredits({
@@ -302,7 +306,7 @@ export async function generateMarketplaceSocialPostImage(
           imagePrompt: `${basePrompt.imagePrompt}\n\nSpecific revision request: ${repairInstruction}`,
         }
       : basePrompt;
-    const imagePrompt = ensureBrandFreeImagePrompt(prompt.imagePrompt);
+    const imagePrompt = ensureProductBrandFidelity(prompt.imagePrompt);
     reusablePrompt = { ...prompt, imagePrompt };
     promptCreditsUsed = prompt.creditsUsed;
     const userToken = createInternalTokenFromAuth(
@@ -319,8 +323,8 @@ export async function generateMarketplaceSocialPostImage(
     });
     const submittedTask = await mediaGenerationService.generateImageAsync(
       {
-        // The brand policy is part of the main prompt because the selected
-        // media provider may ignore the separate negativePrompt field.
+        // Product brand fidelity belongs in the main prompt because the
+        // selected media provider may ignore the separate negativePrompt.
         prompt: imagePrompt,
         negativePrompt: prompt.negativePrompt,
         model: model.modelId,

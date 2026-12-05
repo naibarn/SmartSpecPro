@@ -63,13 +63,19 @@ describe("social commerce post image prompt skill", () => {
     expect(skill).toContain("one cohesive scene");
     expect(skill).toContain("generic, non-branded product headline");
     expect(normalizedSkill).toContain(
-      "Never render a brand, company, or product name"
+      "Preserve product brand marks only when visibly present on the supplied product reference"
     );
     expect(normalizedSkill).toContain(
-      "Remove visible brand marks from the references"
+      "Do not add brand marks, logos, or label text that are not visible on that product"
+    );
+    expect(normalizedSkill).toContain(
+      "Do not erase, alter, duplicate, or move existing product marks"
+    );
+    expect(normalizedSkill).toContain(
+      "If a mark is illegible, do not invent or reconstruct it"
     );
     expect(normalizedSkill).toContain("verified facts");
-    expect(normalizedSkill).toContain("Preserve the product's generic shape");
+    expect(normalizedSkill).toContain("Preserve the product's shape");
     expect(normalizedSkill).toContain(
       "Preserve each referenced character's identity"
     );
@@ -175,6 +181,9 @@ describe("marketplace social image prompt runner billing", () => {
     expect(JSON.parse(call.userPromptText).output.imagePrompt).toContain(
       "verified product facts"
     );
+    expect(JSON.parse(call.userPromptText).output.imagePrompt).toContain(
+      "Preserve visible product marks only on the product or packaging"
+    );
     expect(JSON.parse(call.userPromptText)).toMatchObject({
       compositionDirection: expect.stringContaining(
         "naturally interacting with the referenced product"
@@ -185,9 +194,12 @@ describe("marketplace social image prompt runner billing", () => {
       "integrate the product with the referenced character"
     );
     expect(call.systemPrompt).toContain(
-      "Never render a brand, company, or product name"
+      "only when visibly present on the supplied product reference"
     );
     expect(call.systemPrompt).toContain(
+      "Do not add brand marks or branded label text that are not visible on that product reference"
+    );
+    expect(call.systemPrompt).not.toContain(
       "Remove visible brand marks from the references"
     );
     expect(call.systemPrompt).not.toContain("Do not add text");
