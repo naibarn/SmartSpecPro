@@ -3416,7 +3416,7 @@ async function mutateOwnedStagedMetadata(input: {
   idempotencyKey: string;
   auth: StagedCheckpointAuth;
   queueAdvance?: boolean;
-  /** Allow a signed manual shot upload to resume completed or failed runs. */
+  /** Allow a signed manual shot upload to resume terminal runs. */
   allowTerminalShotMediaUpload?: boolean;
   targetShotIds?: number[];
   terminalImageDispatchTargets?: StagedAutoReviewGenerationTarget[];
@@ -3467,11 +3467,11 @@ async function mutateOwnedStagedMetadata(input: {
       });
     assertStagedMetadataPersisted(run);
     const existingMetadata = parseStagedMetadata(run);
-    // A cancelled run stays cancelled; only manual media replacement can revive
-    // completed/failed runs so the uploaded asset can be attached and reviewed.
+    // Manual media replacement resumes terminal runs so the uploaded asset can
+    // be attached and reviewed immediately.
     const reopenForShotMediaUpload = Boolean(
       input.allowTerminalShotMediaUpload &&
-        ["completed", "failed"].includes(String(run.status))
+        STAGED_TERMINAL_RUN_STATUSES.has(String(run.status))
     );
     if (
       input.terminalImageDispatchTargets &&

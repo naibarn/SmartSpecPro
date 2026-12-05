@@ -1415,13 +1415,6 @@ export function StagedCheckpointReviewPanel(props: {
     file: File
   ) {
     const key = shotMediaKey(shotId, stage);
-    if (runCancelled) {
-      setShotMediaUploadErrors(prev => ({
-        ...prev,
-        [key]: "งานนี้ถูกยกเลิกแล้ว กรุณาเริ่ม Auto Review ใหม่ก่อนอัปโหลดไฟล์",
-      }));
-      return;
-    }
     const validationMessage = validateMarketplaceShotMediaFile(file, stage);
     if (validationMessage) {
       setShotMediaUploadErrors(prev => ({ ...prev, [key]: validationMessage }));
@@ -2810,7 +2803,7 @@ export function StagedCheckpointReviewPanel(props: {
             collapsible={false}
           />
           <Text type="supporting" color="primary" role="status">
-            งานที่ยกเลิกแล้วไม่สามารถอัปโหลดไฟล์หรือสั่งงานต่อได้ กรุณาเริ่ม Auto Review ใหม่
+            อัปโหลดไฟล์แทนภาพหรือวิดีโอรายช็อตได้ แล้วระบบจะทำงานต่อหลังแนบไฟล์สำเร็จ
           </Text>
         </VStack>
       ) : null}
@@ -5508,7 +5501,6 @@ export function StagedCheckpointReviewPanel(props: {
                         }`}
                         onDragOver={event => {
                           event.preventDefault();
-                          if (runCancelled) return;
                           setDragOverShotMediaKey(imageMediaKey);
                         }}
                         onDragLeave={() =>
@@ -5521,7 +5513,6 @@ export function StagedCheckpointReviewPanel(props: {
                           setDragOverShotMediaKey(current =>
                             current === imageMediaKey ? null : current
                           );
-                          if (runCancelled) return;
                           const file = event.dataTransfer.files?.[0];
                           if (file)
                             void handleShotMediaFile(
@@ -5550,11 +5541,8 @@ export function StagedCheckpointReviewPanel(props: {
                                   .get(shot.shotId)
                                   ?.click()
                               }
-                              disabled={runCancelled}
                               className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 shadow-sm transition hover:bg-slate-100 cursor-pointer"
-                              title={runCancelled
-                                ? "งานนี้ถูกยกเลิกแล้ว กรุณาเริ่ม Auto Review ใหม่ก่อนอัปโหลดไฟล์"
-                                : `อัปโหลดไฟล์แทนที่ภาพช็อตที่ ${shot.shotId}`}
+                              title={`อัปโหลดไฟล์แทนที่ภาพช็อตที่ ${shot.shotId}`}
                               aria-label={`อัปโหลดไฟล์แทนที่ภาพช็อตที่ ${shot.shotId}`}
                             >
                               📤 อัปโหลดไฟล์แทน
@@ -5570,7 +5558,6 @@ export function StagedCheckpointReviewPanel(props: {
                               type="file"
                               accept="image/*"
                               className="hidden"
-                              disabled={runCancelled}
                               data-testid={`staged-shot-image-file-input-${shot.shotId}`}
                               onChange={event => {
                                 const file = event.target.files?.[0] ?? null;
@@ -5840,7 +5827,6 @@ export function StagedCheckpointReviewPanel(props: {
                         }`}
                         onDragOver={event => {
                           event.preventDefault();
-                          if (runCancelled) return;
                           setDragOverShotMediaKey(videoMediaKey);
                         }}
                         onDragLeave={() =>
@@ -5853,7 +5839,6 @@ export function StagedCheckpointReviewPanel(props: {
                           setDragOverShotMediaKey(current =>
                             current === videoMediaKey ? null : current
                           );
-                          if (runCancelled) return;
                           const file = event.dataTransfer.files?.[0];
                           if (file)
                             void handleShotMediaFile(
@@ -5884,11 +5869,8 @@ export function StagedCheckpointReviewPanel(props: {
                                   .get(shot.shotId)
                                   ?.click()
                               }
-                              disabled={runCancelled}
                               className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 shadow-sm transition hover:bg-slate-100 cursor-pointer"
-                              title={runCancelled
-                                ? "งานนี้ถูกยกเลิกแล้ว กรุณาเริ่ม Auto Review ใหม่ก่อนอัปโหลดไฟล์"
-                                : `อัปโหลดไฟล์แทนที่วิดีโอช็อตที่ ${shot.shotId}`}
+                              title={`อัปโหลดไฟล์แทนที่วิดีโอช็อตที่ ${shot.shotId}`}
                               aria-label={`อัปโหลดไฟล์แทนที่วิดีโอช็อตที่ ${shot.shotId}`}
                             >
                               📤 อัปโหลดไฟล์แทน
@@ -5904,7 +5886,6 @@ export function StagedCheckpointReviewPanel(props: {
                               type="file"
                               accept="video/*"
                               className="hidden"
-                              disabled={runCancelled}
                               data-testid={`staged-shot-video-file-input-${shot.shotId}`}
                               onChange={event => {
                                 const file = event.target.files?.[0] ?? null;
@@ -5992,8 +5973,7 @@ export function StagedCheckpointReviewPanel(props: {
                             <div className="flex min-h-48 flex-col items-center justify-center p-5 text-center text-xs leading-5 text-slate-600 bg-sky-50/50 space-y-3">
                               {runCancelled ? (
                                 <p className="text-amber-700 font-medium">
-                                  งานนี้ถูกยกเลิกแล้ว จึงสั่งสร้างวิดีโอหรืออัปโหลดไฟล์ต่อไม่ได้
-                                  กรุณาเริ่ม Auto Review ใหม่
+                                  งานถูกยกเลิกแล้ว แต่อัปโหลดวิดีโอแทนได้จากปุ่มด้านบน
                                 </p>
                               ) : shot.videoArtifactUrl &&
                               failedMediaUrls[shot.videoArtifactUrl] ? (

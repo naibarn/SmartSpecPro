@@ -906,10 +906,6 @@ export function StagedCheckpointReviewSurface(props: {
         await stateQuery.refetch();
         throw new Error("ข้อมูลช็อตเปลี่ยนระหว่างอัปโหลด ระบบรีเฟรชข้อมูลแล้ว กรุณาอัปโหลดอีกครั้ง");
       }
-      if (message.includes("staged_run_terminal")) {
-        await stateQuery.refetch();
-        throw new Error("งานนี้ถูกยกเลิกแล้ว กรุณาเริ่ม Auto Review ใหม่ก่อนอัปโหลดไฟล์");
-      }
       if (message.includes("R2_MEDIA_UPLOAD_FAILED_413")) {
         throw new Error("R2 ปฏิเสธไฟล์นี้เพราะขนาดเกินขีดจำกัดของ storage");
       }
