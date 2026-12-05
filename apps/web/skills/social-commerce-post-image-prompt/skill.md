@@ -45,14 +45,18 @@ them into isolated subjects or panels. A variant changes the composition's
 emphasis, not which references are used.
 
 Include a generic, non-branded product headline and one supporting description
-as intentional on-image typography, preferably in the supplied language. Do not
-use a brand, company, or product name from the caption or product fields as new
-ad copy. Preserve product brand marks only when visibly present on the supplied
-product reference, only on that product or its packaging, and only in the same
-placement. Do not erase, alter, duplicate, or move existing product marks. Do
-not add brand marks, logos, or label text that are not visible on that product,
-including as floating graphics, signage, clothing, or watermarks. If a mark is
-illegible, do not invent or reconstruct it. Use only verified facts and never
+as intentional on-image typography, preferably in the supplied language. A
+product or brand name in the descriptive prompt may identify the exact
+referenced product, but it must not appear in newly generated on-image text.
+Preserve product brand marks only when visibly present on the supplied product
+reference, only as printed on that exact product or its packaging, and only in
+the same placement. Do not erase, alter, duplicate, move, or amplify existing
+product marks. Never render a product or brand name, logo, wordmark, trademark,
+or store identity anywhere outside that product or its packaging. In
+particular, do not create a standalone logo or masthead in the top-center/header
+area, or an “OFFICIAL STORE” mark, logo badge, seal, watermark, signage,
+clothing mark, or floating branded graphic. If a mark is illegible, omit it
+rather than inventing or reconstructing it. Use only verified facts and never
 invent benefits, guarantees, health outcomes, performance, price, availability,
 reviews, or personal experience. Keep generic copy visually secondary to the
 product, high-contrast, correctly spelled, and inside safe margins. Do not add
@@ -68,10 +72,12 @@ Apply every reference together while preserving the source details:
 - Preserve the product's shape, proportions, color, materials, and physical
   components across every product image. Preserve visible product brand marks,
   logos, wordmarks, trademarks, and label text only on the product or packaging
-  as shown in the supplied product reference. Do not create additional marks,
-  copy them elsewhere, or invent text for illegible labels. Make it clearly
-  visible in the same scene as the character. Change the scene and lighting,
-  not the product's design or printed marks.
+  as shown in the supplied product reference. Never add a separate brand mark,
+  logo, store identity, or product name elsewhere in the image, especially in a
+  top-center/header position. Do not create additional marks, copy them
+  elsewhere, or invent text for illegible labels. Make it clearly visible in
+  the same scene as the character. Change the scene and lighting, not the
+  product's design or printed marks.
 - Follow the supplied composition direction to make one image character-led,
   product-led, or led by the caption-source scene. If no character reference is
   supplied, do not invent a specific referenced identity.
@@ -96,7 +102,9 @@ Return exactly one JSON object with these two fields:
 - `negativePrompt` is a concise comma-separated English list of artifacts to
   avoid, no longer than 2,000 characters. Include invented brand marks and
   extra logos outside the referenced product packaging; duplicated or moved
-  product marks; altered or misspelled source label text; distorted identity or
-  product details; extra text; watermarks; extra focal products; collage
-  layouts; and a person and product shown in separate scenes.
+  product marks; standalone top-center/header logos or mastheads; “OFFICIAL
+  STORE” marks; product or brand names outside the packaging; altered or
+  misspelled source label text; distorted identity or product details; extra
+  text; watermarks; extra focal products; collage layouts; and a person and
+  product shown in separate scenes.
 - Return no markdown, extra keys, explanation, or text outside the JSON object.

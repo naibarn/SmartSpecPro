@@ -27,6 +27,8 @@ import { resolveAdBannerImageModelPricing } from "./verticalDramaAdBanner";
 const IMAGE_TASK_TIMEOUT_MS = 15 * 60_000;
 const IMAGE_TASK_POLL_INTERVAL_MS = 2_500;
 const LEGACY_BRAND_FREE_PROMPT_MARKER = "MANDATORY BRAND-FREE OUTPUT:";
+const PRODUCT_BRAND_NEGATIVE_PROMPT =
+  "standalone brand names, logos, or store marks outside product packaging, top-center/header logos and OFFICIAL STORE marks outside product packaging";
 
 export type MarketplaceSocialPostAspectRatio = "4:5" | "9:16";
 
@@ -229,6 +231,18 @@ function ensureProductBrandFidelity(
   return `${boundedPrompt}\n\n${fixedInstructions}`;
 }
 
+function ensureProductBrandFidelityNegativePrompt(prompt: string): string {
+  const generated = prompt.trim();
+  const availableGeneratedLength = Math.max(
+    0,
+    2000 - PRODUCT_BRAND_NEGATIVE_PROMPT.length - 2
+  );
+  const boundedGenerated = generated.slice(0, availableGeneratedLength);
+  return boundedGenerated
+    ? `${PRODUCT_BRAND_NEGATIVE_PROMPT}, ${boundedGenerated}`
+    : PRODUCT_BRAND_NEGATIVE_PROMPT;
+}
+
 async function waitForImageTask(input: {
   request: GenerateMarketplaceSocialPostImageInput;
   task: MediaTask;
@@ -337,7 +351,10 @@ export async function generateMarketplaceSocialPostImage(
       prompt.imagePrompt,
       input.sources
     );
-    reusablePrompt = { ...prompt, imagePrompt };
+    const negativePrompt = ensureProductBrandFidelityNegativePrompt(
+      prompt.negativePrompt
+    );
+    reusablePrompt = { ...prompt, imagePrompt, negativePrompt };
     promptCreditsUsed = prompt.creditsUsed;
     const userToken = createInternalTokenFromAuth(
       { userId: input.userId, tenantId: input.tenantId },
@@ -356,7 +373,7 @@ export async function generateMarketplaceSocialPostImage(
         // Product brand fidelity belongs in the main prompt because the
         // selected media provider may ignore the separate negativePrompt.
         prompt: imagePrompt,
-        negativePrompt: prompt.negativePrompt,
+        negativePrompt,
         model: model.modelId,
         strictModelSelection: true,
         numImages: 1,
@@ -402,7 +419,7 @@ export async function generateMarketplaceSocialPostImage(
       imageCreditsUsed: model.creditCost,
       promptCreditsUsed: prompt.creditsUsed,
       imagePrompt,
-      negativePrompt: prompt.negativePrompt,
+      negativePrompt,
       promptModel: prompt.model,
       promptProvider: prompt.provider,
     };

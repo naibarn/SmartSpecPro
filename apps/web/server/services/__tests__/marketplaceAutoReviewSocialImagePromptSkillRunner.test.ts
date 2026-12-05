@@ -66,13 +66,20 @@ describe("social commerce post image prompt skill", () => {
       "Preserve product brand marks only when visibly present on the supplied product reference"
     );
     expect(normalizedSkill).toContain(
-      "Do not add brand marks, logos, or label text that are not visible on that product"
+      "Never render a product or brand name, logo, wordmark, trademark, or store identity anywhere outside that product or its packaging"
     );
     expect(normalizedSkill).toContain(
-      "Do not erase, alter, duplicate, or move existing product marks"
+      "Do not erase, alter, duplicate, move, or amplify existing product marks"
     );
     expect(normalizedSkill).toContain(
-      "If a mark is illegible, do not invent or reconstruct it"
+      "If a mark is illegible, omit it rather than inventing or reconstructing it"
+    );
+    expect(normalizedSkill).toContain(
+      "standalone logo or masthead in the top-center/header area"
+    );
+    expect(normalizedSkill).toContain("OFFICIAL STORE");
+    expect(normalizedSkill).toContain(
+      "it must not appear in newly generated on-image text"
     );
     expect(normalizedSkill).toContain("verified facts");
     expect(normalizedSkill).toContain("Preserve the product's shape");
@@ -200,6 +207,9 @@ describe("marketplace social image prompt runner billing", () => {
     expect(JSON.parse(call.userPromptText).output.imagePrompt).toContain(
       "Preserve visible product marks only on the product or packaging"
     );
+    expect(JSON.parse(call.userPromptText).output.imagePrompt).toContain(
+      "product or brand name must not appear in newly generated on-image text"
+    );
     expect(JSON.parse(call.userPromptText)).toMatchObject({
       compositionDirection: expect.stringContaining(
         "naturally interacting with the referenced product"
@@ -213,8 +223,12 @@ describe("marketplace social image prompt runner billing", () => {
       "only when visibly present on the supplied product reference"
     );
     expect(call.systemPrompt).toContain(
-      "Do not add brand marks or branded label text that are not visible on that product reference"
+      "standalone logo or masthead in the top-center/header area"
     );
+    expect(call.systemPrompt).toContain(
+      "Never render a product or brand name, logo, wordmark, trademark, or store identity anywhere outside that product or its packaging"
+    );
+    expect(call.systemPrompt).toContain("OFFICIAL STORE");
     expect(call.systemPrompt).not.toContain(
       "Remove visible brand marks from the references"
     );

@@ -178,6 +178,9 @@ describe("marketplace social post image generation billing", () => {
         prompt: expect.stringContaining(
           "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product."
         ),
+        negativePrompt: expect.stringContaining(
+          "top-center/header logos and OFFICIAL STORE marks outside product packaging"
+        ),
         extraParams: expect.objectContaining({
           __auto_review_run_id: "mar_run_1",
           __unit_id: "social-post-social-set-1-product_reference",
@@ -187,6 +190,9 @@ describe("marketplace social post image generation billing", () => {
     );
     expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(
       "PRODUCT REFERENCE LOCK: Reference images 1, 2 are the only source of truth for the exact product and packaging."
+    );
+    expect(mocks.generateImageAsync.mock.calls[0][0].negativePrompt).toContain(
+      "standalone brand names, logos, or store marks outside product packaging"
     );
     expect(mocks.refundCredits).not.toHaveBeenCalled();
   });
