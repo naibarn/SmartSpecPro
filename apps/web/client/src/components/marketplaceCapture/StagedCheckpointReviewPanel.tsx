@@ -1401,6 +1401,7 @@ export function StagedCheckpointReviewPanel(props: {
   const [shotMediaUploadErrors, setShotMediaUploadErrors] = useState<
     Record<string, string>
   >({});
+  const runCancelled = props.state?.runStatus === "cancelled";
   const imageFileInputRefs = useRef<Map<number, HTMLInputElement>>(new Map());
   const videoFileInputRefs = useRef<Map<number, HTMLInputElement>>(new Map());
 
@@ -1414,6 +1415,13 @@ export function StagedCheckpointReviewPanel(props: {
     file: File
   ) {
     const key = shotMediaKey(shotId, stage);
+    if (runCancelled) {
+      setShotMediaUploadErrors(prev => ({
+        ...prev,
+        [key]: "งานนี้ถูกยกเลิกแล้ว กรุณาเริ่ม Auto Review ใหม่ก่อนอัปโหลดไฟล์",
+      }));
+      return;
+    }
     const validationMessage = validateMarketplaceShotMediaFile(file, stage);
     if (validationMessage) {
       setShotMediaUploadErrors(prev => ({ ...prev, [key]: validationMessage }));
@@ -2502,6 +2510,7 @@ export function StagedCheckpointReviewPanel(props: {
           : ""
       }`}
       disabled={
+        runCancelled ||
         isThisActionRunning(id) ||
         isLocallyLockedGenerationAction(id) ||
         options?.disabled
@@ -2519,6 +2528,7 @@ export function StagedCheckpointReviewPanel(props: {
           return;
         }
         if (
+          runCancelled ||
           isThisActionRunning(id) ||
           isLocallyLockedGenerationAction(id) ||
           confirmedGenerationActionIdsRef.current.has(id) ||
@@ -2792,6 +2802,18 @@ export function StagedCheckpointReviewPanel(props: {
 
   return (
     <>
+      {runCancelled ? (
+        <VStack gap={2} as="section" aria-label="สถานะงาน Auto Review">
+          <Banner
+            status="error"
+            title="งาน Auto Review นี้ถูกยกเลิกแล้ว"
+            collapsible={false}
+          />
+          <Text type="supporting" color="primary" role="status">
+            งานที่ยกเลิกแล้วไม่สามารถอัปโหลดไฟล์หรือสั่งงานต่อได้ กรุณาเริ่ม Auto Review ใหม่
+          </Text>
+        </VStack>
+      ) : null}
       {autoContinuation ? (
         <VStack gap={2} as="section" aria-label="ความคืบหน้าการทำงานอัตโนมัติ">
           <Banner
@@ -5486,6 +5508,7 @@ export function StagedCheckpointReviewPanel(props: {
                         }`}
                         onDragOver={event => {
                           event.preventDefault();
+                          if (runCancelled) return;
                           setDragOverShotMediaKey(imageMediaKey);
                         }}
                         onDragLeave={() =>
@@ -5498,6 +5521,7 @@ export function StagedCheckpointReviewPanel(props: {
                           setDragOverShotMediaKey(current =>
                             current === imageMediaKey ? null : current
                           );
+                          if (runCancelled) return;
                           const file = event.dataTransfer.files?.[0];
                           if (file)
                             void handleShotMediaFile(
@@ -5526,8 +5550,11 @@ export function StagedCheckpointReviewPanel(props: {
                                   .get(shot.shotId)
                                   ?.click()
                               }
+                              disabled={runCancelled}
                               className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 shadow-sm transition hover:bg-slate-100 cursor-pointer"
-                              title={`อัปโหลดไฟล์แทนที่ภาพช็อตที่ ${shot.shotId}`}
+                              title={runCancelled
+                                ? "งานนี้ถูกยกเลิกแล้ว กรุณาเริ่ม Auto Review ใหม่ก่อนอัปโหลดไฟล์"
+                                : `อัปโหลดไฟล์แทนที่ภาพช็อตที่ ${shot.shotId}`}
                               aria-label={`อัปโหลดไฟล์แทนที่ภาพช็อตที่ ${shot.shotId}`}
                             >
                               📤 อัปโหลดไฟล์แทน
@@ -5543,6 +5570,7 @@ export function StagedCheckpointReviewPanel(props: {
                               type="file"
                               accept="image/*"
                               className="hidden"
+                              disabled={runCancelled}
                               data-testid={`staged-shot-image-file-input-${shot.shotId}`}
                               onChange={event => {
                                 const file = event.target.files?.[0] ?? null;
@@ -5812,6 +5840,7 @@ export function StagedCheckpointReviewPanel(props: {
                         }`}
                         onDragOver={event => {
                           event.preventDefault();
+                          if (runCancelled) return;
                           setDragOverShotMediaKey(videoMediaKey);
                         }}
                         onDragLeave={() =>
@@ -5824,6 +5853,7 @@ export function StagedCheckpointReviewPanel(props: {
                           setDragOverShotMediaKey(current =>
                             current === videoMediaKey ? null : current
                           );
+                          if (runCancelled) return;
                           const file = event.dataTransfer.files?.[0];
                           if (file)
                             void handleShotMediaFile(
@@ -5854,8 +5884,11 @@ export function StagedCheckpointReviewPanel(props: {
                                   .get(shot.shotId)
                                   ?.click()
                               }
+                              disabled={runCancelled}
                               className="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 shadow-sm transition hover:bg-slate-100 cursor-pointer"
-                              title={`อัปโหลดไฟล์แทนที่วิดีโอช็อตที่ ${shot.shotId}`}
+                              title={runCancelled
+                                ? "งานนี้ถูกยกเลิกแล้ว กรุณาเริ่ม Auto Review ใหม่ก่อนอัปโหลดไฟล์"
+                                : `อัปโหลดไฟล์แทนที่วิดีโอช็อตที่ ${shot.shotId}`}
                               aria-label={`อัปโหลดไฟล์แทนที่วิดีโอช็อตที่ ${shot.shotId}`}
                             >
                               📤 อัปโหลดไฟล์แทน
@@ -5871,6 +5904,7 @@ export function StagedCheckpointReviewPanel(props: {
                               type="file"
                               accept="video/*"
                               className="hidden"
+                              disabled={runCancelled}
                               data-testid={`staged-shot-video-file-input-${shot.shotId}`}
                               onChange={event => {
                                 const file = event.target.files?.[0] ?? null;
@@ -5956,7 +5990,12 @@ export function StagedCheckpointReviewPanel(props: {
                             </div>
                           ) : (
                             <div className="flex min-h-48 flex-col items-center justify-center p-5 text-center text-xs leading-5 text-slate-600 bg-sky-50/50 space-y-3">
-                              {shot.videoArtifactUrl &&
+                              {runCancelled ? (
+                                <p className="text-amber-700 font-medium">
+                                  งานนี้ถูกยกเลิกแล้ว จึงสั่งสร้างวิดีโอหรืออัปโหลดไฟล์ต่อไม่ได้
+                                  กรุณาเริ่ม Auto Review ใหม่
+                                </p>
+                              ) : shot.videoArtifactUrl &&
                               failedMediaUrls[shot.videoArtifactUrl] ? (
                                 <p className="text-amber-700 font-medium">
                                   ไฟล์วิดีโอเดิมหมดอายุหรือเปิดไม่ได้แล้ว
@@ -6432,9 +6471,9 @@ export function StagedCheckpointReviewPanel(props: {
               type="button"
               className="min-h-11 rounded bg-sky-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-sky-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-700 disabled:opacity-100"
               data-testid="staged-generation-confirm-submit"
-              disabled={!generationConfirmation}
+              disabled={!generationConfirmation || runCancelled}
               onClick={() => {
-                if (!generationConfirmation) return;
+                if (!generationConfirmation || runCancelled) return;
                 const confirmedAction = generationConfirmation;
                 if (
                   confirmedGenerationActionIdsRef.current.has(

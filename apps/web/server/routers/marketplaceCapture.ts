@@ -2433,6 +2433,12 @@ export const marketplaceCaptureRouter = router({
       const { fileType, ext } = validateStagedShotMediaUploadMetadata(input);
       const auth = authFromCtx(ctx);
       const state = await getStagedAutoReviewCheckpointState(input.runId, auth);
+      if (state.runStatus === "cancelled") {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "staged_run_terminal",
+        });
+      }
       if (state.stateDigest !== input.expectedStateDigest) {
         throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
       }
