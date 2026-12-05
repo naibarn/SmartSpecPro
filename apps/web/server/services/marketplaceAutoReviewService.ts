@@ -24282,6 +24282,7 @@ export type MarketplaceAutoReviewStartInput = {
   summaryLanguage?: SequentialStoryboardLanguage | null;
   dialogueLanguage?: SequentialStoryboardLanguage | null;
   promptLanguage?: SequentialStoryboardLanguage | null;
+  additionalIdeaGuidance?: string | null;
   creativeBrief?: string | null;
   creativeDirection?: MarketplaceCreativeDirectionRequest;
   allowBasicVideoFallback?: boolean;
@@ -24885,6 +24886,7 @@ export async function startMarketplaceAutoReviewRun(
       manualVideoGroupSize,
       speechLanguage,
       creativeBrief,
+      additionalIdeaGuidance: cleanText(input.additionalIdeaGuidance) || null,
       motionDirection,
       characterPresenceMode,
       requestedShotCount: shotCountForPlan(currentPlan),
@@ -24977,6 +24979,8 @@ export async function startMarketplaceAutoReviewRun(
                 summaryLanguage: sequentialLanguagePlan.summaryLanguage,
                 dialogueLanguage: sequentialLanguagePlan.dialogueLanguage,
                 promptLanguage: sequentialLanguagePlan.promptLanguage,
+                additionalIdeaGuidance:
+                  cleanText(input.additionalIdeaGuidance) || undefined,
                 creativeBrief,
                 motionDirection,
                 characterPresenceMode,

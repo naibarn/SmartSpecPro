@@ -179,6 +179,7 @@ export const StartAutoStoryboardReviewInputSchema = ProductIdInputSchema.extend(
     summaryLanguage: z.enum(["th", "en"]).optional(),
     dialogueLanguage: z.enum(["th", "en"]).optional(),
     promptLanguage: z.enum(["th", "en"]).optional(),
+    additionalIdeaGuidance: z.string().trim().max(4000).optional(),
     transportMetadata: HyperframesAutoReviewTransportMetadataSchema,
     referenceAnchors: z
       .object({

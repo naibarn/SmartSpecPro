@@ -1493,6 +1493,7 @@ export const marketplaceCaptureRouter = router({
         summaryLanguage: input.summaryLanguage,
         dialogueLanguage: input.dialogueLanguage,
         promptLanguage: input.promptLanguage,
+        additionalIdeaGuidance: input.additionalIdeaGuidance,
         transportMetadata: input.transportMetadata,
         referenceAnchors: input.referenceAnchors,
         auth: authFromCtx(ctx),

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -7,6 +7,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { Selector } from "@astryxdesign/core/Selector";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -22,10 +23,11 @@ interface AutoStoryboardReviewPlanSummaryProps {
   loading?: boolean;
   starting?: boolean;
   updating?: boolean;
-  onStart: () => void;
+  onStart: (additionalIdeaGuidance?: string) => void;
   onUseStandard: () => void;
   showStandardAction?: boolean;
   workbenchMode?: boolean;
+  hasSelectedMinorCharacter?: boolean;
   onResetToAuto?: () => void;
   /** Hide legacy active-run polling copy when this card is embedded in the
    * dedicated New Job setup route. Existing jobs are shown in its navigator. */
@@ -57,6 +59,9 @@ interface AutoStoryboardReviewPlanSummaryProps {
   onShotDurationSecondsChange?: (value: number | undefined) => void;
 }
 
+const MINOR_CHARACTER_IDEA_GUIDANCE_DEFAULT =
+  "ไม่สร้างภาพเด็กใส่ชุดว่ายน้ำหรือกางเกงผ้าอ้อม หากสินค้าเป็นชุดว่ายน้ำหรือกางเกงผ้าอ้อมให้ใช้ถือโชว์ได้ไม่ใส่กับตัวเด็ก";
+
 export function AutoStoryboardReviewPlanSummary({
   plan,
   loading,
@@ -66,6 +71,7 @@ export function AutoStoryboardReviewPlanSummary({
   onUseStandard,
   showStandardAction = true,
   workbenchMode = false,
+  hasSelectedMinorCharacter = false,
   onResetToAuto,
   showActiveRunStatus = true,
   locale,
@@ -76,6 +82,25 @@ export function AutoStoryboardReviewPlanSummary({
   shotDurationSeconds,
   onShotDurationSecondsChange,
 }: AutoStoryboardReviewPlanSummaryProps) {
+  const [ideaGuidanceState, setIdeaGuidanceState] = useState(() => ({
+    value: hasSelectedMinorCharacter
+      ? MINOR_CHARACTER_IDEA_GUIDANCE_DEFAULT
+      : "",
+    userEdited: false,
+  }));
+  useEffect(() => {
+    setIdeaGuidanceState(current => {
+      if (hasSelectedMinorCharacter) {
+        return current.value.trim() || current.userEdited
+          ? current
+          : { value: MINOR_CHARACTER_IDEA_GUIDANCE_DEFAULT, userEdited: false };
+      }
+      return !current.userEdited &&
+        current.value === MINOR_CHARACTER_IDEA_GUIDANCE_DEFAULT
+        ? { value: "", userEdited: false }
+        : current;
+    });
+  }, [hasSelectedMinorCharacter]);
   const copy = getMarketplaceHyperframesUiCopy(locale);
   const blockers = plan?.blockers ?? [];
   const ready = Boolean(plan?.canStart && blockers.length === 0);
@@ -110,7 +135,21 @@ export function AutoStoryboardReviewPlanSummary({
     : copy.locale === "th"
       ? copy.autoReviewFallbackSummary
       : (plan?.display.summary ?? copy.autoReviewFallbackSummary);
-  const handlePrimaryAction = primaryUsesStandard ? onUseStandard : onStart;
+  const handlePrimaryAction = () => {
+    if (primaryActionId === "use_standard_order") {
+      onUseStandard();
+      return;
+    }
+    const guidance = ideaGuidanceState.value.trim();
+    onStart(
+      primaryUsesStart &&
+        !hasSelectedMinorCharacter &&
+        !ideaGuidanceState.userEdited &&
+        guidance === MINOR_CHARACTER_IDEA_GUIDANCE_DEFAULT
+        ? undefined
+        : guidance || undefined
+    );
+  };
   const isActiveRun = Boolean(plan?.activeRunId);
   // Feature 136 (section 11, §6.7) — always-visible active-strategy label.
   // `frameStrategy` can be `"auto"` before the backend resolves a concrete
@@ -247,6 +286,42 @@ export function AutoStoryboardReviewPlanSummary({
           </Button>
         </div>
       </div>
+
+      {workbenchMode && primaryUsesStart ? (
+        <label className="mt-4 block">
+          <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            {thai
+              ? "ข้อความกำกับเพิ่มเติมสำหรับไอเดียรีวิว"
+              : "Additional guidance for review ideas"}
+          </span>
+          <span className="mt-1 block text-xs leading-5 text-slate-600 dark:text-slate-300">
+            {thai
+              ? "ระบบจะส่งข้อความนี้ให้ AI ใช้พิจารณาไอเดียทั้ง 3 แบบ คุณแก้ไขหรือลบข้อความได้ตามต้องการ"
+              : "The AI will use this text when drafting all three ideas. You can edit or clear it."}
+          </span>
+          <Textarea
+            value={ideaGuidanceState.value}
+            onChange={event =>
+              setIdeaGuidanceState({
+                value: event.target.value,
+                userEdited: true,
+              })
+            }
+            maxLength={4000}
+            rows={3}
+            className="mt-2 resize-y bg-white text-sm dark:bg-slate-950"
+            aria-label={
+              thai
+                ? "ข้อความกำกับเพิ่มเติมสำหรับไอเดียรีวิว"
+                : "Additional guidance for review ideas"
+            }
+            data-testid="auto-review-idea-guidance"
+          />
+          <span className="mt-1 block text-right text-xs text-slate-500 dark:text-slate-400">
+            {ideaGuidanceState.value.length}/4000
+          </span>
+        </label>
+      ) : null}
 
       <div className="mt-4 grid gap-3 text-sm md:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-md border bg-white p-3 dark:border-slate-700 dark:bg-slate-950">

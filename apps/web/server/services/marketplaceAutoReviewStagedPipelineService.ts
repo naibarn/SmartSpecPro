@@ -1361,6 +1361,10 @@ export async function buildStagedPlanAndMetadataForInit(
     reviewTone,
     storytellingStructure,
     excludePromotionalContent,
+    additionalIdeaGuidance:
+      typeof base.additionalIdeaGuidance === "string"
+        ? base.additionalIdeaGuidance
+        : undefined,
     cast,
     shotDurationSeconds,
     shotCount,

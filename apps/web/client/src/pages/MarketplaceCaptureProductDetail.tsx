@@ -146,6 +146,7 @@ import {
 } from "@shared/hyperframes/autoReviewCreativePresets";
 import type { ProductReferenceCategory } from "@shared/marketplaceCapture";
 import { resolveMediaModelTransportConfig } from "@shared/mediaModelTransport";
+import { parseCharacterCastingAgeRange } from "@shared/verticalDramaSeries/characterCastingAge";
 
 type ProductMediaTab = "image" | "video" | "audio";
 type ProductPanelTab = "history" | "library" | "product";
@@ -2911,6 +2912,12 @@ export default function MarketplaceCaptureProductDetail() {
   const autoReviewHasTieInLeadCast = (["host", "guest"] as const).every(role =>
     autoReviewCharacterCastPayload.some(member => member.characterRole === role)
   );
+  const autoReviewHasSelectedMinorCharacter =
+    autoReviewModeUsesCast &&
+    autoReviewCharacterCastPayload.some(member => {
+      const ageRange = parseCharacterCastingAgeRange(member.ageRange);
+      return member.depictsMinor === true || (ageRange?.min ?? 18) < 18;
+    });
   const autoStoryboardOverridesWithCast = useMemo(
     () =>
       autoReviewCharacterCastPayload.length > 0
@@ -5889,7 +5896,7 @@ export default function MarketplaceCaptureProductDetail() {
   // mutation input. Deliberately NOT folded into `autoStoryboardOverrides`
   // state itself so resetting plan overrides never silently drops a cast the
   // user explicitly picked.
-  async function startAutoStoryboardReview() {
+  async function startAutoStoryboardReview(additionalIdeaGuidance?: string) {
     if (!productId || !autoStoryboardPlan) return;
     if (
       autoStoryboardPlanQuery.isFetching &&
@@ -6039,6 +6046,9 @@ export default function MarketplaceCaptureProductDetail() {
       summaryLanguage: autoReviewLanguagePlan.summaryLanguage,
       dialogueLanguage: autoReviewLanguagePlan.dialogueLanguage,
       promptLanguage: autoReviewLanguagePlan.promptLanguage,
+      ...(isAutoReviewJobSetupRoute && additionalIdeaGuidance?.trim()
+        ? { additionalIdeaGuidance: additionalIdeaGuidance.trim() }
+        : {}),
       ...(isAutoReviewJobSetupRoute
         ? { workflowMode: "job_workbench" as const }
         : {}),
@@ -7161,6 +7171,7 @@ export default function MarketplaceCaptureProductDetail() {
               onUseStandard={() => setAutoReviewLaunchMode("standard_order")}
               showStandardAction={!isAutoReviewJobSetupRoute}
               workbenchMode={isAutoReviewJobSetupRoute}
+              hasSelectedMinorCharacter={autoReviewHasSelectedMinorCharacter}
               showActiveRunStatus={!isAutoReviewJobSetupRoute}
               onResetToAuto={() => {
                 setAutoStoryboardOverrides(retainAutoStoryboardModelOverrides);
