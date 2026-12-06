@@ -498,6 +498,74 @@ function normalizeCharacterVisualBibleEnvelope(rawOutput: unknown): unknown {
   };
 }
 
+/**
+ * Some model responses contain the requested portrait candidates as a root
+ * array even though the published contract is an envelope. Accept only a
+ * complete, correctly sized candidate array; incomplete or unrelated arrays
+ * still go through the normal schema repair path.
+ */
+function normalizePortraitCandidateEnvelope(
+  rawOutput: unknown,
+  characterKey: string,
+  requestedCount: number,
+): unknown {
+  if (!Array.isArray(rawOutput)) return rawOutput;
+  if (
+    rawOutput.length === 1 &&
+    isUnknownRecord(rawOutput[0]) &&
+    isUnknownRecord(rawOutput[0].portrait_candidate_batch)
+  ) {
+    return rawOutput[0];
+  }
+  if (rawOutput.length !== requestedCount || rawOutput.length === 0) return rawOutput;
+
+  const candidates: Record<string, unknown>[] = [];
+  const seenIds = new Set<string>();
+  for (let index = 0; index < rawOutput.length; index += 1) {
+    const candidate = rawOutput[index];
+    if (!isUnknownRecord(candidate)) return rawOutput;
+    const dna = candidate.character_design_dna ?? candidate.characterDesignDna;
+    const prompt = candidate.primary_portrait_prompt ?? candidate.primaryPortraitPrompt;
+    if (!isUnknownRecord(dna) || typeof prompt !== "string" || !prompt.trim()) {
+      return rawOutput;
+    }
+
+    const suppliedId = candidate.candidate_id ?? candidate.candidateId;
+    let candidateId =
+      typeof suppliedId === "string" && suppliedId.trim() && !seenIds.has(suppliedId.trim())
+        ? suppliedId.trim()
+        : `candidate-${index + 1}`;
+    let suffix = index + 1;
+    while (seenIds.has(candidateId)) {
+      suffix += 1;
+      candidateId = `candidate-${suffix}`;
+    }
+    seenIds.add(candidateId);
+
+    const visualIdentitySummary = candidate.visual_identity_summary ?? candidate.visualIdentitySummary;
+    candidates.push({
+      ...candidate,
+      candidate_id: candidateId,
+      character_id: characterKey,
+      visual_identity_summary:
+        typeof visualIdentitySummary === "string" && visualIdentitySummary.trim()
+          ? visualIdentitySummary.trim()
+          : `Portrait candidate ${index + 1}`,
+      character_design_dna: dna,
+      primary_portrait_prompt: prompt,
+    });
+  }
+
+  return {
+    contract_version: 1,
+    portrait_candidate_batch: {
+      character_id: characterKey,
+      shared_visual_language: "Distinct fictional portrait candidates for the requested character.",
+      candidates,
+    },
+  };
+}
+
 const characterPortraitCandidateSchema = z
   .object({
     candidate_id: z.string().min(1),
@@ -2128,7 +2196,7 @@ const TARGET_HUMAN_REALISM_ANCHOR_GROUPS: ReadonlyArray<{
   {
     name: "skin reflectance and texture",
     patterns: [
-      /natural\s+skin/i,
+      /\bnatural\s+skin\b/i,
       /visible\s+(?:pores|skin\s+texture)/i,
       /fine\s+(?:lines|variation)/i,
       /matte(?:-to-satin|\s+to\s+satin)?\s+reflectance/i,
@@ -2138,7 +2206,7 @@ const TARGET_HUMAN_REALISM_ANCHOR_GROUPS: ReadonlyArray<{
   {
     name: "facial and hair detail",
     patterns: [
-      /natural\s+asymmetr/i,
+      /\bnatural\s+asymmetr/i,
       /catchlights?/i,
       /sclera/i,
       /natural\s+lips?/i,
@@ -2163,7 +2231,9 @@ const TARGET_HUMAN_REALISM_ANCHOR_GROUPS: ReadonlyArray<{
     name: "inline anti-model avoidance",
     patterns: [
       /not\s+(?:plastic|waxy|cgi)/i,
+      /no\s+(?:plastic|waxy|cgi)/i,
       /without\s+(?:a\s+)?beauty[- ]filter/i,
+      /no\s+beauty[- ]filter/i,
       /no\s+global\s+smoothing/i,
       /not\s+(?:a\s+)?(?:fashion\s+model|influencer|catalog|corporate\s+headshot)/i,
       /avoid(?:ing)?\s+(?:fake\s+)?hdr/i,
@@ -2285,6 +2355,127 @@ export function findLeadPromptQualityIssues(
   }
 
   return issues;
+}
+
+const TARGET_HUMAN_REALISM_ANCHOR_PROSE: Record<string, string> = {
+  "skin reflectance and texture":
+    "Natural skin with visible pores and matte-to-satin reflectance.",
+  "facial and hair detail":
+    "Natural asymmetry with lifelike catchlights.",
+  "candid anatomy and contact":
+    "Use a candid expression, balanced body language, grounded contact shadows, and anatomically plausible hands.",
+  "inline anti-model avoidance":
+    "Skin is not plastic or waxy, without a beauty filter.",
+};
+
+/**
+ * Complete only missing target-model Human Realism wording before schema QC.
+ * These are bounded rendering constraints, not creative identity content;
+ * adding their concise prose prevents a stylistic omission from failing an
+ * otherwise structurally valid character prompt.
+ */
+export function ensureTargetHumanRealismAnchors(
+  prompt: string,
+  options: { framing?: string | null; maxChars?: number } = {},
+): { prompt: string; addedAnchors: string[] } {
+  const trimmed = prompt.trim();
+  const groundedAnatomyVisible =
+    options.framing === "full_body" ||
+    options.framing === "three_quarter" ||
+    options.framing === "wide_environmental" ||
+    /(?:full[- ]body|three[- ]quarter|head[- ]to[- ]toe)/i.test(trimmed);
+  const missingGroups = TARGET_HUMAN_REALISM_ANCHOR_GROUPS.filter((group) => {
+    if (group.name === "candid anatomy and contact" && !groundedAnatomyVisible) {
+      return false;
+    }
+    return !group.patterns.some((pattern) => pattern.test(trimmed));
+  });
+  if (missingGroups.length === 0) return { prompt: trimmed, addedAnchors: [] };
+
+  const additions = missingGroups
+    .map((group) => TARGET_HUMAN_REALISM_ANCHOR_PROSE[group.name])
+    .filter(Boolean);
+  const suffix = additions.join(" ");
+  const separator = /[.!?…]$/u.test(trimmed) ? " " : ". ";
+  const normalizedPrompt = trimmed ? `${trimmed}${separator}${suffix}` : suffix;
+  if (options.maxChars !== undefined && normalizedPrompt.length > options.maxChars) {
+    return { prompt: trimmed, addedAnchors: [] };
+  }
+  return {
+    prompt: normalizedPrompt,
+    addedAnchors: missingGroups.map((group) => group.name),
+  };
+}
+
+function normalizeTargetHumanRealismPrompts(
+  rawOutput: unknown,
+  options: {
+    enabled: boolean;
+    maxChars?: number;
+    framing?: string | null;
+  },
+): { output: unknown; corrections: string[] } {
+  if (!options.enabled || !isUnknownRecord(rawOutput)) {
+    return { output: rawOutput, corrections: [] };
+  }
+
+  const corrections: string[] = [];
+  const normalizeCandidate = (
+    candidate: unknown,
+    path: string,
+    framing?: string | null,
+  ): unknown => {
+    if (!isUnknownRecord(candidate) || typeof candidate.primary_portrait_prompt !== "string") {
+      return candidate;
+    }
+    const normalized = ensureTargetHumanRealismAnchors(
+      candidate.primary_portrait_prompt,
+      { framing: framing ?? options.framing, maxChars: options.maxChars },
+    );
+    if (normalized.addedAnchors.length === 0) return candidate;
+    corrections.push(`${path}: ${normalized.addedAnchors.join(", ")}`);
+    return { ...candidate, primary_portrait_prompt: normalized.prompt };
+  };
+
+  let output: Record<string, unknown> = rawOutput;
+  const rawBatch = rawOutput.portrait_candidate_batch;
+  if (isUnknownRecord(rawBatch) && Array.isArray(rawBatch.candidates)) {
+    const candidates = rawBatch.candidates.map((candidate, index) =>
+      normalizeCandidate(candidate, `candidate-${index + 1}`),
+    );
+    if (candidates.some((candidate, index) => candidate !== rawBatch.candidates![index])) {
+      output = {
+        ...output,
+        portrait_candidate_batch: { ...rawBatch, candidates },
+      };
+    }
+  }
+
+  if (Array.isArray(rawOutput.characters)) {
+    const characters = rawOutput.characters.map((character, index) => {
+      if (!isUnknownRecord(character)) return character;
+      const promptField = character.primary_portrait_framing === "full_body"
+        ? "full_body_prompt"
+        : "primary_portrait_prompt";
+      const prompt = character[promptField];
+      if (typeof prompt !== "string") return character;
+      const normalized = ensureTargetHumanRealismAnchors(prompt, {
+        framing:
+          character.primary_portrait_framing === "full_body"
+            ? "full_body"
+            : options.framing,
+        maxChars: options.maxChars,
+      });
+      if (normalized.addedAnchors.length === 0) return character;
+      corrections.push(`character-${index + 1}: ${normalized.addedAnchors.join(", ")}`);
+      return { ...character, [promptField]: normalized.prompt };
+    });
+    if (characters.some((character, index) => character !== rawOutput.characters![index])) {
+      output = { ...output, characters };
+    }
+  }
+
+  return { output, corrections };
 }
 
 export interface PortraitCandidateDiversityIssue {
@@ -3106,6 +3297,7 @@ export async function generateCharacterVisualPrompts(
   let evidenceCorrections: AuthoritativeEvidenceCorrection[] = [];
   let keyCorrections: CharacterDnaKeyCorrection[] = [];
   let dnaBoundCorrections: CharacterDnaBoundsCorrection[] = [];
+  let targetPromptCorrections: string[] = [];
   // Region/ethnicity anchor enforcement (D1, planning/vd-per-character-
   // ethnicity/plan.md) — counts how many times `responseSchema.safeParse`
   // has run (once per `executeJsonPlanningCallWithRetry` attempt). The
@@ -3149,7 +3341,12 @@ export async function generateCharacterVisualPrompts(
     } else {
       dnaPinCorrections = [];
     }
-    return normalized;
+    const targetNormalized = normalizeTargetHumanRealismPrompts(normalized, {
+      enabled: Boolean(targetPromptCapability),
+      maxChars: targetPromptCapability?.maxPromptChars,
+    });
+    targetPromptCorrections = targetNormalized.corrections;
+    return targetNormalized.output;
   }, characterVisualBibleOutputSchema);
   // Parameterized (2026-07-18, lead-beauty graceful-degradation fix — FIX A,
   // both accepted user decisions recorded on `resolveCharacterVisualBibleModel`'s
@@ -3484,6 +3681,21 @@ export async function generateCharacterVisualPrompts(
     });
   }
 
+  if (targetPromptCorrections.length > 0) {
+    auditLogger.log({
+      eventType: "skill_execute",
+      userId: params.userId,
+      tenantId: params.tenantId,
+      skillSlug: SKILL_SLUG,
+      metadata: {
+        operation: "complete_target_character_human_realism_anchors",
+        seriesId: params.seriesId,
+        characterKey: params.characterKey,
+        corrections: targetPromptCorrections.slice(0, 32),
+      },
+    });
+  }
+
   // Identity-pin corrections stay observable: this is the ONLY signal that the
   // model tried to re-author an approved canonical identity. Silently pinning
   // without a trail would hide genuine model drift behind a green render.
@@ -3734,26 +3946,40 @@ export async function generateCharacterPortraitCandidates(
   let evidenceCorrections: AuthoritativeEvidenceCorrection[] = [];
   let keyCorrections: CharacterDnaKeyCorrection[] = [];
   let dnaBoundCorrections: CharacterDnaBoundsCorrection[] = [];
+  let targetPromptCorrections: string[] = [];
   // Region/ethnicity anchor enforcement (D1) — see
   // `generateCharacterVisualPrompts`'s identical `regionAnchorCheckAttempts`
   // doc comment for why this only fires on the first attempt.
   let regionAnchorCheckAttempts = 0;
   const normalizedOutputSchema = z.preprocess((rawOutput) => {
-    const keyNormalized = normalizeCharacterVisualBibleDnaKeys(rawOutput);
+    const envelopeNormalized = normalizePortraitCandidateEnvelope(
+      rawOutput,
+      params.characterKey,
+      params.portraitCandidateCount,
+    );
+    const keyNormalized = normalizeCharacterVisualBibleDnaKeys(envelopeNormalized);
     keyCorrections = keyNormalized.corrections;
     const bounded = normalizeCharacterVisualBibleDnaBounds(keyNormalized.output);
     dnaBoundCorrections = bounded.corrections;
+    let normalized: unknown = bounded.output;
     if (!authoritativeEvidence) {
       evidenceCorrections = [];
-      return bounded.output;
+    } else {
+      const evidenceNormalized = normalizeCandidateAuthoritativeEvidence(
+        normalized,
+        params.characterKey,
+        authoritativeEvidence,
+      );
+      evidenceCorrections = evidenceNormalized.corrections;
+      normalized = evidenceNormalized.output;
     }
-    const evidenceNormalized = normalizeCandidateAuthoritativeEvidence(
-      bounded.output,
-      params.characterKey,
-      authoritativeEvidence,
-    );
-    evidenceCorrections = evidenceNormalized.corrections;
-    return evidenceNormalized.output;
+    const targetNormalized = normalizeTargetHumanRealismPrompts(normalized, {
+      enabled: Boolean(targetPromptCapability),
+      maxChars: targetPromptCapability?.maxPromptChars,
+      framing: params.cameraFraming,
+    });
+    targetPromptCorrections = targetNormalized.corrections;
+    return targetNormalized.output;
   }, characterPortraitCandidateOutputSchema);
 
   // Parameterized (2026-07-18, FIX A — see `generateCharacterVisualPrompts`'s
@@ -4065,6 +4291,20 @@ export async function generateCharacterPortraitCandidates(
         seriesId: params.seriesId,
         characterKey: params.characterKey,
         corrections: dnaBoundCorrections.slice(0, 128),
+      },
+    });
+  }
+  if (targetPromptCorrections.length > 0) {
+    auditLogger.log({
+      eventType: "skill_execute",
+      userId: params.userId,
+      tenantId: params.tenantId,
+      skillSlug: SKILL_SLUG,
+      metadata: {
+        operation: "normalize_portrait_candidate_human_realism_anchors",
+        seriesId: params.seriesId,
+        characterKey: params.characterKey,
+        corrections: targetPromptCorrections.slice(0, 32),
       },
     });
   }
