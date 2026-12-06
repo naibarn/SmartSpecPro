@@ -8,7 +8,10 @@ import {
   type MarketplaceAutoReviewRun,
 } from "../../drizzle/schema";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
-import { normalizeEmotionalDirectionConfig } from "../../shared/marketplaceAutoReview/emotionalDirection";
+import {
+  normalizeEmotionalDirectionConfig,
+  resolveMarketplaceAutoReviewContentMode,
+} from "../../shared/marketplaceAutoReview/emotionalDirection";
 import {
   StagedSequentialStoryboardMetadataV1Schema,
   type HumanApprovalCheckpointV1,
@@ -1172,6 +1175,10 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
   const emotionalDirection = normalizeEmotionalDirectionConfig(
     anchors.emotionalDirection
   );
+  const contentMode = resolveMarketplaceAutoReviewContentMode({
+    contentMode: anchors.contentMode,
+    legacyEmotionalDirection: anchors.emotionalDirection,
+  });
   // User-chosen per-shot duration (advanced overrides). Omitted -> undefined
   // -> buildStagedStoryArcPlan's default of 10. Video generation later
   // requires the selected model to support this exact duration.
@@ -1209,6 +1216,7 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     reviewTone,
     storytellingStructure,
     emotionalDirection,
+    contentMode,
     shotDurationSeconds,
     shotCount,
     storyPlanningModel,
@@ -1327,6 +1335,7 @@ export async function buildStagedPlanAndMetadataForInit(
     reviewTone,
     storytellingStructure,
     emotionalDirection,
+    contentMode,
     shotDurationSeconds,
     shotCount,
     storyPlanningModel,
@@ -1367,6 +1376,7 @@ export async function buildStagedPlanAndMetadataForInit(
     reviewTone,
     storytellingStructure,
     emotionalDirection,
+    contentMode,
     excludePromotionalContent,
     additionalIdeaGuidance:
       typeof base.additionalIdeaGuidance === "string"
@@ -1502,6 +1512,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     reviewTone,
     storytellingStructure,
     emotionalDirection,
+    contentMode,
     shotDurationSeconds,
     shotCount,
     storyPlanningModel,
@@ -1533,6 +1544,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     reviewTone,
     storytellingStructure,
     emotionalDirection,
+    contentMode,
     excludePromotionalContent,
     cast,
     shotDurationSeconds: resolvedShotDurationSeconds,

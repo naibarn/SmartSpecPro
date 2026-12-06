@@ -54,10 +54,13 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
 
   it("offers product-inspired content as a separate optional content mode", () => {
     const onConfigChange = vi.fn();
+    const onContentModeChange = vi.fn();
     const { rerender } = render(
       <MarketplaceAutoReviewEmotionalDirectionControls
         primaryValue="auto"
+        contentMode="product_review"
         onPrimaryChange={vi.fn()}
+        onContentModeChange={onContentModeChange}
         onConfigChange={onConfigChange}
       />,
     );
@@ -68,12 +71,14 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
     expect(contentMode.querySelector('option[value="product_review"]')?.textContent).toContain("Product Review");
     expect(contentMode.querySelector('option[value="product_inspired"]')?.textContent).toContain("Product-Inspired");
     fireEvent.change(contentMode, { target: { value: "product_inspired" } });
-    expect(onConfigChange).toHaveBeenCalledWith(expect.objectContaining({ contentMode: "product_inspired" }));
+    expect(onContentModeChange).toHaveBeenCalledWith("product_inspired");
+    expect(onConfigChange).not.toHaveBeenCalled();
     rerender(
       <MarketplaceAutoReviewEmotionalDirectionControls
         primaryValue="auto"
-        config={{ contentMode: "product_inspired" }}
+        contentMode="product_inspired"
         onPrimaryChange={vi.fn()}
+        onContentModeChange={onContentModeChange}
         onConfigChange={onConfigChange}
       />,
     );

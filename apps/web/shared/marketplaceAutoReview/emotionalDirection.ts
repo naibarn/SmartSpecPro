@@ -40,8 +40,6 @@ export type MarketplaceAutoReviewEmotionalArc =
 export type MarketplaceAutoReviewContentMode = "product_review" | "product_inspired";
 
 export type MarketplaceAutoReviewEmotionalDirectionConfig = {
-  /** Optional story intent. Missing preserves the existing product-review mode. */
-  contentMode?: MarketplaceAutoReviewContentMode;
   primaryEmotion?: MarketplaceAutoReviewEmotionId | "auto";
   secondaryEmotion?: MarketplaceAutoReviewEmotionId | "auto" | null;
   intensity?: number | "auto";
@@ -66,6 +64,31 @@ const ARC_IDS = new Set<MarketplaceAutoReviewEmotionalArc>([
   "single", "scene_based", "build", "open_strong_then_soften",
 ]);
 
+export function normalizeMarketplaceAutoReviewContentMode(
+  value: unknown,
+): MarketplaceAutoReviewContentMode | undefined {
+  return value === "product_review" || value === "product_inspired"
+    ? value
+    : undefined;
+}
+
+/**
+ * Content mode is a first-class creative choice. The nested lookup is kept
+ * only to read runs created before the field was separated from emotion.
+ */
+export function resolveMarketplaceAutoReviewContentMode(input: {
+  contentMode?: unknown;
+  legacyEmotionalDirection?: unknown;
+}): MarketplaceAutoReviewContentMode {
+  return (
+    normalizeMarketplaceAutoReviewContentMode(input.contentMode) ??
+    normalizeMarketplaceAutoReviewContentMode(
+      asRecord(input.legacyEmotionalDirection).contentMode,
+    ) ??
+    "product_review"
+  );
+}
+
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -83,9 +106,6 @@ export function normalizeEmotionalDirectionConfig(
   try {
     const source = asRecord(value);
     const result: MarketplaceAutoReviewEmotionalDirectionConfig = {};
-    if (source.contentMode === "product_review" || source.contentMode === "product_inspired") {
-      result.contentMode = source.contentMode;
-    }
     if (source.primaryEmotion === "auto" || validEmotion(source.primaryEmotion)) {
       result.primaryEmotion = source.primaryEmotion;
     }
@@ -239,6 +259,7 @@ export function appendEmotionalDirectionBestEffort(
 
 export function buildEmotionalDirectionStoryHintBestEffort(input: {
   config?: unknown;
+  contentMode?: unknown;
   reviewTone?: string | null;
   storytellingStructure?: string | null;
   productName?: string;
@@ -247,21 +268,29 @@ export function buildEmotionalDirectionStoryHintBestEffort(input: {
 }): string | undefined {
   try {
     const direction = resolveEmotionalDirectionBestEffort(input);
-    if (!direction) return undefined;
-    const primary = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === direction.primaryEmotion);
-    const secondary = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === direction.secondaryEmotion);
+    const contentMode = resolveMarketplaceAutoReviewContentMode({
+      contentMode: input.contentMode,
+      legacyEmotionalDirection: input.config,
+    });
+    if (!direction && contentMode !== "product_inspired") return undefined;
+    const primary = direction
+      ? MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === direction.primaryEmotion)
+      : undefined;
+    const secondary = direction
+      ? MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === direction.secondaryEmotion)
+      : undefined;
     const parts = [
-      ...(direction.contentMode === "product_inspired"
+      ...(contentMode === "product_inspired"
         ? ["product-inspired content: use the product/category as a creative seed for an engaging standalone story or useful topic; no sales pitch; product appearance and mention are optional per scene"]
         : []),
-      `optional emotional direction: primary=${primary?.label ?? "natural"}`,
+      ...(direction ? [`optional emotional direction: primary=${primary?.label ?? "natural"}`] : []),
       ...(secondary ? [`secondary=${secondary.label}`] : []),
-      ...(direction.deliveryStyle ? [`delivery=${direction.deliveryStyle}`] : []),
-      ...(typeof direction.intensity === "number" ? [`intensity=${direction.intensity}/100`] : []),
+      ...(direction?.deliveryStyle ? [`delivery=${direction.deliveryStyle}`] : []),
+      ...(typeof direction?.intensity === "number" ? [`intensity=${direction.intensity}/100`] : []),
       ...(input.storytellingStructure ? [`fit the existing story structure (${input.storytellingStructure})`] : []),
     ];
     const groundingDirection =
-      direction.contentMode === "product_inspired"
+      contentMode === "product_inspired"
         ? "Keep the independent content topic central; use supplied product facts only if the product is mentioned, and preserve the existing output contract."
         : "Keep dialogue natural, grounded in supplied product facts, and preserve the existing output contract.";
     return `${parts.join("; ")}. Treat as a creative suggestion only; ${groundingDirection}`.slice(0, 420);

@@ -34,7 +34,9 @@ import {
   buildEmotionalDirectionStoryHintBestEffort,
   composeSceneEmotionHintBestEffort,
   normalizeEmotionalDirectionConfig,
+  resolveMarketplaceAutoReviewContentMode,
   resolveEmotionalDirectionBestEffort,
+  type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
   type MarketplaceAutoReviewSceneDirection,
 } from "../../shared/marketplaceAutoReview/emotionalDirection";
@@ -1054,6 +1056,7 @@ export type StagedStoryConceptOption = {
 export type StagedStoryArcPlan = {
   planRevision: number;
   expectedShotCount?: number | "auto";
+  contentMode?: MarketplaceAutoReviewContentMode;
   title: string;
   storySummary: string;
   product: StagedStoryArcProduct;
@@ -1077,6 +1080,15 @@ export type StagedStoryArcPlan = {
   cast?: StagedCastMember[];
   conversationMode?: StagedConversationMode;
 };
+
+function stagedPlanContentMode(
+  plan: Pick<StagedStoryArcPlan, "contentMode" | "emotionalDirection">
+): MarketplaceAutoReviewContentMode {
+  return resolveMarketplaceAutoReviewContentMode({
+    contentMode: plan.contentMode,
+    legacyEmotionalDirection: plan.emotionalDirection,
+  });
+}
 
 function promptSceneDirectionBestEffort(
   plan: StagedStoryArcPlan,
@@ -1107,7 +1119,7 @@ export function buildStagedImagePrompt(input: {
 }): string {
   const thai = input.plan.languagePlan?.promptLanguage === "th";
   const isProductInspiredContent =
-    input.plan.emotionalDirection?.contentMode === "product_inspired";
+    stagedPlanContentMode(input.plan) === "product_inspired";
   const dialogue = normalizeStagedDialogueTranscript(input.shot.dialogue);
   const emotionalHint = composeSceneEmotionHintBestEffort(
     promptSceneDirectionBestEffort(input.plan, input.shot)
@@ -1408,7 +1420,7 @@ export function buildStagedVideoPrompt(input: {
 }): string {
   const thai = input.plan.languagePlan?.promptLanguage === "th";
   const isProductInspiredContent =
-    input.plan.emotionalDirection?.contentMode === "product_inspired";
+    stagedPlanContentMode(input.plan) === "product_inspired";
   const durationSeconds = input.shot.durationSeconds;
   const emotionalHint = composeSceneEmotionHintBestEffort(
     promptSceneDirectionBestEffort(input.plan, input.shot)
@@ -1696,7 +1708,7 @@ export function buildStagedCheckpoint(input: {
 export function buildStagedPlanView(plan: StagedStoryArcPlan) {
   return {
     title: plan.title,
-    contentMode: plan.emotionalDirection?.contentMode ?? "product_review",
+    contentMode: stagedPlanContentMode(plan),
     ...(plan.expectedShotCount !== undefined
       ? { expectedShotCount: plan.expectedShotCount }
       : {}),
@@ -1777,6 +1789,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   reviewFormat?: string | null;
   reviewTone?: string | null;
   storytellingStructure?: string | null;
+  contentMode?: MarketplaceAutoReviewContentMode | null;
   excludePromotionalContent?: boolean;
   /** User guidance for the three generated review ideas; separate from product facts. */
   additionalIdeaGuidance?: string | null;
@@ -1856,10 +1869,14 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     description: productDescription,
     variantSeed: input.runId,
   });
-  const isProductInspiredContent =
-    resolvedEmotionalDirection?.contentMode === "product_inspired";
+  const contentMode = resolveMarketplaceAutoReviewContentMode({
+    contentMode: input.contentMode,
+    legacyEmotionalDirection: input.emotionalDirection,
+  });
+  const isProductInspiredContent = contentMode === "product_inspired";
   const emotionalDirectionHint = buildEmotionalDirectionStoryHintBestEffort({
     config: input.emotionalDirection,
+    contentMode,
     reviewTone: input.reviewTone,
     storytellingStructure: input.storytellingStructure,
     productName,
@@ -2050,7 +2067,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
       productName,
       productDescription: productDescription || undefined,
       productSpecs: input.product.specs,
-      contentMode: resolvedEmotionalDirection?.contentMode ?? "product_review",
+      contentMode,
       reviewFormat: isDramaTieIn ? "drama_tie_in" : "general",
       storytellingStructure: structureKey,
       reviewTone: toneKey,
@@ -2226,6 +2243,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
       return {
         planRevision,
         expectedShotCount: isAutoShotCount ? "auto" : fixedShotCount ?? 9,
+        contentMode,
         title: `${isProductInspiredContent ? "Content ideas" : "Review concepts"} (LLM: ${chosenModel})`,
         storySummary,
         conceptOptions,
@@ -2241,6 +2259,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
         storyPlanHash: buildProductionStableHash({
           runId: input.runId,
           planRevision,
+          contentMode,
           conceptOptions,
           ...(creativeDirection ? { creativeDirection } : {}),
           ...(isProductInspiredContent && resolvedEmotionalDirection
@@ -2568,6 +2587,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
         const storyPlanHash = buildProductionStableHash({
           runId: input.runId,
           planRevision,
+          contentMode,
           selectedConceptId,
           conceptOptions,
           ...(creativeDirection ? { creativeDirection } : {}),
@@ -2598,6 +2618,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
         return {
           planRevision,
           expectedShotCount: enforcedShots.length,
+          contentMode,
           title: `Staged Story Arc (LLM: ${chosenModel})`,
           storySummary,
           conceptOptions,

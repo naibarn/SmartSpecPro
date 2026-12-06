@@ -5,6 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
+  type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
 
@@ -56,19 +57,23 @@ const arcOptions = [
 
 export type MarketplaceAutoReviewEmotionalDirectionControlsProps = {
   primaryValue: string;
+  contentMode?: MarketplaceAutoReviewContentMode;
   config?: MarketplaceAutoReviewEmotionalDirectionConfig;
   onPrimaryChange: (value: string) => void;
+  onContentModeChange?: (value: MarketplaceAutoReviewContentMode) => void;
   onConfigChange: (value: MarketplaceAutoReviewEmotionalDirectionConfig | undefined) => void;
 };
 
 export function MarketplaceAutoReviewEmotionalDirectionControls({
   primaryValue,
+  contentMode = "product_review",
   config,
   onPrimaryChange,
+  onContentModeChange,
   onConfigChange,
 }: MarketplaceAutoReviewEmotionalDirectionControlsProps) {
   const selected = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === primaryValue);
-  const isProductInspired = config?.contentMode === "product_inspired";
+  const isProductInspired = contentMode === "product_inspired";
   const secondaryOptions = [
     { type: "section" as const, title: "ตัวเลือก", options: [{ value: "", label: "ไม่มี" }, { value: "auto", label: "Auto" }] },
     ...emotionOptions.slice(1),
@@ -84,9 +89,9 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
       <Selector
         label="โหมดเนื้อหา (แยกจากอารมณ์/โทนการพูด)"
         description="เลือกประเภทเนื้อหาก่อน; อารมณ์และวิธีพูดตั้งค่าแยกได้ด้านล่าง"
-        value={config?.contentMode ?? "product_review"}
+        value={contentMode}
         options={contentModeOptions}
-        onChange={value => patchConfig({ contentMode: value as MarketplaceAutoReviewEmotionalDirectionConfig["contentMode"] })}
+        onChange={value => onContentModeChange?.(value as MarketplaceAutoReviewContentMode)}
       />
       <Text type="supporting">
         โหมดเนื้อหากำหนดว่าเล่ารีวิวสินค้า หรือทำ Content โดยใช้สินค้าเป็นแรงบันดาลใจ ส่วนอารมณ์/โทนการพูดเป็นอีกตัวเลือกและใช้ได้ทั้งสองโหมด

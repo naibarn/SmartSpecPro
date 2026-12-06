@@ -3,7 +3,9 @@ import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
   appendEmotionalDirectionBestEffort,
   assignSceneEmotionalDirectionsBestEffort,
+  buildEmotionalDirectionStoryHintBestEffort,
   normalizeEmotionalDirectionConfig,
+  resolveMarketplaceAutoReviewContentMode,
   resolveEmotionalDirectionBestEffort,
 } from "../emotionalDirection";
 
@@ -27,7 +29,16 @@ describe("optional Auto Review emotional direction", () => {
       secondaryEmotion: "curiosity",
       intensity: 130.6,
       unsupportedProviderField: true,
-    })).toEqual({ contentMode: "product_inspired", primaryEmotion: "curiosity", intensity: 100 });
+    })).toEqual({ primaryEmotion: "curiosity", intensity: 100 });
+    expect(resolveMarketplaceAutoReviewContentMode({
+      contentMode: "product_inspired",
+    })).toBe("product_inspired");
+    expect(resolveMarketplaceAutoReviewContentMode({
+      legacyEmotionalDirection: { contentMode: "product_inspired" },
+    })).toBe("product_inspired");
+    expect(buildEmotionalDirectionStoryHintBestEffort({
+      contentMode: "product_inspired",
+    })).toContain("product-inspired content");
     expect(normalizeEmotionalDirectionConfig({ contentMode: "unknown" })).toBeUndefined();
     expect(normalizeEmotionalDirectionConfig({ intensity: "many" })).toBeUndefined();
     expect(normalizeEmotionalDirectionConfig(null)).toBeUndefined();

@@ -156,7 +156,8 @@ describe("HyperFrames runtime API schemas", () => {
       productId: "product_1",
       referenceAnchors: {
         productImageUrl: "https://cdn.example.test/product.png",
-        emotionalDirection: metadata,
+        contentMode: "product_inspired",
+        emotionalDirection: { primaryEmotion: "curiosity", intensity: 60 },
       },
     });
     const malformedOptionalValue = StartAutoStoryboardReviewInputSchema.parse({
@@ -167,7 +168,19 @@ describe("HyperFrames runtime API schemas", () => {
       },
     });
 
-    expect(valid.referenceAnchors?.emotionalDirection).toEqual(metadata);
+    expect(valid.referenceAnchors?.contentMode).toBe("product_inspired");
+    expect(valid.referenceAnchors?.emotionalDirection).toEqual({
+      primaryEmotion: "curiosity",
+      intensity: 60,
+    });
+    const legacyNested = StartAutoStoryboardReviewInputSchema.parse({
+      productId: "product_1",
+      referenceAnchors: {
+        productImageUrl: "https://cdn.example.test/product.png",
+        emotionalDirection: metadata,
+      },
+    });
+    expect(legacyNested.referenceAnchors?.emotionalDirection).toEqual(metadata);
     expect(malformedOptionalValue.referenceAnchors?.emotionalDirection).toBe("unexpected-shape");
   });
 

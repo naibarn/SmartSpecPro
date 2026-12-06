@@ -160,8 +160,8 @@ describe("staged auto review visual motion planning", () => {
     vi.mocked(callLLMStructured).mockClear();
     const plan = await generateStagedStoryArcPlanWithLLM({
       ...input,
+      contentMode: "product_inspired",
       emotionalDirection: {
-        contentMode: "product_inspired",
         primaryEmotion: "curiosity",
         deliveryStyle: "friend",
         emotionalArc: "scene_based",
@@ -173,7 +173,7 @@ describe("staged auto review visual motion planning", () => {
     expect(plan.shots.map(shot => shot.shotId)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(plan.shots[0]?.emotionalDirection?.shotId).toBe(1);
     expect(plan.shots[0]?.emotionalDirection?.hint).toContain("สีหน้าและสายตา");
-    expect(plan.emotionalDirection?.contentMode).toBe("product_inspired");
+    expect(plan.contentMode).toBe("product_inspired");
     const storyPrompt = vi.mocked(callLLMStructured).mock.calls[0]?.[0] as { systemPrompt: string };
     expect(storyPrompt.systemPrompt).toContain("standalone topic, not as the subject of a sales review");
     expect(storyPrompt.systemPrompt).toContain("it is optional in every scene");
@@ -210,7 +210,7 @@ describe("staged auto review visual motion planning", () => {
       title: "Coffee morning story",
       storySummary: "Two friends discuss why the smell of coffee feels comforting in the morning.",
       product: { productId: "p1", productName: "Coffee maker", imageUrls: [] },
-      emotionalDirection: { contentMode: "product_inspired" as const },
+      contentMode: "product_inspired" as const,
       shots: [],
       referenceManifestHash: "refs",
       storyPlanHash: "story",

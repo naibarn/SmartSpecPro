@@ -103,7 +103,6 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
 
   it("authors category-led content ideas and carries content mode into the plan view", async () => {
     const emotionalDirection = {
-      contentMode: "product_inspired",
       primaryEmotion: "curiosity",
     } as const;
     const plan = await generateStagedStoryArcPlanWithLLM({
@@ -119,6 +118,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
         specs: { scent: "vanilla" },
         imageUrls: [],
       },
+      contentMode: "product_inspired",
       emotionalDirection,
       conceptsOnly: true,
     });
@@ -128,7 +128,9 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       systemPrompt: string;
     };
     expect(plan.title).toMatch(/^Content ideas/);
+    expect(plan.contentMode).toBe("product_inspired");
     expect(plan.emotionalDirection).toMatchObject(emotionalDirection);
+    expect(plan.emotionalDirection).not.toHaveProperty("contentMode");
     expect(buildStagedPlanView(plan)).toMatchObject({
       contentMode: "product_inspired",
     });
@@ -143,6 +145,29 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       contentMode: "product_inspired",
       emotionalDirection,
     });
+  });
+
+  it("reads the previous nested content-mode field for already-created runs", async () => {
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-legacy-nested-content-mode",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-legacy-nested-content-mode",
+      product: {
+        productId: "product-perfume",
+        productName: "Vanilla Frost Perfume",
+        imageUrls: [],
+      },
+      emotionalDirection: {
+        contentMode: "product_inspired",
+        primaryEmotion: "curiosity",
+      },
+      conceptsOnly: true,
+    });
+
+    expect(plan.contentMode).toBe("product_inspired");
+    expect(plan.title).toMatch(/^Content ideas/);
   });
 
   it("preserves product-review mode for legacy concept requests", async () => {

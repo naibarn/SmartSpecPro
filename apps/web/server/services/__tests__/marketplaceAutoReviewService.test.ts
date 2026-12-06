@@ -1438,8 +1438,8 @@ describe("marketplace auto review audio/video planning", () => {
         characterMode: "hands_only",
         reviewFormat: "drama_tie_in",
         reviewTone: "funny_light",
+        contentMode: "product_inspired",
         emotionalDirection: {
-          contentMode: "product_inspired",
           primaryEmotion: "playful",
           secondaryEmotion: "curiosity",
           intensity: 70,
@@ -1455,8 +1455,8 @@ describe("marketplace auto review audio/video planning", () => {
     });
 
     expect(anchors.reviewTone).toBe("funny_light");
+    expect(anchors.contentMode).toBe("product_inspired");
     expect(anchors.emotionalDirection).toEqual({
-      contentMode: "product_inspired",
       primaryEmotion: "playful",
       secondaryEmotion: "curiosity",
       intensity: 70,
@@ -1471,6 +1471,7 @@ describe("marketplace auto review audio/video planning", () => {
     const directive = creativeDirectionDirectiveForTest({
       reviewFormat: anchors.reviewFormat,
       reviewTone: anchors.reviewTone,
+      contentMode: anchors.contentMode,
       emotionalDirection: anchors.emotionalDirection,
       storytellingStructure: anchors.storytellingStructure,
     });

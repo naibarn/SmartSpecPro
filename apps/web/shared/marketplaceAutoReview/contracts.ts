@@ -249,6 +249,9 @@ export const MarketplaceAutoReviewReferenceAnchorsSchema = z
     productImageRef: z.string().min(1),
     productImageIndex: z.number().int().nonnegative(),
     reviewFormat: z.enum(["drama_tie_in"]).nullable().optional(),
+    // First-class content intent, separate from emotional delivery settings.
+    // Parse permissively; malformed optional values fall back to the legacy mode.
+    contentMode: z.unknown().optional(),
     characterImageUrl: NullableStringSchema,
     characterImageRef: NullableStringSchema,
     environmentImageUrl: NullableStringSchema,

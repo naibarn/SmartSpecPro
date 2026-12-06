@@ -152,7 +152,10 @@ import {
 import {
   normalizeEmotionalDirectionConfig,
   buildEmotionalDirectionStoryHintBestEffort,
+  normalizeMarketplaceAutoReviewContentMode,
+  resolveMarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
+  type MarketplaceAutoReviewContentMode,
 } from "../../shared/marketplaceAutoReview/emotionalDirection";
 // Feature 136 section 12 (§5.2) — observability module lives OUTSIDE this
 // 27k-line file on purpose (importable by tests without the whole service
@@ -408,6 +411,7 @@ export type MarketplaceAutoReviewReferenceAnchorsInput = {
   characterPreset?: string | Record<string, unknown> | unknown[] | null;
   reviewFormat?: string | null;
   reviewTone?: string | null;
+  contentMode?: unknown;
   emotionalDirection?: unknown;
   storytellingStructure?: string | null;
   creativePresets?: AutoReviewCreativePresetSelection[] | null;
@@ -467,6 +471,7 @@ type ResolvedMarketplaceAutoReviewReferenceAnchors = {
   characterPreset?: string | Record<string, unknown> | unknown[] | null;
   reviewFormat?: string | null;
   reviewTone?: string | null;
+  contentMode?: MarketplaceAutoReviewContentMode;
   emotionalDirection?: MarketplaceAutoReviewEmotionalDirectionConfig;
   storytellingStructure?: string | null;
   creativePresets: AutoReviewCreativePresetSelection[];
@@ -5535,6 +5540,8 @@ function buildMarketplaceAutoReviewCreativeDirectionDirective(
     ResolvedMarketplaceAutoReviewReferenceAnchors,
     | "reviewFormat"
     | "reviewTone"
+    | "contentMode"
+    | "emotionalDirection"
     | "storytellingStructure"
     | "creativePresets"
   >,
@@ -5557,6 +5564,7 @@ function buildMarketplaceAutoReviewCreativeDirectionDirective(
   });
   const emotionalSuggestion = buildEmotionalDirectionStoryHintBestEffort({
     config: anchors.emotionalDirection,
+    contentMode: anchors.contentMode,
     reviewTone: anchors.reviewTone,
     storytellingStructure: anchors.storytellingStructure,
   });
@@ -5581,6 +5589,8 @@ function buildMarketplaceAutoReviewCreativeDirectionDirective(
 export function creativeDirectionDirectiveForTest(input: {
   reviewFormat?: string | null;
   reviewTone?: string | null;
+  contentMode?: unknown;
+  emotionalDirection?: unknown;
   storytellingStructure?: string | null;
   creativePresets?: unknown;
   videoModel?: string | null;
@@ -5591,6 +5601,7 @@ export function creativeDirectionDirectiveForTest(input: {
         input.reviewFormat
       ),
       reviewTone: normalizeMarketplaceAutoReviewReviewTone(input.reviewTone),
+      contentMode: normalizeMarketplaceAutoReviewContentMode(input.contentMode),
       emotionalDirection: normalizeEmotionalDirectionConfig(input.emotionalDirection),
       storytellingStructure:
         normalizeMarketplaceAutoReviewStorytellingStructure(
@@ -6398,6 +6409,10 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
   const emotionalDirection = normalizeEmotionalDirectionConfig(
     params.referenceAnchors?.emotionalDirection
   );
+  const contentMode = resolveMarketplaceAutoReviewContentMode({
+    contentMode: params.referenceAnchors?.contentMode,
+    legacyEmotionalDirection: params.referenceAnchors?.emotionalDirection,
+  });
   const storytellingStructure =
     normalizeMarketplaceAutoReviewStorytellingStructure(
       params.referenceAnchors?.storytellingStructure
@@ -6562,6 +6577,8 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
     characterPreset,
     reviewFormat,
     reviewTone,
+    contentMode,
+    ...(emotionalDirection ? { emotionalDirection } : {}),
     storytellingStructure,
     creativePresets,
     excludePromotionalContent:
@@ -7675,6 +7692,9 @@ function referenceAnchorsInputSnapshot(
   const emotionalDirection = normalizeEmotionalDirectionConfig(
     anchors.emotionalDirection
   );
+  const normalizedContentMode = normalizeMarketplaceAutoReviewContentMode(
+    anchors.contentMode
+  );
   const requiredRoles = Array.isArray(anchors.requiredRoles)
     ? anchors.requiredRoles.map(cleanText).filter(Boolean).sort()
     : [];
@@ -7692,7 +7712,24 @@ function referenceAnchorsInputSnapshot(
       anchors.reviewFormat
     ),
     reviewTone: normalizeMarketplaceAutoReviewReviewTone(anchors.reviewTone),
-    ...(emotionalDirection ? { emotionalDirection } : {}),
+    ...(normalizedContentMode ? { contentMode: normalizedContentMode } : {}),
+    ...(emotionalDirection
+      ? {
+          emotionalDirection: {
+            ...emotionalDirection,
+            // Preserve the exact old snapshot shape for already-created runs.
+            ...(normalizeMarketplaceAutoReviewContentMode(
+              asRecord(anchors.emotionalDirection).contentMode
+            )
+              ? {
+                  contentMode: normalizeMarketplaceAutoReviewContentMode(
+                    asRecord(anchors.emotionalDirection).contentMode
+                  ),
+                }
+              : {}),
+          },
+        }
+      : {}),
     storytellingStructure: normalizeMarketplaceAutoReviewStorytellingStructure(
       anchors.storytellingStructure
     ),

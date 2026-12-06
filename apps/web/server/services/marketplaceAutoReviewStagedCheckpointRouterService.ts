@@ -7350,6 +7350,7 @@ export async function redraftStagedAutoReviewPlan(input: {
     revision: metadata.planReview.planRevision + 1,
     reviewTone,
     storytellingStructure,
+    contentMode: current.contentMode ?? anchors.contentMode,
     cast,
     shotCount,
     shotDurationSeconds,

@@ -66,6 +66,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
+  type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
 import { MarketplaceInsightsSection } from "@/components/marketplace/MarketplaceInsightsSection";
@@ -2952,6 +2953,8 @@ export default function MarketplaceCaptureProductDetail() {
     useState<AutoReviewReviewTone>("irritated_problem");
   const [autoReviewEmotionalDirection, setAutoReviewEmotionalDirection] =
     useState<MarketplaceAutoReviewEmotionalDirectionConfig>();
+  const [autoReviewContentMode, setAutoReviewContentMode] =
+    useState<MarketplaceAutoReviewContentMode>("product_review");
   const [autoReviewFormat, setAutoReviewFormat] =
     useState<AutoReviewFormat>("");
   const [autoReviewStorytellingStructure, setAutoReviewStorytellingStructure] =
@@ -5106,7 +5109,7 @@ export default function MarketplaceCaptureProductDetail() {
     option => option.id === autoReviewEmotionalDirection?.primaryEmotion
   )?.label;
   const selectedAutoReviewContentMode =
-    autoReviewEmotionalDirection?.contentMode === "product_inspired"
+    autoReviewContentMode === "product_inspired"
       ? "Content จากสินค้า (ไม่เน้นขาย)"
       : "รีวิวสินค้า";
   const selectedReviewFormat = AUTO_REVIEW_FORMATS.find(
@@ -5704,6 +5707,7 @@ export default function MarketplaceCaptureProductDetail() {
         schemaVersion: 2,
         creationIntent,
         requiredRoles,
+        contentMode: autoReviewContentMode,
         ...(autoReviewFormat ? { reviewFormat: autoReviewFormat } : {}),
         ...(autoReviewTone ? { reviewTone: autoReviewTone } : {}),
         ...(autoReviewEmotionalDirection
@@ -5894,6 +5898,7 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewStorytellingStructure,
       autoReviewTone,
       autoReviewEmotionalDirection,
+      autoReviewContentMode,
       autoReviewFormat,
       autoStoryboardOverrides,
       characterAnchor,
@@ -6019,10 +6024,14 @@ export default function MarketplaceCaptureProductDetail() {
     }
     const confirmed = await confirm({
       title: isAutoReviewJobSetupRoute
-        ? "เริ่มสร้างไอเดียรีวิว 3 แบบ?"
+        ? autoReviewContentMode === "product_inspired"
+          ? "เริ่มสร้างไอเดีย Content 3 แบบ?"
+          : "เริ่มสร้างไอเดียรีวิว 3 แบบ?"
         : "ยืนยันเริ่ม Auto Storyboard Review ใหม่?",
       description: isAutoReviewJobSetupRoute
-        ? "ระบบจะอ่านข้อมูลสินค้าและ Product brief เพื่อร่างไอเดียรีวิว 3 แบบใน Job Workbench ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ คุณจะเลือกแนวทาง ตรวจและแก้ Storyboard ก่อนยืนยันสร้างสื่อได้"
+        ? autoReviewContentMode === "product_inspired"
+          ? "ระบบจะใช้หมวดสินค้าเป็นแรงบันดาลใจเพื่อร่างไอเดีย Content 3 แบบ โดยไม่บังคับให้รีวิวหรือแสดงสินค้าในทุกฉาก ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ"
+          : "ระบบจะอ่านข้อมูลสินค้าและ Product brief เพื่อร่างไอเดียรีวิว 3 แบบใน Job Workbench ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ คุณจะเลือกแนวทาง ตรวจและแก้ Storyboard ก่อนยืนยันสร้างสื่อได้"
         : "ระบบจะสร้าง run ใหม่จาก Hero/Product image ปัจจุบัน และซ่อน error จาก run เก่าไว้ระหว่างรอสถานะล่าสุด",
     });
     if (!confirmed) return;
@@ -6961,7 +6970,9 @@ export default function MarketplaceCaptureProductDetail() {
         </p>
         <MarketplaceAutoReviewEmotionalDirectionControls
           primaryValue={autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone ?? "auto"}
+          contentMode={autoReviewContentMode}
           config={autoReviewEmotionalDirection}
+          onContentModeChange={setAutoReviewContentMode}
           onPrimaryChange={value => {
             if (value === "auto") {
               setAutoReviewTone("");

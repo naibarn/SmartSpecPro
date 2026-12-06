@@ -1287,6 +1287,7 @@ export const marketplaceCaptureRouter = router({
               ])
               .optional(),
             reviewFormat: z.enum(["drama_tie_in"]).optional().nullable(),
+            contentMode: z.unknown().optional(),
             reviewTone: z
               .enum([
                 "warm_honest",

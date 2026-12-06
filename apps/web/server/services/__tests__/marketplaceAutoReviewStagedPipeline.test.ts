@@ -363,6 +363,99 @@ describe("marketplace staged storyboard pipeline contracts", () => {
     ).rejects.toThrow("STAGED_STORY_CONCEPT_SELECTION_REQUIRED");
   });
 
+  it("passes standalone content mode from run metadata into initial concept planning", async () => {
+    const concepts = [
+      {
+        conceptId: "content-1",
+        title: "ทำไมกลิ่นบางกลิ่นชวนให้นึกถึงใครบางคน",
+        angle: "เล่าความสัมพันธ์ระหว่างกลิ่นกับความทรงจำ",
+        storySummary: "สำรวจว่ากลิ่นในชีวิตประจำวันเชื่อมโยงกับความทรงจำและผู้คนได้อย่างไร",
+        dialoguePreview: "ผู้เล่า: เคยไหม แค่ได้กลิ่นบางอย่างก็เหมือนย้อนกลับไปอยู่ในวันเก่า ๆ ทันที เรื่องนี้อธิบายได้ว่าความทรงจำกับกลิ่นทำงานเชื่อมโยงกันอย่างไร โดยไม่ต้องพูดถึงสินค้าชิ้นใดเป็นพิเศษ",
+      },
+      {
+        conceptId: "content-2",
+        title: "เลือกกลิ่นให้เข้ากับแต่ละช่วงเวลา",
+        angle: "เล่าเรื่องบุคลิกและโอกาสผ่านกลิ่น",
+        storySummary: "พาคนดูคิดถึงบรรยากาศและบุคลิกที่ต่างกันในแต่ละวัน",
+        dialoguePreview: "ผู้เล่า: กลิ่นที่ชอบตอนเช้าอาจไม่ใช่กลิ่นที่เราเลือกในคืนพิเศษ ลองดูว่าบรรยากาศ เสื้อผ้า และกิจกรรมเปลี่ยนความรู้สึกต่อกลิ่นได้อย่างไร โดยไม่ต้องแนะนำให้ซื้ออะไร",
+      },
+      {
+        conceptId: "content-3",
+        title: "เรื่องรักที่เริ่มจากความทรงจำของกลิ่น",
+        angle: "เล่าเรื่องสั้นจากเหตุการณ์ที่ชวนให้จำ",
+        storySummary: "ใช้กลิ่นเป็นจุดเริ่มของเรื่องสั้นเกี่ยวกับการพบกันอีกครั้ง",
+        dialoguePreview: "ผู้เล่า: ในวันที่ฝนตก ทั้งคู่บังเอิญได้กลิ่นดอกไม้แบบเดิมจากร้านหัวมุม และนึกถึงบทสนทนาที่เคยค้างไว้ เรื่องจึงเดินต่อจากความทรงจำกับความสัมพันธ์ ไม่ใช่การรีวิวหรือขายสินค้า",
+      },
+    ];
+    const mockCallLLMStructured = vi.mocked(callLLMStructured);
+    mockCallLLMStructured.mockResolvedValueOnce({
+      data: {
+        storySummary: "แนวคิดคอนเทนต์ที่ใช้หมวดน้ำหอมเป็นแรงบันดาลใจ",
+        conceptOptions: concepts,
+        selectedConceptId: "content-1",
+        shots: [],
+      },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
+
+    const rawRun = {
+      id: "run-content-mode-init",
+      userId: 42,
+      tenantId: "tenant-1",
+      productId: "product-perfume",
+      metadataJson: {
+        productTruth: {
+          productName: "น้ำหอมตัวอย่าง",
+          description: "น้ำหอมกลิ่นวานิลลา",
+          specs: { scent: "vanilla" },
+        },
+        productImageUrls: ["https://example.test/perfume.jpg"],
+        referenceAnchors: {
+          contentMode: "product_inspired",
+          emotionalDirection: { primaryEmotion: "curiosity" },
+          storyPlanningModel: "gpt-4o",
+        },
+        sequentialStoryboard: {
+          languagePlan: {
+            summaryLanguage: "th",
+            dialogueLanguage: "th",
+            promptLanguage: "th",
+          },
+        },
+        customReferenceManifest: [
+          {
+            index: 1,
+            url: "https://example.test/perfume.jpg",
+            role: "product",
+            active: true,
+          },
+        ],
+      },
+    };
+
+    const { plan, metadata } = await buildStagedPlanAndMetadataForInit(
+      rawRun as any
+    );
+    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      userMessage: string;
+      systemPrompt: string;
+    };
+
+    expect(plan.title).toMatch(/^Content ideas/);
+    expect(plan.contentMode).toBe("product_inspired");
+    expect(plan.emotionalDirection).toMatchObject({ primaryEmotion: "curiosity" });
+    expect(plan.conceptOptions).toEqual(concepts);
+    expect(metadata.stagedPipeline.planView).toMatchObject({
+      contentMode: "product_inspired",
+    });
+    expect(call.systemPrompt).toContain("PRODUCT-INSPIRED CONTENT MODE");
+    expect(JSON.parse(call.userMessage)).toMatchObject({
+      contentMode: "product_inspired",
+      emotionalDirection: { primaryEmotion: "curiosity" },
+    });
+  });
+
   it("uses a review plan fixture for contract-level story summary assertions", () => {
     const plan = makeStagedPlanFixture({
       runId: "run-narrative-1",
