@@ -431,7 +431,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.156";
+const EXTENSION_VERSION = "0.1.157";
 const EXTENSION_BUILD_LABEL = "2026-11-14";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_AUTO_SELECTED_IMAGE_SIDE = 100;
@@ -2057,10 +2057,10 @@ function isScannableListPage(page: PageDetection | null | undefined) {
   return page?.pageType === "category" || page?.pageType === "shop" || page?.pageType === "search";
 }
 
-async function getActiveTab(): Promise<{ id: number; url: string }> {
+async function getActiveTab(): Promise<{ id: number; windowId: number; url: string }> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id) throw new Error("ไม่พบ active tab");
-  return { id: tab.id, url: tab.url || "" };
+  if (!tab?.id || !Number.isInteger(tab.windowId)) throw new Error("ไม่พบ active tab หรือ window ID");
+  return { id: tab.id, windowId: tab.windowId, url: tab.url || "" };
 }
 
 async function getActiveTabId(): Promise<number> {
@@ -2072,8 +2072,12 @@ async function getActiveTabUrl(): Promise<string> {
   return tab?.url || "";
 }
 
-async function sendToContent<T>(type: string, payload: Record<string, unknown> = {}): Promise<T> {
-  const tab = await getActiveTab();
+async function sendToContent<T>(
+  type: string,
+  payload: Record<string, unknown> = {},
+  targetTab?: { id: number; windowId: number; url: string },
+): Promise<T> {
+  const tab = targetTab ?? await getActiveTab();
   let response: any;
   try {
     await chrome.tabs.sendMessage(tab.id, { type: "PING_MARKETPLACE_CONTENT" });
@@ -3750,6 +3754,7 @@ export default function App() {
       "",
       "AI Insight: ยังไม่ได้ generate/sync ก่อน upload รอบนี้",
     ];
+    const sourceTab = await getActiveTab();
     const confirmed = window.confirm([
       "ยืนยัน upload รายการสินค้านี้หรือไม่?",
       "",
@@ -3763,6 +3768,51 @@ export default function App() {
     if (!confirmed) {
       setStatus("Upload cancelled");
       return;
+    }
+    const screenshotEvidence: Partial<Record<"product_header" | "description", {
+      blob: Blob | null;
+      code?: string;
+      error?: string;
+    }>> = {};
+    async function captureScreenshot(section: "product_header" | "description") {
+      try {
+        if (section === "product_header") {
+          await sendToContent("SCROLL_PRODUCT_HEADER", {}, sourceTab);
+          await delay(600);
+        }
+        if (section === "description") {
+          await sendToContent("SCROLL_PRODUCT_DESCRIPTION", {}, sourceTab);
+          await delay(800);
+        }
+        const screenshot = await chrome.runtime.sendMessage({
+          type: "CAPTURE_VISIBLE_TAB",
+          expectedTabId: sourceTab.id,
+          windowId: sourceTab.windowId,
+        }).catch((error: any) => ({
+          ok: false,
+          code: "CAPTURE_MESSAGE_FAILED",
+          error: String(error?.message ?? error ?? "Chrome screenshot request failed").slice(0, 240),
+        }));
+        if (!screenshot?.ok) {
+          return {
+            blob: null,
+            code: String(screenshot?.code ?? "SCREENSHOT_CAPTURE_FAILED"),
+            error: String(screenshot?.error ?? "Chrome ไม่สามารถจับภาพหน้าจอได้").slice(0, 240),
+          };
+        }
+        return { blob: dataUrlToBlob(screenshot.dataUrl) };
+      } catch (error: any) {
+        return {
+          blob: null,
+          code: "SOURCE_TAB_SCROLL_FAILED",
+          error: String(error?.message ?? error ?? "ไม่สามารถเลื่อนหน้าไปยังส่วนที่ต้องการจับภาพได้").slice(0, 240),
+        };
+      }
+    }
+    if (evidence.headerScreenshot || evidence.descriptionScreenshot) {
+      setStatus("Capturing optional screenshots from product tab");
+      if (evidence.headerScreenshot) screenshotEvidence.product_header = await captureScreenshot("product_header");
+      if (evidence.descriptionScreenshot) screenshotEvidence.description = await captureScreenshot("description");
     }
     setStatus("Saving product draft and syncing selected images");
     updateProgress("Saving draft & queueing image sync", ["Detecting page", "Collecting DOM text", "Showing local review"]);
@@ -3880,21 +3930,10 @@ export default function App() {
     updateProgress("Uploading selected evidence", ["Detecting page", "Collecting DOM text", "Showing local review", "Saving draft & queueing image sync"]);
 
     async function uploadScreenshot(section: "product_header" | "description", fileName: string, sortOrder: number) {
-      if (section === "product_header") {
-        await sendToContent("SCROLL_PRODUCT_HEADER").catch(() => undefined);
-        await delay(600);
-      }
-      if (section === "description") {
-        await sendToContent("SCROLL_PRODUCT_DESCRIPTION").catch(() => undefined);
-        await delay(800);
-      }
-      const screenshot = await chrome.runtime.sendMessage({ type: "CAPTURE_VISIBLE_TAB" }).catch((error: any) => ({
-        ok: false,
-        error: String(error?.message ?? error ?? "Chrome screenshot request failed").slice(0, 240),
-      }));
-      if (screenshot?.ok) {
+      const screenshot = screenshotEvidence[section];
+      if (screenshot?.blob) {
         const form = new FormData();
-        const screenshotBlob = dataUrlToBlob(screenshot.dataUrl);
+        const screenshotBlob = screenshot.blob;
         form.set("file", screenshotBlob, fileName);
         form.set("kind", "screenshot");
         form.set("section", section);
@@ -3924,13 +3963,24 @@ export default function App() {
           setCaptureNotice((current) => [current, `บันทึกสินค้าแล้ว แต่ไม่สามารถแนบภาพหน้าจอ ${section} ได้: ${detail}`].filter(Boolean).join(" | "));
         }
       } else {
-        const message = String(screenshot?.error ?? "Chrome ไม่สามารถจับภาพหน้าจอได้").slice(0, 240);
+        const rawMessage = String(screenshot?.error ?? "Chrome ไม่สามารถจับภาพหน้าจอได้").slice(0, 240);
+        const message = screenshot?.code === "ACTIVE_TAB_PERMISSION_REQUIRED"
+          ? "Chrome ยังไม่อนุญาตให้จับภาพแท็บนี้ กรุณาปิดแผง Companion แล้วเปิดใหม่จากไอคอน extension บนแท็บสินค้า จากนั้นลอง upload อีกครั้ง"
+          : screenshot?.code === "ACTIVE_TAB_TARGET_MISMATCH"
+            ? "แท็บสินค้าถูกเปลี่ยนก่อนจับภาพ กรุณากลับไปแท็บสินค้าแล้วลอง upload อีกครั้ง"
+            : rawMessage;
         await appendDiagnosticLog("capture_screenshot_failed", {
           captureId,
           section,
+          code: screenshot?.code ?? "SCREENSHOT_CAPTURE_FAILED",
+          sourceTabId: sourceTab.id,
+          sourceWindowId: sourceTab.windowId,
+          sourceHost: (() => { try { return new URL(sourceTab.url).host; } catch { return undefined; } })(),
+          stage: "before_draft_upload",
+          rawMessage,
           message,
         }).catch(() => undefined);
-        setCaptureNotice((current) => [current, `ข้ามภาพหน้าจอ ${section}: ${message}`].filter(Boolean).join(" | "));
+        setCaptureNotice((current) => [current, `บันทึกสินค้าแล้ว แต่แนบภาพหน้าจอ ${section} ไม่ได้: ${message} (ไม่กระทบการ sync รูปสินค้าหลัก)`].filter(Boolean).join(" | "));
       }
     }
     if (evidence.headerScreenshot) {

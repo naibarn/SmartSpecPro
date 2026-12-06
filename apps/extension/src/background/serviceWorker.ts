@@ -428,8 +428,13 @@ async function handleNativeLocalAI(message: any, sender: any) {
 chrome.runtime.onInstalled.addListener(() => {
   chrome.storage.local.remove(EXTENSION_NATIVE_UPDATE_KEY).catch(() => undefined);
   if (chrome.sidePanel?.setPanelBehavior) {
-    chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+    chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false });
   }
+});
+
+chrome.action?.onClicked.addListener((tab: any) => {
+  if (!Number.isInteger(tab?.windowId) || !chrome.sidePanel?.open) return;
+  chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => undefined);
 });
 
 chrome.runtime.onUpdateAvailable?.addListener((details: { version?: unknown }) => {
@@ -438,12 +443,41 @@ chrome.runtime.onUpdateAvailable?.addListener((details: { version?: unknown }) =
 
 chrome.runtime.onMessage.addListener((message: any, _sender: any, sendResponse: (response: any) => void) => {
   if (message?.type !== "CAPTURE_VISIBLE_TAB") return false;
-  chrome.tabs.captureVisibleTab({ format: "png" }, (dataUrl: string) => {
+  const windowId = Number(message.windowId);
+  const expectedTabId = Number(message.expectedTabId);
+  if (!Number.isInteger(windowId) || !Number.isInteger(expectedTabId)) {
+    sendResponse({
+      ok: false,
+      code: "INVALID_CAPTURE_TARGET",
+      error: "ไม่พบ window ID หรือ tab ID ของหน้าสินค้าที่ต้องการจับภาพ",
+    });
+    return false;
+  }
+  chrome.tabs.query({ active: true, windowId }, (tabs: any[]) => {
     if (chrome.runtime.lastError) {
-      sendResponse({ ok: false, error: chrome.runtime.lastError.message });
+      sendResponse({ ok: false, code: "CAPTURE_TARGET_LOOKUP_FAILED", error: chrome.runtime.lastError.message });
       return;
     }
-    sendResponse({ ok: true, dataUrl });
+    const activeTab = tabs?.[0];
+    if (activeTab?.id !== expectedTabId) {
+      sendResponse({
+        ok: false,
+        code: "ACTIVE_TAB_TARGET_MISMATCH",
+        error: `แท็บที่เปิดอยู่เปลี่ยนไป (expected tab ${expectedTabId}, active tab ${activeTab?.id ?? "none"})`,
+      });
+      return;
+    }
+    chrome.tabs.captureVisibleTab(windowId, { format: "png" }, (dataUrl: string) => {
+      if (chrome.runtime.lastError) {
+        const error = chrome.runtime.lastError.message;
+        const code = error.includes("<all_urls>") && error.includes("activeTab")
+          ? "ACTIVE_TAB_PERMISSION_REQUIRED"
+          : "SCREENSHOT_CAPTURE_FAILED";
+        sendResponse({ ok: false, code, error });
+        return;
+      }
+      sendResponse({ ok: true, dataUrl, tabId: activeTab.id, windowId });
+    });
   });
   return true;
 });
