@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   AFFILIATE_COMMENT_MINIMUM_SETTLE_MS,
+  AFFILIATE_COMMENT_PHOTO_POST_MINIMUM_SETTLE_MS,
   AFFILIATE_COMMENT_STABLE_READ_INTERVAL_MS,
   affiliateCommentDueAt,
   decideAffiliateCommentFollowup,
@@ -51,6 +52,17 @@ describe("Auto Review affiliate comment readiness", () => {
     const publishedAt = new Date("2026-12-06T04:00:20.000Z");
     expect(affiliateCommentDueAt(scheduledAt, publishedAt)).toEqual(
       new Date(publishedAt.getTime() + AFFILIATE_COMMENT_MINIMUM_SETTLE_MS),
+    );
+  });
+
+  it("uses a one-second delay for photos while keeping the Reel grace period", () => {
+    const scheduledAt = new Date("2026-12-06T04:00:00.000Z");
+    const publishedAt = new Date("2026-12-06T04:00:20.000Z");
+    expect(affiliateCommentDueAt(scheduledAt, publishedAt, "reels")).toEqual(
+      new Date(publishedAt.getTime() + AFFILIATE_COMMENT_MINIMUM_SETTLE_MS),
+    );
+    expect(affiliateCommentDueAt(scheduledAt, publishedAt, "photo_post")).toEqual(
+      new Date(publishedAt.getTime() + AFFILIATE_COMMENT_PHOTO_POST_MINIMUM_SETTLE_MS),
     );
   });
 
@@ -104,5 +116,20 @@ describe("Auto Review affiliate comment readiness", () => {
       attempt: 2,
       providerReady: true,
     })).toEqual({ action: "post_comment", nextCheckAt: null, readySince });
+  });
+
+  it("allows a photo comment on its first published and visible status read", () => {
+    const publishedAt = new Date("2026-12-06T04:00:00.000Z");
+    const now = new Date(publishedAt.getTime() + AFFILIATE_COMMENT_PHOTO_POST_MINIMUM_SETTLE_MS);
+    expect(decideAffiliateCommentFollowup({
+      format: "photo_post",
+      now,
+      scheduledAt: null,
+      publishedAt,
+      startedAt: now,
+      readySince: null,
+      attempt: 0,
+      providerReady: true,
+    })).toEqual({ action: "post_comment", nextCheckAt: null, readySince: null });
   });
 });

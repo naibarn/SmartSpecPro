@@ -64,6 +64,26 @@ describe("Auto Review affiliate comment follow-up job", () => {
     expect(submitted.definition.retryPolicy.maxAttempts).toBe(1);
   });
 
+  it("schedules a Photo Post comment check one second after its publish time", async () => {
+    const publishedAt = new Date("2026-12-06T04:00:00.000Z");
+    await enqueueMarketplaceAutoReviewAffiliateCommentCheck({
+      tenantId: "tenant-1",
+      userId: 7,
+      postId: 42,
+      format: "photo_post",
+      runId: "run-42",
+      intentHash: "a".repeat(64),
+      attempt: 0,
+      startedAt: publishedAt,
+      readySince: null,
+      scheduledAt: null,
+      publishedAt,
+    });
+
+    const submitted = mocks.createControlPlaneJob.mock.calls[0][0];
+    expect(new Date(submitted.definition.scheduledAt)).toEqual(affiliateCommentDueAt(null, publishedAt, "photo_post"));
+  });
+
   it("keeps the durable job contract version within worker_jobs storage limit", async () => {
     await enqueueMarketplaceAutoReviewAffiliateCommentCheck({
       tenantId: "tenant-1",
@@ -266,7 +286,7 @@ describe("Auto Review affiliate comment follow-up job", () => {
     vi.useRealTimers();
   });
 
-  it("requires a visible and stable Photo Post before posting its affiliate link", async () => {
+  it("posts on the first visible Photo Post read without the Reel stability delay", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-06T04:05:00.000Z"));
     const row = createPublishedReelRow();
@@ -275,8 +295,7 @@ describe("Auto Review affiliate comment follow-up job", () => {
       source: "marketplace_auto_review_photo_post",
       externalPhotoId: "photo-42",
       snapshot: { affiliateMode: "first_comment", targetPlatform: "facebook", affiliateUrl: "https://shop.example/item" },
-      affiliateCommentReadySince: "2026-12-06T04:04:00.000Z",
-      affiliateCommentCheckAttempt: 1,
+      affiliateCommentCheckAttempt: 0,
     };
     const db = createWorkerDb(row);
     mocks.getDb.mockResolvedValue(db);
@@ -285,12 +304,13 @@ describe("Auto Review affiliate comment follow-up job", () => {
     const result = await executeMarketplaceAutoReviewAffiliateCommentCheck({
       tenantId: "tenant-1",
       userId: 7,
-      job: { ...createReelCheckJob({ attempt: 1, readySince: "2026-12-06T04:04:00.000Z" }), format: "photo_post" },
+      job: { ...createReelCheckJob({ attempt: 0, readySince: null }), format: "photo_post" },
     });
 
     expect(result.status).toBe("published");
     expect(mocks.readFacebookPagePhoto).toHaveBeenCalledTimes(1);
     expect(mocks.postAffiliateCommentOnPublishedAutoReview).toHaveBeenCalledWith(expect.objectContaining({ format: "photo_post" }));
+    expect(mocks.createControlPlaneJob).not.toHaveBeenCalled();
     vi.useRealTimers();
   });
 

@@ -4,6 +4,9 @@ const MINUTE = 60 * SECOND;
 export const AFFILIATE_COMMENT_MINIMUM_SETTLE_MS = 5 * MINUTE;
 export const AFFILIATE_COMMENT_STABLE_READ_INTERVAL_MS = MINUTE;
 export const AFFILIATE_COMMENT_MAX_WAIT_MS = 6 * 60 * MINUTE;
+export const AFFILIATE_COMMENT_PHOTO_POST_MINIMUM_SETTLE_MS = SECOND;
+
+export type AffiliateCommentFormat = "reels" | "photo_post";
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -15,9 +18,16 @@ function nonempty(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-export function affiliateCommentDueAt(scheduledAt: Date | null, publishedAt: Date): Date {
+export function affiliateCommentDueAt(
+  scheduledAt: Date | null,
+  publishedAt: Date,
+  format: AffiliateCommentFormat = "reels",
+): Date {
   const latestTime = Math.max(scheduledAt?.getTime() ?? 0, publishedAt.getTime());
-  return new Date(latestTime + AFFILIATE_COMMENT_MINIMUM_SETTLE_MS);
+  const settleMs = format === "photo_post"
+    ? AFFILIATE_COMMENT_PHOTO_POST_MINIMUM_SETTLE_MS
+    : AFFILIATE_COMMENT_MINIMUM_SETTLE_MS;
+  return new Date(latestTime + settleMs);
 }
 
 /**
@@ -61,6 +71,7 @@ export type AffiliateCommentFollowupDecision = {
 };
 
 export function decideAffiliateCommentFollowup(input: {
+  format?: AffiliateCommentFormat;
   now: Date;
   scheduledAt: Date | null;
   publishedAt: Date;
@@ -69,7 +80,8 @@ export function decideAffiliateCommentFollowup(input: {
   attempt: number;
   providerReady: boolean;
 }): AffiliateCommentFollowupDecision {
-  const minimumDueAt = affiliateCommentDueAt(input.scheduledAt, input.publishedAt);
+  const format = input.format ?? "reels";
+  const minimumDueAt = affiliateCommentDueAt(input.scheduledAt, input.publishedAt, format);
   if (input.now.getTime() < minimumDueAt.getTime()) {
     return { action: "wait", nextCheckAt: minimumDueAt, readySince: null };
   }
@@ -83,6 +95,10 @@ export function decideAffiliateCommentFollowup(input: {
       nextCheckAt: new Date(input.now.getTime() + affiliateCommentPollDelayMs(input.attempt)),
       readySince: null,
     };
+  }
+
+  if (format === "photo_post") {
+    return { action: "post_comment", nextCheckAt: null, readySince: null };
   }
 
   if (!input.readySince) {

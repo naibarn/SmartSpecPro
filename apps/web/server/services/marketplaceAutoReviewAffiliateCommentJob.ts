@@ -67,7 +67,7 @@ export async function enqueueMarketplaceAutoReviewAffiliateCommentCheck(input: {
   nextCheckAt?: Date;
 }) {
   const idempotencyKey = commentJobIdempotencyKey(input.postId, input.attempt);
-  const scheduledAt = input.nextCheckAt ?? affiliateCommentDueAt(input.scheduledAt, input.publishedAt);
+  const scheduledAt = input.nextCheckAt ?? affiliateCommentDueAt(input.scheduledAt, input.publishedAt, input.format);
   return createControlPlaneJob({
     context: {
       tenantId: input.tenantId,
@@ -265,7 +265,7 @@ export async function queueMarketplaceAutoReviewAffiliateCommentAfterPublish(inp
       return "needs_user_action" as const;
     }
 
-    const startedAt = affiliateCommentDueAt(scheduledAt, publishedAt);
+    const startedAt = affiliateCommentDueAt(scheduledAt, publishedAt, input.format);
     const job = await enqueueMarketplaceAutoReviewAffiliateCommentCheck({
       tenantId: input.tenantId,
       userId: input.userId,
@@ -343,7 +343,7 @@ export async function executeMarketplaceAutoReviewAffiliateCommentCheck(input: {
   const now = new Date();
   const publishedAt = row.post.publishedAt ?? new Date(input.job.publishedAt);
   const scheduledAt = row.post.scheduledAt ?? (input.job.scheduledAt ? new Date(input.job.scheduledAt) : null);
-  const earliestDueAt = affiliateCommentDueAt(scheduledAt, publishedAt);
+  const earliestDueAt = affiliateCommentDueAt(scheduledAt, publishedAt, input.job.format);
   if (now.getTime() < earliestDueAt.getTime()) {
     return scheduleFollowupCheck({
       db,
@@ -437,6 +437,7 @@ export async function executeMarketplaceAutoReviewAffiliateCommentCheck(input: {
   const readySinceValue = text(metadata.affiliateCommentReadySince) ?? input.job.readySince;
   const readySince = readySinceValue ? new Date(readySinceValue) : null;
   const decision = decideAffiliateCommentFollowup({
+    format: input.job.format,
     now,
     scheduledAt,
     publishedAt,
