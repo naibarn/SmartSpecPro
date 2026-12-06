@@ -102,6 +102,37 @@ describe("Vertical Drama media asset durability", () => {
     }
   });
 
+  it("honors a caller-supplied retry budget for eventually available provider results", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("warming", { status: 502 }))
+      .mockResolvedValueOnce(new Response("warming", { status: 502 }))
+      .mockResolvedValueOnce(new Response("warming", { status: 502 }))
+      .mockResolvedValueOnce(
+        new Response(new Uint8Array([7, 8, 9]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const downloaded = await downloadMediaToTempFile(
+      "https://8.8.8.8/result.png",
+      "image",
+      "image/png",
+      { retryDelaysMs: [0, 0, 0] },
+    );
+
+    try {
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      await expect(fs.readFile(downloaded.tempPath)).resolves.toEqual(
+        Buffer.from([7, 8, 9]),
+      );
+    } finally {
+      await fs.rm(downloaded.tempDir, { recursive: true, force: true });
+    }
+  });
+
   it("does not retry a permanent provider HTTP failure", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response("missing", { status: 404 }));
     vi.stubGlobal("fetch", fetchMock);

@@ -398,11 +398,18 @@ export async function generateMarketplaceSocialPostImage(
       userToken,
     });
     providerCompleted = true;
-    const durable = await ensureMarketplaceAutoReviewTaskResultDurable({
-      tenantId: input.tenantId,
-      userId: input.userId,
-      task: completedTask,
-    });
+    let durable: Awaited<
+      ReturnType<typeof ensureMarketplaceAutoReviewTaskResultDurable>
+    >;
+    try {
+      durable = await ensureMarketplaceAutoReviewTaskResultDurable({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        task: completedTask,
+      });
+    } catch {
+      throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE");
+    }
     if (!durable?.durableUrl?.trim()) {
       throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE");
     }

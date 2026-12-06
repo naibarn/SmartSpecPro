@@ -239,6 +239,23 @@ describe("marketplace social post image generation billing", () => {
     );
   });
 
+  it("reports a completed provider image as unavailable when durable storage fails", async () => {
+    mocks.ensureMarketplaceAutoReviewTaskResultDurable.mockRejectedValueOnce(
+      new Error("temporary storage transfer failure")
+    );
+
+    await expect(
+      generateMarketplaceSocialPostImage(params)
+    ).rejects.toMatchObject({
+      message: "MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE",
+      promptCreditsUsed: 12,
+      imageCreditsUsed: 30,
+    });
+
+    expect(mocks.refundCredits).not.toHaveBeenCalled();
+    expect(mocks.ensureMarketplaceAutoReviewTaskResultDurable).toHaveBeenCalledOnce();
+  });
+
   it("reuses the saved prompt for a provider retry without running the prompt skill again", async () => {
     const reusablePrompt = {
       imagePrompt: "Portrait studio photograph of the referenced product.",

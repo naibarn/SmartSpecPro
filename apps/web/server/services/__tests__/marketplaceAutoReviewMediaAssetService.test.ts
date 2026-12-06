@@ -76,9 +76,31 @@ describe("marketplace Auto Review media durability", () => {
     expect(mocks.downloadMediaToTempFile).toHaveBeenCalledWith(
       "https://provider.example/result.mp4",
       "video",
-      "video/mp4"
+      "video/mp4",
+      undefined
     );
     expect(mocks.storagePutFromPath).toHaveBeenCalledOnce();
+  });
+
+  it("gives completed marketplace images a longer bounded CDN retry window", async () => {
+    await ensureMarketplaceAutoReviewTaskResultDurable({
+      tenantId: "tenant-1",
+      userId: 7,
+      task: task({
+        mediaType: "image",
+        resultUrl: "https://provider.example/result.png",
+      }),
+    });
+
+    expect(mocks.downloadMediaToTempFile).toHaveBeenCalledWith(
+      "https://provider.example/result.png",
+      "image",
+      "image/png",
+      {
+        timeoutMs: 12 * 60 * 1000,
+        retryDelaysMs: [1_000, 2_500, 5_000, 10_000],
+      },
+    );
   });
 
   it("does not touch storage while a provider task is still pending", async () => {

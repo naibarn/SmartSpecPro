@@ -400,8 +400,9 @@ export async function downloadMediaToTempFile(
   sourceUrl: string,
   mediaType: VerticalDramaMediaType,
   requestedMimeType?: string,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; retryDelaysMs?: readonly number[] } = {},
 ): Promise<{ tempDir: string; tempPath: string; mimeType: string }> {
+  const retryDelaysMs = options.retryDelaysMs ?? DOWNLOAD_RETRY_DELAYS_MS;
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(),
@@ -452,12 +453,12 @@ export async function downloadMediaToTempFile(
       } catch (error) {
         if (
           !isRetryableMediaDownloadError(error) ||
-          attempt >= DOWNLOAD_RETRY_DELAYS_MS.length
+          attempt >= retryDelaysMs.length
         ) {
           throw error;
         }
         await new Promise(resolve =>
-          setTimeout(resolve, DOWNLOAD_RETRY_DELAYS_MS[attempt]),
+          setTimeout(resolve, retryDelaysMs[attempt]),
         );
         continue;
       }
@@ -465,13 +466,13 @@ export async function downloadMediaToTempFile(
       if (
         response &&
         isRetryableMediaDownloadStatus(response.status) &&
-        attempt < DOWNLOAD_RETRY_DELAYS_MS.length
+        attempt < retryDelaysMs.length
       ) {
         if (response.body) {
           await response.body.cancel().catch(() => undefined);
         }
         await new Promise(resolve =>
-          setTimeout(resolve, DOWNLOAD_RETRY_DELAYS_MS[attempt]),
+          setTimeout(resolve, retryDelaysMs[attempt]),
         );
         continue;
       }

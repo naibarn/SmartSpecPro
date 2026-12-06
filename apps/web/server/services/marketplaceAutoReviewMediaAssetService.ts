@@ -10,6 +10,12 @@ import { assertR2StorageActive, storagePutFromPath } from "../storage";
 // Provider image URLs are copied only after generation completes. Give this
 // post-generation transfer a longer window than the generic media download.
 const AUTO_REVIEW_IMAGE_DOWNLOAD_TIMEOUT_MS = 12 * 60 * 1000;
+const AUTO_REVIEW_IMAGE_DOWNLOAD_RETRY_DELAYS_MS = [
+  1_000,
+  2_500,
+  5_000,
+  10_000,
+] as const;
 
 export type MarketplaceAutoReviewTaskDurability = {
   task: MediaTask;
@@ -193,7 +199,10 @@ export async function ensureMarketplaceAutoReviewMediaUrlDurable(input: {
     input.mediaType,
     input.mediaType === "image" ? "image/png" : "video/mp4",
     input.mediaType === "image"
-      ? { timeoutMs: AUTO_REVIEW_IMAGE_DOWNLOAD_TIMEOUT_MS }
+      ? {
+          timeoutMs: AUTO_REVIEW_IMAGE_DOWNLOAD_TIMEOUT_MS,
+          retryDelaysMs: AUTO_REVIEW_IMAGE_DOWNLOAD_RETRY_DELAYS_MS,
+        }
       : undefined
   );
   try {
