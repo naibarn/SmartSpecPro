@@ -17,7 +17,7 @@ import {
 } from "./marketplaceAutoReviewAffiliateCommentReadiness";
 
 export const MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_JOB_TYPE = "social.facebook.auto_review.affiliate_comment";
-export const MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT = "marketplace-auto-review-affiliate-comment-v1";
+export const MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT = "marketplace-auto-review-comment-v1";
 const MAX_POLL_ATTEMPTS = 90;
 
 export const marketplaceAutoReviewAffiliateCommentJobInputSchema = z.object({

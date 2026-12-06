@@ -64,6 +64,25 @@ describe("Auto Review affiliate comment follow-up job", () => {
     expect(submitted.definition.retryPolicy.maxAttempts).toBe(1);
   });
 
+  it("keeps the durable job contract version within worker_jobs storage limit", async () => {
+    await enqueueMarketplaceAutoReviewAffiliateCommentCheck({
+      tenantId: "tenant-1",
+      userId: 7,
+      postId: 42,
+      format: "reels",
+      runId: "run-42",
+      intentHash: "a".repeat(64),
+      attempt: 0,
+      startedAt: new Date("2026-12-06T04:00:00.000Z"),
+      readySince: null,
+      scheduledAt: null,
+      publishedAt: new Date("2026-12-06T04:00:00.000Z"),
+    });
+
+    const submitted = mocks.createControlPlaneJob.mock.calls[0][0];
+    expect(submitted.definition.contractVersion.length).toBeLessThanOrEqual(40);
+  });
+
   it("uses a deterministic idempotency key for the same comment check attempt", async () => {
     const input = {
       tenantId: "tenant-1",
