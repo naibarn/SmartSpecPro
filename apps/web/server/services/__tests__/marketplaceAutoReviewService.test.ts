@@ -1438,6 +1438,14 @@ describe("marketplace auto review audio/video planning", () => {
         characterMode: "hands_only",
         reviewFormat: "drama_tie_in",
         reviewTone: "funny_light",
+        emotionalDirection: {
+          contentMode: "product_inspired",
+          primaryEmotion: "playful",
+          secondaryEmotion: "curiosity",
+          intensity: 70,
+          deliveryStyle: "friend",
+          emotionalArc: "scene_based",
+        },
         storytellingStructure:
           "hook_problem_emotion_insight_solution_result_cta",
         productImageUrl: "https://cdn.example.test/product-hero.png",
@@ -1447,6 +1455,14 @@ describe("marketplace auto review audio/video planning", () => {
     });
 
     expect(anchors.reviewTone).toBe("funny_light");
+    expect(anchors.emotionalDirection).toEqual({
+      contentMode: "product_inspired",
+      primaryEmotion: "playful",
+      secondaryEmotion: "curiosity",
+      intensity: 70,
+      deliveryStyle: "friend",
+      emotionalArc: "scene_based",
+    });
     expect(anchors.reviewFormat).toBe("drama_tie_in");
     expect(anchors.storytellingStructure).toBe(
       "hook_problem_emotion_insight_solution_result_cta"
@@ -1455,11 +1471,15 @@ describe("marketplace auto review audio/video planning", () => {
     const directive = creativeDirectionDirectiveForTest({
       reviewFormat: anchors.reviewFormat,
       reviewTone: anchors.reviewTone,
+      emotionalDirection: anchors.emotionalDirection,
       storytellingStructure: anchors.storytellingStructure,
     });
     expect(directive).toContain("USER-SELECTED CREATIVE DIRECTION LOCK");
     expect(directive).toContain("ละคร Tie-in: เล่าเรื่องก่อนเชื่อมสินค้า");
     expect(directive).toContain("Review tone: ตลกขำเบา ๆ");
+    expect(directive).toContain("OPTIONAL EMOTIONAL DIRECTION SUGGESTION (best effort)");
+    expect(directive).toContain("product-inspired content");
+    expect(directive).toContain("ขี้เล่น มีเสน่ห์");
     expect(directive).toContain(
       "Use the loaded story skill first."
     );

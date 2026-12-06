@@ -44,6 +44,7 @@ import {
   type StagedProductCrop,
   type StagedProductFidelity,
 } from "@shared/marketplaceAutoReview/stagedProductFidelity";
+import type { MarketplaceAutoReviewEmotionalDirectionConfig } from "@shared/marketplaceAutoReview/emotionalDirection";
 import {
   MARKETPLACE_AUTO_CONTINUATION_STAGES,
   marketplaceAutoContinuationStageLabel,
@@ -59,6 +60,7 @@ import {
   StagedShotCharacterRow,
   buildStagedShotLookOptions,
 } from "./StagedShotCharacterRow";
+import { MarketplaceAutoReviewSceneEmotionOverride } from "./MarketplaceAutoReviewSceneEmotionOverride";
 import {
   isMarketplaceCastLeadRole,
   MARKETPLACE_CHARACTER_CAST_MAX,
@@ -326,6 +328,8 @@ export type StagedReviewState = {
     approvedShotAction?: string | null;
     storySummary: string;
     dialogue: string;
+    emotionalDirection?: { emotion?: string } | null;
+    emotionalDirectionOverride?: MarketplaceAutoReviewEmotionalDirectionConfig | null;
     speakerFallbackName?: string | null;
     imagePrompt?: string | null;
     videoPrompt?: string | null;
@@ -456,6 +460,7 @@ export type StagedCheckpointEdit = {
   finalShotOrder?: number[];
   includeAudio?: boolean;
   speakerVisualBindings?: Record<string, string>;
+  emotionalDirectionOverride?: unknown;
 };
 
 export type StagedCheckpointRetry = {
@@ -5234,6 +5239,19 @@ export function StagedCheckpointReviewPanel(props: {
                       <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm leading-6 text-slate-700">
                         {shot.approvedShotAction ?? shot.visualSummary}
                       </p>
+                    ) : null}
+                    {storyEditable ? (
+                      <MarketplaceAutoReviewSceneEmotionOverride
+                        currentEmotion={shot.emotionalDirection?.emotion}
+                        value={shot.emotionalDirectionOverride ?? undefined}
+                        isDisabled={props.pending}
+                        onSave={emotionalDirectionOverride =>
+                          props.onEdit({
+                            shotId: shot.shotId,
+                            emotionalDirectionOverride,
+                          })
+                        }
+                      />
                     ) : null}
                     {/* Per-shot cast + look switching
                       (`planning/marketplace-four-character-cast/plan.md` §6),

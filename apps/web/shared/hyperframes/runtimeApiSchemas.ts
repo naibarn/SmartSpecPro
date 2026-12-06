@@ -217,6 +217,9 @@ export const StartAutoStoryboardReviewInputSchema = ProductIdInputSchema.extend(
           ])
           .optional()
           .nullable(),
+        // Optional creative hint; malformed values are normalized/ignored by
+        // the enrichment path and never reject an otherwise valid start.
+        emotionalDirection: z.unknown().optional(),
         storytellingStructure: z
           .enum([
             "hook_problem_emotion_insight_solution_result_cta",

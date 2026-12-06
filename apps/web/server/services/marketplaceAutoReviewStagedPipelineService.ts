@@ -8,6 +8,7 @@ import {
   type MarketplaceAutoReviewRun,
 } from "../../drizzle/schema";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
+import { normalizeEmotionalDirectionConfig } from "../../shared/marketplaceAutoReview/emotionalDirection";
 import {
   StagedSequentialStoryboardMetadataV1Schema,
   type HumanApprovalCheckpointV1,
@@ -1168,6 +1169,9 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     typeof anchors.storytellingStructure === "string"
       ? anchors.storytellingStructure
       : undefined;
+  const emotionalDirection = normalizeEmotionalDirectionConfig(
+    anchors.emotionalDirection
+  );
   // User-chosen per-shot duration (advanced overrides). Omitted -> undefined
   // -> buildStagedStoryArcPlan's default of 10. Video generation later
   // requires the selected model to support this exact duration.
@@ -1204,6 +1208,7 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     reviewFormat,
     reviewTone,
     storytellingStructure,
+    emotionalDirection,
     shotDurationSeconds,
     shotCount,
     storyPlanningModel,
@@ -1321,6 +1326,7 @@ export async function buildStagedPlanAndMetadataForInit(
     reviewFormat,
     reviewTone,
     storytellingStructure,
+    emotionalDirection,
     shotDurationSeconds,
     shotCount,
     storyPlanningModel,
@@ -1360,6 +1366,7 @@ export async function buildStagedPlanAndMetadataForInit(
     reviewFormat,
     reviewTone,
     storytellingStructure,
+    emotionalDirection,
     excludePromotionalContent,
     additionalIdeaGuidance:
       typeof base.additionalIdeaGuidance === "string"
@@ -1494,6 +1501,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     reviewFormat,
     reviewTone,
     storytellingStructure,
+    emotionalDirection,
     shotDurationSeconds,
     shotCount,
     storyPlanningModel,
@@ -1524,6 +1532,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     reviewFormat,
     reviewTone,
     storytellingStructure,
+    emotionalDirection,
     excludePromotionalContent,
     cast,
     shotDurationSeconds: resolvedShotDurationSeconds,

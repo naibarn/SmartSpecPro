@@ -1,0 +1,36 @@
+{
+  "plugin_root": "/mnt/SmartSpecDev/projects/SmartSpecPro/skills/deep-implement",
+  "sections_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections",
+  "target_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+  "state_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation",
+  "git_root": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+  "commit_style": "conventional",
+  "test_command": "uv run pytest",
+  "sections": [
+    "section-01-registry-ui-api-persistence",
+    "section-02-story-and-scene-directions",
+    "section-03-cross-modal-best-effort",
+    "section-04-regression-dev-evidence"
+  ],
+  "sections_state": {
+    "section-01-registry-ui-api-persistence": {
+      "status": "in_progress",
+      "next_action": "Implement safe shared registry, optional controls/API metadata, resolver persistence and focused tests."
+    }
+  },
+  "pre_commit": {
+    "present": false,
+    "type": "none",
+    "config_file": null,
+    "native_hook": null,
+    "may_modify_files": false,
+    "detected_formatters": []
+  },
+  "created_at": "2026-12-05T23:12:10.531678+00:00",
+  "generation": 2,
+  "updated_at": "2026-12-05T23:12:14.517735+00:00",
+  "progress": {
+    "active_section": "section-01-registry-ui-api-persistence",
+    "next_action": "Implement safe shared registry, optional controls/API metadata, resolver persistence and focused tests."
+  }
+}

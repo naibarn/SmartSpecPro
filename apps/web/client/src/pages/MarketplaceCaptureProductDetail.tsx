@@ -64,11 +64,16 @@ import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { useTenantFeatureFlags } from "@/hooks/useTenantFeatureFlag";
 import { Selector } from "@astryxdesign/core/Selector";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import {
+  MARKETPLACE_AUTO_REVIEW_EMOTIONS,
+  type MarketplaceAutoReviewEmotionalDirectionConfig,
+} from "@shared/marketplaceAutoReview/emotionalDirection";
 import { MarketplaceInsightsSection } from "@/components/marketplace/MarketplaceInsightsSection";
 import { MarketplaceAutoReviewLaunchModeSwitch } from "@/components/marketplaceCapture/MarketplaceAutoReviewLaunchModeSwitch";
 import { MarketplaceAutoReviewCompliancePanel } from "@/components/marketplaceCapture/MarketplaceAutoReviewCompliancePanel";
 import { MarketplaceAutoReviewJobNavigator } from "@/components/marketplaceCapture/MarketplaceAutoReviewJobNavigator";
 import { MarketplaceAutoReviewProductImagePicker } from "@/components/marketplaceCapture/MarketplaceAutoReviewProductImagePicker";
+import { MarketplaceAutoReviewEmotionalDirectionControls, LEGACY_EMOTIONS } from "@/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls";
 import { StagedCheckpointReviewSurface } from "@/components/marketplaceCapture/StagedCheckpointReviewSurface";
 import { AutoStoryboardReviewPlanSummary } from "@/components/marketplaceCapture/AutoStoryboardReviewPlanSummary";
 import {
@@ -2945,6 +2950,8 @@ export default function MarketplaceCaptureProductDetail() {
     useState("friendly_everyday");
   const [autoReviewTone, setAutoReviewTone] =
     useState<AutoReviewReviewTone>("irritated_problem");
+  const [autoReviewEmotionalDirection, setAutoReviewEmotionalDirection] =
+    useState<MarketplaceAutoReviewEmotionalDirectionConfig>();
   const [autoReviewFormat, setAutoReviewFormat] =
     useState<AutoReviewFormat>("");
   const [autoReviewStorytellingStructure, setAutoReviewStorytellingStructure] =
@@ -5095,6 +5102,13 @@ export default function MarketplaceCaptureProductDetail() {
   const selectedReviewTone = AUTO_REVIEW_REVIEW_TONES.find(
     option => option.id === autoReviewTone
   );
+  const selectedEmotionLabel = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(
+    option => option.id === autoReviewEmotionalDirection?.primaryEmotion
+  )?.label;
+  const selectedAutoReviewContentMode =
+    autoReviewEmotionalDirection?.contentMode === "product_inspired"
+      ? "Content จากสินค้า (ไม่เน้นขาย)"
+      : "รีวิวสินค้า";
   const selectedReviewFormat = AUTO_REVIEW_FORMATS.find(
     option => option.id === autoReviewFormat
   );
@@ -5692,6 +5706,9 @@ export default function MarketplaceCaptureProductDetail() {
         requiredRoles,
         ...(autoReviewFormat ? { reviewFormat: autoReviewFormat } : {}),
         ...(autoReviewTone ? { reviewTone: autoReviewTone } : {}),
+        ...(autoReviewEmotionalDirection
+          ? { emotionalDirection: autoReviewEmotionalDirection }
+          : {}),
         ...(autoReviewStorytellingStructure
           ? { storytellingStructure: autoReviewStorytellingStructure }
           : {}),
@@ -5876,6 +5893,7 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewStagedShotCount,
       autoReviewStorytellingStructure,
       autoReviewTone,
+      autoReviewEmotionalDirection,
       autoReviewFormat,
       autoStoryboardOverrides,
       characterAnchor,
@@ -6179,6 +6197,7 @@ export default function MarketplaceCaptureProductDetail() {
     [
       activeAutoReviewRun,
       autoReviewAudioStrategy,
+      autoReviewEmotionalDirection,
       autoReviewFormat,
       autoReviewCharacterCastPayload,
       autoReviewFrameStrategy,
@@ -6903,13 +6922,13 @@ export default function MarketplaceCaptureProductDetail() {
             อารมณ์และโครงเรื่อง
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            เลือก tone การพูดและ storytelling structure
-            ให้ระบบสร้างรีวิวตรงเจตนา
+            เลือกรูปแบบการเล่าแยกจาก tone การพูด
+            แล้วกำหนดโครงเรื่องให้ตรงเจตนา
           </p>
         </div>
         <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
-          {selectedReviewFormat?.label || "รีวิวทั่วไป"} /{" "}
-          {selectedReviewTone?.label || "Auto"} /{" "}
+          โหมดเนื้อหา: {selectedAutoReviewContentMode} / {selectedReviewFormat?.label || "รีวิวทั่วไป"} /{" "}
+          {selectedEmotionLabel || selectedReviewTone?.label || "Auto"} /{" "}
           {selectedStorytellingStructure?.label || "Auto"}
         </span>
       </div>
@@ -6940,12 +6959,31 @@ export default function MarketplaceCaptureProductDetail() {
             ? " กรุณาเลือก Cast ให้ครบ 2 คน"
             : ""}
         </p>
-        {renderCharacterChoiceGroup(
-          "อารมณ์ / โทนการพูด",
-          AUTO_REVIEW_REVIEW_TONES,
-          autoReviewTone,
-          value => setAutoReviewTone(value as AutoReviewReviewTone)
-        )}
+        <MarketplaceAutoReviewEmotionalDirectionControls
+          primaryValue={autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone ?? "auto"}
+          config={autoReviewEmotionalDirection}
+          onPrimaryChange={value => {
+            if (value === "auto") {
+              setAutoReviewTone("");
+              setAutoReviewEmotionalDirection(current => ({ ...(current ?? {}), primaryEmotion: "auto" }));
+            } else if (LEGACY_EMOTIONS.has(value)) {
+              setAutoReviewTone(value as AutoReviewReviewTone);
+              setAutoReviewEmotionalDirection(current => {
+                if (!current) return undefined;
+                const next = { ...current };
+                delete next.primaryEmotion;
+                return Object.keys(next).length ? next : undefined;
+              });
+            } else {
+              setAutoReviewTone("");
+              setAutoReviewEmotionalDirection(current => ({
+                ...(current ?? {}),
+                primaryEmotion: value as MarketplaceAutoReviewEmotionalDirectionConfig["primaryEmotion"],
+              }));
+            }
+          }}
+          onConfigChange={setAutoReviewEmotionalDirection}
+        />
         {renderCharacterChoiceGroup(
           "โครงสร้างการเล่าเรื่อง",
           AUTO_REVIEW_STORYTELLING_STRUCTURES,

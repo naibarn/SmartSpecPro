@@ -149,6 +149,11 @@ import {
   deriveAssemblyDocumentationFromProductTruth,
   type SequentialReferenceAngleCandidate,
 } from "../../shared/marketplaceCapture/sequentialEvidencePreview";
+import {
+  normalizeEmotionalDirectionConfig,
+  buildEmotionalDirectionStoryHintBestEffort,
+  type MarketplaceAutoReviewEmotionalDirectionConfig,
+} from "../../shared/marketplaceAutoReview/emotionalDirection";
 // Feature 136 section 12 (§5.2) — observability module lives OUTSIDE this
 // 27k-line file on purpose (importable by tests without the whole service
 // graph); SVC only calls its thin, never-throwing helpers.
@@ -403,6 +408,7 @@ export type MarketplaceAutoReviewReferenceAnchorsInput = {
   characterPreset?: string | Record<string, unknown> | unknown[] | null;
   reviewFormat?: string | null;
   reviewTone?: string | null;
+  emotionalDirection?: unknown;
   storytellingStructure?: string | null;
   creativePresets?: AutoReviewCreativePresetSelection[] | null;
   excludePromotionalContent?: boolean | null;
@@ -461,6 +467,7 @@ type ResolvedMarketplaceAutoReviewReferenceAnchors = {
   characterPreset?: string | Record<string, unknown> | unknown[] | null;
   reviewFormat?: string | null;
   reviewTone?: string | null;
+  emotionalDirection?: MarketplaceAutoReviewEmotionalDirectionConfig;
   storytellingStructure?: string | null;
   creativePresets: AutoReviewCreativePresetSelection[];
   excludePromotionalContent: boolean;
@@ -5548,7 +5555,12 @@ function buildMarketplaceAutoReviewCreativeDirectionDirective(
     selections: anchors.creativePresets,
     videoModel: options.videoModel,
   });
-  if (!format && !tone && !structure && !presetDirective) return "";
+  const emotionalSuggestion = buildEmotionalDirectionStoryHintBestEffort({
+    config: anchors.emotionalDirection,
+    reviewTone: anchors.reviewTone,
+    storytellingStructure: anchors.storytellingStructure,
+  });
+  if (!format && !tone && !structure && !presetDirective && !emotionalSuggestion) return "";
   return [
     "USER-SELECTED CREATIVE DIRECTION LOCK:",
     format ? `Review format: ${format.label}. ${format.directive}` : "",
@@ -5557,6 +5569,9 @@ function buildMarketplaceAutoReviewCreativeDirectionDirective(
       ? `Storytelling structure: ${structure.label}. ${structure.directive}`
       : "",
     presetDirective,
+    emotionalSuggestion
+      ? `OPTIONAL EMOTIONAL DIRECTION SUGGESTION (best effort): ${emotionalSuggestion}. Use it only when it fits the supplied product facts and the existing shot plan; omit unsupported or unavailable parts without changing the workflow.`
+      : "",
     "These selected creative direction fields override the automatic creative variation seed wherever they conflict, while product truth, policy, shot count, and reference anchors remain higher priority.",
   ]
     .filter(Boolean)
@@ -5576,6 +5591,7 @@ export function creativeDirectionDirectiveForTest(input: {
         input.reviewFormat
       ),
       reviewTone: normalizeMarketplaceAutoReviewReviewTone(input.reviewTone),
+      emotionalDirection: normalizeEmotionalDirectionConfig(input.emotionalDirection),
       storytellingStructure:
         normalizeMarketplaceAutoReviewStorytellingStructure(
           input.storytellingStructure
@@ -6378,6 +6394,9 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
   );
   const reviewTone = normalizeMarketplaceAutoReviewReviewTone(
     params.referenceAnchors?.reviewTone
+  );
+  const emotionalDirection = normalizeEmotionalDirectionConfig(
+    params.referenceAnchors?.emotionalDirection
   );
   const storytellingStructure =
     normalizeMarketplaceAutoReviewStorytellingStructure(
@@ -7653,6 +7672,9 @@ function referenceAnchorsInputSnapshot(
 ): Record<string, unknown> {
   const anchors = asRecord(value);
   const lockPolicy = asRecord(anchors.lockPolicy);
+  const emotionalDirection = normalizeEmotionalDirectionConfig(
+    anchors.emotionalDirection
+  );
   const requiredRoles = Array.isArray(anchors.requiredRoles)
     ? anchors.requiredRoles.map(cleanText).filter(Boolean).sort()
     : [];
@@ -7670,6 +7692,7 @@ function referenceAnchorsInputSnapshot(
       anchors.reviewFormat
     ),
     reviewTone: normalizeMarketplaceAutoReviewReviewTone(anchors.reviewTone),
+    ...(emotionalDirection ? { emotionalDirection } : {}),
     storytellingStructure: normalizeMarketplaceAutoReviewStorytellingStructure(
       anchors.storytellingStructure
     ),
@@ -14140,6 +14163,9 @@ function buildMarketplaceAutoReviewVoiceoverSkillProductDetails(params: {
         environmentImageRef: params.referenceAnchors.environmentImageRef,
         reviewFormat: params.referenceAnchors.reviewFormat,
         reviewTone: params.referenceAnchors.reviewTone,
+        ...(params.referenceAnchors.emotionalDirection
+          ? { emotionalDirection: params.referenceAnchors.emotionalDirection }
+          : {}),
         storytellingStructure: params.referenceAnchors.storytellingStructure,
         creativePresets: params.referenceAnchors.creativePresets,
       },

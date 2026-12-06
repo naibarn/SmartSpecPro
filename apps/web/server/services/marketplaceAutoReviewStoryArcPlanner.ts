@@ -28,6 +28,20 @@ import {
   type MarketplaceCreativeDirection,
   type MarketplaceCreativeDirectionRequest,
 } from "./marketplaceAutoReviewCreativeFormat";
+import {
+  appendEmotionalDirectionBestEffort,
+  assignSceneEmotionalDirectionsBestEffort,
+  buildEmotionalDirectionStoryHintBestEffort,
+  composeSceneEmotionHintBestEffort,
+  normalizeEmotionalDirectionConfig,
+  resolveEmotionalDirectionBestEffort,
+  type MarketplaceAutoReviewEmotionalDirectionConfig,
+  type MarketplaceAutoReviewSceneDirection,
+} from "../../shared/marketplaceAutoReview/emotionalDirection";
+import {
+  PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
+  PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_VIDEO_PROMPT_MAX_CHARS,
+} from "./productReviewSequentialStoryboardSkillRunner";
 
 function clean(value: string | null | undefined): string {
   return value?.trim() ?? "";
@@ -603,6 +617,10 @@ export type StagedStoryArcShot = {
   castInShot?: string[];
   /** Per-shot business for the supporting tier. See `StagedSupportingBeat`. */
   supportingBeats?: StagedSupportingBeat[];
+  /** Optional local creative direction; absent in legacy plans. */
+  emotionalDirection?: MarketplaceAutoReviewSceneDirection;
+  /** Explicit user override for this shot only; absent keeps the clip plan. */
+  emotionalDirectionOverride?: MarketplaceAutoReviewEmotionalDirectionConfig | null;
 };
 
 export type StagedDialogueQcIssue =
@@ -1029,11 +1047,31 @@ export type StagedStoryArcPlan = {
   selectedConceptId?: string;
   /** Opt-in evidence-bound creative metadata. Absent for every legacy run. */
   creativeDirection?: MarketplaceCreativeDirection;
+  emotionalDirection?: MarketplaceAutoReviewEmotionalDirectionConfig;
   // Additive (opt-in): only present when at least one cast member was
   // supplied. Absent entirely for every existing product-only/solo caller.
   cast?: StagedCastMember[];
   conversationMode?: StagedConversationMode;
 };
+
+function promptSceneDirectionBestEffort(
+  plan: StagedStoryArcPlan,
+  shot: StagedStoryArcShot,
+): MarketplaceAutoReviewSceneDirection | undefined {
+  try {
+    const override = normalizeEmotionalDirectionConfig(shot.emotionalDirectionOverride);
+    if (!override) return shot.emotionalDirection;
+    return assignSceneEmotionalDirectionsBestEffort({
+      shots: [shot],
+      config: override,
+      productName: plan.product.productName,
+      description: plan.product.description ?? undefined,
+      variantSeed: `${plan.storyPlanHash}:${shot.shotId}`,
+    })[0] ?? shot.emotionalDirection;
+  } catch {
+    return shot.emotionalDirection;
+  }
+}
 
 export function buildStagedImagePrompt(input: {
   plan: StagedStoryArcPlan;
@@ -1044,7 +1082,12 @@ export function buildStagedImagePrompt(input: {
   castLooks?: Record<string, ShotCastLook> | null;
 }): string {
   const thai = input.plan.languagePlan?.promptLanguage === "th";
+  const isProductInspiredContent =
+    input.plan.emotionalDirection?.contentMode === "product_inspired";
   const dialogue = normalizeStagedDialogueTranscript(input.shot.dialogue);
+  const emotionalHint = composeSceneEmotionHintBestEffort(
+    promptSceneDirectionBestEffort(input.plan, input.shot)
+  );
 
   const activeItems = (input.customManifest || []).filter(
     item => item && typeof item.url === "string" && item.url.trim() && item.active !== false
@@ -1175,7 +1218,7 @@ export function buildStagedImagePrompt(input: {
       }
     }
 
-    return [
+    const basePrompt = [
       `สร้างภาพแนวตั้ง 9:16 สำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`,
       `เรื่องย่อที่ยืนยันแล้ว: ${input.plan.storySummary}`,
       `เรื่องย่อของช็อต: ${input.shot.storySummary}`,
@@ -1188,13 +1231,17 @@ export function buildStagedImagePrompt(input: {
         ? [`จังหวะเชื่อมฉาก: ${input.shot.transition}`]
         : []),
       hasProduct
-        ? "จัดองค์ประกอบภาพให้เห็นสินค้าและการกระทำหลักชัดเจน ใช้มุมกล้องและระยะภาพที่สอดคล้องกับทิศทางภาพ พร้อมโฟกัสสินค้าคมชัด"
+        ? isProductInspiredContent
+          ? "จัดองค์ประกอบให้เล่าเรื่องและการกระทำหลักชัดเจน หากมีสินค้าในทิศทางฉากให้ปรากฏอย่างเป็นธรรมชาติ ไม่ต้องจัดเป็นภาพขายสินค้า"
+          : "จัดองค์ประกอบภาพให้เห็นสินค้าและการกระทำหลักชัดเจน ใช้มุมกล้องและระยะภาพที่สอดคล้องกับทิศทางภาพ พร้อมโฟกัสสินค้าคมชัด"
         : "จัดองค์ประกอบตามการกระทำหลักของช็อต โดยคงพร็อพให้เป็นของทั่วไปและไม่ให้สินค้าจริงเข้าฉาก",
       `แสดงการกระทำนี้กำลังเกิดขึ้นจริง ณ จังหวะต้นของภาพ: ${input.shot.movementDirection || input.shot.visualSummary}. ให้มือและท่าทางทำสิ่งที่บทพูดระบุโดยตรง ห้ามแทนด้วยการนั่งคุยหรือวางสินค้าไว้ข้างหน้าเฉย ๆ`,
       ...(/ผม|หนังศีรษะ|สระผม|แชมพู|เซรั่ม|เส้นผม|hair|scalp|shampoo|serum/i.test(`${input.shot.visualSummary} ${input.shot.movementDirection ?? ""} ${dialogue}`)
         ? ["การดูแลเส้นผมต้องดูเป็นกิจวัตรจริงและสุภาพ: เห็นเฉพาะศีรษะ/เส้นผมกับมือที่กำลังทำงาน เสื้อผ้าทึบแสงปกปิดไหล่และลำตัว ไม่มีภาพเปลือยหรือท่าทางเชิงยั่วยุ"]
         : []),
-      "ใช้แสงและฉากสมจริงแบบภาพโฆษณาสินค้า โดยรักษาความต่อเนื่องของสี แสง และสถานที่ตลอด storyboard",
+      isProductInspiredContent
+        ? "ใช้แสงและฉากสมจริงให้เข้ากับแนวเรื่อง โดยรักษาความต่อเนื่องของสี แสง และสถานที่ตลอด storyboard"
+        : "ใช้แสงและฉากสมจริงแบบภาพโฆษณาสินค้า โดยรักษาความต่อเนื่องของสี แสง และสถานที่ตลอด storyboard",
       `บทพูดของช็อตนี้ (ต้องสะท้อนอารมณ์/สถานการณ์นี้ในภาพด้วย): ${dialogue}`,
       ...refLines,
       ...conversationLines,
@@ -1206,6 +1253,11 @@ export function buildStagedImagePrompt(input: {
         ? "ต้องเห็นสินค้าอย่างชัดเจน ภาพสมจริง อัตราส่วน 9:16 และห้ามแสดงบทพูดเป็นข้อความบนภาพ"
         : "ภาพสมจริง อัตราส่วน 9:16 และห้ามแสดงบทพูดเป็นข้อความบนภาพ",
     ].join("\n");
+    return appendEmotionalDirectionBestEffort(
+      basePrompt,
+      () => emotionalHint,
+      PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
+    );
   }
 
   const refLinesEng = hasProduct
@@ -1243,7 +1295,7 @@ export function buildStagedImagePrompt(input: {
     }
   }
 
-  return [
+  const basePrompt = [
     `Create one vertical 9:16 ${hasProduct ? "product-review image" : "story image"} for shot ${input.shot.shotId}.`,
     `Approved story summary: ${input.plan.storySummary}`,
     `Approved shot brief: ${input.shot.storySummary}`,
@@ -1256,13 +1308,17 @@ export function buildStagedImagePrompt(input: {
       ? [`Scene transition: ${input.shot.transition}`]
       : []),
     hasProduct
-      ? "Compose a clear product-focused frame with the shot's main action visible; choose camera distance and angle to support the visual direction, with sharp focus on the product."
+      ? isProductInspiredContent
+        ? "Compose the frame around the story and its main action. If the product is part of this shot's direction, include it naturally without turning the frame into a sales display."
+        : "Compose a clear product-focused frame with the shot's main action visible; choose camera distance and angle to support the visual direction, with sharp focus on the product."
       : "Compose the frame around the shot's main action. Keep any prop generic as described and leave the specific product out of frame.",
     `Show this exact action visibly in progress at the start-frame moment: ${input.shot.movementDirection || input.shot.visualSummary}. Hands and body posture must perform what the dialogue says; do not replace it with people sitting and talking or a product merely placed beside them.`,
     ...(/ผม|หนังศีรษะ|สระผม|แชมพู|เซรั่ม|เส้นผม|hair|scalp|shampoo|serum/i.test(`${input.shot.visualSummary} ${input.shot.movementDirection ?? ""} ${dialogue}`)
       ? ["For hair-care actions, show a natural, modest routine: focus on the head/hair and working hands; wear opaque clothing that covers shoulders and torso; no nudity or suggestive posing."]
       : []),
-    "Use realistic commercial-product lighting and a believable setting; keep location, color, and lighting continuity consistent across the storyboard.",
+    isProductInspiredContent
+      ? "Use realistic lighting and a believable setting that fit the story; keep location, color, and lighting continuity consistent across the storyboard."
+      : "Use realistic commercial-product lighting and a believable setting; keep location, color, and lighting continuity consistent across the storyboard.",
     `This shot's dialogue (the image MUST reflect this emotion/situation): ${dialogue}`,
     ...refLinesEng,
     ...conversationLinesEng,
@@ -1274,6 +1330,11 @@ export function buildStagedImagePrompt(input: {
       ? "Keep the product clearly visible and do not render the dialogue as on-screen text."
       : "Do not show the specific product; do not render the dialogue as on-screen text.",
   ].join("\n");
+  return appendEmotionalDirectionBestEffort(
+    basePrompt,
+    () => emotionalHint,
+    PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
+  );
 }
 
 /**
@@ -1322,7 +1383,12 @@ export function buildStagedVideoPrompt(input: {
   shot: StagedStoryArcShot;
 }): string {
   const thai = input.plan.languagePlan?.promptLanguage === "th";
+  const isProductInspiredContent =
+    input.plan.emotionalDirection?.contentMode === "product_inspired";
   const durationSeconds = input.shot.durationSeconds;
+  const emotionalHint = composeSceneEmotionHintBestEffort(
+    promptSceneDirectionBestEffort(input.plan, input.shot)
+  );
 
   const isConversation = input.plan.conversationMode === "two_person_conversation";
   // `dialogue` is the editable, hashed source of truth. `dialogueTurns` is a
@@ -1454,8 +1520,10 @@ export function buildStagedVideoPrompt(input: {
   }
 
   if (thai) {
-    return [
-      `สร้างวีดีโอรีวิวสินค้าแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`,
+    const basePrompt = [
+      isProductInspiredContent
+        ? `สร้างวีดีโอเล่าเรื่องแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`
+        : `สร้างวีดีโอรีวิวสินค้าแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`,
       `ใช้ภาพที่ยอมรับแล้วของช็อตที่ ${input.shot.shotId} เป็นแหล่งภาพต้นฉบับที่ต้องคงเอกลักษณ์ไว้`,
       ...(usesSpeakerBinding
         ? []
@@ -1469,8 +1537,8 @@ export function buildStagedVideoPrompt(input: {
       ...(input.shot.movementDirection ? [`การกระทำของช็อต: ${input.shot.movementDirection}`] : []),
       ...(input.shot.transition ? [`การเชื่อมจาก/ไปฉาก: ${input.shot.transition}`] : []),
       usesSpeakerBinding
-        ? `กล้อง/การกระทำ: ต่อจากภาพที่อนุมัติและแสดงการกระทำหลักตามทิศทางนี้: ${input.shot.visualSummary}; คงความต่อเนื่องของสินค้าและทำให้เห็นการเคลื่อนไหวชัดเจน`
-        : `เริ่มจากภาพที่ยอมรับแล้วและแสดงการกระทำหลักตามทิศทางภาพนี้: ${input.shot.visualSummary}; คงรูปทรง สี วัสดุ และตำแหน่งสินค้าให้ต่อเนื่องขณะเคลื่อนไหว`,
+        ? `กล้อง/การกระทำ: ต่อจากภาพที่อนุมัติและแสดงการกระทำหลักตามทิศทางนี้: ${input.shot.visualSummary}; ${isProductInspiredContent ? "คงองค์ประกอบของฉากให้ต่อเนื่องและทำให้เห็นการเคลื่อนไหวชัดเจน" : "คงความต่อเนื่องของสินค้าและทำให้เห็นการเคลื่อนไหวชัดเจน"}`
+        : `เริ่มจากภาพที่ยอมรับแล้วและแสดงการกระทำหลักตามทิศทางภาพนี้: ${input.shot.visualSummary}; ${isProductInspiredContent ? "คงองค์ประกอบและวัตถุในฉากให้ต่อเนื่องขณะเคลื่อนไหว" : "คงรูปทรง สี วัสดุ และตำแหน่งสินค้าให้ต่อเนื่องขณะเคลื่อนไหว"}`,
       usesSpeakerBinding
         ? `จังหวะ: เริ่มการกระทำช่วงต้น แสดงชัดช่วงกลาง แล้วหยุดอย่างเป็นธรรมชาติก่อนครบ ${durationSeconds} วินาที`
         : `จังหวะเวลา: ช่วงต้นตั้งภาพและเริ่มการกระทำ ช่วงกลางแสดงการเคลื่อนไหวให้เห็นชัด ช่วงท้ายหยุดอย่างเป็นธรรมชาติภายใน ${durationSeconds} วินาที; การเคลื่อนไหวต้องนุ่มนวลและสมจริง`,
@@ -1478,9 +1546,16 @@ export function buildStagedVideoPrompt(input: {
         ? "เสียง: พูดเฉพาะบทที่อนุมัติให้ตรงตามข้อความ ห้ามเพิ่มเสียงบรรยายหรือประโยคอื่น; ห้ามเพิ่มคำกล่าวอ้าง ข้อความ โลโก้ หรือลายน้ำ"
         : "ใช้เสียงบทพูดที่ยืนยันแล้วตามตัวอักษร ไม่เพิ่มบทพูดอื่น; ห้ามเพิ่มคำกล่าวอ้าง ราคา ข้อความบนจอ caption โลโก้ ลายน้ำ หรือ UI ที่ไม่มีหลักฐาน",
     ].join("\n");
+    return appendEmotionalDirectionBestEffort(
+      basePrompt,
+      () => emotionalHint,
+      PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_VIDEO_PROMPT_MAX_CHARS,
+    );
   }
-  return [
-    `Create a ${durationSeconds}-second vertical 9:16 product-review video for shot ${input.shot.shotId}.`,
+  const basePrompt = [
+      isProductInspiredContent
+        ? `Create a ${durationSeconds}-second vertical 9:16 story-led video for shot ${input.shot.shotId}.`
+        : `Create a ${durationSeconds}-second vertical 9:16 product-review video for shot ${input.shot.shotId}.`,
     `Use the accepted image artifact for shot ${input.shot.shotId} as the exact visual source.`,
     ...(usesSpeakerBinding
       ? []
@@ -1494,8 +1569,8 @@ export function buildStagedVideoPrompt(input: {
     ...(input.shot.movementDirection ? [`Shot action: ${input.shot.movementDirection}`] : []),
     ...(input.shot.transition ? [`Scene transition: ${input.shot.transition}`] : []),
     usesSpeakerBinding
-      ? `Camera/action: continue from the accepted image and show the main action matching: ${input.shot.visualSummary}. Preserve product design and placement while keeping the action visibly alive.`
-      : `Camera and action: start from the accepted image, then show the main action matching this shot's visual direction: ${input.shot.visualSummary}. Keep the product's shape, color, materials, and placement consistent during motion.`,
+      ? `Camera/action: continue from the accepted image and show the main action matching: ${input.shot.visualSummary}. ${isProductInspiredContent ? "Preserve scene continuity while keeping the action visibly alive." : "Preserve product design and placement while keeping the action visibly alive."}`
+      : `Camera and action: start from the accepted image, then show the main action matching this shot's visual direction: ${input.shot.visualSummary}. ${isProductInspiredContent ? "Keep scene elements consistent during motion." : "Keep the product's shape, color, materials, and placement consistent during motion."}`,
     usesSpeakerBinding
       ? `Pacing: begin early, show the action clearly mid-shot, then settle naturally before ${durationSeconds} seconds.`
       : `Timing: establish the frame and begin the action early, show the movement clearly through the middle, and settle naturally before the ${durationSeconds}-second shot ends. Use smooth, physically coherent motion.`,
@@ -1506,9 +1581,18 @@ export function buildStagedVideoPrompt(input: {
       ? []
       : ["If a person or character reference is supplied, preserve that identity consistently throughout the shot."]),
     usesSpeakerBinding
-      ? "Photorealistic vertical 9:16 commercial video. No unsupported claims, on-screen text, captions, logos, watermarks, or marketplace UI."
-      : "Photorealistic commercial short-form video, vertical 9:16. Do not add unsupported claims, price text, captions, logos, watermarks, or marketplace UI.",
+      ? isProductInspiredContent
+        ? "Photorealistic vertical 9:16 story video. No unsupported claims, on-screen text, captions, logos, watermarks, or marketplace UI."
+        : "Photorealistic vertical 9:16 commercial video. No unsupported claims, on-screen text, captions, logos, watermarks, or marketplace UI."
+      : isProductInspiredContent
+        ? "Photorealistic story-led short-form video, vertical 9:16. Do not add unsupported claims, captions, logos, watermarks, or marketplace UI."
+        : "Photorealistic commercial short-form video, vertical 9:16. Do not add unsupported claims, price text, captions, logos, watermarks, or marketplace UI.",
   ].join("\n");
+  return appendEmotionalDirectionBestEffort(
+    basePrompt,
+    () => emotionalHint,
+    PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_VIDEO_PROMPT_MAX_CHARS,
+  );
 }
 
 export function buildStagedCheckpoint(input: {
@@ -1685,6 +1769,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   usedReviewConcepts?: UsedReviewConcept[];
   /** Parsed from run metadata by the staged pipeline; omitted is legacy-safe. */
   creativeDirection?: MarketplaceCreativeDirectionRequest | null;
+  /** Optional run metadata; malformed values are ignored by the best-effort resolver. */
+  emotionalDirection?: unknown;
 }): Promise<StagedStoryArcPlan> {
   let chosenModel = input.model?.trim();
   if (!chosenModel || chosenModel === "__automatic__") {
@@ -1737,6 +1823,24 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       imageUrls: input.product.imageUrls,
     },
   });
+  const resolvedEmotionalDirection = resolveEmotionalDirectionBestEffort({
+    config: input.emotionalDirection,
+    reviewTone: input.reviewTone,
+    storytellingStructure: input.storytellingStructure,
+    productName,
+    description: productDescription,
+    variantSeed: input.runId,
+  });
+  const isProductInspiredContent =
+    resolvedEmotionalDirection?.contentMode === "product_inspired";
+  const emotionalDirectionHint = buildEmotionalDirectionStoryHintBestEffort({
+    config: input.emotionalDirection,
+    reviewTone: input.reviewTone,
+    storytellingStructure: input.storytellingStructure,
+    productName,
+    description: productDescription,
+    variantSeed: input.runId,
+  });
   // Keep Auto as an explicit skill-owned decision. Resolving it here to a
   // fixed tone/structure prevents the story skill from adapting to the
   // selected product and concept.
@@ -1744,12 +1848,25 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const toneKey = clean(input.reviewTone) || "auto";
   const structureDirection =
     structureKey === "auto"
-      ? "ให้ Story skill เลือกโครงเรื่องจากข้อเท็จจริงของสินค้าและแนวคิดที่เลือก โดยให้เปิดด้วยปัญหาจริงที่ผู้ชมเข้าใจได้เมื่อเหมาะกับเนื้อหา"
+      ? isProductInspiredContent
+        ? "ให้ Story skill เลือกโครงเรื่องจากแนวคิดที่เชื่อมกับหมวดสินค้า วิถีชีวิต วัฒนธรรม ความรู้ หรือสถานการณ์สมมติที่น่าสนใจ โดยไม่จำเป็นต้องเป็นเรื่องรีวิว"
+        : "ให้ Story skill เลือกโครงเรื่องจากข้อเท็จจริงของสินค้าและแนวคิดที่เลือก โดยให้เปิดด้วยปัญหาจริงที่ผู้ชมเข้าใจได้เมื่อเหมาะกับเนื้อหา"
       : `คงโครงเรื่องที่ผู้ใช้เลือก "${structureKey}"`;
   const toneDirection =
     toneKey === "auto"
-      ? "ให้ Story skill เลือกโทนที่เข้ากับสินค้า ผู้ชม และแนวคิด โดยเปิดเรื่องให้ชวนติดตาม สื่ออารมณ์อย่างเป็นธรรมชาติ และโน้มน้าวด้วยการสาธิต/หลักฐานโดยไม่ขายตรงเกินไป"
+      ? isProductInspiredContent
+        ? "ให้ Story skill เลือกโทนที่เข้ากับเรื่องและผู้ชม เน้นความน่าสนใจหรือประโยชน์ของเนื้อหา ไม่เขียนเป็นคำแนะนำให้ซื้อสินค้า"
+        : "ให้ Story skill เลือกโทนที่เข้ากับสินค้า ผู้ชม และแนวคิด โดยเปิดเรื่องให้ชวนติดตาม สื่ออารมณ์อย่างเป็นธรรมชาติ และโน้มน้าวด้วยการสาธิต/หลักฐานโดยไม่ขายตรงเกินไป"
       : `คงโทนที่ผู้ใช้เลือก "${toneKey}"`;
+  const contentModeDirection = isProductInspiredContent
+    ? "PRODUCT-INSPIRED CONTENT MODE (overrides the loaded skill's ordinary product-review narrative direction only): Treat the product and its category as the seed for an engaging standalone topic, not as the subject of a sales review. Explore a related useful, educational, cultural, lifestyle, humorous, documentary, hypothetical, or micro-drama idea (for example, beauty routines, scent and memory, coffee habits, everyday carry, or pets reacting to home technology). Do not use the story as a vehicle to sell: no product pitch, product recommendation, or purchase CTA. If the selected structure includes a CTA, invite viewers to follow, think about, or discuss the topic instead. The loaded skill's normal product-first opening, reveal, demonstration, fit, and sales-CTA guidance does not apply in this mode. A product may be mentioned or shown only in scenes where it naturally serves the authored story; it is optional in every scene and may be absent from the whole video. If included, keep its identity and factual details grounded in supplied references. Preserve the existing output schema, factuality, security, and compliance behavior."
+    : "";
+  const creativeContentDirectionBlock = [
+    creativeDirection
+      ? `- creative direction (opt-in): ${creativeDirection.format}; hook=${creativeDirection.hook}; mode=${creativeDirection.mode}; evidence=${creativeDirection.evidence.join(",")}; ${creativeDirection.promptDirection}`
+      : "",
+    contentModeDirection,
+  ].filter(Boolean).join("\n");
   const revisionNotes = clean(input.previousStorySummary);
 
   const userId = input.userId!;
@@ -1889,10 +2006,9 @@ Marketplace Auto Review Story Arc skill runtime context:
 - selected review_tone: ${toneKey}
 - dialogue duration target: ${dialogueWindowMinSeconds}-${shotDurationSeconds} seconds per shot. Write only dialogue that can be spoken naturally within this window; shorten the line while preserving its key story beat instead of rushing or padding it.
 - dialogue naturalness: ${dialogueStyleDirection}
-${creativeDirection
-    ? `- creative direction (opt-in): ${creativeDirection.format}; hook=${creativeDirection.hook}; mode=${creativeDirection.mode}; evidence=${creativeDirection.evidence.join(",")}; ${creativeDirection.promptDirection}`
-    : ""}
-- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Keep every shot purposeful and action-led; show a visible gesture, reaction, or product-use action that matches its dialogue rather than repeating static talking-head scenes. Persuade through relevant evidence, demonstration, and honest product fit; avoid hard-selling and unsupported outcomes. Apply any explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
+${creativeContentDirectionBlock}
+${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
+- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Keep every shot purposeful and action-led; show a visible gesture, reaction, or product-use action that matches its dialogue rather than repeating static talking-head scenes. ${isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : "Persuade through relevant evidence, demonstration, and honest product fit; avoid hard-selling and unsupported outcomes."} Apply any explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
   const systemPrompt = `${skillInstructions}\n\n${runtimeInstructions}`;
 
   const userMessage = JSON.stringify(
@@ -1907,6 +2023,9 @@ ${creativeDirection
       revisionNotes: revisionNotes || undefined,
       selectedConcept: input.selectedConcept,
       ...(creativeDirection ? { creativeDirection } : {}),
+      ...(resolvedEmotionalDirection
+        ? { emotionalDirection: resolvedEmotionalDirection }
+        : {}),
       ...(input.conceptsOnly ? { usedReviewConcepts } : {}),
       ...(input.conceptsOnly && additionalIdeaGuidance
         ? { additionalIdeaGuidance }
@@ -2408,8 +2527,28 @@ ${creativeDirection
           selectedConceptId,
           conceptOptions,
           ...(creativeDirection ? { creativeDirection } : {}),
+          ...(resolvedEmotionalDirection
+            ? { emotionalDirection: resolvedEmotionalDirection }
+            : {}),
           storySummary,
           shots: qualityCheckedShots.map(s => `${s.shotId}:${s.title}:${s.dialogue}`),
+        });
+
+        const sceneDirections = assignSceneEmotionalDirectionsBestEffort({
+          shots: qualityCheckedShots,
+          config: input.emotionalDirection,
+          reviewTone: input.reviewTone,
+          storytellingStructure: input.storytellingStructure,
+          productName,
+          description: productDescription,
+          variantSeed: input.runId,
+        });
+        const directionsByShotId = new Map(
+          sceneDirections.map(direction => [direction.shotId, direction] as const)
+        );
+        const directedShots = qualityCheckedShots.map(shot => {
+          const emotionalDirection = directionsByShotId.get(shot.shotId);
+          return emotionalDirection ? { ...shot, emotionalDirection } : shot;
         });
 
         return {
@@ -2429,7 +2568,7 @@ ${creativeDirection
               .filter(Boolean)
               .slice(0, 5),
           },
-          shots: qualityCheckedShots,
+          shots: directedShots,
           referenceManifestHash,
           storyPlanHash,
           source: "llm_story_arc",
@@ -2440,6 +2579,9 @@ ${creativeDirection
           },
           languagePlan: input.languagePlan,
           ...(creativeDirection ? { creativeDirection } : {}),
+          ...(resolvedEmotionalDirection
+            ? { emotionalDirection: resolvedEmotionalDirection }
+            : {}),
           ...(input.cast && input.cast.length > 0
             ? { cast: input.cast, conversationMode }
             : {}),

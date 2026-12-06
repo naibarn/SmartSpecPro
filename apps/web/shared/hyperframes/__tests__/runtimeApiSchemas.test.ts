@@ -150,6 +150,27 @@ describe("HyperFrames runtime API schemas", () => {
     ).toBe(false);
   });
 
+  it("keeps optional emotional metadata from becoming a start-request validation gate", () => {
+    const metadata = { contentMode: "product_inspired", primaryEmotion: "curiosity", intensity: 60 };
+    const valid = StartAutoStoryboardReviewInputSchema.parse({
+      productId: "product_1",
+      referenceAnchors: {
+        productImageUrl: "https://cdn.example.test/product.png",
+        emotionalDirection: metadata,
+      },
+    });
+    const malformedOptionalValue = StartAutoStoryboardReviewInputSchema.parse({
+      productId: "product_1",
+      referenceAnchors: {
+        productImageUrl: "https://cdn.example.test/product.png",
+        emotionalDirection: "unexpected-shape",
+      },
+    });
+
+    expect(valid.referenceAnchors?.emotionalDirection).toEqual(metadata);
+    expect(malformedOptionalValue.referenceAnchors?.emotionalDirection).toBe("unexpected-shape");
+  });
+
   it("accepts server-owned video segment preview inputs with MCP metadata", () => {
     const input = GetVideoSegmentPlanPreviewInputSchema.parse({
       productId: "product_1",

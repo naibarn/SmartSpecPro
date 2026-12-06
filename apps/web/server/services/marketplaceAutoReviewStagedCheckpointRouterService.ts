@@ -46,6 +46,7 @@ import {
   type StagedStoryConceptOption,
 } from "./marketplaceAutoReviewStoryArcPlanner";
 import { normalizeStagedDialogueTranscript } from "../../shared/marketplaceAutoReview/stagedDialogue";
+import { normalizeEmotionalDirectionConfig } from "../../shared/marketplaceAutoReview/emotionalDirection";
 import {
   findConfirmedStagedReviewConcept,
   rememberUsedReviewConcept,
@@ -1249,6 +1250,8 @@ export async function getStagedAutoReviewCheckpointState(
       })(),
       title: detail.title ?? null,
       visualSummary: detail.visualSummary ?? null,
+      emotionalDirection: detail.emotionalDirection ?? null,
+      emotionalDirectionOverride: detail.emotionalDirectionOverride ?? null,
       approvedShotAction: shot.approvedShotAction ?? null,
       imagePrompt: shot.imagePrompt ?? null,
       videoPrompt: shot.videoPrompt ?? null,
@@ -4347,6 +4350,7 @@ export async function editStagedAutoReviewShot(input: {
   imagePrompt?: string;
   videoPrompt?: string;
   speakerVisualBindings?: Record<string, string>;
+  emotionalDirectionOverride?: unknown;
   auth: StagedCheckpointAuth;
 }) {
   if (
@@ -4357,6 +4361,7 @@ export async function editStagedAutoReviewShot(input: {
       input.imagePrompt,
       input.videoPrompt,
       input.speakerVisualBindings,
+      input.emotionalDirectionOverride,
     ].some(value => value !== undefined)
   ) {
     throw new TRPCError({
@@ -4369,7 +4374,9 @@ export async function editStagedAutoReviewShot(input: {
     expectedStateDigest: input.expectedStateDigest,
     idempotencyKey: input.idempotencyKey,
     auth: input.auth,
-    queueAdvance: input.speakerVisualBindings === undefined,
+    queueAdvance:
+      input.speakerVisualBindings === undefined &&
+      input.emotionalDirectionOverride === undefined,
     mutate(metadata, operationId) {
       const storyEdit =
         input.storySummary !== undefined || input.dialogue !== undefined;
@@ -4490,6 +4497,35 @@ export async function editStagedAutoReviewShot(input: {
           code: "BAD_REQUEST",
           message: "staged_invalid_shot_contract",
         });
+      }
+
+      if (input.emotionalDirectionOverride !== undefined) {
+        const normalizedOverride =
+          input.emotionalDirectionOverride === null
+            ? null
+            : normalizeEmotionalDirectionConfig(
+                input.emotionalDirectionOverride
+              ) ?? null;
+        const nextPlan: StagedStoryArcPlan = {
+          ...plan,
+          shots: plan.shots.map(item =>
+            item.shotId === input.shotId
+              ? { ...item, emotionalDirectionOverride: normalizedOverride }
+              : item
+          ),
+        };
+        const pipeline = record((metadata as any).stagedPipeline);
+        return {
+          metadata: {
+            ...metadata,
+            stagedPipeline: {
+              ...pipeline,
+              plan: nextPlan,
+              planView: buildStagedPlanView(nextPlan),
+            },
+          },
+          planRevision: metadata.planReview.planRevision,
+        };
       }
 
       if (approvedShotActionEdit) {

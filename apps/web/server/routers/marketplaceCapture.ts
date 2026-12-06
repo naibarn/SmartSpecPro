@@ -1299,6 +1299,9 @@ export const marketplaceCaptureRouter = router({
               ])
               .optional()
               .nullable(),
+            // Creative-only and optional; malformed EDE metadata is ignored
+            // during normalization and cannot reject the legacy start path.
+            emotionalDirection: z.unknown().optional(),
             storytellingStructure: z
               .enum([
                 "hook_problem_emotion_insight_solution_result_cta",
@@ -2188,6 +2191,7 @@ export const marketplaceCaptureRouter = router({
         imagePrompt: z.string().trim().max(4000).optional(),
         videoPrompt: z.string().trim().max(STORYBOARD_VIDEO_PROMPT_MAX_CHARS).optional(),
         speakerVisualBindings: z.record(z.string().trim().min(1).max(120), z.string().trim().min(1).max(40)).optional(),
+        emotionalDirectionOverride: z.unknown().optional(),
       })
     )
     .output(z.any())

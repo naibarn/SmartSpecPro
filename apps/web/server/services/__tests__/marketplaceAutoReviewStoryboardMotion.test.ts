@@ -18,7 +18,7 @@ vi.mock("../skillRegistry", () => ({
 describe("staged auto review visual motion planning", () => {
   beforeEach(() => {
     vi.mocked(callLLMStructured).mockReset();
-    vi.mocked(callLLMStructured).mockResolvedValue({
+    const storyResponse = {
       data: {
         storySummary: "A lively product review told through a real demonstration.",
         conceptOptions: ["1", "2", "3"].map(id => ({
@@ -43,7 +43,24 @@ describe("staged auto review visual motion planning", () => {
       },
       modelId: "motion-test-model",
       providerName: "test-provider",
-    } as never);
+      creditsUsed: 1,
+    };
+    const dialogueQcResponse = {
+      data: {
+        reviews: Array.from({ length: 9 }, (_, index) => ({
+          shotId: index + 1,
+          verdict: "natural",
+          issue: "none",
+        })),
+      },
+      modelId: "motion-test-model",
+      providerName: "test-provider",
+      creditsUsed: 0,
+    };
+    vi.mocked(callLLMStructured).mockImplementation(async () => {
+      const callIndex = vi.mocked(callLLMStructured).mock.calls.length - 1;
+      return (callIndex % 2 === 0 ? storyResponse : dialogueQcResponse) as never;
+    });
   });
 
   it("asks the story skill for active, varied visual beats and preserves authored directions", async () => {
@@ -64,9 +81,9 @@ describe("staged auto review visual motion planning", () => {
     const call = vi.mocked(callLLMStructured).mock.calls[0]?.[0] as {
       systemPrompt: string;
     };
-    expect(call.systemPrompt).toContain("ทุกช็อตต้องมีภาพที่กำลังเกิดการกระทำ");
-    expect(call.systemPrompt).toContain("อย่าใช้มุมเดิมและการนั่งสนทนาคู่แบบเดิมซ้ำ");
-    expect(call.systemPrompt).toContain("บทพูดต้องเป็นประโยคที่คนพูดกันจริง");
+    expect(call.systemPrompt).toContain("Keep every shot purposeful and action-led");
+    expect(call.systemPrompt).toContain("Persuade through relevant evidence");
+    expect(call.systemPrompt).toContain("บทพูดภาษาไทยต้องฟังเหมือนคนคุยกันจริง");
     expect(plan.shots[0]).toMatchObject({
       cameraDirection: "wide shot, then a quick push-in",
       movementDirection: "The host picks up and operates the product for beat 1.",
@@ -117,7 +134,110 @@ describe("staged auto review visual motion planning", () => {
       characterPortraits: [],
     });
     expect(skillInput).toContain(shot.cameraDirection);
-    expect(skillInput).toContain(shot.movementDirection);
-    expect(skillInput).toContain(shot.transition);
+    expect(skillInput).toContain("APPROVED SHOT ACTION (authoritative)");
+    expect(skillInput).toContain(shot.visualSummary);
+  });
+
+  it("adds optional emotional direction to the existing story/image/video prompts without an extra story call", async () => {
+    const input = {
+      runId: "emotional-direction-test",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "motion-test-model",
+      referenceManifestHash: "motion-refs",
+      product: {
+        productId: "product-1",
+        productName: "เครื่องให้น้ำสัตว์เลี้ยง",
+        imageUrls: ["https://example.test/product.png"],
+      },
+      shotCount: 9,
+    };
+    await generateStagedStoryArcPlanWithLLM(input);
+    const baselineCallCount = vi.mocked(callLLMStructured).mock.calls.length;
+    const baselineSystemPrompt = (vi.mocked(callLLMStructured).mock.calls[0]?.[0] as { systemPrompt: string }).systemPrompt;
+    expect(baselineSystemPrompt).not.toContain("PRODUCT-INSPIRED CONTENT MODE");
+
+    vi.mocked(callLLMStructured).mockClear();
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      ...input,
+      emotionalDirection: {
+        contentMode: "product_inspired",
+        primaryEmotion: "curiosity",
+        deliveryStyle: "friend",
+        emotionalArc: "scene_based",
+      },
+    });
+
+    expect(vi.mocked(callLLMStructured).mock.calls).toHaveLength(baselineCallCount);
+    expect(plan.shots).toHaveLength(9);
+    expect(plan.shots.map(shot => shot.shotId)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(plan.shots[0]?.emotionalDirection?.shotId).toBe(1);
+    expect(plan.shots[0]?.emotionalDirection?.hint).toContain("สีหน้าและสายตา");
+    expect(plan.emotionalDirection?.contentMode).toBe("product_inspired");
+    const storyPrompt = vi.mocked(callLLMStructured).mock.calls[0]?.[0] as { systemPrompt: string };
+    expect(storyPrompt.systemPrompt).toContain("standalone topic, not as the subject of a sales review");
+    expect(storyPrompt.systemPrompt).toContain("it is optional in every scene");
+    expect(storyPrompt.systemPrompt).toContain("do not turn scenes into product promotion");
+
+    const basePlan = { ...plan, shots: plan.shots.map(({ emotionalDirection: _direction, ...shot }) => shot) };
+    const imageBase = buildStagedImagePrompt({ plan: basePlan, shot: basePlan.shots[0]!, customManifest: [] });
+    const videoBase = buildStagedVideoPrompt({ plan: basePlan, shot: basePlan.shots[0]! });
+    const imageWithDirection = buildStagedImagePrompt({ plan, shot: plan.shots[0]!, customManifest: [] });
+    const inspiredProductImage = buildStagedImagePrompt({
+      plan,
+      shot: plan.shots[0]!,
+      customManifest: [{ url: "https://example.test/product.png", role: "product" }],
+    });
+    const videoWithDirection = buildStagedVideoPrompt({ plan, shot: plan.shots[0]! });
+    expect(imageWithDirection).toContain("อารมณ์");
+    expect(videoWithDirection).toContain("อารมณ์");
+    expect(imageWithDirection.startsWith(imageBase)).toBe(true);
+    expect(videoWithDirection.startsWith(videoBase)).toBe(true);
+    expect(inspiredProductImage).toContain("without turning the frame into a sales display");
+    expect(videoWithDirection).toMatch(/story-led video|สร้างวีดีโอเล่าเรื่อง/);
+
+    const overriddenShot = {
+      ...basePlan.shots[0]!,
+      emotionalDirectionOverride: { primaryEmotion: "sophisticated", intensity: 85 },
+    };
+    expect(buildStagedImagePrompt({ plan: basePlan, shot: overriddenShot, customManifest: [] })).toContain("สุขุม ดูแพง");
+    expect(buildStagedVideoPrompt({ plan: basePlan, shot: overriddenShot })).toContain("85/100");
+  });
+
+  it("keeps a product-inspired scene product-free when the authored shot does not include it", () => {
+    const plan = {
+      planRevision: 1,
+      title: "Coffee morning story",
+      storySummary: "Two friends discuss why the smell of coffee feels comforting in the morning.",
+      product: { productId: "p1", productName: "Coffee maker", imageUrls: [] },
+      emotionalDirection: { contentMode: "product_inspired" as const },
+      shots: [],
+      referenceManifestHash: "refs",
+      storyPlanHash: "story",
+      source: "llm_story_arc" as const,
+      authoring: { model: "test", provider: "test", creditsUsed: 0 },
+      languagePlan: { summaryLanguage: "en" as const, dialogueLanguage: "en" as const, promptLanguage: "en" as const },
+    };
+    const shot = {
+      shotId: 1,
+      title: "Morning aroma",
+      storySummary: "A friend remembers the comfort of a familiar morning scent.",
+      visualSummary: "Two friends open a kitchen window as morning light enters.",
+      movementDirection: "One friend smiles and takes a slow breath.",
+      dialogue: "Friend: That smell always reminds me of home.",
+      durationSeconds: 10,
+    };
+
+    const imagePrompt = buildStagedImagePrompt({
+      plan,
+      shot,
+      customManifest: [{ url: "https://example.test/coffee-maker.png", role: "product" }],
+    });
+    const videoPrompt = buildStagedVideoPrompt({ plan, shot });
+
+    expect(imagePrompt).toContain("No product reference applies to this shot");
+    expect(imagePrompt).toContain("leave the specific product out of frame");
+    expect(videoPrompt).toContain("story-led video");
+    expect(videoPrompt).not.toContain("product-review video");
   });
 });

@@ -1,0 +1,166 @@
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Slider } from "@astryxdesign/core/Slider";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import {
+  MARKETPLACE_AUTO_REVIEW_EMOTIONS,
+  type MarketplaceAutoReviewEmotionalDirectionConfig,
+} from "@shared/marketplaceAutoReview/emotionalDirection";
+
+const LEGACY_EMOTIONS = new Set([
+  "warm_honest",
+  "funny_light",
+  "irritated_problem",
+  "energetic_excited",
+  "empathetic_soft",
+  "expert_confident",
+  "straight_serious",
+]);
+
+const emotionOptions = [
+  { type: "section" as const, title: "อัตโนมัติ", options: [{ value: "auto", label: "Auto", description: "เลือกแนวทางจากสินค้าและโครงเรื่องที่มี" }] },
+  ...Array.from(new Set(MARKETPLACE_AUTO_REVIEW_EMOTIONS.map(item => item.group))).map(group => ({
+    type: "section" as const,
+    title: group,
+    options: MARKETPLACE_AUTO_REVIEW_EMOTIONS.filter(item => item.group === group).map(item => ({
+      value: item.id,
+      label: item.label,
+      description: item.description,
+    })),
+  })),
+];
+
+const contentModeOptions = [
+  { value: "product_review", label: "โหมดรีวิวสินค้า (Product Review)" },
+  { value: "product_inspired", label: "โหมด Content จากสินค้า (Product-Inspired)" },
+];
+
+const deliveryOptions = [
+  { value: "auto", label: "Auto" },
+  { value: "natural", label: "เป็นธรรมชาติ" },
+  { value: "friend", label: "เหมือนเพื่อนคุยกัน" },
+  { value: "storyteller", label: "นักเล่าเรื่อง" },
+  { value: "professional_host", label: "พิธีกรมืออาชีพ" },
+  { value: "creator_energy", label: "มีพลังแบบครีเอเตอร์" },
+  { value: "premium_calm", label: "สุขุมแบบพรีเมียม" },
+];
+
+const arcOptions = [
+  { value: "auto", label: "Auto" },
+  { value: "single", label: "อารมณ์เดียวตลอดคลิป" },
+  { value: "scene_based", label: "เปลี่ยนอารมณ์ตามฉาก" },
+  { value: "build", label: "ค่อย ๆ เพิ่มความเข้มข้น" },
+  { value: "open_strong_then_soften", label: "เปิดแรงแล้วค่อยผ่อนลง" },
+];
+
+export type MarketplaceAutoReviewEmotionalDirectionControlsProps = {
+  primaryValue: string;
+  config?: MarketplaceAutoReviewEmotionalDirectionConfig;
+  onPrimaryChange: (value: string) => void;
+  onConfigChange: (value: MarketplaceAutoReviewEmotionalDirectionConfig | undefined) => void;
+};
+
+export function MarketplaceAutoReviewEmotionalDirectionControls({
+  primaryValue,
+  config,
+  onPrimaryChange,
+  onConfigChange,
+}: MarketplaceAutoReviewEmotionalDirectionControlsProps) {
+  const selected = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === primaryValue);
+  const isProductInspired = config?.contentMode === "product_inspired";
+  const secondaryOptions = [
+    { type: "section" as const, title: "ตัวเลือก", options: [{ value: "", label: "ไม่มี" }, { value: "auto", label: "Auto" }] },
+    ...emotionOptions.slice(1),
+  ];
+  const patchConfig = (patch: Partial<MarketplaceAutoReviewEmotionalDirectionConfig>) => {
+    const next = { ...(config ?? {}), ...patch };
+    if (Object.values(next).every(value => value === undefined)) onConfigChange(undefined);
+    else onConfigChange(next);
+  };
+
+  return (
+    <VStack gap={2}>
+      <Selector
+        label="โหมดเนื้อหา (แยกจากอารมณ์/โทนการพูด)"
+        description="เลือกประเภทเนื้อหาก่อน; อารมณ์และวิธีพูดตั้งค่าแยกได้ด้านล่าง"
+        value={config?.contentMode ?? "product_review"}
+        options={contentModeOptions}
+        onChange={value => patchConfig({ contentMode: value as MarketplaceAutoReviewEmotionalDirectionConfig["contentMode"] })}
+      />
+      <Text type="supporting">
+        โหมดเนื้อหากำหนดว่าเล่ารีวิวสินค้า หรือทำ Content โดยใช้สินค้าเป็นแรงบันดาลใจ ส่วนอารมณ์/โทนการพูดเป็นอีกตัวเลือกและใช้ได้ทั้งสองโหมด
+      </Text>
+      {isProductInspired ? (
+        <Text type="supporting">
+          โหมด Content จากสินค้า: ใช้สินค้าเป็นแรงบันดาลใจ เช่น เรื่องน่ารู้ ไลฟ์สไตล์ ตลก สารคดี หรือเรื่องสั้น ไม่เน้นขาย และสินค้าอาจปรากฏเฉพาะฉากที่เหมาะสมหรือไม่ปรากฏเลยก็ได้
+        </Text>
+      ) : null}
+      <Selector
+        label="อารมณ์ / โทนการพูด (ใช้ได้ทั้งสองโหมด)"
+        description="คงตัวเลือกโทนรีวิวเดิมและเลือกอารมณ์เพิ่มเติมได้ โดยไม่เปลี่ยนโหมดเนื้อหา"
+        value={primaryValue}
+        options={emotionOptions}
+        hasSearch
+        searchPlaceholder="ค้นหาอารมณ์"
+        presentation="adaptive"
+        onChange={value => onPrimaryChange(value)}
+      />
+      <Text type="supporting">
+        {isProductInspired
+          ? selected
+            ? `ใช้โทน “${selected.label}” กับเนื้อหาและตัวละคร โดยไม่ทำให้ Content mode กลายเป็นรีวิวหรือการขายสินค้า`
+            : "ระบบเลือกอารมณ์ให้เข้ากับเรื่อง โดยคง Content mode แยกจากโทนการพูด"
+          : selected?.description ?? "ระบบจะใช้โทนเดิมหรือเลือกแนวทางตามข้อมูลสินค้าที่มี"}
+        {!isProductInspired && selected ? " · ตัวอย่างแนวทาง: ‘จุดนี้น่าสนใจตรงที่ [คุณสมบัติที่ระบุไว้]’" : ""}
+      </Text>
+      <Collapsible trigger="ปรับทิศทางอารมณ์เพิ่มเติม (ไม่บังคับ)" defaultIsOpen={false}>
+        <VStack gap={3}>
+          <Selector
+            label="อารมณ์รอง"
+            value={config?.secondaryEmotion ?? ""}
+            options={secondaryOptions}
+            hasSearch
+            searchPlaceholder="ค้นหาอารมณ์รอง"
+            presentation="adaptive"
+            onChange={value => patchConfig({ secondaryEmotion: value ? value as MarketplaceAutoReviewEmotionalDirectionConfig["secondaryEmotion"] : null })}
+          />
+          <Selector
+            label="ความเข้มข้น"
+            value={typeof config?.intensity === "number" ? "custom" : "auto"}
+            options={[{ value: "auto", label: "Auto" }, { value: "custom", label: "กำหนดเอง" }]}
+            onChange={value => patchConfig({ intensity: value === "custom" ? (typeof config?.intensity === "number" ? config.intensity : 50) : "auto" })}
+          />
+          {typeof config?.intensity === "number" ? (
+            <Slider
+              label="ระดับความเข้มข้น"
+              description="เป็นคำแนะนำด้านจังหวะและการแสดงออก ไม่ใช่คะแนนคุณภาพ"
+              value={config.intensity}
+              min={0}
+              max={100}
+              step={1}
+              valueDisplay="text"
+              formatValue={value => `${value}%`}
+              onChange={value => typeof value === "number" && patchConfig({ intensity: value })}
+            />
+          ) : null}
+          <Selector
+            label="ลักษณะการสื่อสาร"
+            value={config?.deliveryStyle ?? "auto"}
+            options={deliveryOptions}
+            onChange={value => patchConfig({ deliveryStyle: value === "auto" ? undefined : value as MarketplaceAutoReviewEmotionalDirectionConfig["deliveryStyle"] })}
+          />
+          <Selector
+            label="เส้นอารมณ์"
+            value={config?.emotionalArc ?? "auto"}
+            options={arcOptions}
+            onChange={value => patchConfig({ emotionalArc: value as MarketplaceAutoReviewEmotionalDirectionConfig["emotionalArc"] })}
+          />
+          <Text type="supporting">ทุกค่าเป็นตัวเลือกเสริม หากไม่พร้อม ระบบสร้างต่อด้วยโทนและ prompt เดิม</Text>
+        </VStack>
+      </Collapsible>
+    </VStack>
+  );
+}
+
+export { LEGACY_EMOTIONS };

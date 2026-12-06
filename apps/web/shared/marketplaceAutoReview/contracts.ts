@@ -265,6 +265,9 @@ export const MarketplaceAutoReviewReferenceAnchorsSchema = z
       ])
       .nullable()
       .optional(),
+    // Additive creative metadata. Parsing is intentionally permissive here;
+    // the enrichment layer normalizes/ignores malformed optional values.
+    emotionalDirection: z.unknown().optional(),
     storytellingStructure: z
       .enum([
         "hook_problem_emotion_insight_solution_result_cta",

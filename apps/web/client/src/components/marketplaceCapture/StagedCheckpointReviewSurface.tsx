@@ -556,6 +556,9 @@ export function StagedCheckpointReviewSurface(props: {
       ...(input.speakerVisualBindings !== undefined
         ? { speakerVisualBindings: input.speakerVisualBindings }
         : {}),
+      ...(input.emotionalDirectionOverride !== undefined
+        ? { emotionalDirectionOverride: input.emotionalDirectionOverride }
+        : {}),
     });
   };
   const onSaveRenderSettings = (settings: {
