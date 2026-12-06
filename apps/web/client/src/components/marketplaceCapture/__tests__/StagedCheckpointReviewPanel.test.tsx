@@ -142,6 +142,62 @@ function clickAndConfirmGeneration(button: HTMLElement) {
 }
 
 describe("StagedCheckpointReviewPanel", () => {
+  it("shows content ideas with content-mode labels instead of review labels", () => {
+    const input = props();
+    input.state = {
+      ...input.state,
+      storyPlan: {
+        title: "Content ideas",
+        contentMode: "product_inspired",
+        planRevision: 1,
+        conceptOptions: [
+          {
+            conceptId: "idea-1",
+            title: "กลิ่นกับความทรงจำ",
+            angle: "เล่าเรื่องความทรงจำที่เชื่อมกับกลิ่น",
+            storySummary: "คุยเรื่องกลิ่นที่พาให้นึกถึงคนสำคัญ",
+            dialoguePreview: "มิน: กลิ่นนี้ทำให้นึกถึงบ้านเก่าเลย\nพลอย: เพราะกลิ่นกับความทรงจำเชื่อมกันเหรอ",
+          },
+        ],
+      },
+      checkpoints: [{ ...baseCheckpoint, kind: "story_plan", state: "awaiting" }],
+    };
+
+    render(<StagedCheckpointReviewPanel {...input} />);
+
+    expect(screen.getByRole("region", { name: "Content ideas" })).toBeTruthy();
+    expect(screen.getByText("CONTENT IDEAS")).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "เลือกหนึ่งไอเดียคอนเทนต์" })).toBeTruthy();
+    expect(screen.queryByText("REVIEW CONCEPTS")).toBeNull();
+  });
+
+  it("keeps the existing review labels as the default content mode", () => {
+    const input = props();
+    input.state = {
+      ...input.state,
+      storyPlan: {
+        title: "Review concepts",
+        contentMode: "product_review",
+        planRevision: 1,
+        conceptOptions: [
+          {
+            conceptId: "idea-1",
+            title: "ลองใช้สินค้า",
+            angle: "เล่าจากการทดลองใช้",
+            storySummary: "แสดงการใช้สินค้าตามข้อมูลจริง",
+            dialoguePreview: "มิน: ลองใช้ตามวิธีบนฉลากกัน\nพลอย: ได้เลย เราดูรายละเอียดที่ระบุไว้ด้วย",
+          },
+        ],
+      },
+      checkpoints: [{ ...baseCheckpoint, kind: "story_plan", state: "awaiting" }],
+    };
+
+    render(<StagedCheckpointReviewPanel {...input} />);
+
+    expect(screen.getByRole("region", { name: "Review concepts" })).toBeTruthy();
+    expect(screen.getByText("REVIEW CONCEPTS")).toBeTruthy();
+  });
+
   it("reports a wrong product on its own shot and keeps the other shot available for video", () => {
     const input = props();
     const shot = {

@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callLLMStructured } from "../callLLMStructured";
-import { generateStagedStoryArcPlanWithLLM } from "../marketplaceAutoReviewStoryArcPlanner";
+import {
+  buildStagedPlanView,
+  generateStagedStoryArcPlanWithLLM,
+} from "../marketplaceAutoReviewStoryArcPlanner";
 
 vi.mock("../callLLMStructured", () => ({
   callLLMStructured: vi.fn(),
@@ -79,6 +82,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     });
 
     expect(plan.source).toBe("llm_story_arc");
+    expect(plan.title).toMatch(/^Review concepts/);
     expect(plan.conceptOptions).toEqual(concepts);
     expect(plan.selectedConceptId).toBeUndefined();
     expect(plan.shots).toEqual([]);
@@ -95,6 +99,80 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       maxRetries: 0,
       disableProviderFallbacks: true,
     });
+  });
+
+  it("authors category-led content ideas and carries content mode into the plan view", async () => {
+    const emotionalDirection = {
+      contentMode: "product_inspired",
+      primaryEmotion: "curiosity",
+    } as const;
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-content-ideas",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-content-ideas",
+      product: {
+        productId: "product-perfume",
+        productName: "Vanilla Frost Perfume",
+        description: "A vanilla scented hair perfume serum.",
+        specs: { scent: "vanilla" },
+        imageUrls: [],
+      },
+      emotionalDirection,
+      conceptsOnly: true,
+    });
+
+    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      userMessage: string;
+      systemPrompt: string;
+    };
+    expect(plan.title).toMatch(/^Content ideas/);
+    expect(plan.emotionalDirection).toMatchObject(emotionalDirection);
+    expect(buildStagedPlanView(plan)).toMatchObject({
+      contentMode: "product_inspired",
+    });
+    expect(call.systemPrompt).toContain("PRODUCT-INSPIRED CONTENT MODE");
+    expect(call.systemPrompt).toContain("category-level topic");
+    expect(call.systemPrompt).toContain("not the exact product, brand, SKU");
+    expect(call.systemPrompt).toContain("it is optional in every scene");
+    expect(call.systemPrompt.indexOf("PRODUCT-INSPIRED CONTENT MODE")).toBeLessThan(
+      call.systemPrompt.indexOf("Use skill authored natural dialogue")
+    );
+    expect(JSON.parse(call.userMessage)).toMatchObject({
+      contentMode: "product_inspired",
+      emotionalDirection,
+    });
+  });
+
+  it("preserves product-review mode for legacy concept requests", async () => {
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-legacy-review-mode",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-legacy-review-mode",
+      product: {
+        productId: "product-1",
+        productName: "Travel bottle",
+        imageUrls: [],
+      },
+      conceptsOnly: true,
+    });
+
+    expect(plan.title).toMatch(/^Review concepts/);
+    expect(plan.emotionalDirection).toBeUndefined();
+    expect(buildStagedPlanView(plan)).toMatchObject({
+      contentMode: "product_review",
+    });
+    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      userMessage: string;
+      systemPrompt: string;
+    };
+    expect(JSON.parse(call.userMessage)).toMatchObject({
+      contentMode: "product_review",
+    });
+    expect(call.systemPrompt).not.toContain("PRODUCT-INSPIRED CONTENT MODE");
   });
 
   it("does not require a full-story summary in concepts-only output", async () => {

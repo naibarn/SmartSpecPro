@@ -15,7 +15,10 @@ type ApplyReviews = (
   conversationMode: "solo" | "two_person_conversation"
 ) => Array<Record<string, any>>;
 
-type BuildPrompt = (language: "th" | "en") => string;
+type BuildPrompt = (
+  language: "th" | "en",
+  contentMode?: "product_review" | "product_inspired"
+) => string;
 type NormalizeResponse = (
   response: unknown,
   shots: Array<Record<string, any>>,
@@ -58,6 +61,14 @@ describe("staged dialogue quality review", () => {
     expect(prompt).toContain("ภาษาเขียน/แปลตรงตัว");
     expect(prompt).toContain("ข้อความบนฉลาก");
     expect(prompt).toContain('"reviews"');
+  });
+
+  it("keeps product-inspired dialogue focused on the independent content topic", () => {
+    const prompt = buildPrompt("en", "product_inspired");
+    expect(prompt).toContain("short-form content inspired by a product category");
+    expect(prompt).toContain("independent topic or story as the subject");
+    expect(prompt).toContain("Do not turn the topic into a product review");
+    expect(prompt).not.toContain("dialogue editor for short stories and product-review videos");
   });
 
   it("rewrites only spoken lines while preserving the two selected speakers and shot data", () => {

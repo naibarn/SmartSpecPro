@@ -3,6 +3,29 @@ import { describe, expect, it, vi } from "vitest";
 import { StagedStoryConceptPicker } from "../StagedStoryConceptPicker";
 
 describe("StagedStoryConceptPicker", () => {
+  it("labels product-inspired ideas as content rather than review", () => {
+    render(
+      <StagedStoryConceptPicker
+        options={[
+          {
+            conceptId: "idea-1",
+            title: "กลิ่นกับความทรงจำ",
+            angle: "เล่าเรื่องความทรงจำที่เชื่อมกับกลิ่น",
+            storySummary: "คุยเรื่องกลิ่นที่พาให้นึกถึงคนสำคัญ",
+            dialoguePreview: "มิน: กลิ่นนี้ทำให้นึกถึงบ้านเก่าเลย\nพลอย: เพราะกลิ่นกับความทรงจำเชื่อมกันเหรอ",
+          },
+        ]}
+        planRevision={1}
+        contentMode="product_inspired"
+        onApply={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByRole("radiogroup", { name: "เลือกหนึ่งไอเดียคอนเทนต์" })
+    ).toBeTruthy();
+  });
+
   it("shows each natural dialogue preview before asking the user to confirm an idea", () => {
     render(
       <StagedStoryConceptPicker

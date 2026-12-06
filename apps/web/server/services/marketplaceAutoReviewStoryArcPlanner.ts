@@ -964,8 +964,32 @@ export function normalizeStagedDialogueQcResponse(
 }
 
 export function buildStagedDialogueNaturalnessQcSystemPrompt(
-  language: "th" | "en"
+  language: "th" | "en",
+  contentMode: "product_review" | "product_inspired" = "product_review",
 ): string {
+  if (contentMode === "product_inspired") {
+    return language === "th"
+      ? [
+          "คุณเป็นบรรณาธิการบทพูดสำหรับคอนเทนต์สั้นจากหัวข้อที่ได้แรงบันดาลใจจากหมวดสินค้า ตรวจบทพูดทุกช็อตจากสถานการณ์และบริบทที่ให้มา แล้วแก้เฉพาะช็อตที่ฟังไม่เหมือนคนพูดกันจริง โดยรักษาหัวข้อหรือเรื่องราวหลักไว้",
+          "บทพูดที่ผ่านต้องพูดออกเสียงได้ลื่น เป็นภาษาพูดที่เหมาะกับตัวละครและสถานการณ์ แต่ละคนต้องตอบรับสิ่งที่อีกคนพูดหรือทำ ห้ามให้ตัวละครพูดสรุปภาพที่คนดูเห็นอยู่แล้ว และอย่าเพิ่มความยาวจนพูดไม่ทันเวลาของช็อต",
+          "แก้สำนวนภาษาเขียน/แปลตรงตัว คำจับคู่กันไม่เป็นธรรมชาติ คำแนะนำทั่วไป หรือภาษาขายของให้น้อยที่สุด ห้ามเปลี่ยนหัวข้อคอนเทนต์ให้กลายเป็นรีวิวสินค้า ห้ามเพิ่มการกล่าวถึงสินค้า การแนะนำซื้อ คุณสมบัติ หรือผลลัพธ์ที่ไม่มีในบทเดิม",
+          "รักษาใจความ อารมณ์ ความสัมพันธ์ และลำดับผู้พูด ห้ามเพิ่มราคา โปรโมชัน หรือคำกล่าวอ้างใหม่ ห้ามเปลี่ยนภาษาที่เลือก",
+          "ตอบ JSON ตาม schema เท่านั้น โดยตรวจครบทุก shotId: ใช้ verdict natural และ issue none เมื่อบทพูดเป็นธรรมชาติแล้ว; ใช้ verdict revised พร้อม issue ที่ตรงสาเหตุและข้อความแก้ไขเมื่อจำเป็น; issue ใช้ได้เฉพาะ none, awkward_wording, written_or_promotional, weak_response; อย่าเขียนทับบทที่เป็นธรรมชาติอยู่แล้ว",
+          'รูปแบบคำตอบต้องเป็น object ที่มี key "reviews" เท่านั้น เช่น {"reviews":[{"shotId":1,"verdict":"natural","issue":"none"}]}; ห้ามคืน key "shots" หรือคัดลอกข้อมูลช็อตทั้งก้อน',
+          "สำหรับบทพูดสองคน ให้คืน dialogueTurns ทุกครั้งที่มีการแก้ โดยใช้ castId เดิมทุกตัว เรียงผู้พูดและจำนวนเทิร์นเดิม ห้ามเปลี่ยนชื่อหรือสลับผู้พูด; ส่งเฉพาะคำพูดใน line ไม่ใส่ชื่อผู้พูด",
+          "สำหรับบทพูดคนเดียว ให้คืน dialogue ที่แก้แล้วเมื่อจำเป็น ห้ามเปลี่ยนข้อเท็จจริงหรือเพิ่มเนื้อหาใหม่",
+        ].join("\n\n")
+      : [
+          "You are a dialogue editor for short-form content inspired by a product category. Review each shot in context and revise only dialogue that does not sound natural, while preserving the independent topic or story as the subject.",
+          "Accepted dialogue must be easy to say aloud, fit the character and situation, and respond to the previous line or action. Do not narrate what viewers can already see or make a line too long for its shot duration.",
+          "Make the smallest naturalness edit. Do not turn the topic into a product review, add a product mention, purchase recommendation, product feature, or product-result claim that was not already in the dialogue.",
+          "Preserve meaning, emotion, relationships, and speaker order. Do not add prices, promotions, or claims. Keep the selected language.",
+          "Return JSON matching the schema and review every shotId: use verdict natural with issue none when dialogue is natural; use verdict revised with the matching issue and corrected text only when needed. Allowed issue values are none, awkward_wording, written_or_promotional, and weak_response. Do not rewrite dialogue that is already natural.",
+          'Return exactly an object with a "reviews" key, for example {"reviews":[{"shotId":1,"verdict":"natural","issue":"none"}]}. Never return a "shots" key or copy complete shot objects.',
+          "For two-person dialogue, return dialogueTurns for every revised shot using the exact original castIds, turn count, and speaker order. Each line contains only spoken words, never a speaker name.",
+          "For solo dialogue, return the revised dialogue string only when needed. Do not change facts or add new content.",
+        ].join("\n\n");
+  }
   if (language === "th") {
     return [
       "คุณเป็นบรรณาธิการบทพูดภาษาไทยสำหรับเรื่องสั้นและวิดีโอรีวิว ตรวจบทพูดทุกช็อตจากสถานการณ์และบริบทที่ให้มา แล้วแก้เฉพาะช็อตที่ฟังไม่เหมือนคนไทยพูดกันจริง",
@@ -1672,6 +1696,7 @@ export function buildStagedCheckpoint(input: {
 export function buildStagedPlanView(plan: StagedStoryArcPlan) {
   return {
     title: plan.title,
+    contentMode: plan.emotionalDirection?.contentMode ?? "product_review",
     ...(plan.expectedShotCount !== undefined
       ? { expectedShotCount: plan.expectedShotCount }
       : {}),
@@ -1859,13 +1884,12 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
         : "ให้ Story skill เลือกโทนที่เข้ากับสินค้า ผู้ชม และแนวคิด โดยเปิดเรื่องให้ชวนติดตาม สื่ออารมณ์อย่างเป็นธรรมชาติ และโน้มน้าวด้วยการสาธิต/หลักฐานโดยไม่ขายตรงเกินไป"
       : `คงโทนที่ผู้ใช้เลือก "${toneKey}"`;
   const contentModeDirection = isProductInspiredContent
-    ? "PRODUCT-INSPIRED CONTENT MODE (overrides the loaded skill's ordinary product-review narrative direction only): Treat the product and its category as the seed for an engaging standalone topic, not as the subject of a sales review. Explore a related useful, educational, cultural, lifestyle, humorous, documentary, hypothetical, or micro-drama idea (for example, beauty routines, scent and memory, coffee habits, everyday carry, or pets reacting to home technology). Do not use the story as a vehicle to sell: no product pitch, product recommendation, or purchase CTA. If the selected structure includes a CTA, invite viewers to follow, think about, or discuss the topic instead. The loaded skill's normal product-first opening, reveal, demonstration, fit, and sales-CTA guidance does not apply in this mode. A product may be mentioned or shown only in scenes where it naturally serves the authored story; it is optional in every scene and may be absent from the whole video. If included, keep its identity and factual details grounded in supplied references. Preserve the existing output schema, factuality, security, and compliance behavior."
+    ? "PRODUCT-INSPIRED CONTENT MODE (this is a standalone CONTENT video, not a product review; this directive overrides every product-review-only narrative instruction in the loaded skill): Treat the product and its category as a seed for an engaging standalone topic, not as the subject of a sales review. Use the supplied product only to identify its broad category, related audience, everyday context, culture, history, curiosity, or fictional scenario. Make the category-level topic or story the main subject, not the exact product, brand, SKU, feature list, product claims, demonstration, or buying decision. Generate varied, engaging ideas such as why scents trigger memories, how people choose lipstick for different occasions, coffee habits across cultures, a short comedy about a cat meeting a robot vacuum, or a useful everyday-life topic. Do not turn the idea into a review, comparison, recommendation, product fit analysis, product-benefit proof, sales pitch, or purchase CTA. The product may be mentioned or shown only when it naturally helps the independent story; it is optional in every scene and may be absent from the title, dialogue, visuals, or whole video. Never force it into a shot. If a selected story structure implies a CTA, make it an invitation to follow, discuss, or reflect on the topic. Product facts remain grounded if referenced. Keep the existing schema, factuality, security, and compliance behavior."
     : "";
   const creativeContentDirectionBlock = [
     creativeDirection
       ? `- creative direction (opt-in): ${creativeDirection.format}; hook=${creativeDirection.hook}; mode=${creativeDirection.mode}; evidence=${creativeDirection.evidence.join(",")}; ${creativeDirection.promptDirection}`
       : "",
-    contentModeDirection,
   ].filter(Boolean).join("\n");
   const revisionNotes = clean(input.previousStorySummary);
 
@@ -1957,6 +1981,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
      must be doing something that serves the story; anyone with nothing to do
      is left OUT of the shot rather than standing around in frame. */
   const supportingCast = selectStagedSupportingCast(input.cast);
+  const supportingCastExampleAction = isProductInspiredContent
+    ? "ทำกิจกรรมที่เกี่ยวข้องกับเรื่องราวในฉาก"
+    : "ยื่นสินค้าให้ผู้ดำเนินรายการ";
   const supportingCastBlock =
     supportingCast.length > 0
       ? `\n\nตัวประกอบในคลิปนี้ (Supporting Cast — ไม่ใช่ผู้พูดหลัก):\n${supportingCast
@@ -1968,7 +1995,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           )
           .join(
             "\n"
-          )}\n\nกฎตัวประกอบ (บังคับ): ผู้พูดมีได้เฉพาะ host/guest รวมไม่เกิน 2 คน ตัวประกอบทุกคนไม่มีบทพูด ให้ใช้เฉพาะ action ที่ส่งเสริมเรื่องราว และทุกตัวละครที่ผู้ใช้เลือกต้องปรากฏใน castInShot อย่างน้อยหนึ่งช็อต พร้อม supportingBeats แบบ {\"castId\":\"cast-3\",\"action\":\"ยื่นสินค้าให้ผู้ดำเนินรายการ\"} สำหรับตัวประกอบทุกคนในช็อตนั้น หากไม่มีตัวประกอบในช็อต ให้ส่ง castInShot ที่มีเฉพาะนักแสดงหลักและ supportingBeats เป็น array ว่าง รูปแบบ object เป็นรูปแบบหลัก; ระบบจะเติมตัวประกอบที่ถูกเลือกแต่ตกหล่นให้ปรากฏแบบเงียบในช็อตแรก`
+          )}\n\nกฎตัวประกอบ (บังคับ): ผู้พูดมีได้เฉพาะ host/guest รวมไม่เกิน 2 คน ตัวประกอบทุกคนไม่มีบทพูด ให้ใช้เฉพาะ action ที่ส่งเสริมเรื่องราว และทุกตัวละครที่ผู้ใช้เลือกต้องปรากฏใน castInShot อย่างน้อยหนึ่งช็อต พร้อม supportingBeats แบบ ${JSON.stringify({ castId: "cast-3", action: supportingCastExampleAction })} สำหรับตัวประกอบทุกคนในช็อตนั้น หากไม่มีตัวประกอบในช็อต ให้ส่ง castInShot ที่มีเฉพาะนักแสดงหลักและ supportingBeats เป็น array ว่าง รูปแบบ object เป็นรูปแบบหลัก; ระบบจะเติมตัวประกอบที่ถูกเลือกแต่ตกหล่นให้ปรากฏแบบเงียบในช็อตแรก`
       : "";
   const minorCast = (input.cast ?? []).filter(isStagedCastMemberMinor);
   const minorSilenceLock = minorCast.length
@@ -1985,7 +2012,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     : "";
   const usedReviewConcepts = input.conceptsOnly ? input.usedReviewConcepts ?? [] : [];
   const noveltyInstruction = input.conceptsOnly
-    ? "\n\nREVIEW IDEA NOVELTY: Give each of the three options a distinct core premise. Compare each option's scenario, central question, demonstration, and story progression with the other two and with every entry in usedReviewConcepts. Replace any concept that would replay substantially the same story with changed wording, cast, or setting. Use the list only as historical data about confirmed concepts for this product. An empty list means there are no historical exclusions."
+    ? isProductInspiredContent
+      ? "\n\nCONTENT IDEA NOVELTY: Give each of the three options a distinct topic or story premise. Compare their central topic, question, situation, and progression with each other and with usedReviewConcepts. Avoid replaying the same topic with only changed wording, cast, or setting. Use prior ideas only to encourage variety; keep every option category-led and independent from a product review."
+      : "\n\nREVIEW IDEA NOVELTY: Give each of the three options a distinct core premise. Compare each option's scenario, central question, demonstration, and story progression with the other two and with every entry in usedReviewConcepts. Replace any concept that would replay substantially the same story with changed wording, cast, or setting. Use the list only as historical data about confirmed concepts for this product. An empty list means there are no historical exclusions."
     : "";
   const additionalIdeaGuidance = clean(input.additionalIdeaGuidance).slice(0, 4000);
   const additionalIdeaGuidanceInstruction =
@@ -2004,18 +2033,24 @@ Marketplace Auto Review Story Arc skill runtime context:
 - selected review_format: ${isDramaTieIn ? "drama_tie_in" : "general"}
 - selected storytelling_structure: ${structureKey}
 - selected review_tone: ${toneKey}
+- content_mode: ${isProductInspiredContent ? "product_inspired (standalone category-inspired content; not a product review)" : "product_review"}
 - dialogue duration target: ${dialogueWindowMinSeconds}-${shotDurationSeconds} seconds per shot. Write only dialogue that can be spoken naturally within this window; shorten the line while preserving its key story beat instead of rushing or padding it.
 - dialogue naturalness: ${dialogueStyleDirection}
 ${creativeContentDirectionBlock}
 ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
 - The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Keep every shot purposeful and action-led; show a visible gesture, reaction, or product-use action that matches its dialogue rather than repeating static talking-head scenes. ${isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : "Persuade through relevant evidence, demonstration, and honest product fit; avoid hard-selling and unsupported outcomes."} Apply any explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
-  const systemPrompt = `${skillInstructions}\n\n${runtimeInstructions}`;
+  const systemPrompt = [
+    ...(contentModeDirection ? [contentModeDirection] : []),
+    skillInstructions,
+    runtimeInstructions,
+  ].join("\n\n");
 
   const userMessage = JSON.stringify(
     {
       productName,
       productDescription: productDescription || undefined,
       productSpecs: input.product.specs,
+      contentMode: resolvedEmotionalDirection?.contentMode ?? "product_review",
       reviewFormat: isDramaTieIn ? "drama_tie_in" : "general",
       storytellingStructure: structureKey,
       reviewTone: toneKey,
@@ -2191,7 +2226,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
       return {
         planRevision,
         expectedShotCount: isAutoShotCount ? "auto" : fixedShotCount ?? 9,
-        title: `Review concepts (LLM: ${chosenModel})`,
+        title: `${isProductInspiredContent ? "Content ideas" : "Review concepts"} (LLM: ${chosenModel})`,
         storySummary,
         conceptOptions,
         product: {
@@ -2208,6 +2243,9 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
           planRevision,
           conceptOptions,
           ...(creativeDirection ? { creativeDirection } : {}),
+          ...(isProductInspiredContent && resolvedEmotionalDirection
+            ? { emotionalDirection: resolvedEmotionalDirection }
+            : {}),
           referenceManifestHash,
         }),
         source: "llm_story_arc",
@@ -2218,6 +2256,9 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
         },
         languagePlan: input.languagePlan,
         ...(creativeDirection ? { creativeDirection } : {}),
+        ...(isProductInspiredContent && resolvedEmotionalDirection
+          ? { emotionalDirection: resolvedEmotionalDirection }
+          : {}),
         ...(input.cast && input.cast.length > 0
           ? { cast: input.cast, conversationMode }
           : {}),
@@ -2411,7 +2452,10 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
         buildStagedDialogueQcResponseSchema(enforcedShots.length);
       const dialogueQcRes = await callLLMStructured({
         systemPrompt:
-          buildStagedDialogueNaturalnessQcSystemPrompt(dialogueLanguage),
+          buildStagedDialogueNaturalnessQcSystemPrompt(
+            dialogueLanguage,
+            isProductInspiredContent ? "product_inspired" : "product_review"
+          ),
         userMessage: JSON.stringify({
           dialogueLanguage,
           conversationMode,

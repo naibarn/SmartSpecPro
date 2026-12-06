@@ -260,7 +260,11 @@ export function buildEmotionalDirectionStoryHintBestEffort(input: {
       ...(typeof direction.intensity === "number" ? [`intensity=${direction.intensity}/100`] : []),
       ...(input.storytellingStructure ? [`fit the existing story structure (${input.storytellingStructure})`] : []),
     ];
-    return `${parts.join("; ")}. Treat as a creative suggestion only; keep dialogue natural, grounded in supplied product facts, and preserve the existing output contract.`.slice(0, 420);
+    const groundingDirection =
+      direction.contentMode === "product_inspired"
+        ? "Keep the independent content topic central; use supplied product facts only if the product is mentioned, and preserve the existing output contract."
+        : "Keep dialogue natural, grounded in supplied product facts, and preserve the existing output contract.";
+    return `${parts.join("; ")}. Treat as a creative suggestion only; ${groundingDirection}`.slice(0, 420);
   } catch {
     return undefined;
   }

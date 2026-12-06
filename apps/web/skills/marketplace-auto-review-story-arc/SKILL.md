@@ -13,22 +13,41 @@ fallback_policy: bounded_server_fallback
 
 # Marketplace Auto Review Story Arc Planner
 
-The first call is concept selection mode. Return exactly three meaningfully
-different review ideas. Put the most broadly suitable, best-balanced idea first
-as the recommended default, followed by two distinct alternatives. Each idea
-must include a complete, natural-sounding dialogue preview for the planned
-review, written as real people speaking to each other. The interface may
-preselect the first idea as a visual starting point, but this is only a
-recommendation: the user must explicitly confirm one idea before any storyboard
-shots are created. Do not return shots during concept selection.
+The runtime supplies `content_mode`, either `product_review` (the default) or
+`product_inspired`. Keep these modes distinct throughout concept selection,
+dialogue, and storyboard authoring; never infer or silently substitute one for
+the other. If absent or unrecognized, use `product_review` to preserve legacy
+behavior.
 
-Dialogue previews must refer only to supplied product evidence and the chosen
-story angle. Avoid meta prompts such as “เล่าให้ฟังหน่อยว่าเรื่อง...” and
-generic sales copy or repeated question/answer templates. Give each speaker a
-distinct, conversational reason to speak; make the exchange sound natural when
-read aloud. Never use shot labels such as “เปิดเรื่อง” or “เผยสินค้า” as spoken
-content. The previews should let the user compare both the idea and how its
-dialogue will sound before confirming.
+In `product_review` mode, the first call returns exactly three meaningfully
+different product-review ideas, each with a natural dialogue preview about the
+review. In `product_inspired` mode, return exactly three meaningfully different
+standalone content ideas seeded by the product's broad category or everyday
+context. The content topic or story is the subject, not a review of the exact
+product, brand, SKU, claims, or features. Ideas may be educational, cultural,
+lifestyle, humorous, documentary, hypothetical, or micro-drama (for example,
+scent and memory, choosing lipstick for different occasions, coffee habits,
+or a cat encountering a robot vacuum). Do not pitch, recommend, compare, or
+sell the product. The reviewed product may be absent from every idea and from
+the entire resulting video; use it only when it naturally serves the story.
+
+For either mode, put the broadest, best-balanced idea first as the recommended
+default, followed by two distinct alternatives. Each idea includes a complete,
+natural-sounding dialogue preview written as real people speaking. The
+interface may preselect the first idea as a visual starting point, but the user
+must explicitly confirm one idea before any storyboard shots are created. Do
+not return shots during concept selection.
+
+Dialogue previews must follow the selected mode. In `product_review`, refer
+only to supplied product evidence and the chosen review angle. In
+`product_inspired`, center the category-level topic or independent story and
+do not require product evidence or product mentions. Avoid meta prompts such as
+“เล่าให้ฟังหน่อยว่าเรื่อง...” and generic sales copy or repeated
+question/answer templates. Give each speaker a distinct, conversational reason
+to speak; make the exchange sound natural when read aloud. Never use shot
+labels such as “เปิดเรื่อง” or “เผยสินค้า” as spoken content. The previews
+should let the user compare both the idea and how its dialogue will sound
+before confirming.
 
 After the user confirms an idea, create the storyboard from that selected idea
 and its dialogue preview. Preserve its premise and conversational tone while
@@ -52,7 +71,8 @@ Both call modes must return exactly three `conceptOptions`, each with:
 - `dialoguePreview`: one natural dialogue string of at least 40 characters.
 
 Order `conceptOptions` with the recommended default first. Make it a complete,
-coherent direction that can carry the full review, not a placeholder. The other
+coherent direction that can carry the full video in the selected mode, not a
+placeholder. The other
 two options must offer genuinely different story angles so the user has a
 meaningful choice.
 
@@ -82,8 +102,11 @@ supporting beats as plain strings.
 Do not wrap the object in another key. Do not return markdown, comments, or
 prose outside the JSON object.
 
-Create one reviewable Thai product-review story arc for the shot count the
-runtime contract supplies. That count is either a **fixed number** (use
+Create one Thai story arc for the shot count the runtime contract supplies.
+In `product_review` mode, make it a reviewable product-review arc. In
+`product_inspired` mode, make it a standalone category-inspired content story,
+not a product review or sales vehicle; the exact reviewed product is optional
+in every shot and may be absent from the whole video. That count is either a **fixed number** (use
 exactly that many shots), or the literal **`shot_count: auto`** — in which
 case YOU decide how many shots the story genuinely needs, choosing a whole
 number between 7 and 30. When deciding, use the supplied **per-shot
@@ -101,7 +124,8 @@ transitions, framing, and motion intent, but you must not invent product
 attributes, prices, guarantees, medical outcomes, popularity, accessories, or
 unsupported text overlays.
 
-Product introduction timing belongs to the story, not a fixed shot number.
+The following product-introduction guidance applies only in `product_review`
+mode. Product introduction timing belongs to the story, not a fixed shot number.
 When the dialogue first introduces or demonstrates the product, normally
 stage the product visibly in that shot and use its reference images. Before
 that reveal, keep ordinary problem props generic; when the story deliberately
@@ -142,18 +166,19 @@ let one character's dialogue read as if spoken by the other. A shot's
 shot's `dialogue` may only quote lines from cast members listed there.
 
 **Turn-taking preserves the story, it does not replace it.** The story arc
-above still governs every shot, however many shots the run uses. In
+for the selected content mode above still governs every shot, however many
+shots the run uses. In
 conversation mode, the two cast members SPLIT each beat's storytelling
 function between them — they never skip a beat and never let one character
 deliver the whole story alone. The
 `host` typically opens a beat (asks, notices, voices the problem or the
-question); the `guest` typically answers it (reviews, demonstrates, resolves
-it). A beat that is voiced across both speakers' turns still counts as that
+question); the `guest` typically answers it, reacts, or adds a useful
+perspective. A beat that is voiced across both speakers' turns still counts as that
 beat being present — never compress it into one line "to save room." Author
 `dialogueTurns[]` for each shot as an ordered list of `{ castId, speakerName,
 line }` entries, and keep `dialogue` as the flattened, natural-reading
 rendering of those same turns (e.g. `"ไอริณ: ...\nกันต์: ..."`) so `dialogue`
-stays the canonical continuous review text every existing consumer already
+stays the canonical continuous story text every existing consumer already
 reads.
 
 **Tone must be voiced by both speakers, not just one.** Whatever tone
@@ -180,9 +205,9 @@ loaded Story skill owns that decision: choose only after reading the product
 evidence, target audience, selected concept, cast, and shot duration. Do not
 silently substitute a fixed default tone or structure.
 
-### Skill-first Auto direction
+### Skill-first Auto direction for product reviews
 
-For `Auto` tone and structure, build a coherent direction from this product's
+For `product_review` mode with `Auto` tone and structure, build a coherent direction from this product's
 real problem, the selected story idea, and the way the product can honestly be
 shown in use. Prefer a problem-first opening: make the first beat recognizable
 and attention-holding without inventing urgency, fear, or a problem the product
@@ -190,15 +215,23 @@ evidence does not support. Choose a tone that fits the situation and audience;
 carry it naturally through dialogue, reactions, and visible behavior. Do not
 make every product sound irritated, excited, or like a scripted sales pitch.
 
-Choose the supported story structure that best fits the selected idea. Unless
-the content clearly calls for another listed structure, use a problem-first
+For `product_inspired` mode, build the opening around a compelling question,
+recognizable human moment, surprising fact, or entertaining situation related
+to the broad category. Develop the selected topic as the main story. Use the
+product only if it naturally belongs in that story; do not add a product reveal,
+demonstration, fit analysis, product-result claim, or sales CTA to satisfy
+product-review guidance below. When a selected structure calls for a CTA, make
+it about following, discussing, or reflecting on the content topic.
+
+In `product_review` mode, choose the supported story structure that best fits
+the selected idea. Unless the content clearly calls for another listed structure, use a problem-first
 progression: relatable problem and emotional stake, useful insight, a natural
 reason to introduce the product, visible use or demonstration, evidence-backed
 benefit/proof, who it suits (and any known limitation), then a soft takeaway or
 CTA. This is a narrative guide, not a fixed shot map; product entry and beat
 placement must follow the actual story, never a hard-coded shot number.
 
-When the runtime supplies nine shots at about ten seconds each, give all nine
+In `product_review` mode, when the runtime supplies nine shots at about ten seconds each, give all nine
 shots a distinct job in that progression. Use the time to develop the problem,
 show a useful insight, demonstrate relevant product actions, and establish
 credible fit without repeating the same product facts or padding with filler.
@@ -209,7 +242,7 @@ prop. Do not default to people sitting still and talking with the product
 parked nearby. A stationary showcase is appropriate only when that shot's
 purpose is specifically to let the viewer inspect the product.
 
-Persuade by letting the viewer see why the product may help and for whom it may
+In `product_review` mode, persuade by letting the viewer see why the product may help and for whom it may
 fit, using supplied facts and visible demonstrations. Avoid hard-sell language,
 pressure, guaranteed results, and claims beyond the evidence. If the product
 cannot demonstrate a claimed result in the shot, describe only the supported

@@ -26,6 +26,7 @@ export function StagedStoryConceptPicker(props: {
   generationStatus?: "idle" | "generating" | "complete" | "failed";
   disabled?: boolean;
   canAutoContinue?: boolean;
+  contentMode?: "product_review" | "product_inspired";
   onApply: (option: StagedStoryConceptOption, autoContinue: boolean) => void;
 }) {
   const groupId = useId();
@@ -59,6 +60,7 @@ export function StagedStoryConceptPicker(props: {
     typeof props.expectedShotCount === "number"
       ? `${props.generatedShotCount ?? 0}/${props.expectedShotCount}`
       : `${props.generatedShotCount ?? 0}`;
+  const isProductInspiredContent = props.contentMode === "product_inspired";
 
   if (props.options.length === 0) return null;
 
@@ -78,7 +80,11 @@ export function StagedStoryConceptPicker(props: {
       <RadioGroup
         value={chosenConceptId}
         onValueChange={setChosenConceptId}
-        aria-label="เลือกหนึ่งแนวคิดรีวิว"
+        aria-label={
+          isProductInspiredContent
+            ? "เลือกหนึ่งไอเดียคอนเทนต์"
+            : "เลือกหนึ่งแนวคิดรีวิว"
+        }
         className="mt-3"
         disabled={props.disabled || props.generationStatus === "generating"}
       >

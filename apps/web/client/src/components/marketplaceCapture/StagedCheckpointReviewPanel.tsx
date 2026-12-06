@@ -262,6 +262,7 @@ export type StagedReviewState = {
   storyPlan?: {
     title?: string;
     storySummary?: string;
+    contentMode?: "product_review" | "product_inspired";
     source?: "llm_story_arc";
     conceptOptions?: StagedStoryConceptOption[];
     selectedConceptId?: string | null;
@@ -2319,6 +2320,8 @@ export function StagedCheckpointReviewPanel(props: {
             (props.state?.storyPlan?.selectedConceptId && !storyShotCountComplete)
           ? "failed"
           : "idle";
+  const isProductInspiredContent =
+    props.state?.storyPlan?.contentMode === "product_inspired";
   const bulkVideoPromptWillSupersedeMedia = bulkVideoPromptTargets.some(
     target => {
       const shot = props.state?.shots.find(
@@ -2940,14 +2943,19 @@ export function StagedCheckpointReviewPanel(props: {
       props.state?.storyPlan?.conceptOptions?.length ? (
         <section
           className="mt-4 rounded-xl border border-sky-300 bg-sky-50/70 p-4 shadow-sm"
-          aria-label="Review concepts"
+          aria-label={
+            isProductInspiredContent ? "Content ideas" : "Review concepts"
+          }
         >
           <header>
             <p className="text-xs font-semibold uppercase tracking-wide text-sky-700">
-              Review concepts
+              {isProductInspiredContent ? "CONTENT IDEAS" : "REVIEW CONCEPTS"}
             </p>
             <h3 className="mt-1 text-base font-semibold text-slate-950">
-              {props.state?.storyPlan?.title || "เลือกแนวคิดรีวิว"}
+              {props.state?.storyPlan?.title ||
+                (isProductInspiredContent
+                  ? "เลือกไอเดียคอนเทนต์"
+                  : "เลือกแนวคิดรีวิว")}
             </h3>
             {props.state?.reviewTone || props.state?.storytellingStructure ? (
               <p className="mt-2 text-xs text-slate-700">
@@ -2977,6 +2985,9 @@ export function StagedCheckpointReviewPanel(props: {
             expectedShotCount={expectedStoryShotCount}
             generatedShotCount={generatedStoryShotCount}
             generationStatus={storyGenerationStatus}
+            contentMode={
+              isProductInspiredContent ? "product_inspired" : "product_review"
+            }
             canAutoContinue={selectedImageModelAvailable}
             disabled={!storyEditAvailable || props.pending}
             onApply={(selectedConcept, autoContinue) =>
@@ -3006,7 +3017,9 @@ export function StagedCheckpointReviewPanel(props: {
           className="mt-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900"
           role="status"
         >
-          กำลังโหลดสถานะและผล Review concepts…
+          {isProductInspiredContent
+            ? "กำลังโหลดสถานะและไอเดียคอนเทนต์…"
+            : "กำลังโหลดสถานะและผล Review concepts…"}
         </p>
       ) : null}
       {props.error ? (
