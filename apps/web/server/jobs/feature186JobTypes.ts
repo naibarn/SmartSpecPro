@@ -61,6 +61,7 @@ export const POSTGRES_NODE_JOB_TYPES = new Set([
   "compliance.media.scan",
   "social.facebook.reels.publish",
   "social.facebook.photo.publish",
+  "social.facebook.auto_review.affiliate_comment",
   "social.upload_post.schedule_sweep",
   "social.upload_post.publish",
   "social.analytics.sync",
