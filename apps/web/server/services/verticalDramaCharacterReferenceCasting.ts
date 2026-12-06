@@ -77,6 +77,15 @@ function uniqueReferences(referenceImages: readonly string[]): string[] {
   );
 }
 
+function genderPresentationLock(value: string): string | undefined {
+  const presentation = cleanString(value);
+  if (!presentation) return undefined;
+  if (/^as established by the character profile$/i.test(presentation)) {
+    return "Use the character profile's gender/presentation consistently; do not infer a different one from the reference images.";
+  }
+  return `GENDER/PRESENTATION LOCK: Every candidate and rendered image must use exactly this user-selected presentation: "${presentation}". Treat it as a hard requirement. Never switch to another gender/presentation because of a reference image, candidate variation, or styling choice.`;
+}
+
 export function buildCharacterCandidatePromptInput(
   input: CharacterCandidatePromptInput,
 ): Record<string, unknown> {
@@ -111,10 +120,12 @@ export function buildCharacterCandidatePromptUserPrompt(
         "Do not reuse or lightly paraphrase a prompt. Vary facial identity axes (face geometry, eyes, nose, mouth, hair, and one distinctive marker) while preserving the requested age, ethnicity/region, reference locks, clothing lock, pose mode, and camera framing.",
       ].join("\n")
     : "Return one plain-text prompt for an independent single-image output; never return JSON, markdown, headings, or commentary.";
+  const presentationLock = genderPresentationLock(input.genderPresentation);
   return [
     "Create the character casting prompt from this schema-compatible input.",
     "The result must be a new fictional person, not the person in any reference image.",
     "Use the references only within the selected locks and as a visual guideline.",
+    ...(presentationLock ? [presentationLock] : []),
     `Keep every requested candidate within the same apparent age band: ${input.ageMin}-${input.ageMax} years. Do not age later candidates up or down. If the band includes anyone under 18, keep the result age-appropriate and non-sexualized.`,
     batchContract,
     ...(options.repairContext ? [options.repairContext] : []),
@@ -241,10 +252,18 @@ export function parseCharacterCandidatePromptOutput(
  */
 export function buildCharacterCandidateSingleImageRenderPrompt(
   prompt: string,
+  genderPresentation?: string,
 ): string {
   const trimmed = prompt.trim();
   if (!trimmed) throw new Error("Character candidate render prompt is empty");
-  return `${trimmed}\n\n${CHARACTER_CANDIDATE_SINGLE_IMAGE_RENDER_DIRECTIVE}`;
+  const presentationLock = genderPresentation
+    ? genderPresentationLock(genderPresentation)
+    : undefined;
+  return [
+    trimmed,
+    CHARACTER_CANDIDATE_SINGLE_IMAGE_RENDER_DIRECTIVE,
+    presentationLock,
+  ].filter(Boolean).join("\n\n");
 }
 
 export async function generateCharacterReferenceCastingPrompt(
@@ -311,7 +330,7 @@ export async function generateCharacterReferenceCastingPrompt(
           duplicatePairs.length > 0
             ? `Duplicate pairs to replace: ${duplicatePairs.map(([left, right]) => `${left + 1} vs ${right + 1}`).join(", ")}`
             : "The previous response did not contain the required number of candidate blocks.",
-          "Return the full requested candidate set again. Preserve age, ethnicity/region, reference-image locks, clothing lock, pose mode, camera framing, and all user instructions. Change only identity-bearing facial and hair details needed to make every candidate distinct.",
+          `Return the full requested candidate set again. Preserve the exact gender/presentation lock "${params.genderPresentation}", age, ethnicity/region, reference-image locks, clothing lock, pose mode, camera framing, and all user instructions. Change only identity-bearing facial and hair details needed to make every candidate distinct.`,
         ].join("\n")
       : undefined;
     const result = await executeSkillLlmWithFallback({
@@ -375,7 +394,7 @@ export async function generateCharacterReferenceCastingPrompt(
             repairContext: [
               `Generate the missing candidate ${candidateIndex + 1} as one standalone prompt.`,
               `Existing candidate prompts:\n${prompts.map((prompt, index) => `CANDIDATE ${index + 1}: ${prompt}`).join("\n")}`,
-              "Make the face and hair identity materially different from every existing candidate while preserving age, ethnicity/region, references, clothing lock, pose mode, camera framing, and user instructions.",
+              `Make the face and hair identity materially different from every existing candidate while preserving the exact gender/presentation lock "${params.genderPresentation}", age, ethnicity/region, references, clothing lock, pose mode, camera framing, and user instructions.`,
             ].join("\n"),
           },
         ) as unknown as Array<{ role: string; content: string | unknown[] }>,

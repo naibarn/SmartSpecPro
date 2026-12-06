@@ -210,6 +210,7 @@ import {
 } from "@shared/verticalDramaSeries/voiceCasting";
 import {
   narrativeRoleSchema,
+  normalizeLegacyRole,
   roleProvenanceSchema,
   roleReviewStatusSchema,
   roleTierSchema,
@@ -478,6 +479,28 @@ function rejectBaseAdultChildRequest(params: {
       extractAgeFromDescription(params.customInstruction)
     ),
   });
+}
+
+function genderPresentationForRoleTier(
+  roleTier: RoleTier | null | undefined,
+): "female" | "male" | "androgynous" | undefined {
+  if (!roleTier) return undefined;
+  if (roleTier === "lead_nonbinary") return "androgynous";
+  if (
+    roleTier.endsWith("_female") ||
+    roleTier.startsWith("villain_female_") ||
+    ["parent_mother", "elder_matriarch", "grandmother", "great_grandmother"].includes(roleTier)
+  ) {
+    return "female";
+  }
+  if (
+    roleTier.endsWith("_male") ||
+    roleTier.startsWith("villain_male_") ||
+    ["parent_father", "elder_patriarch", "grandfather", "great_grandfather"].includes(roleTier)
+  ) {
+    return "male";
+  }
+  return undefined;
 }
 
 /**
@@ -4988,14 +5011,26 @@ export const verticalDramaCharactersRouter = router({
               "ไม่พบอายุที่ระบุชัด จึงใช้ช่วงอายุแคบชั่วคราวเพื่อให้สร้าง prompt ต่อได้",
             isMinor: false,
           };
-        const genderPresentation =
+        const explicitGenderPresentation =
           typeof characterData.genderPresentation === "string" &&
           characterData.genderPresentation.trim()
             ? characterData.genderPresentation.trim()
-            : typeof characterData.gender === "string" &&
-                characterData.gender.trim()
-              ? characterData.gender.trim()
-              : "as established by the character profile";
+            : undefined;
+        // A selected canonical role (for example lead_female / นางเอก) is
+        // stronger than gender metadata that may have come from an earlier
+        // generated portrait. Only fall back to profile metadata when the
+        // selected role does not specify a gender presentation.
+        const roleGenderPresentation =
+          genderPresentationForRoleTier(character.roleTier as RoleTier | null) ??
+          genderPresentationForRoleTier(
+            normalizeLegacyRole(effectiveCharacterFacts.role).roleTier,
+          );
+        const genderPresentation =
+          roleGenderPresentation ??
+          explicitGenderPresentation ??
+          (typeof characterData.gender === "string" && characterData.gender.trim()
+            ? characterData.gender.trim()
+            : "as established by the character profile");
         const ethnicity =
           resolvedCharacterRegion?.descriptor ?? "Thai / Southeast Asian";
         const castingPrompt = await generateCharacterReferenceCastingPrompt({
@@ -5062,7 +5097,8 @@ export const verticalDramaCharactersRouter = router({
             candidates: candidateIds.map((candidateId, index) => ({
               candidateId,
               portraitPrompt: buildCharacterCandidateSingleImageRenderPrompt(
-                candidatePrompts[index]!
+                candidatePrompts[index]!,
+                genderPresentation,
               ),
               visualIdentitySummary:
                 "New fictional casting candidate guided by the selected references.",
@@ -5116,7 +5152,8 @@ export const verticalDramaCharactersRouter = router({
               candidateId: persistedDraft.candidateId,
               index: persistedDraft.index,
               portraitPrompt: buildCharacterCandidateSingleImageRenderPrompt(
-                candidatePrompts[index]!
+                candidatePrompts[index]!,
+                genderPresentation,
               ),
               visualIdentitySummary:
                 "New fictional casting candidate guided by the selected references.",
