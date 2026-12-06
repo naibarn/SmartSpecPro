@@ -210,6 +210,18 @@ function excludeDeletedMarketplaceProductsWhere() {
   return sql`${marketplaceProducts.status} IS DISTINCT FROM 'deleted'`;
 }
 
+function isProductDeleteRetentionConstraintError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth += 1) {
+    const code = "code" in current && typeof current.code === "string"
+      ? current.code
+      : null;
+    if (code === "23503" || code === "55000") return true;
+    current = "cause" in current ? current.cause : null;
+  }
+  return false;
+}
+
 function countText(value: number | null | undefined, fallback: string | null | undefined): string | null {
   if (typeof value === "number" && Number.isFinite(value)) {
     return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);
@@ -2794,18 +2806,7 @@ export async function deleteMarketplaceProduct(productId: string, auth: { userId
     throw new Error("Product not found or cannot be deleted by this user");
   }
 
-  // Compliance evidence is append-only and restricts deleting its profile.
-  // Archive the product from Marketplace Capture while retaining that evidence.
-  const [complianceEvidence] = await db.select({ id: marketplaceProductComplianceEvidence.id })
-    .from(marketplaceProductComplianceEvidence)
-    .innerJoin(
-      marketplaceProductComplianceProfiles,
-      eq(marketplaceProductComplianceProfiles.id, marketplaceProductComplianceEvidence.profileId),
-    )
-    .where(eq(marketplaceProductComplianceProfiles.productId, productId))
-    .limit(1);
-
-  if (complianceEvidence) {
+  const archiveProduct = async () => {
     await db.update(marketplaceProducts)
       .set({ status: "deleted", updatedAt: new Date() })
       .where(and(
@@ -2819,14 +2820,37 @@ export async function deleteMarketplaceProduct(productId: string, auth: { userId
       productName: product.productName,
       deleted: true,
     };
+  };
+
+  // Compliance evidence is append-only and restricts deleting its profile.
+  // Archive the product from Marketplace Capture while retaining that evidence.
+  const [complianceEvidence] = await db.select({ id: marketplaceProductComplianceEvidence.id })
+    .from(marketplaceProductComplianceEvidence)
+    .innerJoin(
+      marketplaceProductComplianceProfiles,
+      eq(marketplaceProductComplianceProfiles.id, marketplaceProductComplianceEvidence.profileId),
+    )
+    .where(eq(marketplaceProductComplianceProfiles.productId, productId))
+    .limit(1);
+
+  if (complianceEvidence) {
+    return archiveProduct();
   }
 
-  await db.delete(marketplaceProducts)
-    .where(and(
-      eq(marketplaceProducts.id, productId),
-      eq(marketplaceProducts.userId, auth.userId),
-      marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
-    ));
+  try {
+    await db.delete(marketplaceProducts)
+      .where(and(
+        eq(marketplaceProducts.id, productId),
+        eq(marketplaceProducts.userId, auth.userId),
+        marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
+      ));
+  } catch (error) {
+    // Keep referenced or append-only records intact while still removing the
+    // product from Marketplace Capture when a delete dependency is discovered
+    // after the compliance precheck or lives outside this schema's FK list.
+    if (!isProductDeleteRetentionConstraintError(error)) throw error;
+    return archiveProduct();
+  }
 
   return {
     productId,
