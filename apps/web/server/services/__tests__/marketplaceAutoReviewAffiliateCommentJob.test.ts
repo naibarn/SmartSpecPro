@@ -225,7 +225,7 @@ describe("Auto Review affiliate comment follow-up job", () => {
     const row = createPublishedReelRow();
     const db = createWorkerDb(row);
     mocks.getDb.mockResolvedValue(db);
-    mocks.getFacebookReelStatus.mockResolvedValue({ status: { video_status: "ready", processing_progress: 100 } });
+    mocks.getFacebookReelStatus.mockResolvedValue({ status: { video_status: "ready", processing_progress: 100, publishing_phase: { publish_status: "published" } } });
 
     const result = await executeMarketplaceAutoReviewAffiliateCommentCheck({
       tenantId: "tenant-1",
@@ -248,7 +248,7 @@ describe("Auto Review affiliate comment follow-up job", () => {
     row.post.metadata.affiliateCommentCheckAttempt = 1;
     const db = createWorkerDb(row);
     mocks.getDb.mockResolvedValue(db);
-    mocks.getFacebookReelStatus.mockResolvedValue({ status: { video_status: "ready", processing_progress: 100 } });
+    mocks.getFacebookReelStatus.mockResolvedValue({ status: { video_status: "ready", processing_progress: 100, publishing_phase: { publish_status: "published" } } });
 
     const result = await executeMarketplaceAutoReviewAffiliateCommentCheck({
       tenantId: "tenant-1",

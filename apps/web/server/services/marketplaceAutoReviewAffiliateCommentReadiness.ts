@@ -22,8 +22,8 @@ export function affiliateCommentDueAt(scheduledAt: Date | null, publishedAt: Dat
 
 /**
  * Meta's finish response only confirms that it accepted a publish request.
- * The video status must independently show that encoding is complete before
- * the follow-up worker is allowed to proceed to its stable-read interval.
+ * The provider must independently confirm publication and completed encoding
+ * before the follow-up worker proceeds to its stable-read interval.
  */
 export function isFacebookReelReadyForAffiliateComment(input: {
   status: unknown;
@@ -38,16 +38,15 @@ export function isFacebookReelReadyForAffiliateComment(input: {
     nonempty(finishResponse.postId) ??
     nonempty(status.id),
   );
-  const publishAccepted = finishResponse.success === true ||
-    status.video_status === "published" ||
-    status.status === "published" ||
-    publishingPhase.publish_status === "published";
   const processingProgress = Number(status.processing_progress);
   const videoStatus = String(status.video_status ?? "").toLowerCase();
+  const processingComplete = (videoStatus === "ready" || videoStatus === "published") &&
+    (!Number.isFinite(processingProgress) || processingProgress >= 100);
+  const publishConfirmed = videoStatus === "published" ||
+    status.status === "published" ||
+    publishingPhase.publish_status === "published";
 
-  return hasPostId && publishAccepted &&
-    (videoStatus === "ready" || videoStatus === "published") &&
-    Number.isFinite(processingProgress) && processingProgress >= 100;
+  return hasPostId && publishConfirmed && processingComplete;
 }
 
 export function isReadinessStable(readySince: Date | null, now: Date): boolean {

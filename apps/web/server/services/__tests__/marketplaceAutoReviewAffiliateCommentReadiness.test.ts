@@ -19,13 +19,31 @@ describe("Auto Review affiliate comment readiness", () => {
 
   it("requires a known published post and fully processed video", () => {
     expect(isFacebookReelReadyForAffiliateComment({
-      status: { video_status: "ready", processing_progress: 100 },
+      status: { video_status: "ready", processing_progress: 100, publishing_phase: { publish_status: "published" } },
       finishResponse: { success: true, post_id: "123_456" },
     })).toBe(true);
     expect(isFacebookReelReadyForAffiliateComment({
       status: { video_status: "ready", processing_progress: 100 },
       finishResponse: { success: true },
     })).toBe(false);
+  });
+
+  it("does not treat a completed encode as published before Meta confirms publication", () => {
+    expect(isFacebookReelReadyForAffiliateComment({
+      status: { video_status: "ready", processing_progress: 100 },
+      finishResponse: { success: true, post_id: "123_456" },
+    })).toBe(false);
+  });
+
+  it("accepts Meta's ready and published status when processing_progress is omitted", () => {
+    expect(isFacebookReelReadyForAffiliateComment({
+      status: {
+        video_status: "ready",
+        uploading_phase: { status: "complete" },
+        publishing_phase: { status: "complete", publish_status: "published" },
+      },
+      finishResponse: { success: true, post_id: "123_456" },
+    })).toBe(true);
   });
 
   it("schedules the first check after both the due time and a processing grace period", () => {
