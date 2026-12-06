@@ -1,4 +1,5 @@
 export type CharacterCastingAgeProfileSource =
+  | "user_input"
   | "story_fact"
   | "approved_dna"
   | "age_stage"
@@ -21,6 +22,9 @@ export type CharacterCastingAgeProfileInput = {
   ageRange?: unknown;
   ageStage?: unknown;
   approvedDnaAgeRange?: unknown;
+  userProvidedAgeRange?: unknown;
+  userAgeInstruction?: unknown;
+  userCastingNotes?: unknown;
   role?: unknown;
   narrativeRole?: unknown;
   roleTier?: unknown;
@@ -29,7 +33,8 @@ export type CharacterCastingAgeProfileInput = {
 };
 
 const AGE_RANGE_PATTERN = /(?:อายุ|age)?\s*(\d{1,2})\s*(?:-|–|—|ถึง|to)\s*(\d{1,2})/i;
-const AGE_PATTERN = /(?:อายุ|age)\s*[:\-]?\s*(\d{1,2})|\b(\d{1,2})\s*(?:ปี|ขวบ|years?\s*old)\b/i;
+const AGE_PATTERN =
+  /(?:อายุ|age)\s*[:\-]?\s*(\d{1,2})|\b(\d{1,2})\s*(?:ปี|ขวบ)\b|\b(\d{1,2})\s*(?:-\s*)?years?[-\s]?old\b|\b(\d{1,2})\s*yo\b/i;
 
 function finiteAge(value: unknown): number | undefined {
   const parsed = typeof value === "number" ? value : Number(value);
@@ -75,7 +80,7 @@ export function parseCharacterCastingAgeRange(value: unknown): { min: number; ma
   }
 
   const exact = text.match(AGE_PATTERN);
-  const age = finiteAge(exact?.[1] ?? exact?.[2]);
+  const age = finiteAge(exact?.[1] ?? exact?.[2] ?? exact?.[3] ?? exact?.[4]);
   if (age !== undefined) return { min: age, max: age };
 
   // Infant metadata is commonly expressed in months or with a life-stage
@@ -87,6 +92,19 @@ export function parseCharacterCastingAgeRange(value: unknown): { min: number; ma
     return { min: 0, max: months > 12 ? 2 : 1 };
   }
   return undefined;
+}
+
+function parseAgeRangeField(value: unknown): { min: number; max: number } | undefined {
+  const parsed = parseCharacterCastingAgeRange(value);
+  if (parsed) return parsed;
+  if (typeof value === "number") {
+    const age = finiteAge(value);
+    return age === undefined ? undefined : { min: age, max: age };
+  }
+  if (typeof value !== "string") return undefined;
+  const fieldValue = value.trim().match(/^(\d{1,2})(?:\s*(?:years?|yrs?|ปี|ขวบ))?$/i);
+  const age = finiteAge(fieldValue?.[1]);
+  return age === undefined ? undefined : { min: age, max: age };
 }
 
 function rangeFromNumbers(ageMin: unknown, ageMax: unknown, age: unknown): { min: number; max: number } | undefined {
@@ -127,26 +145,61 @@ function profile(
   };
 }
 
-/** Resolve apparent casting age from authorized character facts only. */
+/** Resolve apparent casting age, preferring the user's active casting input. */
 export function resolveCharacterCastingAgeProfile(
   input: CharacterCastingAgeProfileInput,
 ): CharacterCastingAgeProfile | null {
+  const requestedRange = parseAgeRangeField(input.userProvidedAgeRange);
+  if (requestedRange) {
+    return profile(
+      requestedRange,
+      "user_input",
+      "explicit",
+      "ช่วงอายุที่ผู้ใช้กำหนดในช่อง Casting",
+    );
+  }
+
+  const instructionRange = parseCharacterCastingAgeRange(input.userAgeInstruction);
+  if (instructionRange) {
+    return profile(
+      instructionRange,
+      "user_input",
+      "explicit",
+      "ช่วงอายุที่ผู้ใช้ระบุสำหรับการสร้างครั้งนี้",
+    );
+  }
+
+  const castingNotesRange = parseCharacterCastingAgeRange(input.userCastingNotes);
+  if (castingNotesRange) {
+    return profile(
+      castingNotesRange,
+      "user_input",
+      "explicit",
+      "ช่วงอายุที่ผู้ใช้ระบุในหมายเหตุ Casting",
+    );
+  }
+
   const storyRange =
     rangeFromNumbers(input.ageMin, input.ageMax, input.age) ??
-    parseCharacterCastingAgeRange(input.ageRange);
+    parseAgeRangeField(input.ageRange);
   if (storyRange) {
     return profile(storyRange, "story_fact", "explicit", "ช่วงอายุจากข้อมูลตัวละครของเรื่อง");
   }
 
-  const dnaRange = parseCharacterCastingAgeRange(input.approvedDnaAgeRange);
-  if (dnaRange) {
-    return profile(dnaRange, "approved_dna", "structured", "ช่วงอายุจาก Character DNA ที่อนุมัติแล้ว");
+  const describedAge = parseCharacterCastingAgeRange(input.description);
+  if (describedAge) {
+    return profile(describedAge, "story_fact", "explicit", "ช่วงอายุที่ระบุในคำอธิบายตัวละคร");
   }
 
   const stageText = asText(input.ageStage, input.description);
-  const stageRange = parseCharacterCastingAgeRange(input.ageStage);
+  const stageRange = parseAgeRangeField(input.ageStage);
   if (stageRange) {
     return profile(stageRange, "age_stage", "structured", "ช่วงอายุจาก age-stage ของตัวละคร");
+  }
+
+  const dnaRange = parseAgeRangeField(input.approvedDnaAgeRange);
+  if (dnaRange) {
+    return profile(dnaRange, "approved_dna", "structured", "ช่วงอายุจาก Character DNA ที่อนุมัติแล้ว");
   }
   const roleStageText = asText(input.role, input.narrativeRole, input.roleTier);
   if (
@@ -163,10 +216,6 @@ export function resolveCharacterCastingAgeProfile(
     input.occupation,
     input.description,
   );
-  const describedAge = parseCharacterCastingAgeRange(input.description);
-  if (describedAge) {
-    return profile(describedAge, "story_fact", "explicit", "ช่วงอายุที่ระบุในคำอธิบายตัวละคร");
-  }
   if (/(มัธยม|นักเรียน|นักศึกษา|มหาวิทยาลัย|high school|student|university|college)/i.test(facts)) {
     return profile({ min: 17, max: 19 }, "role_context", "inferred", "บทบาทนักเรียน/นักศึกษาของตัวละคร");
   }

@@ -1347,6 +1347,7 @@ export interface VdPreviewCharacterPromptInput {
   referencePolicy?: "none" | "auto";
   referenceAssetLinkId?: string;
   customInstruction?: string;
+  castingAgeRange?: string;
   portraitCandidateCount?: number;
   replacePortraitCandidateAssetLinkId?: string;
   castingReferenceAssetLinkIds?: string[];
@@ -1389,6 +1390,7 @@ export function buildPreviewCharacterPromptInput(params: {
   referencePolicy?: "none" | "auto";
   referenceAssetLinkId?: string;
   customInstruction: string;
+  castingAgeRange?: string;
   portraitCandidateCount?: number;
   replacePortraitCandidateAssetLinkId?: string;
   castingReferenceAssetLinkIds?: string[];
@@ -1415,6 +1417,9 @@ export function buildPreviewCharacterPromptInput(params: {
       ? { referenceAssetLinkId: params.referenceAssetLinkId.trim() }
       : {}),
     ...(customInstruction ? { customInstruction } : {}),
+    ...(params.castingAgeRange?.trim()
+      ? { castingAgeRange: params.castingAgeRange.trim() }
+      : {}),
     ...(params.portraitCandidateCount
       ? { portraitCandidateCount: params.portraitCandidateCount }
       : {}),
@@ -1489,6 +1494,7 @@ export function buildPortraitCandidateRetryPreviewInput(params: {
   characterId: string;
   selectedImageModelId?: string;
   customInstruction: string;
+  castingAgeRange?: string;
   castingReferenceAssetLinkIds?: string[];
   castingLockClothing?: boolean;
   castingPoseMode?: VdPreviewCharacterPromptInput["castingPoseMode"];
@@ -1500,6 +1506,7 @@ export function buildPortraitCandidateRetryPreviewInput(params: {
     characterId: params.characterId,
     selectedImageModelId: params.selectedImageModelId,
     customInstruction: params.customInstruction,
+    castingAgeRange: params.castingAgeRange,
     portraitCandidateCount: 1,
     replacePortraitCandidateAssetLinkId:
       params.replacePortraitCandidateAssetLinkId,
@@ -3351,6 +3358,8 @@ export function VerticalDramaCharacterStockPanel({
 
   const [compactCharacterPromptDrafts, setCompactCharacterPromptDrafts] =
     useState<Record<string, VdCompactCharacterPromptForm>>({});
+  const [compactCharacterPromptAgeBandDrafts, setCompactCharacterPromptAgeBandDrafts] =
+    useState<Record<string, string>>({});
 
   const compactCharacterPromptFormFor = (
     characterId: string,
@@ -3450,6 +3459,11 @@ export function VerticalDramaCharacterStockPanel({
         }
       }
       setCompactCharacterPromptDrafts(prev => {
+        const next = { ...prev };
+        delete next[characterId];
+        return next;
+      });
+      setCompactCharacterPromptAgeBandDrafts(prev => {
         const next = { ...prev };
         delete next[characterId];
         return next;
@@ -4981,6 +4995,7 @@ export function VerticalDramaCharacterStockPanel({
         characterId,
         selectedImageModelId,
         customInstruction,
+        castingAgeRange: compactCharacterPromptAgeBandDrafts[characterId],
         referencePolicy: "auto",
         referenceAssetLinkId,
       }),
@@ -5218,6 +5233,7 @@ export function VerticalDramaCharacterStockPanel({
               : {}),
             castingCameraFraming:
               castingCameraFramingByCharacter[characterId] ?? "half_body",
+            castingAgeRange: compactCharacterPromptAgeBandDrafts[characterId],
             ...(castingReferenceAssetLinkIds.length
               ? {
                   castingReferenceAssetLinkIds,
@@ -5545,6 +5561,7 @@ export function VerticalDramaCharacterStockPanel({
             selectedImageModelId,
             replacePortraitCandidateAssetLinkId: assetLinkId,
             customInstruction: customInstructionByCharacter[characterId] ?? "",
+            castingAgeRange: compactCharacterPromptAgeBandDrafts[characterId],
             ...(referenceGuided
               ? {
                   castingReferenceAssetLinkIds:
@@ -9212,11 +9229,20 @@ export function VerticalDramaCharacterStockPanel({
                                         field === "qualityGate" ||
                                         field === "narrativeRole"
                                       }
-                                      onChange={event =>
+                                      onChange={event => {
+                                        const value = event.target.value;
                                         updateCompactCharacterPromptForm(characterId, {
-                                          [field]: event.target.value,
-                                        })
-                                      }
+                                          [field]: value,
+                                        });
+                                        if (field === "ageBand") {
+                                          setCompactCharacterPromptAgeBandDrafts(
+                                            prev => ({
+                                              ...prev,
+                                              [characterId]: value,
+                                            }),
+                                          );
+                                        }
+                                      }}
                                       maxLength={
                                         field === "ageBand" ? 255 : undefined
                                       }

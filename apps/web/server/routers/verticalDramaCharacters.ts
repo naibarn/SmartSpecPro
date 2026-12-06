@@ -4669,6 +4669,7 @@ export const verticalDramaCharactersRouter = router({
         // data; the skill owns precedence and wording for the generated
         // prompt. This is the PRIMARY path because the UI previews first.
         customInstruction: z.string().trim().max(500).optional(),
+        castingAgeRange: z.string().trim().max(255).optional(),
         // Internal BullMQ bridge fields. They are never accepted from a
         // browser as a synchronous bypass; the worker must prove ownership of
         // the durable job before this expensive handler is entered.
@@ -4746,6 +4747,9 @@ export const verticalDramaCharactersRouter = router({
             : {}),
           ...(input.customInstruction
             ? { customInstruction: input.customInstruction }
+            : {}),
+          ...(input.castingAgeRange
+            ? { castingAgeRange: input.castingAgeRange }
             : {}),
           ...(input.castingReferenceAssetLinkIds
             ? {
@@ -4911,6 +4915,9 @@ export const verticalDramaCharactersRouter = router({
       const characterData =
         (character.data as Record<string, unknown> | null) ?? {};
       const castingAgeProfile = resolveCharacterCastingAgeProfile({
+        userProvidedAgeRange: input.castingAgeRange,
+        userAgeInstruction: input.customInstruction,
+        userCastingNotes: characterCastingPreferences?.additionalDetails,
         age: characterData.age,
         ageMin: characterData.ageMin,
         ageMax: characterData.ageMax,

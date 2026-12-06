@@ -28,6 +28,7 @@ export interface VerticalDramaCharacterPromptJobInput {
   portraitCandidateCount?: number;
   replacePortraitCandidateAssetLinkId?: string;
   customInstruction?: string;
+  castingAgeRange?: string;
   castingReferenceAssetLinkIds?: string[];
   castingLockClothing?: boolean;
   castingPoseMode?: "auto_natural" | "lock_reference";
