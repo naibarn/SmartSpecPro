@@ -5,6 +5,7 @@ import { CLOUDFLARE_PRODUCTION_QUEUE_CONTRACT, CLOUDFLARE_PRODUCTION_QUEUE_JOB }
 import { CLOUDFLARE_PRODUCTION_DATABASE_CONTRACT, CLOUDFLARE_PRODUCTION_DATABASE_JOB } from "../cloudflareProductionDatabaseExecutor";
 import { M3_PARITY_CONTRACT, M3_PARITY_JOB } from "../cloudflareM3ParityJobContract";
 import { validateJobDefinition } from "../jobCanonicalization";
+import { MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT } from "../marketplaceAutoReviewAffiliateCommentContract";
 
 import {
   CloudflareQueueHttpJobTransportAdapter,
@@ -33,6 +34,18 @@ describe("job transport adapters", () => {
       executionClass: "long",
       contractVersion: "feature-187-v1",
     })).toBe(true);
+  });
+  it("admits Auto Review affiliate comment jobs on PostgreSQL pull only", () => {
+    const postgres = new PostgresPullJobTransportAdapter();
+    const cloudflare = new CloudflareQueueHttpJobTransportAdapter("https://runtime.example", "runtime-token");
+    const input = {
+      jobType: "social.facebook.auto_review.affiliate_comment",
+      executionClass: "short",
+      contractVersion: MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT,
+    };
+    expect(postgres.supports(input)).toBe(true);
+    expect(cloudflare.supports(input)).toBe(false);
+    expect(postgres.supports({ ...input, contractVersion: `${input.contractVersion}-unknown` })).toBe(false);
   });
   it("admits the exact Production Queue provisioning contract on PostgreSQL pull only", () => {
     const postgres = new PostgresPullJobTransportAdapter();

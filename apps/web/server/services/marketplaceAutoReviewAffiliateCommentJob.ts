@@ -5,6 +5,7 @@ import { socialPages, socialPosts, socialProviderConnections } from "../../drizz
 import { getDb } from "../db";
 import { decrypt } from "./crypto";
 import { createControlPlaneJob } from "./jobControlPlaneGateway";
+import { MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT } from "./marketplaceAutoReviewAffiliateCommentContract";
 import { readFacebookPagePhoto } from "./facebookPhotoPublishGateway";
 import { getFacebookReelStatus } from "./facebookReelsPublishGateway";
 import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
@@ -17,7 +18,7 @@ import {
 } from "./marketplaceAutoReviewAffiliateCommentReadiness";
 
 export const MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_JOB_TYPE = "social.facebook.auto_review.affiliate_comment";
-export const MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT = "marketplace-auto-review-comment-v1";
+export { MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT } from "./marketplaceAutoReviewAffiliateCommentContract";
 const MAX_POLL_ATTEMPTS = 90;
 
 export const marketplaceAutoReviewAffiliateCommentJobInputSchema = z.object({
