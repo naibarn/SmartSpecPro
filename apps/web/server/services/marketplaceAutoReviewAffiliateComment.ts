@@ -9,14 +9,15 @@ export async function queueAffiliateCommentForConfirmation(input: {
 }) {
   if (!input.affiliateUrl) return "not_applicable" as const;
   if (input.metadata.affiliateCommentStatus === "published") return "published" as const;
+  if (input.metadata.affiliateCommentStatus === "waiting_for_facebook") return "waiting_for_facebook" as const;
   if (input.metadata.affiliateCommentStatus === "pending_confirmation") return "pending_confirmation" as const;
   if (input.metadata.affiliateCommentStatus === "requesting" || input.metadata.affiliateCommentStatus === "uncertain") return "uncertain" as const;
   await input.persist({
-    affiliateCommentStatus: "pending_confirmation",
+    affiliateCommentStatus: "waiting_for_facebook",
     affiliateCommentQueuedAt: new Date().toISOString(),
-    affiliateLinkStatus: "comment_pending_confirmation",
+    affiliateLinkStatus: "comment_waiting_for_facebook",
   });
-  return "pending_confirmation" as const;
+  return "waiting_for_facebook" as const;
 }
 
 export async function publishAffiliateCommentOnce(input: {

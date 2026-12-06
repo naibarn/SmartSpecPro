@@ -38,6 +38,7 @@ export async function postAffiliateCommentOnPublishedAutoReview(input: {
   format: PublicationFormat;
   confirmNoExistingComment?: boolean;
   confirmPendingConfirmation?: boolean;
+  confirmFacebookProcessingReady?: boolean;
   prepareConfirmation?: boolean;
 }) {
   const db = await getDb();
@@ -83,11 +84,14 @@ export async function postAffiliateCommentOnPublishedAutoReview(input: {
     input.confirmNoExistingComment === true;
   const confirmingPending = metadata.affiliateCommentStatus === "pending_confirmation" &&
     input.confirmPendingConfirmation === true;
+  const confirmingFacebookReady = metadata.affiliateCommentStatus === "waiting_for_facebook" &&
+    input.confirmFacebookProcessingReady === true;
   const preparing = input.prepareConfirmation === true;
   if (
     !["none", "first_comment"].includes(String(snapshot.affiliateMode)) ||
     (metadata.affiliateLinkStatus !== "none" && metadata.affiliateLinkStatus !== "pending_first_comment" &&
       !(confirmingPending && metadata.affiliateLinkStatus === "comment_pending_confirmation") &&
+      !(confirmingFacebookReady && metadata.affiliateLinkStatus === "comment_waiting_for_facebook") &&
       !(preparing && ["comment_permission_missing", "manual_handoff"].includes(String(metadata.affiliateLinkStatus))) &&
       !(retryingUncertain &&
         metadata.affiliateLinkStatus === "comment_outcome_uncertain"))
@@ -97,7 +101,7 @@ export async function postAffiliateCommentOnPublishedAutoReview(input: {
       "โพสต์นี้มีการจัดการ Affiliate Link แล้ว หรือไม่เข้าเงื่อนไขการเพิ่มคอมเมนต์"
     );
   }
-  if (metadata.affiliateCommentStatus && !retryingUncertain && !confirmingPending &&
+  if (metadata.affiliateCommentStatus && !retryingUncertain && !confirmingPending && !confirmingFacebookReady &&
       !(preparing && ["needs_user_action", "comment_permission_missing"].includes(String(metadata.affiliateCommentStatus))))
     fail(
       "PRECONDITION_FAILED",
@@ -252,9 +256,9 @@ export async function postAffiliateCommentOnPublishedAutoReview(input: {
             eq(socialPosts.tenantId, input.tenantId),
             eq(socialPosts.createdByUserId, input.userId),
             eq(socialPosts.status, "published"),
-            sql`(${socialPosts.metadata}->>'affiliateCommentStatus' IS NULL OR ${socialPosts.metadata}->>'affiliateCommentStatus' = 'pending_confirmation')`,
+            sql`(${socialPosts.metadata}->>'affiliateCommentStatus' IS NULL OR ${socialPosts.metadata}->>'affiliateCommentStatus' = 'pending_confirmation' OR (${socialPosts.metadata}->>'affiliateCommentStatus' = 'waiting_for_facebook' AND ${confirmingFacebookReady}))`,
             sql`${socialPosts.metadata}->'snapshot'->>'affiliateMode' IN ('none', 'first_comment')`,
-            sql`${socialPosts.metadata}->>'affiliateLinkStatus' IN ('none', 'pending_first_comment', 'comment_pending_confirmation')`
+            sql`${socialPosts.metadata}->>'affiliateLinkStatus' IN ('none', 'pending_first_comment', 'comment_pending_confirmation', 'comment_waiting_for_facebook')`
           )
         )
         .returning({ id: socialPosts.id });

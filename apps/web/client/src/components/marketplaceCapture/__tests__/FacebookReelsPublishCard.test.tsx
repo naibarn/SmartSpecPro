@@ -198,6 +198,7 @@ describe("FacebookReelsPublishCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "เผยแพร่ Reel" }));
     expect(mocks.mutate).toHaveBeenCalledWith({
       runId: "run-1", pageId: 12,
+      targetPlatform: "facebook",
       snapshot: { caption: "Saved caption", hashtags: ["#saved"], affiliateMode: "first_comment", aiGenerated: true, commercialDisclosure: "Affiliate disclosure" },
     });
   });
@@ -393,11 +394,11 @@ describe("FacebookReelsPublishCard", () => {
   });
 
   it("prevents a new publication when the previous result is uncertain", () => {
-    mocks.history = [{ id: 7, status: "needs_user_action", videoSource: "original", affiliateLinkStatus: "pending", commercialDisclosureStatus: "included", attributionVerificationStatus: "unverified", providerPostId: null, permalink: null, errorMessage: null }];
+    mocks.history = [{ id: 7, pageId: 12, status: "needs_user_action", videoSource: "original", affiliateLinkStatus: "pending", commercialDisclosureStatus: "included", attributionVerificationStatus: "unverified", providerPostId: null, permalink: null, errorMessage: null }];
     render(<FacebookReelsPublishCard runId="run-1" />);
     fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText("ข้อความเปิดเผยความสัมพันธ์เชิงพาณิชย์ (ถ้ามี)"), { target: { value: "Affiliate disclosure" } });
-    expect(screen.getByRole("button", { name: "เผยแพร่ Reel" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "ต้องตรวจสอบก่อนดำเนินการต่อ" })).toBeDisabled();
     expect(screen.getByText(/Facebook อาจได้รับคำขอแล้ว/)).toBeInTheDocument();
     expect(mocks.mutate).not.toHaveBeenCalled();
   });
@@ -458,7 +459,15 @@ describe("FacebookReelsPublishCard", () => {
     fireEvent.change(screen.getByLabelText("ตำแหน่ง Affiliate Link เดิม"), { target: { value: "first_comment" } });
     expect(screen.getByRole("option", { name: /ความคิดเห็นแรก/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: "เผยแพร่ Reel" })).toBeEnabled();
-    expect(screen.getByText(/หลังโพสต์สำเร็จจะมีปุ่มให้ยืนยันส่งอีกครั้ง/)).toBeInTheDocument();
+    expect(screen.getByText(/Reel ยังเผยแพร่ได้ และระบบจะแยกสถานะการส่ง Affiliate Link ออกจากสถานะวิดีโอ/)).toBeInTheDocument();
+  });
+
+  it("shows that the affiliate comment is waiting for Facebook processing", () => {
+    mocks.history = [{ id: 10, pageId: 12, status: "published", targetPlatform: "facebook", videoSource: "original", affiliateLinkStatus: "comment_waiting_for_facebook", affiliateCommentStatus: "waiting_for_facebook", commercialDisclosureStatus: "included", attributionVerificationStatus: "unverified", providerPostId: "123", permalink: null, errorMessage: null }];
+    render(<FacebookReelsPublishCard runId="run-1" />);
+    expect(screen.getByText("รอ Facebook ประมวลผลก่อนส่ง Affiliate Link")).toBeInTheDocument();
+    expect(screen.getByText(/จะส่งลิงก์ในความคิดเห็นแรกเมื่อสถานะพร้อมและคงที่/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "ยืนยันส่ง Affiliate Link ในคอมเมนต์" })).not.toBeInTheDocument();
   });
 
   it("uses the safe Facebook post-ID fallback when the permalink is unavailable", () => {

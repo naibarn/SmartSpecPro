@@ -55,6 +55,7 @@ const STATUS_LABELS: Record<string, string> = {
   cancelled: "ยกเลิกแล้ว",
 };
 const COMMENT_STATUS_LABELS: Record<string, string> = {
+  waiting_for_facebook: "รอ Facebook ประมวลผลก่อนส่งคอมเมนต์",
   pending_confirmation: "คอมเมนต์ค้างรอยืนยันส่ง",
   requesting: "กำลังส่งคอมเมนต์",
   published: "ส่งคอมเมนต์แล้ว",
@@ -152,6 +153,11 @@ function formatScheduledAt(value: unknown): string | null {
     : null;
 }
 
+function commentFollowupIsActive(item: unknown): boolean {
+  const status = String(asRecord(item)?.affiliateCommentStatus ?? "");
+  return status === "waiting_for_facebook" || status === "requesting";
+}
+
 /** Optional downstream publishing; this card never starts a new render. */
 export function FacebookReelsPublishCard(props: {
   runId: string;
@@ -213,7 +219,11 @@ export function FacebookReelsPublishCard(props: {
   const reelDraftQuery = trpc.marketplaceAutoReviewReels.draft.useQuery({ runId: props.runId }, { retry: false });
   const history = trpc.marketplaceAutoReviewReels.history.useQuery({ runId: props.runId }, {
     retry: false,
-    refetchInterval: query => (query.state.data ?? []).some(item => IN_PROGRESS.has(String(item.status))) ? 5_000 : false,
+    refetchInterval: query => {
+      const items = query.state.data ?? [];
+      if (items.some(item => IN_PROGRESS.has(String(item.status)))) return 5_000;
+      return items.some(commentFollowupIsActive) ? 15_000 : false;
+    },
   });
   const publish = trpc.marketplaceAutoReviewReels.publish.useMutation({
     onSuccess: async () => {
@@ -268,7 +278,11 @@ export function FacebookReelsPublishCard(props: {
 
   const photoHistory = trpc.marketplaceAutoReviewPhotoPosts.history.useQuery({ runId: props.runId }, {
     retry: false,
-    refetchInterval: query => (query.state.data ?? []).some(item => PHOTO_IN_PROGRESS.has(String(item.status))) ? 5_000 : false,
+    refetchInterval: query => {
+      const items = query.state.data ?? [];
+      if (items.some(item => PHOTO_IN_PROGRESS.has(String(item.status)))) return 5_000;
+      return items.some(commentFollowupIsActive) ? 15_000 : false;
+    },
   });
   const publishPhoto = trpc.marketplaceAutoReviewPhotoPosts.publish.useMutation({
     onSuccess: async () => { setError(null); await photoHistory.refetch(); },
@@ -595,7 +609,7 @@ export function FacebookReelsPublishCard(props: {
               width="100%"
             />
             <Text type="supporting" color="secondary">Affiliate Link เดิม: {photoReadiness.data?.hasAffiliateLink ? "Available" : "Not configured"} · ระบบใช้ URL ที่บันทึกไว้และคง tracking เดิม</Text>
-            {affiliateMode === "first_comment" && selectedPhotoPage?.firstCommentReady ? <Text type="supporting" color="secondary">เมื่อ Facebook ยืนยันโพสต์ภาพแล้ว ระบบจะใส่ Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
+            {affiliateMode === "first_comment" && selectedPhotoPage?.firstCommentReady ? <Text type="supporting" color="secondary">หลังเผยแพร่ภาพแล้ว ระบบจะรอให้ Facebook ประมวลผลเสร็จและสถานะคงที่ก่อน จึงส่ง Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
             {affiliateMode === "first_comment" && selectedPhotoPage && !selectedPhotoPage.firstCommentReady ? <Banner title="ยังส่ง Affiliate Link ในคอมเมนต์อัตโนมัติไม่ได้" collapsible={false}><Text>ภาพยังเผยแพร่ได้ แต่ Facebook Page นี้ต้องมีสิทธิ์ pages_manage_engagement ก่อน ระบบจึงจะส่งลิงก์เป็นความคิดเห็นแรกได้ หลังโพสต์สำเร็จจะมีปุ่มให้ยืนยันส่งอีกครั้ง</Text></Banner> : null}
             <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />
             {scheduleEnabled ? <VStack gap={1}>
@@ -625,6 +639,7 @@ export function FacebookReelsPublishCard(props: {
                 <Text type="label">{PHOTO_VARIANT_LABELS[String(item.selectedVariant)] ?? "Facebook Photo Post"} · {STATUS_LABELS[status] ?? status}</Text>
                 {status === "scheduled" && item.scheduledAt ? <Text type="supporting">กำหนดเผยแพร่ {formatScheduledAt(item.scheduledAt)}</Text> : null}
                 <Text type="supporting">Affiliate: {String(item.affiliateLinkStatus)}{item.affiliateCommentStatus ? ` · คอมเมนต์: ${COMMENT_STATUS_LABELS[String(item.affiliateCommentStatus)] ?? String(item.affiliateCommentStatus)}` : ""} · การเปิดเผยเชิงพาณิชย์: {String(item.commercialDisclosureStatus)} · การระบุยอดขาย: {String(item.attributionVerificationStatus)}</Text>
+                {item.affiliateCommentStatus === "waiting_for_facebook" ? <Banner title="รอ Facebook ประมวลผลก่อนส่ง Affiliate Link" collapsible={false}><Text>โพสต์เผยแพร่แล้ว ระบบกำลังตรวจสถานะกับ Facebook และจะส่งลิงก์ในความคิดเห็นแรกเมื่อสถานะพร้อมและคงที่ การรอนี้ไม่เปลี่ยนสถานะการเผยแพร่โพสต์</Text></Banner> : null}
                 {item.affiliateCommentStatus === "pending_confirmation" ? <Banner title="งานคอมเมนต์ค้างรอยืนยัน" collapsible={false}><Text>โพสต์ Facebook สำเร็จแล้ว แต่ยังไม่ได้ส่ง Affiliate Link กรุณาตรวจสอบโพสต์และลิงก์ แล้วกดยืนยันส่งคอมเมนต์</Text></Banner> : null}
                 {item.affiliateCommentStatus === "uncertain" ? <Banner title="ตรวจคอมเมนต์ Affiliate ก่อนส่งซ้ำ" collapsible={false}><Text>Facebook อาจรับคอมเมนต์แล้ว กรุณาเปิดโพสต์ตรวจสอบก่อน เพื่อป้องกันการลงลิงก์ซ้ำ</Text></Banner> : null}
                 {item.providerPostId ? <Text type="supporting">Facebook ID: {item.providerPostId}</Text> : null}
@@ -883,7 +898,7 @@ export function FacebookReelsPublishCard(props: {
         <Text type="supporting" color="secondary">
           Affiliate Link: {readiness.data?.hasAffiliateLink ? "Available" : "Not configured"} · ใช้ URL ที่บันทึกไว้และคง tracking เดิม {reelTargetPlatform === "instagram" ? "URL ใน Caption และความคิดเห็น Instagram เป็นข้อความที่กดไม่ได้ ใช้ Caption ชวนกดลิงก์ใน Bio หรือใช้ Instagram Shopping เพื่อให้เข้าถึงสินค้าได้" : "การคลิกและ Affiliate Attribution ต้องตรวจสอบกับ Meta อีกครั้ง"}
         </Text>
-        {affiliateMode === "first_comment" && selectedPage?.firstCommentReady ? <Text type="supporting" color="secondary">เมื่อ Facebook ยืนยันเผยแพร่ Reel แล้ว ระบบจะใส่ Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
+        {affiliateMode === "first_comment" && selectedPage?.firstCommentReady ? <Text type="supporting" color="secondary">หลังเผยแพร่ Reel แล้ว ระบบจะรอให้ Facebook ประมวลผลเสร็จและสถานะคงที่ก่อน จึงส่ง Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
         {affiliateMode === "first_comment" && selectedPage && !selectedPage.firstCommentReady ? <Text type="supporting" color="secondary">Reel ยังเผยแพร่ได้ และระบบจะแยกสถานะการส่ง Affiliate Link ออกจากสถานะวิดีโอ</Text> : null}
         <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />
         {scheduleEnabled ? <VStack gap={1}>
@@ -946,6 +961,7 @@ export function FacebookReelsPublishCard(props: {
               <Text type="label">{isInstagram ? "Instagram" : "Facebook"} · {item.videoSource === "split_screen" ? "Reel แบ่งจอ" : "Reel วิดีโอรวม"} · {STATUS_LABELS[status] ?? status}</Text>
               {status === "scheduled" && item.scheduledAt ? <Text type="supporting">กำหนดเผยแพร่ {formatScheduledAt(item.scheduledAt)}</Text> : null}
               <Text type="supporting">Affiliate: {String(item.affiliateLinkStatus)}{item.affiliateCommentStatus ? ` · คอมเมนต์: ${COMMENT_STATUS_LABELS[String(item.affiliateCommentStatus)] ?? String(item.affiliateCommentStatus)}` : ""} · การเปิดเผยเชิงพาณิชย์: {String(item.commercialDisclosureStatus)} · การระบุยอดขาย: {String(item.attributionVerificationStatus)}</Text>
+              {!isInstagram && item.affiliateCommentStatus === "waiting_for_facebook" ? <Banner title="รอ Facebook ประมวลผลก่อนส่ง Affiliate Link" collapsible={false}><Text>โพสต์เผยแพร่แล้ว ระบบกำลังตรวจสถานะกับ Facebook และจะส่งลิงก์ในความคิดเห็นแรกเมื่อสถานะพร้อมและคงที่ การรอนี้ไม่เปลี่ยนสถานะการเผยแพร่โพสต์</Text></Banner> : null}
               {!isInstagram && item.affiliateCommentStatus === "pending_confirmation" ? <Banner title="งานคอมเมนต์ค้างรอยืนยัน" collapsible={false}><Text>โพสต์ Facebook สำเร็จแล้ว แต่ยังไม่ได้ส่ง Affiliate Link กรุณาตรวจสอบโพสต์และลิงก์ แล้วกดยืนยันส่งคอมเมนต์</Text></Banner> : null}
               {!isInstagram && item.affiliateCommentStatus === "uncertain" ? <Banner title="ตรวจคอมเมนต์ Affiliate ก่อนส่งซ้ำ" collapsible={false}><Text>Facebook อาจรับคอมเมนต์แล้ว กรุณาเปิดโพสต์ตรวจสอบก่อน เพื่อป้องกันการลงลิงก์ซ้ำ</Text></Banner> : null}
               {item.providerPostId ? <Text type="supporting">{isInstagram ? "Instagram" : "Facebook"} ID: {item.providerPostId}</Text> : null}

@@ -1,6 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { publishAffiliateCommentOnce } from "../marketplaceAutoReviewAffiliateComment";
+import { publishAffiliateCommentOnce, queueAffiliateCommentForConfirmation } from "../marketplaceAutoReviewAffiliateComment";
+
+describe("queueAffiliateCommentForConfirmation", () => {
+  it("marks the link as waiting for Facebook processing instead of publishing immediately", async () => {
+    const metadata: Record<string, unknown> = {};
+    const persist = vi.fn(async (patch: Record<string, unknown>) => { Object.assign(metadata, patch); });
+
+    await expect(queueAffiliateCommentForConfirmation({
+      metadata,
+      affiliateUrl: "https://example.com/item",
+      persist,
+    })).resolves.toBe("waiting_for_facebook");
+
+    expect(metadata).toMatchObject({
+      affiliateCommentStatus: "waiting_for_facebook",
+      affiliateLinkStatus: "comment_waiting_for_facebook",
+    });
+  });
+});
 
 describe("publishAffiliateCommentOnce", () => {
   it("publishes the affiliate URL once and records the Meta comment id", async () => {

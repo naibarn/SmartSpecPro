@@ -77,7 +77,7 @@ describe("Auto Review Reel publishing from the final render", () => {
       const result = rows.get(table) ?? [];
       return { where: () => ({
         limit: async () => result,
-        orderBy: () => ({ limit: async () => result }),
+        orderBy: () => Object.assign([...result], { limit: async () => result }),
       }) };
     });
     getDb.mockResolvedValue({ select: () => ({ from }), insert: () => ({ values: inserted }), update: () => ({ set: updated }) });

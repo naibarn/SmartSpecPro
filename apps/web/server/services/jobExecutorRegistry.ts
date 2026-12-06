@@ -81,6 +81,12 @@ import {
   MARKETPLACE_AUTO_REVIEW_PHOTO_POST_JOB_TYPE,
   marketplaceAutoReviewPhotoPostWorkerInputSchema,
 } from "./marketplaceAutoReviewPhotoPostService";
+import {
+  executeMarketplaceAutoReviewAffiliateCommentCheck,
+  MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT,
+  MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_JOB_TYPE,
+  marketplaceAutoReviewAffiliateCommentJobInputSchema,
+} from "./marketplaceAutoReviewAffiliateCommentJob";
 import { executeLegacyComplianceMediaScan } from "./legacyComplianceMediaScanService";
 
 export type JobExecutorRegistration = {
@@ -1296,6 +1302,26 @@ defaultJobExecutorRegistry.register({
     }));
     await reporter.assertActive(lease);
     return { output: { postId: input.data.postId, runId: input.data.runId, publicationStatus: result.status, providerPostId: "providerPostId" in result ? result.providerPostId ?? null : null } };
+  },
+});
+
+defaultJobExecutorRegistry.register({
+  jobType: MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_JOB_TYPE,
+  executionClass: "short",
+  contractVersions: new Set([MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT]),
+  executor: async ({ context, reporter, lease }) => {
+    const input = marketplaceAutoReviewAffiliateCommentJobInputSchema.safeParse(context.input);
+    if (!input.success || !context.tenantId || !Number.isSafeInteger(context.requestedByUserId) || Number(context.requestedByUserId) <= 0) {
+      throw new Error("MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_JOB_INPUT_INVALID");
+    }
+    await reporter.progress(lease, { progress: 5, stage: "facebook_processing_check" });
+    const result = await executeMarketplaceAutoReviewAffiliateCommentCheck({
+      tenantId: context.tenantId,
+      userId: Number(context.requestedByUserId),
+      job: input.data,
+    });
+    await reporter.assertActive(lease);
+    return { output: { postId: input.data.postId, ...result } };
   },
 });
 

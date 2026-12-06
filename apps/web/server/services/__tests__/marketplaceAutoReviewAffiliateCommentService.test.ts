@@ -76,4 +76,40 @@ describe("Auto Review affiliate comment publishing", () => {
       affiliateUrl: "https://shop.example/item?aff=tracking",
     }));
   });
+
+  it("allows the automatic follow-up only after the worker confirms Facebook processing is stable", async () => {
+    const metadata = {
+      source: "marketplace_auto_review_reels",
+      externalVideoId: "video-91",
+      snapshot: {
+        affiliateMode: "first_comment",
+        affiliateUrl: "https://shop.example/item?aff=tracking",
+      },
+      affiliateCommentStatus: "waiting_for_facebook",
+      affiliateLinkStatus: "comment_waiting_for_facebook",
+    };
+    const row = {
+      post: { id: 91, status: "published", providerPostId: "story-91", updatedAt: new Date(), metadata },
+      page: { providerPageId: "123", status: "active", selectedForPublishing: true, encryptedPageAccessToken: "encrypted-token", tokenExpiresAt: null },
+      connection: { provider: "meta", status: "active", grantedScopes: ["pages_manage_engagement"], metadata: { permissionVerificationStatus: "verified" } },
+    };
+    const select = vi.fn(() => ({
+      from: () => ({
+        innerJoin: () => ({
+          innerJoin: () => ({ where: () => ({ limit: async () => [row] }) }),
+        }),
+      }),
+    }));
+    mocks.getDb.mockResolvedValue({ select, update: vi.fn(() => ({ set: () => ({ where: async () => undefined }) })) });
+
+    await expect(postAffiliateCommentOnPublishedAutoReview({
+      tenantId: "tenant-1",
+      userId: 42,
+      postId: 91,
+      format: "reels",
+      confirmFacebookProcessingReady: true,
+    })).resolves.toEqual({ status: "published", postId: 91 });
+
+    expect(mocks.publishAffiliateCommentOnce).toHaveBeenCalledWith(expect.objectContaining({ objectId: "video-91" }));
+  });
 });

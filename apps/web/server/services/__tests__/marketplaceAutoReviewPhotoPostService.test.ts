@@ -19,6 +19,10 @@ import {
   confirmMarketplaceAutoReviewPhotoPostAbsent,
   canConfirmMarketplaceAutoReviewPhotoPostAbsent,
 } from "../marketplaceAutoReviewPhotoPostService";
+import {
+  MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT,
+  MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_JOB_TYPE,
+} from "../marketplaceAutoReviewAffiliateCommentJob";
 
 const { getDb, listPublishingPages, storageStreamFile, createControlPlaneJob, decrypt, publishFacebookPagePhoto, readFacebookPagePhoto, validateLegacyCommercialPublish } = vi.hoisted(() => ({
   getDb: vi.fn(),
@@ -85,6 +89,10 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
 
   it("registers a distinct photo publisher job in the canonical worker registry", () => {
     expect(defaultJobExecutorRegistry.resolve("social.facebook.photo.publish", "feature-187-v1")).toBeDefined();
+    expect(defaultJobExecutorRegistry.resolve(
+      MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_JOB_TYPE,
+      MARKETPLACE_AUTO_REVIEW_AFFILIATE_COMMENT_CONTRACT,
+    )).toBeDefined();
   });
 
   it("resolves only a completed image stored under the same tenant and Auto Review run", () => {
@@ -97,6 +105,7 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
       storageKey: IMAGE_KEY,
       imageUrl: `/api/storage/files/${IMAGE_KEY.split("/").map(encodeURIComponent).join("/")}`,
       sourceLabel: "ภาพจากต้นฉบับ",
+      repairRequested: false,
     });
     expect(() => resolveMarketplaceAutoReviewPhotoVariant(runMetadata(), {
       tenantId: TENANT_ID,

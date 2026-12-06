@@ -38,8 +38,7 @@ import {
   publishInstagramReelContainer,
   uploadInstagramReelBinary,
 } from "./instagramReelsPublishGateway";
-import { queueAffiliateCommentForConfirmation } from "./marketplaceAutoReviewAffiliateComment";
-import { postAffiliateCommentOnPublishedAutoReview } from "./marketplaceAutoReviewAffiliateCommentService";
+import { queueMarketplaceAutoReviewAffiliateCommentAfterPublish } from "./marketplaceAutoReviewAffiliateCommentJob";
 import { assertR2StorageActive, storagePutFromPath, storageStreamFile } from "../storage";
 import {
   buildMarketplaceAutoReviewReelsCompositionFfmpegArgs,
@@ -116,56 +115,27 @@ async function queueAndPublishReelsAffiliateComment(input: {
 }) {
   if (record(input.metadata.snapshot).targetPlatform === "instagram") return "not_applicable" as const;
   if (record(input.metadata.snapshot).affiliateMode !== "first_comment") return null;
-
-  await queueAffiliateCommentForConfirmation({
+  return queueMarketplaceAutoReviewAffiliateCommentAfterPublish({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    postId: input.postId,
+    format: "reels",
     metadata: input.metadata,
     affiliateUrl: input.affiliateUrl,
+    targetPlatform: "facebook",
+    page: input.page,
+    connection: input.connection,
     persist: async patch => {
       Object.assign(input.metadata, patch);
       await input.db.update(socialPosts)
         .set({ metadata: input.metadata, updatedAt: new Date() })
-        .where(eq(socialPosts.id, input.postId));
+        .where(and(
+          eq(socialPosts.id, input.postId),
+          eq(socialPosts.tenantId, input.tenantId),
+          eq(socialPosts.createdByUserId, input.userId),
+        ));
     },
   });
-
-  const connectionMetadata = record(input.connection.metadata);
-  const hasCommentPermission = input.connection.provider === "meta" &&
-    input.connection.status === "active" &&
-    connectionMetadata.permissionVerificationStatus === "verified" &&
-    Array.isArray(input.connection.grantedScopes) &&
-    input.connection.grantedScopes.includes("pages_manage_engagement") &&
-    input.page.status === "active" &&
-    input.page.selectedForPublishing &&
-    Boolean(input.page.encryptedPageAccessToken) &&
-    !(input.page.tokenExpiresAt && input.page.tokenExpiresAt.getTime() <= Date.now());
-  if (!hasCommentPermission || input.metadata.affiliateCommentStatus !== "pending_confirmation") {
-    return input.metadata.affiliateCommentStatus ?? "pending_confirmation";
-  }
-
-  try {
-    const result = await postAffiliateCommentOnPublishedAutoReview({
-      tenantId: input.tenantId,
-      userId: input.userId,
-      postId: input.postId,
-      format: "reels",
-      confirmPendingConfirmation: true,
-    });
-    return result.status;
-  } catch (error) {
-    const reasonCode = error instanceof TRPCError ? record(error.cause).reasonCode : null;
-    const commentFailureCode = typeof reasonCode === "string" ? reasonCode : "COMMENT_ACTION_REQUIRED";
-    const nextMetadata = {
-      ...input.metadata,
-      affiliateCommentStatus: "needs_user_action",
-      affiliateCommentFailureCode: commentFailureCode,
-      affiliateLinkStatus: commentFailureCode === "META_COMMENT_PERMISSION_MISSING" ? "comment_permission_missing" : "manual_handoff",
-    };
-    Object.assign(input.metadata, nextMetadata);
-    await input.db.update(socialPosts)
-      .set({ metadata: nextMetadata, updatedAt: new Date() })
-      .where(eq(socialPosts.id, input.postId));
-    return "needs_user_action";
-  }
 }
 
 function record(value: unknown): RunMetadata {
