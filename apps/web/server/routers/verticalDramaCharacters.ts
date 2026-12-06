@@ -552,22 +552,47 @@ function slugifyForCharacterKey(value: string): string {
 /**
  * Appends `-2`, `-3`, ... until `baseKey` is not already present in
  * `usedKeys`; mutates nothing, caller adds the result to `usedKeys` itself.
- * Byte-identical duplicate of `verticalDramaCharacterVariantPlanner.ts`'s own
- * helper of the same name (same non-exported-private reasoning as
- * `slugifyForCharacterKey` above).
+ * Used by manual character, variant, and twin creation to avoid leaking the
+ * series' unique-key constraint as an internal-server error.
  */
 function generateUniqueCharacterKey(
   baseKey: string,
   usedKeys: Set<string>
 ): string {
-  const base = baseKey.trim() || "character";
+  const base = (baseKey.trim() || "character").slice(0, 64);
   let key = base;
   let suffix = 2;
   while (usedKeys.has(key)) {
-    key = `${base}-${suffix}`;
+    const suffixText = `-${suffix}`;
+    key = `${base.slice(0, 64 - suffixText.length)}${suffixText}`;
     suffix += 1;
   }
   return key;
+}
+
+function isCharacterKeyUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const candidate = error as {
+    code?: unknown;
+    constraint?: unknown;
+    constraint_name?: unknown;
+    cause?: unknown;
+  };
+  const cause =
+    candidate.cause && typeof candidate.cause === "object"
+      ? (candidate.cause as {
+          code?: unknown;
+          constraint?: unknown;
+          constraint_name?: unknown;
+        })
+      : undefined;
+  return (
+    (candidate.code ?? cause?.code) === "23505" &&
+    (candidate.constraint ??
+      candidate.constraint_name ??
+      cause?.constraint ??
+      cause?.constraint_name) === "vds_character_key_unique"
+  );
 }
 
 /**
@@ -2895,6 +2920,7 @@ export const verticalDramaCharactersRouter = router({
       seriesScope.extend({
         characterKey: z.string().trim().min(1).max(64),
         name: z.string().trim().min(1).max(255),
+        ageRange: z.string().trim().max(255).optional(),
         role: z.string().trim().max(100).optional(),
         narrativeRole: narrativeRoleSchema.optional(),
         roleTier: roleTierSchema.optional(),
@@ -2924,38 +2950,73 @@ export const verticalDramaCharactersRouter = router({
       const seriesId = parseId(input.seriesId, "series id");
       await loadOwnedSeries(tenantId, userId, seriesId);
 
-      const [row] = await db
-        .insert(verticalDramaCharacters)
-        .values({
-          tenantId,
-          userId,
-          seriesId,
-          characterKey: input.characterKey,
-          name: input.name,
-          role: input.role ?? null,
-          narrativeRole: input.narrativeRole ?? null,
-          roleTier: input.roleTier ?? null,
-          occupation: input.occupation ?? input.role ?? null,
-          roleVisualIntent: input.roleVisualIntent ?? null,
-          roleProvenance:
-            input.roleProvenance ??
-            (input.narrativeRole && input.roleTier
-              ? "user_confirmed"
-              : "ai_assigned"),
-          roleReviewStatus:
-            input.roleReviewStatus ??
-            (input.narrativeRole && input.roleTier
-              ? "ready"
-              : "needs_role_review"),
-          data: mergeCharacterRegionOverrideIntoData(input.data ?? {}, {
-            region: input.region,
-            ethnicityText: input.ethnicityText,
-            castingPreferences: input.castingPreferences,
-          }),
-        } as typeof verticalDramaCharacters.$inferInsert)
-        .returning();
+      const data = mergeCharacterRegionOverrideIntoData(
+        {
+          ...(input.data ?? {}),
+          ...(input.ageRange ? { ageRange: input.ageRange } : {}),
+        },
+        {
+          region: input.region,
+          ethnicityText: input.ethnicityText,
+          castingPreferences: input.castingPreferences,
+        }
+      );
 
-      return { character: characterRowToDto(row as VerticalDramaCharacterRow) };
+      let characterKey = input.characterKey;
+      let row: VerticalDramaCharacterRow | undefined;
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        try {
+          const [inserted] = await db
+            .insert(verticalDramaCharacters)
+            .values({
+              tenantId,
+              userId,
+              seriesId,
+              characterKey,
+              name: input.name,
+              role: input.role ?? null,
+              narrativeRole: input.narrativeRole ?? null,
+              roleTier: input.roleTier ?? null,
+              occupation: input.occupation ?? input.role ?? null,
+              roleVisualIntent: input.roleVisualIntent ?? null,
+              roleProvenance:
+                input.roleProvenance ??
+                (input.narrativeRole && input.roleTier
+                  ? "user_confirmed"
+                  : "ai_assigned"),
+              roleReviewStatus:
+                input.roleReviewStatus ??
+                (input.narrativeRole && input.roleTier
+                  ? "ready"
+                  : "needs_role_review"),
+              data,
+            } as typeof verticalDramaCharacters.$inferInsert)
+            .returning();
+          row = inserted as VerticalDramaCharacterRow;
+          break;
+        } catch (error) {
+          if (!isCharacterKeyUniqueViolation(error)) throw error;
+          const usedKeys = await loadSeriesCharacterKeys(
+            tenantId,
+            userId,
+            seriesId
+          );
+          usedKeys.add(characterKey);
+          characterKey = generateUniqueCharacterKey(
+            input.characterKey,
+            usedKeys
+          );
+        }
+      }
+
+      if (!row) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Could not allocate a unique character key. Please retry.",
+        });
+      }
+
+      return { character: characterRowToDto(row) };
     }),
 
   /** Update an existing character's editable fields (tenant + user scoped). */

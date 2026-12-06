@@ -2744,6 +2744,7 @@ export function VerticalDramaCharacterStockPanel({
   const [newName, setNewName] = useState("");
   const [newKey, setNewKey] = useState("");
   const [newRole, setNewRole] = useState("");
+  const [newAgeRange, setNewAgeRange] = useState("");
   const [newRoleTier, setNewRoleTier] = useState<RoleTier | "">("");
   /** Newly-generated portrait URLs keyed by characterId — only populated for
    *  this session's freshly-generated images (see `generateImageMutation`).
@@ -3697,6 +3698,7 @@ export function VerticalDramaCharacterStockPanel({
         setNewName("");
         setNewKey("");
         setNewRole("");
+        setNewAgeRange("");
         setNewRoleTier("");
         setNewCastingPreferences(
           VERTICAL_DRAMA_CHARACTER_CASTING_FORM_DEFAULTS
@@ -12655,6 +12657,22 @@ export function VerticalDramaCharacterStockPanel({
                   />
                 </div>
                 <div className="flex flex-col gap-1">
+                  <Label htmlFor="vd-char-age-range" className="text-xs">
+                    {t(lang, "ช่วงอายุ", "Age range")}
+                  </Label>
+                  <Input
+                    id="vd-char-age-range"
+                    value={newAgeRange}
+                    onChange={e => setNewAgeRange(e.target.value)}
+                    placeholder={t(
+                      lang,
+                      "เช่น 25 ปี หรือวัย 25–30 ปี",
+                      "e.g. 25 years old or late 20s"
+                    )}
+                    maxLength={255}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
                   <Label htmlFor="vd-char-role-tier" className="text-xs">
                     {t(
                       lang,
@@ -12869,6 +12887,7 @@ export function VerticalDramaCharacterStockPanel({
                       name: newName.trim(),
                       characterKey: newKey.trim(),
                       role: newRole.trim() || undefined,
+                      ageRange: newAgeRange.trim() || undefined,
                       roleTier: newRoleTier || undefined,
                       castingPreferences:
                         buildVerticalDramaCharacterCastingPreferences(
