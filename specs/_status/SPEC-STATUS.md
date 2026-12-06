@@ -1,8 +1,8 @@
 <!-- GENERATED FROM spec-index.json; DO NOT EDIT -->
 # Repository Spec Status
 
-- Discovered records: 504
-- Canonical `spec.md` records: 344
+- Discovered records: 507
+- Canonical `spec.md` records: 346
 - Global index invariant: PASS
 - Declared status/relationship claims are evidence candidates; they do not set authority or continuation.
 
@@ -370,6 +370,8 @@
 | [325 SmartAIHub Zero-Trust & Always-on Agent Security Architecture](specs/feature/325-smartaihub-zero-trust-always-on-agent-security) | CANONICAL_SPEC | ACTIVE_CANONICAL | VALIDATION_PENDING | CONTINUE_REQUIRED | LOW | UNKNOWN | PROPOSED_NOT_IMPLEMENTED | Retain SPECIFIED status. A future implementation task must realize the credential broker, identity controls and device protocol, then pass the guarded negative tests before enabling remote execution. |
 | [326 Feature 326: Vertical Drama Story-to-Book Studio and EPUB/PDF Export](specs/feature/326-smartaihub-vertical-drama-story-to-book-export) | CANONICAL_SPEC | ACTIVE_CANONICAL | VALIDATION_PENDING | CONTINUE_REQUIRED | LOW | VALIDATION_PENDING |  | Run authenticated Book Studio cover and episode-review flow, then isolated _dev database acceptance for source/asset ownership, job retries/cancellation, exports and storage readback. Preserve the shared smartspec database guard. |
 | [327 Shared Product Advertising Compliance Engine for SmartAIHub and SmartSIHub](specs/feature/327-smartaihub-product-advertising-compliance-engine) | CANONICAL_SPEC | ACTIVE_CANONICAL | PARTIAL_INTEGRATED | CONTINUE_REQUIRED | HIGH | PARTIAL | IMPLEMENTATION_IN_PROGRESS | Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL. |
+| [328 Auto Review Creative Production and Non-Blocking Quality Review](specs/feature/328-smartaihub-auto-review-creative-production) | CANONICAL_SPEC | ACTIVE_CANONICAL | PARTIAL_INTEGRATED | CONTINUE_REQUIRED | LOW | PASS | IN_PROGRESS | Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage. |
+| [329 Auto Review Emotional Direction Engine](specs/feature/329-smartaihub-auto-review-emotional-direction-engine) | CANONICAL_SPEC | ACTIVE_CANONICAL | DEPLOYED | MAINTENANCE_ONLY | HIGH | PASS | IN_PROGRESS | No EDE implementation remains. Reopen only for new provider-level emotion capability or additional acceptance scope. |
 | [— _candidates](specs/feature/_candidates) | COLLECTION_ENTRY_NO_SPEC | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [012 012-chat-agency-control-plane](specs/project/012-chat-agency-control-plane) | PROJECT_REQUIREMENTS | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [01 Spec: Chat Intent Router](specs/project/012-chat-agency-control-plane/requirements.deep-project/01-chat-intent-router) | PROJECT_REQUIREMENTS | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
@@ -508,6 +510,7 @@
 | [299 Spec 299: Presentation AI Layout Intelligence](specs/quick/299-presentation-ai-layout-intelligence) | CANONICAL_SPEC | DORMANT_UNRESOLVED | VALIDATION_PENDING | RECONCILIATION_REQUIRED | LOW | UNKNOWN |  | Review consolidated ambiguity evidence and assess current relevance. |
 | [300 300-marketplace-auto-review-worker-jobs](specs/quick/300-marketplace-auto-review-worker-jobs) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [301 301-social-caption-post-images](specs/quick/301-social-caption-post-images) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
+| [302 302-split-screen-marketplace-reels](specs/quick/302-split-screen-marketplace-reels) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [— enhanced-provider-budget-safety](specs/quick/enhanced-provider-budget-safety) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [— worker-overview-realtime](specs/quick/worker-overview-realtime) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [— Security Hardening Spec (2026-02-11)](specs/security/20260211) | CANONICAL_SPEC | ACTIVE_CANONICAL | VERIFIED | MAINTENANCE_ONLY | MEDIUM | PASS |  | No further implementation work is required for the external-image security acceptance criteria. Keep focused library/editor and URL policy regressions in the regression set. |

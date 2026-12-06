@@ -19,25 +19,26 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": null,
+    "expected_canonical_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
     "expected_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30"
   },
   "continuation": {
-    "next_action": "Run final regression and DEV verification, then record results.",
-    "next_ready_workunit": "verify-product-inspired-content-mode",
+    "next_action": "No EDE implementation remains. Reopen only for new provider-level emotion capability or additional acceptance scope.",
+    "next_ready_workunit": "none",
     "reactivation_predicate": null,
-    "resume_point": "REGRESSION_AND_DEV_VERIFICATION",
+    "resume_point": "DEPLOYED_VERIFIED",
     "waiting_predicate": null
   },
   "continuation_assessment": {
     "confidence": "HIGH",
-    "decision": "CONTINUE_REQUIRED",
+    "decision": "MAINTENANCE_ONLY",
     "evidence": [
-      "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#13",
-      "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+      "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+      "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+      "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx"
     ],
-    "next_action": "Complete scoped regression, no-new-guard audit, and authorized DEV release verification.",
-    "rationale": "The authorized implementation and requested DEV verification are in progress against the current Auto Review architecture.",
+    "next_action": "No EDE implementation remains. Reopen only for new provider-level emotion capability or additional acceptance scope.",
+    "rationale": "All 16 extracted normative and acceptance requirements have implementation and fresh verification evidence bound to the integrated source SHA; DEV release is healthy. Known unrelated baseline test failures and provider-level expression limits are documented.",
     "residual_requirements": []
   },
   "dependencies": {
@@ -47,12 +48,14 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": null,
-    "environment": null,
-    "evidence": [],
-    "required": false,
-    "source_sha": null,
-    "status": "UNKNOWN"
+    "artifact_digest": "sha256:8e7cd0ee4e7cb141a8865000e2a298355d9e89534759b8e0f01afd02d51fe531",
+    "environment": "legacy-debian-dev",
+    "evidence": [
+      "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md"
+    ],
+    "required": true,
+    "source_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+    "status": "PASS"
   },
   "disposition": {
     "confidence": "HIGH",
@@ -64,7 +67,7 @@
     "rationale": "The user explicitly requested active implementation; repository audit confirms the Auto Review flow and existing extension points.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 5,
+  "generation": 8,
   "identity": {
     "canonical_path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md",
     "digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
@@ -81,27 +84,36 @@
     "title": "Auto Review Emotional Direction Engine"
   },
   "implementation": {
-    "checkpoint_shas": [],
+    "checkpoint_shas": [
+      "9f4710c85c82d15f9da82a7419239e1fc1474059"
+    ],
     "mapping": [],
     "source_paths": [
       "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
       "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
-      "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+      "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+      "apps/web/server/routers/marketplaceCapture.ts",
+      "apps/web/server/services/marketplaceAutoReviewService.ts",
+      "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+      "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+      "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts"
     ],
     "started": true,
-    "status": "IN_PROGRESS"
+    "status": "INTEGRATED"
   },
   "integration": {
-    "canonical_ref": null,
-    "canonical_sha": null,
-    "integrated": false,
-    "integrated_at": null
+    "canonical_ref": "refs/heads/main",
+    "canonical_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+    "integrated": true,
+    "integrated_at": "2026-12-06T00:13:08Z"
   },
   "lifecycle": {
-    "current_state": "WORKING",
-    "previous_state": "VALIDATION_PENDING",
-    "state_evidence": [],
-    "updated_at": "2026-12-05T23:43:25.566557Z"
+    "current_state": "DEPLOYED",
+    "previous_state": "WORKING",
+    "state_evidence": [
+      "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md#DEV-deployment-evidence"
+    ],
+    "updated_at": "2026-12-06T00:13:08Z"
   },
   "manual_decisions": {
     "authority": {
@@ -119,13 +131,14 @@
     },
     "continuation_assessment": {
       "confidence": "HIGH",
-      "decision": "CONTINUE_REQUIRED",
+      "decision": "MAINTENANCE_ONLY",
       "evidence": [
-        "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#13",
-        "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+        "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+        "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+        "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx"
       ],
-      "next_action": "Complete scoped regression, no-new-guard audit, and authorized DEV release verification.",
-      "rationale": "The authorized implementation and requested DEV verification are in progress against the current Auto Review architecture.",
+      "next_action": "No EDE implementation remains. Reopen only for new provider-level emotion capability or additional acceptance scope.",
+      "rationale": "All 16 extracted normative and acceptance requirements have implementation and fresh verification evidence bound to the integrated source SHA; DEV release is healthy. Known unrelated baseline test failures and provider-level expression limits are documented.",
       "residual_requirements": []
     },
     "disposition": {
@@ -139,14 +152,486 @@
       "value": "ACTIVE_CANONICAL"
     },
     "lifecycle": {
-      "current_state": "WORKING",
-      "previous_state": "VALIDATION_PENDING",
-      "state_evidence": [],
-      "updated_at": "2026-12-05T23:43:25.566557Z"
+      "current_state": "DEPLOYED",
+      "previous_state": "WORKING",
+      "state_evidence": [
+        "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md#DEV-deployment-evidence"
+      ],
+      "updated_at": "2026-12-06T00:13:08Z"
+    },
+    "reconciliation_confidence": {
+      "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+      "value": "HIGH"
+    },
+    "requirements": {
+      "AC-329-01": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L374"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L374",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "ae14b956113f79019f6aa2278e988f5a695091bf9eaad3ca36a848e0e24409dc",
+        "requirement_id": "AC-329-01",
+        "requirement_text": "- **AC-329-01** — Keep every existing Auto Review tone ID and choice, add the requested stable emotion IDs from one shared registry, and expose the optional content mode separately from Primary Emotion, Secondary Emotion, Intensity, Delivery Style, and Emotional Arc in the existing setup screen.",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "AC-329-02": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L375"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L375",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "68d4a5c7f8bc18e81c038fdf782078b3233e81f05a7a6cc38d3252dcebceaadf",
+        "requirement_id": "AC-329-02",
+        "requirement_text": "- **AC-329-02** — Accept and persist the new configuration as optional run metadata using the existing `referenceAnchors`/JSON metadata contract; do not require a schema migration or rewrite legacy runs.",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "AC-329-03": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L376"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L376",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "e391d49088c5d897bd6f057a2b53e017eb1ea3d8354a340432338d338becb860",
+        "requirement_id": "AC-329-03",
+        "requirement_text": "- **AC-329-03** — Resolve Auto and scene directions with local deterministic logic from available product/story context. Bind optional scene metadata to real shot IDs and do not add or reorder scenes.",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "AC-329-04": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L377"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L377",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "7a2262210549a5088d803f0fced230bf8c95786096e2d0d804767c714e198025",
+        "requirement_id": "AC-329-04",
+        "requirement_text": "- **AC-329-04** — Add concise direction to the existing script/storyboard and image/video prompt composition. Product-inspired mode must allow scenes with or without the product and must not become a product sales pitch. Reuse the existing script request and prompt budgets; use voice/video adapter controls only when already supported.",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "AC-329-05": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L378"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L378",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "bafc7259686f927a3ad41a5463e99c9145802db4f57e4d0dfd5bded9825dbf64",
+        "requirement_id": "AC-329-05",
+        "requirement_text": "- **AC-329-05** — On missing, malformed, unknown, unsupported, timed-out, or throwing emotional enrichment, use the current prompt and current workflow behavior. Fault-injection evidence must show that core generation continues and no EDE retry or provider call is added.",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "AC-329-06": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L379"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L379",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/shared/marketplaceAutoReview/contracts.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "71e14b3ab792cc2dc25371189b6a6032153abe06f73b90e0079d0dfebf628706",
+        "requirement_id": "AC-329-06",
+        "requirement_text": "- **AC-329-06** — Preserve old clients, presets, projects, retries, resumes, and artifacts when optional fields are absent or unknown; preserve all existing compliance, security, publishing, tenant, and provider failure behavior.",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "AC-329-07": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L380"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L380",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "f0128f3168cadc4c3942afad03e9c48cf6a39ef36eff0bd14a80980a0eac1456",
+        "requirement_id": "AC-329-07",
+        "requirement_text": "- **AC-329-07** — Regression, integration, UI, and fault-injection checks must prove that EDE adds no runtime guard, gate, approval, mandatory validation, quality threshold, prerequisite stage, mandatory model/provider call, or emotion-triggered regeneration.",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "AC-329-08": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L381"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L381",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "scripts/release-linux-web.sh",
+          "apps/web/scripts/linux_backend_release.py"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "dc498cf2681e157bcafcbd5519261a664f09ed165b6eb3767358567349f05822",
+        "requirement_id": "AC-329-08",
+        "requirement_text": "- **AC-329-08** — Verify the implementation on the registered `legacy-debian-dev` target (`smartaihub.app`, Debian `smartspec-web.service`, port 3000) using the existing Linux release controller; do not route this change through Cloudflare or the future production target.",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "AC-329-09": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L382"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L382",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "c19f5d27c919676f8b406f93db7d27f4f195b66ae244c24eccf458d167b9f458",
+        "requirement_id": "AC-329-09",
+        "requirement_text": "- **AC-329-09** — Add `product_inspired` as an optional content mode separate from emotion/tone. The UI visibly distinguishes and summarizes Product Review vs. Content from Product. It treats the product/category as a creative seed for engaging non-sales stories or useful topics; product mention/appearance is optional per scene (including no appearance across the whole clip), legacy default remains `product_review`, and all behavior is best-effort with no new gate, model call, stage, or regeneration.",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "REQ-178FEA5B3DA9": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L259"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L259",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "f7e503c88b5a243031dc72782eecd3fb9e0ce3341967560dace4a7f1f03d6f5d",
+        "requirement_id": "REQ-178FEA5B3DA9",
+        "requirement_text": "2. หากต้องให้ AI วาง emotional plan ให้รวมใน request สร้าง script/storyboard เดิมโดยไม่เปลี่ยน required output contract ของ artifact เดิม",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "REQ-297F4FFC3614": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L34"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L34",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "f6dd88be2542dc422ea458f45fe996889e22dbb015e3c40b592f0e98a03110d1",
+        "requirement_id": "REQ-297F4FFC3614",
+        "requirement_text": "4. MUST NOT บังคับ regenerate, retry, re-render, re-approve หรือย้อนขั้นตอน เพราะอารมณ์ไม่ตรงกับแผนหรือคะแนนคุณภาพต่ำ",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "REQ-2C4E92492A5E": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L32"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L32",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "81c853f88c9cd6dc748236490df9d42f117de0422f02ab0640f8ab1bae222296",
+        "requirement_id": "REQ-2C4E92492A5E",
+        "requirement_text": "2. MUST NOT เพิ่ม Guard, Gate, Mandatory Approval, Mandatory Validation, hard quality threshold, preflight blocking check, human review หรือสถานะ Waiting/Blocked ใหม่เพื่อรอผลด้านอารมณ์",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "REQ-7117DDEA980F": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L170"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L170",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "f260962061ee1f416d3f46b3fdb16af039ec0bb56e8992a854b3ac12a4bca98e",
+        "requirement_id": "REQ-7117DDEA980F",
+        "requirement_text": "- สร้างคำแนะนำนี้ในคำขอ Story และ prompt ภาพ/วิดีโอที่มีอยู่แล้ว ไม่เพิ่ม model call, required output field, stage, scene, validation หรือ regeneration",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "REQ-AAD836E82ACA": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L370"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L370",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "45e7240c4e5ccfa6baa35a3ef70ed78a5c33422809fd7b2460cf8a5534794808",
+        "requirement_id": "REQ-AAD836E82ACA",
+        "requirement_text": "Absolute implementation constraint: Do not introduce any new runtime blocking guard, gate, approval, mandatory validation, quality threshold, required regeneration, required model call, or prerequisite pipeline stage for emotional direction. Emotional direction is optional, best-effort creative enrichment. Preserve all existing compliance, security and core error handling. A failure in enrichment must not prevent any operation that the existing workflow could otherwise complete.",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "REQ-AD0268528FFC": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L146"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L146",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "ca3c2a58e5624c04989685a2ff1e0409e371e98c9548849457fb618170aea593",
+        "requirement_id": "REQ-AD0268528FFC",
+        "requirement_text": "ใช้จุดประกอบ prompt ที่มีอยู่จริง ส่งต่อ direction เท่าที่ provider รองรับ โดยไม่เพิ่ม required fields ใน request ของ provider",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "REQ-BF1F489574E7": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L33"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L33",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/routers/marketplaceCapture.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "requirement_digest": "d485d0d50b3019d4291af3a24e34c5b009afad3d248ee0e37507fc1bf610d812",
+        "requirement_id": "REQ-BF1F489574E7",
+        "requirement_text": "3. MUST NOT reject หรือ abort การสร้าง script, storyboard, image, audio, video, render, export หรือ workflow อื่นที่ทำงานได้ตามระบบเดิม เพราะ metadata อารมณ์ขาดหาย ไม่ถูกต้อง ไม่รองรับ หรือไม่ผ่านเกณฑ์สร้างสรรค์",
+        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts"
+        ],
+        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      }
     }
   },
   "reconciliation": {
-    "confidence": "LOW",
+    "confidence": "HIGH",
     "inferred_fields": [
       "authority.status",
       "disposition.value",
@@ -247,12 +732,7 @@
       "requirements",
       "verification"
     ],
-    "unproven_fields": [
-      "current relevance",
-      "implementation equivalence",
-      "deployment reality",
-      "acceptance"
-    ]
+    "unproven_fields": []
   },
   "relevance_assessment": {
     "active_references": [],
@@ -354,23 +834,29 @@
     "successor_or_supersession": "UNASSESSED"
   },
   "requirements_summary": {
-    "applicable": 0,
+    "applicable": 16,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
-    "pass": 0,
+    "pass": 16,
     "total": 16,
-    "unresolved": 16
+    "unresolved": 0
   },
   "schema_version": 1,
-  "updated_at": "2026-12-05T23:58:26.471879Z",
+  "updated_at": "2026-12-06T00:16:33.814052Z",
   "verification": {
-    "baseline_issues": [],
-    "evidence": [],
-    "freshness": "UNKNOWN",
-    "required_profiles": [],
-    "sha": null,
-    "status": "UNKNOWN",
+    "baseline_issues": [
+      "Six related suites: 178 passed, 90 pre-existing failures; identical count before and after EDE."
+    ],
+    "evidence": [
+      "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md"
+    ],
+    "freshness": "FRESH",
+    "required_profiles": [
+      "package"
+    ],
+    "sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+    "status": "PASS",
     "task_regressions": []
   }
 }

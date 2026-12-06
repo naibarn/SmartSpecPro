@@ -2,11 +2,11 @@
 # 329 — Auto Review Emotional Direction Engine
 
 - Disposition: `ACTIVE_CANONICAL` (HIGH)
-- Lifecycle: `WORKING`
-- Continuation: `CONTINUE_REQUIRED` (HIGH)
-- Requirements: 0 pass / 16 unresolved of 16
-- Next action: Complete scoped regression, no-new-guard audit, and authorized DEV release verification.
-- Manifest generation: 5
+- Lifecycle: `DEPLOYED`
+- Continuation: `MAINTENANCE_ONLY` (HIGH)
+- Requirements: 16 pass / 0 unresolved of 16
+- Next action: No EDE implementation remains. Reopen only for new provider-level emotion capability or additional acceptance scope.
+- Manifest generation: 8
 
 ## Source-declared status and relationship claims
 

@@ -4148,6 +4148,21 @@
       "spec_id": "325"
     },
     {
+      "authority": "ACTIVE_CANONICAL",
+      "confidence": "LOW",
+      "declared_claim_count": 5,
+      "next_action": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
+      "path": "specs/feature/328-smartaihub-auto-review-creative-production",
+      "priority": "R4_STATUS_CLAIM",
+      "record_key": "canonical:specs/feature/328-smartaihub-auto-review-creative-production",
+      "reference_counts": {
+        "DOCUMENTATION_OR_CONFIG": 0,
+        "SOURCE": 0,
+        "TEST": 0
+      },
+      "spec_id": "328"
+    },
+    {
       "authority": "UNRESOLVED",
       "confidence": "UNRESOLVED",
       "declared_claim_count": 0,
@@ -5518,6 +5533,15 @@
     {
       "confidence": "LOW",
       "decision": "CONTINUE_REQUIRED",
+      "path": "specs/feature/328-smartaihub-auto-review-creative-production",
+      "priority": "P1",
+      "rationale": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
+      "record_key": "canonical:specs/feature/328-smartaihub-auto-review-creative-production",
+      "spec_id": "328"
+    },
+    {
+      "confidence": "LOW",
+      "decision": "CONTINUE_REQUIRED",
       "path": "specs/feature/038-Citation-Gated-Content-Quality",
       "priority": "P3",
       "rationale": "Keep SPEC-038 PARTIAL_INTEGRATED at 8 PASS / 98 OPEN. Do not dispatch the closed Lane 2 CMS KPI workunit until one of its exact blocker predicates is satisfied and its evidence is validated against canonical sources. Find and assign another independent eligible workunit separately.",
@@ -5541,6 +5565,15 @@
       "rationale": "No further implementation work is required. Keep the focused silence detection UI and FFmpeg tests in the regression set.",
       "record_key": "canonical:specs/feature/296-silence-detection",
       "spec_id": "296"
+    },
+    {
+      "confidence": "HIGH",
+      "decision": "MAINTENANCE_ONLY",
+      "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine",
+      "priority": "P4",
+      "rationale": "No EDE implementation remains. Reopen only for new provider-level emotion capability or additional acceptance scope.",
+      "record_key": "canonical:specs/feature/329-smartaihub-auto-review-emotional-direction-engine",
+      "spec_id": "329"
     },
     {
       "confidence": "MEDIUM",
