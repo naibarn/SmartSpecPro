@@ -19,11 +19,11 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
-    "expected_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30"
+    "expected_canonical_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+    "expected_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837"
   },
   "continuation": {
-    "next_action": "No EDE implementation remains. Reopen only for new provider-level emotion capability or additional acceptance scope.",
+    "next_action": "Auto Review implementation and DEV verification are complete; reopen only for new accepted scope or provider-level emotional controls.",
     "next_ready_workunit": "none",
     "reactivation_predicate": null,
     "resume_point": "DEPLOYED_VERIFIED",
@@ -48,13 +48,15 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:8e7cd0ee4e7cb141a8865000e2a298355d9e89534759b8e0f01afd02d51fe531",
+    "artifact_digest": "sha256:95450ddfcacd474c5836329b2f892347d51246f29f0841a15a214bcd54f4edcb",
     "environment": "legacy-debian-dev",
     "evidence": [
-      "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json",
+      "https://smartaihub.app/",
+      "https://smartaihub.app/healthz"
     ],
     "required": true,
-    "source_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+    "source_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
     "status": "PASS"
   },
   "disposition": {
@@ -67,25 +69,25 @@
     "rationale": "The user explicitly requested active implementation; repository audit confirms the Auto Review flow and existing extension points.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 8,
+  "generation": 11,
   "identity": {
     "canonical_path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md",
-    "digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+    "digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
     "metadata": {
       "implementation_last_touched_at": null,
-      "last_evidence_at": "2026-12-05T23:58:26.471879Z",
+      "last_evidence_at": "2026-12-07T03:19:18.908611Z",
       "last_runtime_reference_at": null,
-      "spec_created_at": null,
-      "spec_last_changed_at": null
+      "spec_created_at": "2026-12-06T07:05:29+07:00",
+      "spec_last_changed_at": "2026-12-07T10:13:40+07:00"
     },
-    "revision": "0.1",
+    "revision": "0.4",
     "slug": "329-smartaihub-auto-review-emotional-direction-engine",
     "spec_id": "329",
     "title": "Auto Review Emotional Direction Engine"
   },
   "implementation": {
     "checkpoint_shas": [
-      "9f4710c85c82d15f9da82a7419239e1fc1474059"
+      "c3864efec0c6224f41d3cb2e3859a8e36c11751b"
     ],
     "mapping": [],
     "source_paths": [
@@ -95,25 +97,27 @@
       "apps/web/server/routers/marketplaceCapture.ts",
       "apps/web/server/services/marketplaceAutoReviewService.ts",
       "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+      "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
       "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
-      "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts"
+      "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+      "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
     ],
     "started": true,
     "status": "INTEGRATED"
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+    "canonical_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
     "integrated": true,
-    "integrated_at": "2026-12-06T00:13:08Z"
+    "integrated_at": "2026-12-07T10:13:40+07:00"
   },
   "lifecycle": {
     "current_state": "DEPLOYED",
-    "previous_state": "WORKING",
+    "previous_state": "DEPLOYING",
     "state_evidence": [
-      "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md#DEV-deployment-evidence"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
     ],
-    "updated_at": "2026-12-06T00:13:08Z"
+    "updated_at": "2026-12-07T03:17:35.891984Z"
   },
   "manual_decisions": {
     "authority": {
@@ -153,280 +157,663 @@
     },
     "lifecycle": {
       "current_state": "DEPLOYED",
-      "previous_state": "WORKING",
+      "previous_state": "DEPLOYING",
       "state_evidence": [
-        "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md#DEV-deployment-evidence"
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
       ],
-      "updated_at": "2026-12-06T00:13:08Z"
+      "updated_at": "2026-12-07T03:17:35.891984Z"
     },
     "reconciliation_confidence": {
-      "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+      "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
       "value": "HIGH"
     },
     "requirements": {
       "AC-329-01": {
         "applicability": "APPLICABLE",
         "authority_refs": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L374"
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L387"
         ],
-        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L374",
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L387",
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
           "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
-          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx"
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
         "requirement_digest": "ae14b956113f79019f6aa2278e988f5a695091bf9eaad3ca36a848e0e24409dc",
         "requirement_id": "AC-329-01",
         "requirement_text": "- **AC-329-01** — Keep every existing Auto Review tone ID and choice, add the requested stable emotion IDs from one shared registry, and expose the optional content mode separately from Primary Emotion, Secondary Emotion, Intensity, Delivery Style, and Emotional Arc in the existing setup screen.",
-        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
-        "successor_mapping": [],
-        "verification_evidence": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
-          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx"
-        ],
-        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
-      },
-      "AC-329-02": {
-        "applicability": "APPLICABLE",
-        "authority_refs": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L375"
-        ],
-        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L375",
-        "blocker": null,
-        "current_relevance": "CURRENT",
-        "evidence_freshness": "FRESH",
-        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
-        "final_state": "PASS",
-        "implementation_evidence": [
-          "apps/web/server/routers/marketplaceCapture.ts",
-          "apps/web/server/services/marketplaceAutoReviewService.ts",
-          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts"
-        ],
-        "implementation_status": "IMPLEMENTED",
-        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
-        "requirement_digest": "68d4a5c7f8bc18e81c038fdf782078b3233e81f05a7a6cc38d3252dcebceaadf",
-        "requirement_id": "AC-329-02",
-        "requirement_text": "- **AC-329-02** — Accept and persist the new configuration as optional run metadata using the existing `referenceAnchors`/JSON metadata contract; do not require a schema migration or rewrite legacy runs.",
-        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
-        "successor_mapping": [],
-        "verification_evidence": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
-          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
-          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts"
-        ],
-        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
-      },
-      "AC-329-03": {
-        "applicability": "APPLICABLE",
-        "authority_refs": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L376"
-        ],
-        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L376",
-        "blocker": null,
-        "current_relevance": "CURRENT",
-        "evidence_freshness": "FRESH",
-        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
-        "final_state": "PASS",
-        "implementation_evidence": [
-          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
-          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
-        ],
-        "implementation_status": "IMPLEMENTED",
-        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
-        "requirement_digest": "e391d49088c5d897bd6f057a2b53e017eb1ea3d8354a340432338d338becb860",
-        "requirement_id": "AC-329-03",
-        "requirement_text": "- **AC-329-03** — Resolve Auto and scene directions with local deterministic logic from available product/story context. Bind optional scene metadata to real shot IDs and do not add or reorder scenes.",
-        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
-        "successor_mapping": [],
-        "verification_evidence": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
-          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
-          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
-        ],
-        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
-      },
-      "AC-329-04": {
-        "applicability": "APPLICABLE",
-        "authority_refs": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L377"
-        ],
-        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L377",
-        "blocker": null,
-        "current_relevance": "CURRENT",
-        "evidence_freshness": "FRESH",
-        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
-        "final_state": "PASS",
-        "implementation_evidence": [
-          "apps/web/server/services/marketplaceAutoReviewService.ts",
-          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
-        ],
-        "implementation_status": "IMPLEMENTED",
-        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
-        "requirement_digest": "7a2262210549a5088d803f0fced230bf8c95786096e2d0d804767c714e198025",
-        "requirement_id": "AC-329-04",
-        "requirement_text": "- **AC-329-04** — Add concise direction to the existing script/storyboard and image/video prompt composition. Product-inspired mode must allow scenes with or without the product and must not become a product sales pitch. Reuse the existing script request and prompt budgets; use voice/video adapter controls only when already supported.",
-        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
-        "successor_mapping": [],
-        "verification_evidence": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
-          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
-          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts"
-        ],
-        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
-      },
-      "AC-329-05": {
-        "applicability": "APPLICABLE",
-        "authority_refs": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L378"
-        ],
-        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L378",
-        "blocker": null,
-        "current_relevance": "CURRENT",
-        "evidence_freshness": "FRESH",
-        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
-        "final_state": "PASS",
-        "implementation_evidence": [
-          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
-          "apps/web/server/services/marketplaceAutoReviewService.ts"
-        ],
-        "implementation_status": "IMPLEMENTED",
-        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
-        "requirement_digest": "bafc7259686f927a3ad41a5463e99c9145802db4f57e4d0dfd5bded9825dbf64",
-        "requirement_id": "AC-329-05",
-        "requirement_text": "- **AC-329-05** — On missing, malformed, unknown, unsupported, timed-out, or throwing emotional enrichment, use the current prompt and current workflow behavior. Fault-injection evidence must show that core generation continues and no EDE retry or provider call is added.",
-        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
-        "successor_mapping": [],
-        "verification_evidence": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
-          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
-          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
-          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
-        ],
-        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
-      },
-      "AC-329-06": {
-        "applicability": "APPLICABLE",
-        "authority_refs": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L379"
-        ],
-        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L379",
-        "blocker": null,
-        "current_relevance": "CURRENT",
-        "evidence_freshness": "FRESH",
-        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
-        "final_state": "PASS",
-        "implementation_evidence": [
-          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
-          "apps/web/shared/marketplaceAutoReview/contracts.ts",
-          "apps/web/server/services/marketplaceAutoReviewService.ts"
-        ],
-        "implementation_status": "IMPLEMENTED",
-        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
-        "requirement_digest": "71e14b3ab792cc2dc25371189b6a6032153abe06f73b90e0079d0dfebf628706",
-        "requirement_id": "AC-329-06",
-        "requirement_text": "- **AC-329-06** — Preserve old clients, presets, projects, retries, resumes, and artifacts when optional fields are absent or unknown; preserve all existing compliance, security, publishing, tenant, and provider failure behavior.",
-        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
-        "successor_mapping": [],
-        "verification_evidence": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
-          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
-          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts"
-        ],
-        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
-      },
-      "AC-329-07": {
-        "applicability": "APPLICABLE",
-        "authority_refs": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L380"
-        ],
-        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L380",
-        "blocker": null,
-        "current_relevance": "CURRENT",
-        "evidence_freshness": "FRESH",
-        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
-        "final_state": "PASS",
-        "implementation_evidence": [
-          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
-          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts"
-        ],
-        "implementation_status": "IMPLEMENTED",
-        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
-        "requirement_digest": "f0128f3168cadc4c3942afad03e9c48cf6a39ef36eff0bd14a80980a0eac1456",
-        "requirement_id": "AC-329-07",
-        "requirement_text": "- **AC-329-07** — Regression, integration, UI, and fault-injection checks must prove that EDE adds no runtime guard, gate, approval, mandatory validation, quality threshold, prerequisite stage, mandatory model/provider call, or emotion-triggered regeneration.",
-        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
-        "successor_mapping": [],
-        "verification_evidence": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
-          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
-          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
-          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
-          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx"
-        ],
-        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
-      },
-      "AC-329-08": {
-        "applicability": "APPLICABLE",
-        "authority_refs": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L381"
-        ],
-        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L381",
-        "blocker": null,
-        "current_relevance": "CURRENT",
-        "evidence_freshness": "FRESH",
-        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
-        "final_state": "PASS",
-        "implementation_evidence": [
-          "scripts/release-linux-web.sh",
-          "apps/web/scripts/linux_backend_release.py"
-        ],
-        "implementation_status": "IMPLEMENTED",
-        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
-        "requirement_digest": "dc498cf2681e157bcafcbd5519261a664f09ed165b6eb3767358567349f05822",
-        "requirement_id": "AC-329-08",
-        "requirement_text": "- **AC-329-08** — Verify the implementation on the registered `legacy-debian-dev` target (`smartaihub.app`, Debian `smartspec-web.service`, port 3000) using the existing Linux release controller; do not route this change through Cloudflare or the future production target.",
-        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
-        "successor_mapping": [],
-        "verification_evidence": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md"
-        ],
-        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
-      },
-      "AC-329-09": {
-        "applicability": "APPLICABLE",
-        "authority_refs": [
-          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L382"
-        ],
-        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L382",
-        "blocker": null,
-        "current_relevance": "CURRENT",
-        "evidence_freshness": "FRESH",
-        "evidence_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
-        "final_state": "PASS",
-        "implementation_evidence": [
-          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
-          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts"
-        ],
-        "implementation_status": "IMPLEMENTED",
-        "next_action": "No further EDE implementation action; reopen only for new supported provider capability or additional acceptance scope.",
-        "requirement_digest": "c19f5d27c919676f8b406f93db7d27f4f195b66ae244c24eccf458d167b9f458",
-        "requirement_id": "AC-329-09",
-        "requirement_text": "- **AC-329-09** — Add `product_inspired` as an optional content mode separate from emotion/tone. The UI visibly distinguishes and summarizes Product Review vs. Content from Product. It treats the product/category as a creative seed for engaging non-sales stories or useful topics; product mention/appearance is optional per scene (including no appearance across the whole clip), legacy default remains `product_review`, and all behavior is best-effort with no new gate, model call, stage, or regeneration.",
-        "source_spec_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
         "successor_mapping": [],
         "verification_evidence": [
           "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
           "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
-          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
         ],
-        "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-02": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L388"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L388",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "68d4a5c7f8bc18e81c038fdf782078b3233e81f05a7a6cc38d3252dcebceaadf",
+        "requirement_id": "AC-329-02",
+        "requirement_text": "- **AC-329-02** — Accept and persist the new configuration as optional run metadata using the existing `referenceAnchors`/JSON metadata contract; do not require a schema migration or rewrite legacy runs.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-03": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L389"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L389",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "e391d49088c5d897bd6f057a2b53e017eb1ea3d8354a340432338d338becb860",
+        "requirement_id": "AC-329-03",
+        "requirement_text": "- **AC-329-03** — Resolve Auto and scene directions with local deterministic logic from available product/story context. Bind optional scene metadata to real shot IDs and do not add or reorder scenes.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-04": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L390"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L390",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "7a2262210549a5088d803f0fced230bf8c95786096e2d0d804767c714e198025",
+        "requirement_id": "AC-329-04",
+        "requirement_text": "- **AC-329-04** — Add concise direction to the existing script/storyboard and image/video prompt composition. Product-inspired mode must allow scenes with or without the product and must not become a product sales pitch. Reuse the existing script request and prompt budgets; use voice/video adapter controls only when already supported.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-05": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L391"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L391",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "bafc7259686f927a3ad41a5463e99c9145802db4f57e4d0dfd5bded9825dbf64",
+        "requirement_id": "AC-329-05",
+        "requirement_text": "- **AC-329-05** — On missing, malformed, unknown, unsupported, timed-out, or throwing emotional enrichment, use the current prompt and current workflow behavior. Fault-injection evidence must show that core generation continues and no EDE retry or provider call is added.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-06": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L392"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L392",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/shared/marketplaceAutoReview/contracts.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "71e14b3ab792cc2dc25371189b6a6032153abe06f73b90e0079d0dfebf628706",
+        "requirement_id": "AC-329-06",
+        "requirement_text": "- **AC-329-06** — Preserve old clients, presets, projects, retries, resumes, and artifacts when optional fields are absent or unknown; preserve all existing compliance, security, publishing, tenant, and provider failure behavior.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-07": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L393"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L393",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "f0128f3168cadc4c3942afad03e9c48cf6a39ef36eff0bd14a80980a0eac1456",
+        "requirement_id": "AC-329-07",
+        "requirement_text": "- **AC-329-07** — Regression, integration, UI, and fault-injection checks must prove that EDE adds no runtime guard, gate, approval, mandatory validation, quality threshold, prerequisite stage, mandatory model/provider call, or emotion-triggered regeneration.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-08": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L394"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L394",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "scripts/release-linux-web.sh",
+          "apps/web/scripts/linux_backend_release.py",
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "dc498cf2681e157bcafcbd5519261a664f09ed165b6eb3767358567349f05822",
+        "requirement_id": "AC-329-08",
+        "requirement_text": "- **AC-329-08** — Verify the implementation on the registered `legacy-debian-dev` target (`smartaihub.app`, Debian `smartspec-web.service`, port 3000) using the existing Linux release controller; do not route this change through Cloudflare or the future production target.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-09": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L395"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L395",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "c19f5d27c919676f8b406f93db7d27f4f195b66ae244c24eccf458d167b9f458",
+        "requirement_id": "AC-329-09",
+        "requirement_text": "- **AC-329-09** — Add `product_inspired` as an optional content mode separate from emotion/tone. The UI visibly distinguishes and summarizes Product Review vs. Content from Product. It treats the product/category as a creative seed for engaging non-sales stories or useful topics; product mention/appearance is optional per scene (including no appearance across the whole clip), legacy default remains `product_review`, and all behavior is best-effort with no new gate, model call, stage, or regeneration.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-10": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L396"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L396",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "5f4c4d1b97e048c8b45222c8dc8a15aa11bb515ed04f28f5c322c44378e9aec5",
+        "requirement_id": "AC-329-10",
+        "requirement_text": "- **AC-329-10** — `product_inspired` ideas and scripts stay anchored to the broad category inferred from the clearest product type in existing product facts; an adjacent attribute cannot replace the category as the central topic. In `product_review`, existing prompts request a strong, truthful first-beat hook and a clear positive audience-fit recommendation when supported by supplied facts, without default distrust framing, invented claims, or workflow gates.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-11": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L397"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L397",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "a3bee16b49c3ebdebecaa4a8af3fe6ea3cb784947c794a851ef011017b9141f3",
+        "requirement_id": "AC-329-11",
+        "requirement_text": "- **AC-329-11** — Concept selection presents three materially distinct options; uses an existing per-run variation cue and any available concept history to reduce repeats across runs; gives each option a concrete premise, specific angle, a 2–4 sentence story summary, and a dialogue preview that shows the idea's development. This remains prompt-only guidance in the existing call with no schema addition, validation, threshold, retry, regeneration, or blocking behavior.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "AC-329-12": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L398"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L398",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "ded7c5d67cbaafb9ce3ffa8968ca6a60751e1a538d36cffd3beee6d7efbd1a21",
+        "requirement_id": "AC-329-12",
+        "requirement_text": "- **AC-329-12** — Auto Review video prompts begin with a language-matched equivalent of “ไม่แสดง subtitle และไม่มีการขยับปากพูดพร้อมกัน”; only the active speaker moves their mouth. This changes only prompt text/order in the existing generation flow and adds no output validator, retry, regeneration, or blocking guard.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "REQ-0B9BD4A00C24": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L36"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L36",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "f6dd88be2542dc422ea458f45fe996889e22dbb015e3c40b592f0e98a03110d1",
+        "requirement_id": "REQ-0B9BD4A00C24",
+        "requirement_text": "4. MUST NOT บังคับ regenerate, retry, re-render, re-approve หรือย้อนขั้นตอน เพราะอารมณ์ไม่ตรงกับแผนหรือคะแนนคุณภาพต่ำ",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "REQ-0C89124E0026": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L182"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L182",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "54f4750fc363a33b20593a466e17902b658004804e64915e9c8ebb575e35ad9b",
+        "requirement_id": "REQ-0C89124E0026",
+        "requirement_text": "คำแนะนำด้านความหลากหลายและรายละเอียดนี้เป็น prompt guidance ในคำขอเดิมเท่านั้น ห้ามเพิ่ม schema/required field, validator, threshold, retry, regeneration หรือขั้นตอนบังคับ; หากใช้ประวัติหรือ variation cue ไม่ได้ ให้สร้างแนวคิดจากข้อมูลปัจจุบันต่อไปตาม flow เดิม",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
       },
       "REQ-178FEA5B3DA9": {
         "applicability": "APPLICABLE",
@@ -454,6 +841,52 @@
           "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
         ],
         "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "REQ-21AD50BFAA50": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L383"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L383",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "45e7240c4e5ccfa6baa35a3ef70ed78a5c33422809fd7b2460cf8a5534794808",
+        "requirement_id": "REQ-21AD50BFAA50",
+        "requirement_text": "Absolute implementation constraint: Do not introduce any new runtime blocking guard, gate, approval, mandatory validation, quality threshold, required regeneration, required model call, or prerequisite pipeline stage for emotional direction. Emotional direction is optional, best-effort creative enrichment. Preserve all existing compliance, security and core error handling. A failure in enrichment must not prevent any operation that the existing workflow could otherwise complete.",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
       },
       "REQ-297F4FFC3614": {
         "applicability": "APPLICABLE",
@@ -512,6 +945,52 @@
         ],
         "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
       },
+      "REQ-5332AF46BEF9": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L272"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L272",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "f7e503c88b5a243031dc72782eecd3fb9e0ce3341967560dace4a7f1f03d6f5d",
+        "requirement_id": "REQ-5332AF46BEF9",
+        "requirement_text": "2. หากต้องให้ AI วาง emotional plan ให้รวมใน request สร้าง script/storyboard เดิมโดยไม่เปลี่ยน required output contract ของ artifact เดิม",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
       "REQ-7117DDEA980F": {
         "applicability": "APPLICABLE",
         "authority_refs": [
@@ -538,6 +1017,98 @@
           "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts"
         ],
         "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "REQ-8CFB1068454C": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L148"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L148",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "ca3c2a58e5624c04989685a2ff1e0409e371e98c9548849457fb618170aea593",
+        "requirement_id": "REQ-8CFB1068454C",
+        "requirement_text": "ใช้จุดประกอบ prompt ที่มีอยู่จริง ส่งต่อ direction เท่าที่ provider รองรับ โดยไม่เพิ่ม required fields ใน request ของ provider",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "REQ-93B63E512D31": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L34"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L34",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "81c853f88c9cd6dc748236490df9d42f117de0422f02ab0640f8ab1bae222296",
+        "requirement_id": "REQ-93B63E512D31",
+        "requirement_text": "2. MUST NOT เพิ่ม Guard, Gate, Mandatory Approval, Mandatory Validation, hard quality threshold, preflight blocking check, human review หรือสถานะ Waiting/Blocked ใหม่เพื่อรอผลด้านอารมณ์",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
       },
       "REQ-AAD836E82ACA": {
         "applicability": "APPLICABLE",
@@ -627,6 +1198,98 @@
           "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts"
         ],
         "verification_method": "Focused package tests, prompt/API/UI integration checks, fault injection, no-new-guard diff review, regression baseline comparison, and registered DEV deployment verification; see implementation report."
+      },
+      "REQ-D473A44D8EA7": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L174"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L174",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "f260962061ee1f416d3f46b3fdb16af039ec0bb56e8992a854b3ac12a4bca98e",
+        "requirement_id": "REQ-D473A44D8EA7",
+        "requirement_text": "- สร้างคำแนะนำนี้ในคำขอ Story และ prompt ภาพ/วิดีโอที่มีอยู่แล้ว ไม่เพิ่ม model call, required output field, stage, scene, validation หรือ regeneration",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
+      },
+      "REQ-E2D1B4DD52B2": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L35"
+        ],
+        "authority_source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md#L35",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
+          "apps/web/server/routers/marketplaceCapture.ts",
+          "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls.tsx",
+          "apps/web/client/src/pages/MarketplaceCaptureProductDetail.tsx",
+          "apps/web/server/services/marketplaceAutoReviewService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+          "apps/web/server/services/marketplaceAutoReviewUsedConcepts.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+          "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+          "apps/web/server/services/marketplaceAutoReviewVideoPromptSkillRunner.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further implementation action; reopen only for new accepted scope or provider-level emotional controls.",
+        "requirement_digest": "d485d0d50b3019d4291af3a24e34c5b009afad3d248ee0e37507fc1bf610d812",
+        "requirement_id": "REQ-E2D1B4DD52B2",
+        "requirement_text": "3. MUST NOT reject หรือ abort การสร้าง script, storyboard, image, audio, video, render, export หรือ workflow อื่นที่ทำงานได้ตามระบบเดิม เพราะ metadata อารมณ์ขาดหาย ไม่ถูกต้อง ไม่รองรับ หรือไม่ผ่านเกณฑ์สร้างสรรค์",
+        "source_spec_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md",
+          "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+          "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+          "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+          "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+          "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json"
+        ],
+        "verification_method": "Exact canonical source c3864efec0c6224f41d3cb2e3859a8e36c11751b. Vitest: existing EDE core scope 5 files, 10 passed (254 intentionally filtered); dedicated EDE controls UI 4/4 passed; Auto Review concept/content/story/video/emotion scope 7 files, 96/96 passed. Fault injection confirms a throwing optional direction resolver falls back to the base prompt and calls core generation once. Canonical Vite build exited 0. DEV release receipt reports DEPLOYED_VERIFIED/HEALTHY; public root and /healthz both returned HTTP 200."
       }
     }
   },
@@ -638,10 +1301,10 @@
       "continuation_assessment.decision"
     ],
     "mode": "AUTOMATED_CONSERVATIVE",
-    "reconciled_at": "2026-12-05T23:58:26.471879Z",
+    "reconciled_at": "2026-12-07T03:19:18.908611Z",
     "sources": [
       {
-        "digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md"
       },
@@ -661,19 +1324,24 @@
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "2be774df7d2e176eaa1e1f9d88e782340fa2c8e2bfec546d5ecce4abb8736cf4",
+        "digest": "fe8b20a36af4e7207b552d384b43816341f1a35a3dc03398f1b3dfd5ecf024cb",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/HANDOFF.md"
       },
       {
-        "digest": "7319e40e1de102087c0f9bc08a7b8d301d0f1f872cc304f9d1ab6d4b9b783640",
+        "digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json"
       },
       {
-        "digest": "b3f37827e051ab422a6ed7b57b83892c7a0a83e8f670a4d972a7fa52da8eabeb",
+        "digest": "35ed93c474fd143760ec2544f03c5c3e7e13548c427f375762130bb636d8a858",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/handoff_history.jsonl"
+      },
+      {
+        "digest": "b4e72c16d764df6a41170dfd6294c6fc4dbc713de6b309cb0d50f670dd45ed2a",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md"
       },
       {
         "digest": "2148342263a159b0f7d1913154140efd8b9c197a48c99e2068203d5a9c2d4884",
@@ -686,17 +1354,17 @@
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-01-registry-ui-api-persistence.md"
       },
       {
-        "digest": "cc5b4c5281a64483f05d8ad91a19726c3ab050ed7b1704462ae19d21f0bd6bce",
+        "digest": "e7d84e2e26abdcf3698dae8583f9cfc6aae82aef86855de161bddc274ae54c6d",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-02-story-and-scene-directions.md"
       },
       {
-        "digest": "1a3c30bca19161a15e80a46bf8ac6f4db12cdb4839588c77f20bc820904e181a",
+        "digest": "564c1bbed9222849f8b54a2147a27056e2252305589560619f7c10eea87b7e5a",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-03-cross-modal-best-effort.md"
       },
       {
-        "digest": "bb9d61171083668ec1b46b3d0b9f07288fb18e109e29115b4a0d7d46714e54e4",
+        "digest": "4fa09c87e3e8c7cf4850b1eb5ab10289f713da81786593a75bf62697ac721a46",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-04-regression-dev-evidence.md"
       },
@@ -706,13 +1374,55 @@
         "commit_hash": null,
         "commit_hash_length": 0,
         "confidence": "LOW",
-        "excerpt": "sections_state.section-01-registry-ui-api-persistence: in_progress; commit_hash=missing",
+        "excerpt": "sections_state.section-01-registry-ui-api-persistence: checkpointed; commit_hash=missing",
         "kind": "AUTHOR_DECLARED_CLAIM",
         "line": null,
         "section": "section-01-registry-ui-api-persistence",
         "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
-        "source_digest": "7319e40e1de102087c0f9bc08a7b8d301d0f1f872cc304f9d1ab6d4b9b783640",
-        "value": "in_progress"
+        "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-02-story-and-scene-directions: checkpointed; commit_hash=missing",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": null,
+        "section": "section-02-story-and-scene-directions",
+        "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+        "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-03-cross-modal-best-effort: checkpointed; commit_hash=missing",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": null,
+        "section": "section-03-cross-modal-best-effort",
+        "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+        "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-04-regression-dev-evidence: checkpointed; commit_hash=missing",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": null,
+        "section": "section-04-regression-dev-evidence",
+        "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+        "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+        "value": "checkpointed"
       },
       {
         "authority": "AUTHOR_ASSERTION_CANDIDATE",
@@ -722,7 +1432,7 @@
         "kind": "AUTHOR_DECLARED_CLAIM",
         "line": 7,
         "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md",
-        "source_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "source_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
         "value": "IN_PROGRESS"
       }
     ],
@@ -732,7 +1442,12 @@
       "requirements",
       "verification"
     ],
-    "unproven_fields": []
+    "unproven_fields": [
+      "current relevance",
+      "implementation equivalence",
+      "deployment reality",
+      "acceptance"
+    ]
   },
   "relevance_assessment": {
     "active_references": [],
@@ -747,12 +1462,51 @@
         "commit_hash": null,
         "commit_hash_length": 0,
         "confidence": "LOW",
-        "excerpt": "sections_state.section-01-registry-ui-api-persistence: in_progress; commit_hash=missing",
+        "excerpt": "sections_state.section-01-registry-ui-api-persistence: checkpointed; commit_hash=missing",
         "line": null,
         "section": "section-01-registry-ui-api-persistence",
         "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
-        "source_digest": "7319e40e1de102087c0f9bc08a7b8d301d0f1f872cc304f9d1ab6d4b9b783640",
-        "value": "in_progress"
+        "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-02-story-and-scene-directions: checkpointed; commit_hash=missing",
+        "line": null,
+        "section": "section-02-story-and-scene-directions",
+        "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+        "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-03-cross-modal-best-effort: checkpointed; commit_hash=missing",
+        "line": null,
+        "section": "section-03-cross-modal-best-effort",
+        "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+        "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+        "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-04-regression-dev-evidence: checkpointed; commit_hash=missing",
+        "line": null,
+        "section": "section-04-regression-dev-evidence",
+        "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+        "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+        "value": "checkpointed"
       },
       {
         "authority": "AUTHOR_ASSERTION_CANDIDATE",
@@ -761,14 +1515,14 @@
         "excerpt": "status: IN_PROGRESS",
         "line": 7,
         "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md",
-        "source_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "source_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
         "value": "IN_PROGRESS"
       }
     ],
     "deployment_reality": "UNVERIFIED",
     "evidence": [
       {
-        "digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md"
       },
@@ -788,19 +1542,24 @@
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "2be774df7d2e176eaa1e1f9d88e782340fa2c8e2bfec546d5ecce4abb8736cf4",
+        "digest": "fe8b20a36af4e7207b552d384b43816341f1a35a3dc03398f1b3dfd5ecf024cb",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/HANDOFF.md"
       },
       {
-        "digest": "7319e40e1de102087c0f9bc08a7b8d301d0f1f872cc304f9d1ab6d4b9b783640",
+        "digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json"
       },
       {
-        "digest": "b3f37827e051ab422a6ed7b57b83892c7a0a83e8f670a4d972a7fa52da8eabeb",
+        "digest": "35ed93c474fd143760ec2544f03c5c3e7e13548c427f375762130bb636d8a858",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/handoff_history.jsonl"
+      },
+      {
+        "digest": "b4e72c16d764df6a41170dfd6294c6fc4dbc713de6b309cb0d50f670dd45ed2a",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md"
       },
       {
         "digest": "2148342263a159b0f7d1913154140efd8b9c197a48c99e2068203d5a9c2d4884",
@@ -813,17 +1572,17 @@
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-01-registry-ui-api-persistence.md"
       },
       {
-        "digest": "cc5b4c5281a64483f05d8ad91a19726c3ab050ed7b1704462ae19d21f0bd6bce",
+        "digest": "e7d84e2e26abdcf3698dae8583f9cfc6aae82aef86855de161bddc274ae54c6d",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-02-story-and-scene-directions.md"
       },
       {
-        "digest": "1a3c30bca19161a15e80a46bf8ac6f4db12cdb4839588c77f20bc820904e181a",
+        "digest": "564c1bbed9222849f8b54a2147a27056e2252305589560619f7c10eea87b7e5a",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-03-cross-modal-best-effort.md"
       },
       {
-        "digest": "bb9d61171083668ec1b46b3d0b9f07288fb18e109e29115b4a0d7d46714e54e4",
+        "digest": "4fa09c87e3e8c7cf4850b1eb5ab10289f713da81786593a75bf62697ac721a46",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-04-regression-dev-evidence.md"
       }
@@ -834,28 +1593,42 @@
     "successor_or_supersession": "UNASSESSED"
   },
   "requirements_summary": {
-    "applicable": 16,
+    "applicable": 20,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
-    "pass": 16,
-    "total": 16,
+    "pass": 20,
+    "total": 20,
     "unresolved": 0
   },
   "schema_version": 1,
-  "updated_at": "2026-12-06T00:16:33.814052Z",
+  "updated_at": "2026-12-07T03:26:47.294574Z",
   "verification": {
     "baseline_issues": [
       "Six related suites: 178 passed, 90 pre-existing failures; identical count before and after EDE."
     ],
     "evidence": [
+      "apps/web/server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.concepts.test.ts",
+      "apps/web/server/services/__tests__/marketplaceAutoReviewUsedConcepts.test.ts",
+      "apps/web/server/services/__tests__/marketplaceAutoReviewStagedPipeline.test.ts",
+      "apps/web/server/services/__tests__/marketplaceAutoReviewVideoPromptBudget.integration.test.ts",
+      "apps/web/server/services/__tests__/marketplaceAutoReviewStoryboardMotion.test.ts",
+      "apps/web/shared/marketplaceAutoReview/__tests__/emotionalDirection.test.ts",
+      "apps/web/shared/hyperframes/__tests__/runtimeApiSchemas.test.ts",
+      "apps/web/server/services/__tests__/marketplaceAutoReviewService.test.ts",
+      "apps/web/client/src/components/marketplaceCapture/__tests__/StagedStoryConceptPicker.test.tsx",
+      "apps/web/client/src/components/marketplaceCapture/__tests__/MarketplaceAutoReviewEmotionalDirectionControls.test.tsx",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c3864efec0c6224f41d3cb2e3859a8e36c11751b-dd791125638c-867.json",
+      "https://smartaihub.app/",
+      "https://smartaihub.app/healthz",
       "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md"
     ],
     "freshness": "FRESH",
     "required_profiles": [
-      "package"
+      "package",
+      "integration"
     ],
-    "sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+    "sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
     "status": "PASS",
     "task_regressions": []
   }
