@@ -209,6 +209,50 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
     validateLegacyCommercialPublish.mockReset().mockResolvedValue({ commercial: true, checks: [] });
   });
 
+  it("publishes product-inspired Photo Posts without an affiliate URL or comment job", async () => {
+    const image = await (await import("sharp")).default({
+      create: { width: 3, height: 2, channels: 3, background: "white" },
+    }).png().toBuffer();
+    storageStreamFile.mockResolvedValue({ totalLength: image.length, contentType: "image/png", stream: Readable.from([image]) });
+    listPublishingPages.mockResolvedValue([{ id: 7, provider: "meta", publishingReady: true }]);
+    createControlPlaneJob.mockClear().mockResolvedValue({ jobId: "worker-job-no-affiliate" });
+    const metadata = runMetadata({ referenceAnchors: { contentMode: "product_inspired" } });
+    const selectedRows = [
+      [{ id: RUN_ID, tenantId: TENANT_ID, userId: 41, productId: "product-1", metadataJson: metadata }],
+      [{ id: "product-1" }],
+      [],
+      [],
+      [],
+      [{ metadata: { source: "marketplace_auto_review_photo_post", autoReviewRunId: RUN_ID } }],
+    ];
+    const insertValues = vi.fn(() => ({ returning: async () => [{ id: 12 }] }));
+    getDb.mockResolvedValue({
+      select: () => ({ from: () => ({ where: () => ({
+        limit: () => Promise.resolve(selectedRows.shift() ?? []),
+        orderBy: () => ({ limit: () => Promise.resolve(selectedRows.shift() ?? []) }),
+      }) }) }),
+      insert: () => ({ values: insertValues }),
+      update: () => ({ set: () => ({ where: async () => undefined }) }),
+    });
+
+    await expect(startMarketplaceAutoReviewPhotoPost({
+      tenantId: TENANT_ID, userId: 41, runId: RUN_ID, pageId: 7,
+      snapshot: {
+        variant: "caption_source", caption: "Story post", hashtags: [],
+        affiliateMode: "first_comment", commercialDisclosure: "",
+      },
+    })).resolves.toMatchObject({ postId: 12, jobId: "worker-job-no-affiliate", status: "queued" });
+
+    expect(insertValues).toHaveBeenCalledWith(expect.objectContaining({
+      contentLink: null,
+      metadata: expect.objectContaining({
+        affiliateLinkStatus: "none",
+        snapshot: expect.objectContaining({ affiliateMode: "none", affiliateUrl: null }),
+      }),
+    }));
+    expect(createControlPlaneJob).toHaveBeenCalledOnce();
+  });
+
   it("persists the canonical worker jobId returned by the control plane", async () => {
     const image = await (await import("sharp")).default({
       create: { width: 3, height: 2, channels: 3, background: "white" },

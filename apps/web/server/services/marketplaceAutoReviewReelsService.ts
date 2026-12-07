@@ -10,6 +10,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AUTO_REVIEW_PUBLISH_HASHTAG, AUTO_REVIEW_PUBLISH_MAX_HASHTAGS } from "../../shared/marketplaceAutoReview/publishingHashtags";
+import { resolveMarketplaceAutoReviewContentMode } from "../../shared/marketplaceAutoReview/emotionalDirection";
 
 import {
   libraryItems,
@@ -194,6 +195,11 @@ async function loadAuthoritativePackage(input: {
   }
 
   const runMetadata = record(run.metadataJson);
+  const referenceAnchors = record(runMetadata.referenceAnchors);
+  const contentMode = resolveMarketplaceAutoReviewContentMode({
+    contentMode: referenceAnchors.contentMode,
+    legacyEmotionalDirection: referenceAnchors.emotionalDirection,
+  });
   if (Object.keys(record(runMetadata.privateRenderDraft)).length > 0) {
     fail(
       "PRIVATE_RENDER_DRAFT_PROMOTION_REQUIRED",
@@ -318,7 +324,7 @@ async function loadAuthoritativePackage(input: {
     }
   }
   return {
-    run, caption, hashtags, affiliateUrl, renderJob,
+    run, caption, hashtags, affiliateUrl, contentMode, renderJob,
     artifact: selectedArtifact,
     expectedChecksum: selectedExpectedChecksum,
     expectedSize: selectedExpectedSize,
@@ -730,6 +736,7 @@ export async function getMarketplaceAutoReviewReelsReadiness(input: {
     savedCaption: pkg.caption,
     savedHashtags: pkg.hashtags,
     hasAffiliateLink: Boolean(pkg.affiliateUrl),
+    contentMode: pkg.contentMode,
     finalArtifactId: pkg.artifact.id,
     finalVideoUrl: storedMediaUrl(pkg.artifact.storageRef),
   };
@@ -779,9 +786,13 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
   if (!selectedPageReadiness?.publishingReady || selectedPageReadiness.provider !== "meta") {
     fail("FACEBOOK_PAGE_NOT_READY", selectedPageReadiness?.publishingIssue ?? "Select an active Facebook Page with verified publishing permission");
   }
+  const affiliateMode = targetPlatform === "facebook" && pkg.contentMode === "product_inspired" && !pkg.affiliateUrl &&
+      ["description", "first_comment"].includes(snapshot.affiliateMode)
+    ? "none"
+    : snapshot.affiliateMode;
   // First-comment permission is checked after publishing; the user's mode selection authorizes the comment.
-  if (["description", "first_comment"].includes(snapshot.affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
-  if (snapshot.affiliateMode === "none" && !snapshot.allowNoAffiliate) fail("NO_AFFILIATE_CONFIRMATION_REQUIRED", "Explicitly confirm publishing without the affiliate link");
+  if (["description", "first_comment"].includes(affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
+  if (affiliateMode === "none" && !snapshot.allowNoAffiliate && !(targetPlatform === "facebook" && pkg.contentMode === "product_inspired")) fail("NO_AFFILIATE_CONFIRMATION_REQUIRED", "Explicitly confirm publishing without the affiliate link");
   const sourcePublicationRows = await db.select({
     id: socialPosts.id,
     status: socialPosts.status,
@@ -844,10 +855,10 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     ...(snapshot.compositionArtifactId ? { compositionArtifactId: snapshot.compositionArtifactId } : {}),
     caption: snapshot.caption,
     hashtags: snapshot.hashtags,
-    affiliateUrl: snapshot.affiliateMode === "none" ? null : pkg.affiliateUrl,
+    affiliateUrl: affiliateMode === "none" ? null : pkg.affiliateUrl,
     targetPageId: input.pageId,
     targetPlatform,
-    affiliateMode: snapshot.affiliateMode,
+    affiliateMode,
     aiGenerated: snapshot.aiGenerated,
     commercialDisclosure: snapshot.commercialDisclosure,
     publicationFormat: targetPlatform === "instagram" ? "instagram_reel" : "facebook_reel",
@@ -885,9 +896,9 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
       (["failed", "needs_connection"].includes(existingPublicationStatus) && !existingMetadata.externalVideoId) ||
       recoveredQueueStatus === "failed" ||
       (existingMetadata.failureCode === "COMMERCIAL_PUBLISH_REVIEW_REQUIRED" && !existingMetadata.finishRequestedAt)
-    ) && snapshot.affiliateMode !== "manual_native"
+    ) && affiliateMode !== "manual_native"
   );
-  const needsQueueRepair = Boolean(existing && existingPublicationStatus === "queued" && !existingMetadata.publishingWorkerJobId && snapshot.affiliateMode !== "manual_native");
+  const needsQueueRepair = Boolean(existing && existingPublicationStatus === "queued" && !existingMetadata.publishingWorkerJobId && affiliateMode !== "manual_native");
   if (existing && !retryableWithoutExternalSession && !needsQueueRepair) {
     return { postId: existing.id, status: existingPublicationStatus, intentHash };
   }
@@ -899,7 +910,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     caption: snapshot.caption,
     hashtags: snapshot.hashtags,
     commercialDisclosure: snapshot.commercialDisclosure,
-    affiliateUrl: snapshot.affiliateMode === "description" ? canonical.affiliateUrl : null,
+    affiliateUrl: affiliateMode === "description" ? canonical.affiliateUrl : null,
   });
   const newMetadata = {
     source: "marketplace_auto_review_reels",
@@ -926,7 +937,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     videoPublicationStatus: (scheduledAt ? "scheduled" : "queued") satisfies ReelsPublishState,
     ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}),
     ...(scheduledAt ? { scheduleDispatchMode: "LOCAL_COMPLIANCE_GATE" } : {}),
-    affiliateLinkStatus: canonical.affiliateUrl ? (snapshot.affiliateMode === "first_comment" ? "pending_first_comment" : "pending") : "none",
+    affiliateLinkStatus: canonical.affiliateUrl ? (affiliateMode === "first_comment" ? "pending_first_comment" : "pending") : "none",
     commercialDisclosureStatus: snapshot.commercialDisclosure ? "included_in_description" : "not_provided",
     attributionVerificationStatus: "unverified",
     aiDisclosure: snapshot.aiGenerated,
@@ -938,7 +949,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
         status: scheduledAt ? "scheduled" : "draft",
         scheduledAt,
         contentText: description,
-        contentLink: snapshot.affiliateMode === "description" ? canonical.affiliateUrl : null,
+        contentLink: affiliateMode === "description" ? canonical.affiliateUrl : null,
         errorMessage: null,
         metadata: newMetadata,
         updatedAt: new Date(),
@@ -951,7 +962,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
         status: scheduledAt ? "scheduled" : "draft",
         scheduledAt,
         contentText: description,
-        contentLink: snapshot.affiliateMode === "description" ? canonical.affiliateUrl : null,
+        contentLink: affiliateMode === "description" ? canonical.affiliateUrl : null,
         mediaRefs: null,
         createdByUserId: input.userId,
         metadata: newMetadata,
@@ -970,7 +981,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
   }
   if (!post) fail("SOCIAL_POST_CREATE_FAILED", "Could not create publishing intent", "INTERNAL_SERVER_ERROR");
 
-  if (snapshot.affiliateMode === "manual_native") {
+  if (affiliateMode === "manual_native") {
     const [libraryItem] = pkg.run.resultLibraryItemId
       ? await db.select({ id: libraryItems.id }).from(libraryItems).where(and(
           eq(libraryItems.id, pkg.run.resultLibraryItemId),

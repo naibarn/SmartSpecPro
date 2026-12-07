@@ -5,6 +5,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AUTO_REVIEW_PUBLISH_HASHTAG, AUTO_REVIEW_PUBLISH_MAX_HASHTAGS } from "../../shared/marketplaceAutoReview/publishingHashtags";
+import { resolveMarketplaceAutoReviewContentMode } from "../../shared/marketplaceAutoReview/emotionalDirection";
 
 import {
   marketplaceAutoReviewRuns,
@@ -232,6 +233,11 @@ async function loadPhotoPackage(input: { db: Db; tenantId: string; userId: numbe
   assertMarketplaceAutoReviewPhotoRunOwnership(run, { tenantId: input.tenantId, userId: input.userId });
 
   const metadata = record(run.metadataJson);
+  const referenceAnchors = record(metadata.referenceAnchors);
+  const contentMode = resolveMarketplaceAutoReviewContentMode({
+    contentMode: referenceAnchors.contentMode,
+    legacyEmotionalDirection: referenceAnchors.emotionalDirection,
+  });
   const staged = record(metadata.stagedPipeline);
   const socialCaption = record(staged.socialCaption);
   // Use the caption supplied by the publish form for legacy runs that predate
@@ -261,6 +267,7 @@ async function loadPhotoPackage(input: { db: Db; tenantId: string; userId: numbe
     caption,
     hashtags,
     affiliateUrl: text(affiliate?.affiliateUrl),
+    contentMode,
     runMetadata: metadata,
   };
 }
@@ -315,6 +322,7 @@ export async function getMarketplaceAutoReviewPhotoPostReadiness(input: { tenant
     savedCaption: pkg.caption,
     savedHashtags: pkg.hashtags,
     hasAffiliateLink: Boolean(pkg.affiliateUrl),
+    contentMode: pkg.contentMode,
   };
 }
 
@@ -395,13 +403,17 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
   const pkg = await loadPhotoPackage({ db, tenantId: input.tenantId, userId: input.userId, runId: input.runId });
   const image = resolveMarketplaceAutoReviewPhotoVariant(pkg.runMetadata, { tenantId: input.tenantId, runId: pkg.run.id, variant: snapshot.variant });
   const selectedPage = await verifySelectedPage(input);
+  const affiliateMode = pkg.contentMode === "product_inspired" && !pkg.affiliateUrl &&
+      ["description", "first_comment"].includes(snapshot.affiliateMode)
+    ? "none"
+    : snapshot.affiliateMode;
   // First-comment permission is checked after publishing; the user's mode selection authorizes the comment.
   const inspected = await readAndInspectPhoto(image.storageKey);
-  if (["description", "first_comment"].includes(snapshot.affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
-  if (snapshot.affiliateMode === "none" && !snapshot.allowNoAffiliate) fail("NO_AFFILIATE_CONFIRMATION_REQUIRED", "Explicitly confirm publishing without the affiliate link");
+  if (["description", "first_comment"].includes(affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
+  if (affiliateMode === "none" && !snapshot.allowNoAffiliate && pkg.contentMode !== "product_inspired") fail("NO_AFFILIATE_CONFIRMATION_REQUIRED", "Explicitly confirm publishing without the affiliate link");
 
-  const affiliateUrl = snapshot.affiliateMode === "none" ? null : pkg.affiliateUrl;
-  const publishCaption = assertFacebookPhotoPostCaptionLength(composeFacebookPhotoPostCaption({ caption: snapshot.caption, hashtags: snapshot.hashtags, commercialDisclosure: snapshot.commercialDisclosure, affiliateUrl: snapshot.affiliateMode === "description" ? pkg.affiliateUrl : null }));
+  const affiliateUrl = affiliateMode === "none" ? null : pkg.affiliateUrl;
+  const publishCaption = assertFacebookPhotoPostCaptionLength(composeFacebookPhotoPostCaption({ caption: snapshot.caption, hashtags: snapshot.hashtags, commercialDisclosure: snapshot.commercialDisclosure, affiliateUrl: affiliateMode === "description" ? pkg.affiliateUrl : null }));
   const canonical = {
     tenantId: input.tenantId,
     userId: input.userId,
@@ -417,7 +429,7 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
     caption: snapshot.caption,
     hashtags: snapshot.hashtags,
     affiliateUrl,
-    affiliateMode: snapshot.affiliateMode,
+    affiliateMode,
     commercialDisclosure: snapshot.commercialDisclosure,
     scheduledAt: scheduledAt?.toISOString() ?? null,
     scheduleDispatchMode: scheduledAt ? "LOCAL_COMPLIANCE_GATE" : null,
@@ -529,21 +541,21 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
     imageChecksum: inspected.checksum,
     imageSizeBytes: inspected.size,
     imageContentType: inspected.contentType,
-    photoPublicationStatus: snapshot.affiliateMode === "manual_native" ? "needs_user_action" : scheduledAt ? "scheduled" : "queued",
+    photoPublicationStatus: affiliateMode === "manual_native" ? "needs_user_action" : scheduledAt ? "scheduled" : "queued",
     ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}),
     ...(scheduledAt ? { scheduleDispatchMode: "LOCAL_COMPLIANCE_GATE" } : {}),
-    affiliateLinkStatus: affiliateUrl ? (snapshot.affiliateMode === "manual_native" ? "manual_handoff" : snapshot.affiliateMode === "first_comment" ? "pending_first_comment" : "pending") : "none",
+    affiliateLinkStatus: affiliateUrl ? (affiliateMode === "manual_native" ? "manual_handoff" : affiliateMode === "first_comment" ? "pending_first_comment" : "pending") : "none",
     commercialDisclosureStatus: snapshot.commercialDisclosure ? "included_in_caption" : "not_provided",
     attributionVerificationStatus: "unverified",
     reconciliation: { state: "not_started" },
-    ...(snapshot.affiliateMode === "manual_native" ? { manualHandoff: { state: "prepared", selectedPhotoVariant: snapshot.variant, imageUrl: image.imageUrl, affiliateUrl: pkg.affiliateUrl, instructions: "เปิดภาพและข้อความตัวอย่างใน Auto Review แล้วนำไปเผยแพร่ใน Facebook Page โดยใช้ native product tag และ commercial partnership disclosure ของ Facebook" } } : {}),
+    ...(affiliateMode === "manual_native" ? { manualHandoff: { state: "prepared", selectedPhotoVariant: snapshot.variant, imageUrl: image.imageUrl, affiliateUrl: pkg.affiliateUrl, instructions: "เปิดภาพและข้อความตัวอย่างใน Auto Review แล้วนำไปเผยแพร่ใน Facebook Page โดยใช้ native product tag และ commercial partnership disclosure ของ Facebook" } } : {}),
   };
   let post: { id: number } | undefined;
   if (existing) {
-    [post] = await db.update(socialPosts).set({ status: scheduledAt ? "scheduled" : "draft", scheduledAt, contentText: publishCaption, contentLink: snapshot.affiliateMode === "description" ? pkg.affiliateUrl : null, errorMessage: null, metadata: newMetadata, updatedAt: new Date() }).where(eq(socialPosts.id, existing.id)).returning({ id: socialPosts.id });
+    [post] = await db.update(socialPosts).set({ status: scheduledAt ? "scheduled" : "draft", scheduledAt, contentText: publishCaption, contentLink: affiliateMode === "description" ? pkg.affiliateUrl : null, errorMessage: null, metadata: newMetadata, updatedAt: new Date() }).where(eq(socialPosts.id, existing.id)).returning({ id: socialPosts.id });
   } else {
     try {
-      [post] = await db.insert(socialPosts).values({ tenantId: input.tenantId, pageId: input.pageId, status: scheduledAt ? "scheduled" : "draft", scheduledAt, contentText: publishCaption, contentLink: snapshot.affiliateMode === "description" ? pkg.affiliateUrl : null, mediaRefs: null, createdByUserId: input.userId, metadata: newMetadata }).returning({ id: socialPosts.id });
+      [post] = await db.insert(socialPosts).values({ tenantId: input.tenantId, pageId: input.pageId, status: scheduledAt ? "scheduled" : "draft", scheduledAt, contentText: publishCaption, contentLink: affiliateMode === "description" ? pkg.affiliateUrl : null, mediaRefs: null, createdByUserId: input.userId, metadata: newMetadata }).returning({ id: socialPosts.id });
     } catch (error) {
       if ((error as { code?: unknown })?.code !== "23505") throw error;
       const [concurrent] = await db.select({ id: socialPosts.id, metadata: socialPosts.metadata }).from(socialPosts).where(whereIntent).limit(1);
@@ -552,7 +564,7 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
     }
   }
   if (!post) fail("SOCIAL_POST_CREATE_FAILED", "Could not create Photo Post intent", "INTERNAL_SERVER_ERROR");
-  if (snapshot.affiliateMode === "manual_native") return { postId: post.id, status: "needs_user_action" as const, intentHash, manualHandoff: true };
+  if (affiliateMode === "manual_native") return { postId: post.id, status: "needs_user_action" as const, intentHash, manualHandoff: true };
 
   try {
     const jobKeys = buildMarketplaceAutoReviewPublishJobKeys({ format: "photo", intentHash, attempt: publishAttempt, purpose: "publish" });

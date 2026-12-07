@@ -52,6 +52,7 @@ describe("Auto Review Reel publishing from the final render", () => {
 
   function mockPackage(overrides: {
     run?: Record<string, unknown>;
+    affiliate?: ReadonlyArray<Record<string, unknown>>;
     render?: ReadonlyArray<Record<string, unknown>>;
     artifacts?: ReadonlyArray<Record<string, unknown>>;
   } = {}) {
@@ -65,7 +66,7 @@ describe("Auto Review Reel publishing from the final render", () => {
         ...overrides.run,
       }]],
       [marketplaceProducts, [{ id: "product-1" }]],
-      [marketplaceProductAffiliateLinks, [{ affiliateUrl: "https://shop.example/item" }]],
+      [marketplaceProductAffiliateLinks, overrides.affiliate ?? [{ affiliateUrl: "https://shop.example/item" }]],
       [workerJobs, overrides.render ?? [{ id: "render-1", outputJson: { outputArtifactRef: { artifactId: artifact.id } } }]],
       [workerArtifacts, overrides.artifacts ?? [artifact]],
       [libraryItems, []],
@@ -117,6 +118,36 @@ describe("Auto Review Reel publishing from the final render", () => {
         input: expect.objectContaining({ postId: 15, runId: scope.runId }),
       }),
     }));
+  });
+
+  it("publishes product-inspired Reels without an affiliate URL and stores no comment follow-up", async () => {
+    const { inserted } = mockPackage({
+      run: { metadataJson: {
+        referenceAnchors: { contentMode: "product_inspired" },
+        stagedPipeline: { socialCaption: { caption: "Story", hashtags: ["story"] } },
+      } },
+      affiliate: [],
+    });
+
+    await expect(startMarketplaceAutoReviewReelsPublish({
+      ...publication,
+      snapshot: { ...publication.snapshot, caption: "Story", affiliateMode: "first_comment" },
+    })).resolves.toMatchObject({ postId: 15, jobId: "publish-job", status: "queued" });
+
+    expect(inserted).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: expect.objectContaining({
+        snapshot: expect.objectContaining({ affiliateMode: "none", affiliateUrl: null }),
+        affiliateLinkStatus: "none",
+      }),
+      contentLink: null,
+    }));
+  });
+
+  it("still requires an affiliate URL for product-review Reels", async () => {
+    mockPackage({ affiliate: [] });
+
+    await expect(startMarketplaceAutoReviewReelsPublish(publication)).rejects.toThrow("AFFILIATE_LINK_MISSING");
+    expect(createControlPlaneJob).not.toHaveBeenCalled();
   });
 
   it("queues a Reel without allowing the shared compliance gate to block it", async () => {
