@@ -258,7 +258,8 @@ describe("marketplace social post image generation billing", () => {
 
   it("reuses the saved prompt for a provider retry without running the prompt skill again", async () => {
     const reusablePrompt = {
-      imagePrompt: "Portrait studio photograph of the referenced product.",
+      imagePrompt:
+        "Portrait studio photograph of the referenced product.\n\nPRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product.",
       negativePrompt: "added text, watermark",
       model: "vision-model-a",
       provider: "openrouter",
@@ -275,7 +276,9 @@ describe("marketplace social post image generation billing", () => {
     expect(mocks.generateMarketplaceSocialImagePrompt).not.toHaveBeenCalled();
     expect(mocks.generateImageAsync).toHaveBeenCalledWith(
       expect.objectContaining({
-        prompt: expect.stringContaining(reusablePrompt.imagePrompt),
+        prompt: expect.stringContaining(
+          "Portrait studio photograph of the referenced product."
+        ),
       }),
       "worker-media-token"
     );
@@ -285,6 +288,31 @@ describe("marketplace social post image generation billing", () => {
     expect(mocks.deductCredits).toHaveBeenCalledTimes(1);
     expect(mocks.deductCredits).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 30, sourceType: "media_image" })
+    );
+  });
+
+  it("regenerates legacy saved prompts that can add brand logos outside the product", async () => {
+    const legacyPrompt = {
+      imagePrompt:
+        "Add a large V-WHITE logo and OFFICIAL STORE badge in the image header, with the product name in the headline.",
+      negativePrompt: "watermark",
+      model: "legacy-vision-model",
+      provider: "openrouter",
+      creditsUsed: 12,
+    };
+
+    await generateMarketplaceSocialPostImage({
+      ...params,
+      requestIdempotencyKey: "social-image-legacy-prompt-retry",
+      reusablePrompt: legacyPrompt,
+    });
+
+    expect(mocks.generateMarketplaceSocialImagePrompt).toHaveBeenCalledOnce();
+    const submittedPrompt = mocks.generateImageAsync.mock.calls[0][0].prompt;
+    expect(submittedPrompt).not.toContain("OFFICIAL STORE badge");
+    expect(submittedPrompt).not.toContain("V-WHITE logo");
+    expect(submittedPrompt).toContain(
+      "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product."
     );
   });
 

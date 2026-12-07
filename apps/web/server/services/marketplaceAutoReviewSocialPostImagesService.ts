@@ -294,7 +294,13 @@ export async function generateMarketplaceSocialPostImage(
   let providerCompleted = false;
   let taskId: string | null = null;
   let reusablePrompt = input.reusablePrompt ?? null;
-  if (reusablePrompt?.imagePrompt.includes(LEGACY_BRAND_FREE_PROMPT_MARKER)) {
+  if (
+    reusablePrompt &&
+    (!reusablePrompt.imagePrompt.includes(
+      MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE
+    ) ||
+      reusablePrompt.imagePrompt.includes(LEGACY_BRAND_FREE_PROMPT_MARKER))
+  ) {
     reusablePrompt = null;
   }
   let promptCreditsUsed = reusablePrompt?.creditsUsed ?? 0;
