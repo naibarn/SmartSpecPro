@@ -497,8 +497,8 @@ export const imageCandidateSchema = z.object({
   kind: z.enum(["main", "description", "review", "related", "unknown"]).default("unknown"),
   source: z.enum(["dom", "screenshot", "manual", "remote"]).default("dom"),
   position: z.number().int().min(0).optional(),
-  width: z.number().int().positive().optional(),
-  height: z.number().int().positive().optional(),
+  width: z.preprocess((value) => value === 0 ? undefined : value, z.number().int().positive().optional()),
+  height: z.preprocess((value) => value === 0 ? undefined : value, z.number().int().positive().optional()),
   selected: z.boolean().optional(),
   metadata: z.record(z.unknown()).optional(),
 });

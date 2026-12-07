@@ -431,8 +431,8 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.157";
-const EXTENSION_BUILD_LABEL = "2026-11-14";
+const EXTENSION_VERSION = "0.1.158";
+const EXTENSION_BUILD_LABEL = "2026-12-07";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_AUTO_SELECTED_IMAGE_SIDE = 100;
 const SMARTAIHUB_DRAG_MEDIA_MIME = "application/x-smartaihub-drag-media-id";
@@ -886,6 +886,15 @@ function userFriendlyErrorMessage(error: unknown, extensionOrigin?: string): str
     const details = parsed?.error ?? parsed;
     const code = details?.code;
     const message = details?.message;
+    const firstValidationIssue = Array.isArray(details?.details) ? details.details[0] : null;
+    const validationPath = Array.isArray(firstValidationIssue?.path)
+      ? firstValidationIssue.path.reduce((path: string, part: unknown) => typeof part === "number"
+        ? `${path}[${part}]`
+        : `${path}${path ? "." : ""}${String(part)}`, "")
+      : "";
+    const detailedMessage = typeof message === "string" && validationPath
+      ? `${message} (ฟิลด์: ${validationPath})`
+      : message;
     const context = [
       typeof details?.stage === "string" ? `ขั้นตอน: ${details.stage}` : "",
       typeof details?.captureId === "string" && details.captureId ? `Capture ID: ${details.captureId}` : "",
@@ -916,7 +925,7 @@ function userFriendlyErrorMessage(error: unknown, extensionOrigin?: string): str
     if (message === "local_ai_provider_not_allowed") {
       return withContext("Local AI provider is not selected. Choose Ollama for /api/chat, choose an OpenAI-compatible provider for /v1/chat/completions, or keep Auto with one of those endpoint paths.");
     }
-    if (typeof message === "string" && message.trim()) return withContext(message);
+    if (typeof detailedMessage === "string" && detailedMessage.trim()) return withContext(detailedMessage);
   } catch {
     // Raw message is already plain text.
   }
@@ -2254,6 +2263,7 @@ async function requestCaptureJson<T>(input: {
     requestId: responseRequestId,
     responseCode: apiError.code ?? undefined,
     responseMessage: typeof apiError.message === "string" ? apiError.message.slice(0, 360) : undefined,
+    responseDetails: Array.isArray(apiError.details) ? apiError.details.slice(0, 10) : undefined,
     imageMirror: payload?.imageMirror ? {
       status: payload.imageMirror.status,
       jobId: payload.imageMirror.jobId,
@@ -2280,6 +2290,7 @@ async function requestCaptureJson<T>(input: {
         message: typeof apiError.message === "string" && apiError.message.trim()
           ? apiError.message.trim().slice(0, 500)
           : `Server ตอบกลับ HTTP ${response.status} โดยไม่มีรายละเอียด error`,
+        details: Array.isArray(apiError.details) ? apiError.details.slice(0, 10) : undefined,
       },
     }));
   }
@@ -3742,7 +3753,17 @@ export default function App() {
       currentSelectedImageUrls.length === insightSelectedImageUrls.length &&
       currentSelectedImageUrls.every((url, index) => url === insightSelectedImageUrls[index])
     );
-    const selected = reviewedProduct.imageCandidates.filter((img) => img.selected).map((img, position) => ({ ...img, position, selected: true }));
+    const selectedCandidates = reviewedProduct.imageCandidates.filter((img) => img.selected);
+    const invalidImageDimensionCount = selectedCandidates.filter((image) =>
+      [image.width, image.height].some((dimension) => dimension != null && (!Number.isInteger(dimension) || dimension <= 0)),
+    ).length;
+    const selected = selectedCandidates.map(({ width, height, ...image }, position) => ({
+      ...image,
+      position,
+      selected: true,
+      ...(Number.isInteger(width) && Number(width) > 0 ? { width } : {}),
+      ...(Number.isInteger(height) && Number(height) > 0 ? { height } : {}),
+    }));
     const insightPreviewLines = productBrief ? [
       "",
       "AI Insight ที่จะแนบไปกับ capture:",
@@ -3853,6 +3874,7 @@ export default function App() {
     await appendDiagnosticLog("capture_upload_started", {
       platform: product.platform,
       imageCandidateCount: selected.length,
+      imageCandidatesWithOmittedDimensions: invalidImageDimensionCount,
       htmlBlockCount: htmlBlocks.length,
       rawHtmlIncluded: evidence.rawHtmlBlocks,
       domTextChars: domText.length,

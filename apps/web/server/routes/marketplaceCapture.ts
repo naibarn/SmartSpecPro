@@ -66,6 +66,20 @@ function sendError(res: Response, error: any) {
   const code = status >= 500
     ? "internal_error"
     : String(error?.code || (error instanceof z.ZodError ? "invalid_request" : "request_failed"));
+  const validationDetails = error instanceof z.ZodError
+    ? error.errors.slice(0, 10).map((issue) => ({
+      path: issue.path.map((part) => String(part)),
+      code: issue.code,
+      message: issue.message,
+    }))
+    : undefined;
+  if (validationDetails?.length) {
+    console.warn("[marketplace-capture] request validation failed", {
+      requestId,
+      status,
+      issues: validationDetails,
+    });
+  }
   if (status >= 500) {
     console.error("[marketplace-capture] request failed", {
       requestId,
@@ -82,6 +96,7 @@ function sendError(res: Response, error: any) {
       message: status >= 500
         ? "An unexpected server error stopped this capture. Contact support with the request ID to locate the detailed server log."
         : error instanceof z.ZodError ? error.errors[0]?.message ?? "Invalid request" : sanitizeMarketplaceErrorMessage(error?.message ?? "Request failed"),
+      ...(validationDetails?.length ? { details: validationDetails } : {}),
       retryable: Boolean(error?.retryable),
       requestId: requestId ?? undefined,
     },
