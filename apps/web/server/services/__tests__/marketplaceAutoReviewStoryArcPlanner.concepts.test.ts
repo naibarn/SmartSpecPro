@@ -57,11 +57,29 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
 
   beforeEach(() => {
     mockCallLLMStructured.mockReset();
-    mockCallLLMStructured.mockResolvedValue({
-      data: planData,
-      modelId: "planning-test-model",
-      providerName: "test-provider",
-    } as never);
+    mockCallLLMStructured.mockImplementation(async request => {
+      const userMessage = JSON.parse(request.userMessage) as {
+        shotsToReview?: Array<{ shotId: number }>;
+      };
+      if (userMessage.shotsToReview) {
+        return {
+          data: {
+            reviews: userMessage.shotsToReview.map(({ shotId }) => ({
+              shotId,
+              verdict: "natural",
+              issue: "none",
+            })),
+          },
+          modelId: "planning-test-model",
+          providerName: "test-provider",
+        } as never;
+      }
+      return {
+        data: planData,
+        modelId: "planning-test-model",
+        providerName: "test-provider",
+      } as never;
+    });
   });
 
   it("returns three review concepts and includes the product brief and specs in the LLM input", async () => {
@@ -96,7 +114,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       productSpecs: { volume: "500 ml", material: "stainless steel" },
     });
     expect(call).toMatchObject({
-      maxRetries: 0,
+      maxRetries: 1,
       disableProviderFallbacks: true,
     });
   });
@@ -135,9 +153,15 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       contentMode: "product_inspired",
     });
     expect(call.systemPrompt).toContain("PRODUCT-INSPIRED CONTENT MODE");
-    expect(call.systemPrompt).toContain("category-level topic");
-    expect(call.systemPrompt).toContain("not the exact product, brand, SKU");
+    expect(call.systemPrompt).toContain("broad product category");
+    expect(call.systemPrompt).toContain("The exact product, brand, or SKU may be mentioned");
     expect(call.systemPrompt).toContain("it is optional in every scene");
+    expect(call.systemPrompt).toMatch(
+      /the broad product category must remain the central topic/i
+    );
+    expect(call.systemPrompt).toMatch(
+      /a related attribute such as scent is only a subtopic when tied back to that category/i
+    );
     expect(call.systemPrompt.indexOf("PRODUCT-INSPIRED CONTENT MODE")).toBeLessThan(
       call.systemPrompt.indexOf("Use skill authored natural dialogue")
     );
@@ -200,6 +224,79 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     expect(call.systemPrompt).not.toContain("PRODUCT-INSPIRED CONTENT MODE");
   });
 
+  it("anchors product-inspired shower-care ideas to the category, not scent alone", async () => {
+    await generateStagedStoryArcPlanWithLLM({
+      runId: "run-content-body-wash-ideas",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-content-body-wash",
+      product: {
+        productId: "product-body-wash",
+        productName: "ครีมอาบน้ำ กลิ่นดอกไม้สดชื่น",
+        description: "ครีมอาบน้ำสำหรับทำความสะอาดผิวกาย กลิ่นหอมดอกไม้",
+        specs: { scent: "floral" },
+        imageUrls: [],
+      },
+      contentMode: "product_inspired",
+      conceptsOnly: true,
+    });
+
+    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      userMessage: string;
+      systemPrompt: string;
+    };
+    expect(JSON.parse(call.userMessage)).toMatchObject({
+      productName: "ครีมอาบน้ำ กลิ่นดอกไม้สดชื่น",
+      productDescription: "ครีมอาบน้ำสำหรับทำความสะอาดผิวกาย กลิ่นหอมดอกไม้",
+      contentMode: "product_inspired",
+    });
+    expect(call.systemPrompt).toMatch(
+      /the broad product category must remain the central topic/i
+    );
+    expect(call.systemPrompt).toMatch(
+      /a related attribute such as scent is only a subtopic when tied back to that category/i
+    );
+    expect(call.systemPrompt).toMatch(
+      /For body wash, discuss bathing or body-wash choices/i
+    );
+  });
+
+  it("gives product reviews a strong truthful hook and an affirmative fit recommendation", async () => {
+    await generateStagedStoryArcPlanWithLLM({
+      runId: "run-review-strong-hook",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-review-strong-hook",
+      product: {
+        productId: "product-body-wash",
+        productName: "ครีมอาบน้ำ กลิ่นดอกไม้สดชื่น",
+        description: "ครีมอาบน้ำสำหรับทำความสะอาดผิวกาย กลิ่นหอมดอกไม้",
+        specs: { scent: "floral" },
+        imageUrls: [],
+      },
+      reviewTone: "หงุดหงิดกับปัญหา",
+      conceptsOnly: true,
+    });
+
+    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      systemPrompt: string;
+    };
+    expect(call.systemPrompt).toContain(
+      "Open with a strong, attention-grabbing hook"
+    );
+    expect(call.systemPrompt).toContain(
+      "resolve into a clear, affirmative recommendation for the audience it fits"
+    );
+    expect(call.systemPrompt).toContain(
+      "Do not imply the product or its label is untrustworthy without evidence"
+    );
+    expect(call.systemPrompt).toMatch(
+      /natural spoken recommendations are allowed/i
+    );
+  });
+
   it("does not require a full-story summary in concepts-only output", async () => {
     await generateStagedStoryArcPlanWithLLM({
       runId: "run-concepts-schema",
@@ -215,7 +312,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       conceptsOnly: true,
     });
 
-    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+    const call = mockCallLLMStructured.mock.calls[0]?.[0] as {
       zodSchema: { safeParse: (value: unknown) => { success: boolean } };
     };
     expect(call.zodSchema.safeParse({ conceptOptions: concepts }).success).toBe(
@@ -231,6 +328,8 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       shots: planData.shots.map(({ title, visualSummary, dialogue }) => ({
         title,
         visualSummary,
+        productInShot: false,
+        movementDirection: "Hold on the bottle while the presenter gestures.",
         dialogue,
       })),
     };
@@ -254,7 +353,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       },
     });
 
-    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+    const call = mockCallLLMStructured.mock.calls[0]?.[0] as {
       zodSchema: { safeParse: (value: unknown) => { success: boolean } };
     };
     expect(call.zodSchema.safeParse(incompletePlan).success).toBe(true);

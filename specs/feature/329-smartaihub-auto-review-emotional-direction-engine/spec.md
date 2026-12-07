@@ -2,8 +2,8 @@
 spec_id: 329
 semantic_id: smartaihub.auto-review-emotional-direction-engine
 title: Auto Review Emotional Direction Engine
-revision: R0.1
-date: 2026-12-06
+revision: R0.2
+date: 2026-12-07
 status: IN_PROGRESS
 scope: Legacy SmartAIHub Marketplace Auto Review
 relationships:
@@ -13,6 +13,8 @@ relationships:
 ---
 
 # SPEC-329 — Auto Review Emotional Direction Engine
+
+Revision R0.2 clarifies the creative direction for product-inspired content and product-review hooks. These are best-effort prompt instructions in existing calls, not output validators or workflow gates.
 
 > This additive SPEC is registered as 329 after repository inventory confirmed 328 is the latest numbered Auto Review SPEC and no 329 entry exists. It does not rewrite SPEC-117, SPEC-327, or SPEC-328.
 
@@ -154,6 +156,7 @@ Prompt enrichment ต้องแยกจาก factual product context แล�
 FR-09 — Factual Creative Guidance (Non-blocking)
 เพิ่มคำแนะนำใน creative prompt ไม่ใช่ validator หรือ guard ใหม่:
 - ในโหมดรีวิวสินค้า เชื่อมอารมณ์กับสินค้าและสถานการณ์ใช้งานที่มีข้อมูลรองรับ
+- เปิดรีวิวด้วย hook ที่ดึงความสนใจตั้งแต่ beat แรก โดยอิงปัญหา/ความต้องการที่เกี่ยวกับหมวดสินค้า ความต่างที่สาธิตได้ หรือข้อเท็จจริงที่มีข้อมูลรองรับ; ถ้าเลือกโทนหงุดหงิดหรือสงสัย ให้ใช้เป็นแรงดึงความสนใจแล้วคลี่คลายด้วยข้อมูลจริง ไม่สื่อว่าสินค้าหรือฉลากไม่น่าเชื่อถือโดยไม่มีหลักฐาน และเมื่อข้อมูลรองรับความเหมาะสมให้จบด้วยคำแนะนำเชิงบวกที่ชัดเจนว่าเหมาะกับใคร
 - ไม่แต่งคำรับรอง ประสบการณ์ส่วนตัว การทดลอง ผลลัพธ์ before/after หรือความเห็นผู้เชี่ยวชาญขึ้นเอง
 - หากไม่มีหลักฐานทดลองจริง ให้เล่าจากข้อมูลสินค้า ใช้ภาพสาธิตหรือสมมติสถานการณ์อย่างโปร่งใสตามระบบเดิม
 - ไม่ใช้ความตื่นเต้นหรือความกังวลเกินข้อมูลจริง ไม่สร้างคำกล่าวอ้างเกี่ยวกับสินค้าที่ไม่มีหลักฐาน
@@ -164,6 +167,7 @@ FR-10 — Product-Inspired Non-Sales Content Mode
 เพิ่มตัวเลือกเนื้อหาเสริมแยกจาก emotion/tone เดิม โดยค่าเดิมหรือ metadata ที่ไม่มี field นี้ยังหมายถึงรีวิวสินค้าแบบเดิม:
 - `product_review`: คง flow และ prompt เดิม
 - `product_inspired`: ใช้สินค้าและหมวดสินค้าเป็นแรงตั้งต้นของเนื้อหาที่ดึงความสนใจได้ เช่น ความรู้ วัฒนธรรม ไลฟ์สไตล์ ตลก สารคดี สมมติเหตุการณ์ หรือ micro-drama; เนื้อหาไม่จำเป็นต้องเป็นรีวิวหรือคำแนะนำให้ซื้อ
+- ยึดประเภทสินค้าที่ชัดเจนที่สุดจากชื่อ/รายละเอียด/สเปกเป็นแกนหัวข้อของทุกแนวคิด ชื่อเรื่อง มุมเล่า สรุป และบทพูด/คำบรรยาย; คุณลักษณะข้างเคียง เช่น กลิ่นดอกไม้ เป็นหัวข้อย่อยได้เมื่อโยงกลับมาที่หมวดสินค้าเท่านั้น ตัวอย่างครีมอาบน้ำให้เล่าเรื่องการอาบน้ำ ตัวเลือกผลิตภัณฑ์ทำความสะอาดผิวกาย หรือการเลือกกลิ่นของครีมอาบน้ำ ไม่เปลี่ยนเป็นเรื่องกลิ่นดอกไม้ทั่วไป
 - UI ต้องแสดงสองโหมดนี้ในตัวเลือกที่มีชื่อชัดเจนว่า “โหมดรีวิวสินค้า (Product Review)” และ “โหมด Content จากสินค้า (Product-Inspired)” พร้อมแยกป้าย/คำอธิบายจากตัวเลือกอารมณ์และโทนการพูด; แสดงโหมดที่เลือกอยู่ในสรุปหน้าตั้งค่าเพื่อไม่ให้สับสน
 - ไม่เขียน product pitch หรือ purchase CTA ในโหมดนี้; หากโครงเรื่องเดิมเลือก CTA ให้ชวนติดตาม/คิด/แลกเปลี่ยนเรื่องแทนการซื้อสินค้า
 - สินค้าอาจถูกกล่าวถึงหรือปรากฏในฉากที่เข้ากับเรื่องเท่านั้น โดยเป็นตัวเลือกในแต่ละฉาก และอนุญาตให้ไม่มีสินค้าในทั้งคลิปได้ หากปรากฏให้คงตัวตนและข้อเท็จจริงตาม reference เดิม
@@ -380,5 +384,6 @@ Absolute implementation constraint: Do not introduce any new runtime blocking gu
 - **AC-329-07** — Regression, integration, UI, and fault-injection checks must prove that EDE adds no runtime guard, gate, approval, mandatory validation, quality threshold, prerequisite stage, mandatory model/provider call, or emotion-triggered regeneration.
 - **AC-329-08** — Verify the implementation on the registered `legacy-debian-dev` target (`smartaihub.app`, Debian `smartspec-web.service`, port 3000) using the existing Linux release controller; do not route this change through Cloudflare or the future production target.
 - **AC-329-09** — Add `product_inspired` as an optional content mode separate from emotion/tone. The UI visibly distinguishes and summarizes Product Review vs. Content from Product. It treats the product/category as a creative seed for engaging non-sales stories or useful topics; product mention/appearance is optional per scene (including no appearance across the whole clip), legacy default remains `product_review`, and all behavior is best-effort with no new gate, model call, stage, or regeneration.
+- **AC-329-10** — `product_inspired` ideas and scripts stay anchored to the broad category inferred from the clearest product type in existing product facts; an adjacent attribute cannot replace the category as the central topic. In `product_review`, existing prompts request a strong, truthful first-beat hook and a clear positive audience-fit recommendation when supported by supplied facts, without default distrust framing, invented claims, or workflow gates.
 
 รายงานผลสุดท้ายด้วย: (1) audit findings และ file paths, (2) architecture/implementation decisions, (3) changed files และ schema impact, (4) test commands/results, (5) fault-injection evidence, (6) DEV verification/artifact evidence เท่าที่ทำได้จริง, (7) remaining limitations, (8) rollback procedure และ (9) ยืนยันว่าไม่มี runtime blocking guard ใหม่ พร้อมระบุ code paths ที่พิสูจน์ได้
