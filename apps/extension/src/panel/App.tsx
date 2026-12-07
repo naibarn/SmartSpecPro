@@ -365,6 +365,11 @@ interface AutoReviewProjectSummary {
   createdAt: string;
 }
 
+interface AutoReviewSeriesOption {
+  seriesId: string;
+  seriesName: string;
+}
+
 interface AutoReviewShot {
   shotId: number;
   title: string | null;
@@ -431,7 +436,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.159";
+const EXTENSION_VERSION = "0.1.160";
 const EXTENSION_BUILD_LABEL = "2026-12-07";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_AUTO_SELECTED_IMAGE_SIDE = 100;
@@ -2433,6 +2438,9 @@ export default function App() {
   const [autoReviewProjectSearch, setAutoReviewProjectSearch] = useState("");
   const [autoReviewProjects, setAutoReviewProjects] = useState<AutoReviewProjectSummary[]>([]);
   const [autoReviewProjectsBusy, setAutoReviewProjectsBusy] = useState(false);
+  const [autoReviewSeries, setAutoReviewSeries] = useState<AutoReviewSeriesOption[]>([]);
+  const [autoReviewSeriesBusy, setAutoReviewSeriesBusy] = useState(false);
+  const [selectedAutoReviewSeriesId, setSelectedAutoReviewSeriesId] = useState("__all_series__");
   const [selectedAutoReviewProject, setSelectedAutoReviewProject] = useState<AutoReviewProjectDetail | null>(null);
   const [autoReviewProjectBusy, setAutoReviewProjectBusy] = useState(false);
   const [configTestResult, setConfigTestResult] = useState<ConfigTestResult>({ status: "idle", message: "Not tested yet." });
@@ -2618,8 +2626,13 @@ export default function App() {
   }, [activeTab, settings.token]);
 
   useEffect(() => {
-    if (activeTab !== "autoReview" || autoReviewProjects.length > 0 || autoReviewProjectsBusy || !settings.token) return;
-    run(() => loadAutoReviewProjects());
+    if (activeTab !== "autoReview" || !settings.token) return;
+    if (autoReviewProjects.length === 0 && !autoReviewProjectsBusy) {
+      run(() => loadAutoReviewProjects());
+    }
+    if (autoReviewSeries.length === 0 && !autoReviewSeriesBusy) {
+      run(() => loadAutoReviewSeries());
+    }
   }, [activeTab, settings.token]);
 
   useEffect(() => {
@@ -4539,7 +4552,10 @@ export default function App() {
     }
   }
 
-  async function loadAutoReviewProjects(search = autoReviewProjectSearch) {
+  async function loadAutoReviewProjects(
+    search = autoReviewProjectSearch,
+    seriesId = selectedAutoReviewSeriesId,
+  ) {
     if (!settings.token) throw new Error("กรุณาใส่ extension token ก่อน");
     setAutoReviewProjectsBusy(true);
     setStatus("Loading Product Review projects");
@@ -4547,6 +4563,7 @@ export default function App() {
       const params = new URLSearchParams();
       params.set("limit", "50");
       if (search.trim()) params.set("query", search.trim());
+      if (seriesId !== "__all_series__") params.set("seriesId", seriesId);
       const response = await fetch(`${serverBaseUrl}/api/marketplace-captures/auto-review/projects?${params.toString()}`, {
         method: "GET",
         headers: await extensionAuthHeaders(),
@@ -4558,6 +4575,22 @@ export default function App() {
       setStatus(`Loaded ${projects.length} Product Review projects`);
     } finally {
       setAutoReviewProjectsBusy(false);
+    }
+  }
+
+  async function loadAutoReviewSeries() {
+    if (!settings.token) throw new Error("กรุณาใส่ extension token ก่อน");
+    setAutoReviewSeriesBusy(true);
+    try {
+      const response = await fetch(`${serverBaseUrl}/api/marketplace-captures/auto-review/series`, {
+        method: "GET",
+        headers: await extensionAuthHeaders(),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      const json = await response.json();
+      setAutoReviewSeries(Array.isArray(json.series) ? json.series as AutoReviewSeriesOption[] : []);
+    } finally {
+      setAutoReviewSeriesBusy(false);
     }
   }
 
@@ -6570,14 +6603,17 @@ export default function App() {
                 <strong>Product Auto Review Projects</strong>
                 <div className="muted">Recent Marketplace Auto Review projects from SmartAIHub, newest first. Select a project to browse its 9 shots.</div>
               </div>
-              <button className="button" disabled={autoReviewProjectsBusy || !settings.token} onClick={() => run(() => loadAutoReviewProjects())}>
+              <button className="button" disabled={autoReviewProjectsBusy || autoReviewSeriesBusy || !settings.token} onClick={() => {
+                run(() => loadAutoReviewProjects());
+                run(() => loadAutoReviewSeries());
+              }}>
                 {autoReviewProjectsBusy ? "Loading..." : "Refresh"}
               </button>
             </div>
             {!settings.token ? (
               <div className="warning" style={{ marginTop: 8 }}>Connect SmartAIHub first, then this tab can read your Product Review projects.</div>
             ) : null}
-            <div className="production-search-row">
+            <div className="auto-review-filter-row">
               <input
                 className="input"
                 placeholder="Search product name"
@@ -6587,6 +6623,22 @@ export default function App() {
                   if (event.key === "Enter") run(() => loadAutoReviewProjects());
                 }}
               />
+              <select
+                className="input"
+                aria-label="Filter by series"
+                value={selectedAutoReviewSeriesId}
+                disabled={autoReviewSeriesBusy}
+                onChange={(event) => {
+                  const seriesId = event.target.value;
+                  setSelectedAutoReviewSeriesId(seriesId);
+                  run(() => loadAutoReviewProjects(autoReviewProjectSearch, seriesId));
+                }}
+              >
+                <option value="__all_series__">All series</option>
+                {autoReviewSeries.map((series) => (
+                  <option key={series.seriesId} value={series.seriesId}>{series.seriesName}</option>
+                ))}
+              </select>
               <button className="button primary" disabled={autoReviewProjectsBusy || !settings.token} onClick={() => run(() => loadAutoReviewProjects())}>Search</button>
             </div>
             <div className="compact-summary" style={{ marginTop: 8 }}>

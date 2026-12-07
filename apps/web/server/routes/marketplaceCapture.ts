@@ -43,6 +43,7 @@ import {
   listMarketplaceAutoReviewProjectsForExtension,
   getMarketplaceAutoReviewProjectForExtension,
 } from "../services/marketplaceAutoReviewExtensionReadService";
+import { listMarketplaceAutoReviewRunSeries } from "../services/marketplaceAutoReviewJobPreviewService";
 
 function sanitizeMarketplaceErrorMessage(value: unknown, maxLength = 600): string {
   return String(value ?? "Request failed")
@@ -1214,10 +1215,24 @@ export function registerMarketplaceCaptureRoutes(app: Express) {
   router.get("/auto-review/projects", async (req, res) => {
     try {
       const auth = await requireMarketplaceAuth(req, "marketplace:read");
+      const seriesId = typeof req.query.seriesId === "string" ? req.query.seriesId.trim() : "";
+      if (seriesId && (!/^\d+$/.test(seriesId) || !Number.isSafeInteger(Number(seriesId)) || Number(seriesId) <= 0)) {
+        throw Object.assign(new Error("A valid seriesId is required"), { status: 400, code: "invalid_request" });
+      }
       res.json(await listMarketplaceAutoReviewProjectsForExtension(auth, {
         query: typeof req.query.query === "string" ? req.query.query : "",
         limit: Number(req.query.limit ?? 30),
+        seriesId: seriesId || undefined,
       }));
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.get("/auto-review/series", async (req, res) => {
+    try {
+      const auth = await requireMarketplaceAuth(req, "marketplace:read");
+      res.json({ series: await listMarketplaceAutoReviewRunSeries(auth) });
     } catch (error) {
       sendError(res, error);
     }

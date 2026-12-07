@@ -155,7 +155,7 @@ export interface AutoReviewProjectSummary {
 
 export async function listMarketplaceAutoReviewProjectsForExtension(
   auth: ExtensionAuth,
-  input: { query?: string; limit?: number },
+  input: { query?: string; limit?: number; seriesId?: string },
 ): Promise<{ projects: AutoReviewProjectSummary[] }> {
   const db = getDb();
   const limit = Math.min(Math.max(Number(input.limit ?? 30) || 30, 1), 50);
@@ -176,14 +176,25 @@ export async function listMarketplaceAutoReviewProjectsForExtension(
     ))
     .orderBy(desc(marketplaceAutoReviewRuns.updatedAt));
 
+  const requestedSeriesId = String(input.seriesId ?? "").trim();
+  const matchingRunRows = requestedSeriesId
+    ? runRows.filter((row) => {
+        const references = record(row.metadataJson).customReferenceManifest;
+        return Array.isArray(references) && references.some((reference) => {
+          const item = record(reference);
+          return item.role === "character" && String(item.vdSeriesId ?? "").trim() === requestedSeriesId;
+        });
+      })
+    : runRows;
+
   const productSummaryById = await loadProductSummaries(
     db,
     auth,
-    runRows.map((row) => row.productId),
+    matchingRunRows.map((row) => row.productId),
   );
 
   const query = String(input.query ?? "").trim().toLowerCase();
-  const projects = runRows
+  const projects = matchingRunRows
     .map((row): AutoReviewProjectSummary => {
       const product = productSummaryById.get(row.productId);
       const { shotsReadyCount, shotsTotal } = countReadyShots(row.metadataJson);
