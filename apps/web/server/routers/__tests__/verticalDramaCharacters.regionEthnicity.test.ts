@@ -4,8 +4,8 @@
  *
  * Covers the SERVER-side wiring only (UI is a separate later task):
  *  - `createCharacter`/`updateCharacter` — persist `region`/`ethnicityText`
- *    into `character.data` without clobbering other `data` keys, and stay
- *    byte-identical (`data: null`) when neither field is touched.
+ *    into `character.data` without clobbering other keys, and mark manual
+ *    character provenance at creation.
  *  - `previewCharacterPrompt` (both the single-prompt and portrait-candidate
  *    branches), `generateCharacterImage`, and `generateCharacterSheet` — each
  *    resolves `resolvedCharacterRegion` from the character's own `data` and
@@ -109,16 +109,19 @@ vi.mock("../../services/creditService", () => ({
 
 vi.mock("../../_core/tokens", () => ({
   signBearerToken: vi.fn(() => "token"),
+  createInternalTokenFromAuth: vi.fn(() => "internal-token"),
 }));
 
 const {
   mockGenerateCharacterVisualPrompts,
   mockGenerateCharacterPortraitCandidates,
   mockResolveFaceSourceReferenceForCharacter,
+  mockGenerateCharacterPromptWithSkill,
 } = vi.hoisted(() => ({
   mockGenerateCharacterVisualPrompts: vi.fn(),
   mockGenerateCharacterPortraitCandidates: vi.fn(),
   mockResolveFaceSourceReferenceForCharacter: vi.fn(async () => null),
+  mockGenerateCharacterPromptWithSkill: vi.fn(),
 }));
 vi.mock("../../services/verticalDramaCharacterImageGeneration", () => ({
   generateCharacterVisualPrompts: mockGenerateCharacterVisualPrompts,
@@ -128,6 +131,9 @@ vi.mock("../../services/verticalDramaCharacterImageGeneration", () => ({
   readPresetVisualIdentityFromBible: vi.fn(() => undefined),
   shouldRequireAgeStageVariantForRequest: vi.fn(() => false),
   resolveFaceSourceReferenceForCharacter: mockResolveFaceSourceReferenceForCharacter,
+}));
+vi.mock("../../services/verticalDramaCharacterPromptSkill", () => ({
+  generateCharacterPromptWithSkill: mockGenerateCharacterPromptWithSkill,
 }));
 
 const { mockLoadCharacterDesignContext, mockPersistCharacterVisualBible } = vi.hoisted(() => ({
@@ -147,6 +153,7 @@ vi.mock("../../services/verticalDramaCharacterDnaPersistence", () => ({
 }));
 
 vi.mock("../../services/rateLimiter", () => ({
+  createRateLimiter: vi.fn(() => ({ isAllowed: vi.fn(() => true), getResetTime: vi.fn(() => 0) })),
   mediaGenerationLimiter: { isAllowed: vi.fn(() => true), getResetTime: vi.fn(() => 0) },
 }));
 
@@ -330,6 +337,24 @@ beforeEach(() => {
   mockDeductCredits.mockResolvedValue(undefined);
   mockGenerateImageAsync.mockResolvedValue({ id: "task-1" });
   mockGenerateCharacterVisualPrompts.mockResolvedValue(visualPromptResult());
+  mockGenerateCharacterPromptWithSkill.mockResolvedValue({
+    prompt: "a portrait prompt",
+    negativePrompt: "a negative prompt",
+    deliverable: "portrait",
+    characterPromptProfile: {},
+    visualBibleSummary: {},
+    visualBibleSnapshot: {
+      version: 1,
+      createdAt: "2026-07-13T00:00:00.000Z",
+      model: "gpt-4o-mini",
+      visualIdentitySummary: "story-grounded lead",
+    },
+    creditsUsed: 2,
+    model: "gpt-4o-mini",
+    semanticRetryCount: 0,
+    promptContractVersion: "character-prompt-profile-v1",
+    promptProfile: "rich",
+  });
   mockGenerateCharacterPortraitCandidates.mockResolvedValue({
     sharedVisualLanguage: "premium vertical drama",
     model: "gpt-4o-mini",
@@ -396,12 +421,49 @@ describe("createCharacter — region/ethnicityText persistence", () => {
 
     expect(valuesSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { region: "western", ethnicityText: "Japanese-Thai mix" },
+        data: {
+          source: "user_created_manual",
+          region: "western",
+          ethnicityText: "Japanese-Thai mix",
+        },
       }),
     );
   });
 
-  it("byte-identical: data stays null when neither region nor ethnicityText nor data is supplied", async () => {
+  it("treats a manually selected role as confirmed and derives its narrative role", async () => {
+    mockDb.select.mockReturnValueOnce(selectChain([SERIES_ROW]));
+    const valuesSpy = vi.fn();
+    const chain = insertChain([characterRow()]);
+    const originalValues = chain.values;
+    chain.values = vi.fn((arg: unknown) => {
+      valuesSpy(arg);
+      return originalValues(arg);
+    });
+    mockDb.insert.mockReturnValueOnce(chain);
+
+    await router.createCharacter({
+      ctx: ctx(),
+      input: {
+        seriesId: "10",
+        characterKey: "custom-lead",
+        name: "Mali",
+        role: "นางเอก",
+        roleTier: "lead_female",
+      },
+    });
+
+    expect(valuesSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        roleTier: "lead_female",
+        narrativeRole: "protagonist",
+        roleProvenance: "user_confirmed",
+        roleReviewStatus: "ready",
+        data: { source: "user_created_manual" },
+      }),
+    );
+  });
+
+  it("marks a newly created manual character even when no optional profile data is supplied", async () => {
     mockDb.select.mockReturnValueOnce(selectChain([SERIES_ROW]));
     const valuesSpy = vi.fn();
     const chain = insertChain([characterRow()]);
@@ -417,7 +479,9 @@ describe("createCharacter — region/ethnicityText persistence", () => {
       input: { seriesId: "10", characterKey: "kirin", name: "คิริน" },
     });
 
-    expect(valuesSpy).toHaveBeenCalledWith(expect.objectContaining({ data: null }));
+    expect(valuesSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { source: "user_created_manual" } }),
+    );
   });
 
   it("merges region/ethnicityText onto a caller-supplied data blob without dropping other keys", async () => {
@@ -444,13 +508,49 @@ describe("createCharacter — region/ethnicityText persistence", () => {
 
     expect(valuesSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { description: "A steady, dependable presence.", region: "thai" },
+        data: {
+          description: "A steady, dependable presence.",
+          source: "user_created_manual",
+          region: "thai",
+        },
       }),
     );
   });
 });
 
 describe("updateCharacter — region/ethnicityText persistence", () => {
+  it("confirms the narrative role when an existing manual character saves a selected tier", async () => {
+    mockDb.select
+      .mockReturnValueOnce(selectChain([SERIES_ROW]))
+      .mockReturnValueOnce(selectChain([characterRow()]));
+    const setSpy = vi.fn();
+    const chain = updateChain([characterRow()]);
+    const originalSet = chain.set;
+    chain.set = vi.fn((arg: unknown) => {
+      setSpy(arg);
+      return originalSet(arg);
+    });
+    mockDb.update.mockReturnValueOnce(chain);
+
+    await router.updateCharacter({
+      ctx: ctx(),
+      input: {
+        seriesId: "10",
+        characterId: "1",
+        roleTier: "lead_female",
+      },
+    });
+
+    expect(setSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        roleTier: "lead_female",
+        narrativeRole: "protagonist",
+        roleProvenance: "user_confirmed",
+        roleReviewStatus: "ready",
+      }),
+    );
+  });
+
   it("merges region into the EXISTING row's data when no data replacement is supplied", async () => {
     mockDb.select
       .mockReturnValueOnce(selectChain([SERIES_ROW])) // loadOwnedSeries
@@ -548,7 +648,12 @@ describe("updateCharacter — region/ethnicityText persistence", () => {
     });
 
     expect(setSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { description: "brand new description", region: "latin" } }),
+      expect.objectContaining({
+        data: expect.objectContaining({
+          description: "brand new description",
+          region: "latin",
+        }),
+      }),
     );
   });
 });
@@ -559,7 +664,52 @@ describe("updateCharacter — region/ethnicityText persistence", () => {
 /* -------------------------------------------------------------------------- */
 
 describe("previewCharacterPrompt — per-character region override", () => {
-  it("threads an explicit dropdown region into generateCharacterVisualPrompts (single-prompt branch)", async () => {
+  it("builds a prompt for a manual character with saved face and casting notes even if role review is pending", async () => {
+    mockDb.select
+      .mockReturnValueOnce(selectChain([SERIES_ROW]))
+      .mockReturnValueOnce(
+        selectChain([
+          characterRow({
+            roleTier: "lead_female",
+            roleReviewStatus: "needs_role_review",
+            data: {
+              source: "user_created_manual",
+              description: "A thoughtful custom character.",
+              faceDescription: "Soft oval face and a small beauty mark",
+              castingPreferences: {
+                version: 1,
+                regionMode: "preset",
+                region: "japanese",
+                lookMode: "preset",
+                look: "natural_relatable",
+                additionalDetails: "Thai-Japanese features; natural, not model-like",
+              },
+            },
+          }),
+        ]),
+      )
+      .mockReturnValueOnce(selectChain([SERIES_CONTEXT_ROW]));
+
+    await router.previewCharacterPrompt({
+      ctx: ctx(),
+      input: { seriesId: "10", characterId: "1" },
+    });
+
+    expect(mockGenerateCharacterPromptWithSkill).toHaveBeenCalledWith(
+      expect.objectContaining({
+        roleReviewStatus: "needs_role_review",
+        description: expect.stringContaining(
+          "Face details: Soft oval face and a small beauty mark",
+        ),
+        castingPreferences: expect.objectContaining({
+          additionalDetails:
+            "Thai-Japanese features; natural, not model-like",
+        }),
+      }),
+    );
+  });
+
+  it("threads an explicit dropdown region into the character prompt skill", async () => {
     mockDb.select
       .mockReturnValueOnce(selectChain([SERIES_ROW]))
       .mockReturnValueOnce(selectChain([characterRow({ data: { region: "western" } })]))
@@ -570,7 +720,7 @@ describe("previewCharacterPrompt — per-character region override", () => {
       input: { seriesId: "10", characterId: "1" },
     });
 
-    expect(mockGenerateCharacterVisualPrompts).toHaveBeenCalledWith(
+    expect(mockGenerateCharacterPromptWithSkill).toHaveBeenCalledWith(
       expect.objectContaining({
         targetAudienceRegion: "thai", // series default, unchanged
         resolvedCharacterRegion: expect.objectContaining({
@@ -595,7 +745,7 @@ describe("previewCharacterPrompt — per-character region override", () => {
       input: { seriesId: "10", characterId: "1" },
     });
 
-    expect(mockGenerateCharacterVisualPrompts).toHaveBeenCalledWith(
+    expect(mockGenerateCharacterPromptWithSkill).toHaveBeenCalledWith(
       expect.objectContaining({
         resolvedCharacterRegion: expect.objectContaining({
           source: "character_free_text",
@@ -616,7 +766,7 @@ describe("previewCharacterPrompt — per-character region override", () => {
       input: { seriesId: "10", characterId: "1" },
     });
 
-    expect(mockGenerateCharacterVisualPrompts).toHaveBeenCalledWith(
+    expect(mockGenerateCharacterPromptWithSkill).toHaveBeenCalledWith(
       expect.objectContaining({
         resolvedCharacterRegion: expect.objectContaining({ isExplicit: false, source: "series_default" }),
       }),
@@ -636,7 +786,7 @@ describe("previewCharacterPrompt — per-character region override", () => {
       input: { seriesId: "10", characterId: "1" },
     });
 
-    expect(mockGenerateCharacterVisualPrompts).toHaveBeenCalledWith(
+    expect(mockGenerateCharacterPromptWithSkill).toHaveBeenCalledWith(
       expect.objectContaining({
         resolvedCharacterRegion: expect.objectContaining({
           source: "series_default",
@@ -659,7 +809,7 @@ describe("previewCharacterPrompt — per-character region override", () => {
       input: { seriesId: "10", characterId: "1" },
     });
 
-    expect(mockGenerateCharacterVisualPrompts).toHaveBeenCalledWith(
+    expect(mockGenerateCharacterPromptWithSkill).toHaveBeenCalledWith(
       expect.objectContaining({
         resolvedCharacterRegion: expect.objectContaining({
           source: "series_default",
@@ -690,7 +840,7 @@ describe("previewCharacterPrompt — per-character region override", () => {
 });
 
 describe("generateCharacterImage — per-character region override (fallback path)", () => {
-  it("threads the resolved region into generateCharacterVisualPrompts", async () => {
+  it("threads the resolved region into the character prompt skill", async () => {
     mockDb.select
       .mockReturnValueOnce(selectChain([SERIES_ROW]))
       .mockReturnValueOnce(selectChain([characterRow({ data: { region: "middle_eastern" } })]))
@@ -702,7 +852,7 @@ describe("generateCharacterImage — per-character region override (fallback pat
       input: { seriesId: "10", characterId: "1", selectedImageModelId: "google-nano-banana-pro" },
     });
 
-    expect(mockGenerateCharacterVisualPrompts).toHaveBeenCalledWith(
+    expect(mockGenerateCharacterPromptWithSkill).toHaveBeenCalledWith(
       expect.objectContaining({
         resolvedCharacterRegion: expect.objectContaining({ isExplicit: true, region: "middle_eastern" }),
       }),
@@ -711,7 +861,7 @@ describe("generateCharacterImage — per-character region override (fallback pat
 });
 
 describe("generateCharacterSheet — per-character region override", () => {
-  it("threads the resolved region into generateCharacterVisualPrompts", async () => {
+  it("threads the resolved region into the character prompt skill", async () => {
     mockDb.select
       .mockReturnValueOnce(selectChain([SERIES_ROW]))
       .mockReturnValueOnce(selectChain([characterRow({ data: { region: "african" } })]))
@@ -728,7 +878,7 @@ describe("generateCharacterSheet — per-character region override", () => {
       },
     });
 
-    expect(mockGenerateCharacterVisualPrompts).toHaveBeenCalledWith(
+    expect(mockGenerateCharacterPromptWithSkill).toHaveBeenCalledWith(
       expect.objectContaining({
         resolvedCharacterRegion: expect.objectContaining({ isExplicit: true, region: "african" }),
       }),

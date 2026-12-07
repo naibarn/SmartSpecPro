@@ -41,6 +41,7 @@ vi.mock("../../_core/trpc", () => {
   return {
     router: (routes: unknown) => routes,
     protectedProcedure: proc,
+    adminProcedure: proc,
   };
 });
 
@@ -80,6 +81,7 @@ vi.mock("../../services/verticalDramaCharacterImageGeneration", () => ({
 }));
 
 vi.mock("../../services/rateLimiter", () => ({
+  createRateLimiter: vi.fn(() => ({ isAllowed: vi.fn(() => true), getResetTime: vi.fn(() => 0) })),
   mediaGenerationLimiter: { isAllowed: vi.fn(), getResetTime: vi.fn() },
 }));
 
@@ -152,6 +154,33 @@ describe("resolveEffectiveCharacterFacts", () => {
       role: "lead",
       occupation: "aircraft maintenance engineer",
       description: "Description: A perfectionist who trusts his hands more than words.",
+    });
+  });
+
+  it("keeps manual custom characters independent of same-name story-bible entries and includes saved face details", () => {
+    const result = resolveEffectiveCharacterFacts(
+      rosterCharacter({
+        name: "Mali",
+        data: {
+          source: "user_created_manual",
+          faceDescription: "oval face, gentle brows, and a small beauty mark",
+        },
+      }),
+      bibleWithRefinedCharacters([
+        {
+          name: "Mali",
+          role: "villain",
+          occupation: "crime boss",
+          description: "A character from the story bible.",
+        },
+      ]),
+    );
+
+    expect(result).toEqual({
+      role: null,
+      occupation: null,
+      description:
+        "Face details: oval face, gentle brows, and a small beauty mark",
     });
   });
 

@@ -79,6 +79,8 @@ Series DNA input ใช้ชื่อฟิลด์แบบ camelCase ตา�
 
 Character input ต้องคง `character_id`, `name`, `role`, `narrative_role`, `role_tier`, `description`, `occupation`, `personality_traits`, `relationship_to_lead`, `timeline_stage`, `adult_character_id`, `continuity_anchors`, `region_ethnicity` และ `visual_overrides` ที่มีอยู่ใน input โดย `role` เป็นป้ายบทบาทที่มนุษย์อ่านได้ ส่วน `role_tier` เป็นค่า enum สำหรับเลือก quality gate
 
+ถ้า request มี `casting_preferences` ให้ใช้เป็นข้อกำหนดการคัดเลือกนักแสดงของผู้ใช้: `additional_details` มีลำดับสูงสุดเหนือ region/look ที่เลือกและการวิเคราะห์อัตโนมัติของตลาดเรื่อง ส่วน region/look ที่เลือกมีลำดับสูงกว่าการอนุมานอัตโนมัติ ต้องรักษาอายุ บทบาท ความปลอดภัย และ identity lock ที่เป็นข้อมูลยืนยันไว้เสมอ
+
 ## Workflow
 
 ### Deliverable-aware generation contract

@@ -215,6 +215,7 @@ import {
   roleReviewStatusSchema,
   roleTierSchema,
   roleVisualIntentSchema,
+  roleTierToNarrativeRole,
   type NarrativeRole,
   type RoleTier,
   type RoleVisualIntent,
@@ -1444,9 +1445,9 @@ export function extractCharacterDescription(
  * Merges a roster row's own `role`/`occupation`/description facts with the
  * matching entry (by name, falling back to `aliases`) in the series' story
  * bible `refinedCharacters` list. Roster values ALWAYS win when present and
- * non-empty; bible values only fill in facts the roster genuinely lacks —
- * this never overrides a role/occupation/description a user or the roster
- * auto-register flow actually set.
+ * non-empty; bible values only fill in facts the roster genuinely lacks.
+ * Rows created through the manual form are explicitly excluded from this
+ * story-bible fallback, and saved face details are appended as prompt facts.
  *
  * Fixes the "occupation/description silently missing" bug this file's
  * `previewCharacterPrompt` / `generateCharacterImage` / `generateCharacterSheet`
@@ -1487,6 +1488,10 @@ export function resolveEffectiveCharacterFacts(
   description: string | undefined;
 } {
   const rosterDescription = extractCharacterDescription(character.data);
+  const faceDescription =
+    typeof character.data?.faceDescription === "string"
+      ? character.data.faceDescription.trim()
+      : "";
   const hasRosterRole =
     typeof character.role === "string" && character.role.trim().length > 0;
   const hasRosterOccupation =
@@ -1495,7 +1500,16 @@ export function resolveEffectiveCharacterFacts(
 
   let role = character.role;
   let occupation = character.occupation;
-  let description = rosterDescription;
+  let description = [
+    rosterDescription,
+    faceDescription ? `Face details: ${faceDescription}` : undefined,
+  ]
+    .filter(Boolean)
+    .join(" | ") || undefined;
+
+  if (character.data?.source === "user_created_manual") {
+    return { role, occupation, description };
+  }
 
   if (hasRosterRole && hasRosterOccupation && description !== undefined) {
     // Nothing missing — never even look at the bible.
@@ -2953,6 +2967,7 @@ export const verticalDramaCharactersRouter = router({
       const data = mergeCharacterRegionOverrideIntoData(
         {
           ...(input.data ?? {}),
+          source: "user_created_manual",
           ...(input.ageRange ? { ageRange: input.ageRange } : {}),
         },
         {
@@ -2975,18 +2990,20 @@ export const verticalDramaCharactersRouter = router({
               characterKey,
               name: input.name,
               role: input.role ?? null,
-              narrativeRole: input.narrativeRole ?? null,
+              narrativeRole:
+                input.narrativeRole ??
+                (input.roleTier ? roleTierToNarrativeRole(input.roleTier) : null),
               roleTier: input.roleTier ?? null,
               occupation: input.occupation ?? input.role ?? null,
               roleVisualIntent: input.roleVisualIntent ?? null,
               roleProvenance:
                 input.roleProvenance ??
-                (input.narrativeRole && input.roleTier
+                (input.narrativeRole || input.roleTier
                   ? "user_confirmed"
                   : "ai_assigned"),
               roleReviewStatus:
                 input.roleReviewStatus ??
-                (input.narrativeRole && input.roleTier
+                (input.narrativeRole || input.roleTier
                   ? "ready"
                   : "needs_role_review"),
               data,
@@ -3067,6 +3084,10 @@ export const verticalDramaCharactersRouter = router({
       if (input.role !== undefined) patch.role = input.role;
       if (input.narrativeRole !== undefined)
         patch.narrativeRole = input.narrativeRole;
+      else if (input.roleTier !== undefined)
+        patch.narrativeRole = input.roleTier
+          ? roleTierToNarrativeRole(input.roleTier)
+          : null;
       if (input.roleTier !== undefined) patch.roleTier = input.roleTier;
       if (input.occupation !== undefined) patch.occupation = input.occupation;
       if (input.roleVisualIntent !== undefined)
@@ -3079,10 +3100,20 @@ export const verticalDramaCharactersRouter = router({
         (input.narrativeRole !== undefined || input.roleTier !== undefined) &&
         input.roleProvenance === undefined
       ) {
+        const effectiveNarrativeRole =
+          input.narrativeRole !== undefined
+            ? input.narrativeRole
+            : input.roleTier
+              ? roleTierToNarrativeRole(input.roleTier)
+              : null;
         patch.roleProvenance =
-          input.narrativeRole && input.roleTier ? "user_confirmed" : "migrated";
+          effectiveNarrativeRole && input.roleTier
+            ? "user_confirmed"
+            : "migrated";
         patch.roleReviewStatus =
-          input.narrativeRole && input.roleTier ? "ready" : "needs_role_review";
+          effectiveNarrativeRole && input.roleTier
+            ? "ready"
+            : "needs_role_review";
       }
       if (input.data !== undefined) {
         const mergedData = mergeCharacterRegionOverrideIntoData(

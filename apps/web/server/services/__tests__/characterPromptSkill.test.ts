@@ -183,4 +183,46 @@ describe("character-prompt-skill adapter", () => {
     const request = JSON.parse(mocks.executeJsonPlanningCallWithRetry.mock.calls[0][0].userPrompt);
     expect(request.generation.camera_framing).toBe("three_quarter");
   });
+
+  it("sends additional casting notes and saved face details to the prompt skill", async () => {
+    await generateCharacterPromptWithSkill({
+      userId: 10,
+      seriesId: 20,
+      characterId: 30,
+      characterKey: "char-1",
+      name: "Mali",
+      role: "lead",
+      narrativeRole: "protagonist",
+      roleTier: "lead_female",
+      description:
+        "Description: A thoughtful lead. Face details: oval face, gentle brows, and a small beauty mark",
+      castingPreferences: {
+        version: 1,
+        regionMode: "preset",
+        region: "east_asian",
+        lookMode: "preset",
+        look: "natural_relatable",
+        additionalDetails: "Thai-Japanese features; natural, not model-like",
+      },
+    });
+
+    const request = JSON.parse(
+      mocks.executeJsonPlanningCallWithRetry.mock.calls[0][0].userPrompt,
+    );
+    expect(request.characters[0].description).toContain(
+      "Face details: oval face, gentle brows, and a small beauty mark",
+    );
+    expect(request.casting_preferences).toMatchObject({
+      region_mode: "preset",
+      region_choice: "east_asian",
+      look_mode: "preset",
+      look_choice: "natural_relatable",
+      additional_details: "Thai-Japanese features; natural, not model-like",
+      precedence: [
+        "additional_details",
+        "explicit_region_and_look_choices",
+        "auto_story_market_fit",
+      ],
+    });
+  });
 });

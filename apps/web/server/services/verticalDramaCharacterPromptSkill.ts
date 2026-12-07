@@ -212,6 +212,31 @@ function buildRequest(params: GenerateCharacterVisualPromptsParams, renderContex
   return {
     series_dna: seriesDna,
     characters: [character],
+    ...(params.castingPreferences
+      ? {
+          casting_preferences: {
+            region_mode: params.castingPreferences.regionMode,
+            ...(params.castingPreferences.region
+              ? { region_choice: params.castingPreferences.region }
+              : {}),
+            look_mode: params.castingPreferences.lookMode,
+            ...(params.castingPreferences.look
+              ? { look_choice: params.castingPreferences.look }
+              : {}),
+            ...(params.castingPreferences.additionalDetails
+              ? {
+                  additional_details:
+                    params.castingPreferences.additionalDetails,
+                }
+              : {}),
+            precedence: [
+              "additional_details",
+              "explicit_region_and_look_choices",
+              "auto_story_market_fit",
+            ],
+          },
+        }
+      : {}),
     generation: {
       images_per_character: 1,
       face_diversity: "high",

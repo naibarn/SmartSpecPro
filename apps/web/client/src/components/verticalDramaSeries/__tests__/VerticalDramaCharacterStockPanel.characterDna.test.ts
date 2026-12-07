@@ -3,6 +3,8 @@ import {
   buildCharacterPromptConfirmPayload,
   characterIdentityDnaFormFromData,
   characterVisualBibleFromData,
+  characterFaceDescriptionFromData,
+  withCharacterFaceDescription,
 } from "../VerticalDramaCharacterStockPanel";
 
 const BASE = {
@@ -181,5 +183,34 @@ describe("characterIdentityDnaFormFromData", () => {
     expect(
       characterVisualBibleFromData({ visualBible: "invalid" })
     ).toBeUndefined();
+  });
+});
+
+describe("manual character face description", () => {
+  it("reads face details saved before DNA exists", () => {
+    expect(
+      characterFaceDescriptionFromData({
+        faceDescription: "Soft oval face and straight brows",
+      }),
+    ).toBe("Soft oval face and straight brows");
+  });
+
+  it("saves or clears the face description without dropping other character data", () => {
+    expect(
+      withCharacterFaceDescription(
+        { description: "A thoughtful lead", ageRange: "28–32" },
+        "  Soft oval face  ",
+      ),
+    ).toEqual({
+      description: "A thoughtful lead",
+      ageRange: "28–32",
+      faceDescription: "Soft oval face",
+    });
+    expect(
+      withCharacterFaceDescription(
+        { description: "A thoughtful lead", faceDescription: "old" },
+        "  ",
+      ),
+    ).toEqual({ description: "A thoughtful lead" });
   });
 });

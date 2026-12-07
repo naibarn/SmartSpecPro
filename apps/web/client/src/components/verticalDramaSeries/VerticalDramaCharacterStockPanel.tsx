@@ -211,6 +211,25 @@ export function characterIdentityDnaFormFromData(
   };
 }
 
+export function characterFaceDescriptionFromData(
+  data: Record<string, unknown> | null | undefined,
+): string {
+  return typeof data?.faceDescription === "string"
+    ? data.faceDescription.trim()
+    : "";
+}
+
+export function withCharacterFaceDescription(
+  data: Record<string, unknown>,
+  faceDescription: string,
+): Record<string, unknown> {
+  const next = { ...data };
+  const normalized = faceDescription.trim();
+  if (normalized) next.faceDescription = normalized;
+  else delete next.faceDescription;
+  return next;
+}
+
 function compactFaceText(
   form: VdCharacterIdentityDnaFormState | null,
 ): string {
@@ -3390,10 +3409,16 @@ export function VerticalDramaCharacterStockPanel({
         roleTier: String(character?.roleTier ?? ""),
         ageBand: storedAgeRange ?? "18–20",
         qualityGate: qualityGateFromRoleTier(character?.roleTier),
-        face: compactFaceText(identity),
+        face:
+          compactFaceText(identity) || characterFaceDescriptionFromData(data),
         description:
           persistedDescription ??
-          findBibleCharacterDescription(seriesBible, character?.name ?? "") ??
+          (data?.source === "user_created_manual"
+            ? undefined
+            : findBibleCharacterDescription(
+                seriesBible,
+                character?.name ?? "",
+              )) ??
           "",
       }
     );
@@ -3420,7 +3445,10 @@ export function VerticalDramaCharacterStockPanel({
       (candidate: VdCharacterListItem) => candidate.characterId === characterId,
     );
     const data = (character?.data as Record<string, unknown> | null) ?? {};
-    const nextData = { ...data, description: form.description };
+    const nextData = withCharacterFaceDescription(
+      { ...data, description: form.description },
+      form.face,
+    );
     if (ageRange) {
       nextData.ageRange = ageRange;
     } else {

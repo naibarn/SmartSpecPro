@@ -12,6 +12,28 @@
       "minItems": 1,
       "items": { "$ref": "character-input.schema.json" }
     },
+    "casting_preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["region_mode", "look_mode", "precedence"],
+      "properties": {
+        "region_mode": { "type": "string", "enum": ["auto", "preset"] },
+        "region_choice": {
+          "type": "string",
+          "enum": ["thai", "chinese", "korean", "japanese", "east_asian", "southeast_asian", "south_asian", "american_canadian", "british_irish", "european", "latin_hispanic", "black_african_descent", "middle_eastern", "mixed_heritage", "international"]
+        },
+        "look_mode": { "type": "string", "enum": ["auto", "preset"] },
+        "look_choice": {
+          "type": "string",
+          "enum": ["natural_relatable", "attractive_mainstream", "cute_youthful", "elegant_sophisticated", "strong_confident", "cool_charismatic", "mysterious_intense", "mature_refined", "distinctive_character_face"]
+        },
+        "additional_details": { "type": "string", "maxLength": 800 },
+        "precedence": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["additional_details", "explicit_region_and_look_choices", "auto_story_market_fit"] }
+        }
+      }
+    },
     "generation": {
       "type": "object",
       "additionalProperties": false,
