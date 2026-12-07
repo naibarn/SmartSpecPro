@@ -5,6 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
+  MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
   type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
@@ -17,6 +18,7 @@ const LEGACY_EMOTIONS = new Set([
   "empathetic_soft",
   "expert_confident",
   "straight_serious",
+  MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
 ]);
 
 const emotionOptions = [
@@ -74,9 +76,24 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
 }: MarketplaceAutoReviewEmotionalDirectionControlsProps) {
   const selected = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === primaryValue);
   const isProductInspired = contentMode === "product_inspired";
+  const visibleEmotionOptions = isProductInspired
+    ? emotionOptions
+        .map(section => ({
+          ...section,
+          options: section.options.filter(
+            option => option.value !== MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
+          ),
+        }))
+        .filter(section => section.options.length > 0)
+    : emotionOptions;
   const secondaryOptions = [
     { type: "section" as const, title: "ตัวเลือก", options: [{ value: "", label: "ไม่มี" }, { value: "auto", label: "Auto" }] },
-    ...emotionOptions.slice(1),
+    ...emotionOptions.slice(1).map(section => ({
+      ...section,
+      options: section.options.filter(
+        option => option.value !== MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
+      ),
+    })),
   ];
   const patchConfig = (patch: Partial<MarketplaceAutoReviewEmotionalDirectionConfig>) => {
     const next = { ...(config ?? {}), ...patch };
@@ -105,7 +122,7 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
         label="อารมณ์ / โทนการพูด (ใช้ได้ทั้งสองโหมด)"
         description="คงตัวเลือกโทนรีวิวเดิมและเลือกอารมณ์เพิ่มเติมได้ โดยไม่เปลี่ยนโหมดเนื้อหา"
         value={primaryValue}
-        options={emotionOptions}
+        options={visibleEmotionOptions}
         hasSearch
         searchPlaceholder="ค้นหาอารมณ์"
         presentation="adaptive"

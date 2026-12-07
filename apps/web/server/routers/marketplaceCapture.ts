@@ -1297,6 +1297,7 @@ export const marketplaceCaptureRouter = router({
                 "empathetic_soft",
                 "expert_confident",
                 "straight_serious",
+                "product_sales_direct",
               ])
               .optional()
               .nullable(),
@@ -1313,6 +1314,7 @@ export const marketplaceCaptureRouter = router({
                 "aida",
                 "relatable_story",
                 "problem_struggle_solution_transformation",
+                "product_sales_direct_feature_demo_proof_fit_cta",
               ])
               .optional()
               .nullable(),

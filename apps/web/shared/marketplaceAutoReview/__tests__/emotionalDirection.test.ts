@@ -15,7 +15,7 @@ describe("optional Auto Review emotional direction", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual(expect.arrayContaining([
       "warm_honest", "funny_light", "irritated_problem", "energetic_excited",
-      "empathetic_soft", "expert_confident", "straight_serious", "curiosity",
+      "empathetic_soft", "expert_confident", "straight_serious", "product_sales_direct", "curiosity",
       "unexpected_discovery", "discovery", "skeptical", "insider_recommendation",
       "fascinated", "playful", "thought_provoking", "relatable", "relief",
       "sophisticated", "delight", "intriguing", "challenge", "admiration",

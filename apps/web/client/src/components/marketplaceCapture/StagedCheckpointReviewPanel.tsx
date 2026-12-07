@@ -47,6 +47,7 @@ import {
 import type { MarketplaceAutoReviewEmotionalDirectionConfig } from "@shared/marketplaceAutoReview/emotionalDirection";
 import {
   MARKETPLACE_AUTO_CONTINUATION_STAGES,
+  isMarketplaceAutoContinuationStale,
   marketplaceAutoContinuationStageLabel,
 } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import { MarketplaceDraftQualityQcPanel } from "./MarketplaceDraftQualityQcPanel";
@@ -410,6 +411,7 @@ const TONE_LABELS: Record<string, string> = {
   empathetic_soft: "อบอุ่นเห็นใจ",
   expert_confident: "ผู้เชี่ยวชาญมั่นใจ",
   straight_serious: "ตรงไปตรงมา จริงจัง",
+  product_sales_direct: "รีวิวสินค้าแบบนำเสนอขาย",
 };
 
 // Example instructions offered as clickable chips in the "AI ปรับแต่งด้วย
@@ -447,6 +449,8 @@ const STRUCTURE_LABELS: Record<string, string> = {
   relatable_story: "Relatable Story",
   problem_struggle_solution_transformation:
     "Problem → Struggle → Solution → Transformation",
+  product_sales_direct_feature_demo_proof_fit_cta:
+    "Product Feature → Demo → Proof → Fit → CTA",
 };
 
 export type StagedCheckpointEdit = {
@@ -2725,9 +2729,6 @@ export function StagedCheckpointReviewPanel(props: {
           })
           .map(shot => shot.shotId)
       : [];
-  const canResumeAutoContinuation =
-    autoContinuation?.canResume === true &&
-    autoContinuationBlockedImageShotIds.length === 0;
   const autoContinuationOperationMatchesStage = (job: {
     operation: string;
     targetStage?: "image" | "video" | null;
@@ -2769,6 +2770,24 @@ export function StagedCheckpointReviewPanel(props: {
             autoContinuationOperationMatchesStage(job)
         )
       : null;
+  const autoContinuationHasActiveWorkerOperation =
+    props.state?.workerOperations?.some(job =>
+      activeWorkerStatuses.includes(job.status)
+    ) === true;
+  const autoContinuationStalled = Boolean(
+    autoContinuation &&
+      autoContinuation.status === "running" &&
+      !autoContinuationHasActiveWorkerOperation &&
+      isMarketplaceAutoContinuationStale({
+        status: autoContinuation.status,
+        updatedAt: autoContinuation.updatedAt,
+      })
+  );
+  const autoContinuationStopped =
+    autoContinuation?.status === "paused_error" || autoContinuationStalled;
+  const canResumeAutoContinuation =
+    (autoContinuation?.canResume === true || autoContinuationStalled) &&
+    autoContinuationBlockedImageShotIds.length === 0;
   const autoContinuationFailedWorkerOperation =
     autoContinuation && autoContinuation.status === "running"
       ? props.state?.workerOperations?.find(
@@ -2819,7 +2838,7 @@ export function StagedCheckpointReviewPanel(props: {
         <VStack gap={2} as="section" aria-label="ความคืบหน้าการทำงานอัตโนมัติ">
           <Banner
             status={
-              autoContinuation.status === "paused_error"
+              autoContinuation.status === "paused_error" || autoContinuationStalled
                 ? "error"
                 : autoContinuation.status === "completed"
                   ? "success"
@@ -2828,6 +2847,8 @@ export function StagedCheckpointReviewPanel(props: {
             title={
               autoContinuation.status === "paused_error"
                 ? `หยุดอัตโนมัติที่ ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
+                : autoContinuationStalled
+                  ? `งานอัตโนมัติหยุดรอ · ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
                 : autoContinuation.status === "completed"
                   ? "สร้าง Prompt วิดีโอครบทุกช็อตแล้ว"
                   : `กำลังทำงานอัตโนมัติ · ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
@@ -2836,12 +2857,14 @@ export function StagedCheckpointReviewPanel(props: {
           />
           <Text
             type="supporting"
-            color={autoContinuation.status === "paused_error" ? "primary" : "secondary"}
-            role={autoContinuation.status === "paused_error" ? "alert" : "status"}
+            color={autoContinuationStopped ? "primary" : "secondary"}
+            role={autoContinuationStopped ? "alert" : "status"}
           >
             {autoContinuation.status === "paused_error"
               ? autoContinuation.safeMessage ??
                 "ระบบหยุดเพื่อป้องกันการทำงานต่อด้วยข้อมูลไม่ครบ"
+              : autoContinuationStalled
+                ? "ไม่พบงาน Worker ที่กำลังทำงาน และขั้นตอนนี้ไม่มีการอัปเดตเกิน 5 นาที ผลที่สร้างเสร็จแล้วจะยังคงอยู่"
               : autoContinuation.status === "completed"
                 ? "ระบบทำครบตั้งแต่ร่างเนื้อเรื่องจนถึง Prompt วิดีโอแล้ว"
                 : autoContinuationWorkerStatusLabel}
@@ -2873,10 +2896,12 @@ export function StagedCheckpointReviewPanel(props: {
               />
             ))}
           </Stepper>
-          {autoContinuation.status === "paused_error" ? (
+          {autoContinuationStopped ? (
             <VStack gap={1}>
               <Text type="supporting" color="primary">
-                ขั้นตอนถัดไป: {autoContinuation.nextAction ?? "ตรวจช็อตที่ยังขาด แล้วสั่งทำขั้นตอนนี้อีกครั้ง"}
+                ขั้นตอนถัดไป: {autoContinuation.nextAction ?? (autoContinuationStalled
+                  ? 'กด "ทำต่อจาก Run เดิม" เพื่อให้ระบบตรวจผลที่มีและจัดคิวเฉพาะงานที่ยังขาด'
+                  : "ตรวจช็อตที่ยังขาด แล้วสั่งทำขั้นตอนนี้อีกครั้ง")}
               </Text>
               {autoContinuationMissingShotIds.length > 0 ? (
                 <Text type="supporting" color="secondary">

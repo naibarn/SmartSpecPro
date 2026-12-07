@@ -150,6 +150,22 @@ describe("HyperFrames runtime API schemas", () => {
     ).toBe(false);
   });
 
+  it("accepts direct product sales tone and its recommended structure", () => {
+    const input = StartAutoStoryboardReviewInputSchema.parse({
+      productId: "product_1",
+      referenceAnchors: {
+        productImageUrl: "https://cdn.example.test/product.png",
+        reviewTone: "product_sales_direct",
+        storytellingStructure:
+          "product_sales_direct_feature_demo_proof_fit_cta",
+      },
+    });
+    expect(input.referenceAnchors?.reviewTone).toBe("product_sales_direct");
+    expect(input.referenceAnchors?.storytellingStructure).toBe(
+      "product_sales_direct_feature_demo_proof_fit_cta"
+    );
+  });
+
   it("keeps optional emotional metadata from becoming a start-request validation gate", () => {
     const metadata = { contentMode: "product_inspired", primaryEmotion: "curiosity", intensity: 60 };
     const valid = StartAutoStoryboardReviewInputSchema.parse({

@@ -142,6 +142,32 @@ function clickAndConfirmGeneration(button: HTMLElement) {
 }
 
 describe("StagedCheckpointReviewPanel", () => {
+  it("explains and resumes a stale automatic continuation", () => {
+    const input = props();
+    const onResumeAutoContinuation = vi.fn();
+    input.state = {
+      ...input.state,
+      autoContinuation: {
+        status: "running",
+        stage: "video_prompts",
+        updatedAt: "2020-01-01T00:00:00.000Z",
+      },
+    };
+
+    render(
+      <StagedCheckpointReviewPanel
+        {...input}
+        onResumeAutoContinuation={onResumeAutoContinuation}
+      />
+    );
+
+    expect(screen.getByRole("alert").textContent).toContain(
+      "ไม่พบงาน Worker ที่กำลังทำงาน"
+    );
+    fireEvent.click(screen.getByRole("button", { name: "ทำต่อจาก Run เดิม" }));
+    expect(onResumeAutoContinuation).toHaveBeenCalledTimes(1);
+  });
+
   it("shows content ideas with content-mode labels instead of review labels", () => {
     const input = props();
     input.state = {

@@ -6,6 +6,7 @@ export const MARKETPLACE_AUTO_REVIEW_EMOTIONS = [
   { id: "empathetic_soft", label: "อบอุ่นเห็นใจ", group: "สร้างความรู้สึกร่วม", description: "เข้าใจสถานการณ์ของผู้ชมและเล่าอย่างอ่อนโยน" },
   { id: "expert_confident", label: "ผู้เชี่ยวชาญมั่นใจ", group: "พิสูจน์และวิเคราะห์", description: "อธิบายชัดจากคุณสมบัติและหลักฐานที่มี" },
   { id: "straight_serious", label: "ตรงไปตรงมา จริงจัง", group: "สุขุมและพรีเมียม", description: "สื่อสารตรงประเด็น ไม่เติมอารมณ์เกินจำเป็น" },
+  { id: "product_sales_direct", label: "รีวิวสินค้าแบบนำเสนอขาย", group: "นำเสนอสินค้า", description: "พูดคุณสมบัติสินค้าและสาธิตการใช้งานโดยตรง พร้อมเหตุผลประกอบและคำชวนซื้อที่ไม่กล่าวเกินข้อมูล" },
   { id: "curiosity", label: "สงสัยใคร่รู้", group: "ชวนสนใจ", description: "เปิดคำถามเกี่ยวกับสินค้าแล้วค่อยให้คำตอบ" },
   { id: "unexpected_discovery", label: "ประหลาดใจเกินคาด", group: "ชวนสนใจ", description: "เผยรายละเอียดน่าสนใจโดยไม่แสดงเกินจริง" },
   { id: "discovery", label: "ค้นพบของดี", group: "ชวนสนใจ", description: "ชวนสังเกตจุดเด่นที่อาจถูกมองข้าม" },
@@ -38,6 +39,23 @@ export type MarketplaceAutoReviewEmotionalArc =
   | "build"
   | "open_strong_then_soften";
 export type MarketplaceAutoReviewContentMode = "product_review" | "product_inspired";
+
+export const MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE = "product_sales_direct";
+export const MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE =
+  "product_sales_direct_feature_demo_proof_fit_cta";
+
+export function resolveMarketplaceAutoReviewStorytellingStructure(input: {
+  contentMode?: unknown;
+  reviewTone?: string | null;
+  storytellingStructure?: string | null;
+}): string | null {
+  const existing = input.storytellingStructure?.trim();
+  if (existing) return existing;
+  return input.contentMode === "product_review" &&
+    input.reviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
+    ? MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE
+    : null;
+}
 
 export type MarketplaceAutoReviewEmotionalDirectionConfig = {
   primaryEmotion?: MarketplaceAutoReviewEmotionId | "auto";

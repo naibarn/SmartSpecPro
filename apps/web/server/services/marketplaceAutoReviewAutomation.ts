@@ -11,7 +11,10 @@ import {
   type StagedSequentialStoryboardMetadataV1,
   type StagedSequentialStoryboardStateV1,
 } from "@shared/marketplaceAutoReview/stagedContracts";
-import { canManuallyResumeMarketplaceAutoContinuation } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
+import {
+  canManuallyResumeMarketplaceAutoContinuation,
+  isMarketplaceAutoContinuationStale,
+} from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import { stagedMetadataStateDigest } from "./marketplaceAutoReviewStagedCheckpointOperations";
 import { transitionStagedCheckpoint } from "./marketplaceAutoReviewStagedCheckpointService";
 import { getCachedPublicAppUrl } from "./appRuntimeConfig";
@@ -362,8 +365,12 @@ export async function resumeStagedAutoReviewAutomation(input: {
   }
   const pipeline = record(metadata.stagedPipeline);
   const continuation = record(pipeline.autoContinuation);
+  const staleRunningContinuation = isMarketplaceAutoContinuationStale({
+    status: continuation.status,
+    updatedAt: continuation.updatedAt,
+  });
   if (
-    continuation.status !== "paused_error" ||
+    (continuation.status !== "paused_error" && !staleRunningContinuation) ||
     typeof continuation.stage !== "string"
   ) {
     throw new TRPCError({
@@ -383,7 +390,9 @@ export async function resumeStagedAutoReviewAutomation(input: {
   if (
     !canManuallyResumeMarketplaceAutoContinuation({
       stage: continuation.stage,
-      errorCode: continuation.errorCode,
+      errorCode: staleRunningContinuation
+        ? "automatic_step_stalled"
+        : continuation.errorCode,
     })
   ) {
     throw new TRPCError({

@@ -66,6 +66,9 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
+  MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
+  MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
+  resolveMarketplaceAutoReviewStorytellingStructure,
   type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
@@ -355,7 +358,8 @@ type AutoReviewReviewTone =
   | "energetic_excited"
   | "empathetic_soft"
   | "expert_confident"
-  | "straight_serious";
+  | "straight_serious"
+  | "product_sales_direct";
 type AutoReviewFormat = "" | "drama_tie_in";
 type AutoReviewStorytellingStructure =
   | ""
@@ -366,7 +370,8 @@ type AutoReviewStorytellingStructure =
   | "pas"
   | "aida"
   | "relatable_story"
-  | "problem_struggle_solution_transformation";
+  | "problem_struggle_solution_transformation"
+  | "product_sales_direct_feature_demo_proof_fit_cta";
 type AutoReviewCharacterChoice = {
   id: string;
   label: string;
@@ -549,6 +554,7 @@ const AUTO_REVIEW_REVIEW_TONES: Array<
   { id: "empathetic_soft", label: "อบอุ่นเห็นใจ" },
   { id: "expert_confident", label: "ผู้เชี่ยวชาญมั่นใจ" },
   { id: "straight_serious", label: "ตรงไปตรงมา จริงจัง" },
+  { id: "product_sales_direct", label: "รีวิวสินค้าแบบนำเสนอขาย" },
 ];
 const AUTO_REVIEW_FORMATS: Array<
   AutoReviewCharacterChoice & { id: AutoReviewFormat }
@@ -571,6 +577,10 @@ const AUTO_REVIEW_STORYTELLING_STRUCTURES: Array<
   {
     id: "product_review_situation_problem_try_result_fit",
     label: "Situation → Problem → Try → Result → Fit",
+  },
+  {
+    id: "product_sales_direct_feature_demo_proof_fit_cta",
+    label: "Product Feature → Demo → Proof → Fit → CTA",
   },
   { id: "before_after_bridge", label: "Before → After → Bridge" },
   { id: "pas", label: "PAS" },
@@ -6972,8 +6982,27 @@ export default function MarketplaceCaptureProductDetail() {
           primaryValue={autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone ?? "auto"}
           contentMode={autoReviewContentMode}
           config={autoReviewEmotionalDirection}
-          onContentModeChange={setAutoReviewContentMode}
+          onContentModeChange={value => {
+            setAutoReviewContentMode(value);
+            if (
+              value === "product_inspired" &&
+              autoReviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
+            ) {
+              setAutoReviewTone("");
+              setAutoReviewStorytellingStructure(current =>
+                current === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE
+                  ? ""
+                  : current
+              );
+            }
+          }}
           onPrimaryChange={value => {
+            const selectingDirectSales =
+              value === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE;
+            const replacingDirectSales =
+              autoReviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE &&
+              autoReviewStorytellingStructure ===
+                MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE;
             if (value === "auto") {
               setAutoReviewTone("");
               setAutoReviewEmotionalDirection(current => ({ ...(current ?? {}), primaryEmotion: "auto" }));
@@ -6991,6 +7020,16 @@ export default function MarketplaceCaptureProductDetail() {
                 ...(current ?? {}),
                 primaryEmotion: value as MarketplaceAutoReviewEmotionalDirectionConfig["primaryEmotion"],
               }));
+            }
+            if (selectingDirectSales) {
+              setAutoReviewStorytellingStructure(
+                resolveMarketplaceAutoReviewStorytellingStructure({
+                  contentMode: autoReviewContentMode,
+                  reviewTone: value,
+                }) as AutoReviewStorytellingStructure
+              );
+            } else if (replacingDirectSales) {
+              setAutoReviewStorytellingStructure("");
             }
           }}
           onConfigChange={setAutoReviewEmotionalDirection}

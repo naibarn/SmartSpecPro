@@ -151,6 +151,9 @@ import {
 } from "../../shared/marketplaceCapture/sequentialEvidencePreview";
 import {
   normalizeEmotionalDirectionConfig,
+  resolveMarketplaceAutoReviewStorytellingStructure,
+  MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
+  MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
   buildEmotionalDirectionStoryHintBestEffort,
   normalizeMarketplaceAutoReviewContentMode,
   resolveMarketplaceAutoReviewContentMode,
@@ -5455,6 +5458,11 @@ const MARKETPLACE_AUTO_REVIEW_TONE_DIRECTIVES: Record<
     directive:
       "Straight serious review: concise, direct, no jokes, focus on observable problem, proof, limitation, and fit.",
   },
+  product_sales_direct: {
+    label: "รีวิวสินค้าแบบนำเสนอขาย",
+    directive:
+      "Direct product presentation: speak to camera about the product's verified features, show how it is used, explain the practical benefit supported by available evidence, state who it fits and any known limitation, then give a clear but non-pressuring CTA. Keep the product central from the opening. One presenter may explain directly, or one host may ask while another presenter answers. Use only supplied or visibly demonstrated product facts; never invent performance, price, scarcity, or superiority claims.",
+  },
 };
 
 const MARKETPLACE_AUTO_REVIEW_STORYTELLING_DIRECTIVES: Record<
@@ -5490,6 +5498,11 @@ const MARKETPLACE_AUTO_REVIEW_STORYTELLING_DIRECTIVES: Record<
     label: "AIDA",
     directive:
       "Use AIDA: attention, interest, desire, action. Keep desire grounded in observable product use, not unsupported claims.",
+  },
+  product_sales_direct_feature_demo_proof_fit_cta: {
+    label: "Product feature → Demonstration → Proof → Fit → CTA",
+    directive:
+      "Use this direct product-review structure: open with the product and its main verified feature; demonstrate that feature in use; show concrete proof from the supplied product information or visible action; explain who the product suits and disclose relevant limitations; close with a clear, low-pressure CTA. Keep the product presentation central in every beat.",
   },
   relatable_story: {
     label: "Relatable Story",
@@ -5548,12 +5561,21 @@ function buildMarketplaceAutoReviewCreativeDirectionDirective(
   options: { videoModel?: string | null } = {}
 ): string {
   const tone =
+    !(
+      anchors.contentMode === "product_inspired" &&
+      anchors.reviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
+    ) &&
     anchors.reviewTone &&
     MARKETPLACE_AUTO_REVIEW_TONE_DIRECTIVES[anchors.reviewTone];
   const format =
     anchors.reviewFormat &&
     MARKETPLACE_AUTO_REVIEW_FORMAT_DIRECTIVES[anchors.reviewFormat];
   const structure =
+    !(
+      anchors.contentMode === "product_inspired" &&
+      anchors.reviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE &&
+      anchors.storytellingStructure === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE
+    ) &&
     anchors.storytellingStructure &&
     MARKETPLACE_AUTO_REVIEW_STORYTELLING_DIRECTIVES[
       anchors.storytellingStructure
@@ -5606,6 +5628,17 @@ export function creativeDirectionDirectiveForTest(input: {
       storytellingStructure:
         normalizeMarketplaceAutoReviewStorytellingStructure(
           input.storytellingStructure
+        ) ??
+        normalizeMarketplaceAutoReviewStorytellingStructure(
+          resolveMarketplaceAutoReviewStorytellingStructure({
+            contentMode: normalizeMarketplaceAutoReviewContentMode(
+              input.contentMode
+            ),
+            reviewTone: normalizeMarketplaceAutoReviewReviewTone(
+              input.reviewTone
+            ),
+            storytellingStructure: input.storytellingStructure,
+          })
         ),
       creativePresets: normalizeAutoReviewCreativePresetSelections(
         input.creativePresets
@@ -6416,6 +6449,12 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
   const storytellingStructure =
     normalizeMarketplaceAutoReviewStorytellingStructure(
       params.referenceAnchors?.storytellingStructure
+    ) ??
+    normalizeMarketplaceAutoReviewStorytellingStructure(
+      resolveMarketplaceAutoReviewStorytellingStructure({
+        contentMode,
+        reviewTone,
+      })
     );
   const creativePresets = normalizeAutoReviewCreativePresetSelections(
     params.referenceAnchors?.creativePresets
@@ -7730,9 +7769,16 @@ function referenceAnchorsInputSnapshot(
           },
         }
       : {}),
-    storytellingStructure: normalizeMarketplaceAutoReviewStorytellingStructure(
-      anchors.storytellingStructure
-    ),
+    storytellingStructure:
+      normalizeMarketplaceAutoReviewStorytellingStructure(
+        anchors.storytellingStructure
+      ) ??
+      normalizeMarketplaceAutoReviewStorytellingStructure(
+        resolveMarketplaceAutoReviewStorytellingStructure({
+          contentMode: normalizedContentMode ?? "product_review",
+          reviewTone: normalizeMarketplaceAutoReviewReviewTone(anchors.reviewTone),
+        })
+      ),
     creativePresets: normalizeAutoReviewCreativePresetSelections(
       anchors.creativePresets
     ),

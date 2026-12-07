@@ -15,6 +15,29 @@ export type MarketplaceAutoContinuationFailureCopy = {
   nextAction: string;
 };
 
+export const MARKETPLACE_AUTO_CONTINUATION_STALE_AFTER_MS = 5 * 60 * 1000;
+
+export function isMarketplaceAutoContinuationStale(input: {
+  status: unknown;
+  updatedAt: unknown;
+  now?: number;
+  staleAfterMs?: number;
+}): boolean {
+  if (input.status !== "running" || typeof input.updatedAt !== "string") {
+    return false;
+  }
+  const updatedAt = Date.parse(input.updatedAt);
+  const now = input.now ?? Date.now();
+  const staleAfterMs = input.staleAfterMs ?? MARKETPLACE_AUTO_CONTINUATION_STALE_AFTER_MS;
+  return (
+    Number.isFinite(updatedAt) &&
+    Number.isFinite(now) &&
+    Number.isFinite(staleAfterMs) &&
+    staleAfterMs > 0 &&
+    now - updatedAt >= staleAfterMs
+  );
+}
+
 const MANUALLY_RESUMABLE_FAILURES: Partial<
   Record<MarketplaceAutoContinuationStage, readonly string[]>
 > = {
@@ -22,20 +45,24 @@ const MANUALLY_RESUMABLE_FAILURES: Partial<
     "image_prompt_generation_failed",
     "image_prompts_incomplete",
     "automatic_step_failed",
+    "automatic_step_stalled",
   ],
   images: [
     "image_generation_failed",
     "image_results_incomplete",
     "automatic_step_failed",
+    "automatic_step_stalled",
   ],
   speaker_matching: [
     "speaker_match_image_unavailable",
     "speaker_matching_failed",
     "automatic_step_failed",
+    "automatic_step_stalled",
   ],
   video_prompts: [
     "video_prompt_generation_failed",
     "automatic_step_failed",
+    "automatic_step_stalled",
   ],
 };
 
@@ -83,6 +110,8 @@ const FAILURE_MESSAGES: Record<string, string> = {
   video_prompt_generation_failed:
     "สร้าง Prompt วิดีโอไม่สำเร็จครบทุกช็อต แม้ระบบลองซ้ำแล้ว",
   automatic_step_failed: "ขั้นตอนนี้เกิดข้อผิดพลาดและระบบทำต่อไม่ได้",
+  automatic_step_stalled:
+    "ไม่มีงาน Worker ที่กำลังทำงาน และสถานะขั้นตอนนี้ไม่อัปเดตเกิน 5 นาที",
 };
 
 export function marketplaceAutoContinuationStageLabel(stage: unknown): string {

@@ -43,6 +43,12 @@ export const AUTO_CONTINUATION_RECOVERY_STATUSES = [
   "completed",
 ] as const;
 
+export function marketplaceAutoReviewRecoveryPriority(status: unknown): number {
+  if (status === "running") return 0;
+  if (status === "paused_error") return 1;
+  return 2;
+}
+
 function stagedProviderPollTargets(metadataValue: unknown) {
   const metadata =
     metadataValue &&
@@ -461,7 +467,14 @@ export async function runMarketplaceAutoReviewJob(
           )
         )
       )
-      .orderBy(asc(marketplaceAutoReviewRuns.updatedAt))
+      .orderBy(
+        sql`CASE "marketplace_auto_review_runs"."metadataJson"->'stagedPipeline'->'autoContinuation'->>'status'
+          WHEN ${"running"} THEN ${marketplaceAutoReviewRecoveryPriority("running")}
+          WHEN ${"paused_error"} THEN ${marketplaceAutoReviewRecoveryPriority("paused_error")}
+          ELSE ${marketplaceAutoReviewRecoveryPriority("completed")}
+        END`,
+        asc(marketplaceAutoReviewRuns.updatedAt)
+      )
       .limit(runLimit);
     const stagedFinalRenderRuns = await db
       .select()

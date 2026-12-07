@@ -265,6 +265,7 @@ export const MarketplaceAutoReviewReferenceAnchorsSchema = z
         "empathetic_soft",
         "expert_confident",
         "straight_serious",
+        "product_sales_direct",
       ])
       .nullable()
       .optional(),
@@ -281,6 +282,7 @@ export const MarketplaceAutoReviewReferenceAnchorsSchema = z
         "aida",
         "relatable_story",
         "problem_struggle_solution_transformation",
+        "product_sales_direct_feature_demo_proof_fit_cta",
       ])
       .nullable()
       .optional(),
