@@ -1223,6 +1223,7 @@ export function registerMarketplaceCaptureRoutes(app: Express) {
         query: typeof req.query.query === "string" ? req.query.query : "",
         limit: Number(req.query.limit ?? 30),
         seriesId: seriesId || undefined,
+        pendingOnly: req.query.pendingOnly === "true",
       }));
     } catch (error) {
       sendError(res, error);

@@ -176,7 +176,7 @@ button, input, textarea, select {
 
 .auto-review-filter-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 0.75fr) auto;
   gap: 8px;
   margin-top: 10px;
 }

@@ -359,6 +359,7 @@ interface AutoReviewProjectSummary {
   productName: string;
   thumbnailUrl: string | null;
   status: string;
+  generatedImageCount: number | null;
   uploadedVideoCount: number | null;
   shotsTotal: number | null;
   updatedAt: string;
@@ -436,7 +437,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.161";
+const EXTENSION_VERSION = "0.1.162";
 const EXTENSION_BUILD_LABEL = "2026-12-07";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_AUTO_SELECTED_IMAGE_SIDE = 100;
@@ -2441,6 +2442,7 @@ export default function App() {
   const [autoReviewSeries, setAutoReviewSeries] = useState<AutoReviewSeriesOption[]>([]);
   const [autoReviewSeriesBusy, setAutoReviewSeriesBusy] = useState(false);
   const [selectedAutoReviewSeriesId, setSelectedAutoReviewSeriesId] = useState("__all_series__");
+  const [autoReviewPendingOnly, setAutoReviewPendingOnly] = useState(false);
   const [selectedAutoReviewProject, setSelectedAutoReviewProject] = useState<AutoReviewProjectDetail | null>(null);
   const [autoReviewProjectBusy, setAutoReviewProjectBusy] = useState(false);
   const [configTestResult, setConfigTestResult] = useState<ConfigTestResult>({ status: "idle", message: "Not tested yet." });
@@ -4555,6 +4557,7 @@ export default function App() {
   async function loadAutoReviewProjects(
     search = autoReviewProjectSearch,
     seriesId = selectedAutoReviewSeriesId,
+    pendingOnly = autoReviewPendingOnly,
   ) {
     if (!settings.token) throw new Error("กรุณาใส่ extension token ก่อน");
     setAutoReviewProjectsBusy(true);
@@ -4564,6 +4567,7 @@ export default function App() {
       params.set("limit", "50");
       if (search.trim()) params.set("query", search.trim());
       if (seriesId !== "__all_series__") params.set("seriesId", seriesId);
+      if (pendingOnly) params.set("pendingOnly", "true");
       const response = await fetch(`${serverBaseUrl}/api/marketplace-captures/auto-review/projects?${params.toString()}`, {
         method: "GET",
         headers: await extensionAuthHeaders(),
@@ -6639,6 +6643,24 @@ export default function App() {
                   <option key={series.seriesId} value={series.seriesId}>{series.seriesName}</option>
                 ))}
               </select>
+              <select
+                className="input"
+                aria-label="Filter pending projects"
+                value={autoReviewPendingOnly ? "pending" : "all"}
+                disabled={autoReviewProjectsBusy}
+                onChange={(event) => {
+                  const pendingOnly = event.target.value === "pending";
+                  setAutoReviewPendingOnly(pendingOnly);
+                  run(() => loadAutoReviewProjects(
+                    autoReviewProjectSearch,
+                    selectedAutoReviewSeriesId,
+                    pendingOnly,
+                  ));
+                }}
+              >
+                <option value="all">All projects</option>
+                <option value="pending">Pending · all shot images ready</option>
+              </select>
               <button className="button primary" disabled={autoReviewProjectsBusy || !settings.token} onClick={() => run(() => loadAutoReviewProjects())}>Search</button>
             </div>
             <div className="compact-summary" style={{ marginTop: 8 }}>
@@ -6665,7 +6687,9 @@ export default function App() {
                 <span className="production-project-body">
                   <span className="production-project-title">{project.productName || project.id}</span>
                   <span className="muted">
-                    {project.status} | {project.uploadedVideoCount == null || project.shotsTotal == null
+                    {project.status} | {project.generatedImageCount == null || project.shotsTotal == null
+                      ? "Shot image status unavailable"
+                      : `Images ${project.generatedImageCount}/${project.shotsTotal}`} | {project.uploadedVideoCount == null || project.shotsTotal == null
                       ? "Video status unavailable"
                       : project.shotsTotal === 0
                         ? "No video shots"

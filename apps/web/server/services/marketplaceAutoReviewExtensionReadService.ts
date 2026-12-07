@@ -132,16 +132,27 @@ async function loadProductSummaries(
   return map;
 }
 
-function countUploadedVideos(metadataJson: unknown): {
+function countShotMediaProgress(metadataJson: unknown): {
+  generatedImageCount: number | null;
   uploadedVideoCount: number | null;
   shotsTotal: number | null;
 } {
   const stagedStoryboard = record(record(metadataJson).stagedSequentialStoryboard);
   if (!Array.isArray(stagedStoryboard.shots)) {
-    return { uploadedVideoCount: null, shotsTotal: null };
+    return {
+      generatedImageCount: null,
+      uploadedVideoCount: null,
+      shotsTotal: null,
+    };
   }
   const shots = stagedStoryboard.shots;
   return {
+    generatedImageCount: shots.filter((shot) => {
+      const item = record(shot);
+      return [item.imageArtifactHash, item.imageArtifactUrl].some(
+        (value) => typeof value === "string" && Boolean(value.trim()),
+      );
+    }).length,
     uploadedVideoCount: shots.filter((shot) => {
       const item = record(shot);
       return [item.videoArtifactHash, item.videoArtifactUrl].some(
@@ -162,6 +173,7 @@ export interface AutoReviewProjectSummary {
   productName: string;
   thumbnailUrl: string | null;
   status: string;
+  generatedImageCount: number | null;
   uploadedVideoCount: number | null;
   shotsTotal: number | null;
   updatedAt: Date;
@@ -170,7 +182,12 @@ export interface AutoReviewProjectSummary {
 
 export async function listMarketplaceAutoReviewProjectsForExtension(
   auth: ExtensionAuth,
-  input: { query?: string; limit?: number; seriesId?: string },
+  input: {
+    query?: string;
+    limit?: number;
+    seriesId?: string;
+    pendingOnly?: boolean;
+  },
 ): Promise<{ projects: AutoReviewProjectSummary[] }> {
   const db = getDb();
   const limit = Math.min(Math.max(Number(input.limit ?? 30) || 30, 1), 50);
@@ -192,7 +209,7 @@ export async function listMarketplaceAutoReviewProjectsForExtension(
     .orderBy(desc(marketplaceAutoReviewRuns.updatedAt));
 
   const requestedSeriesId = String(input.seriesId ?? "").trim();
-  const matchingRunRows = requestedSeriesId
+  const seriesRunRows = requestedSeriesId
     ? runRows.filter((row) => {
         const references = record(row.metadataJson).customReferenceManifest;
         return Array.isArray(references) && references.some((reference) => {
@@ -201,6 +218,20 @@ export async function listMarketplaceAutoReviewProjectsForExtension(
         });
       })
     : runRows;
+
+  const matchingRunRows = input.pendingOnly
+    ? seriesRunRows.filter((row) => {
+        const progress = countShotMediaProgress(row.metadataJson);
+        return (
+          progress.generatedImageCount !== null &&
+          progress.uploadedVideoCount !== null &&
+          progress.shotsTotal !== null &&
+          progress.shotsTotal > 0 &&
+          progress.generatedImageCount >= progress.shotsTotal &&
+          progress.uploadedVideoCount < progress.shotsTotal
+        );
+      })
+    : seriesRunRows;
 
   const productSummaryById = await loadProductSummaries(
     db,
@@ -212,13 +243,14 @@ export async function listMarketplaceAutoReviewProjectsForExtension(
   const projects = matchingRunRows
     .map((row): AutoReviewProjectSummary => {
       const product = productSummaryById.get(row.productId);
-      const { uploadedVideoCount, shotsTotal } = countUploadedVideos(row.metadataJson);
+      const { generatedImageCount, uploadedVideoCount, shotsTotal } = countShotMediaProgress(row.metadataJson);
       return {
         id: row.id,
         productId: row.productId,
         productName: product?.productName ?? "",
         thumbnailUrl: product?.thumbnailUrl ?? null,
         status: row.status,
+        generatedImageCount,
         uploadedVideoCount,
         shotsTotal,
         updatedAt: row.updatedAt,
