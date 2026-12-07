@@ -48,6 +48,10 @@ Include a generic, non-branded product headline and one supporting description
 as intentional on-image typography, preferably in the supplied language. A
 product or brand name in the descriptive prompt may identify the exact
 referenced product, but it must not appear in newly generated on-image text.
+Keep the full header and all four corners free of logos, branding, badges,
+seals, and icon marks. Do not add logo-like symbols or decorative marks
+anywhere outside the exact product or its packaging. If ad copy is used, place
+only generic, unbranded plain text in the lower third.
 Preserve product brand marks only when visibly present on the supplied product
 reference, only as printed on that exact product or its packaging, and only in
 the same placement. Do not erase, alter, duplicate, move, or amplify existing

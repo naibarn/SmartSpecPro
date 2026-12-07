@@ -13,7 +13,9 @@ import { resolveEnabledMediaModelSelection } from "./enabledMediaModelSelection"
 import { ensureMarketplaceAutoReviewTaskResultDurable } from "./marketplaceAutoReviewMediaAssetService";
 import {
   MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE,
+  MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD,
   generateMarketplaceSocialImagePrompt,
+  reviewMarketplaceSocialPostImageBrandMarks,
   type MarketplaceSocialImageReferenceRole,
   type MarketplaceSocialImagePromptResult,
   type MarketplaceSocialImageVariant,
@@ -28,7 +30,9 @@ const IMAGE_TASK_TIMEOUT_MS = 15 * 60_000;
 const IMAGE_TASK_POLL_INTERVAL_MS = 2_500;
 const LEGACY_BRAND_FREE_PROMPT_MARKER = "MANDATORY BRAND-FREE OUTPUT:";
 const PRODUCT_BRAND_NEGATIVE_PROMPT =
-  "standalone brand names, logos, or store marks outside product packaging, top-center/header logos and OFFICIAL STORE marks outside product packaging";
+  "standalone brand names, logos, or store marks outside product packaging; logo-like symbols outside packaging; branding or icon marks in the header or corners; badges, seals, watermarks, signage, clothing marks, and floating branded graphics outside the exact product or its packaging";
+const PRODUCT_BRAND_OR_LAYOUT_CUE =
+  /\b(?:logos?|logo[- ]like|wordmarks?|trademarks?|brand(?:ed|ing|s)?|store identity|official store|watermarks?|badges?|seals?|mastheads?|headers?|top[- ](?:left|right|center)|upper[- ](?:left|right|center)|corners?|signage|clothing marks?|floating branded graphics?)\b/i;
 
 export type MarketplaceSocialPostAspectRatio = "4:5" | "9:16";
 
@@ -49,6 +53,7 @@ export type GenerateMarketplaceSocialPostImageInput = {
     description?: string | null;
     specs?: Record<string, unknown>;
   };
+  productBrand?: string | null;
   reusablePrompt?: MarketplaceSocialImagePromptResult | null;
   repairInstruction?: string;
   sources: Array<{
@@ -75,6 +80,7 @@ export type MarketplaceSocialPostImageResult = {
   negativePrompt: string;
   promptModel: string;
   promptProvider: string;
+  brandReview: { status: "pass"; reason: string };
 };
 
 export class MarketplaceSocialPostImageFailure extends Error {
@@ -203,11 +209,82 @@ function reportVariantProgress(input: {
   });
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function replaceExactPhrase(text: string, phrase: string, replacement: string) {
+  return text.replace(
+    new RegExp(
+      `(?<![\\p{L}\\p{N}])${escapeRegExp(phrase)}(?![\\p{L}\\p{N}])`,
+      "giu"
+    ),
+    replacement
+  );
+}
+
+function stripKnownProductIdentity(
+  text: string,
+  productBrand?: string | null,
+  productName?: string | null
+) {
+  let cleaned = text;
+  const brand = productBrand?.trim();
+  const name = productName?.trim();
+  if (brand) cleaned = replaceExactPhrase(cleaned, brand, " ");
+  if (name) {
+    cleaned = replaceExactPhrase(cleaned, name, " the referenced product ");
+  }
+  return cleaned;
+}
+
+function sanitizePromptBody(
+  text: string,
+  productBrand?: string | null,
+  productName?: string | null
+) {
+  return stripKnownProductIdentity(text, productBrand, productName)
+    .split(/(?<=[.!?])\s+|\n+/u)
+    .filter(sentence => !PRODUCT_BRAND_OR_LAYOUT_CUE.test(sentence))
+    .map(sentence => sentence.replace(/\s+/gu, " ").trim())
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+}
+
+function promptBody(prompt: string) {
+  return prompt
+    .replace(MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE, "")
+    .replace(MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD, "")
+    .split(/\n\s*PRODUCT REFERENCE LOCK:/u, 1)[0]
+    .trim();
+}
+
+function isReusablePromptSafe(
+  prompt: MarketplaceSocialImagePromptResult,
+  productBrand?: string | null,
+  productName?: string | null
+) {
+  if (
+    !prompt.imagePrompt.includes(
+      MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE
+    ) ||
+    !prompt.imagePrompt.includes(MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD) ||
+    prompt.imagePrompt.includes(LEGACY_BRAND_FREE_PROMPT_MARKER)
+  ) {
+    return false;
+  }
+  const body = promptBody(prompt.imagePrompt);
+  return body === sanitizePromptBody(body, productBrand, productName);
+}
+
 function ensureProductBrandFidelity(
   prompt: string,
-  sources: GenerateMarketplaceSocialPostImageInput["sources"]
+  sources: GenerateMarketplaceSocialPostImageInput["sources"],
+  productBrand?: string | null,
+  productName?: string | null
 ): string {
-  const cleaned = prompt.trim();
+  const cleaned = promptBody(prompt);
   const productReferenceIndices = sources.flatMap((source, index) =>
     source.roles?.includes("product_reference") ? [index + 1] : []
   );
@@ -219,20 +296,26 @@ function ensureProductBrandFidelity(
       ? `Reference image ${productReferenceIndices[0]}`
       : `Reference images ${productReferenceIndices.join(", ")}`;
   const productReferenceLock = `PRODUCT REFERENCE LOCK: ${referenceLabel} ${productReferenceIndices.length === 1 ? "is" : "are"} the only source of truth for the exact product and packaging. Preserve the same package silhouette, proportions, colors, materials, closure, label layout, and visible product marks in their original placement. Do not substitute, redesign, or create a lookalike. Caption-context images guide the story only; character references identify people only.`;
-  const promptBody = cleaned
-    .replace(MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE, "")
-    .trim();
-  const fixedInstructions = `${productReferenceLock}\n\n${MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE}`;
+  const cleanBody = sanitizePromptBody(cleaned, productBrand, productName);
+  const fixedInstructions = `${productReferenceLock}\n\n${MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE}\n\n${MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD}`;
   const availablePromptLength = Math.max(
     0,
     6000 - fixedInstructions.length - 2
   );
-  const boundedPrompt = promptBody.slice(0, availablePromptLength).trimEnd();
+  const boundedPrompt = cleanBody.slice(0, availablePromptLength).trimEnd();
   return `${boundedPrompt}\n\n${fixedInstructions}`;
 }
 
-function ensureProductBrandFidelityNegativePrompt(prompt: string): string {
-  const generated = prompt.trim();
+function ensureProductBrandFidelityNegativePrompt(
+  prompt: string,
+  productBrand?: string | null,
+  productName?: string | null
+): string {
+  const generated = stripKnownProductIdentity(
+    prompt,
+    productBrand,
+    productName
+  ).trim();
   const availableGeneratedLength = Math.max(
     0,
     2000 - PRODUCT_BRAND_NEGATIVE_PROMPT.length - 2
@@ -296,10 +379,11 @@ export async function generateMarketplaceSocialPostImage(
   let reusablePrompt = input.reusablePrompt ?? null;
   if (
     reusablePrompt &&
-    (!reusablePrompt.imagePrompt.includes(
-      MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE
-    ) ||
-      reusablePrompt.imagePrompt.includes(LEGACY_BRAND_FREE_PROMPT_MARKER))
+    !isReusablePromptSafe(
+      reusablePrompt,
+      input.productBrand,
+      input.product.productName
+    )
   ) {
     reusablePrompt = null;
   }
@@ -355,10 +439,14 @@ export async function generateMarketplaceSocialPostImage(
       : basePrompt;
     const imagePrompt = ensureProductBrandFidelity(
       prompt.imagePrompt,
-      input.sources
+      input.sources,
+      input.productBrand,
+      input.product.productName
     );
     const negativePrompt = ensureProductBrandFidelityNegativePrompt(
-      prompt.negativePrompt
+      prompt.negativePrompt,
+      input.productBrand,
+      input.product.productName
     );
     reusablePrompt = { ...prompt, imagePrompt, negativePrompt };
     promptCreditsUsed = prompt.creditsUsed;
@@ -419,6 +507,27 @@ export async function generateMarketplaceSocialPostImage(
     if (!durable?.durableUrl?.trim()) {
       throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE");
     }
+    const brandReview = await reviewMarketplaceSocialPostImageBrandMarks({
+      userId: input.userId,
+      tenantId: input.tenantId,
+      publicUrl: input.publicUrl,
+      runId: input.runId,
+      requestIdempotencyKey: input.requestIdempotencyKey,
+      variant: input.variant,
+      generatedImageUrl: durable.durableUrl,
+      productReferenceUrls: input.sources
+        .filter(source => source.roles?.includes("product_reference"))
+        .map(source => source.imageUrl),
+      productBrand: input.productBrand,
+    });
+    promptCreditsUsed += brandReview.creditsUsed;
+    if (brandReview.status !== "pass") {
+      throw new Error(
+        brandReview.status === "reject"
+          ? "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_REJECTED"
+          : "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN"
+      );
+    }
     await reportVariantProgress({
       request: input,
       progress: 95,
@@ -430,11 +539,12 @@ export async function generateMarketplaceSocialPostImage(
       modelId: model.modelId,
       aspectRatio: model.aspectRatio,
       imageCreditsUsed: model.creditCost,
-      promptCreditsUsed: prompt.creditsUsed,
+      promptCreditsUsed,
       imagePrompt,
       negativePrompt,
       promptModel: prompt.model,
       promptProvider: prompt.provider,
+      brandReview: { status: "pass", reason: brandReview.reason },
     };
   } catch (error) {
     if (
@@ -446,7 +556,7 @@ export async function generateMarketplaceSocialPostImage(
       Number.isFinite(Number(error.creditsUsed)) &&
       Number(error.creditsUsed) >= 0
     ) {
-      promptCreditsUsed = Number(error.creditsUsed);
+      promptCreditsUsed += Number(error.creditsUsed);
     }
     if (imageReservationCreated && !providerCompleted) {
       await refundCredits({

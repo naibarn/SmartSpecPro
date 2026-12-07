@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   getTask: vi.fn(),
   ensureMarketplaceAutoReviewTaskResultDurable: vi.fn(),
   generateMarketplaceSocialImagePrompt: vi.fn(),
+  reviewMarketplaceSocialPostImageBrandMarks: vi.fn(),
 }));
 
 vi.mock("../creditService", () => ({
@@ -51,10 +52,18 @@ vi.mock("../marketplaceAutoReviewMediaAssetService", () => ({
 vi.mock("../marketplaceAutoReviewSocialImagePromptSkillRunner", () => ({
   MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE:
     "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product.",
+  MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD:
+    "SOCIAL IMAGE LAYOUT GUARD: Keep the header and corners free of branding and icon marks. If ad copy is used, place only generic, unbranded plain text in the lower third.",
   generateMarketplaceSocialImagePrompt:
     mocks.generateMarketplaceSocialImagePrompt,
+  reviewMarketplaceSocialPostImageBrandMarks:
+    mocks.reviewMarketplaceSocialPostImageBrandMarks,
 }));
 
+import {
+  MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE,
+  MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD,
+} from "../marketplaceAutoReviewSocialImagePromptSkillRunner";
 import { generateMarketplaceSocialPostImage } from "../marketplaceAutoReviewSocialPostImagesService";
 
 const params = {
@@ -137,6 +146,11 @@ describe("marketplace social post image generation billing", () => {
       provider: "openrouter",
       creditsUsed: 12,
     });
+    mocks.reviewMarketplaceSocialPostImageBrandMarks.mockResolvedValue({
+      status: "pass",
+      reason: "No extra marks found.",
+      creditsUsed: 3,
+    });
   });
 
   it("reserves the chosen image model cost and sends every job reference with the saved caption", async () => {
@@ -147,7 +161,8 @@ describe("marketplace social post image generation billing", () => {
       modelId: "image-model-a",
       aspectRatio: "4:5",
       imageCreditsUsed: 30,
-      promptCreditsUsed: 12,
+      promptCreditsUsed: 15,
+      brandReview: { status: "pass", reason: "No extra marks found." },
     });
     expect(mocks.hasEnoughCredits).toHaveBeenCalledWith(7, 30);
     expect(mocks.deductCredits).toHaveBeenCalledWith(
@@ -179,7 +194,7 @@ describe("marketplace social post image generation billing", () => {
           "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product."
         ),
         negativePrompt: expect.stringContaining(
-          "top-center/header logos and OFFICIAL STORE marks outside product packaging"
+          "branding or icon marks in the header or corners"
         ),
         extraParams: expect.objectContaining({
           __auto_review_run_id: "mar_run_1",
@@ -193,6 +208,15 @@ describe("marketplace social post image generation billing", () => {
     );
     expect(mocks.generateImageAsync.mock.calls[0][0].negativePrompt).toContain(
       "standalone brand names, logos, or store marks outside product packaging"
+    );
+    expect(
+      mocks.reviewMarketplaceSocialPostImageBrandMarks
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        generatedImageUrl:
+          "/api/storage/files/marketplace-auto-review/generated.jpg",
+        productReferenceUrls: params.sources.map(source => source.imageUrl),
+      })
     );
     expect(mocks.refundCredits).not.toHaveBeenCalled();
   });
@@ -253,13 +277,18 @@ describe("marketplace social post image generation billing", () => {
     });
 
     expect(mocks.refundCredits).not.toHaveBeenCalled();
-    expect(mocks.ensureMarketplaceAutoReviewTaskResultDurable).toHaveBeenCalledOnce();
+    expect(
+      mocks.ensureMarketplaceAutoReviewTaskResultDurable
+    ).toHaveBeenCalledOnce();
   });
 
   it("reuses the saved prompt for a provider retry without running the prompt skill again", async () => {
     const reusablePrompt = {
-      imagePrompt:
-        "Portrait studio photograph of the referenced product.\n\nPRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product.",
+      imagePrompt: [
+        "Portrait studio photograph of the referenced product.",
+        MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE,
+        MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD,
+      ].join("\n\n"),
       negativePrompt: "added text, watermark",
       model: "vision-model-a",
       provider: "openrouter",
@@ -272,7 +301,7 @@ describe("marketplace social post image generation billing", () => {
       reusablePrompt,
     });
 
-    expect(result.promptCreditsUsed).toBe(12);
+    expect(result.promptCreditsUsed).toBe(15);
     expect(mocks.generateMarketplaceSocialImagePrompt).not.toHaveBeenCalled();
     expect(mocks.generateImageAsync).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -291,12 +320,15 @@ describe("marketplace social post image generation billing", () => {
     );
   });
 
-  it("regenerates legacy saved prompts that can add brand logos outside the product", async () => {
-    const legacyPrompt = {
-      imagePrompt:
-        "Add a large V-WHITE logo and OFFICIAL STORE badge in the image header, with the product name in the headline.",
+  it("rebuilds a saved prompt that still names the brand and requests a header logo", async () => {
+    const stalePrompt = {
+      imagePrompt: [
+        "Add a GOOJODOQ logo in the top-left header above the generic headline.",
+        MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE,
+        MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD,
+      ].join("\n\n"),
       negativePrompt: "watermark",
-      model: "legacy-vision-model",
+      model: "vision-model-a",
       provider: "openrouter",
       creditsUsed: 12,
     };
@@ -304,16 +336,66 @@ describe("marketplace social post image generation billing", () => {
     await generateMarketplaceSocialPostImage({
       ...params,
       requestIdempotencyKey: "social-image-legacy-prompt-retry",
-      reusablePrompt: legacyPrompt,
+      productBrand: "GOOJODOQ",
+      reusablePrompt: stalePrompt,
     });
 
     expect(mocks.generateMarketplaceSocialImagePrompt).toHaveBeenCalledOnce();
     const submittedPrompt = mocks.generateImageAsync.mock.calls[0][0].prompt;
-    expect(submittedPrompt).not.toContain("OFFICIAL STORE badge");
-    expect(submittedPrompt).not.toContain("V-WHITE logo");
+    expect(submittedPrompt).not.toContain("GOOJODOQ");
+    expect(submittedPrompt).not.toContain("top-left");
     expect(submittedPrompt).toContain(
-      "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product."
+      MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE
     );
+  });
+
+  it("removes product brand and header-logo cues from a fresh model prompt", async () => {
+    mocks.generateMarketplaceSocialImagePrompt.mockResolvedValueOnce({
+      imagePrompt:
+        "A Daily Cream product lifestyle photo showing the GOOJODOQ Y-Fold cover. Add a GOOJODOQ logo in the top-left header above the generic headline.",
+      negativePrompt: "GOOJODOQ logo, watermark",
+      model: "vision-model-a",
+      provider: "openrouter",
+      creditsUsed: 12,
+    });
+
+    await generateMarketplaceSocialPostImage({
+      ...params,
+      requestIdempotencyKey: "social-image-brand-firewall",
+      productBrand: "GOOJODOQ",
+    });
+
+    const request = mocks.generateImageAsync.mock.calls[0][0];
+    expect(request.prompt).not.toContain("GOOJODOQ");
+    expect(request.prompt).not.toContain("Daily Cream");
+    expect(request.prompt).not.toContain("top-left");
+    expect(request.prompt).toContain(
+      "Keep the header and corners free of branding and icon marks"
+    );
+    expect(request.negativePrompt).not.toContain("GOOJODOQ");
+    expect(request.negativePrompt).toContain(
+      "logo-like symbols outside packaging"
+    );
+  });
+
+  it("rejects generated images when visual review finds an extra brand mark", async () => {
+    mocks.reviewMarketplaceSocialPostImageBrandMarks.mockResolvedValueOnce({
+      status: "reject",
+      reason: "An extra logo is visible in the header.",
+      creditsUsed: 3,
+    });
+
+    await expect(
+      generateMarketplaceSocialPostImage(params)
+    ).rejects.toMatchObject({
+      name: "MarketplaceSocialPostImageFailure",
+      message: "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_REJECTED",
+      promptCreditsUsed: 15,
+      imageCreditsUsed: 30,
+    });
+    expect(
+      mocks.ensureMarketplaceAutoReviewTaskResultDurable
+    ).toHaveBeenCalledOnce();
   });
 
   it("rejects a model without the requested portrait ratio before charging", async () => {

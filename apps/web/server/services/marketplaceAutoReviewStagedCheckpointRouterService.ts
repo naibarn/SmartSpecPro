@@ -3076,6 +3076,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         language: context.language,
         caption: context.caption,
         product: context.product,
+        productBrand: context.productBrand,
         reusablePrompt,
         repairInstruction: stagedTextOrEmpty(
           previousVariant.repairInstruction
@@ -3174,6 +3175,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       imageStorageKey: generated.imageStorageKey,
       taskId: generated.taskId,
       modelId: generated.modelId,
+      brandReviewPassed: generated.brandReview.status === "pass",
       aspectRatio: generated.aspectRatio,
       imageCreditsUsed: generated.imageCreditsUsed,
       promptCreditsUsed: generated.promptCreditsUsed,
@@ -3196,6 +3198,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       status: "completed",
       generationAttempts,
       imageStorageKey: generated.imageStorageKey,
+      brandReviewPassed: generated.brandReview.status === "pass",
       repairRequested: false,
       repairInstruction: undefined,
       lastRepairStatus:
@@ -5140,6 +5143,7 @@ type StagedSocialPostImagesContext = {
   requestHash: string;
   caption: string;
   language: "th" | "en";
+  productBrand?: string;
   product: {
     productName: string;
     description?: string | null;
@@ -5264,9 +5268,13 @@ function resolveStagedSocialPostImagesContext(input: {
       }))
       : [];
   const baseMetadata = record(input.run.metadataJson);
-  const planProduct = record(
-    record(record(baseMetadata.stagedPipeline).plan).product
-  );
+  const stagedPlan = record(record(baseMetadata.stagedPipeline).plan);
+  const planProduct = record(stagedPlan.product);
+  const productBrand = stagedTextOrEmpty(
+    record(baseMetadata.productTruth).brand ??
+      record(stagedPlan.productTruth).brand ??
+      planProduct.brand
+  ).slice(0, 160);
   const jobProductImages = [
     ...(Array.isArray(planProduct.imageUrls) ? planProduct.imageUrls : []),
     ...(Array.isArray(baseMetadata.productImageUrls)
@@ -5349,6 +5357,7 @@ function resolveStagedSocialPostImagesContext(input: {
     requestHash,
     caption,
     language: captionSource.language,
+    ...(productBrand ? { productBrand } : {}),
     product: captionSource.product,
     sources: {
       caption_source: {

@@ -37,7 +37,10 @@ vi.mock("../enabledLlmModels", () => ({
   loadEnabledLlmModelRows: mocks.loadEnabledLlmModelRows,
 }));
 
-import { generateMarketplaceSocialImagePrompt } from "../marketplaceAutoReviewSocialImagePromptSkillRunner";
+import {
+  generateMarketplaceSocialImagePrompt,
+  reviewMarketplaceSocialPostImageBrandMarks,
+} from "../marketplaceAutoReviewSocialImagePromptSkillRunner";
 
 const skillDir = path.resolve(
   __dirname,
@@ -229,6 +232,8 @@ describe("marketplace social image prompt runner billing", () => {
       "Never render a product or brand name, logo, wordmark, trademark, or store identity anywhere outside that product or its packaging"
     );
     expect(call.systemPrompt).toContain("OFFICIAL STORE");
+    expect(call.systemPrompt).toContain("SOCIAL IMAGE LAYOUT GUARD");
+    expect(call.systemPrompt).toContain("all four corners free of logos");
     expect(call.systemPrompt).not.toContain(
       "Remove visible brand marks from the references"
     );
@@ -325,6 +330,73 @@ describe("marketplace social image prompt runner billing", () => {
     });
     expect(mocks.deductCredits).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 12 })
+    );
+  });
+
+  it("reviews generated ads against product references and bills the visual check", async () => {
+    mocks.executeVisionAwareJsonCallWithRetry.mockImplementationOnce(
+      async (call: any) => {
+        call.onUsage(
+          { usage: { prompt_tokens: 90, completion_tokens: 20 } },
+          call.model,
+          "openrouter"
+        );
+        return {
+          data: {
+            status: "reject",
+            reason: "An extra logo is visible in the header.",
+          },
+          response: { model: "vision-model-a" },
+          providerName: "openrouter",
+          usedVision: true,
+        };
+      }
+    );
+
+    const result = await reviewMarketplaceSocialPostImageBrandMarks({
+      userId: 7,
+      tenantId: "tenant-a",
+      publicUrl: "https://smartaihub.app",
+      runId: "mar_run_1",
+      requestIdempotencyKey: "social-brand-review-1",
+      variant: "product_reference",
+      generatedImageUrl: "/api/storage/files/generated-ad.png",
+      productReferenceUrls: ["https://media.example.test/product.png"],
+      productBrand: "Daily Brand",
+    });
+
+    expect(result).toEqual({
+      status: "reject",
+      reason: "An extra logo is visible in the header.",
+      creditsUsed: 12,
+    });
+    const call = mocks.executeVisionAwareJsonCallWithRetry.mock.calls[0][0];
+    expect(call.images).toEqual([
+      {
+        url: "/api/storage/files/generated-ad.png",
+        label: "Generated social ad to inspect",
+      },
+      {
+        url: "https://media.example.test/product.png",
+        label: "Exact product and packaging reference 1",
+      },
+    ]);
+    expect(JSON.parse(call.userPromptText)).toMatchObject({
+      expectedProductBrand: "Daily Brand",
+      generatedImageIndex: 1,
+      productReferenceImageIndices: [2],
+    });
+    expect(call.disableTextFallback).toBe(true);
+    expect(mocks.deductCredits).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: 12,
+        tenantId: "tenant-a",
+        skillSlug: "social-commerce-post-image-prompt",
+        sourceType: "skill",
+        idempotencyKey: expect.stringContaining(
+          "marketplace-auto-review-social-image:"
+        ),
+      })
     );
   });
 });

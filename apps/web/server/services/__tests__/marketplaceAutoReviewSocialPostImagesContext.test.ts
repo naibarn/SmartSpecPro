@@ -7,6 +7,7 @@ import {
 
 function makeContext() {
   const metadata = {
+    productTruth: { brand: "Daily Brand" },
     customReferenceManifest: [
       {
         index: 10,
@@ -152,6 +153,7 @@ describe("staged social post image context and projection", () => {
     expect(context).toMatchObject({
       caption: "ดูแลผิวให้นุ่มชุ่มชื้นในทุกวัน",
       language: "th",
+      productBrand: "Daily Brand",
       sources: {
         caption_source: {
           imageUrls: [
