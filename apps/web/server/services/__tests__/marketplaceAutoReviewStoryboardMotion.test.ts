@@ -175,7 +175,7 @@ describe("staged auto review visual motion planning", () => {
     expect(plan.shots[0]?.emotionalDirection?.hint).toContain("สีหน้าและสายตา");
     expect(plan.contentMode).toBe("product_inspired");
     const storyPrompt = vi.mocked(callLLMStructured).mock.calls[0]?.[0] as { systemPrompt: string };
-    expect(storyPrompt.systemPrompt).toContain("standalone topic, not as the subject of a sales review");
+    expect(storyPrompt.systemPrompt).toContain("standalone CONTENT video, not a product review");
     expect(storyPrompt.systemPrompt).toContain("it is optional in every scene");
     expect(storyPrompt.systemPrompt).toContain("do not turn scenes into product promotion");
 

@@ -146,6 +146,29 @@ const prefix =
   "Create a vertical 9:16 video. Use the approved image as the exact start frame. The camera follows the action. No on-screen text or captions. ";
 
 describe("Marketplace video prompt generation with real completeness validation", () => {
+  it.each([
+    {
+      promptLanguage: "en",
+      directive:
+        "No subtitles and no simultaneous mouth movement.",
+    },
+    {
+      promptLanguage: "th",
+      directive:
+        "ไม่แสดง subtitle และไม่มีการขยับปากพูดพร้อมกัน",
+    },
+  ])(
+    "puts the localized subtitle and speaker turn-taking directive first ($promptLanguage)",
+    async ({ promptLanguage, directive }) => {
+      const result = await generateMarketplaceAutoReviewVideoPrompt({
+        ...request,
+        promptLanguage,
+      });
+
+      expect(result.prompt.startsWith(directive)).toBe(true);
+    }
+  );
+
   it.each(Array.from({ length: 9 }, (_, i) => i + 1))(
     "preserves Thai dialogue and detailed visual locks across shot %i with the compact renderer",
     async shotId => {
@@ -177,8 +200,8 @@ describe("Marketplace video prompt generation with real completeness validation"
         }
         expect(result.prompt).toContain("with no overlap or extra dialogue");
         expect(result.prompt).toContain("Preserve visible objects and existing printed labels");
-        expect(result.prompt).toContain("Mali: person-1, viewer-left");
-        expect(result.prompt).toContain("Ton: person-2, viewer-right");
+        expect(result.prompt).toContain("- Mali: person-1 — woman in a cream blouse");
+        expect(result.prompt).toContain("- Ton: person-2 — man in a dark jacket");
       } finally {
         dependencies.people = originalPeople;
       }
@@ -193,8 +216,8 @@ describe("Marketplace video prompt generation with real completeness validation"
 
   it("generates a valid prompt with a visual map and exact approved speech", async () => {
     const result = await generateMarketplaceAutoReviewVideoPrompt(request);
-    expect(result.prompt).toContain("- Mali: person-1, viewer-left");
-    expect(result.prompt).toContain("- Ton: person-2, viewer-right");
+    expect(result.prompt).toContain("- Mali: person-1 — woman in a cream blouse");
+    expect(result.prompt).toContain("- Ton: person-2 — man in a dark jacket");
     expect(result.prompt.match(/Is the coffee ready\?/g)).toHaveLength(1);
     expect(result.prompt.match(/Yes, the coffee is ready\./g)).toHaveLength(1);
   });
@@ -218,10 +241,10 @@ describe("Marketplace video prompt generation with real completeness validation"
         },
       });
       expect(result.prompt).toContain(`1. Ton: “${narration}”`);
-      expect(result.prompt).toContain("- Ton: person-2, viewer-right");
+      expect(result.prompt).toContain("- Ton: person-2 — man in a dark jacket");
       expect(result.prompt).not.toContain("- Mali: person-1");
       expect(result.prompt.split(narration)).toHaveLength(2);
-      expect(result.prompt).toContain("Everyone else stays silent with mouths closed.");
+      expect(result.prompt).toContain("no simultaneous mouth movement");
     } finally {
       dependencies.framePeople = original;
     }
@@ -275,15 +298,16 @@ describe("Marketplace video prompt generation with real completeness validation"
       speakerVisualBindings: { Mali: "person-2", Ton: "person-1" },
     });
 
-    expect(result.prompt).toContain("- Mali: person-2, viewer-right");
-    expect(result.prompt).toContain("- Ton: person-1, viewer-left");
+    expect(result.prompt).toContain("- Mali: person-2 — man in a dark jacket");
+    expect(result.prompt).toContain("- Ton: person-1 — woman in a cream blouse");
     expect(dependencies.videoCalls).toBe(1);
   });
 
   it("identifies each named speaker directly by the detected appearance", async () => {
     const result = await generateMarketplaceAutoReviewVideoPrompt(request);
-    expect(result.prompt).toContain("- Mali: person-1, viewer-left — woman in a cream blouse");
-    expect(result.prompt).toContain("- Ton: person-2, viewer-right — man in a dark jacket");
+    expect(result.prompt).toContain("- Mali: person-1 — woman in a cream blouse");
+    expect(result.prompt).toContain("- Ton: person-2 — man in a dark jacket");
+    expect(result.prompt).not.toMatch(/\bviewer-(?:left|center|right)\b/i);
     expect(result.prompt.length).toBeLessThanOrEqual(4096);
   });
 
@@ -300,8 +324,8 @@ describe("Marketplace video prompt generation with real completeness validation"
     ];
     try {
       const result = await generateMarketplaceAutoReviewVideoPrompt(request);
-      expect(result.prompt).toContain("- Ton: person-1, viewer-left — older man with short white hair and glasses");
-      expect(result.prompt).toContain("- Mali: person-2, viewer-right — young man in a dark jacket and pink shirt");
+      expect(result.prompt).toContain("- Ton: person-1 — older man with short white hair and glasses");
+      expect(result.prompt).toContain("- Mali: person-2 — young man in a dark jacket and pink shirt");
       expect(result.prompt.length).toBeLessThanOrEqual(4096);
     } finally {
       dependencies.people = originalPeople;
@@ -381,7 +405,7 @@ describe("Marketplace video prompt generation with real completeness validation"
     const result = await generateMarketplaceAutoReviewVideoPrompt(request);
     expect(result.prompt).toContain("vertical 9:16");
     expect(result.prompt).toContain("approved image");
-    expect(result.prompt).toContain("Do not add subtitles, captions, or other on-screen text.");
+    expect(result.prompt).toMatch(/^No subtitles and no simultaneous mouth movement\./);
     expect(result.prompt).toContain("Keep the camera steady.");
     expect(result.prompt).not.toContain("camera drifts slowly");
   });
@@ -608,8 +632,8 @@ describe("Marketplace video prompt generation with real completeness validation"
         ],
       });
       expect(result.prompt.length).toBeLessThanOrEqual(4096);
-      expect(result.prompt).toContain("- มาลี: person-1, viewer-left");
-      expect(result.prompt).toContain("- นนท์: person-2, viewer-right");
+      expect(result.prompt).toContain("- มาลี: person-1 — woman in a cream blouse");
+      expect(result.prompt).toContain("- นนท์: person-2 — man in a dark jacket");
       expect(
         result.prompt.match(/เช้านี้กาแฟจืดไป—ขอชงใหม่ได้ไหม\?/g)
       ).toHaveLength(1);

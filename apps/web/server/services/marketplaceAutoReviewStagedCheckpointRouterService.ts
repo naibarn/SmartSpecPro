@@ -6303,6 +6303,7 @@ async function generateCompleteStagedShotPrompt(input: {
     cast: plan.cast ?? [],
     productName: plan.product.productName,
     productFacts,
+    promptLanguage: plan.languagePlan?.promptLanguage ?? "en",
     referenceManifest: refreshInput.referenceManifest,
     instruction: input.instruction,
     onProgress: input.onProgress,

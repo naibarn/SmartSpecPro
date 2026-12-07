@@ -98,6 +98,7 @@ export type GenerateMarketplaceAutoReviewVideoPromptInput = {
   cast: readonly StagedCastMember[];
   productName: string;
   productFacts: string[];
+  promptLanguage?: "th" | "en";
   referenceManifest: readonly SequentialReferenceManifestEntry[];
   instruction?: string | null;
   onProgress?: (progress: MarketplaceVideoPromptProgress) => Promise<void>;
@@ -726,10 +727,12 @@ const MARKETPLACE_AUTO_REVIEW_VIDEO_PROMPT_MAX_CHARS = 3000;
 
 const MARKETPLACE_OBJECT_CONTINUITY_LOCK =
   "Preserve visible objects and existing printed labels. Add an object only if the approved action explicitly requires it.";
-const MARKETPLACE_NO_ADDED_VIDEO_TEXT_LOCK =
-  "Do not add subtitles, captions, or other on-screen text.";
-const MARKETPLACE_SPEAKER_TURN_TAKING_LOCK =
-  "Only the current speaker moves their mouth. Everyone else stays silent with mouths closed.";
+
+function marketplaceVideoOpeningDirective(promptLanguage: "th" | "en" = "en") {
+  return promptLanguage === "th"
+    ? "ไม่แสดง subtitle และไม่มีการขยับปากพูดพร้อมกัน ไม่แสดงข้อความบนจอ ผู้พูดขยับปาก ผู้ฟังปิดปาก"
+    : "No subtitles and no simultaneous mouth movement. No on-screen text. Only the current speaker moves their mouth.";
+}
 
 const CAMERA_CUES = {
   locked: "Keep the camera steady.",
@@ -795,8 +798,6 @@ export function renderMarketplaceVideoSpeakerSections(
     ...bindings.map(
       (binding, index) => `${index + 1}. ${binding.speaker}: “${binding.line}”`
     ),
-    "",
-    MARKETPLACE_SPEAKER_TURN_TAKING_LOCK,
   ].join("\n");
 }
 
@@ -980,6 +981,7 @@ function buildAuthoritativeSpeakerSections(input: {
 export function composeMarketplaceAutoReviewVideoPrompt(input: {
   cameraMotion?: string;
   durationSeconds: number;
+  promptLanguage?: "th" | "en";
   speakerSections: string;
   approvedShotAction: string;
 }): string {
@@ -992,6 +994,7 @@ export function composeMarketplaceAutoReviewVideoPrompt(input: {
     ? ""
     : cameraCue(input.cameraMotion) ?? CAMERA_CUES.locked;
   const prompt = [
+    marketplaceVideoOpeningDirective(input.promptLanguage),
     `Create a ${input.durationSeconds}-second vertical 9:16 video using the approved image (Image 1) as the exact first frame. Preserve each person's identity and visible appearance; honor changes only when the approved action explicitly requires them. Use one continuous shot with no cuts.`,
     [
       input.approvedShotAction
@@ -1001,7 +1004,6 @@ export function composeMarketplaceAutoReviewVideoPrompt(input: {
       MARKETPLACE_OBJECT_CONTINUITY_LOCK,
     ].filter(Boolean).join("\n"),
     input.speakerSections,
-    MARKETPLACE_NO_ADDED_VIDEO_TEXT_LOCK,
   ].filter(Boolean).join("\n\n");
   if (prompt.length > MARKETPLACE_AUTO_REVIEW_VIDEO_PROMPT_MAX_CHARS) {
     throw new Error("MARKETPLACE_VIDEO_PROMPT_APPROVED_CONTENT_TOO_LONG");
@@ -1528,6 +1530,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
   const prompt = composeMarketplaceAutoReviewVideoPrompt({
     cameraMotion: cameraCue(skillPrompt) ? skillPrompt : cameraMotion,
     durationSeconds: safeShot.durationSeconds,
+    promptLanguage: input.promptLanguage ?? "en",
     speakerSections,
     approvedShotAction: marketplaceApprovedShotAction(safeShot),
   });

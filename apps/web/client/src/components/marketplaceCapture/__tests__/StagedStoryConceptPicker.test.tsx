@@ -34,7 +34,8 @@ describe("StagedStoryConceptPicker", () => {
             conceptId: "idea-1",
             title: "ใช้ระหว่างเดินทาง",
             angle: "เล่าจากกิจวัตรจริง",
-            storySummary: "แสดงการพกสินค้าไปทำงาน",
+            storySummary:
+              "เปิดด้วยปัญหาของที่พกประจำวัน แล้วติดตามการหยิบขวดไปทำงานและการใช้งานระหว่างวัน ปิดด้วยข้อมูลความจุและข้อสังเกตว่าเหมาะกับกิจวัตรแบบใด",
             dialoguePreview: "พิมพ์ชนก: เช้านี้ฉันพกขวดมาเอง\nธีร์: ใส่กระเป๋าแล้วสะดวกไหม?",
           },
           {
@@ -60,11 +61,16 @@ describe("StagedStoryConceptPicker", () => {
     expect(screen.getByText(/เช้านี้ฉันพกขวดมาเอง/)).toBeTruthy();
     expect(screen.getByText(/ความจุตามข้อมูลเท่าไรนะ/)).toBeTruthy();
     expect(screen.getByText(/ลองเปิดฝาดูได้เลย/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "เปิดด้วยปัญหาของที่พกประจำวัน แล้วติดตามการหยิบขวดไปทำงานและการใช้งานระหว่างวัน ปิดด้วยข้อมูลความจุและข้อสังเกตว่าเหมาะกับกิจวัตรแบบใด"
+      )
+    ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole("checkbox", { name: /แนวคิด 1:/i })
+      screen.getByRole("radio", { name: /เลือกแนวคิด 1:/i })
     );
     expect(
-      screen.getByRole("button", { name: /ร่าง storyboard ฉบับเต็ม/i })
+      screen.getByRole("button", { name: /ยืนยันแนวคิดนี้และร่าง/i })
     ).toBeTruthy();
     expect(screen.getByText(/ยังไม่สร้างภาพหรือวิดีโอ/)).toBeTruthy();
   });

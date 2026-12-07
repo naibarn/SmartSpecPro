@@ -297,6 +297,62 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     );
   });
 
+  it("varies concept prompts by run and asks for specific, selectable idea descriptions", async () => {
+    const sharedInput = {
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      product: {
+        productId: "product-body-wash",
+        productName: "ครีมอาบน้ำ กลิ่นดอกไม้สดชื่น",
+        description: "ครีมอาบน้ำสำหรับทำความสะอาดผิวกาย กลิ่นหอมดอกไม้",
+        specs: { scent: "floral" },
+        imageUrls: [],
+      },
+      contentMode: "product_review" as const,
+      usedReviewConcepts: [],
+      conceptsOnly: true,
+    };
+
+    await generateStagedStoryArcPlanWithLLM({
+      ...sharedInput,
+      runId: "run-ideas-variation-a",
+      referenceManifestHash: "refs-ideas-variation-a",
+    });
+    await generateStagedStoryArcPlanWithLLM({
+      ...sharedInput,
+      runId: "run-ideas-variation-b",
+      referenceManifestHash: "refs-ideas-variation-b",
+    });
+
+    const firstCall = mockCallLLMStructured.mock.calls[0]?.[0] as {
+      systemPrompt: string;
+      userMessage: string;
+    };
+    const secondCall = mockCallLLMStructured.mock.calls[1]?.[0] as {
+      userMessage: string;
+    };
+    const firstInput = JSON.parse(firstCall.userMessage);
+    const secondInput = JSON.parse(secondCall.userMessage);
+    expect(firstInput.creativeVariationSeed).toMatch(/^[a-f0-9]{12}$/);
+    expect(secondInput.creativeVariationSeed).toMatch(/^[a-f0-9]{12}$/);
+    expect(firstInput.creativeVariationSeed).not.toBe(
+      secondInput.creativeVariationSeed
+    );
+    expect(firstInput.usedReviewConcepts).toEqual([]);
+    expect(firstCall.systemPrompt).toContain("CONCEPT OPTION DETAIL");
+    expect(firstCall.systemPrompt).toContain("2-4 concrete sentences");
+    expect(firstCall.systemPrompt).toContain(
+      "hook, what happens or gets demonstrated, the supported evidence or category insight"
+    );
+    expect(firstCall.systemPrompt).toContain(
+      "materially different review angles"
+    );
+    expect(firstCall.systemPrompt).toContain(
+      "Use creativeVariationSeed only as a variation cue"
+    );
+  });
+
   it("does not require a full-story summary in concepts-only output", async () => {
     await generateStagedStoryArcPlanWithLLM({
       runId: "run-concepts-schema",

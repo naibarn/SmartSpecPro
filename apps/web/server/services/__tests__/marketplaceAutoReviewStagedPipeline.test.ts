@@ -495,6 +495,17 @@ describe("marketplace staged storyboard pipeline contracts", () => {
       modelId: "planning-test-model",
       providerName: "test-provider",
     } as never);
+    vi.mocked(callLLMStructured).mockResolvedValueOnce({
+      data: {
+        reviews: Array.from({ length: 9 }, (_, index) => ({
+          shotId: index + 1,
+          verdict: "natural",
+          issue: "none",
+        })),
+      },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
     const plan = await generateStagedStoryArcPlanWithLLM({
       runId: "run-llm-1",
       userId: 1,

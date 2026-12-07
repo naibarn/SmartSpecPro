@@ -1805,6 +1805,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   selectedConcept?: StagedStoryConceptOption;
   conceptsOnly?: boolean;
   usedReviewConcepts?: UsedReviewConcept[];
+  /** Previously shown ideas are prompt-only context and never enter duplicate validation. */
+  priorConceptSuggestions?: UsedReviewConcept[];
   /** Parsed from run metadata by the staged pipeline; omitted is legacy-safe. */
   creativeDirection?: MarketplaceCreativeDirectionRequest | null;
   /** Optional run metadata; malformed values are ignored by the best-effort resolver. */
@@ -2035,10 +2037,30 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     ? `\nแนวคิดที่ผู้ใช้เลือกไว้ (ต้องใช้เป็นแนวทางหลัก): ${JSON.stringify(input.selectedConcept)}`
     : "";
   const usedReviewConcepts = input.conceptsOnly ? input.usedReviewConcepts ?? [] : [];
+  const priorConceptSuggestions = input.conceptsOnly
+    ? input.priorConceptSuggestions ?? []
+    : [];
+  const creativeVariationSeed = (() => {
+    if (!input.conceptsOnly) return undefined;
+    try {
+      return buildProductionStableHash({
+        runId: input.runId,
+        productId: input.product.productId,
+        contentMode,
+      }).slice(0, 12);
+    } catch {
+      // Variety is prompt-only; continue using the existing idea workflow
+      // without the cue if local seed composition is unavailable.
+      return undefined;
+    }
+  })();
   const noveltyInstruction = input.conceptsOnly
     ? isProductInspiredContent
-      ? "\n\nCONTENT IDEA NOVELTY: Give each of the three options a distinct topic or story premise. Compare their central topic, question, situation, and progression with each other and with usedReviewConcepts. Avoid replaying the same topic with only changed wording, cast, or setting. Use prior ideas only to encourage variety; keep every option category-led and independent from a product review."
-      : "\n\nREVIEW IDEA NOVELTY: Give each of the three options a distinct core premise. Compare each option's scenario, central question, demonstration, and story progression with the other two and with every entry in usedReviewConcepts. Replace any concept that would replay substantially the same story with changed wording, cast, or setting. Use the list only as historical data about confirmed concepts for this product. An empty list means there are no historical exclusions."
+      ? "\n\nCONTENT IDEA VARIETY: Make all three options materially different category-centered premises. Vary the category subtopic, audience question, everyday situation, hook, content format, and story progression; do not create near-duplicates by changing only wording, cast, or setting. Compare the options with each other, prior ideas the user has already been shown in priorConceptSuggestions, and confirmed choices in usedReviewConcepts when provided. Treat shown ideas as prompt-only variety context, not a rejection list. Use creativeVariationSeed only as a variation cue to explore a fresh category lens; it is not a product fact and must not appear in the output. Keep every option anchored to the broad product category and independent from a product review."
+      : "\n\nREVIEW IDEA VARIETY: Give all three options materially different review angles for this product. Vary the real user situation, central buying/use question, hook, demonstration or evidence, and story progression; do not create near-duplicates by changing only wording, cast, or setting. Compare the options with each other, prior ideas the user has already been shown in priorConceptSuggestions, and confirmed choices in usedReviewConcepts when provided. Treat shown ideas as prompt-only variety context, not a rejection list. Use creativeVariationSeed only as a variation cue to explore a fresh review angle; it is not a product fact and must not appear in the output. Preserve the selected tone and keep every claim grounded in product facts."
+    : "";
+  const conceptOptionDetailDirection = input.conceptsOnly
+    ? "\n\nCONCEPT OPTION DETAIL: Make each option specific enough for the user to understand the finished video before choosing it. Give the title a concrete premise; use angle to name the exact review style and focus, or the product-category topic in product-inspired mode. Write storySummary as 2-4 concrete sentences covering the hook, what happens or gets demonstrated, the supported evidence or category insight, and the payoff or audience fit. Let dialoguePreview show how the idea opens and develops instead of giving a generic teaser. Avoid vague one-line summaries and interchangeable descriptions. Keep the details grounded in supplied facts; in product-inspired mode, end on a topic insight rather than a product recommendation."
     : "";
   const additionalIdeaGuidance = clean(input.additionalIdeaGuidance).slice(0, 4000);
   const additionalIdeaGuidanceInstruction =
@@ -2063,7 +2085,7 @@ Marketplace Auto Review Story Arc skill runtime context:
 ${productReviewStoryDirection}
 ${creativeContentDirectionBlock}
 ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
-- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Keep every shot purposeful and action-led; show a visible gesture, reaction, or product-use action that matches its dialogue rather than repeating static talking-head scenes. ${isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : "Persuade through relevant evidence, demonstration, and honest product fit; avoid hard-selling and unsupported outcomes."} Apply any explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
+- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Keep every shot purposeful and action-led; show a visible gesture, reaction, or product-use action that matches its dialogue rather than repeating static talking-head scenes. ${isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : "Persuade through relevant evidence, demonstration, and honest product fit; avoid hard-selling and unsupported outcomes."} Apply any explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
   const systemPrompt = [
     ...(contentModeDirection ? [contentModeDirection] : []),
     skillInstructions,
@@ -2086,7 +2108,9 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
       ...(resolvedEmotionalDirection
         ? { emotionalDirection: resolvedEmotionalDirection }
         : {}),
-      ...(input.conceptsOnly ? { usedReviewConcepts } : {}),
+      ...(input.conceptsOnly
+        ? { usedReviewConcepts, priorConceptSuggestions, creativeVariationSeed }
+        : {}),
       ...(input.conceptsOnly && additionalIdeaGuidance
         ? { additionalIdeaGuidance }
         : {}),

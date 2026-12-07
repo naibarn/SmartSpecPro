@@ -7,8 +7,10 @@ import {
 } from "../marketplaceAutoReviewStoryArcPlanner";
 import {
   collectUsedReviewConcepts,
+  collectPriorConceptSuggestions,
   findConfirmedStagedReviewConcept,
   isRepeatedReviewConcept,
+  loadReviewConceptHistory,
   loadUsedReviewConcepts,
   rememberUsedReviewConcept,
 } from "../marketplaceAutoReviewUsedConcepts";
@@ -54,7 +56,7 @@ function summary({ title, angle, storySummary }: StagedStoryConceptOption) {
 describe("Marketplace review concept history", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("ignores unconfirmed options and only retains the chosen legacy option", () => {
+  it("keeps confirmed choices separate from prior suggestions shown to the user", () => {
     const result = collectUsedReviewConcepts([
       { ...stagedRow, hasStoryboard: false, stagedSelection: offeredOnly },
       stagedRow,
@@ -66,6 +68,21 @@ describe("Marketplace review concept history", () => {
       },
     ]);
     expect(result).toEqual([summary(used)]);
+
+    const suggestions = collectPriorConceptSuggestions([
+      {
+        ...stagedRow,
+        hasStoryboard: false,
+        stagedSelection: offeredOnly,
+        stagedPlanConceptOptions: [used, offeredOnly],
+      },
+      {
+        ...stagedRow,
+        staged: false,
+        legacyConceptSet: { alternatives: [used, offeredOnly] },
+      },
+    ]);
+    expect(suggestions).toEqual([summary(used), summary(offeredOnly)]);
   });
 
   it("retains a previously confirmed choice through story redrafts", () => {
@@ -102,6 +119,23 @@ describe("Marketplace review concept history", () => {
     expect(query.params).toEqual(["tenant-1", 12, "product-42", "current-run"]);
   });
 
+  it("loads shown suggestions separately from the confirmed concepts used by prompt validation", async () => {
+    const orderBy = vi.fn().mockResolvedValue([{
+      ...stagedRow,
+      hasStoryboard: false,
+      stagedSelection: offeredOnly,
+      stagedPlanConceptOptions: [used, offeredOnly],
+    }]);
+    const where = vi.fn().mockReturnValue({ orderBy });
+    const db = { select: () => ({ from: () => ({ where }) }) };
+    await expect(loadReviewConceptHistory(db as never, {
+      id: "current-run", userId: 12, tenantId: "tenant-1", productId: "product-42",
+    })).resolves.toEqual({
+      usedReviewConcepts: [],
+      priorConceptSuggestions: [summary(used), summary(offeredOnly)],
+    });
+  });
+
   it("rejects renamed copies of a Thai premise with minor edits", () => {
     expect(isRepeatedReviewConcept(used, {
       title: "ชื่อใหม่",
@@ -111,10 +145,12 @@ describe("Marketplace review concept history", () => {
     expect(isRepeatedReviewConcept(used, offeredOnly)).toBe(false);
   });
 
-  it("passes selected history to the skill and rejects repeated options before publishing", async () => {
+  it("passes prior suggestions as prompt context without using them as a rejection list", async () => {
     vi.mocked(callLLMStructured).mockImplementation(async request => {
-      expect(JSON.parse(request.userMessage as string).usedReviewConcepts).toEqual([summary(used)]);
-      expect(request.systemPrompt).toContain("substantially the same story");
+      const userMessage = JSON.parse(request.userMessage as string);
+      expect(userMessage.usedReviewConcepts).toEqual([summary(used)]);
+      expect(userMessage.priorConceptSuggestions).toEqual([summary(offeredOnly)]);
+      expect(request.systemPrompt).toContain("prior ideas the user has already been shown");
       const repeated = {
         ...used, conceptId: "different-id", title: "เปลี่ยนชื่อแต่เล่าเรื่องเดิม",
       };
@@ -141,6 +177,7 @@ describe("Marketplace review concept history", () => {
       referenceManifestHash: "refs",
       conceptsOnly: true,
       usedReviewConcepts: [summary(used)],
+      priorConceptSuggestions: [summary(offeredOnly)],
     });
     expect(plan.conceptOptions).toEqual(newOptions);
     expect(plan.shots).toEqual([]);

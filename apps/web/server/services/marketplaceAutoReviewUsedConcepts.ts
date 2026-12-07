@@ -16,6 +16,7 @@ type ReviewConceptHistoryRow = {
   hasStoryboard: boolean;
   staged: boolean;
   stagedSelection: unknown;
+  stagedPlanConceptOptions?: unknown;
   stagedStoryboardSummary?: string | null;
   previousSelections: unknown;
   legacyConceptSet: unknown;
@@ -82,6 +83,33 @@ export function collectUsedReviewConcepts(rows: ReviewConceptHistoryRow[]): Used
   }));
 }
 
+/**
+ * Ideas previously shown for this product, kept separate from confirmed
+ * history so they can guide variety without entering duplicate validation.
+ */
+export function collectPriorConceptSuggestions(
+  rows: ReviewConceptHistoryRow[]
+): UsedReviewConcept[] {
+  const suggestions = rows.flatMap(row => {
+    if (row.staged) {
+      return [
+        ...(Array.isArray(row.stagedPlanConceptOptions)
+          ? row.stagedPlanConceptOptions
+          : []),
+        ...(Array.isArray(row.previousSelections) ? row.previousSelections : []),
+        row.stagedSelection,
+      ];
+    }
+    const set = row.legacyConceptSet as Record<string, unknown> | null;
+    return [set?.alternatives, set?.concepts].flatMap(option =>
+      Array.isArray(option) ? option : []
+    );
+  });
+  // Recent rows arrive first; bound prompt context while retaining enough
+  // history to avoid repeating ideas the user has already seen.
+  return deduplicateConcepts(suggestions).slice(0, 18);
+}
+
 export function rememberUsedReviewConcept(
   previousSelections: unknown,
   concept: StagedStoryConceptOption | undefined
@@ -92,7 +120,7 @@ export function rememberUsedReviewConcept(
   ]);
 }
 
-export async function loadUsedReviewConcepts(
+export async function loadReviewConceptHistory(
   db: Awaited<ReturnType<typeof getDb>>,
   run: Pick<typeof marketplaceAutoReviewRuns.$inferSelect, "id" | "userId" | "tenantId" | "productId">
 ) {
@@ -117,6 +145,7 @@ export async function loadUsedReviewConcepts(
         ${plan}, '$.conceptOptions[*] ? (@.conceptId == $selected)',
         jsonb_build_object('selected', ${plan}->'selectedConceptId')
       )`,
+      stagedPlanConceptOptions: sql<unknown>`${plan}->'conceptOptions'`,
       stagedStoryboardSummary: sql<string | null>`${plan}->>'storySummary'`,
       previousSelections: sql<unknown>`${metadata} #> '{stagedPipeline,usedReviewConcepts}'`,
       legacyConceptSet: sql<unknown>`coalesce(
@@ -131,7 +160,17 @@ export async function loadUsedReviewConcepts(
       ne(table.id, run.id)
     ))
     .orderBy(desc(table.createdAt));
-  return collectUsedReviewConcepts(rows);
+  return {
+    usedReviewConcepts: collectUsedReviewConcepts(rows),
+    priorConceptSuggestions: collectPriorConceptSuggestions(rows),
+  };
+}
+
+export async function loadUsedReviewConcepts(
+  db: Awaited<ReturnType<typeof getDb>>,
+  run: Pick<typeof marketplaceAutoReviewRuns.$inferSelect, "id" | "userId" | "tenantId" | "productId">
+) {
+  return (await loadReviewConceptHistory(db, run)).usedReviewConcepts;
 }
 
 function normalizedText(value: string) {

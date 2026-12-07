@@ -44,7 +44,7 @@ import {
 } from "./marketplaceAutoReviewStoryArcPlanner";
 import {
   findConfirmedStagedReviewConcept,
-  loadUsedReviewConcepts,
+  loadReviewConceptHistory,
   rememberUsedReviewConcept,
 } from "./marketplaceAutoReviewUsedConcepts";
 import {
@@ -1359,9 +1359,9 @@ export async function buildStagedPlanAndMetadataForInit(
     productImageUrls: base.productImageUrls ?? [],
   });
   const languagePlan = requireStagedLanguagePlanFromMetadata(base);
-  const usedReviewConcepts = options?.db
-    ? await loadUsedReviewConcepts(options.db, run)
-    : [];
+  const conceptHistory = options?.db
+    ? await loadReviewConceptHistory(options.db, run)
+    : { usedReviewConcepts: [], priorConceptSuggestions: [] };
   const plan = await generateStagedStoryArcPlanWithLLM({
     runId: run.id,
     userId: run.userId ?? undefined,
@@ -1387,7 +1387,8 @@ export async function buildStagedPlanAndMetadataForInit(
     shotCount,
     model: storyPlanningModel,
     conceptsOnly: true,
-    usedReviewConcepts,
+    usedReviewConcepts: conceptHistory.usedReviewConcepts,
+    priorConceptSuggestions: conceptHistory.priorConceptSuggestions,
   });
   const metadata = buildFreshStagedMetadataFromPlan({
     run,

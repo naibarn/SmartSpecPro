@@ -2,7 +2,7 @@
 spec_id: 329
 semantic_id: smartaihub.auto-review-emotional-direction-engine
 title: Auto Review Emotional Direction Engine
-revision: R0.2
+revision: R0.4
 date: 2026-12-07
 status: IN_PROGRESS
 scope: Legacy SmartAIHub Marketplace Auto Review
@@ -14,7 +14,7 @@ relationships:
 
 # SPEC-329 — Auto Review Emotional Direction Engine
 
-Revision R0.2 clarifies the creative direction for product-inspired content and product-review hooks. These are best-effort prompt instructions in existing calls, not output validators or workflow gates.
+Revision R0.4 clarifies video-prompt instruction priority alongside R0.3 cross-run idea variety and concept detail. These remain prompt instructions in the existing calls, not output validators or workflow gates.
 
 > This additive SPEC is registered as 329 after repository inventory confirmed 328 is the latest numbered Auto Review SPEC and no 329 entry exists. It does not rewrite SPEC-117, SPEC-327, or SPEC-328.
 
@@ -176,6 +176,15 @@ FR-10 — Product-Inspired Non-Sales Content Mode
 ตัวอย่างแนวคิดตั้งต้น: ลิปสติก→การเลือกสี/ความทรงจำ/มุกในชีวิตคู่; น้ำหอม→กลิ่นกับความทรงจำ; เครื่องชงกาแฟ→วัฒนธรรมการดื่ม; กระเป๋า→สิ่งของที่พก/การแต่งตัว; หุ่นยนต์ดูดฝุ่น→สัตว์เลี้ยง/บ้านอนาคต/วิธีจัดบ้าน. ตัวอย่างเป็นเพียงแนวทางความคิด ไม่ใช่เนื้อหาบังคับหรือเงื่อนไขตรวจผล
 FR-11 — Creative Diversity
 ลดการใช้ hook และ emotional arc ซ้ำในคลิปที่สร้างหลายครั้งสำหรับสินค้าเดียวกัน โดยใช้ seed, variant index, หรือ metadata ประวัติที่ระบบมีอยู่แล้วเมื่อเหมาะสม
+
+สำหรับตัวเลือกแนวคิดรีวิว ให้สร้างสามแนวที่ต่างกันจริงทั้งโจทย์/สถานการณ์ hook หลักฐานหรือการสาธิต และลำดับการเล่า; ใช้ประวัติแนวคิดที่มีและ variation cue ของแต่ละงานเพื่อสำรวจมุมใหม่ โดยไม่ถือ cue เป็นข้อมูลสินค้า ไม่ใช้การเปลี่ยนคำพูด ตัวละคร หรือฉากเป็นความหลากหลายเพียงอย่างเดียว. อธิบายแต่ละแนวให้ผู้ใช้เห็นรูปแบบรีวิวก่อนเลือก: title ระบุ premise ชัดเจน, angle ระบุสไตล์และ focus, storySummary 2–4 ประโยคบอก hook สิ่งที่จะเกิด/สาธิต ข้อมูลหรือ insight และ payoff/กลุ่มที่เหมาะสม, dialoguePreview แสดงการเปิดและพัฒนาเรื่องอย่างเป็นรูปธรรม
+
+คำแนะนำด้านความหลากหลายและรายละเอียดนี้เป็น prompt guidance ในคำขอเดิมเท่านั้น ห้ามเพิ่ม schema/required field, validator, threshold, retry, regeneration หรือขั้นตอนบังคับ; หากใช้ประวัติหรือ variation cue ไม่ได้ ให้สร้างแนวคิดจากข้อมูลปัจจุบันต่อไปตาม flow เดิม
+
+FR-12 — Video Prompt Instruction Priority
+คำสั่ง “ไม่แสดง subtitle และไม่มีการขยับปากพูดพร้อมกัน” ต้องอยู่ช่วงต้นสุดของ video prompt และใช้ภาษาตาม prompt language โดยให้ขยับปากเฉพาะผู้พูดในบรรทัดปัจจุบัน ส่วนผู้ฟังปิดปาก คงโครงสร้างบทพูดและการสร้างวิดีโอเดิม
+
+คำสั่งนี้เป็นเนื้อหาใน prompt เท่านั้น ห้ามเพิ่มการตรวจสอบผลลัพธ์ การ regenerate หรือ guard ใหม่ หากประกอบ prompt หรือระบุภาษาไม่ได้ ให้ใช้กระบวนการเดิมต่อไป
 
 Variation dimensions: emotion combination, opening angle, emotional transition, delivery style, pacing, CTA phrasing. ห้ามสุ่ม product facts, persona ที่ถูก lock, platform settings หรือ visual identity ที่ผู้ใช้กำหนด
 
@@ -385,5 +394,7 @@ Absolute implementation constraint: Do not introduce any new runtime blocking gu
 - **AC-329-08** — Verify the implementation on the registered `legacy-debian-dev` target (`smartaihub.app`, Debian `smartspec-web.service`, port 3000) using the existing Linux release controller; do not route this change through Cloudflare or the future production target.
 - **AC-329-09** — Add `product_inspired` as an optional content mode separate from emotion/tone. The UI visibly distinguishes and summarizes Product Review vs. Content from Product. It treats the product/category as a creative seed for engaging non-sales stories or useful topics; product mention/appearance is optional per scene (including no appearance across the whole clip), legacy default remains `product_review`, and all behavior is best-effort with no new gate, model call, stage, or regeneration.
 - **AC-329-10** — `product_inspired` ideas and scripts stay anchored to the broad category inferred from the clearest product type in existing product facts; an adjacent attribute cannot replace the category as the central topic. In `product_review`, existing prompts request a strong, truthful first-beat hook and a clear positive audience-fit recommendation when supported by supplied facts, without default distrust framing, invented claims, or workflow gates.
+- **AC-329-11** — Concept selection presents three materially distinct options; uses an existing per-run variation cue and any available concept history to reduce repeats across runs; gives each option a concrete premise, specific angle, a 2–4 sentence story summary, and a dialogue preview that shows the idea's development. This remains prompt-only guidance in the existing call with no schema addition, validation, threshold, retry, regeneration, or blocking behavior.
+- **AC-329-12** — Auto Review video prompts begin with a language-matched equivalent of “ไม่แสดง subtitle และไม่มีการขยับปากพูดพร้อมกัน”; only the active speaker moves their mouth. This changes only prompt text/order in the existing generation flow and adds no output validator, retry, regeneration, or blocking guard.
 
 รายงานผลสุดท้ายด้วย: (1) audit findings และ file paths, (2) architecture/implementation decisions, (3) changed files และ schema impact, (4) test commands/results, (5) fault-injection evidence, (6) DEV verification/artifact evidence เท่าที่ทำได้จริง, (7) remaining limitations, (8) rollback procedure และ (9) ยืนยันว่าไม่มี runtime blocking guard ใหม่ พร้อมระบุ code paths ที่พิสูจน์ได้
