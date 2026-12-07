@@ -19,7 +19,6 @@ import {
   marketplaceProductImages,
   marketplaceProducts,
 } from "../../drizzle/schema";
-import { StagedSequentialStoryboardMetadataV1Schema } from "@shared/marketplaceAutoReview/stagedContracts";
 import { getStagedAutoReviewCheckpointState } from "./marketplaceAutoReviewStagedCheckpointRouterService";
 import { marketplaceMediaUrl } from "./marketplaceMediaUrl";
 import { marketplaceOwnerTenantScope } from "./marketplaceTenantScope";
@@ -133,12 +132,22 @@ async function loadProductSummaries(
   return map;
 }
 
-function countReadyShots(metadataJson: unknown): { shotsReadyCount: number | null; shotsTotal: number } {
-  const parsed = StagedSequentialStoryboardMetadataV1Schema.safeParse(metadataJson);
-  if (!parsed.success) return { shotsReadyCount: null, shotsTotal: 9 };
-  const shots = parsed.data.stagedSequentialStoryboard.shots;
+function countUploadedVideos(metadataJson: unknown): {
+  uploadedVideoCount: number | null;
+  shotsTotal: number | null;
+} {
+  const stagedStoryboard = record(record(metadataJson).stagedSequentialStoryboard);
+  if (!Array.isArray(stagedStoryboard.shots)) {
+    return { uploadedVideoCount: null, shotsTotal: null };
+  }
+  const shots = stagedStoryboard.shots;
   return {
-    shotsReadyCount: shots.filter((shot) => shot.state === "approved").length,
+    uploadedVideoCount: shots.filter((shot) => {
+      const item = record(shot);
+      return [item.videoArtifactHash, item.videoArtifactUrl].some(
+        (value) => typeof value === "string" && Boolean(value.trim()),
+      );
+    }).length,
     shotsTotal: shots.length,
   };
 }
@@ -153,8 +162,8 @@ export interface AutoReviewProjectSummary {
   productName: string;
   thumbnailUrl: string | null;
   status: string;
-  shotsReadyCount: number | null;
-  shotsTotal: number;
+  uploadedVideoCount: number | null;
+  shotsTotal: number | null;
   updatedAt: Date;
   createdAt: Date;
 }
@@ -203,14 +212,14 @@ export async function listMarketplaceAutoReviewProjectsForExtension(
   const projects = matchingRunRows
     .map((row): AutoReviewProjectSummary => {
       const product = productSummaryById.get(row.productId);
-      const { shotsReadyCount, shotsTotal } = countReadyShots(row.metadataJson);
+      const { uploadedVideoCount, shotsTotal } = countUploadedVideos(row.metadataJson);
       return {
         id: row.id,
         productId: row.productId,
         productName: product?.productName ?? "",
         thumbnailUrl: product?.thumbnailUrl ?? null,
         status: row.status,
-        shotsReadyCount,
+        uploadedVideoCount,
         shotsTotal,
         updatedAt: row.updatedAt,
         createdAt: row.createdAt,

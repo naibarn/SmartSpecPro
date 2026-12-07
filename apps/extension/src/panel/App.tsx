@@ -359,8 +359,8 @@ interface AutoReviewProjectSummary {
   productName: string;
   thumbnailUrl: string | null;
   status: string;
-  shotsReadyCount: number | null;
-  shotsTotal: number;
+  uploadedVideoCount: number | null;
+  shotsTotal: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -436,7 +436,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.160";
+const EXTENSION_VERSION = "0.1.161";
 const EXTENSION_BUILD_LABEL = "2026-12-07";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_AUTO_SELECTED_IMAGE_SIDE = 100;
@@ -6664,7 +6664,13 @@ export default function App() {
                 )}
                 <span className="production-project-body">
                   <span className="production-project-title">{project.productName || project.id}</span>
-                  <span className="muted">{project.status} | {project.shotsReadyCount ?? 0}/{project.shotsTotal} shots ready | {formatDateTime(project.updatedAt)}</span>
+                  <span className="muted">
+                    {project.status} | {project.uploadedVideoCount == null || project.shotsTotal == null
+                      ? "Video status unavailable"
+                      : project.shotsTotal === 0
+                        ? "No video shots"
+                        : `Videos ${project.uploadedVideoCount}/${project.shotsTotal} uploaded${project.uploadedVideoCount < project.shotsTotal ? ` · ${project.shotsTotal - project.uploadedVideoCount} pending` : " · complete"}`} | {formatDateTime(project.updatedAt)}
+                  </span>
                 </span>
               </button>
             )) : (
