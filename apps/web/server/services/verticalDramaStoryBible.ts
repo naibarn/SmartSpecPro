@@ -2432,17 +2432,22 @@ function isManagedVisionBrokerUrl(
  */
 async function materializeVisionBrokerImagesForRetry(
   images: VisionAwareImageInput[],
-  publicUrl?: string | null
+  publicUrl?: string | null,
+  selectedIndexes?: readonly number[],
 ): Promise<VisionAwareImageInput[] | null> {
-  if (!images.some(image => isManagedVisionBrokerUrl(image.url, publicUrl))) {
+  const selected = selectedIndexes ? new Set(selectedIndexes) : null;
+  const shouldMaterialize = (image: VisionAwareImageInput, index: number) =>
+    (!selected || selected.has(index)) &&
+    isManagedVisionBrokerUrl(image.url, publicUrl);
+  if (!images.some(shouldMaterialize)) {
     return null;
   }
 
   let totalBytes = 0;
   try {
     const materialized = await Promise.all(
-      images.map(async image => {
-        if (!isManagedVisionBrokerUrl(image.url, publicUrl)) return image;
+      images.map(async (image, index) => {
+        if (!shouldMaterialize(image, index)) return image;
 
         const response = await fetch(image.url);
         if (!response.ok) {
@@ -2701,6 +2706,8 @@ export async function executeVisionAwareJsonCallWithRetry<T>(args: {
   modelFallbackPolicy?: "recommended";
   /** Bound planning retries; managed vision-image download recovery remains allowed. */
   singleAttempt?: boolean;
+  /** Inline selected app-managed images before submission when providers cannot fetch the app URL reliably. */
+  inlineManagedImageIndexes?: number[];
   /** Keep vision-grounded tasks from making a final text-only recovery call. */
   disableTextFallback?: boolean;
   timeoutMs?: number;
@@ -2730,9 +2737,17 @@ export async function executeVisionAwareJsonCallWithRetry<T>(args: {
         extraBodyParams: args.extraBodyParams,
       })
     : args.extraBodyParams;
-  const images = args.hasVision
+  let images = args.hasVision
     ? await prepareVisionReferenceUrls(args)
     : args.images;
+  if (args.hasVision && args.inlineManagedImageIndexes?.length) {
+    const inlinedImages = await materializeVisionBrokerImagesForRetry(
+      images,
+      args.publicUrl,
+      args.inlineManagedImageIndexes,
+    );
+    if (inlinedImages) images = inlinedImages;
+  }
   const firstAttemptContent = buildVisionAwareContent(
     args.userPromptText,
     args.hasVision,

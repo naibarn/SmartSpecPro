@@ -930,6 +930,65 @@ describe("executeJsonPlanningCallWithRetry", () => {
 });
 
 describe("executeVisionAwareJsonCallWithRetry broker recovery", () => {
+  it("inlines selected managed result images before sending them to vision providers", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "content-type": "image/png" }),
+      arrayBuffer: async () => Uint8Array.from([137, 80, 78, 71]).buffer,
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    mockExecute.mockReset();
+    mockExecute.mockResolvedValueOnce(successWith(VALID_JSON));
+
+    try {
+      await executeVisionAwareJsonCallWithRetry({
+        model: "gpt-4.1-mini",
+        systemPrompt: "system",
+        userPromptText: "Inspect the generated ad against the product reference",
+        hasVision: true,
+        images: [
+          {
+            url: "https://smartaihub.app/api/mcp/downloads/result-token/generated.png",
+            label: "Generated social ad",
+          },
+          {
+            url: "https://smartaihub.app/api/mcp/downloads/reference-token/product.png",
+            label: "Product reference",
+          },
+        ],
+        userId: 1,
+        tenantId: "tenant-1",
+        publicUrl: "https://smartaihub.app",
+        schema,
+        firstAttemptMaxTokens: 100,
+        retryMaxTokens: 100,
+        singleAttempt: true,
+        inlineManagedImageIndexes: [0],
+      });
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      const sentImages = mockExecute.mock.calls[0][0].messages[1].content;
+      expect(sentImages).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            type: "image_url",
+            image_url: { url: "data:image/png;base64,iVBORw==", detail: "high" },
+          }),
+          expect.objectContaining({
+            type: "image_url",
+            image_url: {
+              url: "https://smartaihub.app/api/mcp/downloads/reference-token/product.png",
+              detail: "high",
+            },
+          }),
+        ]),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("recovers a single-attempt vision call when the provider cannot fetch a managed image", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

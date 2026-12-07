@@ -320,6 +320,10 @@ export async function reviewMarketplaceSocialPostImageBrandMarks(input: {
       }),
       hasVision: true,
       images,
+      // The generated image is stored by this app and external vision providers
+      // can time out fetching its signed app URL. Inline that owned result
+      // before submission while leaving product references on their safe URLs.
+      inlineManagedImageIndexes: [0],
       userId: input.userId,
       tenantId: input.tenantId,
       publicUrl: input.publicUrl,

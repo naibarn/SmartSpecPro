@@ -387,6 +387,7 @@ describe("marketplace social image prompt runner billing", () => {
       productReferenceImageIndices: [2],
     });
     expect(call.disableTextFallback).toBe(true);
+    expect(call.inlineManagedImageIndexes).toEqual([0]);
     expect(mocks.deductCredits).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: 12,
