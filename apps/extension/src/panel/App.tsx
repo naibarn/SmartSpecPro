@@ -431,7 +431,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.158";
+const EXTENSION_VERSION = "0.1.159";
 const EXTENSION_BUILD_LABEL = "2026-12-07";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_AUTO_SELECTED_IMAGE_SIDE = 100;
@@ -2334,7 +2334,7 @@ export default function App() {
   const [queue, setQueue] = useState<CategoryProductCandidate[]>([]);
   const [filters, setFilters] = useState<CandidateFilters>({
     keyword: "",
-    minScore: "50",
+    minScore: "30",
     minRating: "",
     priceMax: "",
     discountMin: "",
