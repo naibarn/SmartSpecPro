@@ -44,6 +44,12 @@ function toStringOrNull(value: unknown): string | null {
   return typeof value === "string" ? value : null;
 }
 
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
 /** Resolve a scoped set of productIds -> { productName, thumbnailUrl }, in a small fixed number of queries. */
 async function loadProductSummaries(
   db: DrizzleDB,
