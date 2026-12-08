@@ -81,4 +81,61 @@ describe("Marketplace Auto Review video ad overlay", () => {
       variant: "caption_source",
     })).toThrow("VIDEO_OVERLAY_VARIANT_SCOPE_MISMATCH");
   });
+
+  it("allows the user to render an existing PNG while its brand review is pending", () => {
+    const tenantId = "tenant-1";
+    const runId = "mar_overlay-1";
+    const imageHash = "b".repeat(64);
+    const storageKey = `marketplace-auto-review/${tenantId}/${runId}/media/image/social-post-batch-1-caption_source-${imageHash}.png`;
+    const metadataJson = {
+      stagedPipeline: {
+        socialCaption: {
+          videoOverlays: {
+            variants: {
+              caption_source: {
+                status: "review_required",
+                brandReviewPassed: false,
+                errorCode: "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN",
+                imageStorageKey: storageKey,
+                sourceLabel: "ภาพจาก Caption",
+                transparentTopFraction: 0.5625,
+              },
+            },
+          },
+        },
+      },
+    };
+
+    expect(resolveMarketplaceAutoReviewVideoOverlayVariant(metadataJson, {
+      tenantId,
+      runId,
+      variant: "caption_source",
+    })).toMatchObject({
+      storageKey,
+      transparentTopFraction: 0.5625,
+    });
+  });
+
+  it("still rejects PNG overlays without a completed image", () => {
+    const metadataJson = {
+      stagedPipeline: {
+        socialCaption: {
+          videoOverlays: {
+            variants: {
+              caption_source: {
+                status: "running",
+                transparentTopFraction: 0.5625,
+              },
+            },
+          },
+        },
+      },
+    };
+
+    expect(() => resolveMarketplaceAutoReviewVideoOverlayVariant(metadataJson, {
+      tenantId: "tenant-1",
+      runId: "mar_overlay-1",
+      variant: "caption_source",
+    })).toThrow("VIDEO_OVERLAY_VARIANT_NOT_COMPLETED");
+  });
 });

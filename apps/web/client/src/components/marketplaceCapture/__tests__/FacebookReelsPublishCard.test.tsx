@@ -180,6 +180,34 @@ describe("FacebookReelsPublishCard", () => {
     });
   });
 
+  it("lets the user choose and render an existing PNG while brand review is pending", () => {
+    render(<FacebookReelsPublishCard
+      runId="run-1"
+      initialVideoOverlays={{
+        transparentTopFraction: 0.5625,
+        variants: {
+          caption_source: {
+            status: "review_required",
+            imageUrl: "/overlay-review-required.png",
+            sourceLabel: "Caption overlay",
+            errorCode: "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN",
+          },
+        },
+      }}
+    />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "วิดีโอพร้อมโฆษณา" }));
+    expect(screen.getByText(/PNG ที่รอตรวจแบรนด์ยังเลือก/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /ภาพจาก Caption/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Render วิดีโอพร้อมโฆษณา" }));
+
+    expect(mocks.mutate).toHaveBeenCalledWith({
+      runId: "run-1",
+      imageVariant: "caption_source",
+      compositionMode: "video_ad_overlay",
+    });
+  });
+
   it("selects the series Page for both formats and records only a deliberate override", () => {
     const linked = { ...mocks.readiness.pages[0], id: 44, label: "Series Page" };
     mocks.readiness.pages.push(linked);

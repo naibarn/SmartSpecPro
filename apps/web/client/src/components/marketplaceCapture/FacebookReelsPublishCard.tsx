@@ -435,7 +435,7 @@ export function FacebookReelsPublishCard(props: {
   useEffect(() => {
     if (reelVideoSource !== "video_with_ad") return;
     const readyOverlayImages = props.initialVideoOverlays?.transparentTopFraction === 0.5625
-      ? Object.entries(props.initialVideoOverlays.variants).filter(([, image]) => image?.status === "completed" && image.imageUrl)
+      ? Object.entries(props.initialVideoOverlays.variants).filter(([, image]) => (image?.status === "completed" || image?.status === "review_required") && image.imageUrl)
       : [];
     if (readyOverlayImages.length && !readyOverlayImages.some(([variant]) => variant === compositionImageVariant)) {
       setCompositionImageVariant(readyOverlayImages[0][0] as PhotoVariant);
@@ -475,8 +475,8 @@ export function FacebookReelsPublishCard(props: {
   const invalidHashtags = tooManyHashtags || parsedHashtags.some(tag => !AUTO_REVIEW_PUBLISH_HASHTAG.test(tag));
   const readyVideoOverlayVariants = props.initialVideoOverlays?.transparentTopFraction === 0.5625
     ? Object.entries(props.initialVideoOverlays.variants).flatMap(([variant, image]) =>
-        image?.status === "completed" && image.imageUrl
-          ? [{ variant: variant as PhotoVariant, imageUrl: image.imageUrl, sourceLabel: image.sourceLabel }]
+        (image?.status === "completed" || image?.status === "review_required") && image.imageUrl
+          ? [{ variant: variant as PhotoVariant, imageUrl: image.imageUrl, sourceLabel: image.sourceLabel, status: image.status }]
           : [])
     : [];
   const selectedCompositionArtifactId = reelVideoSource !== "original" && composition.data?.state === "completed"
@@ -936,7 +936,7 @@ export function FacebookReelsPublishCard(props: {
                 controlStyle={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, calc(var(--spacing-12) * 4.5)), calc(var(--spacing-12) * 4.5)))" }}
               >
                 {readyVideoOverlayVariants.map(image => (
-                  <RadioListItem key={`overlay-${image.variant}`} value={image.variant} align="first-line" label={PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel} description={
+                  <RadioListItem key={`overlay-${image.variant}`} value={image.variant} align="first-line" label={`${PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel}${image.status === "review_required" ? " · รอตรวจแบรนด์" : ""}`} description={
                     <AuthenticatedMediaImage src={image.imageUrl} alt={`PNG โปร่งใส · ${image.sourceLabel}`} style={{ aspectRatio: "9 / 16", background: "var(--color-surface-subtle)", borderRadius: "var(--radius-md)", objectFit: "contain", width: "min(100%, calc(var(--spacing-12) * 3.5))" }} />
                   } />
                 ))}
@@ -944,6 +944,11 @@ export function FacebookReelsPublishCard(props: {
             ) : (
               <Text>ยังไม่มี PNG โปร่งใสที่พร้อมใช้ กลับไปสร้างภาพในหัวข้อ “PNG โปร่งใสสำหรับวิดีโอ” ก่อน</Text>
             )}
+            {readyVideoOverlayVariants.some(image => image.status === "review_required") ? (
+              <Text type="supporting" color="secondary">
+                PNG ที่รอตรวจแบรนด์ยังเลือกและ Render ได้ คุณเป็นผู้ตัดสินใจจากภาพพรีวิวเอง หากภาพใช้ไม่ได้สามารถกลับไปสร้าง PNG ใบนั้นใหม่ได้
+              </Text>
+            ) : null}
             {Object.entries(props.initialVideoOverlays?.variants ?? {}).filter(([, image]) => image?.status === "failed").map(([variant, image]) => (
               <Text key={`overlay-failed-${variant}`} type="supporting" color="primary">
                 {PHOTO_VARIANT_LABELS[variant] ?? variant}: {marketplaceSocialImageFailureMessage(image?.errorCode)} กลับไปสร้าง PNG นี้ใหม่เฉพาะใบ
