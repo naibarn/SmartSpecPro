@@ -14,7 +14,7 @@
  *  - inline Thai/English copy driven by the shared language hook.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlertTriangle,
@@ -365,31 +365,50 @@ type StoredCharacterPromptJob = {
   jobId: string;
   characterId: string;
   autoRender?: CharacterPromptAutoRenderIntent;
+  waitingReason?: "provider_capacity";
 };
 
 function characterPromptJobStorageKey(seriesId: string): string {
   return `${CHARACTER_PROMPT_JOB_STORAGE_PREFIX}${seriesId}`;
 }
 
-function readStoredCharacterPromptJob(
+function readStoredCharacterPromptJobs(
   seriesId: string
-): StoredCharacterPromptJob | null {
+): Record<string, StoredCharacterPromptJob> {
   const raw = safeStorageGet(characterPromptJobStorageKey(seriesId));
-  if (!raw) return null;
+  if (!raw) return {};
   try {
-    const parsed = JSON.parse(raw) as Partial<StoredCharacterPromptJob>;
-    return parsed.jobId && parsed.characterId
-      ? {
-          jobId: parsed.jobId,
-          characterId: parsed.characterId,
-          ...(parsed.autoRender &&
-          typeof parsed.autoRender.selectedImageModelId === "string"
-            ? { autoRender: parsed.autoRender as CharacterPromptAutoRenderIntent }
-            : {}),
+    const parsed = JSON.parse(raw) as
+      | Partial<StoredCharacterPromptJob>
+      | Array<Partial<StoredCharacterPromptJob>>;
+    // Read the previous single-job shape too, so a page already open during
+    // this update can resume its in-flight prompt instead of losing it.
+    const entries = Array.isArray(parsed) ? parsed : [parsed];
+    return Object.fromEntries(
+      entries.flatMap(entry => {
+        if (
+          !entry ||
+          typeof entry.jobId !== "string" ||
+          typeof entry.characterId !== "string"
+        ) {
+          return [];
         }
-      : null;
+        const job: StoredCharacterPromptJob = {
+          jobId: entry.jobId,
+          characterId: entry.characterId,
+          ...(entry.autoRender &&
+          typeof entry.autoRender.selectedImageModelId === "string"
+            ? { autoRender: entry.autoRender as CharacterPromptAutoRenderIntent }
+            : {}),
+          ...(entry.waitingReason === "provider_capacity"
+            ? { waitingReason: entry.waitingReason }
+            : {}),
+        };
+        return [[job.characterId, job] as const];
+      })
+    );
   } catch {
-    return null;
+    return {};
   }
 }
 
@@ -2757,7 +2776,9 @@ export function VerticalDramaCharacterStockPanel({
   };
 
   const [selectedCharacterId, setSelectedCharacterId] = useState<string | null>(
-    () => readStoredCharacterPromptJob(seriesId)?.characterId ?? null
+    () =>
+      Object.values(readStoredCharacterPromptJobs(seriesId))[0]?.characterId ??
+      null
   );
   const [twinLinkTargetId, setTwinLinkTargetId] = useState("");
   const [newName, setNewName] = useState("");
@@ -2853,6 +2874,21 @@ export function VerticalDramaCharacterStockPanel({
   const [pollingCharacters, setPollingCharacters] = useState<Set<string>>(
     new Set()
   );
+  const [submittingPortraitCharacterIds, setSubmittingPortraitCharacterIds] =
+    useState<Set<string>>(() => new Set());
+  const markPortraitSubmissionPending = useCallback((characterId: string) => {
+    setSubmittingPortraitCharacterIds(previous =>
+      new Set(previous).add(characterId)
+    );
+  }, []);
+  const clearPortraitSubmissionPending = useCallback((characterId: string) => {
+    setSubmittingPortraitCharacterIds(previous => {
+      if (!previous.has(characterId)) return previous;
+      const next = new Set(previous);
+      next.delete(characterId);
+      return next;
+    });
+  }, []);
   /** `role` is intentionally `string`, not a narrow literal union: since the
    *  vertical-drama-character-sheet-consolidation plan (Phase C) merged the
    *  turnaround/full-sheet mutations into one, the backend
@@ -4360,7 +4396,11 @@ export function VerticalDramaCharacterStockPanel({
 
   const generateImageMutation =
     trpc.verticalDramaCharacters.generateCharacterImage.useMutation({
+      onMutate: variables => {
+        markPortraitSubmissionPending(variables.characterId);
+      },
       onSuccess: (res, variables) => {
+        clearPortraitSubmissionPending(variables.characterId);
         if (
           res.dnaPersistenceStatus === "failed" &&
           res.dnaPersistenceWarning
@@ -4381,6 +4421,7 @@ export function VerticalDramaCharacterStockPanel({
         );
       },
       onError: (err, variables) => {
+        clearPortraitSubmissionPending(variables.characterId);
         if (!handleAgeStageVariantRequiredError(err, variables)) {
           onImageModelError(err);
         }
@@ -4888,20 +4929,52 @@ export function VerticalDramaCharacterStockPanel({
       },
     });
 
-  /** Which character is currently waiting on `previewCharacterPromptMutation`
-   *  — tracked separately from the mutation's own `variables` purely for
-   *  clarity/parity with the rest of this file's per-character loading-state
-   *  pattern. Cleared as soon as the preview resolves (success or error). */
-  const [pendingPreviewTarget, setPendingPreviewTarget] = useState<{
-    characterId: string;
-  } | null>(null);
-  /** Durable worker_jobs character-prompt preview currently being polled. */
-  const [characterPromptJob, setCharacterPromptJob] =
-    useState<StoredCharacterPromptJob | null>(() =>
-      readStoredCharacterPromptJob(seriesId)
+  /** Preview requests waiting for their submission response. A set keeps
+   *  parallel requests scoped to their own character. */
+  const [pendingPreviewCharacterIds, setPendingPreviewCharacterIds] =
+    useState<Set<string>>(() => new Set());
+  const markPreviewPending = useCallback((characterId: string) => {
+    setPendingPreviewCharacterIds(previous =>
+      new Set(previous).add(characterId)
     );
+  }, []);
+  const clearPreviewPending = useCallback((characterId: string) => {
+    setPendingPreviewCharacterIds(previous => {
+      if (!previous.has(characterId)) return previous;
+      const next = new Set(previous);
+      next.delete(characterId);
+      return next;
+    });
+  }, []);
+  /** Durable prompt jobs tracked independently by character. The server
+   *  already deduplicates per character; keeping a single UI pointer here
+   *  caused a second look generation to orphan the first job's result. */
+  const [characterPromptJobs, setCharacterPromptJobs] = useState<
+    Record<string, StoredCharacterPromptJob>
+  >(() => readStoredCharacterPromptJobs(seriesId));
   /** Prevent stale cached active-job data from rehydrating a terminal job. */
   const handledCharacterPromptJobIdsRef = useRef<Set<string>>(new Set());
+
+  const trackCharacterPromptJob = useCallback(
+    (job: StoredCharacterPromptJob) => {
+      setCharacterPromptJobs(previous => ({
+        ...previous,
+        [job.characterId]: job,
+      }));
+    },
+    []
+  );
+  const forgetCharacterPromptJob = useCallback(
+    (characterId: string, jobId: string) => {
+      setCharacterPromptJobs(previous => {
+        if (previous[characterId]?.jobId !== jobId) return previous;
+        const next = { ...previous };
+        delete next[characterId];
+        return next;
+      });
+    },
+    []
+  );
 
   /** Populated once `previewCharacterPromptMutation` resolves — drives the
    *  inline `MediaPromptPreview` card. Cleared on confirm or cancel. */
@@ -4998,8 +5071,8 @@ export function VerticalDramaCharacterStockPanel({
     if (!requireMcpConnectionOrToast()) return;
     if (!requireHermesConnectionOrToast()) return;
     if (
-      characterPromptJob?.characterId === characterId &&
-      characterPromptJob.autoRender
+      characterPromptJobs[characterId] ||
+      pendingPreviewCharacterIds.has(characterId)
     ) {
       return;
     }
@@ -5019,43 +5092,42 @@ export function VerticalDramaCharacterStockPanel({
     toast.info(
       t(lang, "กำลังจัดคิว prompt สำหรับลุค…", "Queuing the look prompt…")
     );
-    previewCharacterPromptMutation.mutate(
-      buildPreviewCharacterPromptInput({
-        seriesId,
-        characterId,
-        selectedImageModelId,
-        customInstruction,
-        castingAgeRange: compactCharacterPromptAgeBandDrafts[characterId],
-        referencePolicy: "auto",
-        referenceAssetLinkId,
-      }),
-      {
-        onSuccess: result => {
-          if (result.mode === "job") {
-            setCharacterPromptJob({
-              jobId: result.jobId,
-              characterId,
-              autoRender,
-            });
-            return;
-          }
-          submitAutoRenderedLookPrompt(characterId, result, autoRender);
-        },
-      }
-    );
+    markPreviewPending(characterId);
+    void previewCharacterPromptMutation
+      .mutateAsync(
+        buildPreviewCharacterPromptInput({
+          seriesId,
+          characterId,
+          selectedImageModelId,
+          customInstruction,
+          castingAgeRange: compactCharacterPromptAgeBandDrafts[characterId],
+          referencePolicy: "auto",
+          referenceAssetLinkId,
+        })
+      )
+      .then(result => {
+        clearPreviewPending(characterId);
+        if (result.mode === "job") {
+          trackCharacterPromptJob({
+            jobId: result.jobId,
+            characterId,
+            autoRender,
+          });
+          return;
+        }
+        submitAutoRenderedLookPrompt(characterId, result, autoRender);
+      })
+      .catch(() => {
+        clearPreviewPending(characterId);
+        // The mutation-level onError handler already displays the failure.
+      });
   };
 
   const applyCharacterPromptPreviewResult = (
-    res: CharacterPromptPreviewResult
+    res: CharacterPromptPreviewResult,
+    characterId: string
   ) => {
-    if (characterPromptJob?.jobId) {
-      handledCharacterPromptJobIdsRef.current.add(characterPromptJob.jobId);
-    }
-    const characterId =
-      pendingPreviewTarget?.characterId ?? characterPromptJob?.characterId;
-    if (!characterId) return;
-    setPendingPreviewTarget(null);
-    setCharacterPromptJob(null);
+    clearPreviewPending(characterId);
     if (res.mode === "candidate_batch") {
       setRetryingPortraitCandidateAssetIds(new Set());
       setPendingCharacterPromptPreview(null);
@@ -5101,105 +5173,153 @@ export function VerticalDramaCharacterStockPanel({
     });
   };
 
-  const characterPromptJobQuery =
-    trpc.verticalDramaCharacters.getCharacterPromptJob.useQuery(
-      characterPromptJob
-        ? {
-            jobId: characterPromptJob.jobId,
-            seriesId,
-            characterId: characterPromptJob.characterId,
-          }
-        : {
-            jobId: "00000000-0000-4000-8000-000000000000",
-            seriesId,
-            characterId: "0",
-          },
-      {
-        enabled: Boolean(characterPromptJob),
-        refetchInterval: query => {
-          const status = query.state.data?.status;
-          return status === "queued" || status === "running" ? 2_000 : false;
-        },
-        refetchIntervalInBackground: true,
-      }
-    );
-
   useEffect(() => {
     const storageKey = characterPromptJobStorageKey(seriesId);
-    if (characterPromptJob) {
-      safeStorageSet(storageKey, JSON.stringify(characterPromptJob));
+    const jobs = Object.values(characterPromptJobs);
+    if (jobs.length > 0) {
+      safeStorageSet(storageKey, JSON.stringify(jobs));
     } else {
       safeStorageRemove(storageKey);
     }
-  }, [characterPromptJob, seriesId]);
+  }, [characterPromptJobs, seriesId]);
+
+  const promptJobSignature = Object.values(characterPromptJobs)
+    .map(job => `${job.characterId}:${job.jobId}`)
+    .sort()
+    .join("|");
+  const promptJobResultHandlersRef = useRef({
+    submitAutoRenderedLookPrompt,
+    applyCharacterPromptPreviewResult,
+  });
+  promptJobResultHandlersRef.current = {
+    submitAutoRenderedLookPrompt,
+    applyCharacterPromptPreviewResult,
+  };
 
   useEffect(() => {
-    const job = characterPromptJobQuery.data;
-    if (characterPromptJobQuery.error) {
-      if (characterPromptJob) {
-        handledCharacterPromptJobIdsRef.current.add(characterPromptJob.jobId);
+    const trackedJobs = Object.values(characterPromptJobs);
+    if (trackedJobs.length === 0) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const pollTrackedJobs = async () => {
+      const outcomes = await Promise.all(
+        trackedJobs.map(async job => {
+          try {
+            const status = await utils.verticalDramaCharacters.getCharacterPromptJob.fetch(
+              {
+                jobId: job.jobId,
+                seriesId,
+                characterId: job.characterId,
+              }
+            );
+            return { job, status } as const;
+          } catch (error) {
+            return { job, error } as const;
+          }
+        })
+      );
+      if (cancelled) return;
+
+      for (const outcome of outcomes) {
+        const { job } = outcome;
+        if (handledCharacterPromptJobIdsRef.current.has(job.jobId)) continue;
+
+        if ("error" in outcome) {
+          handledCharacterPromptJobIdsRef.current.add(job.jobId);
+          forgetCharacterPromptJob(job.characterId, job.jobId);
+          setRetryingPortraitCandidateAssetIds(new Set());
+          clearPreviewPending(job.characterId);
+          toast.error(
+            resolveVdCharacterMutationErrorMessage(outcome.error, lang)
+          );
+          continue;
+        }
+
+        const status = outcome.status;
+        if (status.status === "queued" || status.status === "running") {
+          const waitingReason =
+            status.waitingReason === "provider_capacity"
+              ? "provider_capacity"
+              : undefined;
+          setCharacterPromptJobs(previous => {
+            const current = previous[job.characterId];
+            if (
+              current?.jobId !== job.jobId ||
+              current.waitingReason === waitingReason
+            ) {
+              return previous;
+            }
+            const updated = { ...current };
+            if (waitingReason) {
+              updated.waitingReason = waitingReason;
+            } else {
+              delete updated.waitingReason;
+            }
+            return { ...previous, [job.characterId]: updated };
+          });
+          continue;
+        }
+
+        handledCharacterPromptJobIdsRef.current.add(job.jobId);
+        forgetCharacterPromptJob(job.characterId, job.jobId);
+        if (status.status === "succeeded" && status.result) {
+          if (job.autoRender) {
+            clearPreviewPending(job.characterId);
+            promptJobResultHandlersRef.current.submitAutoRenderedLookPrompt(
+              job.characterId,
+              status.result as CharacterPromptPreviewResult,
+              job.autoRender
+            );
+          } else {
+            promptJobResultHandlersRef.current.applyCharacterPromptPreviewResult(
+              status.result as CharacterPromptPreviewResult,
+              job.characterId
+            );
+          }
+        } else if (status.status === "succeeded") {
+          setRetryingPortraitCandidateAssetIds(new Set());
+          clearPreviewPending(job.characterId);
+          toast.error(
+            t(
+              lang,
+              "สร้าง prompt ไม่สำเร็จ: ไม่พบผลลัพธ์จากงานที่เสร็จแล้ว",
+              "Prompt generation finished without a result."
+            )
+          );
+        } else {
+          setRetryingPortraitCandidateAssetIds(new Set());
+          clearPreviewPending(job.characterId);
+          toast.error(
+            resolveVdCharacterMutationErrorMessage(
+              {
+                message: status.error
+                  ? `สร้าง prompt ตัวละครไม่สำเร็จ: ${status.error}`
+                  : "สร้าง prompt ตัวละครไม่สำเร็จ",
+              },
+              lang
+            )
+          );
+        }
       }
-      setRetryingPortraitCandidateAssetIds(new Set());
-      setPendingPreviewTarget(null);
-      setCharacterPromptJob(null);
-      toast.error(
-        resolveVdCharacterMutationErrorMessage(
-          characterPromptJobQuery.error,
-          lang
-        )
-      );
-      return;
-    }
-    if (!job || !characterPromptJob) return;
-    if (handledCharacterPromptJobIdsRef.current.has(job.jobId)) return;
-    if (job.status === "succeeded" && job.result) {
-      if (characterPromptJob.autoRender) {
-        handledCharacterPromptJobIdsRef.current.add(characterPromptJob.jobId);
-        setCharacterPromptJob(null);
-        setPendingPreviewTarget(null);
-        submitAutoRenderedLookPrompt(
-          characterPromptJob.characterId,
-          job.result as CharacterPromptPreviewResult,
-          characterPromptJob.autoRender
-        );
-        return;
+
+      if (!cancelled) {
+        timer = setTimeout(() => void pollTrackedJobs(), 2_000);
       }
-      applyCharacterPromptPreviewResult(
-        job.result as CharacterPromptPreviewResult
-      );
-    } else if (job.status === "succeeded") {
-      handledCharacterPromptJobIdsRef.current.add(characterPromptJob.jobId);
-      setRetryingPortraitCandidateAssetIds(new Set());
-      setPendingPreviewTarget(null);
-      setCharacterPromptJob(null);
-      toast.error(
-        t(
-          lang,
-          "สร้าง prompt ไม่สำเร็จ: ไม่พบผลลัพธ์จากงานที่เสร็จแล้ว",
-          "Prompt generation finished without a result."
-        )
-      );
-    } else if (job.status === "failed") {
-      handledCharacterPromptJobIdsRef.current.add(characterPromptJob.jobId);
-      setRetryingPortraitCandidateAssetIds(new Set());
-      setPendingPreviewTarget(null);
-      setCharacterPromptJob(null);
-      toast.error(
-        resolveVdCharacterMutationErrorMessage(
-          {
-            message: job.error
-              ? `สร้าง prompt ตัวละครไม่สำเร็จ: ${job.error}`
-              : "สร้าง prompt ตัวละครไม่สำเร็จ",
-          },
-          lang
-        )
-      );
-    }
+    };
+
+    void pollTrackedJobs();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
   }, [
-    characterPromptJobQuery.data,
-    characterPromptJobQuery.error,
-    characterPromptJob,
+    promptJobSignature,
+    seriesId,
     lang,
+    utils,
+    forgetCharacterPromptJob,
+    clearPreviewPending,
   ]);
 
   /** Entry point for the portrait generate button (card grid + selected-
@@ -5214,6 +5334,12 @@ export function VerticalDramaCharacterStockPanel({
       castingReferenceAssetLinkIds?: string[];
     } = {}
   ) => {
+    if (
+      characterPromptJobs[characterId] ||
+      pendingPreviewCharacterIds.has(characterId)
+    ) {
+      return;
+    }
     if (!requireModelSelected()) return;
     if (!requireMcpConnectionOrToast()) return;
     if (!requireHermesConnectionOrToast()) return;
@@ -5248,49 +5374,51 @@ export function VerticalDramaCharacterStockPanel({
       cancelLabel: t(lang, "ยกเลิก", "Cancel"),
       testId: `vd-credit-confirm-character-prompt-${characterId}`,
       onConfirm: () => {
-        setPendingPreviewTarget({ characterId });
-        previewCharacterPromptMutation.mutate(
-          buildPreviewCharacterPromptInput({
-            seriesId,
-            characterId,
-            selectedImageModelId,
-            customInstruction: customInstructionByCharacter[characterId] ?? "",
-            ...(useCandidateBatch
-              ? {
-                  portraitCandidateCount:
-                    portraitCandidateCountByCharacter[characterId] ?? 3,
-                }
-              : {}),
-            castingCameraFraming:
-              castingCameraFramingByCharacter[characterId] ?? "half_body",
-            castingAgeRange: compactCharacterPromptAgeBandDrafts[characterId],
-            ...(castingReferenceAssetLinkIds.length
-              ? {
-                  castingReferenceAssetLinkIds,
-                  castingLockClothing:
-                    castingLockClothingByCharacter[characterId] ?? false,
-                  castingPoseMode:
-                    castingPoseModeByCharacter[characterId] ?? "auto_natural",
-                }
-              : {}),
-          }),
-          {
-            onSuccess: res => {
-              if (res.mode === "job") {
-                setCharacterPromptJob({
-                  jobId: res.jobId,
-                  characterId,
-                });
-                return;
-              }
-              applyCharacterPromptPreviewResult(res);
-            },
-            onError: () => {
-              setPendingPreviewTarget(null);
-              setCharacterPromptJob(null);
-            },
-          }
-        );
+        markPreviewPending(characterId);
+        void previewCharacterPromptMutation
+          .mutateAsync(
+            buildPreviewCharacterPromptInput({
+              seriesId,
+              characterId,
+              selectedImageModelId,
+              customInstruction:
+                customInstructionByCharacter[characterId] ?? "",
+              ...(useCandidateBatch
+                ? {
+                    portraitCandidateCount:
+                      portraitCandidateCountByCharacter[characterId] ?? 3,
+                  }
+                : {}),
+              castingCameraFraming:
+                castingCameraFramingByCharacter[characterId] ?? "half_body",
+              castingAgeRange:
+                compactCharacterPromptAgeBandDrafts[characterId],
+              ...(castingReferenceAssetLinkIds.length
+                ? {
+                    castingReferenceAssetLinkIds,
+                    castingLockClothing:
+                      castingLockClothingByCharacter[characterId] ?? false,
+                    castingPoseMode:
+                      castingPoseModeByCharacter[characterId] ??
+                      "auto_natural",
+                  }
+                : {}),
+            })
+          )
+          .then(res => {
+            clearPreviewPending(characterId);
+            if (res.mode === "job") {
+              trackCharacterPromptJob({
+                jobId: res.jobId,
+                characterId,
+              });
+              return;
+            }
+            applyCharacterPromptPreviewResult(res, characterId);
+          })
+          .catch(() => {
+            clearPreviewPending(characterId);
+          });
       },
     });
   };
@@ -5552,6 +5680,12 @@ export function VerticalDramaCharacterStockPanel({
     referenceGuided = portraitCandidateBatches[characterId]?.referenceGuided ===
       true
   ) => {
+    if (
+      characterPromptJobs[characterId] ||
+      pendingPreviewCharacterIds.has(characterId)
+    ) {
+      return;
+    }
     if (!requireModelSelected()) return;
     if (!requireMcpConnectionOrToast()) return;
     if (!requireHermesConnectionOrToast()) return;
@@ -5569,7 +5703,7 @@ export function VerticalDramaCharacterStockPanel({
         setRetryingPortraitCandidateAssetIds(prev =>
           new Set(prev).add(assetLinkId)
         );
-        setPendingPreviewTarget({ characterId });
+        markPreviewPending(characterId);
         toast.info(
           t(
             lang,
@@ -5584,96 +5718,94 @@ export function VerticalDramaCharacterStockPanel({
             next.delete(assetLinkId);
             return next;
           });
-        previewCharacterPromptMutation.mutate(
-          buildPortraitCandidateRetryPreviewInput({
-            seriesId,
-            characterId,
-            selectedImageModelId,
-            replacePortraitCandidateAssetLinkId: assetLinkId,
-            customInstruction: customInstructionByCharacter[characterId] ?? "",
-            castingAgeRange: compactCharacterPromptAgeBandDrafts[characterId],
-            ...(referenceGuided
-              ? {
-                  castingReferenceAssetLinkIds:
-                    projectCastingReferenceAssetLinkIds(assets, characterId),
-                  castingLockClothing:
-                    castingLockClothingByCharacter[characterId] ?? false,
-                  castingPoseMode:
-                    castingPoseModeByCharacter[characterId] ?? "auto_natural",
-                  castingCameraFraming:
-                    castingCameraFramingByCharacter[characterId] ?? "half_body",
-                }
-              : {}),
-          }),
-          {
-            onSuccess: res => {
-              if (res.mode === "job") {
-                setCharacterPromptJob({ jobId: res.jobId, characterId });
-                return;
-              }
-              if (
-                res.mode !== "candidate_batch" ||
-                res.candidates.length === 0
-              ) {
-                setPendingPreviewTarget(null);
-                clearRetrying();
-                toast.error(
-                  t(
-                    lang,
-                    "สร้าง prompt ใหม่ไม่สำเร็จ: ไม่พบตัวเลือกสำหรับภาพนี้",
-                    "Could not create a new prompt candidate for this image."
-                  )
-                );
-                return;
-              }
-              setPendingPreviewTarget(null);
-              setCharacterPromptJob(null);
-              setPortraitCandidateBatches(prev => ({
-                ...prev,
-                [characterId]: {
-                  batchId: res.batchId,
-                  characterId,
-                  sharedVisualLanguage: res.sharedVisualLanguage,
-                  model: res.model,
-                  referenceGuided: res.referenceGuided,
-                  castingAgeProfile: res.castingAgeProfile,
-                  candidates: res.candidates.map(candidate => ({
-                    assetLinkId: candidate.assetLinkId,
-                    candidateId: candidate.candidateId,
-                    index: candidate.index,
-                    portraitPrompt: candidate.portraitPrompt,
-                    negativePrompt:
-                      "negativePrompt" in candidate
-                        ? candidate.negativePrompt
-                        : undefined,
-                    visualIdentitySummary: candidate.visualIdentitySummary,
-                    status: "previewed",
-                  })),
-                },
-              }));
-              void invalidate();
+        void previewCharacterPromptMutation
+          .mutateAsync(
+            buildPortraitCandidateRetryPreviewInput({
+              seriesId,
+              characterId,
+              selectedImageModelId,
+              replacePortraitCandidateAssetLinkId: assetLinkId,
+              customInstruction:
+                customInstructionByCharacter[characterId] ?? "",
+              castingAgeRange:
+                compactCharacterPromptAgeBandDrafts[characterId],
+              ...(referenceGuided
+                ? {
+                    castingReferenceAssetLinkIds:
+                      projectCastingReferenceAssetLinkIds(assets, characterId),
+                    castingLockClothing:
+                      castingLockClothingByCharacter[characterId] ?? false,
+                    castingPoseMode:
+                      castingPoseModeByCharacter[characterId] ??
+                      "auto_natural",
+                    castingCameraFraming:
+                      castingCameraFramingByCharacter[characterId] ??
+                      "half_body",
+                  }
+                : {}),
+            })
+          )
+          .then(res => {
+            clearPreviewPending(characterId);
+            if (res.mode === "job") {
+              trackCharacterPromptJob({ jobId: res.jobId, characterId });
+              return;
+            }
+            if (
+              res.mode !== "candidate_batch" ||
+              res.candidates.length === 0
+            ) {
               clearRetrying();
-            },
-            onError: () => {
-              setPendingPreviewTarget(null);
-              clearRetrying();
-              setCharacterPromptJob(null);
-            },
-          }
-        );
+              toast.error(
+                t(
+                  lang,
+                  "สร้าง prompt ใหม่ไม่สำเร็จ: ไม่พบตัวเลือกสำหรับภาพนี้",
+                  "Could not create a new prompt candidate for this image."
+                )
+              );
+              return;
+            }
+            setPortraitCandidateBatches(prev => ({
+              ...prev,
+              [characterId]: {
+                batchId: res.batchId,
+                characterId,
+                sharedVisualLanguage: res.sharedVisualLanguage,
+                model: res.model,
+                referenceGuided: res.referenceGuided,
+                castingAgeProfile: res.castingAgeProfile,
+                candidates: res.candidates.map(candidate => ({
+                  assetLinkId: candidate.assetLinkId,
+                  candidateId: candidate.candidateId,
+                  index: candidate.index,
+                  portraitPrompt: candidate.portraitPrompt,
+                  negativePrompt:
+                    "negativePrompt" in candidate
+                      ? candidate.negativePrompt
+                      : undefined,
+                  visualIdentitySummary: candidate.visualIdentitySummary,
+                  status: "previewed",
+                })),
+              },
+            }));
+            void invalidate();
+            clearRetrying();
+          })
+          .catch(() => {
+            clearPreviewPending(characterId);
+            clearRetrying();
+          });
       }
     );
   };
 
   const isPreviewLoadingFor = (characterId: string) =>
-    (previewCharacterPromptMutation.isPending &&
-      pendingPreviewTarget?.characterId === characterId) ||
-    characterPromptJob?.characterId === characterId;
+    pendingPreviewCharacterIds.has(characterId) ||
+    Boolean(characterPromptJobs[characterId]);
 
   const isImageGeneratingFor = (characterId: string) =>
     isPreviewLoadingFor(characterId) ||
-    (generateImageMutation.isPending &&
-      generateImageMutation.variables?.characterId === characterId) ||
+    submittingPortraitCharacterIds.has(characterId) ||
     pollingCharacters.has(
       pollingCharacterKey(characterId, "primary_portrait")
     ) ||
@@ -6226,17 +6358,18 @@ export function VerticalDramaCharacterStockPanel({
     if (activeJob.status !== "queued" && activeJob.status !== "running") {
       return;
     }
-    if (!characterPromptJob || characterPromptJob.jobId !== activeJob.jobId) {
-      setPendingPreviewTarget({ characterId: effectiveSelectedId });
-      setCharacterPromptJob({
-        jobId: activeJob.jobId,
-        characterId: effectiveSelectedId,
-      });
+    if (characterPromptJobs[effectiveSelectedId]?.jobId === activeJob.jobId) {
+      return;
     }
+    trackCharacterPromptJob({
+      jobId: activeJob.jobId,
+      characterId: effectiveSelectedId,
+    });
   }, [
     activeCharacterPromptJobQuery.data,
-    characterPromptJob,
+    characterPromptJobs,
     effectiveSelectedId,
+    trackCharacterPromptJob,
   ]);
 
   const selectedCharacter =
@@ -8474,7 +8607,9 @@ export function VerticalDramaCharacterStockPanel({
                                         }
                                       : {}),
                                   }}
-                                  isExecuting={generateImageMutation.isPending}
+                                  isExecuting={isImageGeneratingFor(
+                                    pendingCharacterPromptPreview.characterId
+                                  )}
                                   onConfirm={handleCharacterPromptConfirm}
                                   onCancel={handleCharacterPromptCancel}
                                 />
@@ -10423,10 +10558,8 @@ export function VerticalDramaCharacterStockPanel({
                           </div>
                         )}
 
-                        {characterPromptJobQuery.data?.waitingReason ===
-                          "provider_capacity" &&
-                          characterPromptJob?.characterId ===
-                            selectedCharacter.characterId && (
+                        {characterPromptJobs[selectedCharacter.characterId]
+                          ?.waitingReason === "provider_capacity" && (
                             <div
                               className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
                               role="status"
@@ -10478,7 +10611,9 @@ export function VerticalDramaCharacterStockPanel({
                                     }
                                   : {}),
                               }}
-                              isExecuting={generateImageMutation.isPending}
+                              isExecuting={isImageGeneratingFor(
+                                pendingCharacterPromptPreview.characterId
+                              )}
                               onConfirm={handleCharacterPromptConfirm}
                               onCancel={handleCharacterPromptCancel}
                             />
@@ -13481,7 +13616,10 @@ export function VerticalDramaCharacterStockPanel({
             <Button
               type="button"
               className="gap-2"
-              disabled={!lookRenderDialog || generateImageMutation.isPending}
+              disabled={
+                !lookRenderDialog ||
+                isImageGeneratingFor(lookRenderDialog.lookCharacterId)
+              }
               onClick={() => {
                 if (!lookRenderDialog) return;
                 if (!requireModelSelected()) return;
@@ -13514,7 +13652,8 @@ export function VerticalDramaCharacterStockPanel({
                 );
               }}
             >
-              {generateImageMutation.isPending ? (
+              {lookRenderDialog &&
+              isImageGeneratingFor(lookRenderDialog.lookCharacterId) ? (
                 <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
               ) : (
                 <ImagePlus aria-hidden="true" className="h-4 w-4" />
