@@ -238,11 +238,14 @@ describe("StagedSocialCaptionComposer social post images", () => {
 
     expect(mocks.generatePostImages).toHaveBeenCalledWith(expect.objectContaining({
       runId: "run-social-1",
-      modelId: "image-model-transparent",
+      modelId: "image-model-a",
       aspectRatio: "9:16",
       imageSet: "video_overlay",
       variants: ["caption_source", "character_reference", "product_reference"],
     }));
+    expect(
+      screen.queryByRole("combobox", { name: "โมเดล AI ที่รองรับ PNG พื้นหลังโปร่งใส" })
+    ).not.toBeInTheDocument();
   });
 
   it("does not block image creation when a job has no separate character or product refs", async () => {

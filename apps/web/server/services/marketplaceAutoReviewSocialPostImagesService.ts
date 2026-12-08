@@ -123,25 +123,10 @@ function supportedAspectRatios(input: {
   );
 }
 
-function modelSupportsTransparentBackground(configJson: unknown): boolean {
-  const config = asRecord(configJson);
-  const fields = Array.isArray(config.inputFields) ? config.inputFields : [];
-  return fields.some(fieldValue => {
-    const field = asRecord(fieldValue);
-    if (field.key !== "background") return false;
-    const options = Array.isArray(field.options) ? field.options : [];
-    return options.some(optionValue => {
-      const option = asRecord(optionValue);
-      return option.value === "transparent";
-    });
-  });
-}
-
 export async function resolveMarketplaceSocialPostImageModel(input: {
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
   requiredReferenceCount?: number;
-  transparentOverlay?: boolean;
 }) {
   const selection = await resolveEnabledMediaModelSelection({
     mediaType: "image",
@@ -187,12 +172,6 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
   if (!ratios.includes(input.aspectRatio)) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_ASPECT_RATIO_UNSUPPORTED");
   }
-  const supportsTransparentBackground = modelSupportsTransparentBackground(
-    row?.configJson ?? pricing.configJson,
-  );
-  if (input.transparentOverlay && !supportsTransparentBackground) {
-    throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_TRANSPARENCY_UNSUPPORTED");
-  }
   if (!Number.isFinite(pricing.creditCost) || pricing.creditCost < 0) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_PRICING_INVALID");
   }
@@ -200,7 +179,6 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
     modelId: input.modelId,
     creditCost: pricing.creditCost,
     aspectRatio: input.aspectRatio,
-    supportsTransparentBackground,
   };
 }
 
@@ -434,7 +412,6 @@ export async function generateMarketplaceSocialPostImage(
     modelId: input.modelId,
     aspectRatio: input.aspectRatio,
     requiredReferenceCount: input.sources.length,
-    transparentOverlay: input.transparentOverlay,
   });
   if (
     model.creditCost > 0 &&
@@ -515,7 +492,7 @@ export async function generateMarketplaceSocialPostImage(
       input.product.productName
     );
     const imagePrompt = input.transparentOverlay
-      ? `${imagePromptWithBrandLock}\n\nVIDEO OVERLAY LAYOUT: Create one vertical 9:16 PNG with a genuinely transparent canvas. Leave the entire upper 56.25% completely empty and transparent. Keep all ad artwork, people, product, and generic copy entirely within the lower 43.75%, without crossing the boundary. Do not draw any backdrop in the transparent upper area.`
+      ? `${imagePromptWithBrandLock}\n\nVIDEO OVERLAY LAYOUT: Create one vertical 9:16 PNG with a genuine transparent alpha background, not a white, solid-color, or checkerboard background. Leave the entire upper 56.25% completely empty and transparent. Keep all ad artwork, people, product, and generic copy entirely within the lower 43.75%, without crossing the boundary. Do not draw any backdrop in the transparent upper area.`
       : imagePromptWithBrandLock;
     const negativePrompt = ensureProductBrandFidelityNegativePrompt(
       prompt.negativePrompt,
@@ -554,7 +531,6 @@ export async function generateMarketplaceSocialPostImage(
         extraParams: {
           __auto_review_run_id: input.runId,
           __unit_id: unitId,
-          ...(input.transparentOverlay ? { background: "transparent" } : {}),
         },
         auditContext,
       },

@@ -55,22 +55,6 @@ const ACTIVE_JOB_STATUSES = new Set([
   "retry_scheduled",
 ]);
 
-function modelSupportsTransparentBackground(model: { configJson?: unknown }) {
-  const config = model.configJson && typeof model.configJson === "object"
-    ? model.configJson as Record<string, unknown>
-    : {};
-  const fields = Array.isArray(config.inputFields) ? config.inputFields : [];
-  return fields.some(value => {
-    if (!value || typeof value !== "object") return false;
-    const field = value as Record<string, unknown>;
-    if (field.key !== "background" || !Array.isArray(field.options)) return false;
-    return field.options.some(option => Boolean(
-      option && typeof option === "object" &&
-      (option as Record<string, unknown>).value === "transparent"
-    ));
-  });
-}
-
 function AffiliateLinkRow(props: { url: string; index: number }) {
   const clipboard = useClipboard({ announce: "คัดลอกลิงก์ Affiliate แล้ว" });
 
@@ -132,7 +116,6 @@ export function StagedSocialCaptionComposer(props: {
 }) {
   const [selectedSource, setSelectedSource] = useState("");
   const [selectedImageModel, setSelectedImageModel] = useState("");
-  const [selectedOverlayImageModel, setSelectedOverlayImageModel] = useState("");
   const [repairInstructions, setRepairInstructions] = useState<
     Partial<Record<SocialImageVariant, string>>
   >({});
@@ -198,16 +181,18 @@ export function StagedSocialCaptionComposer(props: {
       }),
     [imageModelsQuery.data?.models, requiredReferenceCount, selectedAspectRatio]
   );
-  const videoOverlayModels = useMemo(
-    () => (imageModelsQuery.data?.models ?? []).filter(model => {
-      const maxReferences = Number(model.maxReferenceImages ?? 0);
-      const ratios = Array.isArray(model.aspectRatios)
-        ? model.aspectRatios.filter((ratio): ratio is string => typeof ratio === "string")
-        : [];
-      return maxReferences >= requiredReferenceCount && ratios.includes("9:16") &&
-        modelSupportsTransparentBackground(model);
-    }),
-    [imageModelsQuery.data?.models, requiredReferenceCount]
+  const selectedOverlayModel = (imageModelsQuery.data?.models ?? []).find(
+    model => model.modelId === selectedImageModel
+  );
+  const selectedOverlayModelAspectRatios = Array.isArray(selectedOverlayModel?.aspectRatios)
+    ? selectedOverlayModel.aspectRatios.filter(
+        (ratio): ratio is string => typeof ratio === "string"
+      )
+    : [];
+  const canGenerateVideoOverlay = Boolean(
+    selectedOverlayModel &&
+    Number(selectedOverlayModel.maxReferenceImages ?? 0) >= requiredReferenceCount &&
+    selectedOverlayModelAspectRatios.includes("9:16")
   );
   const postImages = props.state?.socialCaption?.postImages ?? null;
   const videoOverlays = props.state?.socialCaption?.videoOverlays ?? null;
@@ -396,16 +381,6 @@ export function StagedSocialCaptionComposer(props: {
     setSelectedImageModel(imageModels[0]?.modelId ?? "");
   }, [imageModels, selectedImageModel]);
 
-  useEffect(() => {
-    if (
-      selectedOverlayImageModel &&
-      videoOverlayModels.some(model => model.modelId === selectedOverlayImageModel)
-    ) {
-      return;
-    }
-    setSelectedOverlayImageModel(videoOverlayModels[0]?.modelId ?? "");
-  }, [selectedOverlayImageModel, videoOverlayModels]);
-
   if (!props.state) return null;
 
   const generateCaption = () => {
@@ -433,9 +408,7 @@ export function StagedSocialCaptionComposer(props: {
     repairInstructions?: Partial<Record<SocialImageVariant, string>>;
   }) => {
     const imageSet = options?.imageSet ?? "social_post";
-    const modelId = options?.modelId ?? (imageSet === "video_overlay"
-      ? selectedOverlayImageModel
-      : selectedImageModel);
+    const modelId = options?.modelId ?? selectedImageModel;
     if (!hasCaption || !props.state?.stateDigest || !modelId) {
       return;
     }
@@ -874,31 +847,26 @@ export function StagedSocialCaptionComposer(props: {
             <Text type="supporting" color="secondary">
               สร้างแยกจากภาพโพสต์ชุดเดิม เป็น PNG แนวตั้ง 9:16 โดยส่วนบน 56.25% โปร่งใสจริง และวางภาพโฆษณาเฉพาะส่วนล่าง 43.75% สำหรับซ้อนบนวิดีโอที่รวมช็อตแล้ว ระบบคงข้อกำหนดให้ใช้เครื่องหมายแบรนด์เฉพาะบนผลิตภัณฑ์หรือบรรจุภัณฑ์ตามภาพอ้างอิง
             </Text>
-            <Selector
-              label="โมเดล AI ที่รองรับ PNG พื้นหลังโปร่งใส"
-              options={videoOverlayModels.map(model => ({
-                value: model.modelId,
-                label: `${model.name} · ${model.provider}`,
-              }))}
-              value={selectedOverlayImageModel}
-              onChange={setSelectedOverlayImageModel}
-              placeholder="เลือกโมเดลที่รองรับ PNG โปร่งใส"
-              emptyText={imageModelsQuery.isLoading
-                ? "กำลังโหลดโมเดลภาพ"
-                : `ไม่มีโมเดลที่รองรับ PNG โปร่งใส ภาพอ้างอิง ${requiredReferenceCount} ภาพ และอัตราส่วน 9:16`}
-              isLoading={imageModelsQuery.isLoading}
-              isDisabled={activeVideoOverlayJob || videoOverlayModels.length === 0}
-              hasSearch={videoOverlayModels.length > 8}
-              searchPlaceholder="ค้นหาโมเดล PNG โปร่งใส"
-              width="100%"
-            />
+            <Text type="supporting" color="secondary">
+              ใช้โมเดลเดียวกับภาพโพสต์ชุดเดิม: {selectedOverlayModel
+                ? `${selectedOverlayModel.name} · ${selectedOverlayModel.provider}`
+                : "กำลังโหลดโมเดลภาพ"}
+            </Text>
+            {selectedOverlayModel && !canGenerateVideoOverlay ? (
+              <Text type="supporting" color="secondary">
+                โมเดลภาพชุดเดิมต้องรองรับภาพอ้างอิง {requiredReferenceCount} ภาพ และอัตราส่วน 9:16 จึงจะสร้าง PNG สำหรับวิดีโอได้
+              </Text>
+            ) : null}
             <HStack hAlign="end" wrap="wrap">
               <Button
                 label={videoOverlays ? "สร้าง PNG โปร่งใสชุดใหม่ 3 ภาพ" : "สร้าง PNG โปร่งใส 3 ภาพ"}
                 variant="secondary"
                 isLoading={postImagesMutation.isPending || activeVideoOverlayJob}
-                isDisabled={!hasCaption || !props.state.stateDigest || !selectedOverlayImageModel || activeVideoOverlayJob}
-                onClick={() => generateSocialPostImages({ imageSet: "video_overlay" })}
+                isDisabled={!hasCaption || !props.state.stateDigest || !selectedImageModel || !canGenerateVideoOverlay || activeVideoOverlayJob}
+                onClick={() => generateSocialPostImages({
+                  imageSet: "video_overlay",
+                  modelId: selectedImageModel,
+                })}
               />
             </HStack>
             {activeVideoOverlayJob ? (

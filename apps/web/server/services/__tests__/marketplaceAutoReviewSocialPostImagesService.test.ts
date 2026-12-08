@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Readable } from "node:stream";
 
 const mocks = vi.hoisted(() => ({
   hasEnoughCredits: vi.fn(),
@@ -13,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   ensureMarketplaceAutoReviewTaskResultDurable: vi.fn(),
   generateMarketplaceSocialImagePrompt: vi.fn(),
   reviewMarketplaceSocialPostImageBrandMarks: vi.fn(),
+  storagePut: vi.fn(),
+  storageStreamFile: vi.fn(),
+  prepareMarketplaceAutoReviewVideoOverlayPng: vi.fn(),
 }));
 
 vi.mock("../creditService", () => ({
@@ -28,6 +32,10 @@ vi.mock("../verticalDramaAdBanner", () => ({
 }));
 vi.mock("../../db", () => ({
   db: { select: mocks.dbSelect },
+}));
+vi.mock("../../storage", () => ({
+  storagePut: mocks.storagePut,
+  storageStreamFile: mocks.storageStreamFile,
 }));
 vi.mock("../../../drizzle/schema", () => ({
   mediaModels: {
@@ -48,6 +56,10 @@ vi.mock("../mediaGenerationService", () => ({
 vi.mock("../marketplaceAutoReviewMediaAssetService", () => ({
   ensureMarketplaceAutoReviewTaskResultDurable:
     mocks.ensureMarketplaceAutoReviewTaskResultDurable,
+}));
+vi.mock("../marketplaceAutoReviewVideoOverlayImage", () => ({
+  prepareMarketplaceAutoReviewVideoOverlayPng:
+    mocks.prepareMarketplaceAutoReviewVideoOverlayPng,
 }));
 vi.mock("../marketplaceAutoReviewSocialImagePromptSkillRunner", () => ({
   MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE:
@@ -139,6 +151,18 @@ describe("marketplace social post image generation billing", () => {
       storageKey: "marketplace-auto-review/generated.jpg",
       task: { id: "media-task-1" },
     });
+    mocks.storageStreamFile.mockResolvedValue({
+      stream: Readable.from([Buffer.from("provider-png")]),
+      contentType: "image/png",
+      totalLength: Buffer.byteLength("provider-png"),
+      isPartial: false,
+    });
+    mocks.storagePut.mockResolvedValue({
+      key: "marketplace-auto-review/prepared-overlay.png",
+    });
+    mocks.prepareMarketplaceAutoReviewVideoOverlayPng.mockResolvedValue(
+      Buffer.from("prepared-transparent-png")
+    );
     mocks.generateMarketplaceSocialImagePrompt.mockResolvedValue({
       imagePrompt: "Portrait studio photograph of the referenced product.",
       negativePrompt: "added text, watermark",
@@ -219,6 +243,37 @@ describe("marketplace social post image generation billing", () => {
       })
     );
     expect(mocks.refundCredits).not.toHaveBeenCalled();
+  });
+
+  it("creates transparent overlays with the selected image model without requiring provider-native alpha support", async () => {
+    const overlayModelId = "image-model-a";
+    const result = await generateMarketplaceSocialPostImage({
+      ...params,
+      modelId: overlayModelId,
+      aspectRatio: "9:16",
+      transparentOverlay: true,
+    });
+
+    expect(result).toMatchObject({
+      modelId: overlayModelId,
+      aspectRatio: "9:16",
+      imageStorageKey: "marketplace-auto-review/prepared-overlay.png",
+    });
+    const providerRequest = mocks.generateImageAsync.mock.calls[0][0];
+    expect(providerRequest).toMatchObject({
+      model: overlayModelId,
+      aspectRatio: "9:16",
+      outputFormat: "png",
+      referenceImageUrls: params.sources.map(source => source.imageUrl),
+    });
+    expect(providerRequest.prompt).toContain("genuine transparent alpha background");
+    expect(providerRequest.extraParams).not.toHaveProperty("background");
+    expect(mocks.prepareMarketplaceAutoReviewVideoOverlayPng).toHaveBeenCalledOnce();
+    expect(mocks.storagePut).toHaveBeenCalledWith(
+      expect.stringContaining(".png"),
+      Buffer.from("prepared-transparent-png"),
+      "image/png"
+    );
   });
 
   it("requires an actual product reference before reserving image credits", async () => {
