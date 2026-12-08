@@ -136,6 +136,7 @@ describe("Marketplace Auto Review worker job admission", () => {
       requestIdempotencyKey: "video-overlay-request-1",
       modelId: "transparent-image-model",
       aspectRatio: "9:16" as const,
+      reviewExistingImages: true,
       variants: ["caption_source", "product_reference"] as const,
     };
     await enqueueMarketplaceAutoReviewWorkerJob({
@@ -172,6 +173,7 @@ describe("Marketplace Auto Review worker job admission", () => {
         expectedRequestHash: operation.expectedRequestHash,
         imageSet: "video_overlay",
         aspectRatio: "9:16",
+        reviewExistingImages: true,
         variants: operation.variants,
         workerExecution: true,
       })

@@ -405,6 +405,7 @@ export function StagedSocialCaptionComposer(props: {
     modelId?: string;
     aspectRatio?: "4:5" | "9:16";
     replaceCompletedVariants?: boolean;
+    reviewExistingImages?: boolean;
     repairInstructions?: Partial<Record<SocialImageVariant, string>>;
   }) => {
     const imageSet = options?.imageSet ?? "social_post";
@@ -426,6 +427,9 @@ export function StagedSocialCaptionComposer(props: {
       ...(imageSet === "video_overlay" ? { imageSet } : {}),
       ...(options?.replaceCompletedVariants
         ? { replaceCompletedVariants: true }
+        : {}),
+      ...(options?.reviewExistingImages
+        ? { reviewExistingImages: true }
         : {}),
       ...(options?.repairInstructions
         ? { repairInstructions: options.repairInstructions }
@@ -885,16 +889,24 @@ export function StagedSocialCaptionComposer(props: {
                   const canRetry = image?.status === "failed" ||
                     ((image?.status === "pending" || image?.status === "running") &&
                       Boolean(latestVideoOverlayJob && !ACTIVE_JOB_STATUSES.has(latestVideoOverlayJob.status)));
+                  const canRetryBrandReview = image?.status === "review_required" &&
+                    (image.errorCode === "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE" ||
+                      image.errorCode === "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN");
+                  const brandReviewInProgress = Boolean(
+                    image?.reviewRequested && activeVideoOverlayJob
+                  );
                   return (
                     <Card key={`video-overlay-${variant.key}`} variant="muted">
                       <VStack gap={2}>
                         <Heading level={5}>{variant.label}</Heading>
-                        {image?.status === "failed" ? (
+                        {image?.status === "failed" || image?.status === "review_required" ? (
                           <Text type="supporting" color="secondary">
-                            สาเหตุ: {marketplaceSocialImageFailureMessage(image.errorCode)}
+                            {brandReviewInProgress
+                              ? "กำลังตรวจแบรนด์ PNG ที่สร้างไว้"
+                              : `สาเหตุ: ${marketplaceSocialImageFailureMessage(image.errorCode)}`}
                           </Text>
                         ) : null}
-                        {image?.status === "completed" && image.imageUrl ? (
+                        {(image?.status === "completed" || image?.status === "review_required") && image.imageUrl ? (
                           <AuthenticatedMediaImage
                             src={image.imageUrl}
                             alt={`PNG โปร่งใส · ${variant.label}`}
@@ -945,6 +957,38 @@ export function StagedSocialCaptionComposer(props: {
                               variants: [variant.key],
                               modelId: videoOverlays.modelId,
                               aspectRatio: "9:16",
+                            })}
+                          />
+                        ) : null}
+                        {canRetryBrandReview && image?.status === "review_required" && !brandReviewInProgress && !activeVideoOverlayJob ? (
+                          <Button
+                            label="ตรวจแบรนด์ PNG นี้ซ้ำ"
+                            variant="secondary"
+                            isLoading={postImagesMutation.isPending}
+                            isDisabled={!videoOverlays.requestHash || !videoOverlays.modelId || postImagesMutation.isPending}
+                            onClick={() => generateSocialPostImages({
+                              imageSet: "video_overlay",
+                              batchId: videoOverlays.batchId,
+                              expectedRequestHash: videoOverlays.requestHash,
+                              variants: [variant.key],
+                              modelId: videoOverlays.modelId,
+                              aspectRatio: "9:16",
+                              reviewExistingImages: true,
+                            })}
+                          />
+                        ) : null}
+                        {image?.status === "review_required" && image.imageUrl && !brandReviewInProgress ? (
+                          <Button
+                            label="สร้าง PNG นี้ใหม่เฉพาะใบ"
+                            variant="secondary"
+                            isLoading={postImagesMutation.isPending}
+                            isDisabled={!videoOverlays.requestHash || !videoOverlays.modelId || activeVideoOverlayJob || postImagesMutation.isPending}
+                            onClick={() => generateSocialPostImages({
+                              imageSet: "video_overlay",
+                              batchId: videoOverlays.batchId,
+                              expectedRequestHash: videoOverlays.requestHash,
+                              variants: [variant.key],
+                              modelId: videoOverlays.modelId,
                             })}
                           />
                         ) : null}

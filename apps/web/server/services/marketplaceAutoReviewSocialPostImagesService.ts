@@ -87,12 +87,27 @@ export type MarketplaceSocialPostImageResult = {
   brandReview: { status: "pass"; reason: string };
 };
 
+export type MarketplaceSocialPostImageGeneratedArtifact = {
+  imageStorageKey: string;
+  taskId: string;
+  modelId: string;
+  aspectRatio: MarketplaceSocialPostAspectRatio;
+  imageCreditsUsed: number;
+  promptCreditsUsed: number;
+  imagePrompt: string;
+  negativePrompt: string;
+  promptModel: string;
+  promptProvider: string;
+  brandReviewStatus: "pending" | "pass" | "reject" | "uncertain" | "unavailable";
+};
+
 export class MarketplaceSocialPostImageFailure extends Error {
   constructor(
     message: string,
     readonly promptCreditsUsed: number,
     readonly imageCreditsUsed: number,
-    readonly reusablePrompt: MarketplaceSocialImagePromptResult | null = null
+    readonly reusablePrompt: MarketplaceSocialImagePromptResult | null = null,
+    readonly generatedArtifact: MarketplaceSocialPostImageGeneratedArtifact | null = null
   ) {
     super(message);
     this.name = "MarketplaceSocialPostImageFailure";
@@ -424,6 +439,7 @@ export async function generateMarketplaceSocialPostImage(
   let imageReservationCreated = false;
   let providerCompleted = false;
   let taskId: string | null = null;
+  let generatedArtifact: MarketplaceSocialPostImageGeneratedArtifact | null = null;
   let reusablePrompt = input.reusablePrompt ?? null;
   if (
     reusablePrompt &&
@@ -567,20 +583,44 @@ export async function generateMarketplaceSocialPostImage(
           sourceStorageKey: durable.storageKey,
         })
       : { storageKey: durable.storageKey, durableUrl: durable.durableUrl };
-    const brandReview = await reviewMarketplaceSocialPostImageBrandMarks({
-      userId: input.userId,
-      tenantId: input.tenantId,
-      publicUrl: input.publicUrl,
-      runId: input.runId,
-      requestIdempotencyKey: input.requestIdempotencyKey,
-      variant: input.variant,
-      generatedImageUrl: finalImage.durableUrl,
-      productReferenceUrls: input.sources
-        .filter(source => source.roles?.includes("product_reference"))
-        .map(source => source.imageUrl),
-      productBrand: input.productBrand,
-    });
+    generatedArtifact = {
+      imageStorageKey: finalImage.storageKey,
+      taskId: completedTask.id,
+      modelId: model.modelId,
+      aspectRatio: model.aspectRatio,
+      imageCreditsUsed: model.creditCost,
+      promptCreditsUsed,
+      imagePrompt,
+      negativePrompt,
+      promptModel: prompt.model,
+      promptProvider: prompt.provider,
+      brandReviewStatus: "pending",
+    };
+    let brandReview: Awaited<ReturnType<typeof reviewMarketplaceSocialPostImageBrandMarks>>;
+    try {
+      brandReview = await reviewMarketplaceSocialPostImageBrandMarks({
+        userId: input.userId,
+        tenantId: input.tenantId,
+        publicUrl: input.publicUrl,
+        runId: input.runId,
+        requestIdempotencyKey: input.requestIdempotencyKey,
+        variant: input.variant,
+        generatedImageUrl: finalImage.durableUrl,
+        productReferenceUrls: input.sources
+          .filter(source => source.roles?.includes("product_reference"))
+          .map(source => source.imageUrl),
+        productBrand: input.productBrand,
+      });
+    } catch {
+      generatedArtifact = { ...generatedArtifact, brandReviewStatus: "unavailable" };
+      throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE");
+    }
     promptCreditsUsed += brandReview.creditsUsed;
+    generatedArtifact = {
+      ...generatedArtifact,
+      promptCreditsUsed,
+      brandReviewStatus: brandReview.status,
+    };
     if (brandReview.status !== "pass") {
       throw new Error(
         brandReview.status === "reject"
@@ -618,6 +658,9 @@ export async function generateMarketplaceSocialPostImage(
     ) {
       promptCreditsUsed += Number(error.creditsUsed);
     }
+    if (generatedArtifact) {
+      generatedArtifact = { ...generatedArtifact, promptCreditsUsed };
+    }
     if (imageReservationCreated && !providerCompleted) {
       await refundCredits({
         userId: input.userId,
@@ -643,7 +686,14 @@ export async function generateMarketplaceSocialPostImage(
         : "MARKETPLACE_SOCIAL_POST_IMAGE_GENERATION_FAILED",
       promptCreditsUsed,
       providerCompleted ? model.creditCost : 0,
-      reusablePrompt
+      reusablePrompt,
+      generatedArtifact
     );
   }
+}
+
+export async function reviewMarketplaceSocialPostImageArtifact(
+  input: Parameters<typeof reviewMarketplaceSocialPostImageBrandMarks>[0]
+) {
+  return reviewMarketplaceSocialPostImageBrandMarks(input);
 }

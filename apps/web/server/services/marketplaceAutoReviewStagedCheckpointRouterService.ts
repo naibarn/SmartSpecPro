@@ -78,6 +78,7 @@ import {
 } from "./marketplaceAutoReviewSocialCaptionSkillRunner";
 import {
   generateMarketplaceSocialPostImage,
+  reviewMarketplaceSocialPostImageArtifact,
   MarketplaceSocialPostImageFailure,
   resolveMarketplaceSocialPostImageModel,
   type MarketplaceSocialPostAspectRatio,
@@ -725,6 +726,9 @@ const STAGED_SOCIAL_IMAGE_PUBLIC_FAILURE_CODES = new Set([
   "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT",
   "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
   "MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_REJECTED",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN",
   "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID",
   "SOCIAL_POST_IMAGE_GENERATION_FAILED",
 ]);
@@ -775,7 +779,7 @@ function stagedSocialPostImagesProjection(
       postImages.productReferenceIndex > 0
         ? postImages.productReferenceIndex
         : null,
-    status: ["queued", "running", "partial", "failed", "completed"].includes(
+    status: ["queued", "running", "partial", "review_required", "failed", "completed"].includes(
       String(postImages.status)
     )
       ? String(postImages.status)
@@ -785,7 +789,7 @@ function stagedSocialPostImagesProjection(
     variants: Object.fromEntries(
       STAGED_SOCIAL_IMAGE_VARIANTS.map(variant => {
         const entry = record(variants[variant]);
-        const status = ["pending", "running", "completed", "failed"].includes(
+        const status = ["pending", "running", "completed", "review_required", "failed"].includes(
           String(entry.status)
         )
           ? String(entry.status)
@@ -807,10 +811,18 @@ function stagedSocialPostImagesProjection(
             imageUrl &&
             (status === "pending" || status === "running")
         );
+        const reviewInProgressWithImage = Boolean(
+          entry.reviewRequested === true &&
+            imageUrl &&
+            (status === "pending" || status === "running")
+        );
         const projectedStatus = repairInProgressWithPreviousImage
           ? "completed"
-          : status;
-        const completedImageMissing = status === "completed" && !imageUrl;
+          : reviewInProgressWithImage
+            ? "review_required"
+            : status;
+        const completedImageMissing =
+          (status === "completed" || status === "review_required") && !imageUrl;
         const rawErrorCode = stagedTextOrEmpty(entry.errorCode);
         const rawLastRepairErrorCode = stagedTextOrEmpty(
           entry.lastRepairErrorCode
@@ -841,7 +853,9 @@ function stagedSocialPostImagesProjection(
           {
             status: completedImageMissing ? "failed" : projectedStatus,
             imageUrl:
-              projectedStatus === "completed" ? imageUrl : null,
+              projectedStatus === "completed" || projectedStatus === "review_required"
+                ? imageUrl
+                : null,
             sourceLabel: stagedTextOrEmpty(entry.sourceLabel).slice(0, 240),
             ...(projectedErrorCode ? { errorCode: projectedErrorCode } : {}),
             lastRepairStatus:
@@ -853,6 +867,7 @@ function stagedSocialPostImagesProjection(
               ? { lastRepairErrorCode: projectedLastRepairErrorCode }
               : {}),
             repairRequested: entry.repairRequested === true,
+            reviewRequested: entry.reviewRequested === true,
             progress: Number.isFinite(Number(entry.progress))
               ? Math.max(0, Math.min(100, Number(entry.progress)))
               : null,
@@ -2584,6 +2599,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
   imageSet?: "social_post" | "video_overlay";
+  reviewExistingImages?: boolean;
   variants: MarketplaceSocialImageVariant[];
   replaceCompletedVariants?: boolean;
   repairInstructions?: Partial<Record<MarketplaceSocialImageVariant, string>>;
@@ -2649,14 +2665,21 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     aspectRatio: input.aspectRatio,
     imageSet,
   });
-  await resolveMarketplaceSocialPostImageModel({
-    modelId: input.modelId,
-    aspectRatio: input.aspectRatio,
-    requiredReferenceCount: Math.max(
-      ...Object.values(context.sources).map(source => source.references.length)
-    ),
-    transparentOverlay: imageSet === "video_overlay",
-  });
+  if (input.reviewExistingImages !== true) {
+    await resolveMarketplaceSocialPostImageModel({
+      modelId: input.modelId,
+      aspectRatio: input.aspectRatio,
+      requiredReferenceCount: Math.max(
+        ...Object.values(context.sources).map(source => source.references.length)
+      ),
+      transparentOverlay: imageSet === "video_overlay",
+    });
+  } else if (imageSet !== "video_overlay") {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "staged_social_image_review_existing_requires_video_overlay",
+    });
+  }
   if (
     input.expectedRequestHash &&
     context.requestHash !== input.expectedRequestHash
@@ -2761,6 +2784,12 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       const socialCaption = record(pipeline.socialCaption);
       const previousImages = record(socialCaption[imageKey]);
       const sameBatch = previousImages.batchId === input.batchId;
+      if (input.reviewExistingImages === true && !sameBatch) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "staged_social_image_review_existing_requires_existing_batch",
+        });
+      }
       if (sameBatch) {
         if (
           previousImages.requestHash !== requestHash ||
@@ -2773,6 +2802,26 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           });
         }
         const previousVariants = record(previousImages.variants);
+        if (
+          input.reviewExistingImages === true &&
+          variants.some(variant => {
+            const previous = record(previousVariants[variant]);
+            return (
+              previous.status !== "review_required" ||
+              !safeSocialPostImageStorageKey({
+                tenantId,
+                runId: lockedRun.id,
+                variant,
+                value: previous.imageStorageKey,
+              })
+            );
+          })
+        ) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "staged_social_image_review_existing_artifact_unavailable",
+          });
+        }
         const hasPendingVariant = STAGED_SOCIAL_IMAGE_VARIANTS.some(variant =>
           ["pending", "running"].includes(
             stagedTextOrEmpty(record(previousVariants[variant]).status)
@@ -2881,13 +2930,18 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         );
         variantStates[variant] = {
           ...previousVariantState,
-          generationAttempts: isAutomaticRetry
+          generationAttempts: input.reviewExistingImages === true
+            ? Number.isSafeInteger(previousAttempts) && previousAttempts >= 0
+              ? previousAttempts
+              : 0
+            : isAutomaticRetry
             ? Number.isSafeInteger(previousAttempts) && previousAttempts > 0
               ? previousAttempts
               : 0
             : 0,
           status: "pending",
           repairRequested: input.replaceCompletedVariants === true,
+          reviewRequested: input.reviewExistingImages === true,
           repairInstruction: repairInstruction || undefined,
           lastRepairStatus: undefined,
           lastRepairErrorCode: undefined,
@@ -2938,6 +2992,9 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             batchId: input.batchId,
             expectedRequestHash: lockedContext.requestHash,
             requestIdempotencyKey: input.requestIdempotencyKey,
+            ...(input.reviewExistingImages === true
+              ? { reviewExistingImages: true }
+              : {}),
             modelId: input.modelId,
             aspectRatio: input.aspectRatio,
             variants,
@@ -3032,6 +3089,8 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           ? "running"
           : statuses.some(status => status === "pending")
             ? "queued"
+            : statuses.some(status => status === "review_required")
+              ? "review_required"
             : statuses.some(status => status === "completed")
               ? "partial"
               : "failed";
@@ -3065,6 +3124,129 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       storedSocialPostImageUrl(previousVariant.imageStorageKey)
     ) {
       finalVariantStates[variant] = previousVariant;
+      continue;
+    }
+    if (input.reviewExistingImages === true) {
+      const imageStorageKey = safeSocialPostImageStorageKey({
+        tenantId,
+        runId: run.id,
+        variant,
+        value: previousVariant.imageStorageKey,
+      });
+      const imageUrl = imageStorageKey
+        ? storedSocialPostImageUrl(imageStorageKey)
+        : null;
+      if (!imageStorageKey || !imageUrl) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "staged_social_image_review_existing_artifact_unavailable",
+        });
+      }
+      await persistVariant(variant, {
+        status: "running",
+        progress: 10,
+        reviewRequested: true,
+        sourceLabel: context.sources[variant].label,
+      });
+      try {
+        await input.onProgress?.({
+          progress: Math.round((index / variants.length) * 100),
+          stage: "brand_review",
+          message: "กำลังตรวจแบรนด์และตำแหน่งโลโก้จาก PNG ที่สร้างไว้",
+        });
+      } catch {
+        // Progress delivery must not block review of an already generated image.
+      }
+      try {
+        const brandReview = await reviewMarketplaceSocialPostImageArtifact({
+          userId: run.userId,
+          tenantId,
+          publicUrl: input.runtime?.publicUrl,
+          runId: run.id,
+          requestIdempotencyKey: input.requestIdempotencyKey,
+          variant,
+          generatedImageUrl: imageUrl,
+          productReferenceUrls: context.sources[variant].references
+            .filter(source => source.roles?.includes("product_reference"))
+            .map(source => source.imageUrl),
+          productBrand: context.productBrand,
+        });
+        const oldPromptCredits = Number(previousVariant.promptCreditsUsed);
+        const promptCreditsUsed =
+          (Number.isFinite(oldPromptCredits) && oldPromptCredits >= 0
+            ? oldPromptCredits
+            : 0) + brandReview.creditsUsed;
+        const reviewPassed = brandReview.status === "pass";
+        const errorCode = reviewPassed
+          ? undefined
+          : brandReview.status === "reject"
+            ? "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_REJECTED"
+            : "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN";
+        const nextVariant = {
+          ...previousVariant,
+          status: reviewPassed ? "completed" : "review_required",
+          progress: 100,
+          imageStorageKey,
+          brandReviewPassed: reviewPassed,
+          reviewRequested: false,
+          ...(errorCode ? { errorCode } : { errorCode: undefined }),
+          promptCreditsUsed,
+          totalCreditsUsed:
+            promptCreditsUsed +
+            (Number.isFinite(Number(previousVariant.imageCreditsUsed))
+              ? Number(previousVariant.imageCreditsUsed)
+              : 0),
+          sourceLabel: context.sources[variant].label,
+        };
+        await persistVariant(variant, nextVariant);
+        finalVariantStates[variant] = nextVariant;
+        try {
+          await input.onProgress?.({
+            progress: Math.round(((index + 1) / variants.length) * 100),
+            stage: "brand_review",
+            message: reviewPassed
+              ? "ตรวจแบรนด์ PNG ผ่านแล้ว พร้อมนำไปเรนเดอร์วิดีโอ"
+              : "ตรวจแบรนด์ PNG แล้ว กรุณาสร้างภาพนี้ใหม่ก่อนนำไปเรนเดอร์",
+          });
+        } catch {
+          // Progress delivery is advisory; the stored review result is authoritative.
+        }
+      } catch (error) {
+        let reviewCreditsUsed = 0;
+        if (
+          error &&
+          typeof error === "object" &&
+          "creditsUsed" in error &&
+          Number.isFinite(Number(error.creditsUsed)) &&
+          Number(error.creditsUsed) >= 0
+        ) {
+          reviewCreditsUsed = Number(error.creditsUsed);
+        }
+        const oldPromptCredits = Number(previousVariant.promptCreditsUsed);
+        const promptCreditsUsed =
+          (Number.isFinite(oldPromptCredits) && oldPromptCredits >= 0
+            ? oldPromptCredits
+            : 0) + reviewCreditsUsed;
+        const errorCode =
+          "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE";
+        const nextVariant = {
+          ...previousVariant,
+          status: "review_required",
+          progress: 100,
+          imageStorageKey,
+          reviewRequested: false,
+          errorCode,
+          promptCreditsUsed,
+          totalCreditsUsed:
+            promptCreditsUsed +
+            (Number.isFinite(Number(previousVariant.imageCreditsUsed))
+              ? Number(previousVariant.imageCreditsUsed)
+              : 0),
+          sourceLabel: context.sources[variant].label,
+        };
+        await persistVariant(variant, nextVariant);
+        finalVariantStates[variant] = nextVariant;
+      }
       continue;
     }
     const previousAttempts = Number(previousVariant.generationAttempts);
@@ -3140,10 +3322,58 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             value: previousVariant.imageStorageKey,
           })
       );
+      const generatedArtifact =
+        error instanceof MarketplaceSocialPostImageFailure
+          ? error.generatedArtifact
+          : null;
+      const safeGeneratedArtifact = generatedArtifact &&
+        safeSocialPostImageStorageKey({
+          tenantId,
+          runId: run.id,
+          variant,
+          value: generatedArtifact.imageStorageKey,
+        })
+        ? generatedArtifact
+        : null;
+      const artifactPassedReview =
+        safeGeneratedArtifact?.brandReviewStatus === "pass";
+      const hasGeneratedArtifact = Boolean(safeGeneratedArtifact);
+      const failedStatus = artifactPassedReview
+        ? "completed"
+        : hasGeneratedArtifact
+          ? "review_required"
+          : canKeepPreviousImage
+            ? "completed"
+            : "failed";
+      const failedErrorCode = artifactPassedReview
+        ? undefined
+        : hasGeneratedArtifact
+          ? errorCode
+          : canKeepPreviousImage
+            ? undefined
+            : errorCode;
       await persistVariant(variant, {
-        status: canKeepPreviousImage ? "completed" : "failed",
+        status: failedStatus,
         progress: 100,
         generationAttempts,
+        ...(safeGeneratedArtifact
+          ? {
+              imageStorageKey: safeGeneratedArtifact.imageStorageKey,
+              taskId: safeGeneratedArtifact.taskId,
+              modelId: safeGeneratedArtifact.modelId,
+              aspectRatio: safeGeneratedArtifact.aspectRatio,
+              brandReviewPassed: artifactPassedReview,
+              imageCreditsUsed: safeGeneratedArtifact.imageCreditsUsed,
+              promptCreditsUsed: safeGeneratedArtifact.promptCreditsUsed,
+              totalCreditsUsed:
+                safeGeneratedArtifact.imageCreditsUsed +
+                safeGeneratedArtifact.promptCreditsUsed,
+              imagePrompt: safeGeneratedArtifact.imagePrompt,
+              negativePrompt: safeGeneratedArtifact.negativePrompt,
+              promptModel: safeGeneratedArtifact.promptModel,
+              promptProvider: safeGeneratedArtifact.promptProvider,
+            }
+          : {}),
         ...(error instanceof MarketplaceSocialPostImageFailure
           ? {
               promptCreditsUsed: error.promptCreditsUsed,
@@ -3160,7 +3390,8 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
                 : {}),
             }
           : {}),
-        errorCode: canKeepPreviousImage ? undefined : errorCode,
+        errorCode: failedErrorCode,
+        reviewRequested: false,
         repairRequested: false,
         repairInstruction: undefined,
         ...(canKeepPreviousImage
@@ -3169,9 +3400,28 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       });
       finalVariantStates[variant] = {
         ...previousVariant,
-        status: canKeepPreviousImage ? "completed" : "failed",
+        ...(safeGeneratedArtifact
+          ? {
+              imageStorageKey: safeGeneratedArtifact.imageStorageKey,
+              taskId: safeGeneratedArtifact.taskId,
+              modelId: safeGeneratedArtifact.modelId,
+              aspectRatio: safeGeneratedArtifact.aspectRatio,
+              brandReviewPassed: artifactPassedReview,
+              imageCreditsUsed: safeGeneratedArtifact.imageCreditsUsed,
+              promptCreditsUsed: safeGeneratedArtifact.promptCreditsUsed,
+              totalCreditsUsed:
+                safeGeneratedArtifact.imageCreditsUsed +
+                safeGeneratedArtifact.promptCreditsUsed,
+              imagePrompt: safeGeneratedArtifact.imagePrompt,
+              negativePrompt: safeGeneratedArtifact.negativePrompt,
+              promptModel: safeGeneratedArtifact.promptModel,
+              promptProvider: safeGeneratedArtifact.promptProvider,
+            }
+          : {}),
+        status: failedStatus,
         generationAttempts,
-        errorCode: canKeepPreviousImage ? undefined : errorCode,
+        errorCode: failedErrorCode,
+        reviewRequested: false,
         repairRequested: false,
         repairInstruction: undefined,
         ...(canKeepPreviousImage

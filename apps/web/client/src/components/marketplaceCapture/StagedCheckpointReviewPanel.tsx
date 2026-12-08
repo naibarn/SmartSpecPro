@@ -154,19 +154,20 @@ type StagedSocialImageSet = {
   transparentTopFraction?: number | null;
   characterReferenceIndex: number | null;
   productReferenceIndex: number | null;
-  status: "queued" | "running" | "partial" | "failed" | "completed";
+  status: "queued" | "running" | "partial" | "review_required" | "failed" | "completed";
   createdAt?: string;
   updatedAt?: string;
   variants: Record<
     "caption_source" | "character_reference" | "product_reference",
     {
-      status: "pending" | "running" | "completed" | "failed";
+      status: "pending" | "running" | "completed" | "review_required" | "failed";
       imageUrl: string | null;
       sourceLabel: string;
       errorCode?: string | null;
       lastRepairStatus?: "failed" | "completed" | null;
       lastRepairErrorCode?: string | null;
       repairRequested?: boolean;
+      reviewRequested?: boolean;
       progress: number | null;
       promptCreditsUsed: number | null;
       imageCreditsUsed: number | null;

@@ -21,6 +21,12 @@ const SOCIAL_IMAGE_FAILURE_MESSAGES: Record<string, string> = {
     "ผู้ให้บริการสร้างภาพไม่สำเร็จ ลองสร้างภาพนี้ใหม่ได้",
   MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE:
     "สร้างภาพแล้วแต่ระบบบันทึกไฟล์ภาพไว้ใช้งานไม่ได้",
+  MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE:
+    "ภาพสร้างเสร็จแล้ว แต่ระบบตรวจโลโก้และแบรนด์ไม่สำเร็จ ภาพยังนำไปเรนเดอร์ไม่ได้ กดตรวจซ้ำได้โดยไม่สร้างภาพใหม่",
+  MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_REJECTED:
+    "ภาพสร้างเสร็จแล้ว แต่พบเครื่องหมายแบรนด์นอกผลิตภัณฑ์หรือบรรจุภัณฑ์ กรุณาสร้างภาพนี้ใหม่ก่อนนำไปเรนเดอร์",
+  MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN:
+    "ภาพสร้างเสร็จแล้ว แต่ระบบยังตรวจโลโก้และแบรนด์ได้ไม่ชัด กดตรวจซ้ำได้โดยไม่สร้างภาพใหม่",
   SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID:
     "ชื่อหรือตำแหน่งไฟล์ภาพไม่ตรงกับชนิดภาพหรือรหัสงาน จึงยังใช้โพสต์ไม่ได้ กรุณาสร้างภาพนี้ใหม่",
   SOCIAL_POST_IMAGE_GENERATION_FAILED:

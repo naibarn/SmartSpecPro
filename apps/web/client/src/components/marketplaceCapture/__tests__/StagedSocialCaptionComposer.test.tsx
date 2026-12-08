@@ -277,6 +277,69 @@ describe("StagedSocialCaptionComposer social post images", () => {
     );
   });
 
+  it("shows a generated overlay awaiting brand review and retries review without regenerating", async () => {
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-1"
+        state={
+          stateFixture({
+            socialCaption: {
+              videoOverlays: {
+                batchId: "overlay-batch-1",
+                requestHash: "overlay-hash-1",
+                modelId: "image-model-a",
+                aspectRatio: "9:16",
+                transparentTopFraction: 0.5625,
+                status: "review_required",
+                variants: {
+                  caption_source: {
+                    status: "review_required",
+                    imageUrl: "/api/storage/files/overlay.png",
+                    sourceLabel: "Shot 1",
+                    errorCode:
+                      "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
+                  },
+                  character_reference: {
+                    status: "pending",
+                    imageUrl: null,
+                    sourceLabel: "Mali",
+                  },
+                  product_reference: {
+                    status: "pending",
+                    imageUrl: null,
+                    sourceLabel: "Daily Cream",
+                  },
+                },
+              },
+            },
+          }) as any
+        }
+        onRefresh={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByAltText("PNG โปร่งใส · โฆษณาเล่าเรื่องจากภาพต้นทาง")
+    ).toHaveAttribute("src", "/api/storage/files/overlay.png");
+    expect(
+      screen.getByText(/ภาพสร้างเสร็จแล้ว แต่ระบบตรวจโลโก้และแบรนด์ไม่สำเร็จ/)
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "ตรวจแบรนด์ PNG นี้ซ้ำ" })
+    );
+
+    expect(mocks.generatePostImages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        imageSet: "video_overlay",
+        batchId: "overlay-batch-1",
+        expectedRequestHash: "overlay-hash-1",
+        variants: ["caption_source"],
+        reviewExistingImages: true,
+      })
+    );
+  });
+
   it("shows generated variants with accessible lightbox triggers and authenticated download", async () => {
     const state = stateFixture({
       socialCaption: {

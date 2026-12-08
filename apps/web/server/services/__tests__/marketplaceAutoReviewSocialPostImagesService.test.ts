@@ -337,6 +337,34 @@ describe("marketplace social post image generation billing", () => {
     ).toHaveBeenCalledOnce();
   });
 
+  it("keeps a generated overlay artifact when brand review is temporarily unavailable", async () => {
+    mocks.reviewMarketplaceSocialPostImageBrandMarks.mockRejectedValueOnce(
+      new Error("vision provider connection reset")
+    );
+
+    await expect(
+      generateMarketplaceSocialPostImage({
+        ...params,
+        aspectRatio: "9:16",
+        transparentOverlay: true,
+      })
+    ).rejects.toMatchObject({
+      name: "MarketplaceSocialPostImageFailure",
+      message: "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
+      generatedArtifact: {
+        imageStorageKey: "marketplace-auto-review/prepared-overlay.png",
+        taskId: "media-task-1",
+        modelId: "image-model-a",
+        aspectRatio: "9:16",
+        brandReviewStatus: "unavailable",
+      },
+    });
+
+    expect(mocks.prepareMarketplaceAutoReviewVideoOverlayPng).toHaveBeenCalledOnce();
+    expect(mocks.storagePut).toHaveBeenCalledOnce();
+    expect(mocks.refundCredits).not.toHaveBeenCalled();
+  });
+
   it("reuses the saved prompt for a provider retry without running the prompt skill again", async () => {
     const reusablePrompt = {
       imagePrompt: [

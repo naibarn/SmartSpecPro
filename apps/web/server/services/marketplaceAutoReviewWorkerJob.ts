@@ -164,6 +164,7 @@ export const marketplaceAutoReviewWorkerInputSchema = z.discriminatedUnion(
         requestIdempotencyKey: operationIdempotencySchema,
         modelId: z.string().trim().min(1).max(200),
         aspectRatio: z.enum(["4:5", "9:16"]),
+        reviewExistingImages: z.boolean().optional(),
         variants: z
           .array(
             z.enum([
@@ -189,6 +190,7 @@ export const marketplaceAutoReviewWorkerInputSchema = z.discriminatedUnion(
         requestIdempotencyKey: operationIdempotencySchema,
         modelId: z.string().trim().min(1).max(200),
         aspectRatio: z.literal("9:16"),
+        reviewExistingImages: z.boolean().optional(),
         variants: z
           .array(
             z.enum([
@@ -758,6 +760,7 @@ export async function executeMarketplaceAutoReviewWorkerJob(input: {
         requestIdempotencyKey: input.job.requestIdempotencyKey,
         modelId: input.job.modelId,
         aspectRatio: input.job.aspectRatio,
+        reviewExistingImages: input.job.reviewExistingImages,
         variants: input.job.variants,
         auth,
         runtime: { publicUrl: runtime.publicUrl },
@@ -786,6 +789,7 @@ export async function executeMarketplaceAutoReviewWorkerJob(input: {
         modelId: input.job.modelId,
         aspectRatio: input.job.aspectRatio,
         imageSet: input.job.imageSet,
+        reviewExistingImages: input.job.reviewExistingImages,
         variants: input.job.variants,
         auth,
         runtime: { publicUrl: runtime.publicUrl },
