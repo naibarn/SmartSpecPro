@@ -72,6 +72,17 @@ export function MetaAppProfiles({
   t: (key: string, params?: Record<string, string | number>) => string;
 }) {
   const selected = apps.find(app => app.id === selectedId);
+  const creationGuideSteps = [
+    "create",
+    "domain",
+    "credentials",
+    "profile",
+    "oauth",
+    "webhooks",
+    "permissions",
+    "connect",
+    "troubleshooting",
+  ] as const;
   const [draft, setDraft] = useState<MetaAppProfileDraft>(() =>
     profileDraft(selected)
   );
@@ -196,52 +207,21 @@ export function MetaAppProfiles({
             {t("channels.metaApps.openMeta")}
           </Link>
           <List listStyle="decimal">
-            <ListItem
-              label={
-                <Text>{t("channels.metaApps.creationGuide.create.label")}</Text>
-              }
-              description={
-                <Text type="supporting">
-                  {t("channels.metaApps.creationGuide.create.description")}
-                </Text>
-              }
-            />
-            <ListItem
-              label={
-                <Text>
-                  {t("channels.metaApps.creationGuide.credentials.label")}
-                </Text>
-              }
-              description={
-                <Text type="supporting">
-                  {t("channels.metaApps.creationGuide.credentials.description")}
-                </Text>
-              }
-            />
-            <ListItem
-              label={
-                <Text>
-                  {t("channels.metaApps.creationGuide.profile.label")}
-                </Text>
-              }
-              description={
-                <Text type="supporting">
-                  {t("channels.metaApps.creationGuide.profile.description")}
-                </Text>
-              }
-            />
-            <ListItem
-              label={
-                <Text>
-                  {t("channels.metaApps.creationGuide.callbacks.label")}
-                </Text>
-              }
-              description={
-                <Text type="supporting">
-                  {t("channels.metaApps.creationGuide.callbacks.description")}
-                </Text>
-              }
-            />
+            {creationGuideSteps.map(step => (
+              <ListItem
+                key={step}
+                label={
+                  <Text>
+                    {t(`channels.metaApps.creationGuide.${step}.label`)}
+                  </Text>
+                }
+                description={
+                  <Text type="supporting">
+                    {t(`channels.metaApps.creationGuide.${step}.description`)}
+                  </Text>
+                }
+              />
+            ))}
           </List>
         </VStack>
         <HStack gap={2} wrap="wrap" vAlign="end">

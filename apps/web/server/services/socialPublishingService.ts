@@ -595,7 +595,7 @@ export async function listPublishingPages(tenantId: string, userId: number): Pro
   });
 }
 
-export async function listPublishingHistoryPages(tenantId: string): Promise<Array<{ id: number; label: string; pageName: string | null }>> {
+export async function listPublishingHistoryPages(tenantId: string, userId: number): Promise<Array<{ id: number; label: string; pageName: string | null }>> {
   const db = await resolveDb();
   if (!db) {
     throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database not available" });
@@ -609,6 +609,7 @@ export async function listPublishingHistoryPages(tenantId: string): Promise<Arra
       eq(socialPosts.tenantId, tenantId),
       eq(socialPages.tenantId, tenantId),
       eq(socialProviderConnections.tenantId, tenantId),
+      eq(socialProviderConnections.userId, userId),
       inArray(socialProviderConnections.provider, ["meta", "threads"]),
     ))
     .orderBy(asc(socialPages.pageName), asc(socialPages.id));
@@ -670,6 +671,7 @@ function historyCount(videoValue: string | number, imageValue: string | number):
 
 export async function getPublishingHistorySummary(input: {
   tenantId: string;
+  userId: number;
   pageId?: number;
   dateFrom: string;
   dateTo: string;
@@ -693,6 +695,7 @@ export async function getPublishingHistorySummary(input: {
   const sourceWhere = sql`p."tenantId" = ${input.tenantId}
     AND sp."tenantId" = p."tenantId"
     AND pc."tenantId" = p."tenantId"
+    AND pc."userId" = ${input.userId}
     AND pc."provider" IN ('meta', 'threads')
     AND p."status" = 'published'
     AND p."providerPostId" IS NOT NULL
@@ -759,7 +762,12 @@ export async function getPublishingHistorySummary(input: {
           ELSE 'draft'
         END AS display_status
       FROM "social_posts" p
+      JOIN "social_pages" sp ON sp.id = p."pageId"
+      JOIN "social_provider_connections" pc ON pc.id = sp."connectionId"
       WHERE p."tenantId" = ${input.tenantId}
+        AND sp."tenantId" = p."tenantId"
+        AND pc."tenantId" = p."tenantId"
+        AND pc."userId" = ${input.userId}
         ${input.pageId ? sql`AND p."pageId" = ${input.pageId}` : sql``}
     )
     SELECT COUNT(*)::text AS history_total,
@@ -1293,6 +1301,7 @@ export async function cancelScheduledPublishingPost(params: {
 
 export async function listPublishingPosts(params: {
   tenantId: string;
+  userId: number;
   pageId?: number;
   status?: SocialPublishingStatus;
   cursor?: string | null;
@@ -1380,6 +1389,7 @@ export async function listPublishingPosts(params: {
       ...conditions,
       eq(socialPages.tenantId, params.tenantId),
       eq(socialProviderConnections.tenantId, params.tenantId),
+      eq(socialProviderConnections.userId, params.userId),
     ))
     .orderBy(desc(socialPosts.createdAt), desc(socialPosts.id))
     .limit(limit + 1);

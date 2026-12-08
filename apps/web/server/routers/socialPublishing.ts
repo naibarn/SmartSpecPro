@@ -54,7 +54,7 @@ export const socialPublishingRouter = router({
   }),
 
   listHistoryPages: socialPublishingProcedure.query(async ({ ctx }) => {
-    return listPublishingHistoryPages(ctx.tenantId);
+    return listPublishingHistoryPages(ctx.tenantId, ctx.user.id);
   }),
 
   historySummary: socialPublishingProcedure
@@ -66,6 +66,7 @@ export const socialPublishingRouter = router({
     }))
     .query(async ({ ctx, input }) => getPublishingHistorySummary({
       tenantId: ctx.tenantId,
+      userId: ctx.user.id,
       pageId: input.pageId,
       dateFrom: input.dateFrom,
       dateTo: input.dateTo,
@@ -128,6 +129,7 @@ export const socialPublishingRouter = router({
     .query(async ({ ctx, input }) => {
       return listPublishingPosts({
         tenantId: ctx.tenantId,
+        userId: ctx.user.id,
         pageId: input.pageId,
         status: input.status,
         cursor: input.cursor,

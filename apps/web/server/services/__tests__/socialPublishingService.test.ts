@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PgDialect } from "drizzle-orm/pg-core";
 
 const mocks = vi.hoisted(() => {
   return {
@@ -165,10 +166,18 @@ describe("socialPublishingService", () => {
 
     const result = await getPublishingHistorySummary({
       tenantId: "tenant-1",
+      userId: 42,
       dateFrom: "2026-03-01",
       dateTo: "2026-03-31",
       timezone: "Asia/Bangkok",
     });
+
+    const queries = db.execute.mock.calls.map(([query]) => new PgDialect().sqlToQuery(query));
+    expect(queries).toHaveLength(3);
+    for (const query of queries) {
+      expect(query.sql).toContain('pc."userId"');
+      expect(query.params).toContain(42);
+    }
 
     expect(result.allTime).toEqual({ videoCount: 3, imageCount: 1, total: 4 });
     expect(result.historyTotalCount).toBe(12);
@@ -208,12 +217,14 @@ describe("socialPublishingService", () => {
 
     await expect(getPublishingHistorySummary({
       tenantId: "tenant-1",
+      userId: 42,
       dateFrom: "2026-02-30",
       dateTo: "2026-03-01",
       timezone: "Asia/Bangkok",
     })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(getPublishingHistorySummary({
       tenantId: "tenant-1",
+      userId: 42,
       dateFrom: "2026-03-01",
       dateTo: "2026-03-31",
       timezone: "Not/A-Timezone",
@@ -693,8 +704,9 @@ describe("socialPublishingService", () => {
         updatedAt: new Date("2026-03-24T11:00:00.000Z"),
       },
     ];
+    const selectChain = createSelectChain(rows);
     const db = {
-      select: vi.fn(() => createSelectChain(rows)),
+      select: vi.fn(() => selectChain),
       update: vi.fn(() => createUpdateChain()),
       insert: vi.fn(),
     };
@@ -702,9 +714,14 @@ describe("socialPublishingService", () => {
 
     const result = await listPublishingPosts({
       tenantId: "tenant-1",
+      userId: 42,
       status: "published",
       limit: 1,
     });
+
+    const query = new PgDialect().sqlToQuery(selectChain.where.mock.calls[0][0]);
+    expect(query.sql).toContain('"social_provider_connections"."userId"');
+    expect(query.params).toContain(42);
 
     expect(result.items).toHaveLength(1);
     expect(result.items[0].status).toBe("published");
@@ -713,15 +730,18 @@ describe("socialPublishingService", () => {
   });
 
   it("lists historical Facebook pages independently of current publish readiness", async () => {
-    const db = {
-      selectDistinct: vi.fn(() => createSelectChain([
+    const selectChain = createSelectChain([
         { id: 7, pageName: "Main Page", providerPageId: "page-7" },
         { id: 9, pageName: null, providerPageId: "page-9" },
-      ])),
-    };
+      ]);
+    const db = { selectDistinct: vi.fn(() => selectChain) };
     mocks.mockGetDb.mockReturnValue(db);
 
-    const result = await listPublishingHistoryPages("tenant-1");
+    const result = await listPublishingHistoryPages("tenant-1", 42);
+
+    const query = new PgDialect().sqlToQuery(selectChain.where.mock.calls[0][0]);
+    expect(query.sql).toContain('"social_provider_connections"."userId"');
+    expect(query.params).toContain(42);
 
     expect(result).toEqual([
       { id: 7, pageName: "Main Page", label: "Main Page" },
@@ -758,7 +778,7 @@ describe("socialPublishingService", () => {
     };
     mocks.mockGetDb.mockReturnValue(db);
 
-    const result = await listPublishingPosts({ tenantId: "tenant-1", limit: 10 });
+    const result = await listPublishingPosts({ tenantId: "tenant-1", userId: 42, limit: 10 });
 
     expect(result.items[0]).toMatchObject({
       mediaType: "image",

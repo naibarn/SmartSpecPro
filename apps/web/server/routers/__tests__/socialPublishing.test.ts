@@ -96,18 +96,28 @@ describe("socialPublishingRouter", () => {
     expect(mockListPublishingPages).toHaveBeenCalledWith("tenant-1", 42);
   });
 
-  it("loads tenant-scoped history pages and daily publishing totals", async () => {
+  it("loads publishing history for the connected user", async () => {
     const caller = createCaller();
     await caller.listHistoryPages();
     await caller.historySummary({ dateFrom: "2026-11-01", dateTo: "2026-11-30", timezone: "Asia/Bangkok" });
+    await caller.listPosts({ limit: 10 });
 
-    expect(mockListPublishingHistoryPages).toHaveBeenCalledWith("tenant-1");
+    expect(mockListPublishingHistoryPages).toHaveBeenCalledWith("tenant-1", 42);
     expect(mockGetPublishingHistorySummary).toHaveBeenCalledWith({
       tenantId: "tenant-1",
+      userId: 42,
       pageId: undefined,
       dateFrom: "2026-11-01",
       dateTo: "2026-11-30",
       timezone: "Asia/Bangkok",
+    });
+    expect(mockListPublishingPosts).toHaveBeenCalledWith({
+      tenantId: "tenant-1",
+      userId: 42,
+      pageId: undefined,
+      status: undefined,
+      cursor: undefined,
+      limit: 10,
     });
   });
 
