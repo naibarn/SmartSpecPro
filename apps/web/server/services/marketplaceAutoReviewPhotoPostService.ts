@@ -168,7 +168,8 @@ export function resolveMarketplaceAutoReviewVideoOverlayVariant(
   const socialCaption = record(staged.socialCaption);
   const overlays = record(socialCaption.videoOverlays);
   const image = record(record(overlays.variants)[input.variant]);
-  if ((image.status !== "completed" && image.status !== "review_required") || image.transparentTopFraction !== 0.5625) {
+  const transparentTopFraction = image.transparentTopFraction ?? overlays.transparentTopFraction;
+  if ((image.status !== "completed" && image.status !== "review_required") || Number(transparentTopFraction) !== 0.5625) {
     throw new Error("VIDEO_OVERLAY_VARIANT_NOT_COMPLETED");
   }
   const storageKey = text(image.imageStorageKey);

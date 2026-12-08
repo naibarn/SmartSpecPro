@@ -116,6 +116,67 @@ describe("Marketplace Auto Review video ad overlay", () => {
     });
   });
 
+  it("accepts legacy overlays whose transparent fraction is recorded on the image set", () => {
+    const tenantId = "tenant-1";
+    const runId = "mar_overlay-legacy";
+    const imageHash = "c".repeat(64);
+    const storageKey = `marketplace-auto-review/${tenantId}/${runId}/media/image/social-post-batch-1-caption_source-${imageHash}.png`;
+    const metadataJson = {
+      stagedPipeline: {
+        socialCaption: {
+          videoOverlays: {
+            transparentTopFraction: 0.5625,
+            variants: {
+              caption_source: {
+                status: "review_required",
+                imageStorageKey: storageKey,
+                sourceLabel: "ภาพจาก Caption",
+              },
+            },
+          },
+        },
+      },
+    };
+
+    expect(resolveMarketplaceAutoReviewVideoOverlayVariant(metadataJson, {
+      tenantId,
+      runId,
+      variant: "caption_source",
+    })).toMatchObject({
+      storageKey,
+      transparentTopFraction: 0.5625,
+    });
+  });
+
+  it("does not use the set-level fraction when a variant has a different fraction", () => {
+    const tenantId = "tenant-1";
+    const runId = "mar_overlay-invalid-fraction";
+    const imageHash = "d".repeat(64);
+    const storageKey = `marketplace-auto-review/${tenantId}/${runId}/media/image/social-post-batch-1-caption_source-${imageHash}.png`;
+    const metadataJson = {
+      stagedPipeline: {
+        socialCaption: {
+          videoOverlays: {
+            transparentTopFraction: 0.5625,
+            variants: {
+              caption_source: {
+                status: "review_required",
+                transparentTopFraction: 0.5,
+                imageStorageKey: storageKey,
+              },
+            },
+          },
+        },
+      },
+    };
+
+    expect(() => resolveMarketplaceAutoReviewVideoOverlayVariant(metadataJson, {
+      tenantId,
+      runId,
+      variant: "caption_source",
+    })).toThrow("VIDEO_OVERLAY_VARIANT_NOT_COMPLETED");
+  });
+
   it("still rejects PNG overlays without a completed image", () => {
     const metadataJson = {
       stagedPipeline: {
