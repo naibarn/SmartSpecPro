@@ -50,6 +50,16 @@ vi.mock("@/lib/trpc", () => ({
                 maxReferenceImages: 5,
                 aspectRatios: ["4:5", "9:16"],
               },
+              {
+                modelId: "image-model-transparent",
+                name: "Transparent Image Model",
+                provider: "provider-a",
+                maxReferenceImages: 5,
+                aspectRatios: ["9:16"],
+                configJson: {
+                  inputFields: [{ key: "background", options: [{ value: "transparent" }] }],
+                },
+              },
             ],
           },
           isLoading: false,
@@ -211,6 +221,28 @@ describe("StagedSocialCaptionComposer social post images", () => {
     expect(
       screen.getByRole("button", { name: "สร้างภาพโพสต์ 3 ภาพ" })
     ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("requests a separate 9:16 transparent PNG overlay set", async () => {
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-1"
+        state={stateFixture() as any}
+        onRefresh={vi.fn()}
+      />
+    );
+
+    const generateButton = screen.getByRole("button", { name: "สร้าง PNG โปร่งใส 3 ภาพ" });
+    await waitFor(() => expect(generateButton).toBeEnabled());
+    fireEvent.click(generateButton);
+
+    expect(mocks.generatePostImages).toHaveBeenCalledWith(expect.objectContaining({
+      runId: "run-social-1",
+      modelId: "image-model-transparent",
+      aspectRatio: "9:16",
+      imageSet: "video_overlay",
+      variants: ["caption_source", "character_reference", "product_reference"],
+    }));
   });
 
   it("does not block image creation when a job has no separate character or product refs", async () => {

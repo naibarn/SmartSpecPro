@@ -695,6 +695,7 @@ function stagedSocialCaptionProjection(
     sourceLabel: stagedTextOrEmpty(caption.sourceLabel).slice(0, 240),
     generatedAt: stagedTextOrEmpty(caption.generatedAt).slice(0, 64),
     postImages: stagedSocialPostImagesProjection(caption.postImages, scope),
+    videoOverlays: stagedSocialPostImagesProjection(caption.videoOverlays, scope),
     photoCaptions: stagedSocialPhotoCaptionsProjection(caption.photoCaptions),
   };
 }
@@ -719,6 +720,7 @@ const STAGED_SOCIAL_IMAGE_PUBLIC_FAILURE_CODES = new Set([
   "MARKETPLACE_SOCIAL_POST_IMAGE_REFERENCE_LIMIT",
   "MARKETPLACE_SOCIAL_POST_IMAGE_ASPECT_RATIO_UNSUPPORTED",
   "MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_PRICING_INVALID",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_TRANSPARENCY_UNSUPPORTED",
   "MARKETPLACE_SOCIAL_POST_IMAGE_INSUFFICIENT_CREDITS",
   "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT",
   "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
@@ -761,6 +763,8 @@ function stagedSocialPostImagesProjection(
     modelId: stagedTextOrEmpty(postImages.modelId).slice(0, 200),
     aspectRatio:
       postImages.aspectRatio === "9:16" ? ("9:16" as const) : ("4:5" as const),
+    transparentTopFraction:
+      Number(postImages.transparentTopFraction) === 0.5625 ? (0.5625 as const) : null,
     characterReferenceIndex:
       Number.isInteger(postImages.characterReferenceIndex) &&
       postImages.characterReferenceIndex > 0
@@ -2416,6 +2420,7 @@ async function queueStagedSocialPostImageAutoRetry(input: {
   requestIdempotencyKey: string;
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
+  imageSet: "social_post" | "video_overlay";
   auth: StagedCheckpointAuth;
   tenantId: string;
   failedVariants: Array<{
@@ -2445,11 +2450,13 @@ async function queueStagedSocialPostImageAutoRetry(input: {
       metadata,
       modelId: input.modelId,
       aspectRatio: input.aspectRatio,
+      imageSet: input.imageSet,
     });
     const raw = record(lockedRun.metadataJson);
     const pipeline = record(raw.stagedPipeline);
     const socialCaption = record(pipeline.socialCaption);
-    const currentImages = record(socialCaption.postImages);
+    const imageKey = input.imageSet === "video_overlay" ? "videoOverlays" : "postImages";
+    const currentImages = record(socialCaption[imageKey]);
     if (
       context.requestHash !== input.requestHash ||
       currentImages.batchId !== input.batchId ||
@@ -2493,7 +2500,10 @@ async function queueStagedSocialPostImageAutoRetry(input: {
       .digest("hex")
       .slice(0, 48)}`;
     const retryOperation = {
-      operation: "staged_social_post_images_generation" as const,
+      operation: input.imageSet === "video_overlay"
+        ? "staged_social_video_overlays_generation" as const
+        : "staged_social_post_images_generation" as const,
+      ...(input.imageSet === "video_overlay" ? { imageSet: "video_overlay" as const } : {}),
       runId: lockedRun.id,
       batchId: input.batchId,
       expectedRequestHash: input.requestHash,
@@ -2542,7 +2552,7 @@ async function queueStagedSocialPostImageAutoRetry(input: {
             ...pipeline,
             socialCaption: {
               ...socialCaption,
-              postImages: {
+              [imageKey]: {
                 ...currentImages,
                 status: "queued",
                 lastRequestIdempotencyKey: retryIdempotencyKey,
@@ -2573,6 +2583,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
   requestIdempotencyKey: string;
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
+  imageSet?: "social_post" | "video_overlay";
   variants: MarketplaceSocialImageVariant[];
   replaceCompletedVariants?: boolean;
   repairInstructions?: Partial<Record<MarketplaceSocialImageVariant, string>>;
@@ -2585,6 +2596,11 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     message: string;
   }) => Promise<void>;
 }) {
+  const imageSet = input.imageSet ?? "social_post";
+  const imageKey = imageSet === "video_overlay" ? "videoOverlays" : "postImages";
+  const operationName = imageSet === "video_overlay"
+    ? "staged_social_video_overlays_generation"
+    : "staged_social_post_images_generation";
   const db = await getDb();
   if (!db) {
     throw new TRPCError({
@@ -2631,6 +2647,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     metadata,
     modelId: input.modelId,
     aspectRatio: input.aspectRatio,
+    imageSet,
   });
   await resolveMarketplaceSocialPostImageModel({
     modelId: input.modelId,
@@ -2638,6 +2655,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     requiredReferenceCount: Math.max(
       ...Object.values(context.sources).map(source => source.references.length)
     ),
+    transparentOverlay: imageSet === "video_overlay",
   });
   if (
     input.expectedRequestHash &&
@@ -2661,8 +2679,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
     }
     const currentImages = record(
-      record(record(record(run.metadataJson).stagedPipeline).socialCaption)
-        .postImages
+      record(record(record(run.metadataJson).stagedPipeline).socialCaption)[imageKey]
     );
     const isRetry = currentImages.batchId === input.batchId;
     if (!isRetry && variants.length !== STAGED_SOCIAL_IMAGE_VARIANTS.length) {
@@ -2705,6 +2722,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         metadata: lockedMetadata,
         modelId: input.modelId,
         aspectRatio: input.aspectRatio,
+        imageSet,
       });
       if (lockedContext.requestHash !== requestHash) {
         throw new TRPCError({
@@ -2721,8 +2739,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       if (existingJob) {
         if (
           existingJob.jobType !== "marketplace.auto_review.execute" ||
-          record(existingJob.inputJson).operation !==
-            "staged_social_post_images_generation"
+          record(existingJob.inputJson).operation !== operationName
         ) {
           throw new TRPCError({
             code: "CONFLICT",
@@ -2733,7 +2750,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           runId: lockedRun.id,
           batchId: input.batchId,
           workerJobId: existingJob.id,
-          operation: "staged_social_post_images_generation",
+          operation: operationName,
           status: existingJob.status,
           requestHash,
         };
@@ -2742,7 +2759,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       const raw = record(lockedRun.metadataJson);
       const pipeline = record(raw.stagedPipeline);
       const socialCaption = record(pipeline.socialCaption);
-      const previousImages = record(socialCaption.postImages);
+      const previousImages = record(socialCaption[imageKey]);
       const sameBatch = previousImages.batchId === input.batchId;
       if (sameBatch) {
         if (
@@ -2886,6 +2903,9 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         requestHash: lockedContext.requestHash,
         modelId: input.modelId,
         aspectRatio: input.aspectRatio,
+        ...(imageSet === "video_overlay"
+          ? { transparentTopFraction: 0.5625 }
+          : {}),
         status: "queued",
         createdAt: sameBatch
           ? stagedTextOrEmpty(previousImages.createdAt) || now
@@ -2898,7 +2918,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         ...raw,
         stagedPipeline: {
           ...pipeline,
-          socialCaption: { ...socialCaption, postImages },
+          socialCaption: { ...socialCaption, [imageKey]: postImages },
         },
       };
       await tx
@@ -2912,7 +2932,8 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           userId: lockedRun.userId,
           runId: lockedRun.id,
           operation: {
-            operation: "staged_social_post_images_generation",
+            operation: operationName,
+            ...(imageSet === "video_overlay" ? { imageSet } : {}),
             runId: lockedRun.id,
             batchId: input.batchId,
             expectedRequestHash: lockedContext.requestHash,
@@ -2929,7 +2950,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         runId: lockedRun.id,
         batchId: input.batchId,
         workerJobId: queued.jobId,
-        operation: "staged_social_post_images_generation",
+        operation: operationName,
         status: "queued" as const,
         requestHash: lockedContext.requestHash,
       };
@@ -2937,8 +2958,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
   }
 
   const postImages = record(
-    record(record(record(run.metadataJson).stagedPipeline).socialCaption)
-      .postImages
+    record(record(record(run.metadataJson).stagedPipeline).socialCaption)[imageKey]
   );
   if (
     postImages.batchId !== input.batchId ||
@@ -2978,11 +2998,12 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         metadata: lockedMetadata,
         modelId: input.modelId,
         aspectRatio: input.aspectRatio,
+        imageSet,
       });
       const raw = record(lockedRun.metadataJson);
       const pipeline = record(raw.stagedPipeline);
       const socialCaption = record(pipeline.socialCaption);
-      const currentImages = record(socialCaption.postImages);
+      const currentImages = record(socialCaption[imageKey]);
       if (
         currentContext.requestHash !== requestHash ||
         currentImages.batchId !== input.batchId ||
@@ -3027,7 +3048,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             ...raw,
             stagedPipeline: {
               ...pipeline,
-              socialCaption: { ...socialCaption, postImages: nextPostImages },
+              socialCaption: { ...socialCaption, [imageKey]: nextPostImages },
             },
           },
           updatedAt: new Date(),
@@ -3072,6 +3093,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         requestIdempotencyKey: input.requestIdempotencyKey,
         modelId: input.modelId,
         aspectRatio: input.aspectRatio,
+        transparentOverlay: imageSet === "video_overlay",
         variant,
         language: context.language,
         caption: context.caption,
@@ -3173,6 +3195,9 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       progress: 100,
       generationAttempts,
       imageStorageKey: generated.imageStorageKey,
+      ...(imageSet === "video_overlay"
+        ? { transparentTopFraction: 0.5625 }
+        : {}),
       taskId: generated.taskId,
       modelId: generated.modelId,
       brandReviewPassed: generated.brandReview.status === "pass",
@@ -3223,6 +3248,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         requestIdempotencyKey: input.requestIdempotencyKey,
         modelId: input.modelId,
         aspectRatio: input.aspectRatio,
+        imageSet,
         auth: input.auth,
         tenantId,
         failedVariants: failedVariantsForRetry,
@@ -3244,14 +3270,14 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         record(finalVariantStates[variant]).imageStorageKey
       )
   ).length;
-  const captionTargets = variants.filter(
+  const captionTargets = imageSet === "social_post" ? variants.filter(
     variant =>
       record(finalVariantStates[variant]).status === "completed" &&
       record(finalVariantStates[variant]).lastRepairStatus !== "failed" &&
       storedSocialPostImageUrl(
         record(finalVariantStates[variant]).imageStorageKey
       )
-  );
+  ) : [];
   let photoCaptionWorkerJobId: string | null = null;
   if (captionTargets.length) {
     const captionRequestDigest = createHash("sha256")
@@ -3270,7 +3296,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
   return {
     runId: run.id,
     batchId: input.batchId,
-    operation: "staged_social_post_images_generation",
+    operation: operationName,
     status:
       autoRetry
         ? "queued"
@@ -5141,6 +5167,7 @@ type StagedSocialImageReference = {
 
 type StagedSocialPostImagesContext = {
   requestHash: string;
+  imageSet: "social_post" | "video_overlay";
   caption: string;
   language: "th" | "en";
   productBrand?: string;
@@ -5165,6 +5192,7 @@ function resolveStagedSocialPostImagesContext(input: {
   metadata: ReturnType<typeof parseStagedMetadata>;
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
+  imageSet?: "social_post" | "video_overlay";
 }): StagedSocialPostImagesContext {
   const pipeline = record(record(input.run.metadataJson).stagedPipeline);
   const socialCaption = record(pipeline.socialCaption);
@@ -5328,7 +5356,9 @@ function resolveStagedSocialPostImagesContext(input: {
   const adReferences = [...combinedReferences.values()];
   const adReferenceLabel = adReferences.map(source => source.label).join(", ");
   const adImageUrls = adReferences.map(source => source.imageUrl);
+  const imageSet = input.imageSet ?? "social_post";
   const requestHash = buildProductionStableHash({
+    ...(imageSet === "video_overlay" ? { imageSet } : {}),
     caption,
     hashtags: Array.isArray(socialCaption.hashtags)
       ? socialCaption.hashtags
@@ -5355,6 +5385,7 @@ function resolveStagedSocialPostImagesContext(input: {
   });
   return {
     requestHash,
+    imageSet,
     caption,
     language: captionSource.language,
     ...(productBrand ? { productBrand } : {}),

@@ -158,6 +158,28 @@ describe("FacebookReelsPublishCard", () => {
     expect(() => render(<FacebookReelsPublishCard runId="run-1" />)).not.toThrow();
   });
 
+  it("renders a selected transparent PNG into a separate vertical video-with-ad Reel", () => {
+    render(<FacebookReelsPublishCard
+      runId="run-1"
+      initialVideoOverlays={{
+        transparentTopFraction: 0.5625,
+        variants: {
+          caption_source: { status: "completed", imageUrl: "/overlay.png", sourceLabel: "Caption overlay" },
+        },
+      }}
+    />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "วิดีโอพร้อมโฆษณา" }));
+    expect(screen.getByRole("radio", { name: "ภาพจาก Caption" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Render วิดีโอพร้อมโฆษณา" }));
+
+    expect(mocks.mutate).toHaveBeenCalledWith({
+      runId: "run-1",
+      imageVariant: "caption_source",
+      compositionMode: "video_ad_overlay",
+    });
+  });
+
   it("selects the series Page for both formats and records only a deliberate override", () => {
     const linked = { ...mocks.readiness.pages[0], id: 44, label: "Series Page" };
     mocks.readiness.pages.push(linked);

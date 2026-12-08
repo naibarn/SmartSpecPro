@@ -160,6 +160,36 @@ export function resolveMarketplaceAutoReviewPhotoVariant(
   };
 }
 
+export function resolveMarketplaceAutoReviewVideoOverlayVariant(
+  metadataJson: unknown,
+  input: { tenantId: string; runId: string; variant: MarketplaceAutoReviewPhotoVariant },
+) {
+  const staged = record(record(metadataJson).stagedPipeline);
+  const socialCaption = record(staged.socialCaption);
+  const overlays = record(socialCaption.videoOverlays);
+  const image = record(record(overlays.variants)[input.variant]);
+  if (image.status !== "completed" || image.transparentTopFraction !== 0.5625) {
+    throw new Error("VIDEO_OVERLAY_VARIANT_NOT_COMPLETED");
+  }
+  const storageKey = text(image.imageStorageKey);
+  const prefix = `marketplace-auto-review/${safeTaskPart(input.tenantId)}/${safeTaskPart(input.runId)}/media/image/`;
+  const name = storageKey?.slice(prefix.length) ?? "";
+  const validKey = Boolean(
+    storageKey?.startsWith(prefix) &&
+    !storageKey.includes("..") &&
+    /^social-post-[a-zA-Z0-9_-]+-[a-z_]+-[a-f0-9]{64}\.png$/.test(name) &&
+    name.includes(`-${input.variant}-`),
+  );
+  if (!storageKey || !validKey) throw new Error("VIDEO_OVERLAY_VARIANT_SCOPE_MISMATCH");
+  return {
+    variant: input.variant,
+    storageKey,
+    imageUrl: photoPreviewUrl(storageKey),
+    sourceLabel: text(image.sourceLabel) ?? input.variant,
+    transparentTopFraction: 0.5625 as const,
+  };
+}
+
 export function composeFacebookPhotoPostCaption(input: {
   caption: string;
   hashtags: string[];

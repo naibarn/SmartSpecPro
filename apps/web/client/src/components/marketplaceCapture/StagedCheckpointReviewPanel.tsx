@@ -146,6 +146,35 @@ export type ReferenceManifestItem = {
   ageRange?: string | null;
 };
 
+type StagedSocialImageSet = {
+  batchId: string;
+  requestHash: string;
+  modelId: string;
+  aspectRatio: "4:5" | "9:16";
+  transparentTopFraction?: number | null;
+  characterReferenceIndex: number | null;
+  productReferenceIndex: number | null;
+  status: "queued" | "running" | "partial" | "failed" | "completed";
+  createdAt?: string;
+  updatedAt?: string;
+  variants: Record<
+    "caption_source" | "character_reference" | "product_reference",
+    {
+      status: "pending" | "running" | "completed" | "failed";
+      imageUrl: string | null;
+      sourceLabel: string;
+      errorCode?: string | null;
+      lastRepairStatus?: "failed" | "completed" | null;
+      lastRepairErrorCode?: string | null;
+      repairRequested?: boolean;
+      progress: number | null;
+      promptCreditsUsed: number | null;
+      imageCreditsUsed: number | null;
+      createdAt: string;
+    }
+  >;
+};
+
 export type StagedReviewState = {
   metadataInitializationPending?: boolean;
   runStatus?: string;
@@ -213,31 +242,8 @@ export type StagedReviewState = {
     shotId?: number | null;
     sourceLabel?: string;
     generatedAt?: string;
-    postImages?: {
-      batchId: string;
-      requestHash: string;
-      modelId: string;
-      aspectRatio: "4:5" | "9:16";
-      characterReferenceIndex: number | null;
-      productReferenceIndex: number | null;
-      status: "queued" | "running" | "partial" | "failed" | "completed";
-      variants: Record<
-        "caption_source" | "character_reference" | "product_reference",
-        {
-          status: "pending" | "running" | "completed" | "failed";
-          imageUrl: string | null;
-          sourceLabel: string;
-          errorCode?: string | null;
-          lastRepairStatus?: "failed" | "completed" | null;
-          lastRepairErrorCode?: string | null;
-          repairRequested?: boolean;
-          progress: number | null;
-          promptCreditsUsed: number | null;
-          imageCreditsUsed: number | null;
-          createdAt: string;
-        }
-      >;
-    } | null;
+    postImages?: StagedSocialImageSet | null;
+    videoOverlays?: StagedSocialImageSet | null;
     photoCaptions?: {
       status: "pending" | "queued" | "running" | "partial" | "completed" | "failed";
       updatedAt: string;
@@ -2629,6 +2635,7 @@ export function StagedCheckpointReviewPanel(props: {
     staged_prompt_generation: "สร้าง Prompt รายช็อต",
     staged_social_caption_generation: "สร้าง Caption สำหรับโพสต์",
     staged_social_post_images_generation: "สร้างภาพโพสต์โซเชียล 3 ภาพ",
+    staged_social_video_overlays_generation: "สร้าง PNG โปร่งใสสำหรับวิดีโอ 3 ภาพ",
     staged_person_detection: "ตรวจจับคนในภาพรายช็อต",
     sequential_shot_prompt_generation: "สร้าง Prompt รายช็อต",
     sequential_shot_regeneration: "สร้างภาพรายช็อต",
@@ -3865,6 +3872,8 @@ export function StagedCheckpointReviewPanel(props: {
               initialHashtags={props.state.socialCaption?.hashtags ?? []}
               initialPhotoCaptions={props.state.socialCaption?.photoCaptions?.variants ?? undefined}
               photoImagesRevision={photoImagesRevision}
+              initialVideoOverlays={props.state.socialCaption?.videoOverlays ?? undefined}
+              videoOverlaysRevision={props.state.socialCaption?.videoOverlays?.updatedAt}
             />
             {props.state.correctionRequired ? (
               <div

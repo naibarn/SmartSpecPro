@@ -126,6 +126,62 @@ describe("Marketplace Auto Review worker job admission", () => {
     ).not.toHaveProperty("productReferenceIndex");
   });
 
+  it("queues transparent video overlay generation as its own worker operation", async () => {
+    const operation = {
+      operation: "staged_social_video_overlays_generation" as const,
+      imageSet: "video_overlay" as const,
+      runId: "run-video-overlays",
+      batchId: "video-overlay-batch-1",
+      expectedRequestHash: "video-overlay-request-hash",
+      requestIdempotencyKey: "video-overlay-request-1",
+      modelId: "transparent-image-model",
+      aspectRatio: "9:16" as const,
+      variants: ["caption_source", "product_reference"] as const,
+    };
+    await enqueueMarketplaceAutoReviewWorkerJob({
+      tenantId: "tenant-marketplace",
+      userId: 42,
+      runId: operation.runId,
+      idempotencyKey: operation.requestIdempotencyKey,
+      operation,
+    });
+
+    const [{ definition }] = createControlPlaneJobMock.mock.calls[0];
+    expect(definition.input).toMatchObject(operation);
+    expect(() => validateJobDefinition(definition)).not.toThrow();
+
+    await executeMarketplaceAutoReviewWorkerJob({
+      job: marketplaceAutoReviewWorkerInputSchema.parse(operation),
+      tenantId: "tenant-marketplace",
+      userId: 42,
+      jobId: "worker-video-overlay-images",
+      reportProgress: vi.fn(),
+    });
+
+    expect(workerRuntimeMocks.createRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: operation.runId,
+        jobId: "worker-video-overlay-images",
+        schedulerSource: "worker_jobs:staged_social_video_overlays_generation",
+      })
+    );
+    expect(workerRuntimeMocks.generateSocialPostImages).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: operation.runId,
+        batchId: operation.batchId,
+        expectedRequestHash: operation.expectedRequestHash,
+        imageSet: "video_overlay",
+        aspectRatio: "9:16",
+        variants: operation.variants,
+        workerExecution: true,
+      })
+    );
+    expect(() => marketplaceAutoReviewWorkerInputSchema.parse({
+      ...operation,
+      aspectRatio: "4:5",
+    })).toThrow();
+  });
+
   it("queues and executes separate Facebook photo captions for selected image variants", async () => {
     const operation = {
       operation: "staged_social_photo_captions_generation" as const,

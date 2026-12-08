@@ -38,6 +38,16 @@ type PhotoCaptionEntry = {
   caption: string;
   hashtags: string[];
 };
+type VideoOverlayImageSet = {
+  transparentTopFraction: number | null;
+  variants: Partial<Record<PhotoVariant, {
+    status: string;
+    imageUrl: string | null;
+    sourceLabel: string;
+    errorCode?: string | null;
+    repairRequested?: boolean;
+  }>>;
+} | null;
 
 const STATUS_LABELS: Record<string, string> = {
   queued: "รอเริ่มเผยแพร่",
@@ -165,15 +175,18 @@ export function FacebookReelsPublishCard(props: {
   initialHashtags?: string[];
   initialPhotoCaptions?: Partial<Record<PhotoVariant, PhotoCaptionEntry>>;
   photoImagesRevision?: string;
+  initialVideoOverlays?: VideoOverlayImageSet;
+  videoOverlaysRevision?: string;
 }) {
   const [manualPage, setManualPage] = useState<{ runId: string; pageId: number } | null>(null);
   const [format, setFormat] = useState<"reel" | "photo">("reel");
   const [reelTargetPlatform, setReelTargetPlatform] = useState<"facebook" | "instagram">("facebook");
-  const [reelVideoSource, setReelVideoSource] = useState<"original" | "split_screen">("original");
+  const [reelVideoSource, setReelVideoSource] = useState<"original" | "split_screen" | "video_with_ad">("original");
   const [compositionImageVariant, setCompositionImageVariant] = useState<PhotoVariant>("caption_source");
   const [compositionJobToWatch, setCompositionJobToWatch] = useState<{
     jobId: string | null;
     imageVariant: PhotoVariant;
+    compositionMode: "split_screen" | "video_ad_overlay";
   } | null>(null);
   const [photoVariant, setPhotoVariant] = useState("caption_source");
   const [photoDrafts, setPhotoDrafts] = useState<
@@ -193,13 +206,15 @@ export function FacebookReelsPublishCard(props: {
     retry: false,
     refetchInterval: query => /^(FINAL_VIDEO_NOT_READY|PRIVATE_RENDER_ARTIFACT_UNAVAILABLE):/.test(query.state.data?.reason ?? "") ? 5_000 : false,
   });
-  const composition = trpc.marketplaceAutoReviewReels.composition.useQuery({ runId: props.runId, imageVariant: compositionImageVariant }, {
+  const compositionMode = reelVideoSource === "video_with_ad" ? "video_ad_overlay" : "split_screen";
+  const composition = trpc.marketplaceAutoReviewReels.composition.useQuery({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode }, {
     retry: false,
-    enabled: format === "reel" && reelVideoSource === "split_screen",
+    enabled: format === "reel" && reelVideoSource !== "original",
     refetchInterval: query => {
       const data = query.state.data;
       const watchingSubmittedJob = compositionJobToWatch !== null &&
         compositionJobToWatch.imageVariant === compositionImageVariant &&
+        compositionJobToWatch.compositionMode === compositionMode &&
         (!compositionJobToWatch.jobId || data?.jobId !== compositionJobToWatch.jobId);
       return data?.state === "running" || watchingSubmittedJob ? 3_000 : false;
     },
@@ -208,12 +223,12 @@ export function FacebookReelsPublishCard(props: {
   const composeReel = trpc.marketplaceAutoReviewReels.compose.useMutation({
     onSuccess: async (result, variables) => {
       setError(null);
-      setCompositionJobToWatch({ jobId: result.jobId, imageVariant: variables.imageVariant });
+      setCompositionJobToWatch({ jobId: result.jobId, imageVariant: variables.imageVariant, compositionMode: variables.compositionMode ?? "split_screen" });
       await composition.refetch();
     },
     onError: error => {
       setCompositionJobToWatch(null);
-      setError(error.message.replace(/^[A-Z0-9_]+:\s*/, "") || "สร้างวิดีโอแบ่งจอไม่สำเร็จ กรุณาลองใหม่");
+      setError(error.message.replace(/^[A-Z0-9_]+:\s*/, "") || "Render วิดีโอไม่สำเร็จ กรุณาลองใหม่");
     },
   });
   const reelDraftQuery = trpc.marketplaceAutoReviewReels.draft.useQuery({ runId: props.runId }, { retry: false });
@@ -349,7 +364,7 @@ export function FacebookReelsPublishCard(props: {
 
   useEffect(() => {
     const watchedJob = compositionJobToWatch;
-    if (!watchedJob?.jobId || watchedJob.imageVariant !== compositionImageVariant) return;
+    if (!watchedJob?.jobId || watchedJob.imageVariant !== compositionImageVariant || watchedJob.compositionMode !== compositionMode) return;
     const data = composition.data;
     if (
       data?.jobId === watchedJob.jobId &&
@@ -357,11 +372,17 @@ export function FacebookReelsPublishCard(props: {
     ) {
       setCompositionJobToWatch(current => current?.jobId === watchedJob.jobId ? null : current);
     }
-  }, [composition.data, compositionImageVariant, compositionJobToWatch]);
+  }, [composition.data, compositionImageVariant, compositionJobToWatch, compositionMode]);
 
   useEffect(() => {
     setPhotoDrafts({});
   }, [props.runId, props.photoImagesRevision]);
+
+  useEffect(() => {
+    if (format === "reel" && reelVideoSource === "video_with_ad" && props.videoOverlaysRevision) {
+      void composition.refetch();
+    }
+  }, [composition.refetch, format, props.videoOverlaysRevision, reelVideoSource]);
 
   const pagesForCurrentFormat = (format === "photo" ? photoReadiness.data?.pages : readiness.data?.pages) ?? [];
   const readyPages = pagesForCurrentFormat.filter(page => page.publishingReady &&
@@ -411,6 +432,16 @@ export function FacebookReelsPublishCard(props: {
     }
   }, [photoReadiness.data, compositionImageVariant]);
 
+  useEffect(() => {
+    if (reelVideoSource !== "video_with_ad") return;
+    const readyOverlayImages = props.initialVideoOverlays?.transparentTopFraction === 0.5625
+      ? Object.entries(props.initialVideoOverlays.variants).filter(([, image]) => image?.status === "completed" && image.imageUrl)
+      : [];
+    if (readyOverlayImages.length && !readyOverlayImages.some(([variant]) => variant === compositionImageVariant)) {
+      setCompositionImageVariant(readyOverlayImages[0][0] as PhotoVariant);
+    }
+  }, [compositionImageVariant, props.initialVideoOverlays, reelVideoSource]);
+
   const blockedPhotoVariants = useMemo(() => {
     const blocked = new Set<string>();
     for (const item of photoHistory.data ?? []) {
@@ -442,12 +473,24 @@ export function FacebookReelsPublishCard(props: {
   const parsedHashtags = useMemo(() => normalizedHashtags(hashtags), [hashtags]);
   const tooManyHashtags = parsedHashtags.length > AUTO_REVIEW_PUBLISH_MAX_HASHTAGS;
   const invalidHashtags = tooManyHashtags || parsedHashtags.some(tag => !AUTO_REVIEW_PUBLISH_HASHTAG.test(tag));
-  const selectedCompositionArtifactId = reelVideoSource === "split_screen" && composition.data?.state === "completed" ? composition.data.artifactId : undefined;
+  const readyVideoOverlayVariants = props.initialVideoOverlays?.transparentTopFraction === 0.5625
+    ? Object.entries(props.initialVideoOverlays.variants).flatMap(([variant, image]) =>
+        image?.status === "completed" && image.imageUrl
+          ? [{ variant: variant as PhotoVariant, imageUrl: image.imageUrl, sourceLabel: image.sourceLabel }]
+          : [])
+    : [];
+  const selectedCompositionArtifactId = reelVideoSource !== "original" && composition.data?.state === "completed"
+    ? composition.data.artifactId
+    : undefined;
   const sourceReady = reelVideoSource === "original"
     ? Boolean(readiness.data?.finalArtifactId)
     : Boolean(selectedCompositionArtifactId);
-  const selectedVideoSource = reelVideoSource === "split_screen" ? "split_screen" : "original";
-  const selectedVideoSourceLabel = reelVideoSource === "split_screen" ? "วิดีโอแบ่งจอ" : "วิดีโอรวมเดิม";
+  const selectedVideoSource = reelVideoSource === "video_with_ad"
+    ? "video_with_ad"
+    : reelVideoSource === "split_screen" ? "split_screen" : "original";
+  const selectedVideoSourceLabel = reelVideoSource === "video_with_ad"
+    ? "วิดีโอพร้อมโฆษณา"
+    : reelVideoSource === "split_screen" ? "วิดีโอแบ่งจอ" : "วิดีโอรวมเดิม";
   const selectedSourceHistory = (history.data ?? []).filter(item =>
     item.videoSource === selectedVideoSource &&
     (item.targetPlatform ?? "facebook") === reelTargetPlatform &&
@@ -700,7 +743,7 @@ export function FacebookReelsPublishCard(props: {
         affiliateMode: reelAffiliateMode,
         aiGenerated,
         commercialDisclosure,
-        ...(selectedCompositionArtifactId ? { compositionArtifactId: selectedCompositionArtifactId, compositionImageVariant } : {}),
+        ...(selectedCompositionArtifactId ? { compositionArtifactId: selectedCompositionArtifactId, compositionImageVariant, compositionMode } : {}),
         ...(reelAffiliateMode === "none" && !reelIsProductInspired ? { allowNoAffiliate } : {}),
       },
     });
@@ -716,7 +759,7 @@ export function FacebookReelsPublishCard(props: {
         affiliateMode: reelAffiliateMode,
         aiGenerated,
         commercialDisclosure,
-        ...(selectedCompositionArtifactId ? { compositionArtifactId: selectedCompositionArtifactId, compositionImageVariant } : {}),
+        ...(selectedCompositionArtifactId ? { compositionArtifactId: selectedCompositionArtifactId, compositionImageVariant, compositionMode } : {}),
         ...(reelAffiliateMode === "none" && !reelIsProductInspired ? { allowNoAffiliate } : {}),
       },
     });
@@ -745,7 +788,9 @@ export function FacebookReelsPublishCard(props: {
     if (typeof snapshot.compositionImageVariant === "string" && Object.hasOwn(PHOTO_VARIANT_LABELS, snapshot.compositionImageVariant)) {
       setCompositionImageVariant(snapshot.compositionImageVariant as PhotoVariant);
     }
-    setReelVideoSource(typeof snapshot.compositionArtifactId === "string" ? "split_screen" : "original");
+    setReelVideoSource(typeof snapshot.compositionArtifactId !== "string"
+      ? "original"
+      : snapshot.compositionMode === "video_ad_overlay" ? "video_with_ad" : "split_screen");
     setAffiliateMode(snapshot.affiliateMode);
     setAiGenerated(typeof snapshot.aiGenerated === "boolean" ? snapshot.aiGenerated : true);
     setCommercialDisclosure(typeof snapshot.commercialDisclosure === "string" ? snapshot.commercialDisclosure : "");
@@ -783,7 +828,11 @@ export function FacebookReelsPublishCard(props: {
         </HStack>
         <Heading level={3}>เผยแพร่ {reelTargetPlatform === "instagram" ? "Instagram" : "Facebook"} Reel</Heading>
         <Text type="supporting" color="secondary">
-          {reelVideoSource === "original" ? "โพสต์วิดีโอรวมของงานเดิม" : "โพสต์ Reel แบ่งจอเพิ่ม โดยวิดีโอรวมเดิมยังเลือกโพสต์ได้แยกต่างหาก"} พร้อม Caption และ Hashtag จากส่วน Caption สำหรับโพสต์โซเชียล
+          {reelVideoSource === "original"
+            ? "โพสต์วิดีโอรวมของงานเดิม"
+            : reelVideoSource === "video_with_ad"
+              ? "โพสต์วิดีโอแนวตั้งที่ render พร้อม PNG โฆษณาซ้อนด้านล่าง"
+              : "โพสต์ Reel แบ่งจอเพิ่ม โดยวิดีโอรวมเดิมยังเลือกโพสต์ได้แยกต่างหาก"} พร้อม Caption และ Hashtag จากส่วน Caption สำหรับโพสต์โซเชียล
         </Text>
         {readiness.isLoading ? <Text>กำลังตรวจความพร้อมเผยแพร่</Text> : null}
         {readiness.isError ? (
@@ -814,11 +863,12 @@ export function FacebookReelsPublishCard(props: {
         <RadioList
           label="เลือกวิดีโอสำหรับโพสต์ Reel"
           value={reelVideoSource}
-          onChange={value => setReelVideoSource(value as "original" | "split_screen")}
+          onChange={value => setReelVideoSource(value as "original" | "split_screen" | "video_with_ad")}
           orientation="horizontal"
         >
           <RadioListItem value="original" label="วิดีโอ" description="โพสต์วิดีโอรวมของทุกช็อต" />
           <RadioListItem value="split_screen" label="วิดีโอแบบแบ่งจอ 1:1" description="สร้างโพสต์วิดีโอเพิ่มแบบสี่เหลี่ยม โดยวางวิดีโอซ้ายและภาพที่เลือกขวา" />
+          <RadioListItem value="video_with_ad" label="วิดีโอพร้อมโฆษณา" description="ซ้อน PNG โปร่งใสด้านล่างบนวิดีโอแนวตั้ง 9:16" />
         </RadioList>
         {reelVideoSource === "original" && readiness.data?.finalVideoUrl ? (
           <video src={readiness.data.finalVideoUrl} controls playsInline style={{ aspectRatio: "9 / 16", borderRadius: "var(--radius-md)", maxHeight: "min(70vh, calc(var(--spacing-12) * 12))", width: "auto" }} />
@@ -857,8 +907,8 @@ export function FacebookReelsPublishCard(props: {
               isLoading={composeReel.isPending || composition.data?.state === "running"}
               isDisabled={!readyPhotoVariants.some(image => image.variant === compositionImageVariant) || composeReel.isPending || composition.data?.state === "running"}
               onClick={() => {
-                setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant });
-                composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant });
+                setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant, compositionMode: "split_screen" });
+                composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode: "split_screen" });
               }}
             />
             {composition.isError ? <Banner title="ตรวจสถานะ Reel แบ่งจอไม่สำเร็จ" collapsible={false}><Text>โหลดสถานะใหม่ก่อนเผยแพร่</Text></Banner> : null}
@@ -868,6 +918,58 @@ export function FacebookReelsPublishCard(props: {
               <VStack gap={1}>
                 <Text type="label">พรีวิว Reel ที่จะเผยแพร่เพิ่ม</Text>
                 <video src={composition.data.videoUrl} controls playsInline style={{ aspectRatio: "1 / 1", borderRadius: "var(--radius-md)", maxHeight: "min(70vh, calc(var(--spacing-12) * 12))", width: "min(100%, calc(var(--spacing-12) * 12))" }} />
+              </VStack>
+            ) : null}
+          </VStack>
+        ) : null}
+        {reelVideoSource === "video_with_ad" ? (
+          <VStack gap={2}>
+            <Text type="supporting" color="secondary">
+              เลือก PNG โปร่งใสที่สร้างไว้ในขั้นตอนก่อนหน้า แล้ว render แยกเป็นวิดีโอแนวตั้ง 9:16 โดยวิดีโอเดิมอยู่เต็มเฟรมและโฆษณาซ้อนเฉพาะส่วนล่าง วิดีโอและภาพต้นฉบับไม่ถูกแก้ไข ใช้ได้กับ Facebook Reels และ Instagram Reels
+            </Text>
+            {readyVideoOverlayVariants.length ? (
+              <RadioList
+                label="เลือก PNG โฆษณาที่จะซ้อนในวิดีโอ"
+                value={compositionImageVariant}
+                onChange={value => setCompositionImageVariant(value as PhotoVariant)}
+                orientation="horizontal"
+                controlStyle={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, calc(var(--spacing-12) * 4.5)), calc(var(--spacing-12) * 4.5)))" }}
+              >
+                {readyVideoOverlayVariants.map(image => (
+                  <RadioListItem key={`overlay-${image.variant}`} value={image.variant} align="first-line" label={PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel} description={
+                    <AuthenticatedMediaImage src={image.imageUrl} alt={`PNG โปร่งใส · ${image.sourceLabel}`} style={{ aspectRatio: "9 / 16", background: "var(--color-surface-subtle)", borderRadius: "var(--radius-md)", objectFit: "contain", width: "min(100%, calc(var(--spacing-12) * 3.5))" }} />
+                  } />
+                ))}
+              </RadioList>
+            ) : (
+              <Text>ยังไม่มี PNG โปร่งใสที่พร้อมใช้ กลับไปสร้างภาพในหัวข้อ “PNG โปร่งใสสำหรับวิดีโอ” ก่อน</Text>
+            )}
+            {Object.entries(props.initialVideoOverlays?.variants ?? {}).filter(([, image]) => image?.status === "failed").map(([variant, image]) => (
+              <Text key={`overlay-failed-${variant}`} type="supporting" color="primary">
+                {PHOTO_VARIANT_LABELS[variant] ?? variant}: {marketplaceSocialImageFailureMessage(image?.errorCode)} กลับไปสร้าง PNG นี้ใหม่เฉพาะใบ
+              </Text>
+            ))}
+            <Button
+              label={composition.data?.state === "running"
+                ? "กำลัง render วิดีโอพร้อมโฆษณา"
+                : composition.data?.state === "completed"
+                  ? "Render ใหม่ด้วย PNG ที่เลือก"
+                  : "Render วิดีโอพร้อมโฆษณา"}
+              variant="secondary"
+              isLoading={composeReel.isPending || composition.data?.state === "running"}
+              isDisabled={!readyVideoOverlayVariants.some(image => image.variant === compositionImageVariant) || composeReel.isPending || composition.data?.state === "running"}
+              onClick={() => {
+                setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant, compositionMode: "video_ad_overlay" });
+                composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode: "video_ad_overlay" });
+              }}
+            />
+            {composition.isError ? <Banner title="ตรวจสถานะวิดีโอพร้อมโฆษณาไม่สำเร็จ" collapsible={false}><Text>โหลดสถานะใหม่ก่อนเผยแพร่</Text></Banner> : null}
+            {composition.data?.state === "running" ? <Text>กำลังซ้อน PNG และ render วิดีโอแนวตั้ง 9:16 · {composition.data.progress}%</Text> : null}
+            {composition.data?.state === "failed" ? <Banner title="Render วิดีโอพร้อมโฆษณาไม่สำเร็จ" collapsible={false}><Text>ลอง render ใหม่ได้ โดยวิดีโอรวมเดิมและ PNG ต้นฉบับยังพร้อมใช้งาน</Text></Banner> : null}
+            {composition.data?.state === "completed" ? (
+              <VStack gap={1}>
+                <Text type="label">พรีวิววิดีโอพร้อมโฆษณา</Text>
+                <video src={composition.data.videoUrl} controls playsInline style={{ aspectRatio: "9 / 16", borderRadius: "var(--radius-md)", maxHeight: "min(70vh, calc(var(--spacing-12) * 12))", width: "auto" }} />
               </VStack>
             ) : null}
           </VStack>
@@ -945,7 +1047,7 @@ export function FacebookReelsPublishCard(props: {
         </Text>
         {selectedSourceAlreadyPublished ? (
           <Banner title={`${selectedVideoSourceLabel}เผยแพร่แล้ว`} collapsible={false}>
-            <Text>ปิดการเผยแพร่ซ้ำสำหรับวิดีโอชนิดนี้และ Facebook Page นี้แล้ว สถานะของวิดีโอรวมเดิมกับวิดีโอแบ่งจอแยกจากกัน</Text>
+            <Text>ปิดการเผยแพร่ซ้ำสำหรับวิดีโอชนิดนี้และปลายทางนี้แล้ว สถานะวิดีโอรวม วิดีโอแบ่งจอ และวิดีโอพร้อมโฆษณาแยกจากกัน</Text>
           </Banner>
         ) : activePublication ? (
           <Banner title={`${selectedVideoSourceLabel}มีงานเผยแพร่ค้างอยู่`} collapsible={false}>
@@ -970,7 +1072,7 @@ export function FacebookReelsPublishCard(props: {
           const status = String(item.status);
           return (
             <VStack key={item.id} gap={1}>
-              <Text type="label">{isInstagram ? "Instagram" : "Facebook"} · {item.videoSource === "split_screen" ? "Reel แบ่งจอ" : "Reel วิดีโอรวม"} · {STATUS_LABELS[status] ?? status}</Text>
+              <Text type="label">{isInstagram ? "Instagram" : "Facebook"} · {item.videoSource === "video_with_ad" ? "Reel วิดีโอพร้อมโฆษณา" : item.videoSource === "split_screen" ? "Reel แบ่งจอ" : "Reel วิดีโอรวม"} · {STATUS_LABELS[status] ?? status}</Text>
               {status === "scheduled" && item.scheduledAt ? <Text type="supporting">กำหนดเผยแพร่ {formatScheduledAt(item.scheduledAt)}</Text> : null}
               <Text type="supporting">Affiliate: {String(item.affiliateLinkStatus)}{item.affiliateCommentStatus ? ` · คอมเมนต์: ${COMMENT_STATUS_LABELS[String(item.affiliateCommentStatus)] ?? String(item.affiliateCommentStatus)}` : ""} · การเปิดเผยเชิงพาณิชย์: {String(item.commercialDisclosureStatus)} · การระบุยอดขาย: {String(item.attributionVerificationStatus)}</Text>
               {!isInstagram && item.affiliateCommentStatus === "waiting_for_facebook" ? <Banner title="รอ Facebook ประมวลผลก่อนส่ง Affiliate Link" collapsible={false}><Text>โพสต์เผยแพร่แล้ว ระบบกำลังตรวจสถานะกับ Facebook และจะส่งลิงก์ในความคิดเห็นแรกเมื่อสถานะพร้อมและคงที่ การรอนี้ไม่เปลี่ยนสถานะการเผยแพร่โพสต์</Text></Banner> : null}

@@ -9,6 +9,8 @@ const SOCIAL_IMAGE_FAILURE_MESSAGES: Record<string, string> = {
     "โมเดลนี้รองรับภาพอ้างอิงไม่ครบตามที่งานต้องใช้ กรุณาเลือกโมเดลอื่น",
   MARKETPLACE_SOCIAL_POST_IMAGE_ASPECT_RATIO_UNSUPPORTED:
     "โมเดลนี้ไม่รองรับสัดส่วนภาพที่เลือก กรุณาเลือกโมเดลหรือสัดส่วนใหม่",
+  MARKETPLACE_SOCIAL_POST_IMAGE_TRANSPARENCY_UNSUPPORTED:
+    "โมเดลนี้ไม่รองรับพื้นหลังโปร่งใส กรุณาเลือกโมเดลจากรายการ PNG โปร่งใส",
   MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_PRICING_INVALID:
     "ระบบยังไม่มีข้อมูลราคาเครดิตของโมเดลนี้ กรุณาเลือกโมเดลอื่น",
   MARKETPLACE_SOCIAL_POST_IMAGE_INSUFFICIENT_CREDITS:

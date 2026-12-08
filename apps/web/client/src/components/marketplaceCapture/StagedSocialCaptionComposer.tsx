@@ -55,6 +55,22 @@ const ACTIVE_JOB_STATUSES = new Set([
   "retry_scheduled",
 ]);
 
+function modelSupportsTransparentBackground(model: { configJson?: unknown }) {
+  const config = model.configJson && typeof model.configJson === "object"
+    ? model.configJson as Record<string, unknown>
+    : {};
+  const fields = Array.isArray(config.inputFields) ? config.inputFields : [];
+  return fields.some(value => {
+    if (!value || typeof value !== "object") return false;
+    const field = value as Record<string, unknown>;
+    if (field.key !== "background" || !Array.isArray(field.options)) return false;
+    return field.options.some(option => Boolean(
+      option && typeof option === "object" &&
+      (option as Record<string, unknown>).value === "transparent"
+    ));
+  });
+}
+
 function AffiliateLinkRow(props: { url: string; index: number }) {
   const clipboard = useClipboard({ announce: "คัดลอกลิงก์ Affiliate แล้ว" });
 
@@ -116,6 +132,7 @@ export function StagedSocialCaptionComposer(props: {
 }) {
   const [selectedSource, setSelectedSource] = useState("");
   const [selectedImageModel, setSelectedImageModel] = useState("");
+  const [selectedOverlayImageModel, setSelectedOverlayImageModel] = useState("");
   const [repairInstructions, setRepairInstructions] = useState<
     Partial<Record<SocialImageVariant, string>>
   >({});
@@ -181,7 +198,19 @@ export function StagedSocialCaptionComposer(props: {
       }),
     [imageModelsQuery.data?.models, requiredReferenceCount, selectedAspectRatio]
   );
+  const videoOverlayModels = useMemo(
+    () => (imageModelsQuery.data?.models ?? []).filter(model => {
+      const maxReferences = Number(model.maxReferenceImages ?? 0);
+      const ratios = Array.isArray(model.aspectRatios)
+        ? model.aspectRatios.filter((ratio): ratio is string => typeof ratio === "string")
+        : [];
+      return maxReferences >= requiredReferenceCount && ratios.includes("9:16") &&
+        modelSupportsTransparentBackground(model);
+    }),
+    [imageModelsQuery.data?.models, requiredReferenceCount]
+  );
   const postImages = props.state?.socialCaption?.postImages ?? null;
+  const videoOverlays = props.state?.socialCaption?.videoOverlays ?? null;
   const latestPostImagesJob = (props.state?.workerOperations ?? []).find(
     operation => operation.operation === "staged_social_post_images_generation"
   );
@@ -194,6 +223,17 @@ export function StagedSocialCaptionComposer(props: {
     (["queued", "running"].includes(postImages?.status ?? "") &&
       (!latestPostImagesJob ||
         ACTIVE_JOB_STATUSES.has(latestPostImagesJob.status)));
+  const latestVideoOverlayJob = (props.state?.workerOperations ?? []).find(
+    operation => operation.operation === "staged_social_video_overlays_generation"
+  );
+  const activeVideoOverlayJob =
+    (props.state?.workerOperations ?? []).some(
+      operation =>
+        operation.operation === "staged_social_video_overlays_generation" &&
+        ACTIVE_JOB_STATUSES.has(operation.status)
+    ) ||
+    (["queued", "running"].includes(videoOverlays?.status ?? "") &&
+      (!latestVideoOverlayJob || ACTIVE_JOB_STATUSES.has(latestVideoOverlayJob.status)));
   const activeCaptionJob = (props.state?.workerOperations ?? []).some(
     operation =>
       operation.operation === "staged_social_caption_generation" &&
@@ -289,6 +329,8 @@ export function StagedSocialCaptionComposer(props: {
               : message.includes("MODEL_UNAVAILABLE") ||
                   message.includes("ASPECT_RATIO_UNSUPPORTED")
                 ? "โมเดลภาพนี้ไม่พร้อมใช้กับอัตราส่วนที่เลือก กรุณาเลือกโมเดลหรืออัตราส่วนใหม่"
+                : message.includes("TRANSPARENCY_UNSUPPORTED")
+                  ? "โมเดลนี้ไม่รองรับพื้นหลังโปร่งใส กรุณาเลือกโมเดลจากรายการ PNG โปร่งใส"
                 : message.includes("REFERENCE_LIMIT")
                   ? "โมเดลที่เลือกไม่รองรับภาพอ้างอิงครบตาม job กรุณาเลือกโมเดลที่รองรับภาพอ้างอิงได้มากขึ้น"
                   : message.includes("in_progress")
@@ -354,6 +396,16 @@ export function StagedSocialCaptionComposer(props: {
     setSelectedImageModel(imageModels[0]?.modelId ?? "");
   }, [imageModels, selectedImageModel]);
 
+  useEffect(() => {
+    if (
+      selectedOverlayImageModel &&
+      videoOverlayModels.some(model => model.modelId === selectedOverlayImageModel)
+    ) {
+      return;
+    }
+    setSelectedOverlayImageModel(videoOverlayModels[0]?.modelId ?? "");
+  }, [selectedOverlayImageModel, videoOverlayModels]);
+
   if (!props.state) return null;
 
   const generateCaption = () => {
@@ -371,6 +423,7 @@ export function StagedSocialCaptionComposer(props: {
   };
 
   const generateSocialPostImages = (options?: {
+    imageSet?: "social_post" | "video_overlay";
     batchId?: string;
     expectedRequestHash?: string;
     variants?: SocialImageVariant[];
@@ -379,7 +432,10 @@ export function StagedSocialCaptionComposer(props: {
     replaceCompletedVariants?: boolean;
     repairInstructions?: Partial<Record<SocialImageVariant, string>>;
   }) => {
-    const modelId = options?.modelId ?? selectedImageModel;
+    const imageSet = options?.imageSet ?? "social_post";
+    const modelId = options?.modelId ?? (imageSet === "video_overlay"
+      ? selectedOverlayImageModel
+      : selectedImageModel);
     if (!hasCaption || !props.state?.stateDigest || !modelId) {
       return;
     }
@@ -393,7 +449,8 @@ export function StagedSocialCaptionComposer(props: {
         : {}),
       requestIdempotencyKey: crypto.randomUUID(),
       modelId,
-      aspectRatio: options?.aspectRatio ?? selectedAspectRatio,
+      aspectRatio: options?.aspectRatio ?? (imageSet === "video_overlay" ? "9:16" : selectedAspectRatio),
+      ...(imageSet === "video_overlay" ? { imageSet } : {}),
       ...(options?.replaceCompletedVariants
         ? { replaceCompletedVariants: true }
         : {}),
@@ -431,14 +488,15 @@ export function StagedSocialCaptionComposer(props: {
 
   const downloadSocialImage = async (
     imageUrl: string,
-    variant: SocialImageVariant
+    variant: SocialImageVariant,
+    imageSet: "social_post" | "video_overlay" = "social_post"
   ) => {
     try {
       const blob = await fetchAuthenticatedMedia(imageUrl);
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = objectUrl;
-      anchor.download = `smartaihub-social-${variant.replaceAll("_", "-")}.png`;
+      anchor.download = `smartaihub-${imageSet === "video_overlay" ? "video-overlay" : "social"}-${variant.replaceAll("_", "-")}.png`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -811,6 +869,124 @@ export function StagedSocialCaptionComposer(props: {
               </Grid>
             </VStack>
           ) : null}
+          <VStack gap={3}>
+            <Heading level={4}>PNG โปร่งใสสำหรับวิดีโอ · 3 ภาพ</Heading>
+            <Text type="supporting" color="secondary">
+              สร้างแยกจากภาพโพสต์ชุดเดิม เป็น PNG แนวตั้ง 9:16 โดยส่วนบน 56.25% โปร่งใสจริง และวางภาพโฆษณาเฉพาะส่วนล่าง 43.75% สำหรับซ้อนบนวิดีโอที่รวมช็อตแล้ว ระบบคงข้อกำหนดให้ใช้เครื่องหมายแบรนด์เฉพาะบนผลิตภัณฑ์หรือบรรจุภัณฑ์ตามภาพอ้างอิง
+            </Text>
+            <Selector
+              label="โมเดล AI ที่รองรับ PNG พื้นหลังโปร่งใส"
+              options={videoOverlayModels.map(model => ({
+                value: model.modelId,
+                label: `${model.name} · ${model.provider}`,
+              }))}
+              value={selectedOverlayImageModel}
+              onChange={setSelectedOverlayImageModel}
+              placeholder="เลือกโมเดลที่รองรับ PNG โปร่งใส"
+              emptyText={imageModelsQuery.isLoading
+                ? "กำลังโหลดโมเดลภาพ"
+                : `ไม่มีโมเดลที่รองรับ PNG โปร่งใส ภาพอ้างอิง ${requiredReferenceCount} ภาพ และอัตราส่วน 9:16`}
+              isLoading={imageModelsQuery.isLoading}
+              isDisabled={activeVideoOverlayJob || videoOverlayModels.length === 0}
+              hasSearch={videoOverlayModels.length > 8}
+              searchPlaceholder="ค้นหาโมเดล PNG โปร่งใส"
+              width="100%"
+            />
+            <HStack hAlign="end" wrap="wrap">
+              <Button
+                label={videoOverlays ? "สร้าง PNG โปร่งใสชุดใหม่ 3 ภาพ" : "สร้าง PNG โปร่งใส 3 ภาพ"}
+                variant="secondary"
+                isLoading={postImagesMutation.isPending || activeVideoOverlayJob}
+                isDisabled={!hasCaption || !props.state.stateDigest || !selectedOverlayImageModel || activeVideoOverlayJob}
+                onClick={() => generateSocialPostImages({ imageSet: "video_overlay" })}
+              />
+            </HStack>
+            {activeVideoOverlayJob ? (
+              <Text type="supporting" color="secondary">
+                กำลังสร้าง PNG โปร่งใส — แต่ละภาพจะแสดงเมื่อสร้างและบันทึกเสร็จ
+              </Text>
+            ) : latestVideoOverlayJob?.status === "failed" ? (
+              <Text type="supporting" color="secondary">
+                งานสร้าง PNG โปร่งใสครั้งก่อนล้มเหลว สามารถสร้างใหม่ได้
+              </Text>
+            ) : null}
+            {videoOverlays ? (
+              <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
+                {SOCIAL_IMAGE_VARIANTS.map(variant => {
+                  const image = videoOverlays.variants[variant.key];
+                  const canRetry = image?.status === "failed" ||
+                    ((image?.status === "pending" || image?.status === "running") &&
+                      Boolean(latestVideoOverlayJob && !ACTIVE_JOB_STATUSES.has(latestVideoOverlayJob.status)));
+                  return (
+                    <Card key={`video-overlay-${variant.key}`} variant="muted">
+                      <VStack gap={2}>
+                        <Heading level={5}>{variant.label}</Heading>
+                        {image?.status === "failed" ? (
+                          <Text type="supporting" color="secondary">
+                            สาเหตุ: {marketplaceSocialImageFailureMessage(image.errorCode)}
+                          </Text>
+                        ) : null}
+                        {image?.status === "completed" && image.imageUrl ? (
+                          <AuthenticatedMediaImage
+                            src={image.imageUrl}
+                            alt={`PNG โปร่งใส · ${variant.label}`}
+                            style={{ aspectRatio: "9 / 16", background: "var(--color-surface-subtle)", borderRadius: "var(--radius-md)", objectFit: "contain", width: "100%" }}
+                          />
+                        ) : (
+                          <Text type="supporting" color="secondary">
+                            {image?.status === "running" || image?.status === "pending"
+                              ? image.status === "running" && image.progress !== null
+                                ? `กำลังสร้างภาพนี้ (${image.progress}%)`
+                                : "กำลังสร้างภาพนี้"
+                              : canRetry ? "สร้างภาพนี้ไม่สำเร็จ สามารถลองใหม่ได้" : "รอสร้างภาพ"}
+                          </Text>
+                        )}
+                        {image?.status === "completed" && image.imageUrl ? (
+                          <VStack gap={1}>
+                            <Button
+                              label="ดาวน์โหลด PNG โปร่งใส"
+                              variant="secondary"
+                              onClick={() => void downloadSocialImage(image.imageUrl!, variant.key, "video_overlay")}
+                            />
+                            <Button
+                              label="สร้าง PNG นี้ใหม่เฉพาะใบ"
+                              variant="secondary"
+                              isLoading={postImagesMutation.isPending}
+                              isDisabled={!videoOverlays.requestHash || !videoOverlays.modelId || activeVideoOverlayJob || postImagesMutation.isPending}
+                              onClick={() => generateSocialPostImages({
+                                imageSet: "video_overlay",
+                                batchId: videoOverlays.batchId,
+                                expectedRequestHash: videoOverlays.requestHash,
+                                variants: [variant.key],
+                                modelId: videoOverlays.modelId,
+                                aspectRatio: "9:16",
+                                replaceCompletedVariants: true,
+                              })}
+                            />
+                          </VStack>
+                        ) : canRetry && !activeVideoOverlayJob ? (
+                          <Button
+                            label="ลองสร้าง PNG นี้ใหม่"
+                            variant="secondary"
+                            isLoading={postImagesMutation.isPending}
+                            isDisabled={!videoOverlays.requestHash || !videoOverlays.modelId || postImagesMutation.isPending}
+                            onClick={() => generateSocialPostImages({
+                              imageSet: "video_overlay",
+                              batchId: videoOverlays.batchId,
+                              expectedRequestHash: videoOverlays.requestHash,
+                              variants: [variant.key],
+                              modelId: videoOverlays.modelId,
+                              aspectRatio: "9:16",
+                            })}
+                          />
+                        ) : null}
+                      </VStack>
+                    </Card>
+                  );
+                })}
+              </Grid>
+            ) : null}
+          </VStack>
           {postImages ? (
             <VStack gap={2}>
               <Heading level={4}>Caption Facebook แยกตามภาพ</Heading>

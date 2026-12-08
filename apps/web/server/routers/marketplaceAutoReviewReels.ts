@@ -47,6 +47,7 @@ const snapshotSchema = z.object({
   allowNoAffiliate: z.boolean().optional(),
   compositionArtifactId: z.string().uuid().optional(),
   compositionImageVariant: z.enum(["caption_source", "character_reference", "product_reference"]).optional(),
+  compositionMode: z.enum(["split_screen", "video_ad_overlay"]).optional(),
 }).strict();
 
 export const marketplaceAutoReviewReelsRouter = router({
@@ -56,6 +57,7 @@ export const marketplaceAutoReviewReelsRouter = router({
   composition: reelsProcedure.input(z.object({
     runId: z.string().trim().min(1).max(64),
     imageVariant: marketplaceAutoReviewReelsCompositionInputSchema.shape.imageVariant,
+    compositionMode: marketplaceAutoReviewReelsCompositionInputSchema.shape.compositionMode,
   }).strict()).query(({ ctx, input }) => getMarketplaceAutoReviewReelsComposition({
     tenantId: ctx.tenantId, userId: ctx.user.id, ...input,
   })),
@@ -63,6 +65,7 @@ export const marketplaceAutoReviewReelsRouter = router({
   compose: reelsProcedure.input(z.object({
     runId: z.string().trim().min(1).max(64),
     imageVariant: marketplaceAutoReviewReelsCompositionInputSchema.shape.imageVariant,
+    compositionMode: marketplaceAutoReviewReelsCompositionInputSchema.shape.compositionMode,
   }).strict()).mutation(({ ctx, input }) => startMarketplaceAutoReviewReelsComposition({
     tenantId: ctx.tenantId, userId: ctx.user.id, ...input,
   })),
@@ -187,7 +190,11 @@ export const marketplaceAutoReviewReelsRouter = router({
           pageId: row.pageId,
           targetPlatform: (metadata.snapshot as Record<string, unknown> | null)?.targetPlatform === "instagram" ? "instagram" as const : "facebook" as const,
           status: recoveredStatus ?? metadata.videoPublicationStatus ?? row.status,
-          videoSource: typeof (metadata.snapshot as Record<string, unknown> | null)?.compositionArtifactId === "string" ? "split_screen" as const : "original" as const,
+          videoSource: (metadata.snapshot as Record<string, unknown> | null)?.compositionMode === "video_ad_overlay"
+            ? "video_with_ad" as const
+            : typeof (metadata.snapshot as Record<string, unknown> | null)?.compositionArtifactId === "string"
+              ? "split_screen" as const
+              : "original" as const,
           scheduledAt: row.scheduledAt,
           affiliateLinkStatus: metadata.affiliateLinkStatus ?? "unknown",
           affiliateCommentStatus: metadata.affiliateCommentStatus ?? null,

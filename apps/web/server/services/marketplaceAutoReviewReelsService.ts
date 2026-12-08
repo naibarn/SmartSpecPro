@@ -52,7 +52,10 @@ import {
 import {
   saveMarketplaceAutoReviewUnpublishedDraft,
 } from "./marketplaceAutoReviewDraftService";
-import { resolveMarketplaceAutoReviewPhotoVariant } from "./marketplaceAutoReviewPhotoPostService";
+import {
+  resolveMarketplaceAutoReviewPhotoVariant,
+  resolveMarketplaceAutoReviewVideoOverlayVariant,
+} from "./marketplaceAutoReviewPhotoPostService";
 
 export const MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE = "social.facebook.reels.publish";
 const MARKETPLACE_REELS_CONTRACT_VERSION = "feature-186-v1";
@@ -89,6 +92,7 @@ const publishSnapshotSchema = z.object({
   allowNoAffiliate: z.boolean().optional(),
   compositionArtifactId: z.string().uuid().optional(),
   compositionImageVariant: z.enum(["caption_source", "character_reference", "product_reference"]).optional(),
+  compositionMode: z.enum(["split_screen", "video_ad_overlay"]).optional(),
 }).strict();
 
 type RunMetadata = Record<string, any>;
@@ -183,6 +187,7 @@ async function loadAuthoritativePackage(input: {
   runId: string;
   compositionArtifactId?: string;
   compositionImageVariant?: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
+  compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
 }) {
   const [run] = await input.db.select().from(marketplaceAutoReviewRuns).where(and(
     eq(marketplaceAutoReviewRuns.id, input.runId),
@@ -296,6 +301,12 @@ async function loadAuthoritativePackage(input: {
     ) {
       fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "Split-screen Reel ไม่ตรงกับวิดีโอรวมของงานนี้");
     }
+    const compositionMode = composition.compositionMode === "video_ad_overlay"
+      ? "video_ad_overlay"
+      : "split_screen";
+    if (input.compositionMode && input.compositionMode !== compositionMode) {
+      fail("REELS_COMPOSITION_MODE_MISMATCH", "ชนิดวิดีโอที่เลือกไม่ตรงกับไฟล์ที่ render ไว้");
+    }
     const imageVariant = composition.imageVariant;
     if (!["caption_source", "character_reference", "product_reference"].includes(String(imageVariant))) {
       fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ข้อมูลภาพของ Split-screen Reel ไม่ถูกต้อง");
@@ -303,15 +314,23 @@ async function loadAuthoritativePackage(input: {
     if (input.compositionImageVariant && input.compositionImageVariant !== imageVariant) {
       fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ภาพที่เลือกไม่ตรงกับ Split-screen Reel ที่ render ไว้");
     }
-    let currentImage: ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>;
+    let currentImage:
+      | ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>
+      | ReturnType<typeof resolveMarketplaceAutoReviewVideoOverlayVariant>;
     try {
-      currentImage = resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, {
-        tenantId: input.tenantId,
-        runId: run.id,
-        variant: imageVariant as "caption_source" | "character_reference" | "product_reference",
-      });
+      currentImage = compositionMode === "video_ad_overlay"
+        ? resolveMarketplaceAutoReviewVideoOverlayVariant(run.metadataJson, {
+            tenantId: input.tenantId,
+            runId: run.id,
+            variant: imageVariant as "caption_source" | "character_reference" | "product_reference",
+          })
+        : resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, {
+            tenantId: input.tenantId,
+            runId: run.id,
+            variant: imageVariant as "caption_source" | "character_reference" | "product_reference",
+          });
     } catch {
-      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปโพสต์ที่ใช้สร้าง Split-screen Reel ไม่มีแล้ว");
+      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปที่ใช้สร้างวิดีโอโฆษณาไม่มีแล้ว กรุณา render ใหม่");
     }
     if (currentImage.storageKey !== composition.imageStorageKey || !/^[a-f0-9]{64}$/.test(String(composition.imageChecksum ?? ""))) {
       fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปโพสต์เปลี่ยนไปแล้ว กรุณา render Split-screen Reel ใหม่");
@@ -319,9 +338,11 @@ async function loadAuthoritativePackage(input: {
     selectedArtifact = candidate;
     selectedExpectedChecksum = nonemptyString(composition.checksumSha256)?.toLowerCase() ?? "";
     selectedExpectedSize = Number(composition.sizeBytes ?? 0);
-    if (!/^[a-f0-9]{64}$/.test(selectedExpectedChecksum) || !Number.isSafeInteger(selectedExpectedSize) || selectedExpectedSize <= 0 || selectedExpectedSize > MAX_REELS_BYTES || composition.contentType !== "video/mp4" || composition.width !== 1080 || composition.height !== 1080) {
+    const expectedHeight = compositionMode === "video_ad_overlay" ? 1920 : 1080;
+    if (!/^[a-f0-9]{64}$/.test(selectedExpectedChecksum) || !Number.isSafeInteger(selectedExpectedSize) || selectedExpectedSize <= 0 || selectedExpectedSize > MAX_REELS_BYTES || composition.contentType !== "video/mp4" || composition.width !== 1080 || composition.height !== expectedHeight) {
       fail("REELS_COMPOSITION_INTEGRITY_METADATA_MISSING", "ข้อมูลยืนยันไฟล์ Split-screen Reel ไม่ครบ");
     }
+    composition.compositionMode = compositionMode;
   }
   return {
     run, caption, hashtags, affiliateUrl, contentMode, renderJob,
@@ -340,10 +361,17 @@ function compositionInputFingerprint(input: {
   sourceVideoChecksum: string;
   imageVariant: string;
   imageStorageKey: string;
+  compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
 }) {
+  const mode = input.compositionMode ?? "split_screen";
   return hashJson({
     version: MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
-    ...input,
+    runId: input.runId,
+    sourceVideoArtifactId: input.sourceVideoArtifactId,
+    sourceVideoChecksum: input.sourceVideoChecksum,
+    imageVariant: input.imageVariant,
+    imageStorageKey: input.imageStorageKey,
+    ...(mode === "video_ad_overlay" ? { compositionMode: mode } : {}),
   });
 }
 
@@ -361,17 +389,27 @@ async function loadCompositionSource(input: {
   userId: number;
   runId: string;
   imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
+  compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
 }) {
   const pkg = await loadAuthoritativePackage(input);
-  let image: ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>;
+  const compositionMode = input.compositionMode ?? "split_screen";
+  let image:
+    | ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>
+    | ReturnType<typeof resolveMarketplaceAutoReviewVideoOverlayVariant>;
   try {
-    image = resolveMarketplaceAutoReviewPhotoVariant(pkg.run.metadataJson, {
-      tenantId: input.tenantId,
-      runId: pkg.run.id,
-      variant: input.imageVariant,
-    });
+    image = compositionMode === "video_ad_overlay"
+      ? resolveMarketplaceAutoReviewVideoOverlayVariant(pkg.run.metadataJson, {
+          tenantId: input.tenantId,
+          runId: pkg.run.id,
+          variant: input.imageVariant,
+        })
+      : resolveMarketplaceAutoReviewPhotoVariant(pkg.run.metadataJson, {
+          tenantId: input.tenantId,
+          runId: pkg.run.id,
+          variant: input.imageVariant,
+        });
   } catch {
-    fail("REELS_COMPOSITION_IMAGE_NOT_READY", "เลือกรูปโพสต์ที่สร้างเสร็จแล้วก่อนเรนเดอร์ Split-screen Reel", "PRECONDITION_FAILED");
+    fail("REELS_COMPOSITION_IMAGE_NOT_READY", "เลือกรูปที่สร้างเสร็จแล้วก่อนเรนเดอร์วิดีโอโฆษณา", "PRECONDITION_FAILED");
   }
   return {
     ...pkg,
@@ -382,7 +420,9 @@ async function loadCompositionSource(input: {
       sourceVideoChecksum: pkg.expectedChecksum,
       imageVariant: image.variant,
       imageStorageKey: image.storageKey,
+      ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
     }),
+    compositionMode,
   };
 }
 
@@ -391,6 +431,7 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
   userId: number;
   runId: string;
   imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
+  compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
 }) {
   const db = await resolveDb();
   const source = await loadCompositionSource({ db, ...input });
@@ -435,13 +476,14 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
         height: Number(metadata.height ?? 1080),
         durationSeconds: Number(metadata.durationSeconds ?? 0),
         imageVariant: source.image.variant,
+        compositionMode: source.compositionMode,
         inputFingerprint: source.inputFingerprint,
       };
     }
   }
 
   const latest = jobs[0];
-  if (!latest) return { state: "not_started" as const, imageVariant: source.image.variant, inputFingerprint: source.inputFingerprint };
+  if (!latest) return { state: "not_started" as const, imageVariant: source.image.variant, compositionMode: source.compositionMode, inputFingerprint: source.inputFingerprint };
   if (["pending", "queued", "leased", "claimed", "preparing", "running", "uploading", "publishing", "indexing", "waiting_external", "retry_scheduled"].includes(String(latest.status))) {
     const progress = record(latest.progressJson);
     return {
@@ -450,6 +492,7 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
       progress: Math.max(0, Math.min(99, Number(progress.progress ?? 0))),
       stage: nonemptyString(progress.stage) ?? "queued",
       imageVariant: source.image.variant,
+      compositionMode: source.compositionMode,
       inputFingerprint: source.inputFingerprint,
     };
   }
@@ -458,6 +501,7 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
     jobId: latest.id,
     errorCode: nonemptyString(latest.errorCode) ?? "REELS_COMPOSITION_FAILED",
     imageVariant: source.image.variant,
+    compositionMode: source.compositionMode,
     inputFingerprint: source.inputFingerprint,
   };
 }
@@ -467,6 +511,7 @@ export async function startMarketplaceAutoReviewReelsComposition(input: {
   userId: number;
   runId: string;
   imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
+  compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
 }) {
   const db = await resolveDb();
   const source = await loadCompositionSource({ db, ...input });
@@ -486,6 +531,7 @@ export async function startMarketplaceAutoReviewReelsComposition(input: {
   const workerInput = marketplaceAutoReviewReelsCompositionInputSchema.parse({
     runId: source.run.id,
     imageVariant: source.image.variant,
+    compositionMode: source.compositionMode,
     sourceVideoArtifactId: source.artifact.id,
     sourceVideoChecksum: source.expectedChecksum,
     imageStorageIdentity: createHash("sha256").update(source.image.storageKey).digest("hex"),
@@ -610,6 +656,7 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
     userId: input.userId,
     runId: workerInput.runId,
     imageVariant: workerInput.imageVariant,
+    compositionMode: workerInput.compositionMode,
   });
   if (
     source.artifact.id !== workerInput.sourceVideoArtifactId ||
@@ -641,12 +688,14 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
     stagedImage = await stageCompositionImage(source.image.storageKey);
     await input.reportProgress?.({ progress: 20, stage: "compose_video" });
     workDirectory = await mkdtemp(join(tmpdir(), "marketplace-reels-compose-"));
-    const outputPath = join(workDirectory, "split-screen-reel.mp4");
+    const isVideoAdOverlay = workerInput.compositionMode === "video_ad_overlay";
+    const outputPath = join(workDirectory, isVideoAdOverlay ? "video-with-ad.mp4" : "split-screen-reel.mp4");
     await runFfmpeg(buildMarketplaceAutoReviewReelsCompositionFfmpegArgs({
       videoPath: stagedVideo.filePath,
       imagePath: stagedImage.filePath,
       outputPath,
       durationSeconds: outputDurationSeconds,
+      compositionMode: workerInput.compositionMode,
     }));
     await input.reportProgress?.({ progress: 85, stage: "store_artifact" });
     const output = await checksumPath(outputPath);
@@ -656,16 +705,18 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
     const storageKey = `marketplace-auto-review/${safeTaskPart(input.tenantId)}/${safeTaskPart(workerInput.runId)}/media/reels/split/${safeTaskPart(input.jobId)}.mp4`;
     await assertR2StorageActive();
     const stored = await storagePutFromPath(storageKey, outputPath, "video/mp4");
+    const outputAspectRatio = isVideoAdOverlay ? "9:16" : "1:1";
     const stagedOutput = await stageAndInspectArtifact({
       storageRef: stored.key,
       expectedSize: output.sizeBytes,
       expectedChecksum: output.checksum,
-      aspectRatio: "1:1",
+      aspectRatio: outputAspectRatio,
     });
     try {
+      const expectedHeight = isVideoAdOverlay ? 1920 : 1080;
       if (
         stagedOutput.width !== 1080 ||
-        stagedOutput.height !== 1080 ||
+        stagedOutput.height !== expectedHeight ||
         Math.abs(stagedOutput.duration - outputDurationSeconds) > 1.25
       ) {
         fail("REELS_COMPOSITION_OUTPUT_PROBE_MISMATCH", "ผล render ไม่ตรงสัดส่วน 1:1 หรือความยาวเป้าหมายของวิดีโอ");
@@ -681,6 +732,7 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
       sourceVideoChecksum: source.expectedChecksum,
       sourceRenderWorkerJobId: source.renderJob.id,
       imageVariant: source.image.variant,
+      compositionMode: workerInput.compositionMode,
       imageStorageKey: source.image.storageKey,
       imageChecksum: stagedImage.checksum,
       checksumSha256: output.checksum,
@@ -691,8 +743,8 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
       durationSeconds: stagedOutput.duration,
       frameRate: stagedOutput.frameRate,
       hasAudio: stagedOutput.hasAudio,
-      composition: "video_left_poster_right",
-      aspectRatio: "1:1",
+      composition: isVideoAdOverlay ? "video_with_ad_overlay" : "video_left_poster_right",
+      aspectRatio: outputAspectRatio,
     };
     const [inserted] = await db.insert(workerArtifacts).values({
       workerJobId: input.jobId,
@@ -779,6 +831,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     db, tenantId: input.tenantId, userId: input.userId, runId: input.runId,
     compositionArtifactId: snapshot.compositionArtifactId,
     compositionImageVariant: snapshot.compositionImageVariant,
+    compositionMode: snapshot.compositionMode,
   });
   const { listPublishingPages } = await import("./socialPublishingService");
   const selectedPageReadiness = (await listPublishingPages(input.tenantId, input.userId))
@@ -805,6 +858,9 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     snapshot.compositionArtifactId
       ? sql`${socialPosts.metadata}->'snapshot'->>'compositionArtifactId' IS NOT NULL`
       : sql`${socialPosts.metadata}->'snapshot'->>'compositionArtifactId' IS NULL`,
+    ...(snapshot.compositionArtifactId
+      ? [sql`COALESCE(${socialPosts.metadata}->'snapshot'->>'compositionMode', 'split_screen') = ${snapshot.compositionMode ?? "split_screen"}`]
+      : []),
     sql`COALESCE(${socialPosts.metadata}->'snapshot'->>'targetPlatform', 'facebook') = ${targetPlatform}`,
   )).orderBy(desc(socialPosts.createdAt));
   const sameSourceRows = sourcePublicationRows;
@@ -853,6 +909,10 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     artifactChecksum: pkg.expectedChecksum,
     renderWorkerJobId: pkg.renderJob.id,
     ...(snapshot.compositionArtifactId ? { compositionArtifactId: snapshot.compositionArtifactId } : {}),
+    ...(snapshot.compositionArtifactId ? {
+      compositionImageVariant: snapshot.compositionImageVariant,
+      compositionMode: snapshot.compositionMode ?? "split_screen",
+    } : {}),
     caption: snapshot.caption,
     hashtags: snapshot.hashtags,
     affiliateUrl: affiliateMode === "none" ? null : pkg.affiliateUrl,
@@ -1448,13 +1508,16 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
       compositionImageVariant: typeof snapshot.compositionImageVariant === "string"
         ? snapshot.compositionImageVariant as MarketplaceAutoReviewReelsCompositionInput["imageVariant"]
         : undefined,
+      compositionMode: typeof snapshot.compositionMode === "string"
+        ? snapshot.compositionMode as MarketplaceAutoReviewReelsCompositionInput["compositionMode"]
+        : undefined,
     });
     if (pkg.artifact.id !== snapshot.finalVideoArtifactId || pkg.expectedChecksum !== snapshot.artifactChecksum || pkg.renderJob.id !== snapshot.renderWorkerJobId) fail("PUBLISH_SNAPSHOT_ARTIFACT_CHANGED", "The final artifact changed after this publishing intent was created");
     inspected = await stageAndInspectArtifact({
       storageRef: pkg.artifact.storageRef,
       expectedSize: pkg.expectedSize,
       expectedChecksum: pkg.expectedChecksum,
-      aspectRatio: pkg.composition ? "1:1" : "9:16",
+      aspectRatio: pkg.composition?.compositionMode === "split_screen" ? "1:1" : "9:16",
     });
   } catch (error) {
     await patchMetadata({
