@@ -29,6 +29,7 @@ describe("MetaAppProfiles setup guide", () => {
     expect(screen.getByText(th["channels.metaApps.creationGuide.troubleshooting.description"])).toBeInTheDocument();
     expect(th["channels.metaApps.creationGuide.troubleshooting.description"]).toContain("Unable to validate Meta App credentials");
     expect(th["channels.metaApps.creationGuide.troubleshooting.description"]).toContain("ประวัติการเผยแพร่จะแสดงตามผู้ใช้ที่เชื่อมต่อ");
+    expect(th["channels.metaApps.creationGuide.troubleshooting.description"]).toContain("เป็นข้อมูล SmartAIHub ไม่ใช่ Meta App");
   });
 
   it("explains exact domain, OAuth, and profile-specific Page webhook setup in English", () => {
@@ -40,5 +41,6 @@ describe("MetaAppProfiles setup guide", () => {
     expect(screen.getByText(en["channels.metaApps.creationGuide.troubleshooting.description"])).toBeInTheDocument();
     expect(en["channels.metaApps.creationGuide.troubleshooting.description"]).toContain("Unable to validate Meta App credentials");
     expect(en["channels.metaApps.creationGuide.troubleshooting.description"]).toContain("Publishing history is scoped");
+    expect(en["channels.metaApps.creationGuide.troubleshooting.description"]).toContain("SmartAIHub data, not a Meta setting");
   });
 });
