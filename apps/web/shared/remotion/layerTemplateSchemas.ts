@@ -97,6 +97,7 @@ const RemotionImageLayerSchema = RemotionLayerBaseSchema.extend({
   type: z.literal("image"),
   src: z.string().trim().url().max(4096),
   fit: z.enum(["cover", "contain", "fill"]).default("cover"),
+  objectPosition: z.enum(["center center", "center bottom"]).optional(),
 }).strict();
 
 const RemotionVideoLayerSchema = RemotionLayerBaseSchema.extend({

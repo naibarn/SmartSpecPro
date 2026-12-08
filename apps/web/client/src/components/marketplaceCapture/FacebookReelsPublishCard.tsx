@@ -10,6 +10,7 @@ import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Selector } from "@astryxdesign/core/Selector";
+import { Slider } from "@astryxdesign/core/Slider";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
@@ -33,6 +34,15 @@ const PHOTO_VARIANT_LABELS: Record<string, string> = {
   product_reference: "ภาพอ้างอิงสินค้า",
 };
 type PhotoVariant = "caption_source" | "character_reference" | "product_reference";
+type OverlayPosition = "bottom_center" | "bottom_left" | "bottom_right" | "top_left" | "top_center" | "top_right";
+const OVERLAY_POSITION_OPTIONS = [
+  { value: "bottom_center", label: "ล่างกลาง" },
+  { value: "bottom_left", label: "ล่างซ้าย" },
+  { value: "bottom_right", label: "ล่างขวา" },
+  { value: "top_left", label: "บนซ้าย" },
+  { value: "top_center", label: "บนกลาง" },
+  { value: "top_right", label: "บนขวา" },
+] satisfies { value: OverlayPosition; label: string }[];
 type PhotoCaptionEntry = {
   status: "pending" | "queued" | "running" | "completed" | "failed";
   caption: string;
@@ -92,6 +102,10 @@ function savedDraftHashtags(value: unknown): string[] | null {
 
 function isAffiliateMode(value: unknown): value is AffiliateMode {
   return value === "description" || value === "first_comment" || value === "manual_native" || value === "none";
+}
+
+function isOverlayPosition(value: unknown): value is OverlayPosition {
+  return OVERLAY_POSITION_OPTIONS.some(option => option.value === value);
 }
 
 function publishErrorMessage(message: string, minimumScheduleMinutes = 30): string {
@@ -184,10 +198,14 @@ export function FacebookReelsPublishCard(props: {
   const [reelTargetPlatform, setReelTargetPlatform] = useState<"facebook" | "instagram">("facebook");
   const [reelVideoSource, setReelVideoSource] = useState<"original" | "split_screen" | "video_with_ad">("original");
   const [compositionImageVariant, setCompositionImageVariant] = useState<PhotoVariant>("caption_source");
+  const [overlayPosition, setOverlayPosition] = useState<OverlayPosition>("bottom_center");
+  const [overlayScalePercent, setOverlayScalePercent] = useState(100);
   const [compositionJobToWatch, setCompositionJobToWatch] = useState<{
     jobId: string | null;
     imageVariant: PhotoVariant;
     compositionMode: "split_screen" | "video_ad_overlay";
+    overlayPosition: OverlayPosition;
+    overlayScalePercent: number;
   } | null>(null);
   const [photoVariant, setPhotoVariant] = useState("caption_source");
   const [photoDrafts, setPhotoDrafts] = useState<
@@ -208,7 +226,7 @@ export function FacebookReelsPublishCard(props: {
     refetchInterval: query => /^(FINAL_VIDEO_NOT_READY|PRIVATE_RENDER_ARTIFACT_UNAVAILABLE):/.test(query.state.data?.reason ?? "") ? 5_000 : false,
   });
   const compositionMode = reelVideoSource === "video_with_ad" ? "video_ad_overlay" : "split_screen";
-  const composition = trpc.marketplaceAutoReviewReels.composition.useQuery({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode }, {
+  const composition = trpc.marketplaceAutoReviewReels.composition.useQuery({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode, overlayPosition, overlayScalePercent }, {
     retry: false,
     enabled: format === "reel" && reelVideoSource !== "original",
     refetchInterval: query => {
@@ -216,6 +234,8 @@ export function FacebookReelsPublishCard(props: {
       const watchingSubmittedJob = compositionJobToWatch !== null &&
         compositionJobToWatch.imageVariant === compositionImageVariant &&
         compositionJobToWatch.compositionMode === compositionMode &&
+        compositionJobToWatch.overlayPosition === overlayPosition &&
+        compositionJobToWatch.overlayScalePercent === overlayScalePercent &&
         (!compositionJobToWatch.jobId || data?.jobId !== compositionJobToWatch.jobId);
       return data?.state === "running" || watchingSubmittedJob ? 3_000 : false;
     },
@@ -224,7 +244,13 @@ export function FacebookReelsPublishCard(props: {
   const composeReel = trpc.marketplaceAutoReviewReels.compose.useMutation({
     onSuccess: async (result, variables) => {
       setError(null);
-      setCompositionJobToWatch({ jobId: result.jobId, imageVariant: variables.imageVariant, compositionMode: variables.compositionMode ?? "split_screen" });
+      setCompositionJobToWatch({
+        jobId: result.jobId,
+        imageVariant: variables.imageVariant,
+        compositionMode: variables.compositionMode ?? "split_screen",
+        overlayPosition: variables.overlayPosition ?? "bottom_center",
+        overlayScalePercent: variables.overlayScalePercent ?? 100,
+      });
       await composition.refetch();
     },
     onError: error => {
@@ -349,6 +375,8 @@ export function FacebookReelsPublishCard(props: {
     setFormat("reel");
     setReelVideoSource("original");
     setCompositionImageVariant("caption_source");
+    setOverlayPosition("bottom_center");
+    setOverlayScalePercent(100);
     setCompositionJobToWatch(null);
     setPhotoVariant("caption_source");
     setPhotoDrafts({});
@@ -365,7 +393,7 @@ export function FacebookReelsPublishCard(props: {
 
   useEffect(() => {
     const watchedJob = compositionJobToWatch;
-    if (!watchedJob?.jobId || watchedJob.imageVariant !== compositionImageVariant || watchedJob.compositionMode !== compositionMode) return;
+    if (!watchedJob?.jobId || watchedJob.imageVariant !== compositionImageVariant || watchedJob.compositionMode !== compositionMode || watchedJob.overlayPosition !== overlayPosition || watchedJob.overlayScalePercent !== overlayScalePercent) return;
     const data = composition.data;
     if (
       data?.jobId === watchedJob.jobId &&
@@ -373,7 +401,7 @@ export function FacebookReelsPublishCard(props: {
     ) {
       setCompositionJobToWatch(current => current?.jobId === watchedJob.jobId ? null : current);
     }
-  }, [composition.data, compositionImageVariant, compositionJobToWatch, compositionMode]);
+  }, [composition.data, compositionImageVariant, compositionJobToWatch, compositionMode, overlayPosition, overlayScalePercent]);
 
   useEffect(() => {
     setPhotoDrafts({});
@@ -751,7 +779,15 @@ export function FacebookReelsPublishCard(props: {
         affiliateMode: reelAffiliateMode,
         aiGenerated,
         commercialDisclosure,
-        ...(selectedCompositionArtifactId ? { compositionArtifactId: selectedCompositionArtifactId, compositionImageVariant, compositionMode } : {}),
+        ...(selectedCompositionArtifactId ? {
+          compositionArtifactId: selectedCompositionArtifactId,
+          compositionImageVariant,
+          compositionMode,
+          ...(compositionMode === "video_ad_overlay" ? {
+            compositionOverlayPosition: overlayPosition,
+            compositionOverlayScalePercent: overlayScalePercent,
+          } : {}),
+        } : {}),
         ...(reelAffiliateMode === "none" && !reelIsProductInspired ? { allowNoAffiliate } : {}),
       },
     });
@@ -767,7 +803,15 @@ export function FacebookReelsPublishCard(props: {
         affiliateMode: reelAffiliateMode,
         aiGenerated,
         commercialDisclosure,
-        ...(selectedCompositionArtifactId ? { compositionArtifactId: selectedCompositionArtifactId, compositionImageVariant, compositionMode } : {}),
+        ...(selectedCompositionArtifactId ? {
+          compositionArtifactId: selectedCompositionArtifactId,
+          compositionImageVariant,
+          compositionMode,
+          ...(compositionMode === "video_ad_overlay" ? {
+            compositionOverlayPosition: overlayPosition,
+            compositionOverlayScalePercent: overlayScalePercent,
+          } : {}),
+        } : {}),
         ...(reelAffiliateMode === "none" && !reelIsProductInspired ? { allowNoAffiliate } : {}),
       },
     });
@@ -796,6 +840,11 @@ export function FacebookReelsPublishCard(props: {
     if (typeof snapshot.compositionImageVariant === "string" && Object.hasOwn(PHOTO_VARIANT_LABELS, snapshot.compositionImageVariant)) {
       setCompositionImageVariant(snapshot.compositionImageVariant as PhotoVariant);
     }
+    if (isOverlayPosition(snapshot.compositionOverlayPosition)) setOverlayPosition(snapshot.compositionOverlayPosition);
+    else setOverlayPosition("bottom_center");
+    if (typeof snapshot.compositionOverlayScalePercent === "number" && snapshot.compositionOverlayScalePercent >= 25 && snapshot.compositionOverlayScalePercent <= 100 && snapshot.compositionOverlayScalePercent % 5 === 0) {
+      setOverlayScalePercent(snapshot.compositionOverlayScalePercent);
+    } else setOverlayScalePercent(100);
     setReelVideoSource(typeof snapshot.compositionArtifactId !== "string"
       ? "original"
       : snapshot.compositionMode === "video_ad_overlay" ? "video_with_ad" : "split_screen");
@@ -915,8 +964,8 @@ export function FacebookReelsPublishCard(props: {
               isLoading={composeReel.isPending || composition.data?.state === "running"}
               isDisabled={!readyPhotoVariants.some(image => image.variant === compositionImageVariant) || composeReel.isPending || composition.data?.state === "running"}
               onClick={() => {
-                setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant, compositionMode: "split_screen" });
-                composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode: "split_screen" });
+                setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant, compositionMode: "split_screen", overlayPosition, overlayScalePercent });
+                composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode: "split_screen", overlayPosition, overlayScalePercent });
               }}
             />
             {composition.isError ? <Banner title="ตรวจสถานะ Reel แบ่งจอไม่สำเร็จ" collapsible={false}><Text>โหลดสถานะใหม่ก่อนเผยแพร่</Text></Banner> : null}
@@ -967,6 +1016,26 @@ export function FacebookReelsPublishCard(props: {
                 {PHOTO_VARIANT_LABELS[variant] ?? variant}: {marketplaceSocialImageFailureMessage(image?.errorCode)} กลับไปสร้าง PNG นี้ใหม่เฉพาะใบ
               </Text>
             ))}
+            <Selector
+              label="ตำแหน่งภาพโฆษณา"
+              description="เลือกจุดวางแถบโฆษณาบนวิดีโอ"
+              options={OVERLAY_POSITION_OPTIONS}
+              value={overlayPosition}
+              onChange={value => isOverlayPosition(value) && setOverlayPosition(value)}
+              presentation="adaptive"
+              width="100%"
+            />
+            <Slider
+              label="ขนาดภาพโฆษณา"
+              description="ขนาด 100% คือกว้างเต็มเฟรม โดยใช้เฉพาะแถบโฆษณาด้านล่างของ PNG พื้นที่โปร่งใสยังเห็นวิดีโอด้านหลัง"
+              value={overlayScalePercent}
+              min={25}
+              max={100}
+              step={5}
+              valueDisplay="text"
+              formatValue={value => `${value}%`}
+              onChange={value => typeof value === "number" && setOverlayScalePercent(value)}
+            />
             <Button
               label={composition.data?.state === "running"
                 ? "กำลัง render วิดีโอพร้อมโฆษณา"
@@ -977,8 +1046,8 @@ export function FacebookReelsPublishCard(props: {
               isLoading={composeReel.isPending || composition.data?.state === "running"}
               isDisabled={!readyVideoOverlayVariants.some(image => image.variant === compositionImageVariant) || composeReel.isPending || composition.data?.state === "running"}
               onClick={() => {
-                setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant, compositionMode: "video_ad_overlay" });
-                composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode: "video_ad_overlay" });
+                setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant, compositionMode: "video_ad_overlay", overlayPosition, overlayScalePercent });
+                composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode: "video_ad_overlay", overlayPosition, overlayScalePercent });
               }}
             />
             {composition.isError ? <Banner title="ตรวจสถานะวิดีโอพร้อมโฆษณาไม่สำเร็จ" collapsible={false}><Text>โหลดสถานะใหม่ก่อนเผยแพร่</Text></Banner> : null}

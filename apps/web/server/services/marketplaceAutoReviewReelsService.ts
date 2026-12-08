@@ -54,8 +54,13 @@ import {
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
   MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE,
+  MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION,
+  MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT,
+  MARKETPLACE_REELS_OVERLAY_POSITIONS,
   marketplaceAutoReviewReelsCompositionInputSchema,
+  marketplaceReelsOverlayLayerGeometry,
   type MarketplaceAutoReviewReelsCompositionInput,
+  type MarketplaceReelsOverlayPosition,
 } from "./marketplaceAutoReviewReelsComposition";
 import {
   saveMarketplaceAutoReviewUnpublishedDraft,
@@ -101,6 +106,8 @@ const publishSnapshotSchema = z.object({
   compositionArtifactId: z.string().uuid().optional(),
   compositionImageVariant: z.enum(["caption_source", "character_reference", "product_reference"]).optional(),
   compositionMode: z.enum(["split_screen", "video_ad_overlay"]).optional(),
+  compositionOverlayPosition: z.enum(MARKETPLACE_REELS_OVERLAY_POSITIONS).optional(),
+  compositionOverlayScalePercent: z.number().int().min(25).max(100).multipleOf(5).optional(),
 }).strict();
 
 type RunMetadata = Record<string, any>;
@@ -196,6 +203,8 @@ async function loadAuthoritativePackage(input: {
   compositionArtifactId?: string;
   compositionImageVariant?: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
   compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
+  compositionOverlayPosition?: MarketplaceReelsOverlayPosition;
+  compositionOverlayScalePercent?: number;
 }) {
   const [run] = await input.db.select().from(marketplaceAutoReviewRuns).where(and(
     eq(marketplaceAutoReviewRuns.id, input.runId),
@@ -344,6 +353,9 @@ async function loadAuthoritativePackage(input: {
       const workerInput = record(compositionJob.inputJson);
       const profile = record(workerInput.renderProfile);
       const compositionMode = Number(profile.height) === 1920 ? "video_ad_overlay" : "split_screen";
+      const parsedProjectId = parseDesktopReelsCompositionProjectId(workerInput.videoProjectId);
+      const overlayPosition = parsedProjectId?.overlayPosition;
+      const overlayScalePercent = parsedProjectId?.overlayScalePercent;
       const variants = ["caption_source", "character_reference", "product_reference"] as const;
       let matchedVariant: typeof variants[number] | null = null;
       let matchedImage:
@@ -362,8 +374,18 @@ async function loadAuthoritativePackage(input: {
             imageVariant: variant,
             imageStorageKey: image.storageKey,
             ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
+            ...(compositionMode === "video_ad_overlay" && overlayPosition && overlayScalePercent !== undefined
+              ? { overlayPosition, overlayScalePercent }
+              : {}),
+            ...(compositionMode === "video_ad_overlay" && !overlayPosition ? { legacyOverlayLayout: true } : {}),
           });
-          if (workerInput.videoProjectId === desktopCompositionProjectId(fingerprint)) {
+          if (workerInput.videoProjectId === desktopCompositionProjectId({
+            inputFingerprint: fingerprint,
+            compositionMode,
+            imageVariant: variant,
+            overlayPosition,
+            overlayScalePercent,
+          })) {
             matchedVariant = variant;
             matchedImage = image;
             break;
@@ -388,6 +410,10 @@ async function loadAuthoritativePackage(input: {
         imageVariant: matchedVariant ?? "",
         imageStorageKey: matchedImage?.storageKey ?? "",
         ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
+        ...(compositionMode === "video_ad_overlay" && overlayPosition && overlayScalePercent !== undefined
+          ? { overlayPosition, overlayScalePercent }
+          : {}),
+        ...(compositionMode === "video_ad_overlay" && !overlayPosition ? { legacyOverlayLayout: true } : {}),
       })}:a${String(workerInput.projectRevision ?? "")}`;
       if (
         compositionJob.jobType !== "remotion_render_video" ||
@@ -411,12 +437,18 @@ async function loadAuthoritativePackage(input: {
           imageVariant: matchedVariant,
           imageStorageKey: matchedImage.storageKey,
           ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
+          ...(compositionMode === "video_ad_overlay" && overlayPosition && overlayScalePercent !== undefined
+            ? { overlayPosition, overlayScalePercent }
+            : {}),
+          ...(compositionMode === "video_ad_overlay" && !overlayPosition ? { legacyOverlayLayout: true } : {}),
         }),
         sourceVideoArtifactId: artifact.id,
         sourceVideoChecksum: expectedChecksum,
         sourceRenderWorkerJobId: renderJob.id,
         imageVariant: matchedVariant,
         compositionMode,
+        ...(overlayPosition ? { overlayPosition } : {}),
+        ...(overlayScalePercent !== undefined ? { overlayScalePercent } : {}),
         imageStorageKey: matchedImage.storageKey,
         imageChecksum: imageSource.sha256,
         checksumSha256: remotionChecksum,
@@ -438,6 +470,12 @@ async function loadAuthoritativePackage(input: {
     const imageVariant = composition!.imageVariant;
     if (input.compositionImageVariant && input.compositionImageVariant !== imageVariant) {
       fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ภาพที่เลือกไม่ตรงกับ Reel ที่ render ไว้");
+    }
+    if (compositionMode === "video_ad_overlay" && (
+      input.compositionOverlayPosition && composition!.overlayPosition !== input.compositionOverlayPosition ||
+      input.compositionOverlayScalePercent !== undefined && composition!.overlayScalePercent !== input.compositionOverlayScalePercent
+    )) {
+      fail("REELS_COMPOSITION_LAYOUT_MISMATCH", "ตำแหน่งหรือขนาดภาพโฆษณาไม่ตรงกับวิดีโอที่ render ไว้");
     }
     if (currentImage.storageKey !== composition!.imageStorageKey || !/^[a-f0-9]{64}$/.test(String(composition!.imageChecksum ?? ""))) {
       fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปโพสต์เปลี่ยนไปแล้ว กรุณา render Split-screen Reel ใหม่");
@@ -469,6 +507,9 @@ function compositionInputFingerprint(input: {
   imageVariant: string;
   imageStorageKey: string;
   compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
+  overlayPosition?: MarketplaceReelsOverlayPosition;
+  overlayScalePercent?: number;
+  legacyOverlayLayout?: boolean;
 }) {
   const mode = input.compositionMode ?? "split_screen";
   return hashJson({
@@ -478,7 +519,13 @@ function compositionInputFingerprint(input: {
     sourceVideoChecksum: input.sourceVideoChecksum,
     imageVariant: input.imageVariant,
     imageStorageKey: input.imageStorageKey,
-    ...(mode === "video_ad_overlay" ? { compositionMode: mode } : {}),
+    ...(mode === "video_ad_overlay" ? {
+      compositionMode: mode,
+      ...(!input.legacyOverlayLayout ? {
+        overlayPosition: input.overlayPosition ?? MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION,
+        overlayScalePercent: input.overlayScalePercent ?? MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT,
+      } : {}),
+    } : {}),
   });
 }
 
@@ -490,8 +537,36 @@ function safeTaskPart(value: string) {
   return value.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 96) || "unknown";
 }
 
-function desktopCompositionProjectId(inputFingerprint: string) {
-  return `marketplace-reels:${inputFingerprint}`;
+function desktopCompositionProjectId(input: {
+  inputFingerprint: string;
+  compositionMode: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
+  imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
+  overlayPosition?: MarketplaceReelsOverlayPosition;
+  overlayScalePercent?: number;
+}) {
+  const base = `marketplace-reels:${input.inputFingerprint}`;
+  if (input.compositionMode !== "video_ad_overlay" || !input.overlayPosition || input.overlayScalePercent === undefined) return base;
+  return `${base}:ad:${input.imageVariant}:${input.overlayPosition}:${input.overlayScalePercent}`;
+}
+
+function parseDesktopReelsCompositionProjectId(value: unknown): {
+  inputFingerprint: string;
+  imageVariant?: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
+  overlayPosition?: MarketplaceReelsOverlayPosition;
+  overlayScalePercent?: number;
+} | null {
+  if (typeof value !== "string") return null;
+  const match = value.match(/^marketplace-reels:([a-f0-9]{64})(?::ad:(caption_source|character_reference|product_reference):(bottom_center|bottom_left|bottom_right|top_left|top_center|top_right):(\d{2,3}))?$/);
+  if (!match) return null;
+  if (!match[2]) return { inputFingerprint: match[1] };
+  const scalePercent = Number(match[4]);
+  if (scalePercent < 25 || scalePercent > 100 || scalePercent % 5 !== 0) return null;
+  return {
+    inputFingerprint: match[1],
+    imageVariant: match[2] as MarketplaceAutoReviewReelsCompositionInput["imageVariant"],
+    overlayPosition: match[3] as MarketplaceReelsOverlayPosition,
+    overlayScalePercent: scalePercent,
+  };
 }
 
 function isActiveRemotionJobStatus(status: unknown) {
@@ -523,13 +598,18 @@ async function enqueueDesktopReelsComposition(input: {
     }
     const durationInFrames = Math.min(sourceDurationInFrames, MAX_REELS_DURATION_SECONDS * fps);
     const compositionMode = input.source.compositionMode;
+    const overlayPosition = input.source.overlayPosition;
+    const overlayScalePercent = input.source.overlayScalePercent;
     const width = 1080;
     const height = compositionMode === "video_ad_overlay" ? 1920 : 1080;
     const videoLayer = compositionMode === "video_ad_overlay"
       ? { x: 0, y: 0, width: 100, height: 100 }
       : { x: 0, y: 0, width: 50, height: 100 };
     const imageLayer = compositionMode === "video_ad_overlay"
-      ? { x: 0, y: 0, width: 100, height: 100, fit: "contain" as const }
+      ? {
+          ...marketplaceReelsOverlayLayerGeometry({ position: overlayPosition, scalePercent: overlayScalePercent }),
+          fit: "cover" as const,
+        }
       : { x: 50, y: 0, width: 50, height: 100, fit: "cover" as const };
     const template = RemotionTemplateConfigSchema.parse({
       id: `marketplace-reels-${compositionMode}-${input.source.inputFingerprint.slice(0, 16)}`,
@@ -564,6 +644,7 @@ async function enqueueDesktopReelsComposition(input: {
           zIndex: 10,
           src: imageUrl,
           fit: imageLayer.fit,
+          ...(compositionMode === "video_ad_overlay" ? { objectPosition: "center bottom" as const } : {}),
         },
       ],
     });
@@ -573,7 +654,13 @@ async function enqueueDesktopReelsComposition(input: {
       schemaVersion: 1,
       platformContractVersion: REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
       rendererPolicyVersion: REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION,
-      videoProjectId: desktopCompositionProjectId(input.source.inputFingerprint),
+      videoProjectId: desktopCompositionProjectId({
+        inputFingerprint: input.source.inputFingerprint,
+        compositionMode,
+        imageVariant: input.source.image.variant,
+        overlayPosition,
+        overlayScalePercent,
+      }),
       projectRevision: input.attempt,
       traceId,
       renderProfile: {
@@ -631,7 +718,13 @@ async function getDesktopReelsCompositionState(input: {
     eq(workerJobs.tenantId, input.tenantId),
     eq(workerJobs.requestedByUserId, input.userId),
     eq(workerJobs.jobType, "remotion_render_video"),
-    sql`${workerJobs.inputJson}->>'videoProjectId' = ${desktopCompositionProjectId(input.source.inputFingerprint)}`,
+    sql`${workerJobs.inputJson}->>'videoProjectId' = ${desktopCompositionProjectId({
+      inputFingerprint: input.source.inputFingerprint,
+      compositionMode: input.source.compositionMode,
+      imageVariant: input.source.image.variant,
+      overlayPosition: input.source.overlayPosition,
+      overlayScalePercent: input.source.overlayScalePercent,
+    })}`,
   )).orderBy(desc(workerJobs.createdAt)).limit(10);
 
   for (const job of jobs.filter(item => ["completed", "succeeded"].includes(String(item.status)))) {
@@ -675,6 +768,10 @@ async function getDesktopReelsCompositionState(input: {
       durationSeconds: Number(workerInput.durationInFrames) / Math.max(1, Number(profile.fps)),
       imageVariant: input.source.image.variant,
       compositionMode: mode,
+      ...(mode === "video_ad_overlay" ? {
+        overlayPosition: input.source.overlayPosition,
+        overlayScalePercent: input.source.overlayScalePercent,
+      } : {}),
       inputFingerprint: input.source.inputFingerprint,
       workerId: job.workerId,
     };
@@ -715,9 +812,13 @@ async function loadCompositionSource(input: {
   runId: string;
   imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
   compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
+  overlayPosition?: MarketplaceReelsOverlayPosition;
+  overlayScalePercent?: number;
 }) {
   const pkg = await loadAuthoritativePackage(input);
   const compositionMode = input.compositionMode ?? "split_screen";
+  const overlayPosition = input.overlayPosition ?? MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION;
+  const overlayScalePercent = input.overlayScalePercent ?? MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT;
   let image:
     | ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>
     | ReturnType<typeof resolveMarketplaceAutoReviewVideoOverlayVariant>;
@@ -745,9 +846,11 @@ async function loadCompositionSource(input: {
       sourceVideoChecksum: pkg.expectedChecksum,
       imageVariant: image.variant,
       imageStorageKey: image.storageKey,
-      ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
+      ...(compositionMode === "video_ad_overlay" ? { compositionMode, overlayPosition, overlayScalePercent } : {}),
     }),
     compositionMode,
+    overlayPosition,
+    overlayScalePercent,
   };
 }
 
@@ -757,6 +860,8 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
   runId: string;
   imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
   compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
+  overlayPosition?: MarketplaceReelsOverlayPosition;
+  overlayScalePercent?: number;
 }) {
   const db = await resolveDb();
   const source = await loadCompositionSource({ db, ...input });
@@ -844,6 +949,8 @@ export async function startMarketplaceAutoReviewReelsComposition(input: {
   runId: string;
   imageVariant: MarketplaceAutoReviewReelsCompositionInput["imageVariant"];
   compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
+  overlayPosition?: MarketplaceReelsOverlayPosition;
+  overlayScalePercent?: number;
 }) {
   const db = await resolveDb();
   const source = await loadCompositionSource({ db, ...input });
@@ -866,7 +973,13 @@ export async function startMarketplaceAutoReviewReelsComposition(input: {
     eq(workerJobs.tenantId, input.tenantId),
     eq(workerJobs.requestedByUserId, input.userId),
     eq(workerJobs.jobType, "remotion_render_video"),
-    sql`${workerJobs.inputJson}->>'videoProjectId' = ${desktopCompositionProjectId(source.inputFingerprint)}`,
+    sql`${workerJobs.inputJson}->>'videoProjectId' = ${desktopCompositionProjectId({
+      inputFingerprint: source.inputFingerprint,
+      compositionMode: source.compositionMode,
+      imageVariant: source.image.variant,
+      overlayPosition: source.overlayPosition,
+      overlayScalePercent: source.overlayScalePercent,
+    })}`,
   )).orderBy(desc(workerJobs.createdAt)).limit(10);
   const attempt = Math.max(0, ...jobs.map(job => Number(record(job.inputJson).projectRevision ?? 0))) + 1;
   if (attempt > 10) fail("REELS_COMPOSITION_RETRY_LIMIT", "งาน render นี้ลองครบ 10 ครั้งแล้ว กรุณาสร้างวิดีโอใหม่ก่อนลองอีกครั้ง");
@@ -976,6 +1089,8 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
     runId: workerInput.runId,
     imageVariant: workerInput.imageVariant,
     compositionMode: workerInput.compositionMode,
+    overlayPosition: workerInput.overlayPosition,
+    overlayScalePercent: workerInput.overlayScalePercent,
   });
   if (
     source.artifact.id !== workerInput.sourceVideoArtifactId ||
@@ -1015,6 +1130,10 @@ export async function executeMarketplaceAutoReviewReelsComposition(input: {
       outputPath,
       durationSeconds: outputDurationSeconds,
       compositionMode: workerInput.compositionMode,
+      ...(workerInput.compositionMode === "video_ad_overlay" ? {
+        overlayPosition: source.overlayPosition,
+        overlayScalePercent: source.overlayScalePercent,
+      } : {}),
     }));
     await input.reportProgress?.({ progress: 85, stage: "store_artifact" });
     const output = await checksumPath(outputPath);
@@ -1151,6 +1270,8 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     compositionArtifactId: snapshot.compositionArtifactId,
     compositionImageVariant: snapshot.compositionImageVariant,
     compositionMode: snapshot.compositionMode,
+    compositionOverlayPosition: snapshot.compositionOverlayPosition,
+    compositionOverlayScalePercent: snapshot.compositionOverlayScalePercent,
   });
   const { listPublishingPages } = await import("./socialPublishingService");
   const selectedPageReadiness = (await listPublishingPages(input.tenantId, input.userId))
@@ -1231,6 +1352,10 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     ...(snapshot.compositionArtifactId ? {
       compositionImageVariant: snapshot.compositionImageVariant,
       compositionMode: snapshot.compositionMode ?? "split_screen",
+      ...(snapshot.compositionMode === "video_ad_overlay" ? {
+        compositionOverlayPosition: snapshot.compositionOverlayPosition,
+        compositionOverlayScalePercent: snapshot.compositionOverlayScalePercent,
+      } : {}),
     } : {}),
     caption: snapshot.caption,
     hashtags: snapshot.hashtags,
@@ -1829,6 +1954,12 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
         : undefined,
       compositionMode: typeof snapshot.compositionMode === "string"
         ? snapshot.compositionMode as MarketplaceAutoReviewReelsCompositionInput["compositionMode"]
+        : undefined,
+      compositionOverlayPosition: typeof snapshot.compositionOverlayPosition === "string"
+        ? snapshot.compositionOverlayPosition as MarketplaceReelsOverlayPosition
+        : undefined,
+      compositionOverlayScalePercent: typeof snapshot.compositionOverlayScalePercent === "number"
+        ? snapshot.compositionOverlayScalePercent
         : undefined,
     });
     if (pkg.artifact.id !== snapshot.finalVideoArtifactId || pkg.expectedChecksum !== snapshot.artifactChecksum || pkg.renderJob.id !== snapshot.renderWorkerJobId) fail("PUBLISH_SNAPSHOT_ARTIFACT_CHANGED", "The final artifact changed after this publishing intent was created");

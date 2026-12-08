@@ -48,6 +48,8 @@ const snapshotSchema = z.object({
   compositionArtifactId: z.string().uuid().optional(),
   compositionImageVariant: z.enum(["caption_source", "character_reference", "product_reference"]).optional(),
   compositionMode: z.enum(["split_screen", "video_ad_overlay"]).optional(),
+  compositionOverlayPosition: marketplaceAutoReviewReelsCompositionInputSchema.shape.overlayPosition.optional(),
+  compositionOverlayScalePercent: marketplaceAutoReviewReelsCompositionInputSchema.shape.overlayScalePercent.optional(),
 }).strict();
 
 export const marketplaceAutoReviewReelsRouter = router({
@@ -58,6 +60,8 @@ export const marketplaceAutoReviewReelsRouter = router({
     runId: z.string().trim().min(1).max(64),
     imageVariant: marketplaceAutoReviewReelsCompositionInputSchema.shape.imageVariant,
     compositionMode: marketplaceAutoReviewReelsCompositionInputSchema.shape.compositionMode,
+    overlayPosition: marketplaceAutoReviewReelsCompositionInputSchema.shape.overlayPosition,
+    overlayScalePercent: marketplaceAutoReviewReelsCompositionInputSchema.shape.overlayScalePercent,
   }).strict()).query(({ ctx, input }) => getMarketplaceAutoReviewReelsComposition({
     tenantId: ctx.tenantId, userId: ctx.user.id, ...input,
   })),
@@ -66,6 +70,8 @@ export const marketplaceAutoReviewReelsRouter = router({
     runId: z.string().trim().min(1).max(64),
     imageVariant: marketplaceAutoReviewReelsCompositionInputSchema.shape.imageVariant,
     compositionMode: marketplaceAutoReviewReelsCompositionInputSchema.shape.compositionMode,
+    overlayPosition: marketplaceAutoReviewReelsCompositionInputSchema.shape.overlayPosition,
+    overlayScalePercent: marketplaceAutoReviewReelsCompositionInputSchema.shape.overlayScalePercent,
   }).strict()).mutation(({ ctx, input }) => startMarketplaceAutoReviewReelsComposition({
     tenantId: ctx.tenantId, userId: ctx.user.id, ...input,
   })),

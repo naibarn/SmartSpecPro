@@ -185,6 +185,7 @@ const ImageLayerContent: React.FC<{
       width: "100%",
       height: "100%",
       objectFit: layer.fit,
+      objectPosition: layer.objectPosition ?? "center center",
     }}
   />
 );
