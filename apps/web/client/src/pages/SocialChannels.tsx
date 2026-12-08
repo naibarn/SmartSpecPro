@@ -710,6 +710,10 @@ export default function SocialChannels() {
     if (activeMetaAppConfigId) sessionStorage.setItem("socialChannels.metaAppConfigId", activeMetaAppConfigId);
     else sessionStorage.removeItem("socialChannels.metaAppConfigId");
     const result = await authUrlQuery.refetch();
+    if (result.error) {
+      setNotice(t("channels.connectUrlFailed"));
+      return;
+    }
     const authorizationUrl = result.data?.authorization_url;
     if (!authorizationUrl) {
       setNotice(t("channels.connectUrlFailed"));

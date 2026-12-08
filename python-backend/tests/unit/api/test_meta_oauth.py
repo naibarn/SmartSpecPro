@@ -169,6 +169,8 @@ async def test_callback_upserts_connection_and_pages(
             "status": "active",
             "canCreateContent": True,
             "missingRequiredScopes": [],
+            "instagramBusinessAccount": None,
+            "missingInstagramScopes": ["instagram_basic", "instagram_content_publish"],
         }
     ]
     db.commit.assert_awaited_once()

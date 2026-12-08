@@ -126,6 +126,14 @@ def _build_auth_url(cfg: dict[str, str], state: str) -> str:
         f"config_id={quote(login_config_id, safe='')}&override_default_response_type=true"
         if login_config_id else f"scope={quote(','.join(META_OAUTH_SCOPES), safe='')}"
     )
+    return (
+        f"{base}"
+        f"?client_id={quote(cfg['metaAppId'], safe='')}"
+        f"&redirect_uri={quote(cfg['metaRedirectUri'], safe='')}"
+        f"&response_type=code"
+        f"&{permissions}"
+        f"&state={quote(state, safe='')}"
+    )
 
 
 def _threads_redirect_uri(cfg: dict[str, str]) -> str:
@@ -308,14 +316,6 @@ async def threads_callback(
         page_id = int(page_result.scalar_one())
     await db.commit()
     return {"status": "connected", "account": {"pageId": page_id, "id": provider_user_id, "username": username}}
-    return (
-        f"{base}"
-        f"?client_id={quote(cfg['metaAppId'], safe='')}"
-        f"&redirect_uri={quote(cfg['metaRedirectUri'], safe='')}"
-        f"&response_type=code"
-        f"&{permissions}"
-        f"&state={quote(state, safe='')}"
-    )
 
 
 @router.get("/authorize")

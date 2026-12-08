@@ -5,6 +5,8 @@ import SocialChannels from "./SocialChannels";
 const {
   mockGetConnectionStatusQuery,
   mockGetAuthUrlQuery,
+  mockGetThreadsAuthUrlQuery,
+  mockGetThreadsConnectionStatusQuery,
   mockListMetaAppsQuery,
   mockUseUtils,
   mockUseMutation,
@@ -13,6 +15,8 @@ const {
 } = vi.hoisted(() => ({
   mockGetConnectionStatusQuery: vi.fn(),
   mockGetAuthUrlQuery: vi.fn(),
+  mockGetThreadsAuthUrlQuery: vi.fn(),
+  mockGetThreadsConnectionStatusQuery: vi.fn(),
   mockListMetaAppsQuery: vi.fn(),
   mockUseUtils: vi.fn(),
   mockUseMutation: vi.fn(),
@@ -31,6 +35,12 @@ vi.mock("@/lib/trpc", () => ({
       },
       getAuthUrl: {
         useQuery: mockGetAuthUrlQuery,
+      },
+      getThreadsAuthUrl: {
+        useQuery: mockGetThreadsAuthUrlQuery,
+      },
+      getThreadsConnectionStatus: {
+        useQuery: mockGetThreadsConnectionStatusQuery,
       },
       updatePageSettings: {
         useMutation: mockUseMutation,
@@ -87,6 +97,14 @@ describe("SocialChannels", () => {
         },
       }),
       isFetching: false,
+    });
+    mockGetThreadsAuthUrlQuery.mockReturnValue({
+      refetch: vi.fn().mockResolvedValue({ data: { authorization_url: "https://www.threads.net/oauth" } }),
+      isFetching: false,
+    });
+    mockGetThreadsConnectionStatusQuery.mockReturnValue({
+      data: { status: "not_connected", accounts: [] },
+      isLoading: false,
     });
     mockListMetaAppsQuery.mockReturnValue({
       data: { apps: [{
@@ -210,6 +228,39 @@ describe("SocialChannels", () => {
       expect.objectContaining({ enabled: false }),
     );
     expect(sessionStorage.getItem("socialChannels.metaAppConfigId")).toBe("meta-app-1");
+  });
+
+  it("shows the Meta authorization error when the authorization URL cannot be loaded", async () => {
+    const refetch = vi.fn().mockResolvedValue({
+      data: undefined,
+      error: new Error("Meta app credentials are unavailable"),
+    });
+    mockGetAuthUrlQuery.mockReturnValue({ refetch, isFetching: false });
+    mockListMetaAppsQuery.mockReturnValue({
+      data: { apps: [{
+        id: "meta-app-1",
+        label: "Brand A",
+        appId: "123456",
+        loginConfigId: "",
+        graphApiVersion: "v25.0",
+        redirectUri: "https://app.example.test/auth/callback/meta",
+        webhookCallbackUrl: "https://app.example.test/api/webhooks/meta/meta-app-1",
+      }], canConnectWithPlatformApp: false },
+      isLoading: false,
+    });
+    mockGetConnectionStatusQuery.mockReturnValue({
+      data: { status: "not_connected" },
+      error: null,
+      isLoading: false,
+      refetch: vi.fn(),
+      isFetching: false,
+    });
+
+    render(<SocialChannels />);
+
+    fireEvent.click((await screen.findAllByRole("button", { name: /connect meta/i }))[0]);
+
+    expect(await screen.findByText("Could not load the Meta authorization URL.")).toBeInTheDocument();
   });
 
   it("does not offer the platform Meta connection to a non-admin without an existing connection", async () => {
