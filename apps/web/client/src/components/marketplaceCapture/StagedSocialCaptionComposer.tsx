@@ -164,6 +164,8 @@ export function StagedSocialCaptionComposer(props: {
     .map(tag => `#${tag.replace(/^#+/, "")}`)
     .join(" ");
   const affiliateUrls = props.state.affiliateUrls ?? [];
+  const postImages = props.state?.socialCaption?.postImages ?? null;
+  const videoOverlays = props.state?.socialCaption?.videoOverlays ?? null;
   const videoOverlaysNeedRegeneration = Boolean(
     videoOverlays && (
       videoOverlays.transparentTopFraction !== 0.7 ||
@@ -207,8 +209,6 @@ export function StagedSocialCaptionComposer(props: {
     Number(selectedOverlayModel.maxReferenceImages ?? 0) >= requiredReferenceCount &&
     selectedOverlayModelAspectRatios.includes("9:16")
   );
-  const postImages = props.state?.socialCaption?.postImages ?? null;
-  const videoOverlays = props.state?.socialCaption?.videoOverlays ?? null;
   const latestPostImagesJob = (props.state?.workerOperations ?? []).find(
     operation => operation.operation === "staged_social_post_images_generation"
   );
