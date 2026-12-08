@@ -60,3 +60,12 @@ on resume, reconcile recorded SHA values with Git/PR state.
 2. Check current Git HEAD, actual commits, worktree ownership and PR merge status.
 3. Recover any committed-but-unrecorded or merged-but-unrecorded work before replaying.
 4. Continue the next incomplete step; do not reset dirty files or re-open merged PRs.
+
+## Active task checkpoint — image generation and Reel submission (2026-12-08)
+
+- Objective: let generated social images reach the user for review without prompt/metadata/brand-review guards blocking them; fix Marketplace Reel submission when image layers include `objectPosition`.
+- Root causes: image generation added extra vision, prompt-text, model metadata, and automatic visual-review gates; Reel payloads emitted `objectPosition` while the Remotion worker schema and runtime capability contract did not support it.
+- Implementation: reuse schema-valid prompts, pass image generation requests through to the selected enabled model, and make automated brand/transparency checks advisory. Add the object-position Remotion contract to payload validation and runtime capability negotiation so only compatible workers claim those jobs.
+- Integration: commit `c797f01875454e2d189a38cd8099f1eab3a5bc37` is pushed to `origin/main`; fetched `main` and `origin/main` both resolve to this SHA.
+- Verification: focused Vitest batch 7 files / 98 tests passed; worker runtime contract Node tests 3/3 passed; Rust object-position capability test 1/1 passed; staged diff check passed. Vitest emitted existing CSS parser/navigation environment warnings. No provider-backed image or Reel job was triggered.
+- Deployment: not deployed. A development release is still required before the running site and installed worker runtime use this source SHA.
