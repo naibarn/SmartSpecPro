@@ -4,8 +4,8 @@ import { Card } from "@astryxdesign/core/Card";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { List, ListItem } from "@astryxdesign/core/List";
 import { Link } from "@astryxdesign/core/Link";
+import { List, ListItem } from "@astryxdesign/core/List";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -76,10 +76,16 @@ export function MetaAppProfiles({
     profileDraft(selected)
   );
   const [error, setError] = useState<string | null>(null);
+  const [showVerifyToken, setShowVerifyToken] = useState(false);
+  const [verifyTokenNotice, setVerifyTokenNotice] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     setDraft(profileDraft(selected));
     setError(null);
+    setShowVerifyToken(false);
+    setVerifyTokenNotice(null);
   }, [
     selectedId,
     selected?.appId,
@@ -92,13 +98,17 @@ export function MetaAppProfiles({
   const update = (key: keyof MetaAppProfileDraft, value: string) => {
     setDraft(current => ({ ...current, [key]: value }));
     setError(null);
+    setVerifyTokenNotice(null);
   };
   const save = async () => {
+    if (!draft.webhookVerifyToken.trim()) {
+      setError(t("channels.metaApps.validation.verifyTokenRequired"));
+      return;
+    }
     if (
       !draft.label.trim() ||
       !draft.appId.trim() ||
       !draft.appSecret.trim() ||
-      !draft.webhookVerifyToken.trim() ||
       !draft.graphApiVersion.trim()
     ) {
       setError(t("channels.metaApps.validation.required"));
@@ -119,6 +129,8 @@ export function MetaAppProfiles({
         appSecret: "",
         webhookVerifyToken: "",
       }));
+      setShowVerifyToken(false);
+      setVerifyTokenNotice(null);
     } catch (saveError) {
       setError(
         saveError instanceof Error
@@ -129,6 +141,29 @@ export function MetaAppProfiles({
   };
   const copy = async (value: string) => {
     await navigator.clipboard?.writeText(value);
+  };
+  const generateVerifyToken = async () => {
+    const randomBytes = crypto.getRandomValues(new Uint8Array(32));
+    const token = Array.from(randomBytes, byte =>
+      byte.toString(16).padStart(2, "0")
+    ).join("");
+    setDraft(current => ({ ...current, webhookVerifyToken: token }));
+    setError(null);
+
+    try {
+      if (!navigator.clipboard?.writeText)
+        throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(token);
+      setShowVerifyToken(false);
+      setVerifyTokenNotice(
+        t("channels.metaApps.fields.verifyTokenGeneratedAndCopied")
+      );
+    } catch {
+      setShowVerifyToken(true);
+      setVerifyTokenNotice(
+        t("channels.metaApps.fields.verifyTokenGeneratedCopyManually")
+      );
+    }
   };
 
   const options = [
@@ -260,13 +295,43 @@ export function MetaAppProfiles({
                 label={t("channels.metaApps.fields.verifyToken")}
                 value={draft.webhookVerifyToken}
                 onChange={value => update("webhookVerifyToken", value)}
-                type="password"
+                type={showVerifyToken ? "text" : "password"}
                 autoComplete="new-password"
                 description={t(
                   "channels.metaApps.fields.verifyTokenDescription"
                 )}
+                status={
+                  error && !draft.webhookVerifyToken.trim()
+                    ? { type: "error", message: error }
+                    : undefined
+                }
                 isRequired
               />
+              <HStack gap={2} wrap="wrap">
+                <Button
+                  label={t("channels.metaApps.fields.generateVerifyToken")}
+                  variant="secondary"
+                  type="button"
+                  isDisabled={saving}
+                  onClick={() => void generateVerifyToken()}
+                />
+                {draft.webhookVerifyToken ? (
+                  <Button
+                    label={
+                      showVerifyToken
+                        ? t("channels.metaApps.fields.hideVerifyToken")
+                        : t("channels.metaApps.fields.showVerifyToken")
+                    }
+                    variant="ghost"
+                    type="button"
+                    isDisabled={saving}
+                    onClick={() => setShowVerifyToken(value => !value)}
+                  />
+                ) : null}
+              </HStack>
+              {verifyTokenNotice ? (
+                <Text type="supporting">{verifyTokenNotice}</Text>
+              ) : null}
               <TextInput
                 label={t("channels.metaApps.fields.loginConfigId")}
                 value={draft.loginConfigId}
@@ -279,7 +344,9 @@ export function MetaAppProfiles({
                 onChange={value => update("graphApiVersion", value)}
                 isRequired
               />
-              {error ? <Text type="supporting">{error}</Text> : null}
+              {error && draft.webhookVerifyToken.trim() ? (
+                <Text type="supporting">{error}</Text>
+              ) : null}
               <Button
                 label={
                   selected
