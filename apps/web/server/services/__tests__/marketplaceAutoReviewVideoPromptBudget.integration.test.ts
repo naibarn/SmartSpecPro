@@ -366,25 +366,65 @@ describe("Marketplace video prompt generation with real completeness validation"
     expect(result.prompt).toContain("Thank you very much.");
   });
 
-  it("does not assume the only detected person is the named speaker when frame analysis has no match", async () => {
+  it("continues prompt creation with a pending speaker map when one speaker is the only detected person", async () => {
     const priorPeople = dependencies.people;
     const priorAnalysis = dependencies.framePeople;
     dependencies.people = [priorPeople[0]];
     dependencies.framePeople = [];
     try {
-      await expect(
-        generateMarketplaceAutoReviewVideoPrompt({
-          ...request,
-          shot: {
-            ...request.shot,
-            dialogue: "Mali: Is the coffee ready?",
-            dialogueTurns: [turns[0]],
-          },
-          cast: [cast[0]],
-          referenceManifest: [request.referenceManifest[0]],
-        })
-      ).rejects.toThrow(
-        "MARKETPLACE_VIDEO_PROMPT_SPEAKER_VISUAL_MATCH_MISSING"
+      const result = await generateMarketplaceAutoReviewVideoPrompt({
+        ...request,
+        allowUnresolvedSpeakerVisualMapping: true,
+        shot: {
+          ...request.shot,
+          dialogue: "Mali: Is the coffee ready?",
+          dialogueTurns: [turns[0]],
+        },
+        cast: [cast[0]],
+        referenceManifest: [request.referenceManifest[0]],
+      });
+      expect(result.prompt).toContain(
+        "SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW"
+      );
+    } finally {
+      dependencies.people = priorPeople;
+      dependencies.framePeople = priorAnalysis;
+    }
+  });
+
+  it("maps a single speaking character to the matching person when two people are visible", async () => {
+    const priorAnalysis = dependencies.framePeople;
+    dependencies.framePeople = [
+      { name: "Mali", position: "right", detected_person_id: "person-2" },
+    ];
+    try {
+      const result = await generateMarketplaceAutoReviewVideoPrompt({
+        ...request,
+        shot: {
+          ...request.shot,
+          dialogue: "Mali: Is the coffee ready?",
+          dialogueTurns: [turns[0]],
+        },
+      });
+      expect(result.prompt).toContain("- Mali: person-2 — man in a dark jacket");
+      expect(result.prompt).not.toContain("- Ton:");
+    } finally {
+      dependencies.framePeople = priorAnalysis;
+    }
+  });
+
+  it("continues prompt creation when person detection finds no people", async () => {
+    const priorPeople = dependencies.people;
+    const priorAnalysis = dependencies.framePeople;
+    dependencies.people = [];
+    dependencies.framePeople = [];
+    try {
+      const result = await generateMarketplaceAutoReviewVideoPrompt({
+        ...request,
+        allowUnresolvedSpeakerVisualMapping: true,
+      });
+      expect(result.prompt).toContain(
+        "SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW"
       );
     } finally {
       dependencies.people = priorPeople;

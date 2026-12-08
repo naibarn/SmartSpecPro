@@ -665,23 +665,23 @@ export function ShotSpeakerBindingPanel(props: {
             </Text>
           ) : props.speakerVisualMatchIssue === "speaker_reference_missing" ? (
             <Text type="supporting" color="primary" role="status">
-              ตรวจพบ {people.length} คน แต่ไม่มีภาพตัวละครที่ตรงกับชื่อผู้พูดทุกคน · เลือกคนจากกรอบภาพแล้วกดบันทึกการจับคู่
+              ตรวจพบ {people.length} คน แต่ยังเทียบภาพตัวละครกับผู้พูดไม่ครบ · Prompt วิดีโอทำต่อได้ และคุณเลือกคู่เองภายหลังได้
             </Text>
           ) : props.speakerVisualMatchIssue === "dialogue_invalid" ? (
             <Text type="supporting" color="primary" role="status">
-              จับคู่จากบทพูดไม่ได้ · ตรวจให้แต่ละบรรทัดใช้รูปแบบ “ชื่อตัวละคร: บทพูด” แล้วกดตรวจจับและจับคู่ใหม่
+              จับคู่จากบทพูดไม่ได้ · Prompt วิดีโอทำต่อได้โดยไม่เดาผู้พูด คุณแก้บทพูดหรือจับคู่ภายหลังได้
             </Text>
           ) : props.speakerVisualMatchIssue === "ambiguous_match" || props.speakerVisualMatchIssue === "attribution_unavailable" ? (
             <Text type="supporting" color="primary" role="status">
-              ตรวจพบ {people.length} คน แต่ AI ยังยืนยันคู่ผู้พูดจากภาพอ้างอิงไม่ได้ · เลือกคนจากกรอบภาพแล้วกดบันทึกการจับคู่
+              ตรวจพบ {people.length} คน แต่ AI ยังยืนยันคู่ผู้พูดจากภาพอ้างอิงไม่ได้ · Prompt วิดีโอทำต่อได้ และทำเครื่องหมายให้ตรวจภายหลัง
             </Text>
           ) : people.length ? (
             <Text type="supporting" color="primary" role="status">
-              พบ {people.length} คนจากภาพนี้ · เลือกผู้พูดที่ตรงกับบทพูดและกดบันทึกก่อนสร้าง Prompt วิดีโอ
+              พบ {people.length} คนจากภาพนี้ · ถ้าคู่ผู้พูดยังไม่ครบ Prompt วิดีโอก็ทำต่อได้และตรวจภายหลังได้
             </Text>
           ) : props.detectionCompleted ? (
             <Text type="supporting" color="primary" role="status">
-              ตรวจภาพแล้วแต่ไม่พบบุคคล — ลองตรวจจับอีกครั้ง หรือตรวจว่าภาพเริ่มต้นมีคนอยู่จริง
+              ตรวจภาพแล้วแต่ไม่พบบุคคล — Prompt วิดีโอทำต่อได้โดยไม่เดาผู้พูด คุณจะลองตรวจจับใหม่ภายหลังก็ได้
             </Text>
           ) : (
             <Text type="supporting" color="secondary">
@@ -4989,18 +4989,17 @@ export function StagedCheckpointReviewPanel(props: {
                           disabled:
                             activeBulkGeneration ||
                             Boolean(activeImagePromptWorkerOperation) ||
-                            videoPromptShotsWithoutImageArtifact > 0 ||
-                            videoPromptShotsMissingSpeakerBindings > 0,
+                            videoPromptShotsWithoutImageArtifact > 0,
                           confirmation: {
                             title: "ยืนยันสร้าง Prompt วิดีโอทุกช็อต",
-                            description: `ระบบจะส่งงานสร้าง Prompt วิดีโอจำนวน ${bulkVideoPromptTargets.length} ช็อตเข้า Worker Jobs และอาจใช้เครดิตตามโมเดลที่เลือก${bulkVideoPromptWillSupersedeMedia ? " มีบางช็อตกำลังเรนเดอร์อยู่ ผล render เดิมอาจยังทำต่อและอาจมีค่าใช้จ่าย แต่ระบบจะไม่ผูกผลนั้นกับ Prompt ใหม่" : ""}`,
+                            description: `ระบบจะส่งงานสร้าง Prompt วิดีโอจำนวน ${bulkVideoPromptTargets.length} ช็อตเข้า Worker Jobs และอาจใช้เครดิตตามโมเดลที่เลือก${videoPromptShotsMissingSpeakerBindings > 0 ? ` โดยจะทำเครื่องหมาย ${videoPromptShotsMissingSpeakerBindings} ช็อตที่ยังจับคู่ผู้พูดไม่ชัดให้ตรวจภายหลัง` : ""}${bulkVideoPromptWillSupersedeMedia ? " มีบางช็อตกำลังเรนเดอร์อยู่ ผล render เดิมอาจยังทำต่อและอาจมีค่าใช้จ่าย แต่ระบบจะไม่ผูกผลนั้นกับ Prompt ใหม่" : ""}`,
                           },
                           title: activeBulkGeneration
                             ? "กำลังเตรียมงานชุดนี้ใน Worker"
                             : videoPromptShotsWithoutImageArtifact > 0
                               ? `ต้องสร้างภาพให้เสร็จก่อน (${videoPromptShotsWithoutImageArtifact} ช็อต)`
                               : videoPromptShotsMissingSpeakerBindings > 0
-                                ? `จับคู่ผู้พูดให้ครบก่อน (${videoPromptShotsMissingSpeakerBindings} ช็อต)`
+                                ? `สร้าง Prompt ต่อได้ (${videoPromptShotsMissingSpeakerBindings} ช็อตจะระบุคู่ผู้พูดให้ตรวจภายหลัง)`
                               : "สร้างหรือซ่อม Prompt วิดีโอทุกช็อต โดยไม่สร้างวิดีโอและไม่ใช้เครดิตสื่อ",
                         }
                       )
@@ -6295,8 +6294,8 @@ export function StagedCheckpointReviewPanel(props: {
                         shot.speakerVisualBindingsComplete === false ? (
                           <p className="mt-2 text-xs font-medium text-amber-800" role="status">
                             {shot.videoPromptReady
-                              ? "สร้าง Prompt วิดีโอแล้ว แต่ยังจับคู่ผู้พูดกับใบหน้าไม่ชัด — ตรวจและบันทึกคู่ก่อนสร้างวิดีโอ ระบบจะไม่เดาแทน"
-                              : "จับคู่ผู้พูดกับคนในภาพให้ครบก่อนสร้าง Prompt วิดีโอ ใช้ปุ่มจับคู่อัตโนมัติด้านบน และเลือกคนเองหากผลจับคู่กำกวม"}
+                              ? "ยังจับคู่ผู้พูดกับคนในภาพไม่ชัด — Prompt วิดีโอทำต่อได้ และระบุจุดนี้ให้ตรวจหรือจับคู่ภายหลัง"
+                              : "ระบบจะสร้าง Prompt วิดีโอต่อโดยไม่เดาคู่ผู้พูด และระบุให้ตรวจหรือจับคู่ภายหลัง"}
                           </p>
                         ) : null}
                         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -6316,15 +6315,12 @@ export function StagedCheckpointReviewPanel(props: {
                             disabled:
                               isShotPromptPipelineBusy(shot.shotId) ||
                               !shot.imageArtifactHash ||
-                              !shot.imageArtifactUrl ||
-                              shot.speakerVisualBindingsComplete === false,
+                              !shot.imageArtifactUrl,
                               title: isShotPromptPipelineBusy(shot.shotId)
                                 ? "Prompt ของช็อตนี้กำลังรอหรือทำงานใน Worker"
                                 : !shot.imageArtifactHash ||
                                     !shot.imageArtifactUrl
                                   ? "ต้องสร้างภาพช็อตนี้ให้เสร็จก่อน เพื่อให้ระบบตรวจจับคนและจับคู่ผู้พูด"
-                                  : shot.speakerVisualBindingsComplete === false
-                                    ? "จับคู่ผู้พูดกับคนในภาพให้ครบก่อนสร้าง Prompt วิดีโอ"
                                   : shotHasInFlightMedia
                                     ? "สร้าง Prompt แยกได้ทันที; ผล render เดิมจะไม่ผูกกับ Prompt ใหม่"
                                     : undefined,
@@ -6345,8 +6341,7 @@ export function StagedCheckpointReviewPanel(props: {
                             "rounded border border-dashed border-purple-400 bg-purple-100 px-3 py-2 text-sm text-purple-800",
                             {
                               disabled:
-                                isShotPromptPipelineBusy(shot.shotId) ||
-                                shot.speakerVisualBindingsComplete === false,
+                                isShotPromptPipelineBusy(shot.shotId),
                             }
                           )}
                           {/* Video rendering consumes the approved image and saved

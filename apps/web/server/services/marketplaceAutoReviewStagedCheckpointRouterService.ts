@@ -67,6 +67,7 @@ import {
   generateMarketplaceAutoReviewVideoPrompt,
   inferMarketplaceSingleSpeakerDialogueDefault,
   isMarketplaceAutoReviewVideoPromptComplete,
+  resolveUnambiguousSingleSpeakerBinding,
   MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
   MARKETPLACE_VERTICAL_DRAMA_VIDEO_PROMPT_SKILL,
   type MarketplaceSpeakerVisualReference,
@@ -3966,7 +3967,7 @@ export async function startStagedAutoReviewBulkGeneration(input: {
     target => target.stage === "video" && !target.promptOnly
   );
   if (videoDispatchTargets.length > 0) {
-    assertStagedVideoPromptSpeakerBindingsComplete({
+    reportStagedVideoPromptSpeakerBindingGaps({
       metadata: metadata as unknown as Record<string, any>,
       plan: planAndMetadataFromRun(run).plan,
       targets: videoDispatchTargets,
@@ -4053,7 +4054,7 @@ export async function startStagedAutoReviewBulkGeneration(input: {
         allowProductFidelityReview: target.promptOnly && target.refreshPrompt,
       });
       if (!target.promptOnly) {
-        assertStagedVideoPromptSpeakerBindingsComplete({
+        reportStagedVideoPromptSpeakerBindingGaps({
           metadata: metadata as unknown as Record<string, any>,
           plan: record(record((metadata as any).stagedPipeline).plan) as unknown as StagedStoryArcPlan,
           targets: [target],
@@ -4153,7 +4154,7 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
     target => target.stage === "video" && !target.promptOnly
   );
   if (videoDispatchTargets.length > 0) {
-    assertStagedVideoPromptSpeakerBindingsComplete({
+    reportStagedVideoPromptSpeakerBindingGaps({
       metadata: metadata as unknown as Record<string, any>,
       plan: planAndMetadataFromRun(run).plan,
       targets: videoDispatchTargets,
@@ -5898,9 +5899,8 @@ function readCurrentStagedSpeakerVisualBindings(input: {
   return bindings;
 }
 
-/** Return video-prompt refresh targets whose current image is not bound to
- * every eligible dialogue speaker. Minor dialogue is excluded by the same
- * safety filter used by prompt authoring. */
+/** Return video-prompt refresh targets whose speaker map needs user review.
+ * This status is advisory; it must not block prompt generation. */
 export function findStagedVideoPromptShotsMissingSpeakerBindings(input: {
   metadata: Record<string, any>;
   plan: StagedStoryArcPlan;
@@ -5992,18 +5992,36 @@ function isAutoContinuationSpeakerMappingDeferred(input: {
   );
 }
 
-function assertStagedVideoPromptSpeakerBindingsComplete(input: {
+function reportStagedVideoPromptSpeakerBindingGaps(input: {
   metadata: Record<string, any>;
   plan: StagedStoryArcPlan;
   targets: StagedAutoReviewGenerationTarget[];
 }) {
   const missing = findStagedVideoPromptShotsMissingSpeakerBindings(input);
   if (missing.length > 0) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: `staged_speaker_visual_bindings_required:shots-${missing.join(",")}`,
-    });
+    console.info(
+      "[MarketplaceAutoReview] continuing without complete speaker visual mappings",
+      { shotIds: missing }
+    );
   }
+}
+
+function hasUnresolvedStagedVideoPromptSpeakerBindings(input: {
+  metadata: Record<string, any>;
+  plan: StagedStoryArcPlan;
+  shot: Record<string, any>;
+}): boolean {
+  return findStagedVideoPromptShotsMissingSpeakerBindings({
+    metadata: input.metadata,
+    plan: input.plan,
+    targets: [
+      {
+        shotId: Number(input.shot.shotId),
+        stage: "video",
+        refreshPrompt: true,
+      },
+    ],
+  }).length > 0;
 }
 
 function requireStagedReferenceManifestHash(value: unknown): string {
@@ -6427,18 +6445,23 @@ async function generateCompleteStagedShotPrompt(input: {
   const stagedShot = input.metadata.stagedSequentialStoryboard.shots.find(
     shot => shot.shotId === input.shotId
   );
+  const metadataRecord = input.metadata as unknown as Record<string, any>;
   const speakerMappingDeferred = Boolean(
     input.stage === "video" &&
     stagedShot &&
-    isAutoContinuationSpeakerMappingDeferred({
-      metadata: input.metadata as unknown as Record<string, any>,
+    (isAutoContinuationSpeakerMappingDeferred({
+      metadata: metadataRecord,
       plan,
       shot: stagedShot as unknown as Record<string, any>,
-    })
+    }) || hasUnresolvedStagedVideoPromptSpeakerBindings({
+      metadata: metadataRecord,
+      plan,
+      shot: stagedShot as unknown as Record<string, any>,
+    }))
   );
   if (input.stage === "video" && !speakerMappingDeferred) {
-    assertStagedVideoPromptSpeakerBindingsComplete({
-      metadata: input.metadata as unknown as Record<string, any>,
+    reportStagedVideoPromptSpeakerBindingGaps({
+      metadata: metadataRecord,
       plan,
       targets: [
         { shotId: input.shotId, stage: "video", refreshPrompt: true },
@@ -6591,15 +6614,14 @@ async function generateCompleteStagedShotPrompt(input: {
     plan.cast,
     stagedShot.castInShot
   );
-  if (
-    requiredSpeakerLabels.length > 0 &&
-    !savedBindings &&
-    !speakerMappingDeferred
-  ) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "staged_speaker_visual_bindings_required",
-    });
+  const allowUnresolvedSpeakerVisualMapping =
+    speakerMappingDeferred ||
+    (requiredSpeakerLabels.length > 0 && !savedBindings);
+  if (requiredSpeakerLabels.length > 0 && !savedBindings) {
+    console.info(
+      "[MarketplaceAutoReview] generating video prompt with speaker visual mapping pending review",
+      { shotId: input.shotId }
+    );
   }
   if (!tenantId.trim()) {
     throw new TRPCError({
@@ -6620,7 +6642,7 @@ async function generateCompleteStagedShotPrompt(input: {
       ? { ...planShot, approvedShotAction: stagedShot.approvedShotAction }
       : planShot,
     speakerVisualBindings: savedBindings,
-    allowUnresolvedSpeakerVisualMapping: speakerMappingDeferred,
+    allowUnresolvedSpeakerVisualMapping,
     ...(savedDetection
       ? {
           detectedPeople: savedDetection.detectedPeople,
@@ -6650,7 +6672,7 @@ async function generateCompleteStagedShotPrompt(input: {
         return !member || !isStagedCastMemberMinor(member);
       }),
       cast: plan.cast,
-      allowUnresolvedSpeakerVisualMapping: speakerMappingDeferred,
+      allowUnresolvedSpeakerVisualMapping,
     })
   ) {
     throw new TRPCError({
@@ -6820,7 +6842,12 @@ export async function detectStagedAutoReviewShotPeople(input: {
     plan.cast,
     shot.castInShot
   );
-  const autoBindings = detection.speakerVisualBindings;
+  const deterministicBindings = resolveUnambiguousSingleSpeakerBinding(
+    dialogueSpeakers,
+    detection.detectedPeople
+  );
+  const autoBindings =
+    deterministicBindings ?? detection.speakerVisualBindings;
   const completeAutoBindings =
     dialogueSpeakers.length > 0 &&
     Object.keys(autoBindings).length === dialogueSpeakers.length &&
@@ -7067,14 +7094,21 @@ export async function generateStagedAutoReviewShotPrompt(input: {
   }
   if (input.stage === "video") {
     const plan = planAndMetadataFromRun(run).plan;
-    const speakerMappingDeferred = isAutoContinuationSpeakerMappingDeferred({
-      metadata: metadata as unknown as Record<string, any>,
-      plan,
-      shot: shot as unknown as Record<string, any>,
-    });
+    const metadataRecord = metadata as unknown as Record<string, any>;
+    const speakerMappingDeferred =
+      isAutoContinuationSpeakerMappingDeferred({
+        metadata: metadataRecord,
+        plan,
+        shot: shot as unknown as Record<string, any>,
+      }) ||
+      hasUnresolvedStagedVideoPromptSpeakerBindings({
+        metadata: metadataRecord,
+        plan,
+        shot: shot as unknown as Record<string, any>,
+      });
     if (!speakerMappingDeferred) {
-      assertStagedVideoPromptSpeakerBindingsComplete({
-        metadata: metadata as unknown as Record<string, any>,
+      reportStagedVideoPromptSpeakerBindingGaps({
+        metadata: metadataRecord,
         plan,
         targets: [
           { shotId: input.shotId, stage: "video", refreshPrompt: true },

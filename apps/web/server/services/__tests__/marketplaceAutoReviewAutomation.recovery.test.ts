@@ -401,7 +401,7 @@ describe("canAutoResumeContinuation", () => {
 });
 
 describe("completed continuation recovery", () => {
-  it("reopens at speaker matching before repairing missing video prompts", () => {
+  it("reopens directly at video prompts when speaker matching was incomplete", () => {
     const shots = [
       {
         shotId: 1,
@@ -433,7 +433,7 @@ describe("completed continuation recovery", () => {
           },
         ],
       })
-    ).toBe("speaker_matching");
+    ).toBe("video_prompts");
   });
 
   it("does not reopen completed work when every approved image has a valid video prompt", () => {

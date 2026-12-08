@@ -29,8 +29,8 @@ function shot(
   };
 }
 
-describe("staged video prompt speaker-binding gate", () => {
-  it("blocks video prompt refresh when any speaking adult has no current visual binding", () => {
+describe("staged video prompt speaker-binding status", () => {
+  it("reports video prompt refresh targets whose speaking adults need a visual binding", () => {
     const metadata = {
       stagedSequentialStoryboard: {
         shots: [
@@ -52,6 +52,37 @@ describe("staged video prompt speaker-binding gate", () => {
     ).toEqual([1]);
   });
 
+  it("requires only the speaker who has dialogue when two adults are visible", () => {
+    const metadata = {
+      stagedSequentialStoryboard: {
+        shots: [
+          {
+            ...shot(1, "Adult: พร้อมแล้ว", { Adult: "person-2" }),
+            castInShot: ["adult-1", "adult-2"],
+          },
+        ],
+      },
+    };
+
+    expect(
+      findStagedVideoPromptShotsMissingSpeakerBindings({
+        metadata,
+        plan: {
+          cast: [
+            ...plan.cast,
+            {
+              castId: "adult-2",
+              name: "Second Adult",
+              role: "guest",
+              ageRange: "adult",
+            },
+          ],
+        },
+        targets: [{ shotId: 1, stage: "video", refreshPrompt: true }],
+      })
+    ).toEqual([]);
+  });
+
   it("does not require a speaking binding for a minor-only line removed by safety rules", () => {
     const metadata = {
       stagedSequentialStoryboard: {
@@ -68,7 +99,7 @@ describe("staged video prompt speaker-binding gate", () => {
     ).toEqual([]);
   });
 
-  it("blocks unattributed dialogue when multiple eligible adults are in the shot", () => {
+  it("reports unattributed dialogue when multiple eligible adults are in the shot", () => {
     const metadata = {
       stagedSequentialStoryboard: {
         shots: [

@@ -291,16 +291,28 @@ describe("StagedCheckpointReviewPanel", () => {
     ).toBeDisabled();
   });
 
-  it("blocks video-prompt actions until the server confirms speaker bindings are complete", () => {
+  it("keeps video-prompt actions available when speaker bindings are unresolved", () => {
     const input = props();
     input.state = {
       ...input.state,
+      planReview: { status: "approved", redraftCount: 0 },
       shots: [
         {
           ...input.state.shots[0],
           imageArtifactUrl: "/media/approved-shot.png",
           imageArtifactHash: "approved-frame-1",
           speakerVisualBindingsComplete: false,
+        },
+      ],
+      checkpoints: [
+        ...input.state.checkpoints,
+        {
+          ...baseCheckpoint,
+          checkpointId: "image-result:run-1:shot-1:r1",
+          kind: "image_result",
+          state: "approved",
+          contentHash: "approved-frame-1",
+          estimatedCredits: 0,
         },
       ],
     };
@@ -313,12 +325,12 @@ describe("StagedCheckpointReviewPanel", () => {
 
     expect(
       screen.getByRole("button", { name: /สร้าง Prompt วิดีโอช็อตที่ 1/ })
-    ).toBeDisabled();
+    ).toBeEnabled();
     expect(
       screen.getByRole("button", { name: /สร้าง Prompt วิดีโอทุกช็อต/ })
-    ).toBeDisabled();
+    ).toBeEnabled();
     expect(
-      screen.getByText(/จับคู่ผู้พูดกับคนในภาพให้ครบก่อนสร้าง Prompt วิดีโอ/)
+      screen.getByText(/สร้าง Prompt วิดีโอต่อโดยไม่เดาคู่ผู้พูด/)
     ).toBeTruthy();
   });
 

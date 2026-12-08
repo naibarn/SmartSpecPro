@@ -4,6 +4,7 @@ import {
   composeMarketplaceAutoReviewVideoPrompt,
   isMarketplaceAutoReviewVideoPromptComplete,
   renderMarketplaceVideoSpeakerSections,
+  resolveUnambiguousSingleSpeakerBinding,
 } from "../marketplaceAutoReviewVideoPromptSkillRunner";
 import type { StagedCastMember, StagedDialogueTurn } from "../marketplaceAutoReviewStoryArcPlanner";
 
@@ -35,6 +36,24 @@ function videoPrompt(approvedShotAction = "Ann smiles and speaks naturally.") {
 }
 
 describe("Marketplace Auto Review video prompt identity and consistency", () => {
+  it("maps one dialogue speaker to the only detected person without attribution guessing", () => {
+    expect(
+      resolveUnambiguousSingleSpeakerBinding(
+        ["Ann"],
+        [{ id: "person-1" }]
+      )
+    ).toEqual({ Ann: "person-1" });
+  });
+
+  it("does not guess a one-speaker match when multiple people are visible", () => {
+    expect(
+      resolveUnambiguousSingleSpeakerBinding(
+        ["Ann"],
+        [{ id: "person-1" }, { id: "person-2" }]
+      )
+    ).toBeNull();
+  });
+
   it("uses detected person ID and appearance without viewer-side labels", () => {
     const prompt = videoPrompt();
 

@@ -308,6 +308,16 @@ function inferSingleShotDialogueSpeaker(
   return speaker.name.trim() || undefined;
 }
 
+export function resolveUnambiguousSingleSpeakerBinding(
+  speakers: readonly string[],
+  people: readonly { id: string }[]
+): Record<string, string> | null {
+  if (speakers.length !== 1 || people.length !== 1) return null;
+  const speaker = speakers[0]?.trim();
+  const personId = people[0]?.id?.trim();
+  return speaker && personId ? { [speaker]: personId } : null;
+}
+
 async function matchMarketplaceAutoReviewShotSpeakers(input: {
   userId: number;
   tenantId: string;
@@ -343,6 +353,11 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
   );
   if (!speakers.length) return { bindings: {}, issue: "dialogue_invalid" };
   if (!input.people.length) return { bindings: {}, issue: "no_people_detected" };
+  const unambiguousBinding = resolveUnambiguousSingleSpeakerBinding(
+    speakers,
+    input.people
+  );
+  if (unambiguousBinding) return { bindings: unambiguousBinding };
 
   const referencesByLabel = new Map<string, MarketplaceSpeakerVisualReference[]>();
   for (const reference of input.references) {
@@ -1307,7 +1322,11 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     detectionSkillRun = detection.skillRun;
     detectionCredits = detection.estimatedCredits;
   }
-  if (dialogue.length > 0 && detectedPeople.length === 0) {
+  if (
+    dialogue.length > 0 &&
+    detectedPeople.length === 0 &&
+    !input.allowUnresolvedSpeakerVisualMapping
+  ) {
     throw new Error(
       `MARKETPLACE_VIDEO_PROMPT_NO_PEOPLE_DETECTED:shot-${input.shotId}`
     );

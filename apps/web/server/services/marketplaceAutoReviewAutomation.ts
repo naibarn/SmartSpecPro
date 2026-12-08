@@ -647,13 +647,12 @@ function createDeferredSpeakerMatchWarning(input: {
     record(record(input.metadata).stagedPipeline).promptGeneration
   );
   const detection = record(promptGeneration[`person_detection:${shotId}`]);
-  const issue = text(detection.speakerVisualMatchIssue);
-  if (
-    detection.sourceImageHash !== imageArtifactHash ||
-    !Array.isArray(detection.detectedPeople) ||
-    detection.detectedPeople.length === 0 ||
-    !["ambiguous_match", "attribution_unavailable"].includes(issue)
-  ) return null;
+  const recordedIssue = detection.sourceImageHash === imageArtifactHash
+    ? text(detection.speakerVisualMatchIssue)
+    : "";
+  const issue = ["ambiguous_match", "attribution_unavailable"].includes(recordedIssue)
+    ? recordedIssue
+    : "attribution_unavailable";
 
   return {
     code: "speaker_match_pending_review",
@@ -892,7 +891,6 @@ async function recoverVideoPromptsWithViewerSideLabels(input: {
 
   const pipeline = record(record(run.metadataJson).stagedPipeline);
   const promptGeneration = record(pipeline.promptGeneration);
-  const cast = Array.isArray(pipeline.plan?.cast) ? pipeline.plan.cast : [];
   const videoPromptJobs = { ...record(record(automation.workerJobIds).videoPromptsByShot) };
   let recovered = false;
   for (const shot of missingApprovedVideoPromptShots(shots, reviewCheckpoints)) {
@@ -904,8 +902,7 @@ async function recoverVideoPromptsWithViewerSideLabels(input: {
       !detection.detectedPeople.some(person => {
         const appearance = text(person?.appearance);
         return removeMarketplaceViewerSideLabels(appearance) !== appearance;
-      }) ||
-      !completeSpeakerBindings(shot, cast)
+      })
     ) continue;
     const previousJob = await getJobById(db, auth.tenantId, text(videoPromptJobs[shotId]));
     if (
@@ -953,20 +950,6 @@ export function getCompletedContinuationRecoveryStage(input: {
   checkpoints: Array<Record<string, any>>;
   cast: StagedCastMember[];
 }): "speaker_matching" | "video_prompts" | null {
-  const approvedShots = input.shots.filter(shot =>
-    imageResultApproved(shot, input.checkpoints)
-  );
-  if (
-    approvedShots.some(shot => {
-      const safeDialogue = removeStagedMinorDialogueLines(
-        text(shot.dialogue),
-        input.cast
-      );
-      return safeDialogue.trim() && !completeSpeakerBindings(shot, input.cast);
-    })
-  ) {
-    return "speaker_matching";
-  }
   return missingApprovedVideoPromptShots(input.shots, input.checkpoints).length
     ? "video_prompts"
     : null;
@@ -1727,16 +1710,6 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     }
 
     if (automation.stage === "video_prompts") {
-      const cast = Array.isArray(plan.cast) ? plan.cast : [];
-      if (shots.some(shot =>
-        imageResultApproved(shot, checkpoints) &&
-        removeStagedMinorDialogueLines(text(shot.dialogue), cast).trim() &&
-        !completeSpeakerBindings(shot, cast) &&
-        !hasCurrentDeferredSpeakerMatchWarning({ automation, shot, cast })
-      )) {
-        await updateContinuation(db, input, () => ({ stage: "speaker_matching" }));
-        return;
-      }
       if (allPromptsReady(shots, checkpoints, "video")) {
         await updateContinuation(db, input, () => ({
           status: "completed",
