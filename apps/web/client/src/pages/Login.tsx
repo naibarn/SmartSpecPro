@@ -27,6 +27,7 @@ import { Seo } from '@/components/Seo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { TextInput } from '@astryxdesign/core/TextInput';
 import { toast } from 'sonner';
 import { trpc } from '../lib/trpc';
 import { useTranslation } from 'react-i18next';
@@ -191,6 +192,13 @@ export default function Login() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [inviteCode, setInviteCode] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return (params.get('invite') || params.get('ref') || '')
+      .slice(0, 32)
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '');
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -235,6 +243,21 @@ export default function Login() {
 
   // Check which OAuth providers are configured
   const { data: oauthProviders } = trpc.auth.oauthProviders.useQuery();
+  const { data: registrationConfig } = trpc.inviteCode.getRegistrationConfig.useQuery();
+  const isInviteOnly = registrationConfig?.registrationMode === 'invite_only';
+  const {
+    data: inviteCodeValidation,
+    isLoading: isValidatingInviteCode,
+  } = trpc.inviteCode.validate.useQuery(
+    { code: inviteCode },
+    { enabled: inviteCode.length >= 4, retry: false },
+  );
+  const inviteCodeValid =
+    inviteCode.length >= 4 && inviteCodeValidation?.valid === true;
+  const inviteCodeInvalid =
+    inviteCode.length >= 4 &&
+    !isValidatingInviteCode &&
+    inviteCodeValidation?.valid === false;
   const { data: recoveryCapabilities } = trpc.auth.getRecoveryCapabilities.useQuery();
   const googleLoginEnabled = oauthProviders?.google === true;
   const githubLoginEnabled = oauthProviders?.github === true;
@@ -507,6 +530,13 @@ export default function Login() {
       toast.error(t('login.googleUnavailableToast'));
       return;
     }
+    const normalizedInviteCode = inviteCode.trim().toUpperCase();
+    if (normalizedInviteCode && !inviteCodeValid) {
+      toast.error(
+        t(isValidatingInviteCode ? 'login.inviteCodeChecking' : 'login.inviteCodeInvalid'),
+      );
+      return;
+    }
 
     try {
       rememberAuthReturnUrl(getReturnUrl());
@@ -528,6 +558,13 @@ export default function Login() {
       if (!ALLOWED_OAUTH_ORIGINS.some((origin) => redirectUrl.startsWith(origin))) {
         toast.error(t('login.toast.oauthFailed'));
         return;
+      }
+
+      // The callback's session exchange reads this first-party cookie to admit
+      // a new OAuth account in invite-only registration mode. Existing users
+      // can continue signing in without entering a code.
+      if (normalizedInviteCode) {
+        document.cookie = `invite_code=${encodeURIComponent(normalizedInviteCode)}; path=/; max-age=600; SameSite=Lax; Secure`;
       }
 
       window.location.href = redirectUrl;
@@ -818,6 +855,28 @@ export default function Login() {
             {/* Social Login Buttons */}
             {!isDesktopRuntime && (oauthProviders || hasAnySocial) && (
               <>
+                {isInviteOnly && googleLoginEnabled && (
+                  <TextInput
+                    label={t('login.inviteCodeLabel')}
+                    description={t('login.inviteCodeHint')}
+                    value={inviteCode}
+                    onChange={(value) => setInviteCode(
+                      value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 32),
+                    )}
+                    placeholder={t('login.inviteCodePlaceholder')}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    hasAutoCorrect={false}
+                    hasSpellCheck={false}
+                    isLoading={isValidatingInviteCode && inviteCode.length >= 4}
+                    status={inviteCodeValid
+                      ? { type: 'success', message: t('login.inviteCodeValid') }
+                      : inviteCodeInvalid
+                        ? { type: 'error', message: t('login.inviteCodeInvalid') }
+                        : undefined}
+                    containerStyle={{ marginBottom: 'var(--spacing-4)' }}
+                  />
+                )}
                 <div className={`grid ${githubLoginEnabled ? 'grid-cols-2' : 'grid-cols-1'} gap-3 mb-3`}>
                   <Button
                     variant="outline"

@@ -150,10 +150,9 @@ export default function AuthCallback() {
           const sessionErr = await sessionRes.json().catch(() => null);
           const sessionMessage = sessionErr?.error?.json?.message || 'Failed to create session';
           const sessionCode = sessionErr?.error?.json?.data?.code;
-          const isInviteAdmissionError =
-            sessionRes.status === 403 &&
-            (sessionCode === 'FORBIDDEN' || !sessionCode) &&
-            /invite code|registration/i.test(sessionMessage);
+          const isInviteAdmissionError = /invite code/i.test(sessionMessage) ||
+            (sessionRes.status === 403 && sessionCode === 'FORBIDDEN' &&
+              /registration/i.test(sessionMessage));
 
           if (isInviteAdmissionError) {
             setStatus('error');
