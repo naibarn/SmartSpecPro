@@ -162,9 +162,9 @@ describe("FacebookReelsPublishCard", () => {
     render(<FacebookReelsPublishCard
       runId="run-1"
       initialVideoOverlays={{
-        transparentTopFraction: 0.5625,
+        transparentTopFraction: 0.7,
         variants: {
-          caption_source: { status: "completed", imageUrl: "/overlay.png", sourceLabel: "Caption overlay" },
+          caption_source: { status: "completed", imageUrl: "/overlay.png", sourceLabel: "Caption overlay", transparentTopFraction: 0.7 },
         },
       }}
     />);
@@ -184,12 +184,13 @@ describe("FacebookReelsPublishCard", () => {
     render(<FacebookReelsPublishCard
       runId="run-1"
       initialVideoOverlays={{
-        transparentTopFraction: 0.5625,
+        transparentTopFraction: 0.7,
         variants: {
           caption_source: {
             status: "review_required",
             imageUrl: "/overlay-review-required.png",
             sourceLabel: "Caption overlay",
+            transparentTopFraction: 0.7,
             errorCode: "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN",
           },
         },
@@ -197,7 +198,7 @@ describe("FacebookReelsPublishCard", () => {
     />);
 
     fireEvent.click(screen.getByRole("radio", { name: "วิดีโอพร้อมโฆษณา" }));
-    expect(screen.getByText(/PNG ที่รอตรวจแบรนด์ยังเลือก/)).toBeInTheDocument();
+    expect(screen.getByText(/ภาพที่รอตรวจยังเลือก/)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /ภาพจาก Caption/ })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Render วิดีโอพร้อมโฆษณา" }));
 

@@ -289,13 +289,14 @@ describe("StagedSocialCaptionComposer social post images", () => {
                 requestHash: "overlay-hash-1",
                 modelId: "image-model-a",
                 aspectRatio: "9:16",
-                transparentTopFraction: 0.5625,
+                transparentTopFraction: 0.7,
                 status: "review_required",
                 variants: {
                   caption_source: {
                     status: "review_required",
                     imageUrl: "/api/storage/files/overlay.png",
                     sourceLabel: "Shot 1",
+                    transparentTopFraction: 0.7,
                     errorCode:
                       "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
                   },

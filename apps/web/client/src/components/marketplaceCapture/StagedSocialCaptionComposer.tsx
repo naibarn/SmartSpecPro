@@ -164,6 +164,16 @@ export function StagedSocialCaptionComposer(props: {
     .map(tag => `#${tag.replace(/^#+/, "")}`)
     .join(" ");
   const affiliateUrls = props.state.affiliateUrls ?? [];
+  const videoOverlaysNeedRegeneration = Boolean(
+    videoOverlays && (
+      videoOverlays.transparentTopFraction !== 0.7 ||
+      Object.values(videoOverlays.variants).some(image =>
+        (image?.status === "completed" || image?.status === "review_required") &&
+        Boolean(image.imageUrl) &&
+        image.transparentTopFraction !== 0.7
+      )
+    )
+  );
   const imageModelsQuery = trpc.mediaModels.list.useQuery({ type: "image" });
   const imageModels = useMemo(
     () =>
@@ -189,8 +199,11 @@ export function StagedSocialCaptionComposer(props: {
         (ratio): ratio is string => typeof ratio === "string"
       )
     : [];
+  const selectedOverlayModelSupportsTransparency =
+    selectedOverlayModel?.configJson?.supportsTransparentBackground === true;
   const canGenerateVideoOverlay = Boolean(
     selectedOverlayModel &&
+    selectedOverlayModelSupportsTransparency &&
     Number(selectedOverlayModel.maxReferenceImages ?? 0) >= requiredReferenceCount &&
     selectedOverlayModelAspectRatios.includes("9:16")
   );
@@ -849,14 +862,18 @@ export function StagedSocialCaptionComposer(props: {
           <VStack gap={3}>
             <Heading level={4}>PNG โปร่งใสสำหรับวิดีโอ · 3 ภาพ</Heading>
             <Text type="supporting" color="secondary">
-              สร้างแยกจากภาพโพสต์ชุดเดิม เป็น PNG แนวตั้ง 9:16 โดยส่วนบน 56.25% โปร่งใสจริง และวางภาพโฆษณาเฉพาะส่วนล่าง 43.75% สำหรับซ้อนบนวิดีโอที่รวมช็อตแล้ว ระบบคงข้อกำหนดให้ใช้เครื่องหมายแบรนด์เฉพาะบนผลิตภัณฑ์หรือบรรจุภัณฑ์ตามภาพอ้างอิง
+              สร้างเป็น PNG แนวตั้ง 9:16 พื้นหลังโปร่งใสจริง วางเฉพาะสินค้าและข้อความโฆษณาแบบกราฟิกเตี้ยบริเวณล่างไม่เกิน 30% ของภาพ ไม่มีคนหรือฉากหลัง แล้วซ้อนทับบนวิดีโอเต็มจอที่รวมช็อตแล้ว โดยคงเครื่องหมายแบรนด์ไว้เฉพาะบนผลิตภัณฑ์หรือบรรจุภัณฑ์ตามภาพอ้างอิง
             </Text>
             <Text type="supporting" color="secondary">
               ใช้โมเดลเดียวกับภาพโพสต์ชุดเดิม: {selectedOverlayModel
                 ? `${selectedOverlayModel.name} · ${selectedOverlayModel.provider}`
                 : "กำลังโหลดโมเดลภาพ"}
             </Text>
-            {selectedOverlayModel && !canGenerateVideoOverlay ? (
+            {selectedOverlayModel && !selectedOverlayModelSupportsTransparency ? (
+              <Text type="supporting" color="secondary">
+                โมเดลภาพที่เลือกไม่รองรับพื้นหลังโปร่งใสจริง กรุณาเลือกโมเดลที่รองรับก่อนสร้าง PNG สำหรับวิดีโอ
+              </Text>
+            ) : selectedOverlayModel && !canGenerateVideoOverlay ? (
               <Text type="supporting" color="secondary">
                 โมเดลภาพชุดเดิมต้องรองรับภาพอ้างอิง {requiredReferenceCount} ภาพ และอัตราส่วน 9:16 จึงจะสร้าง PNG สำหรับวิดีโอได้
               </Text>
@@ -883,8 +900,14 @@ export function StagedSocialCaptionComposer(props: {
               </Text>
             ) : null}
             {videoOverlays ? (
-              <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
-                {SOCIAL_IMAGE_VARIANTS.map(variant => {
+              <>
+                {videoOverlaysNeedRegeneration ? (
+                  <Text type="supporting" color="secondary">
+                    PNG ชุดก่อนยังเป็นรูปแบบเดิม ต้องสร้างใหม่ก่อนนำไปซ้อนกับวิดีโอ เพื่อให้พื้นหลังโปร่งใสและกราฟิกสูงไม่เกิน 30% ของภาพ
+                  </Text>
+                ) : null}
+                <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
+                  {SOCIAL_IMAGE_VARIANTS.map(variant => {
                   const image = videoOverlays.variants[variant.key];
                   const canRetry = image?.status === "failed" ||
                     ((image?.status === "pending" || image?.status === "running") &&
@@ -995,8 +1018,9 @@ export function StagedSocialCaptionComposer(props: {
                       </VStack>
                     </Card>
                   );
-                })}
-              </Grid>
+                  })}
+                </Grid>
+              </>
             ) : null}
           </VStack>
           {postImages ? (

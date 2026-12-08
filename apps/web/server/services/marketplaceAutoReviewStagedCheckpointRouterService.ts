@@ -729,6 +729,9 @@ const STAGED_SOCIAL_IMAGE_PUBLIC_FAILURE_CODES = new Set([
   "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE",
   "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_REJECTED",
   "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN",
+  "VIDEO_AD_OVERLAY_ALPHA_MISSING",
+  "VIDEO_AD_OVERLAY_BACKGROUND_NOT_TRANSPARENT",
+  "VIDEO_AD_OVERLAY_ARTWORK_EMPTY",
   "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID",
   "SOCIAL_POST_IMAGE_GENERATION_FAILED",
 ]);
@@ -768,7 +771,7 @@ function stagedSocialPostImagesProjection(
     aspectRatio:
       postImages.aspectRatio === "9:16" ? ("9:16" as const) : ("4:5" as const),
     transparentTopFraction:
-      Number(postImages.transparentTopFraction) === 0.5625 ? (0.5625 as const) : null,
+      Number(postImages.transparentTopFraction) === 0.7 ? (0.7 as const) : null,
     characterReferenceIndex:
       Number.isInteger(postImages.characterReferenceIndex) &&
       postImages.characterReferenceIndex > 0
@@ -856,6 +859,8 @@ function stagedSocialPostImagesProjection(
               projectedStatus === "completed" || projectedStatus === "review_required"
                 ? imageUrl
                 : null,
+            transparentTopFraction:
+              Number(entry.transparentTopFraction) === 0.7 ? (0.7 as const) : null,
             sourceLabel: stagedTextOrEmpty(entry.sourceLabel).slice(0, 240),
             ...(projectedErrorCode ? { errorCode: projectedErrorCode } : {}),
             lastRepairStatus:
@@ -2958,7 +2963,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         modelId: input.modelId,
         aspectRatio: input.aspectRatio,
         ...(imageSet === "video_overlay"
-          ? { transparentTopFraction: 0.5625 }
+          ? { transparentTopFraction: 0.7 }
           : {}),
         status: "queued",
         createdAt: sameBatch
@@ -3339,6 +3344,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         safeGeneratedArtifact?.brandReviewStatus === "pass";
       const hasGeneratedArtifact = Boolean(safeGeneratedArtifact);
       const failedStatus = artifactPassedReview
+        && safeGeneratedArtifact?.transparencyVerified !== false
         ? "completed"
         : hasGeneratedArtifact
           ? "review_required"
@@ -3346,7 +3352,10 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             ? "completed"
             : "failed";
       const failedErrorCode = artifactPassedReview
+        && safeGeneratedArtifact?.transparencyVerified !== false
         ? undefined
+        : safeGeneratedArtifact?.transparencyErrorCode
+          ? safeGeneratedArtifact.transparencyErrorCode
         : hasGeneratedArtifact
           ? errorCode
           : canKeepPreviousImage
@@ -3359,6 +3368,14 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         ...(safeGeneratedArtifact
           ? {
               imageStorageKey: safeGeneratedArtifact.imageStorageKey,
+              ...(imageSet === "video_overlay"
+                ? {
+                    transparentTopFraction:
+                      safeGeneratedArtifact.transparencyVerified === true ? 0.7 : null,
+                  }
+                : {}),
+              transparencyVerified: safeGeneratedArtifact.transparencyVerified,
+              transparencyErrorCode: safeGeneratedArtifact.transparencyErrorCode,
               taskId: safeGeneratedArtifact.taskId,
               modelId: safeGeneratedArtifact.modelId,
               aspectRatio: safeGeneratedArtifact.aspectRatio,
@@ -3403,6 +3420,14 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         ...(safeGeneratedArtifact
           ? {
               imageStorageKey: safeGeneratedArtifact.imageStorageKey,
+              ...(imageSet === "video_overlay"
+                ? {
+                    transparentTopFraction:
+                      safeGeneratedArtifact.transparencyVerified === true ? 0.7 : null,
+                  }
+                : {}),
+              transparencyVerified: safeGeneratedArtifact.transparencyVerified,
+              transparencyErrorCode: safeGeneratedArtifact.transparencyErrorCode,
               taskId: safeGeneratedArtifact.taskId,
               modelId: safeGeneratedArtifact.modelId,
               aspectRatio: safeGeneratedArtifact.aspectRatio,
@@ -3441,12 +3466,16 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       continue;
     }
     await persistVariant(variant, {
-      status: "completed",
+      status: generated.transparencyVerified === false ? "review_required" : "completed",
       progress: 100,
       generationAttempts,
       imageStorageKey: generated.imageStorageKey,
       ...(imageSet === "video_overlay"
-        ? { transparentTopFraction: 0.5625 }
+        ? {
+            transparentTopFraction: generated.transparencyVerified === true ? 0.7 : null,
+            transparencyVerified: generated.transparencyVerified,
+            transparencyErrorCode: generated.transparencyErrorCode,
+          }
         : {}),
       taskId: generated.taskId,
       modelId: generated.modelId,
@@ -3461,7 +3490,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       promptModel: generated.promptModel,
       promptProvider: generated.promptProvider,
       sourceLabel: context.sources[variant].label,
-      errorCode: undefined,
+      errorCode: generated.transparencyErrorCode,
       repairRequested: false,
       repairInstruction: undefined,
       lastRepairStatus:
@@ -3470,9 +3499,17 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     });
     finalVariantStates[variant] = {
       ...previousVariant,
-      status: "completed",
+      status: generated.transparencyVerified === false ? "review_required" : "completed",
       generationAttempts,
       imageStorageKey: generated.imageStorageKey,
+      ...(imageSet === "video_overlay"
+        ? {
+            transparentTopFraction: generated.transparencyVerified === true ? 0.7 : null,
+            transparencyVerified: generated.transparencyVerified,
+            transparencyErrorCode: generated.transparencyErrorCode,
+            errorCode: generated.transparencyErrorCode,
+          }
+        : {}),
       brandReviewPassed: generated.brandReview.status === "pass",
       repairRequested: false,
       repairInstruction: undefined,

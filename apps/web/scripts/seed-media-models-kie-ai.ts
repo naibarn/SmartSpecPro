@@ -1714,6 +1714,13 @@ function buildGptImage26Models() {
         kieModelId: `gpt-image-2-6/${variant}-text-to-image`,
         documentationUrl: `https://docs.kie.ai/market/gpt/gpt-image-2-6-${variant}-text-to-image`,
         generateType: "text-to-image", supportsReferenceImages: true,
+        supportsTransparentBackground: true,
+        transparentBackground: {
+          inputKey: "background",
+          enabledValue: "transparent",
+          disabledValue: "auto",
+          outputFormat: "png",
+        },
         maxPromptLength: variant === "flare" ? 32_000 : 20_000, maxReferenceImages: 16,
         apiConfig: {
           kie_model_id_with_references: `gpt-image-2-6/${variant}-image-to-image`,

@@ -21,6 +21,12 @@ const SOCIAL_IMAGE_FAILURE_MESSAGES: Record<string, string> = {
     "ผู้ให้บริการสร้างภาพไม่สำเร็จ ลองสร้างภาพนี้ใหม่ได้",
   MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE:
     "สร้างภาพแล้วแต่ระบบบันทึกไฟล์ภาพไว้ใช้งานไม่ได้",
+  VIDEO_AD_OVERLAY_ALPHA_MISSING:
+    "ภาพไม่มีช่อง Alpha ที่ยืนยันได้ ยังเลือก Render ได้ แต่อาจบังวิดีโอด้านหลัง หากต้องการภาพโปร่งใสให้ลองสร้างภาพนี้ใหม่",
+  VIDEO_AD_OVERLAY_BACKGROUND_NOT_TRANSPARENT:
+    "ภาพยังมีพื้นหลังทึบ ยังเลือก Render ได้ แต่อาจบังวิดีโอด้านหลัง หากต้องการภาพโปร่งใสให้ลองสร้างภาพนี้ใหม่",
+  VIDEO_AD_OVERLAY_ARTWORK_EMPTY:
+    "ระบบหาอาร์ตเวิร์กในภาพไม่พบ ภาพยังเลือก Render และตรวจพรีวิวได้ หรือลองสร้างภาพนี้ใหม่",
   MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE:
     "ภาพสร้างเสร็จแล้ว แต่ระบบตรวจโลโก้และแบรนด์ไม่สำเร็จ ภาพยังนำไปเรนเดอร์ไม่ได้ กดตรวจซ้ำได้โดยไม่สร้างภาพใหม่",
   MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_REJECTED:

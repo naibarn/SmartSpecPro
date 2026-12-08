@@ -44,6 +44,7 @@ type VideoOverlayImageSet = {
     status: string;
     imageUrl: string | null;
     sourceLabel: string;
+    transparentTopFraction?: number | null;
     errorCode?: string | null;
     repairRequested?: boolean;
   }>>;
@@ -434,9 +435,11 @@ export function FacebookReelsPublishCard(props: {
 
   useEffect(() => {
     if (reelVideoSource !== "video_with_ad") return;
-    const readyOverlayImages = props.initialVideoOverlays?.transparentTopFraction === 0.5625
-      ? Object.entries(props.initialVideoOverlays.variants).filter(([, image]) => (image?.status === "completed" || image?.status === "review_required") && image.imageUrl)
-      : [];
+    const readyOverlayImages = Object.entries(props.initialVideoOverlays?.variants ?? {})
+      .filter(([, image]) =>
+        (image?.status === "completed" || image?.status === "review_required") &&
+        image.imageUrl
+      );
     if (readyOverlayImages.length && !readyOverlayImages.some(([variant]) => variant === compositionImageVariant)) {
       setCompositionImageVariant(readyOverlayImages[0][0] as PhotoVariant);
     }
@@ -473,12 +476,17 @@ export function FacebookReelsPublishCard(props: {
   const parsedHashtags = useMemo(() => normalizedHashtags(hashtags), [hashtags]);
   const tooManyHashtags = parsedHashtags.length > AUTO_REVIEW_PUBLISH_MAX_HASHTAGS;
   const invalidHashtags = tooManyHashtags || parsedHashtags.some(tag => !AUTO_REVIEW_PUBLISH_HASHTAG.test(tag));
-  const readyVideoOverlayVariants = props.initialVideoOverlays?.transparentTopFraction === 0.5625
-    ? Object.entries(props.initialVideoOverlays.variants).flatMap(([variant, image]) =>
-        (image?.status === "completed" || image?.status === "review_required") && image.imageUrl
-          ? [{ variant: variant as PhotoVariant, imageUrl: image.imageUrl, sourceLabel: image.sourceLabel, status: image.status }]
-          : [])
-    : [];
+  const readyVideoOverlayVariants = Object.entries(props.initialVideoOverlays?.variants ?? {}).flatMap(([variant, image]) =>
+    (image?.status === "completed" || image?.status === "review_required") && image.imageUrl
+      ? [{
+          variant: variant as PhotoVariant,
+          imageUrl: image.imageUrl,
+          sourceLabel: image.sourceLabel,
+          status: image.status,
+          transparencyVerified: image.transparentTopFraction === 0.7,
+        }]
+      : []
+  );
   const selectedCompositionArtifactId = reelVideoSource !== "original" && composition.data?.state === "completed"
     ? composition.data.artifactId
     : undefined;
@@ -925,28 +933,33 @@ export function FacebookReelsPublishCard(props: {
         {reelVideoSource === "video_with_ad" ? (
           <VStack gap={2}>
             <Text type="supporting" color="secondary">
-              เลือก PNG โปร่งใสที่สร้างไว้ในขั้นตอนก่อนหน้า แล้ว render แยกเป็นวิดีโอแนวตั้ง 9:16 โดยวิดีโอเดิมอยู่เต็มเฟรมและโฆษณาซ้อนเฉพาะส่วนล่าง วิดีโอและภาพต้นฉบับไม่ถูกแก้ไข ใช้ได้กับ Facebook Reels และ Instagram Reels
+              เลือกภาพโฆษณาที่สร้างไว้ แล้ว render ซ้อนบนวิดีโอแนวตั้ง 9:16 โดยวิดีโอเดิมอยู่เต็มเฟรม วิดีโอและภาพต้นฉบับไม่ถูกแก้ไข ใช้ได้กับ Facebook Reels และ Instagram Reels
             </Text>
             {readyVideoOverlayVariants.length ? (
               <RadioList
-                label="เลือก PNG โฆษณาที่จะซ้อนในวิดีโอ"
+                label="เลือกภาพโฆษณาที่จะซ้อนในวิดีโอ"
                 value={compositionImageVariant}
                 onChange={value => setCompositionImageVariant(value as PhotoVariant)}
                 orientation="horizontal"
                 controlStyle={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, calc(var(--spacing-12) * 4.5)), calc(var(--spacing-12) * 4.5)))" }}
               >
                 {readyVideoOverlayVariants.map(image => (
-                  <RadioListItem key={`overlay-${image.variant}`} value={image.variant} align="first-line" label={`${PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel}${image.status === "review_required" ? " · รอตรวจแบรนด์" : ""}`} description={
-                    <AuthenticatedMediaImage src={image.imageUrl} alt={`PNG โปร่งใส · ${image.sourceLabel}`} style={{ aspectRatio: "9 / 16", background: "var(--color-surface-subtle)", borderRadius: "var(--radius-md)", objectFit: "contain", width: "min(100%, calc(var(--spacing-12) * 3.5))" }} />
+                  <RadioListItem key={`overlay-${image.variant}`} value={image.variant} align="first-line" label={`${PHOTO_VARIANT_LABELS[image.variant] ?? image.sourceLabel}${image.status === "review_required" ? " · รอตรวจสอบ" : ""}`} description={
+                    <AuthenticatedMediaImage src={image.imageUrl} alt={`ภาพโฆษณาสำหรับซ้อนวิดีโอ · ${image.sourceLabel}`} style={{ aspectRatio: "9 / 16", background: "var(--color-surface-subtle)", borderRadius: "var(--radius-md)", objectFit: "contain", width: "min(100%, calc(var(--spacing-12) * 3.5))" }} />
                   } />
                 ))}
               </RadioList>
             ) : (
-              <Text>ยังไม่มี PNG โปร่งใสที่พร้อมใช้ กลับไปสร้างภาพในหัวข้อ “PNG โปร่งใสสำหรับวิดีโอ” ก่อน</Text>
+              <Text>ยังไม่มีภาพโฆษณาที่สร้างเสร็จ กลับไปสร้างภาพในหัวข้อ “PNG โปร่งใสสำหรับวิดีโอ” ก่อน</Text>
             )}
             {readyVideoOverlayVariants.some(image => image.status === "review_required") ? (
               <Text type="supporting" color="secondary">
-                PNG ที่รอตรวจแบรนด์ยังเลือกและ Render ได้ คุณเป็นผู้ตัดสินใจจากภาพพรีวิวเอง หากภาพใช้ไม่ได้สามารถกลับไปสร้าง PNG ใบนั้นใหม่ได้
+                ภาพที่รอตรวจยังเลือกและ Render ได้ คุณเป็นผู้ตัดสินใจจากภาพพรีวิวเอง หากภาพใช้ไม่ได้สามารถกลับไปสร้างภาพใบนั้นใหม่ได้
+              </Text>
+            ) : null}
+            {readyVideoOverlayVariants.some(image => !image.transparencyVerified) ? (
+              <Text type="supporting" color="secondary">
+                บางภาพยังยืนยันความโปร่งใสไม่ได้ ภาพอาจบังวิดีโอบางส่วน ตรวจพรีวิวก่อนเผยแพร่ได้ และระบบยังอนุญาตให้ Render ตามที่คุณเลือก
               </Text>
             ) : null}
             {Object.entries(props.initialVideoOverlays?.variants ?? {}).filter(([, image]) => image?.status === "failed").map(([variant, image]) => (

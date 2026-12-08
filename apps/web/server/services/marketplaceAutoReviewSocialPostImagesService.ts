@@ -12,6 +12,7 @@ import {
   refundCredits,
 } from "./creditService";
 import { resolveEnabledMediaModelSelection } from "./enabledMediaModelSelection";
+import { getStaticModelById } from "./modelRegistry";
 import { ensureMarketplaceAutoReviewTaskResultDurable } from "./marketplaceAutoReviewMediaAssetService";
 import {
   MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE,
@@ -28,6 +29,7 @@ import {
 } from "./mediaGenerationService";
 import { resolveAdBannerImageModelPricing } from "./verticalDramaAdBanner";
 import { prepareMarketplaceAutoReviewVideoOverlayPng } from "./marketplaceAutoReviewVideoOverlayImage";
+import { resolveTransparentBackgroundCapability } from "../../shared/mediaModelCapabilities";
 
 const IMAGE_TASK_TIMEOUT_MS = 15 * 60_000;
 const IMAGE_TASK_POLL_INTERVAL_MS = 2_500;
@@ -75,6 +77,8 @@ export type GenerateMarketplaceSocialPostImageInput = {
 
 export type MarketplaceSocialPostImageResult = {
   imageStorageKey: string;
+  transparencyVerified?: boolean;
+  transparencyErrorCode?: string;
   taskId: string;
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
@@ -89,6 +93,8 @@ export type MarketplaceSocialPostImageResult = {
 
 export type MarketplaceSocialPostImageGeneratedArtifact = {
   imageStorageKey: string;
+  transparencyVerified?: boolean;
+  transparencyErrorCode?: string;
   taskId: string;
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
@@ -142,6 +148,7 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
   requiredReferenceCount?: number;
+  transparentOverlay?: boolean;
 }) {
   const selection = await resolveEnabledMediaModelSelection({
     mediaType: "image",
@@ -180,9 +187,12 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
     .from(mediaModels)
     .where(eq(mediaModels.modelId, input.modelId))
     .limit(1);
+  const staticConfig = asRecord(getStaticModelById(input.modelId)?.configJson);
+  const rowConfig = asRecord(row?.configJson);
+  const configJson = { ...staticConfig, ...rowConfig };
   const ratios = supportedAspectRatios({
     aspectRatios: row?.aspectRatios,
-    configJson: row?.configJson ?? pricing.configJson,
+    configJson: Object.keys(configJson).length > 0 ? configJson : pricing.configJson,
   });
   if (!ratios.includes(input.aspectRatio)) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_ASPECT_RATIO_UNSUPPORTED");
@@ -190,10 +200,17 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
   if (!Number.isFinite(pricing.creditCost) || pricing.creditCost < 0) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_PRICING_INVALID");
   }
+  const transparentBackground = input.transparentOverlay
+    ? resolveTransparentBackgroundCapability(configJson)
+    : null;
+  if (input.transparentOverlay && !transparentBackground) {
+    throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_TRANSPARENCY_UNSUPPORTED");
+  }
   return {
     modelId: input.modelId,
     creditCost: pricing.creditCost,
     aspectRatio: input.aspectRatio,
+    transparentBackground,
   };
 }
 
@@ -260,7 +277,27 @@ async function storePreparedVideoOverlay(input: {
   if (!byteCount || (source.totalLength !== undefined && byteCount !== source.totalLength)) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE");
   }
-  const png = await prepareMarketplaceAutoReviewVideoOverlayPng(Buffer.concat(chunks));
+  const sourcePng = Buffer.concat(chunks);
+  let png = sourcePng;
+  let transparencyVerified = false;
+  let transparencyErrorCode: string | undefined;
+  try {
+    png = await prepareMarketplaceAutoReviewVideoOverlayPng(sourcePng);
+    transparencyVerified = true;
+  } catch (error) {
+    const code = error instanceof Error ? error.message : "";
+    if (
+      code !== "VIDEO_AD_OVERLAY_ALPHA_MISSING" &&
+      code !== "VIDEO_AD_OVERLAY_BACKGROUND_NOT_TRANSPARENT" &&
+      code !== "VIDEO_AD_OVERLAY_ARTWORK_EMPTY"
+    ) {
+      throw error;
+    }
+    // Keep a provider-completed image available for user review. The render
+    // UI warns that its alpha channel was not verified, but the user decides
+    // whether to proceed or regenerate this image.
+    transparencyErrorCode = code;
+  }
   const checksum = createHash("sha256").update(png).digest("hex");
   const safePart = (value: string) =>
     value.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 100) || "unknown";
@@ -269,6 +306,8 @@ async function storePreparedVideoOverlay(input: {
   return {
     storageKey: stored.key,
     durableUrl: `/api/storage/files/${stored.key.split("/").map(encodeURIComponent).join("/")}`,
+    transparencyVerified,
+    transparencyErrorCode,
   };
 }
 
@@ -426,7 +465,10 @@ export async function generateMarketplaceSocialPostImage(
   const model = await resolveMarketplaceSocialPostImageModel({
     modelId: input.modelId,
     aspectRatio: input.aspectRatio,
-    requiredReferenceCount: input.sources.length,
+    requiredReferenceCount: input.transparentOverlay
+      ? input.sources.filter(source => source.roles?.includes("product_reference")).length
+      : input.sources.length,
+    transparentOverlay: input.transparentOverlay,
   });
   if (
     model.creditCost > 0 &&
@@ -440,7 +482,7 @@ export async function generateMarketplaceSocialPostImage(
   let providerCompleted = false;
   let taskId: string | null = null;
   let generatedArtifact: MarketplaceSocialPostImageGeneratedArtifact | null = null;
-  let reusablePrompt = input.reusablePrompt ?? null;
+  let reusablePrompt = input.transparentOverlay ? null : input.reusablePrompt ?? null;
   if (
     reusablePrompt &&
     !isReusablePromptSafe(
@@ -479,6 +521,9 @@ export async function generateMarketplaceSocialPostImage(
       progress: 10,
       message: "กำลังสร้าง prompt ภาพโฆษณาจาก Caption และภาพอ้างอิง",
     });
+    const promptSources = input.transparentOverlay
+      ? input.sources.filter(source => source.roles?.includes("product_reference"))
+      : input.sources;
     const basePrompt =
       reusablePrompt ??
       (await generateMarketplaceSocialImagePrompt({
@@ -491,8 +536,9 @@ export async function generateMarketplaceSocialPostImage(
         language: input.language,
         caption: input.caption,
         product: input.product,
-        sources: input.sources,
+        sources: promptSources,
         aspectRatio: input.aspectRatio,
+        transparentOverlay: input.transparentOverlay,
       }));
     const repairInstruction = input.repairInstruction?.trim().slice(0, 500);
     const prompt = repairInstruction
@@ -508,7 +554,7 @@ export async function generateMarketplaceSocialPostImage(
       input.product.productName
     );
     const imagePrompt = input.transparentOverlay
-      ? `${imagePromptWithBrandLock}\n\nVIDEO OVERLAY LAYOUT: Create one vertical 9:16 PNG with a genuine transparent alpha background, not a white, solid-color, or checkerboard background. Leave the entire upper 56.25% completely empty and transparent. Keep all ad artwork, people, product, and generic copy entirely within the lower 43.75%, without crossing the boundary. Do not draw any backdrop in the transparent upper area.`
+      ? `${imagePromptWithBrandLock}\n\nVIDEO AD OVERLAY: Return a 9:16 PNG with a genuine transparent alpha channel. The artwork is only a compact bottom overlay, no taller than 30% of the full canvas, aligned to the bottom edge. Every pixel outside the isolated product/package, generic copy, and small decorative accents must remain transparent. Do not include people, a room, scenery, table, full-width backdrop, opaque panel/banner, gradient, or frame. Preserve only the product/package marks from its reference and add no logo elsewhere.`
       : imagePromptWithBrandLock;
     const negativePrompt = ensureProductBrandFidelityNegativePrompt(
       prompt.negativePrompt,
@@ -540,11 +586,14 @@ export async function generateMarketplaceSocialPostImage(
         numImages: 1,
         aspectRatio: model.aspectRatio,
         outputFormat: "png",
-        referenceImageUrls: input.sources.map(source => source.imageUrl),
+        referenceImageUrls: promptSources.map(source => source.imageUrl),
         preserveReferenceOrder: true,
         publicUrl: input.publicUrl ?? undefined,
         controlPlaneOperationKey: mediaRequestKey,
         extraParams: {
+          ...(input.transparentOverlay && model.transparentBackground
+            ? { [model.transparentBackground.inputKey]: model.transparentBackground.enabledValue }
+            : {}),
           __auto_review_run_id: input.runId,
           __unit_id: unitId,
         },
@@ -582,9 +631,11 @@ export async function generateMarketplaceSocialPostImage(
           variant: input.variant,
           sourceStorageKey: durable.storageKey,
         })
-      : { storageKey: durable.storageKey, durableUrl: durable.durableUrl };
+      : { storageKey: durable.storageKey, durableUrl: durable.durableUrl, transparencyVerified: undefined, transparencyErrorCode: undefined };
     generatedArtifact = {
       imageStorageKey: finalImage.storageKey,
+      transparencyVerified: finalImage.transparencyVerified,
+      transparencyErrorCode: finalImage.transparencyErrorCode,
       taskId: completedTask.id,
       modelId: model.modelId,
       aspectRatio: model.aspectRatio,
@@ -635,6 +686,8 @@ export async function generateMarketplaceSocialPostImage(
     });
     return {
       imageStorageKey: finalImage.storageKey,
+      transparencyVerified: finalImage.transparencyVerified,
+      transparencyErrorCode: finalImage.transparencyErrorCode,
       taskId: completedTask.id,
       modelId: model.modelId,
       aspectRatio: model.aspectRatio,

@@ -168,8 +168,7 @@ export function resolveMarketplaceAutoReviewVideoOverlayVariant(
   const socialCaption = record(staged.socialCaption);
   const overlays = record(socialCaption.videoOverlays);
   const image = record(record(overlays.variants)[input.variant]);
-  const transparentTopFraction = image.transparentTopFraction ?? overlays.transparentTopFraction;
-  if ((image.status !== "completed" && image.status !== "review_required") || Number(transparentTopFraction) !== 0.5625) {
+  if (image.status !== "completed" && image.status !== "review_required") {
     throw new Error("VIDEO_OVERLAY_VARIANT_NOT_COMPLETED");
   }
   const storageKey = text(image.imageStorageKey);
@@ -187,7 +186,8 @@ export function resolveMarketplaceAutoReviewVideoOverlayVariant(
     storageKey,
     imageUrl: photoPreviewUrl(storageKey),
     sourceLabel: text(image.sourceLabel) ?? input.variant,
-    transparentTopFraction: 0.5625 as const,
+    transparentTopFraction:
+      Number(image.transparentTopFraction) === 0.7 ? (0.7 as const) : null,
   };
 }
 

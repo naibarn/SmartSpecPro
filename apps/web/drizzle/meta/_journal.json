@@ -3193,6 +3193,13 @@
       "when": 1796065207000,
       "tag": "0469_marketplace_ai_compliance_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 470,
+      "version": "7",
+      "when": 1796718504326,
+      "tag": "0470_gpt_image_2_6_transparent_background",
+      "breakpoints": true
     }
   ]
 }
