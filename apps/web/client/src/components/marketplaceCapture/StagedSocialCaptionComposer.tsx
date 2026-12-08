@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -462,6 +463,20 @@ export function StagedSocialCaptionComposer(props: {
   const missingPhotoCaptions = readyCaptionVariants.filter(
     variant => photoCaptions?.variants[variant]?.status !== "completed"
   );
+  const readyPostImageCount = SOCIAL_IMAGE_VARIANTS.filter(variant => {
+    const image = postImages?.variants[variant.key];
+    return image?.status === "completed" && Boolean(image.imageUrl);
+  }).length;
+  const availableVideoOverlayCount = SOCIAL_IMAGE_VARIANTS.filter(variant => {
+    const image = videoOverlays?.variants[variant.key];
+    return (
+      (image?.status === "completed" || image?.status === "review_required") &&
+      Boolean(image.imageUrl)
+    );
+  }).length;
+  const readyPhotoCaptionCount = readyCaptionVariants.filter(
+    variant => photoCaptions?.variants[variant]?.status === "completed"
+  ).length;
   const photoCaptionTargets = missingPhotoCaptions.length
     ? missingPhotoCaptions
     : readyCaptionVariants;
@@ -548,54 +563,61 @@ export function StagedSocialCaptionComposer(props: {
             {actionError}
           </Text>
         ) : null}
-        <VStack gap={2}>
-          <HStack hAlign="between" vAlign="center" wrap="wrap">
-            <Text type="label">Caption</Text>
-            <Button
-              label={
-                captionClipboard.isCopied ? "คัดลอกแล้ว" : "คัดลอก Caption"
-              }
-              variant="secondary"
-              isDisabled={!caption}
-              onClick={() => void captionClipboard.copy(caption)}
-            />
-          </HStack>
-          <TextArea
-            label="Caption"
-            isLabelHidden
-            value={caption}
-            rows={4}
-            maxLength={2000}
-            width="100%"
-            isReadOnly
-            placeholder="Caption ที่ Skill สร้างจะแสดงที่นี่"
-            onChange={() => undefined}
-          />
-        </VStack>
-        <VStack gap={2}>
-          <HStack hAlign="between" vAlign="center" wrap="wrap">
-            <Text type="label">Hashtag · ไม่เกิน 5 รายการ</Text>
-            <Button
-              label={
-                hashtagClipboard.isCopied ? "คัดลอกแล้ว" : "คัดลอก Hashtag"
-              }
-              variant="secondary"
-              isDisabled={!hashtags}
-              onClick={() => void hashtagClipboard.copy(hashtags)}
-            />
-          </HStack>
-          <TextArea
-            label="Hashtag ยอดนิยม · ไม่เกิน 5 รายการ"
-            isLabelHidden
-            value={hashtags}
-            rows={2}
-            maxLength={309}
-            width="100%"
-            isReadOnly
-            placeholder="Hashtag ที่ Skill สร้างจะแสดงที่นี่"
-            onChange={() => undefined}
-          />
-        </VStack>
+        <Collapsible
+          trigger={`Caption และ Hashtag · ${hasCaption ? `Caption ${caption.length.toLocaleString("th-TH")} ตัวอักษร · ${hashtags ? "Hashtag พร้อมแล้ว" : "ยังไม่มี Hashtag"}` : "ยังไม่มีข้อมูล"}`}
+          defaultIsOpen={false}
+        >
+          <VStack gap={2}>
+            <VStack gap={2}>
+              <HStack hAlign="between" vAlign="center" wrap="wrap">
+                <Text type="label">Caption</Text>
+                <Button
+                  label={
+                    captionClipboard.isCopied ? "คัดลอกแล้ว" : "คัดลอก Caption"
+                  }
+                  variant="secondary"
+                  isDisabled={!caption}
+                  onClick={() => void captionClipboard.copy(caption)}
+                />
+              </HStack>
+              <TextArea
+                label="Caption"
+                isLabelHidden
+                value={caption}
+                rows={4}
+                maxLength={2000}
+                width="100%"
+                isReadOnly
+                placeholder="Caption ที่ Skill สร้างจะแสดงที่นี่"
+                onChange={() => undefined}
+              />
+            </VStack>
+            <VStack gap={2}>
+              <HStack hAlign="between" vAlign="center" wrap="wrap">
+                <Text type="label">Hashtag · ไม่เกิน 5 รายการ</Text>
+                <Button
+                  label={
+                    hashtagClipboard.isCopied ? "คัดลอกแล้ว" : "คัดลอก Hashtag"
+                  }
+                  variant="secondary"
+                  isDisabled={!hashtags}
+                  onClick={() => void hashtagClipboard.copy(hashtags)}
+                />
+              </HStack>
+              <TextArea
+                label="Hashtag ยอดนิยม · ไม่เกิน 5 รายการ"
+                isLabelHidden
+                value={hashtags}
+                rows={2}
+                maxLength={309}
+                width="100%"
+                isReadOnly
+                placeholder="Hashtag ที่ Skill สร้างจะแสดงที่นี่"
+                onChange={() => undefined}
+              />
+            </VStack>
+          </VStack>
+        </Collapsible>
         <VStack gap={2}>
           <Text type="label">Affiliate links</Text>
           {affiliateUrls.length > 0 ? (
@@ -620,198 +642,226 @@ export function StagedSocialCaptionComposer(props: {
               : ""}
           </Text>
         ) : null}
-        <VStack gap={3}>
-          <Heading level={4}>ภาพสำหรับโพสต์ Facebook · 3 ภาพ</Heading>
-          <Text type="supporting" color="secondary">
-            ทั้งสามภาพใช้ Caption ภาพต้นทาง ตัวละคร และสินค้าจาก job
-            ร่วมกันเป็นภาพโฆษณาใหม่ โดยปรับองค์ประกอบให้ต่างกันอัตโนมัติ
-            ระบบสร้างเป็นภาพแนวตั้ง และคิดเครดิต prompt
-            ตามการใช้งานจริงพร้อมเครดิตภาพตามโมเดล
-          </Text>
-          {!hasCaption ? (
-            <Banner
-              status="warning"
-              title="ยังขาด Caption"
-              description="กรุณากด “สร้าง Caption และ Hashtag” ด้านบนก่อน แล้วจึงสร้างภาพโพสต์ 3 ภาพได้"
-              collapsible={false}
-            />
-          ) : null}
-          <Selector
-            label="อัตราส่วนภาพโพสต์"
-            options={[
-              { value: "4:5", label: "4:5 · แนวตั้งสำหรับฟีด" },
-              { value: "9:16", label: "9:16 · แนวตั้งเต็มจอ" },
-            ]}
-            value={selectedAspectRatio}
-            onChange={value => setSelectedAspectRatio(value as "4:5" | "9:16")}
-            isDisabled={activePostImageJob}
-            width="100%"
-          />
-          <Selector
-            label="โมเดล AI สร้างภาพโพสต์"
-            options={imageModels.map(model => ({
-              value: model.modelId,
-              label: `${model.name} · ${model.provider}`,
-            }))}
-            value={selectedImageModel}
-            onChange={setSelectedImageModel}
-            placeholder="เลือกโมเดลสร้างภาพโพสต์"
-            emptyText={
-              imageModelsQuery.isLoading
-                ? "กำลังโหลดโมเดลภาพ"
-                : `ไม่มีโมเดลที่รองรับภาพอ้างอิงครบ ${requiredReferenceCount} ภาพและอัตราส่วนแนวตั้ง`
-            }
-            isLoading={imageModelsQuery.isLoading}
-            isDisabled={activePostImageJob || imageModels.length === 0}
-            hasSearch={imageModels.length > 8}
-            searchPlaceholder="ค้นหาโมเดลสร้างภาพ"
-            width="100%"
-          />
-          {imageModelsQuery.isError ? (
-            <Text type="supporting" color="primary">
-              โหลดรายการโมเดลภาพไม่สำเร็จ กรุณาลองรีเฟรชหน้า
-            </Text>
-          ) : null}
-          <HStack hAlign="end" wrap="wrap">
-            <Button
-              label={
-                postImages
-                  ? "สร้างภาพโพสต์ชุดใหม่ 3 ภาพ"
-                  : "สร้างภาพโพสต์ 3 ภาพ"
-              }
-              variant="secondary"
-              isLoading={postImagesMutation.isPending || activePostImageJob}
-              isDisabled={
-                !hasCaption || !props.state.stateDigest || !selectedImageModel
-              }
-              onClick={() => generateSocialPostImages()}
-            />
-          </HStack>
-          {activePostImageJob ? (
+        <Collapsible
+          trigger={`ภาพสำหรับโพสต์ Facebook · ${activePostImageJob ? "กำลังสร้าง · " : ""}พร้อมแล้ว ${readyPostImageCount}/3 ภาพ`}
+          defaultIsOpen={false}
+        >
+          <VStack gap={3}>
             <Text type="supporting" color="secondary">
-              กำลังสร้างภาพโพสต์ — แต่ละภาพจะแสดงทันทีเมื่อสร้างและบันทึกสำเร็จ
+              ทั้งสามภาพใช้ Caption ภาพต้นทาง ตัวละคร และสินค้าจาก job
+              ร่วมกันเป็นภาพโฆษณาใหม่ โดยปรับองค์ประกอบให้ต่างกันอัตโนมัติ
+              ระบบสร้างเป็นภาพแนวตั้ง และคิดเครดิต prompt
+              ตามการใช้งานจริงพร้อมเครดิตภาพตามโมเดล
             </Text>
-          ) : null}
-          {postImages ? (
-            <VStack gap={2}>
-              <Text type="supporting" color="secondary">
-                ระบบแจ้งเหตุขัดข้องด้านการสร้างและไฟล์ภาพได้ หากภาพไม่ผ่านด้านข้อความ สี หรือองค์ประกอบ ให้ระบุจุดที่ต้องแก้ในช่องของภาพนั้น แล้วสร้างใหม่เฉพาะใบนั้น
+            {!hasCaption ? (
+              <Banner
+                status="warning"
+                title="ยังขาด Caption"
+                description="กรุณากด “สร้าง Caption และ Hashtag” ด้านบนก่อน แล้วจึงสร้างภาพโพสต์ 3 ภาพได้"
+                collapsible={false}
+              />
+            ) : null}
+            <Selector
+              label="อัตราส่วนภาพโพสต์"
+              options={[
+                { value: "4:5", label: "4:5 · แนวตั้งสำหรับฟีด" },
+                { value: "9:16", label: "9:16 · แนวตั้งเต็มจอ" },
+              ]}
+              value={selectedAspectRatio}
+              onChange={value => setSelectedAspectRatio(value as "4:5" | "9:16")}
+              isDisabled={activePostImageJob}
+              width="100%"
+            />
+            <Selector
+              label="โมเดล AI สร้างภาพโพสต์"
+              options={imageModels.map(model => ({
+                value: model.modelId,
+                label: `${model.name} · ${model.provider}`,
+              }))}
+              value={selectedImageModel}
+              onChange={setSelectedImageModel}
+              placeholder="เลือกโมเดลสร้างภาพโพสต์"
+              emptyText={
+                imageModelsQuery.isLoading
+                  ? "กำลังโหลดโมเดลภาพ"
+                  : `ไม่มีโมเดลที่รองรับภาพอ้างอิงครบ ${requiredReferenceCount} ภาพและอัตราส่วนแนวตั้ง`
+              }
+              isLoading={imageModelsQuery.isLoading}
+              isDisabled={activePostImageJob || imageModels.length === 0}
+              hasSearch={imageModels.length > 8}
+              searchPlaceholder="ค้นหาโมเดลสร้างภาพ"
+              width="100%"
+            />
+            {imageModelsQuery.isError ? (
+              <Text type="supporting" color="primary">
+                โหลดรายการโมเดลภาพไม่สำเร็จ กรุณาลองรีเฟรชหน้า
               </Text>
-              <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
-              {SOCIAL_IMAGE_VARIANTS.map(variant => {
-                const image = postImages.variants[variant.key];
-                const galleryIndex = galleryImages.findIndex(
-                  galleryImage => galleryImage.key === variant.key
-                );
-                const previousPostImageJobIsTerminal = Boolean(
-                  latestPostImagesJob &&
-                  !ACTIVE_JOB_STATUSES.has(latestPostImagesJob.status)
-                );
-                const canRetry =
-                  image?.status === "failed" ||
-                  ((image?.status === "pending" ||
-                    image?.status === "running") &&
-                    previousPostImageJobIsTerminal);
-                return (
-                  <Card key={variant.key} variant="muted">
-                    <VStack gap={2}>
-                      <Heading level={5}>{variant.label}</Heading>
-                      {image?.repairRequested ? (
-                        <Text type="supporting" color="secondary">
-                          กำลังสร้างภาพทดแทนเฉพาะใบนี้ วิดีโอและภาพใบอื่นทำงานต่อได้
-                        </Text>
-                      ) : null}
-                      {image?.status === "failed" ? (
-                        <Text type="supporting" color="secondary">
-                          สาเหตุ: {marketplaceSocialImageFailureMessage(image.errorCode)}
-                        </Text>
-                      ) : null}
-                      {image?.lastRepairStatus === "failed" ? (
-                        <Text type="supporting" color="secondary">
-                          สร้างภาพทดแทนไม่สำเร็จ: {marketplaceSocialImageFailureMessage(image.lastRepairErrorCode)} ภาพเดิมยังใช้งานได้
-                        </Text>
-                      ) : null}
-                      {image?.lastRepairStatus === "completed" ? (
-                        <Text type="supporting" color="secondary">
-                          สร้างภาพทดแทนใบนี้เสร็จแล้ว
-                        </Text>
-                      ) : null}
-                      {image?.status === "completed" && image.imageUrl ? (
-                        <>
-                          <AuthenticatedMediaImage
-                            src={image.imageUrl}
-                            alt={`${variant.label} · ${image.sourceLabel}`}
-                            {...(galleryIndex >= 0
-                              ? lightbox.getTriggerProps(galleryIndex)
-                              : {})}
-                            style={{
-                              aspectRatio:
-                                postImages.aspectRatio === "9:16"
-                                  ? "9 / 16"
-                                  : "4 / 5",
-                              borderRadius: "var(--radius-md)",
-                              cursor: "zoom-in",
-                              objectFit: "contain",
-                              width: "100%",
-                            }}
-                          />
+            ) : null}
+            <HStack hAlign="end" wrap="wrap">
+              <Button
+                label={
+                  postImages
+                    ? "สร้างภาพโพสต์ชุดใหม่ 3 ภาพ"
+                    : "สร้างภาพโพสต์ 3 ภาพ"
+                }
+                variant="secondary"
+                isLoading={postImagesMutation.isPending || activePostImageJob}
+                isDisabled={
+                  !hasCaption || !props.state.stateDigest || !selectedImageModel
+                }
+                onClick={() => generateSocialPostImages()}
+              />
+            </HStack>
+            {activePostImageJob ? (
+              <Text type="supporting" color="secondary">
+                กำลังสร้างภาพโพสต์ — แต่ละภาพจะแสดงทันทีเมื่อสร้างและบันทึกสำเร็จ
+              </Text>
+            ) : null}
+            {postImages ? (
+              <VStack gap={2}>
+                <Text type="supporting" color="secondary">
+                  ระบบแจ้งเหตุขัดข้องด้านการสร้างและไฟล์ภาพได้ หากภาพไม่ผ่านด้านข้อความ สี หรือองค์ประกอบ ให้ระบุจุดที่ต้องแก้ในช่องของภาพนั้น แล้วสร้างใหม่เฉพาะใบนั้น
+                </Text>
+                <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
+                {SOCIAL_IMAGE_VARIANTS.map(variant => {
+                  const image = postImages.variants[variant.key];
+                  const galleryIndex = galleryImages.findIndex(
+                    galleryImage => galleryImage.key === variant.key
+                  );
+                  const previousPostImageJobIsTerminal = Boolean(
+                    latestPostImagesJob &&
+                    !ACTIVE_JOB_STATUSES.has(latestPostImagesJob.status)
+                  );
+                  const canRetry =
+                    image?.status === "failed" ||
+                    ((image?.status === "pending" ||
+                      image?.status === "running") &&
+                      previousPostImageJobIsTerminal);
+                  return (
+                    <Card key={variant.key} variant="muted">
+                      <VStack gap={2}>
+                        <Heading level={5}>{variant.label}</Heading>
+                        {image?.repairRequested ? (
+                          <Text type="supporting" color="secondary">
+                            กำลังสร้างภาพทดแทนเฉพาะใบนี้ วิดีโอและภาพใบอื่นทำงานต่อได้
+                          </Text>
+                        ) : null}
+                        {image?.status === "failed" ? (
+                          <Text type="supporting" color="secondary">
+                            สาเหตุ: {marketplaceSocialImageFailureMessage(image.errorCode)}
+                          </Text>
+                        ) : null}
+                        {image?.lastRepairStatus === "failed" ? (
+                          <Text type="supporting" color="secondary">
+                            สร้างภาพทดแทนไม่สำเร็จ: {marketplaceSocialImageFailureMessage(image.lastRepairErrorCode)} ภาพเดิมยังใช้งานได้
+                          </Text>
+                        ) : null}
+                        {image?.lastRepairStatus === "completed" ? (
+                          <Text type="supporting" color="secondary">
+                            สร้างภาพทดแทนใบนี้เสร็จแล้ว
+                          </Text>
+                        ) : null}
+                        {image?.status === "completed" && image.imageUrl ? (
+                          <>
+                            <AuthenticatedMediaImage
+                              src={image.imageUrl}
+                              alt={`${variant.label} · ${image.sourceLabel}`}
+                              {...(galleryIndex >= 0
+                                ? lightbox.getTriggerProps(galleryIndex)
+                                : {})}
+                              style={{
+                                aspectRatio:
+                                  postImages.aspectRatio === "9:16"
+                                    ? "9 / 16"
+                                    : "4 / 5",
+                                borderRadius: "var(--radius-md)",
+                                cursor: "zoom-in",
+                                objectFit: "contain",
+                                width: "100%",
+                              }}
+                            />
+                            <Button
+                              label="ขยายภาพ"
+                              variant="secondary"
+                              onClick={() => lightbox.open(galleryIndex)}
+                            />
+                          </>
+                        ) : (
+                          <Text type="supporting" color="secondary">
+                            {image?.status === "running" ||
+                            image?.status === "pending"
+                              ? canRetry
+                                ? "งานก่อนหน้าหยุดก่อนสร้างภาพนี้ สามารถลองใหม่ได้"
+                                : image.status === "running" &&
+                                    image.progress !== null
+                                  ? `กำลังสร้างภาพนี้ (${image.progress}%)`
+                                  : "กำลังสร้างภาพนี้"
+                              : canRetry
+                                ? "สร้างภาพนี้ไม่สำเร็จ สามารถลองใหม่ได้"
+                                : "รอสร้างภาพ"}
+                          </Text>
+                        )}
+                        <TextArea
+                          label="สิ่งที่ไม่ผ่านหรือสิ่งที่ต้องการแก้ในภาพนี้ (ไม่บังคับ)"
+                          value={repairInstructions[variant.key] ?? ""}
+                          onChange={value =>
+                            setRepairInstructions(current => ({
+                              ...current,
+                              [variant.key]: value,
+                            }))
+                          }
+                          rows={2}
+                          maxLength={500}
+                          width="100%"
+                          placeholder="เช่น ทำให้ฉลากสินค้าอ่านชัดขึ้น และคงสี/รูปทรงสินค้าให้ตรงภาพอ้างอิง"
+                        />
+                        {image?.status === "completed" && image.imageUrl ? (
+                          <VStack gap={1}>
+                            <Button
+                              label="ดาวน์โหลดภาพ"
+                              variant="secondary"
+                              onClick={() =>
+                                void downloadSocialImage(
+                                  image.imageUrl!,
+                                  variant.key
+                                )
+                              }
+                            />
+                            <Button
+                              label="สร้างภาพนี้ใหม่เฉพาะใบ"
+                              variant="secondary"
+                              isLoading={postImagesMutation.isPending}
+                              isDisabled={
+                                !postImages.requestHash ||
+                                !postImages.modelId ||
+                                postImagesMutation.isPending ||
+                                activePostImageJob ||
+                                image.repairRequested
+                              }
+                              onClick={() =>
+                                generateSocialPostImages({
+                                  batchId: postImages.batchId,
+                                  expectedRequestHash: postImages.requestHash,
+                                  variants: [variant.key],
+                                  modelId: postImages.modelId,
+                                  aspectRatio: postImages.aspectRatio,
+                                  replaceCompletedVariants: true,
+                                  repairInstructions: {
+                                    [variant.key]: repairInstructions[variant.key] ?? "",
+                                  },
+                                })
+                              }
+                            />
+                          </VStack>
+                        ) : canRetry && !activePostImageJob ? (
                           <Button
-                            label="ขยายภาพ"
-                            variant="secondary"
-                            onClick={() => lightbox.open(galleryIndex)}
-                          />
-                        </>
-                      ) : (
-                        <Text type="supporting" color="secondary">
-                          {image?.status === "running" ||
-                          image?.status === "pending"
-                            ? canRetry
-                              ? "งานก่อนหน้าหยุดก่อนสร้างภาพนี้ สามารถลองใหม่ได้"
-                              : image.status === "running" &&
-                                  image.progress !== null
-                                ? `กำลังสร้างภาพนี้ (${image.progress}%)`
-                                : "กำลังสร้างภาพนี้"
-                            : canRetry
-                              ? "สร้างภาพนี้ไม่สำเร็จ สามารถลองใหม่ได้"
-                              : "รอสร้างภาพ"}
-                        </Text>
-                      )}
-                      <TextArea
-                        label="สิ่งที่ไม่ผ่านหรือสิ่งที่ต้องการแก้ในภาพนี้ (ไม่บังคับ)"
-                        value={repairInstructions[variant.key] ?? ""}
-                        onChange={value =>
-                          setRepairInstructions(current => ({
-                            ...current,
-                            [variant.key]: value,
-                          }))
-                        }
-                        rows={2}
-                        maxLength={500}
-                        width="100%"
-                        placeholder="เช่น ทำให้ฉลากสินค้าอ่านชัดขึ้น และคงสี/รูปทรงสินค้าให้ตรงภาพอ้างอิง"
-                      />
-                      {image?.status === "completed" && image.imageUrl ? (
-                        <VStack gap={1}>
-                          <Button
-                            label="ดาวน์โหลดภาพ"
-                            variant="secondary"
-                            onClick={() =>
-                              void downloadSocialImage(
-                                image.imageUrl!,
-                                variant.key
-                              )
-                            }
-                          />
-                          <Button
-                            label="สร้างภาพนี้ใหม่เฉพาะใบ"
+                            label="ลองสร้างภาพนี้ใหม่"
                             variant="secondary"
                             isLoading={postImagesMutation.isPending}
                             isDisabled={
                               !postImages.requestHash ||
                               !postImages.modelId ||
-                              postImagesMutation.isPending ||
-                              activePostImageJob ||
-                              image.repairRequested
+                              postImagesMutation.isPending
                             }
                             onClick={() =>
                               generateSocialPostImages({
@@ -820,47 +870,27 @@ export function StagedSocialCaptionComposer(props: {
                                 variants: [variant.key],
                                 modelId: postImages.modelId,
                                 aspectRatio: postImages.aspectRatio,
-                                replaceCompletedVariants: true,
                                 repairInstructions: {
                                   [variant.key]: repairInstructions[variant.key] ?? "",
                                 },
                               })
                             }
                           />
-                        </VStack>
-                      ) : canRetry && !activePostImageJob ? (
-                        <Button
-                          label="ลองสร้างภาพนี้ใหม่"
-                          variant="secondary"
-                          isLoading={postImagesMutation.isPending}
-                          isDisabled={
-                            !postImages.requestHash ||
-                            !postImages.modelId ||
-                            postImagesMutation.isPending
-                          }
-                          onClick={() =>
-                            generateSocialPostImages({
-                              batchId: postImages.batchId,
-                              expectedRequestHash: postImages.requestHash,
-                              variants: [variant.key],
-                              modelId: postImages.modelId,
-                              aspectRatio: postImages.aspectRatio,
-                              repairInstructions: {
-                                [variant.key]: repairInstructions[variant.key] ?? "",
-                              },
-                            })
-                          }
-                        />
-                      ) : null}
-                    </VStack>
-                  </Card>
-                );
-              })}
-              </Grid>
-            </VStack>
-          ) : null}
+                        ) : null}
+                      </VStack>
+                    </Card>
+                  );
+                })}
+                </Grid>
+              </VStack>
+            ) : null}
+          </VStack>
+        </Collapsible>
+        <Collapsible
+          trigger={`PNG โปร่งใสสำหรับวิดีโอ · ${activeVideoOverlayJob ? "กำลังสร้าง · " : ""}มีภาพแล้ว ${availableVideoOverlayCount}/3 ภาพ`}
+          defaultIsOpen={false}
+        >
           <VStack gap={3}>
-            <Heading level={4}>PNG โปร่งใสสำหรับวิดีโอ · 3 ภาพ</Heading>
             <Text type="supporting" color="secondary">
               สร้างเป็น PNG แนวตั้ง 9:16 พื้นหลังโปร่งใสจริง วางเฉพาะสินค้าและข้อความโฆษณาแบบกราฟิกเตี้ยบริเวณล่างไม่เกิน 30% ของภาพ ไม่มีคนหรือฉากหลัง แล้วซ้อนทับบนวิดีโอเต็มจอที่รวมช็อตแล้ว โดยคงเครื่องหมายแบรนด์ไว้เฉพาะบนผลิตภัณฑ์หรือบรรจุภัณฑ์ตามภาพอ้างอิง
             </Text>
@@ -1023,9 +1053,13 @@ export function StagedSocialCaptionComposer(props: {
               </>
             ) : null}
           </VStack>
-          {postImages ? (
+        </Collapsible>
+        {postImages ? (
+          <Collapsible
+            trigger={`Caption Facebook แยกตามภาพ · ${activePhotoCaptionJob ? "กำลังสร้าง · " : ""}พร้อมแล้ว ${readyPhotoCaptionCount}/3 ชุด`}
+            defaultIsOpen={false}
+          >
             <VStack gap={2}>
-              <Heading level={4}>Caption Facebook แยกตามภาพ</Heading>
               <Text type="supporting" color="secondary">
                 ภาพโพสต์จะเล่าเรื่องยาวประมาณ 900–1,600 ตัวอักษร เพราะไม่มีเสียงบรรยาย
                 Skill จะเขียนคนละมุมแบบ Conversational Storytelling + Soft Selling
@@ -1090,10 +1124,10 @@ export function StagedSocialCaptionComposer(props: {
                 </Text>
               )}
             </VStack>
-          ) : null}
-          {lightbox.element}
+          </Collapsible>
+        ) : null}
+        {lightbox.element}
         </VStack>
-      </VStack>
     </Card>
   );
 }
