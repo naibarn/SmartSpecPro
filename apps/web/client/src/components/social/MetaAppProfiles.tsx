@@ -4,6 +4,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
 import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
@@ -147,6 +148,11 @@ export function MetaAppProfiles({
         <VStack gap={1}>
           <Heading level={4}>{t("channels.metaApps.title")}</Heading>
           <Text type="supporting">{t("channels.metaApps.description")}</Text>
+        </VStack>
+        <VStack gap={2}>
+          <Heading level={5}>
+            {t("channels.metaApps.creationGuide.title")}
+          </Heading>
           <Link
             href="https://developers.facebook.com/apps/"
             isExternalLink
@@ -154,6 +160,54 @@ export function MetaAppProfiles({
           >
             {t("channels.metaApps.openMeta")}
           </Link>
+          <List listStyle="decimal">
+            <ListItem
+              label={
+                <Text>{t("channels.metaApps.creationGuide.create.label")}</Text>
+              }
+              description={
+                <Text type="supporting">
+                  {t("channels.metaApps.creationGuide.create.description")}
+                </Text>
+              }
+            />
+            <ListItem
+              label={
+                <Text>
+                  {t("channels.metaApps.creationGuide.credentials.label")}
+                </Text>
+              }
+              description={
+                <Text type="supporting">
+                  {t("channels.metaApps.creationGuide.credentials.description")}
+                </Text>
+              }
+            />
+            <ListItem
+              label={
+                <Text>
+                  {t("channels.metaApps.creationGuide.profile.label")}
+                </Text>
+              }
+              description={
+                <Text type="supporting">
+                  {t("channels.metaApps.creationGuide.profile.description")}
+                </Text>
+              }
+            />
+            <ListItem
+              label={
+                <Text>
+                  {t("channels.metaApps.creationGuide.callbacks.label")}
+                </Text>
+              }
+              description={
+                <Text type="supporting">
+                  {t("channels.metaApps.creationGuide.callbacks.description")}
+                </Text>
+              }
+            />
+          </List>
         </VStack>
         <HStack gap={2} wrap="wrap" vAlign="end">
           <Selector
