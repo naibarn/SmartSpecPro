@@ -41,6 +41,14 @@ import {
 } from "./instagramReelsPublishGateway";
 import { queueMarketplaceAutoReviewAffiliateCommentAfterPublish } from "./marketplaceAutoReviewAffiliateCommentJob";
 import { assertR2StorageActive, storagePutFromPath, storageStreamFile } from "../storage";
+import { resolveExternalMediaReferenceUrls } from "./mediaGenerationService";
+import { queueRemotionRenderVideoJob } from "./workerSchedulerService";
+import {
+  REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+  REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION,
+  type RemotionRenderVideoWorkerInput,
+} from "../../shared/workerRuntime";
+import { RemotionTemplateConfigSchema } from "../../shared/remotion/layerTemplateSchemas";
 import {
   buildMarketplaceAutoReviewReelsCompositionFfmpegArgs,
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
@@ -241,7 +249,7 @@ async function loadAuthoritativePackage(input: {
 
   // The render's own artifact is the publishing source of truth. Storyboard
   // review, QA receipts and Library packaging can settle on their own timeline.
-  const [renderJob] = await input.db.select({ id: workerJobs.id, outputJson: workerJobs.outputJson }).from(workerJobs).where(and(
+  const [renderJob] = await input.db.select({ id: workerJobs.id, inputJson: workerJobs.inputJson, outputJson: workerJobs.outputJson }).from(workerJobs).where(and(
     eq(workerJobs.id, run.renderJobId),
     eq(workerJobs.tenantId, input.tenantId),
     eq(workerJobs.requestedByUserId, input.userId),
@@ -276,7 +284,6 @@ async function loadAuthoritativePackage(input: {
   if (input.compositionArtifactId) {
     const [candidate] = await input.db.select().from(workerArtifacts).where(and(
       eq(workerArtifacts.id, input.compositionArtifactId),
-      eq(workerArtifacts.artifactType, MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE),
     )).limit(1);
     if (!candidate?.storageRef || /^https?:\/\//i.test(candidate.storageRef)) {
       fail("REELS_COMPOSITION_ARTIFACT_NOT_FOUND", "Split-screen Reel ยังไม่พร้อมใช้งาน", "NOT_FOUND");
@@ -287,62 +294,162 @@ async function loadAuthoritativePackage(input: {
       tenantId: workerJobs.tenantId,
       requestedByUserId: workerJobs.requestedByUserId,
       jobType: workerJobs.jobType,
+      inputJson: workerJobs.inputJson,
       outputJson: workerJobs.outputJson,
     }).from(workerJobs).where(eq(workerJobs.id, candidate.workerJobId)).limit(1);
-    composition = record(candidate.metadataJson);
     if (
       !compositionJob || compositionJob.tenantId !== input.tenantId ||
       compositionJob.requestedByUserId !== input.userId ||
-      compositionJob.jobType !== MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE ||
-      !["completed", "succeeded"].includes(String(compositionJob.status)) ||
-      nonemptyString(record(compositionJob.outputJson).artifactId) !== candidate.id ||
-      composition.runId !== run.id || composition.sourceVideoArtifactId !== artifact.id ||
-      composition.sourceVideoChecksum !== expectedChecksum || composition.sourceRenderWorkerJobId !== renderJob.id
+      !["completed", "succeeded"].includes(String(compositionJob.status))
     ) {
-      fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "Split-screen Reel ไม่ตรงกับวิดีโอรวมของงานนี้");
+      fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "วิดีโอที่ render ไม่ตรงกับผู้ใช้หรืองานนี้");
     }
-    const compositionMode = composition.compositionMode === "video_ad_overlay"
+
+    let currentImage:
+      | ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>
+      | ReturnType<typeof resolveMarketplaceAutoReviewVideoOverlayVariant>;
+    if (candidate.artifactType === MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE) {
+      composition = record(candidate.metadataJson);
+      if (
+        compositionJob.jobType !== MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE ||
+        nonemptyString(record(compositionJob.outputJson).artifactId) !== candidate.id ||
+        composition.runId !== run.id || composition.sourceVideoArtifactId !== artifact.id ||
+        composition.sourceVideoChecksum !== expectedChecksum || composition.sourceRenderWorkerJobId !== renderJob.id
+      ) {
+        fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "Split-screen Reel ไม่ตรงกับวิดีโอรวมของงานนี้");
+      }
+      const legacyMode = composition.compositionMode === "video_ad_overlay"
+        ? "video_ad_overlay"
+        : "split_screen";
+      const legacyVariant = composition.imageVariant;
+      if (!["caption_source", "character_reference", "product_reference"].includes(String(legacyVariant))) {
+        fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ข้อมูลภาพของ Reel ไม่ถูกต้อง");
+      }
+      try {
+        currentImage = legacyMode === "video_ad_overlay"
+          ? resolveMarketplaceAutoReviewVideoOverlayVariant(run.metadataJson, {
+              tenantId: input.tenantId,
+              runId: run.id,
+              variant: legacyVariant as "caption_source" | "character_reference" | "product_reference",
+            })
+          : resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, {
+              tenantId: input.tenantId,
+              runId: run.id,
+              variant: legacyVariant as "caption_source" | "character_reference" | "product_reference",
+            });
+      } catch {
+        fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปที่ใช้สร้างวิดีโอโฆษณาไม่มีแล้ว กรุณา render ใหม่");
+      }
+    } else if (candidate.artifactType === "remotion_render_mp4") {
+      const workerInput = record(compositionJob.inputJson);
+      const profile = record(workerInput.renderProfile);
+      const compositionMode = Number(profile.height) === 1920 ? "video_ad_overlay" : "split_screen";
+      const variants = ["caption_source", "character_reference", "product_reference"] as const;
+      let matchedVariant: typeof variants[number] | null = null;
+      let matchedImage:
+        | ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>
+        | ReturnType<typeof resolveMarketplaceAutoReviewVideoOverlayVariant>
+        | null = null;
+      for (const variant of variants) {
+        try {
+          const image = compositionMode === "video_ad_overlay"
+            ? resolveMarketplaceAutoReviewVideoOverlayVariant(run.metadataJson, { tenantId: input.tenantId, runId: run.id, variant })
+            : resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, { tenantId: input.tenantId, runId: run.id, variant });
+          const fingerprint = compositionInputFingerprint({
+            runId: run.id,
+            sourceVideoArtifactId: artifact.id,
+            sourceVideoChecksum: expectedChecksum,
+            imageVariant: variant,
+            imageStorageKey: image.storageKey,
+            ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
+          });
+          if (workerInput.videoProjectId === desktopCompositionProjectId(fingerprint)) {
+            matchedVariant = variant;
+            matchedImage = image;
+            break;
+          }
+        } catch {
+          // Other variants may be absent; only the one bound to this job matters.
+        }
+      }
+      const manifest = record(workerInput.assetManifest);
+      const sources = Array.isArray(manifest.sources) ? manifest.sources.map(record) : [];
+      const videoSource = sources.find(source => source.role === "video");
+      const imageSource = sources.find(source => source.role === "image");
+      const remotionArtifactMetadata = record(candidate.metadataJson);
+      const remotionChecksum = nonemptyString(remotionArtifactMetadata.checksumSha256)?.toLowerCase() ?? "";
+      const remotionSize = Number(remotionArtifactMetadata.sizeBytes ?? 0);
+      const expectedWidth = 1080;
+      const expectedHeight = compositionMode === "video_ad_overlay" ? 1920 : 1080;
+      const traceId = `marketplace-reels-compose:${run.id}:${compositionInputFingerprint({
+        runId: run.id,
+        sourceVideoArtifactId: artifact.id,
+        sourceVideoChecksum: expectedChecksum,
+        imageVariant: matchedVariant ?? "",
+        imageStorageKey: matchedImage?.storageKey ?? "",
+        ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
+      })}:a${String(workerInput.projectRevision ?? "")}`;
+      if (
+        compositionJob.jobType !== "remotion_render_video" ||
+        nonemptyString(record(compositionJob.outputJson).outputArtifactRef && record(record(compositionJob.outputJson).outputArtifactRef).artifactId) !== candidate.id ||
+        !matchedVariant || !matchedImage ||
+        Number(profile.width) !== expectedWidth || Number(profile.height) !== expectedHeight ||
+        workerInput.traceId !== traceId ||
+        videoSource?.sha256 !== expectedChecksum || !imageSource || !/^[a-f0-9]{64}$/i.test(String(imageSource.sha256 ?? "")) ||
+        !/^[a-f0-9]{64}$/.test(remotionChecksum) || !Number.isSafeInteger(remotionSize) || remotionSize <= 0 || remotionSize > MAX_REELS_BYTES ||
+        (remotionArtifactMetadata.contentType ?? remotionArtifactMetadata.mimeType) !== "video/mp4"
+      ) {
+        fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "ไฟล์ Desktop render ไม่ตรงกับภาพหรือวิดีโอต้นทางของงานนี้");
+      }
+      currentImage = matchedImage;
+      composition = {
+        runId: run.id,
+        inputFingerprint: compositionInputFingerprint({
+          runId: run.id,
+          sourceVideoArtifactId: artifact.id,
+          sourceVideoChecksum: expectedChecksum,
+          imageVariant: matchedVariant,
+          imageStorageKey: matchedImage.storageKey,
+          ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
+        }),
+        sourceVideoArtifactId: artifact.id,
+        sourceVideoChecksum: expectedChecksum,
+        sourceRenderWorkerJobId: renderJob.id,
+        imageVariant: matchedVariant,
+        compositionMode,
+        imageStorageKey: matchedImage.storageKey,
+        imageChecksum: imageSource.sha256,
+        checksumSha256: remotionChecksum,
+        sizeBytes: remotionSize,
+        contentType: "video/mp4",
+        width: expectedWidth,
+        height: expectedHeight,
+      };
+    } else {
+      fail("REELS_COMPOSITION_ARTIFACT_NOT_FOUND", "ไฟล์ render สำหรับโพสต์นี้ไม่พร้อมใช้งาน", "NOT_FOUND");
+    }
+
+    const compositionMode = composition!.compositionMode === "video_ad_overlay"
       ? "video_ad_overlay"
       : "split_screen";
     if (input.compositionMode && input.compositionMode !== compositionMode) {
       fail("REELS_COMPOSITION_MODE_MISMATCH", "ชนิดวิดีโอที่เลือกไม่ตรงกับไฟล์ที่ render ไว้");
     }
-    const imageVariant = composition.imageVariant;
-    if (!["caption_source", "character_reference", "product_reference"].includes(String(imageVariant))) {
-      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ข้อมูลภาพของ Split-screen Reel ไม่ถูกต้อง");
-    }
+    const imageVariant = composition!.imageVariant;
     if (input.compositionImageVariant && input.compositionImageVariant !== imageVariant) {
-      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ภาพที่เลือกไม่ตรงกับ Split-screen Reel ที่ render ไว้");
+      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ภาพที่เลือกไม่ตรงกับ Reel ที่ render ไว้");
     }
-    let currentImage:
-      | ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>
-      | ReturnType<typeof resolveMarketplaceAutoReviewVideoOverlayVariant>;
-    try {
-      currentImage = compositionMode === "video_ad_overlay"
-        ? resolveMarketplaceAutoReviewVideoOverlayVariant(run.metadataJson, {
-            tenantId: input.tenantId,
-            runId: run.id,
-            variant: imageVariant as "caption_source" | "character_reference" | "product_reference",
-          })
-        : resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, {
-            tenantId: input.tenantId,
-            runId: run.id,
-            variant: imageVariant as "caption_source" | "character_reference" | "product_reference",
-          });
-    } catch {
-      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปที่ใช้สร้างวิดีโอโฆษณาไม่มีแล้ว กรุณา render ใหม่");
-    }
-    if (currentImage.storageKey !== composition.imageStorageKey || !/^[a-f0-9]{64}$/.test(String(composition.imageChecksum ?? ""))) {
+    if (currentImage.storageKey !== composition!.imageStorageKey || !/^[a-f0-9]{64}$/.test(String(composition!.imageChecksum ?? ""))) {
       fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปโพสต์เปลี่ยนไปแล้ว กรุณา render Split-screen Reel ใหม่");
     }
     selectedArtifact = candidate;
-    selectedExpectedChecksum = nonemptyString(composition.checksumSha256)?.toLowerCase() ?? "";
-    selectedExpectedSize = Number(composition.sizeBytes ?? 0);
+    selectedExpectedChecksum = nonemptyString(composition!.checksumSha256)?.toLowerCase() ?? "";
+    selectedExpectedSize = Number(composition!.sizeBytes ?? 0);
     const expectedHeight = compositionMode === "video_ad_overlay" ? 1920 : 1080;
-    if (!/^[a-f0-9]{64}$/.test(selectedExpectedChecksum) || !Number.isSafeInteger(selectedExpectedSize) || selectedExpectedSize <= 0 || selectedExpectedSize > MAX_REELS_BYTES || composition.contentType !== "video/mp4" || composition.width !== 1080 || composition.height !== expectedHeight) {
+    if (!/^[a-f0-9]{64}$/.test(selectedExpectedChecksum) || !Number.isSafeInteger(selectedExpectedSize) || selectedExpectedSize <= 0 || selectedExpectedSize > MAX_REELS_BYTES || composition!.contentType !== "video/mp4" || composition!.width !== 1080 || composition!.height !== expectedHeight) {
       fail("REELS_COMPOSITION_INTEGRITY_METADATA_MISSING", "ข้อมูลยืนยันไฟล์ Split-screen Reel ไม่ครบ");
     }
-    composition.compositionMode = compositionMode;
+    composition!.compositionMode = compositionMode;
   }
   return {
     run, caption, hashtags, affiliateUrl, contentMode, renderJob,
@@ -381,6 +488,224 @@ function storedMediaUrl(storageKey: string) {
 
 function safeTaskPart(value: string) {
   return value.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 96) || "unknown";
+}
+
+function desktopCompositionProjectId(inputFingerprint: string) {
+  return `marketplace-reels:${inputFingerprint}`;
+}
+
+function isActiveRemotionJobStatus(status: unknown) {
+  return ["pending", "queued", "leased", "claimed", "preparing", "running", "uploading", "publishing", "indexing", "waiting_external", "retry_scheduled"].includes(String(status));
+}
+
+async function enqueueDesktopReelsComposition(input: {
+  tenantId: string;
+  userId: number;
+  source: Awaited<ReturnType<typeof loadCompositionSource>>;
+  attempt: number;
+}) {
+  const stagedImage = await stageCompositionImage(input.source.image.storageKey);
+  try {
+    const [videoUrl, imageUrl] = await resolveExternalMediaReferenceUrls(
+      [storedMediaUrl(input.source.artifact.storageRef), storedMediaUrl(input.source.image.storageKey)],
+      { tenantId: input.tenantId, userId: input.userId },
+    ) ?? [];
+    if (!videoUrl || !imageUrl) {
+      fail("REELS_COMPOSITION_ASSET_URL_FAILED", "เตรียมไฟล์ต้นทางสำหรับ Desktop render ไม่สำเร็จ");
+    }
+
+    const sourceInput = record(input.source.renderJob.inputJson);
+    const sourceProfile = record(sourceInput.renderProfile);
+    const fps = Number(sourceProfile.fps);
+    const sourceDurationInFrames = Number(sourceInput.durationInFrames);
+    if (!Number.isSafeInteger(fps) || fps < 12 || fps > 60 || !Number.isSafeInteger(sourceDurationInFrames) || sourceDurationInFrames < 1) {
+      fail("REELS_SOURCE_DURATION_UNAVAILABLE", "ไม่พบความยาววิดีโอต้นทางสำหรับส่ง render ไป Desktop");
+    }
+    const durationInFrames = Math.min(sourceDurationInFrames, MAX_REELS_DURATION_SECONDS * fps);
+    const compositionMode = input.source.compositionMode;
+    const width = 1080;
+    const height = compositionMode === "video_ad_overlay" ? 1920 : 1080;
+    const videoLayer = compositionMode === "video_ad_overlay"
+      ? { x: 0, y: 0, width: 100, height: 100 }
+      : { x: 0, y: 0, width: 50, height: 100 };
+    const imageLayer = compositionMode === "video_ad_overlay"
+      ? { x: 0, y: 0, width: 100, height: 100, fit: "contain" as const }
+      : { x: 50, y: 0, width: 50, height: 100, fit: "cover" as const };
+    const template = RemotionTemplateConfigSchema.parse({
+      id: `marketplace-reels-${compositionMode}-${input.source.inputFingerprint.slice(0, 16)}`,
+      name: compositionMode === "video_ad_overlay" ? "Marketplace Reel with Ad Overlay" : "Marketplace Split-screen Reel",
+      width,
+      height,
+      fps,
+      durationInFrames,
+      layers: [
+        {
+          id: "source-video",
+          type: "video",
+          startFrame: 0,
+          durationFrames: durationInFrames,
+          ...videoLayer,
+          rotationDeg: 0,
+          opacity: 1,
+          zIndex: 0,
+          src: videoUrl,
+          trimStartSec: 0,
+          volume: 1,
+          muted: false,
+        },
+        {
+          id: "advertising-image",
+          type: "image",
+          startFrame: 0,
+          durationFrames: durationInFrames,
+          ...imageLayer,
+          rotationDeg: 0,
+          opacity: 1,
+          zIndex: 10,
+          src: imageUrl,
+          fit: imageLayer.fit,
+        },
+      ],
+    });
+    const traceId = `marketplace-reels-compose:${input.source.run.id}:${input.source.inputFingerprint}:a${input.attempt}`;
+    const workerInput: RemotionRenderVideoWorkerInput = {
+      kind: "remotion_render_video",
+      schemaVersion: 1,
+      platformContractVersion: REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+      rendererPolicyVersion: REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION,
+      videoProjectId: desktopCompositionProjectId(input.source.inputFingerprint),
+      projectRevision: input.attempt,
+      traceId,
+      renderProfile: {
+        profile: "final",
+        width,
+        height,
+        fps,
+        codec: "h264",
+        loudnessNormalize: false,
+        burnInAssCaptions: false,
+      },
+      remotionTemplate: template,
+      compositionId: "GenericTemplate",
+      assetManifest: {
+        sources: [
+          { role: "video", url: videoUrl, sha256: input.source.expectedChecksum },
+          { role: "image", url: imageUrl, sha256: stagedImage.checksum },
+        ],
+      },
+      postPasses: [],
+      segmentPlan: null,
+      remotionTemplateHash: hashJson(template),
+      durationInFrames,
+    };
+    const { created, job } = await queueRemotionRenderVideoJob({
+      ...workerInput,
+      tenantId: input.tenantId,
+      requestedByUserId: input.userId,
+      executionTarget: "desktop_worker",
+      idempotencyKey: `marketplace-reels-compose:${input.source.inputFingerprint}:${input.attempt}`,
+    });
+    return { created, job };
+  } finally {
+    await rm(stagedImage.directory, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+async function getDesktopReelsCompositionState(input: {
+  db: Db;
+  tenantId: string;
+  userId: number;
+  source: Awaited<ReturnType<typeof loadCompositionSource>>;
+}) {
+  const jobs = await input.db.select({
+    id: workerJobs.id,
+    status: workerJobs.status,
+    inputJson: workerJobs.inputJson,
+    outputJson: workerJobs.outputJson,
+    progressJson: workerJobs.progressJson,
+    errorCode: workerJobs.errorCode,
+    failureReason: workerJobs.failureReason,
+    workerId: workerJobs.workerId,
+    createdAt: workerJobs.createdAt,
+  }).from(workerJobs).where(and(
+    eq(workerJobs.tenantId, input.tenantId),
+    eq(workerJobs.requestedByUserId, input.userId),
+    eq(workerJobs.jobType, "remotion_render_video"),
+    sql`${workerJobs.inputJson}->>'videoProjectId' = ${desktopCompositionProjectId(input.source.inputFingerprint)}`,
+  )).orderBy(desc(workerJobs.createdAt)).limit(10);
+
+  for (const job of jobs.filter(item => ["completed", "succeeded"].includes(String(item.status)))) {
+    const output = record(job.outputJson);
+    const outputRef = record(output.outputArtifactRef);
+    const artifactId = nonemptyString(outputRef.artifactId);
+    const [artifact] = artifactId ? await input.db.select().from(workerArtifacts).where(and(
+      eq(workerArtifacts.id, artifactId),
+      eq(workerArtifacts.workerJobId, job.id),
+      eq(workerArtifacts.artifactType, "remotion_render_mp4"),
+    )).limit(1) : [];
+    const metadata = record(artifact?.metadataJson);
+    const workerInput = record(job.inputJson);
+    const profile = record(workerInput.renderProfile);
+    const mode = Number(profile.height) === 1920 ? "video_ad_overlay" : "split_screen";
+    const expectedHeight = mode === "video_ad_overlay" ? 1920 : 1080;
+    const sources = Array.isArray(record(workerInput.assetManifest).sources)
+      ? (record(workerInput.assetManifest).sources as unknown[]).map(record)
+      : [];
+    const videoSource = sources.find(source => source.role === "video");
+    const imageSource = sources.find(source => source.role === "image");
+    const checksum = nonemptyString(metadata.checksumSha256)?.toLowerCase() ?? "";
+    const sizeBytes = Number(metadata.sizeBytes ?? 0);
+    const expectedTraceId = `marketplace-reels-compose:${input.source.run.id}:${input.source.inputFingerprint}:a${String(workerInput.projectRevision ?? "")}`;
+    if (
+      !artifact?.storageRef || /^https?:\/\//i.test(artifact.storageRef) ||
+      workerInput.traceId !== expectedTraceId ||
+      Number(profile.width) !== 1080 || Number(profile.height) !== expectedHeight ||
+      videoSource?.sha256 !== input.source.expectedChecksum ||
+      !imageSource || !/^[a-f0-9]{64}$/i.test(String(imageSource.sha256 ?? "")) ||
+      !/^[a-f0-9]{64}$/.test(checksum) || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_REELS_BYTES ||
+      (metadata.contentType ?? metadata.mimeType) !== "video/mp4"
+    ) continue;
+    return {
+      state: "completed" as const,
+      jobId: job.id,
+      artifactId: artifact.id,
+      videoUrl: storedMediaUrl(artifact.storageRef),
+      width: 1080,
+      height: expectedHeight,
+      durationSeconds: Number(workerInput.durationInFrames) / Math.max(1, Number(profile.fps)),
+      imageVariant: input.source.image.variant,
+      compositionMode: mode,
+      inputFingerprint: input.source.inputFingerprint,
+      workerId: job.workerId,
+    };
+  }
+
+  const active = jobs.find(job => isActiveRemotionJobStatus(job.status));
+  if (active) {
+    const progress = record(active.progressJson);
+    return {
+      state: "running" as const,
+      jobId: active.id,
+      progress: Math.max(0, Math.min(99, Number(progress.progress ?? progress.percent ?? 0))),
+      stage: nonemptyString(progress.stage) ?? "queued",
+      imageVariant: input.source.image.variant,
+      compositionMode: input.source.compositionMode,
+      inputFingerprint: input.source.inputFingerprint,
+      workerId: active.workerId,
+    };
+  }
+  const latest = jobs[0];
+  if (!latest) return null;
+  return {
+    state: "failed" as const,
+    jobId: latest.id,
+    errorCode: nonemptyString(latest.errorCode) ?? "REELS_COMPOSITION_FAILED",
+    failureReason: nonemptyString(latest.failureReason),
+    imageVariant: input.source.image.variant,
+    compositionMode: input.source.compositionMode,
+    inputFingerprint: input.source.inputFingerprint,
+    workerId: latest.workerId,
+  };
 }
 
 async function loadCompositionSource(input: {
@@ -435,6 +760,13 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
 }) {
   const db = await resolveDb();
   const source = await loadCompositionSource({ db, ...input });
+  const desktopState = await getDesktopReelsCompositionState({
+    db,
+    tenantId: input.tenantId,
+    userId: input.userId,
+    source,
+  });
+  if (desktopState) return desktopState;
   const jobs = await db.select({
     id: workerJobs.id,
     status: workerJobs.status,
@@ -515,54 +847,41 @@ export async function startMarketplaceAutoReviewReelsComposition(input: {
 }) {
   const db = await resolveDb();
   const source = await loadCompositionSource({ db, ...input });
+  const existingState = await getDesktopReelsCompositionState({
+    db,
+    tenantId: input.tenantId,
+    userId: input.userId,
+    source,
+  });
+  if (existingState && existingState.state !== "failed") {
+    return { jobId: existingState.jobId, state: existingState.state, reused: true, workerId: existingState.workerId };
+  }
   const jobs = await db.select({
     id: workerJobs.id,
     status: workerJobs.status,
     inputJson: workerJobs.inputJson,
+    workerId: workerJobs.workerId,
+    createdAt: workerJobs.createdAt,
   }).from(workerJobs).where(and(
     eq(workerJobs.tenantId, input.tenantId),
     eq(workerJobs.requestedByUserId, input.userId),
-    eq(workerJobs.jobType, MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE),
-    sql`${workerJobs.inputJson}->>'inputFingerprint' = ${source.inputFingerprint}`,
+    eq(workerJobs.jobType, "remotion_render_video"),
+    sql`${workerJobs.inputJson}->>'videoProjectId' = ${desktopCompositionProjectId(source.inputFingerprint)}`,
   )).orderBy(desc(workerJobs.createdAt)).limit(10);
-  const reusable = jobs.find(job => ["completed", "succeeded", "pending", "queued", "leased", "claimed", "preparing", "running", "waiting_external", "retry_scheduled"].includes(String(job.status)));
-  if (reusable) return { jobId: reusable.id, state: String(reusable.status), reused: true };
-  const attempt = Math.min(10, Math.max(0, ...jobs.map(job => Number(record(job.inputJson).attempt ?? 0))) + 1);
-  const workerInput = marketplaceAutoReviewReelsCompositionInputSchema.parse({
-    runId: source.run.id,
-    imageVariant: source.image.variant,
-    compositionMode: source.compositionMode,
-    sourceVideoArtifactId: source.artifact.id,
-    sourceVideoChecksum: source.expectedChecksum,
-    imageStorageIdentity: createHash("sha256").update(source.image.storageKey).digest("hex"),
-    inputFingerprint: source.inputFingerprint,
+  const attempt = Math.max(0, ...jobs.map(job => Number(record(job.inputJson).projectRevision ?? 0))) + 1;
+  if (attempt > 10) fail("REELS_COMPOSITION_RETRY_LIMIT", "งาน render นี้ลองครบ 10 ครั้งแล้ว กรุณาสร้างวิดีโอใหม่ก่อนลองอีกครั้ง");
+  const queued = await enqueueDesktopReelsComposition({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    source,
     attempt,
   });
-  const idempotencyKey = `reels-compose:${source.inputFingerprint.slice(0, 48)}:${attempt}`;
-  const activeDedupeKey = `reels-compose:${source.inputFingerprint}`;
-  const job = await createControlPlaneJob({
-    context: {
-      tenantId: input.tenantId,
-      actorType: "user",
-      actorId: input.userId,
-      authorizationScope: "marketplace-auto-review:facebook-reels-compose",
-      correlationId: `marketplace-reels-compose:${source.run.id}`,
-      idempotencyKey,
-    },
-    definition: {
-      contractVersion: MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
-      jobType: MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
-      executionClass: "long",
-      input: workerInput,
-      idempotencyKey,
-      activeDedupeKey,
-      retryPolicy: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, jitter: "bounded", deadlineMs: 45 * 60_000, allowedErrorClasses: [] },
-      timeoutPolicy: { softTimeoutMs: 30 * 60_000, hardTimeoutMs: 45 * 60_000 },
-      requiredCapabilities: { runtime: "node_job_worker", provider: "ffmpeg", format: "facebook_reel" },
-    },
-    createOptions: { runtimeType: "node_job_worker", admissionMode: "durable_queue" },
-  });
-  return { jobId: job.jobId, state: "queued", reused: false };
+  return {
+    jobId: queued.job.id,
+    state: String(queued.job.status),
+    reused: !queued.created,
+    workerId: queued.job.workerId,
+  };
 }
 
 function resolveFfmpeg(): string {
