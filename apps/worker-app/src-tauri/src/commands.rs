@@ -72,6 +72,7 @@ use crate::worker_control_plane::{
 #[cfg(target_os = "windows")]
 use crate::worker_executor::{
     REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+    REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
     REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
 };
 use crate::worker_loop::{start_worker_loop, WorkerLoopStatus};
@@ -6038,6 +6039,7 @@ with open(sys.argv[1], "r", encoding="utf-8") as handle:
     manifest = json.load(handle)
 print("runtime_manifest_version=" + str(manifest.get("version") or ""))
 print("runtime_manifest_remotion_contract=" + str(manifest.get("remotionPlatformContractVersion") or ""))
+print("runtime_manifest_remotion_contracts=" + json.dumps(manifest.get("remotionSupportedContractVersions") or []))
 transcription = manifest.get("transcription") or {{}}
 required = {{
     "engine": "whisper.cpp",
@@ -6089,9 +6091,23 @@ exit $missing"#
                 .find_map(|line| line.strip_prefix("runtime_manifest_remotion_contract="))
                 .unwrap_or_default()
                 .to_string();
-            let remotion_contract_ready = remotion_contract
-                == REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION
-                || remotion_contract == REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION;
+            let remotion_supported_contracts = stdout
+                .lines()
+                .find_map(|line| line.strip_prefix("runtime_manifest_remotion_contracts="))
+                .and_then(|json| serde_json::from_str::<Vec<String>>(json).ok())
+                .unwrap_or_default();
+            let remotion_contract_ready = [
+                REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+                REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
+                REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+            ]
+            .iter()
+            .any(|version| {
+                remotion_contract == *version
+                    || remotion_supported_contracts
+                        .iter()
+                        .any(|supported| supported.as_str() == *version)
+            });
             let transcription_ready = stdout
                 .lines()
                 .find_map(|line| line.strip_prefix("runtime_transcription_status="))
@@ -6105,6 +6121,7 @@ exit $missing"#
                     "stdout": stdout,
                     "runtimeVersion": runtime_version,
                     "remotionPlatformContractVersion": remotion_contract,
+                    "remotionSupportedContractVersions": remotion_supported_contracts,
                     "remotionContractReady": remotion_contract_ready,
                     "transcriptionReady": transcription_ready,
                 }),

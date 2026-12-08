@@ -45,6 +45,7 @@ import { resolveExternalMediaReferenceUrls } from "./mediaGenerationService";
 import { queueRemotionRenderVideoJob } from "./workerSchedulerService";
 import {
   REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+  REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION,
   type RemotionRenderVideoWorkerInput,
 } from "../../shared/workerRuntime";
@@ -652,7 +653,10 @@ async function enqueueDesktopReelsComposition(input: {
     const workerInput: RemotionRenderVideoWorkerInput = {
       kind: "remotion_render_video",
       schemaVersion: 1,
-      platformContractVersion: REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+      platformContractVersion:
+        compositionMode === "video_ad_overlay"
+          ? REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION
+          : REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
       rendererPolicyVersion: REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION,
       videoProjectId: desktopCompositionProjectId({
         inputFingerprint: input.source.inputFingerprint,

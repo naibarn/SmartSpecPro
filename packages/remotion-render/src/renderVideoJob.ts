@@ -37,6 +37,7 @@ import {
   REMOTION_RENDER_VIDEO_FAILURE_CODES,
   REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
+  REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_PROGRESS_STAGES,
   REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION,
   type RemotionRenderVideoFailureCode,
@@ -392,7 +393,8 @@ export async function runRemotionRenderVideoJob(
     const silenceTrimPass = payload.postPasses.includes("silence_trim");
     const contractMatchesPasses = silenceTrimPass
       ? payload.platformContractVersion === REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION
-      : payload.platformContractVersion === REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION;
+      : payload.platformContractVersion === REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION ||
+        payload.platformContractVersion === REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION;
     if (!contractMatchesPasses || payload.rendererPolicyVersion !== REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION) {
       throw new RemotionRenderVideoJobError(
         "contract_version_unsupported",

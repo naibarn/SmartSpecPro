@@ -1,7 +1,7 @@
 {
   "kind": "remotion_render_video",
   "schemaVersion": 1,
-  "platformContractVersion": "2026-08-03",
+  "platformContractVersion": "2026-08-04.2",
   "rendererPolicyVersion": "remotion-1",
   "videoProjectId": "vp-goldenfixture-001",
   "projectRevision": 7,

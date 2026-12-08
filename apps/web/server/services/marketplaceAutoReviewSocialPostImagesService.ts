@@ -33,11 +33,8 @@ import { resolveTransparentBackgroundCapability } from "../../shared/mediaModelC
 
 const IMAGE_TASK_TIMEOUT_MS = 15 * 60_000;
 const IMAGE_TASK_POLL_INTERVAL_MS = 2_500;
-const LEGACY_BRAND_FREE_PROMPT_MARKER = "MANDATORY BRAND-FREE OUTPUT:";
 const PRODUCT_BRAND_NEGATIVE_PROMPT =
   "standalone brand names, logos, or store marks outside product packaging; logo-like symbols outside packaging; branding or icon marks in the header or corners; badges, seals, watermarks, signage, clothing marks, and floating branded graphics outside the exact product or its packaging";
-const PRODUCT_BRAND_OR_LAYOUT_CUE =
-  /\b(?:logos?|logo[- ]like|wordmarks?|trademarks?|brand(?:ed|ing|s)?|store identity|official store|watermarks?|badges?|seals?|mastheads?|headers?|top[- ](?:left|right|center)|upper[- ](?:left|right|center)|corners?|signage|clothing marks?|floating branded graphics?)\b/i;
 
 export type MarketplaceSocialPostAspectRatio = "4:5" | "9:16";
 
@@ -88,7 +85,7 @@ export type MarketplaceSocialPostImageResult = {
   negativePrompt: string;
   promptModel: string;
   promptProvider: string;
-  brandReview: { status: "pass"; reason: string };
+  brandReview: { status: "not_run"; reason: string };
 };
 
 export type MarketplaceSocialPostImageGeneratedArtifact = {
@@ -104,7 +101,7 @@ export type MarketplaceSocialPostImageGeneratedArtifact = {
   negativePrompt: string;
   promptModel: string;
   promptProvider: string;
-  brandReviewStatus: "pending" | "pass" | "reject" | "uncertain" | "unavailable";
+  brandReviewStatus: "not_run" | "pass" | "reject" | "uncertain" | "unavailable";
 };
 
 export class MarketplaceSocialPostImageFailure extends Error {
@@ -126,28 +123,9 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
-function supportedAspectRatios(input: {
-  aspectRatios: unknown;
-  configJson: unknown;
-}): string[] {
-  const config = asRecord(input.configJson);
-  const configured = Array.isArray(input.aspectRatios)
-    ? input.aspectRatios
-    : Array.isArray(config.aspectRatios)
-      ? config.aspectRatios
-      : Array.isArray(config.allowedAspectRatios)
-        ? config.allowedAspectRatios
-        : [];
-  return configured.filter(
-    (ratio): ratio is string =>
-      typeof ratio === "string" && ratio.trim().length > 0
-  );
-}
-
 export async function resolveMarketplaceSocialPostImageModel(input: {
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
-  requiredReferenceCount?: number;
   transparentOverlay?: boolean;
 }) {
   const selection = await resolveEnabledMediaModelSelection({
@@ -161,27 +139,11 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
   }
 
   const pricing = await resolveAdBannerImageModelPricing(input.modelId);
-  const maxReferenceImages = Number(pricing.maxReferenceImages);
-  const requiredReferenceCount = Number(input.requiredReferenceCount ?? 1);
-  if (
-    pricing.modelId !== input.modelId ||
-    !Number.isSafeInteger(maxReferenceImages) ||
-    maxReferenceImages < 1
-  ) {
-    throw new Error(
-      "MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_NEEDS_REFERENCE_SUPPORT"
-    );
-  }
-  if (
-    !Number.isSafeInteger(requiredReferenceCount) ||
-    requiredReferenceCount < 1 ||
-    requiredReferenceCount > maxReferenceImages
-  ) {
-    throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_REFERENCE_LIMIT");
+  if (pricing.modelId !== input.modelId) {
+    throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_PRICING_INVALID");
   }
   const [row] = await db
     .select({
-      aspectRatios: mediaModels.aspectRatios,
       configJson: mediaModels.configJson,
     })
     .from(mediaModels)
@@ -190,22 +152,12 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
   const staticConfig = asRecord(getStaticModelById(input.modelId)?.configJson);
   const rowConfig = asRecord(row?.configJson);
   const configJson = { ...staticConfig, ...rowConfig };
-  const ratios = supportedAspectRatios({
-    aspectRatios: row?.aspectRatios,
-    configJson: Object.keys(configJson).length > 0 ? configJson : pricing.configJson,
-  });
-  if (!ratios.includes(input.aspectRatio)) {
-    throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_ASPECT_RATIO_UNSUPPORTED");
-  }
   if (!Number.isFinite(pricing.creditCost) || pricing.creditCost < 0) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_PRICING_INVALID");
   }
   const transparentBackground = input.transparentOverlay
     ? resolveTransparentBackgroundCapability(configJson)
     : null;
-  if (input.transparentOverlay && !transparentBackground) {
-    throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_TRANSPARENCY_UNSUPPORTED");
-  }
   return {
     modelId: input.modelId,
     creditCost: pricing.creditCost,
@@ -340,20 +292,6 @@ function stripKnownProductIdentity(
   return cleaned;
 }
 
-function sanitizePromptBody(
-  text: string,
-  productBrand?: string | null,
-  productName?: string | null
-) {
-  return stripKnownProductIdentity(text, productBrand, productName)
-    .split(/(?<=[.!?])\s+|\n+/u)
-    .filter(sentence => !PRODUCT_BRAND_OR_LAYOUT_CUE.test(sentence))
-    .map(sentence => sentence.replace(/\s+/gu, " ").trim())
-    .filter(Boolean)
-    .join(" ")
-    .trim();
-}
-
 function promptBody(prompt: string) {
   return prompt
     .replace(MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE, "")
@@ -362,29 +300,9 @@ function promptBody(prompt: string) {
     .trim();
 }
 
-function isReusablePromptSafe(
-  prompt: MarketplaceSocialImagePromptResult,
-  productBrand?: string | null,
-  productName?: string | null
-) {
-  if (
-    !prompt.imagePrompt.includes(
-      MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE
-    ) ||
-    !prompt.imagePrompt.includes(MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD) ||
-    prompt.imagePrompt.includes(LEGACY_BRAND_FREE_PROMPT_MARKER)
-  ) {
-    return false;
-  }
-  const body = promptBody(prompt.imagePrompt);
-  return body === sanitizePromptBody(body, productBrand, productName);
-}
-
 function ensureProductBrandFidelity(
   prompt: string,
-  sources: GenerateMarketplaceSocialPostImageInput["sources"],
-  productBrand?: string | null,
-  productName?: string | null
+  sources: GenerateMarketplaceSocialPostImageInput["sources"]
 ): string {
   const cleaned = promptBody(prompt);
   const productReferenceIndices = sources.flatMap((source, index) =>
@@ -398,7 +316,7 @@ function ensureProductBrandFidelity(
       ? `Reference image ${productReferenceIndices[0]}`
       : `Reference images ${productReferenceIndices.join(", ")}`;
   const productReferenceLock = `PRODUCT REFERENCE LOCK: ${referenceLabel} ${productReferenceIndices.length === 1 ? "is" : "are"} the only source of truth for the exact product and packaging. Preserve the same package silhouette, proportions, colors, materials, closure, label layout, and visible product marks in their original placement. Do not substitute, redesign, or create a lookalike. Caption-context images guide the story only; character references identify people only.`;
-  const cleanBody = sanitizePromptBody(cleaned, productBrand, productName);
+  const cleanBody = cleaned;
   const fixedInstructions = `${productReferenceLock}\n\n${MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE}\n\n${MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD}`;
   const availablePromptLength = Math.max(
     0,
@@ -465,9 +383,6 @@ export async function generateMarketplaceSocialPostImage(
   const model = await resolveMarketplaceSocialPostImageModel({
     modelId: input.modelId,
     aspectRatio: input.aspectRatio,
-    requiredReferenceCount: input.transparentOverlay
-      ? input.sources.filter(source => source.roles?.includes("product_reference")).length
-      : input.sources.length,
     transparentOverlay: input.transparentOverlay,
   });
   if (
@@ -483,16 +398,6 @@ export async function generateMarketplaceSocialPostImage(
   let taskId: string | null = null;
   let generatedArtifact: MarketplaceSocialPostImageGeneratedArtifact | null = null;
   let reusablePrompt = input.transparentOverlay ? null : input.reusablePrompt ?? null;
-  if (
-    reusablePrompt &&
-    !isReusablePromptSafe(
-      reusablePrompt,
-      input.productBrand,
-      input.product.productName
-    )
-  ) {
-    reusablePrompt = null;
-  }
   let promptCreditsUsed = reusablePrompt?.creditsUsed ?? 0;
   if (model.creditCost > 0) {
     await deductCredits({
@@ -549,9 +454,7 @@ export async function generateMarketplaceSocialPostImage(
       : basePrompt;
     const imagePromptWithBrandLock = ensureProductBrandFidelity(
       prompt.imagePrompt,
-      input.sources,
-      input.productBrand,
-      input.product.productName
+      input.sources
     );
     const imagePrompt = input.transparentOverlay
       ? `${imagePromptWithBrandLock}\n\nVIDEO AD OVERLAY: Return a 9:16 PNG with a genuine transparent alpha channel. The artwork is only a compact bottom overlay, no taller than 30% of the full canvas, aligned to the bottom edge. Every pixel outside the isolated product/package, generic copy, and small decorative accents must remain transparent. Do not include people, a room, scenery, table, full-width backdrop, opaque panel/banner, gradient, or frame. Preserve only the product/package marks from its reference and add no logo elsewhere.`
@@ -645,40 +548,8 @@ export async function generateMarketplaceSocialPostImage(
       negativePrompt,
       promptModel: prompt.model,
       promptProvider: prompt.provider,
-      brandReviewStatus: "pending",
+      brandReviewStatus: "not_run",
     };
-    let brandReview: Awaited<ReturnType<typeof reviewMarketplaceSocialPostImageBrandMarks>>;
-    try {
-      brandReview = await reviewMarketplaceSocialPostImageBrandMarks({
-        userId: input.userId,
-        tenantId: input.tenantId,
-        publicUrl: input.publicUrl,
-        runId: input.runId,
-        requestIdempotencyKey: input.requestIdempotencyKey,
-        variant: input.variant,
-        generatedImageUrl: finalImage.durableUrl,
-        productReferenceUrls: input.sources
-          .filter(source => source.roles?.includes("product_reference"))
-          .map(source => source.imageUrl),
-        productBrand: input.productBrand,
-      });
-    } catch {
-      generatedArtifact = { ...generatedArtifact, brandReviewStatus: "unavailable" };
-      throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE");
-    }
-    promptCreditsUsed += brandReview.creditsUsed;
-    generatedArtifact = {
-      ...generatedArtifact,
-      promptCreditsUsed,
-      brandReviewStatus: brandReview.status,
-    };
-    if (brandReview.status !== "pass") {
-      throw new Error(
-        brandReview.status === "reject"
-          ? "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_REJECTED"
-          : "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN"
-      );
-    }
     await reportVariantProgress({
       request: input,
       progress: 95,
@@ -697,7 +568,10 @@ export async function generateMarketplaceSocialPostImage(
       negativePrompt,
       promptModel: prompt.model,
       promptProvider: prompt.provider,
-      brandReview: { status: "pass", reason: brandReview.reason },
+      brandReview: {
+        status: "not_run",
+        reason: "ภาพสร้างเสร็จแล้ว ให้ผู้ใช้ตรวจและเลือกว่าจะใช้หรือสร้างใหม่",
+      },
     };
   } catch (error) {
     if (

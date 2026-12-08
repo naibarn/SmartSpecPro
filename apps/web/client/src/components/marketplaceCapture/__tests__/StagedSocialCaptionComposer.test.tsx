@@ -37,17 +37,17 @@ vi.mock("@/lib/trpc", () => ({
           data: {
             models: [
               {
+                modelId: "image-model-a",
+                name: "Portrait Image Model",
+                provider: "provider-a",
+                maxReferenceImages: 1,
+                aspectRatios: ["4:5"],
+              },
+              {
                 modelId: "image-model-limited",
                 name: "Limited Image Model",
                 provider: "provider-a",
                 maxReferenceImages: 4,
-                aspectRatios: ["4:5", "9:16"],
-              },
-              {
-                modelId: "image-model-a",
-                name: "Portrait Image Model",
-                provider: "provider-a",
-                maxReferenceImages: 5,
                 aspectRatios: ["4:5", "9:16"],
               },
               {

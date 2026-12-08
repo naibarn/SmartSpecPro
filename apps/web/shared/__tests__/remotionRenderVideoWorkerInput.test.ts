@@ -69,10 +69,67 @@ describe("remotionRenderVideoWorkerInputSchema (Feature 133 section-03 golden fi
       true,
     );
     expect(
-      remotionRenderVideoWorkerInputSchema.shape.remotionTemplate.safeParse(
-        validFixture.remotionTemplate,
-      ).success,
+      remotionRenderVideoWorkerInputSchema.safeParse({
+        ...readFixture<Record<string, unknown>>(
+          "remotionRenderVideoWorkerInput-valid.json",
+        ),
+        remotionTemplate: validFixture.remotionTemplate,
+      }).success,
     ).toBe(true);
+  });
+
+  it("accepts the image objectPosition field used by Marketplace Reel overlays", () => {
+    const validFixture = readFixture<Record<string, unknown>>(
+      "remotionRenderVideoWorkerInput-valid.json",
+    );
+    const template = {
+      id: "marketplace-reel-overlay",
+      name: "Marketplace Reel with Ad Overlay",
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      durationInFrames: 300,
+      layers: [
+        {
+          id: "advertising-image",
+          type: "image",
+          startFrame: 0,
+          durationFrames: 300,
+          x: 0,
+          y: 70,
+          width: 100,
+          height: 30,
+          rotationDeg: 0,
+          opacity: 1,
+          zIndex: 10,
+          src: "https://media.example.test/overlay.png",
+          fit: "cover",
+          objectPosition: "center bottom",
+        },
+      ],
+    };
+
+    expect(RemotionTemplateConfigSchema.safeParse(template).success).toBe(true);
+    const overlayInput = {
+      ...validFixture,
+      platformContractVersion: "2026-12-08.1",
+      remotionTemplate: template,
+    };
+    expect(remotionRenderVideoWorkerInputSchema.safeParse(overlayInput).success).toBe(true);
+
+    const legacyContractInput = {
+      ...overlayInput,
+      platformContractVersion: REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+    };
+    const legacyResult = remotionRenderVideoWorkerInputSchema.safeParse(legacyContractInput);
+    expect(legacyResult.success).toBe(false);
+    if (!legacyResult.success) {
+      expect(legacyResult.error.issues).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: ["platformContractVersion"] }),
+        ]),
+      );
+    }
   });
 
   it("requires a non-empty capabilityFamilies-relevant contract (compositionId literal)", () => {

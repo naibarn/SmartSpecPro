@@ -256,6 +256,34 @@ describe("marketplace social image prompt runner billing", () => {
     );
   });
 
+  it("returns a usable prompt when the prompt response did not use vision", async () => {
+    mocks.executeVisionAwareJsonCallWithRetry.mockImplementationOnce(
+      async (call: any) => {
+        call.onUsage(
+          { usage: { prompt_tokens: 120, completion_tokens: 45 } },
+          call.model,
+          "openrouter"
+        );
+        return {
+          data: {
+            imagePrompt: "Portrait product scene ready for image generation.",
+            negativePrompt: "extra logo outside the product package",
+          },
+          response: { model: "vision-model-a" },
+          providerName: "openrouter",
+          usedVision: false,
+        };
+      }
+    );
+
+    await expect(generateMarketplaceSocialImagePrompt(input)).resolves.toMatchObject({
+      imagePrompt: "Portrait product scene ready for image generation.",
+      model: "vision-model-a",
+      provider: "openrouter",
+      creditsUsed: 12,
+    });
+  });
+
   it("rejects a response without measured token usage instead of guessing a charge", async () => {
     mocks.executeVisionAwareJsonCallWithRetry.mockImplementationOnce(
       async () => ({

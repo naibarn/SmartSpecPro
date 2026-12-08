@@ -216,11 +216,15 @@ async function assertRemotionSidecarContract(remotionSidecarDir) {
     /REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION\s*=\s*["']([^"']+)["']/,
   )?.[1];
   if (!silenceTrimContract) throw new Error("Source silence-trim render contract is missing");
+  const objectPositionContract = sourceText.match(
+    /REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION\s*=\s*["']([^"']+)["']/,
+  )?.[1];
+  if (!objectPositionContract) throw new Error("Source object-position render contract is missing");
   const installedSchema = await import(pathToFileURL(installedSchemaPath).href);
   return selectRemotionRuntimeContract({
     sourcePackageVersion: sourcePackage.version,
     installedPackageVersion: installedPackage.version,
-    requiredContracts: [sourceContractVersion, silenceTrimContract],
+    requiredContracts: [sourceContractVersion, silenceTrimContract, objectPositionContract],
     installedContracts: installedSchema.REMOTION_RENDER_VIDEO_SUPPORTED_CONTRACT_VERSIONS,
   });
 }
@@ -884,6 +888,7 @@ const manifest = {
     ? {
         remotionRenderPackageVersion: remotionSidecarContract.packageVersion,
         remotionPlatformContractVersion: remotionSidecarContract.platformContractVersion,
+        remotionSupportedContractVersions: remotionSidecarContract.supportedContractVersions,
       }
     : {}),
   ...(speakerAwareRunner

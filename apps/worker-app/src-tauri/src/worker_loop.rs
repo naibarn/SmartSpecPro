@@ -92,6 +92,8 @@ use crate::worker_executor::{
     EDITOR_VIDEO_RENDER_JOB_TYPE, HYPERFRAMES_FINAL_VIDEO_MIN_BYTES, HYPERFRAMES_JOB_TYPE,
     REMOTION_RENDER_VIDEO_CAPABILITY_FAMILIES, REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY,
     REMOTION_RENDER_VIDEO_JOB_TYPE, REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+    REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY,
+    REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
     REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY,
     REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
     UNIFIED_AUDIO_ALIGN_JOB_TYPE, UNIFIED_AUDIO_CAPABILITY, UNIFIED_AUDIO_TRAINING_JOB_TYPE,
@@ -554,7 +556,7 @@ fn comfy_readiness_for_heartbeat(
     }
 }
 
-pub fn remotion_render_video_contract_ready(doctor: &DoctorSummary) -> bool {
+fn remotion_contract_supported(doctor: &DoctorSummary, required_contract: &str) -> bool {
     doctor.checks.iter().any(|check| {
         if check.id != "runtime_manifest" && check.id != "managed_wsl_runtime" {
             return false;
@@ -563,46 +565,32 @@ pub fn remotion_render_video_contract_ready(doctor: &DoctorSummary) -> bool {
             .details_json
             .get("remotionPlatformContractVersion")
             .and_then(Value::as_str)
-            .is_some_and(|version| {
-                version == REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION
-                    || version == REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION
-            })
+            .is_some_and(|version| version == required_contract)
         {
             return true;
         }
         check
             .details_json
-            .get("contracts")
+            .get("remotionSupportedContractVersions")
             .and_then(Value::as_array)
             .is_some_and(|contracts| {
                 contracts.iter().any(|contract| {
-                    contract.as_str() == Some(REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION)
-                        || contract.as_str()
-                            == Some(REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION)
+                    contract.as_str() == Some(required_contract)
                 })
             })
     })
 }
 
+pub fn remotion_render_video_contract_ready(doctor: &DoctorSummary) -> bool {
+    remotion_contract_supported(doctor, REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION)
+}
+
 pub fn remotion_render_video_silence_trim_ready(doctor: &DoctorSummary) -> bool {
-    doctor.checks.iter().any(|check| {
-        (check.id == "runtime_manifest" || check.id == "managed_wsl_runtime")
-            && (check
-                .details_json
-                .get("remotionPlatformContractVersion")
-                .and_then(Value::as_str)
-                == Some(REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION)
-                || check
-                    .details_json
-                    .get("contracts")
-                    .and_then(Value::as_array)
-                    .is_some_and(|contracts| {
-                        contracts.iter().any(|contract| {
-                            contract.as_str()
-                                == Some(REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION)
-                        })
-                    }))
-    })
+    remotion_contract_supported(doctor, REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION)
+}
+
+pub fn remotion_render_video_object_position_ready(doctor: &DoctorSummary) -> bool {
+    remotion_contract_supported(doctor, REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION)
 }
 
 /// Remotion is compatible with runtime packs that predate the optional
@@ -1622,6 +1610,9 @@ async fn worker_loop_tick(
                 );
                 if can_claim_render && remotion_render_video_silence_trim_ready(&doctor) {
                     hints.push(REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY.to_string());
+                }
+                if can_claim_render && remotion_render_video_object_position_ready(&doctor) {
+                    hints.push(REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY.to_string());
                 }
                 if can_claim_content_protection {
                     hints.push(CONTENT_PROTECTION_CAPABILITY.to_string());
@@ -3034,7 +3025,7 @@ fn build_heartbeat_runtime_metadata(
     let remotion_supported_contracts = doctor.checks.iter().find_map(|check| {
         check
             .details_json
-            .get("contracts")
+            .get("remotionSupportedContractVersions")
             .filter(|value| value.is_array())
     });
     let mut runtime_metadata = json!({
@@ -10189,7 +10180,7 @@ mod tests {
                 message: "ready".into(),
                 details_json: json!({
                     "remotionPlatformContractVersion": "2026-07-12",
-                    "contracts": ["2026-07-12", REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION],
+                    "remotionSupportedContractVersions": ["2026-07-12", REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION],
                 }),
             }],
             recommended_actions: vec![],
@@ -10200,6 +10191,45 @@ mod tests {
         assert!(remotion_render_video_contract_ready(
             &compatible_legacy_primary
         ));
+    }
+
+    #[test]
+    fn remotion_object_position_capability_requires_explicit_runtime_support() {
+        let current = DoctorSummary {
+            status: "ready".into(),
+            checks: vec![crate::runtime_manifest::DoctorCheck {
+                id: "runtime_manifest".into(),
+                status: "ok".into(),
+                message: "ready".into(),
+                details_json: json!({
+                    "remotionPlatformContractVersion": REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+                    "remotionSupportedContractVersions": [
+                        REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+                        REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
+                        REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+                    ],
+                }),
+            }],
+            recommended_actions: vec![],
+            official_hyperframes_runtime: Some(true),
+            runtime_kind: Some("official_hyperframes".into()),
+        };
+        let stale = DoctorSummary {
+            checks: vec![crate::runtime_manifest::DoctorCheck {
+                id: "runtime_manifest".into(),
+                status: "ok".into(),
+                message: "old sidecar".into(),
+                details_json: json!({
+                    "remotionPlatformContractVersion": REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+                }),
+            }],
+            ..current.clone()
+        };
+
+        assert!(remotion_render_video_object_position_ready(&current));
+        assert!(!remotion_render_video_object_position_ready(&stale));
+        assert!(remotion_render_video_contract_ready(&current));
+        assert!(remotion_render_video_silence_trim_ready(&current));
     }
 
     #[test]

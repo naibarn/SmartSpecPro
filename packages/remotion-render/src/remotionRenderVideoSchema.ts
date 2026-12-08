@@ -115,9 +115,11 @@ export const REMOTION_RENDER_VIDEO_QUEUED_TTL_MS = 60 * 60 * 1000;
 // runtime may receive those jobs.
 export const REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION = "2026-08-04.2";
 export const REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION = "2026-11-15.1";
+export const REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION = "2026-12-08.1";
 export const REMOTION_RENDER_VIDEO_SUPPORTED_CONTRACT_VERSIONS = [
   REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
+  REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
 ] as const;
 export const REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION = "remotion-1";
 /**
@@ -129,6 +131,8 @@ export const REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY =
   `remotion-render-contract-${REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION}`;
 export const REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY =
   `remotion-render-contract-${REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION}`;
+export const REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY =
+  `remotion-render-contract-${REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION}`;
 
 export function remotionRenderVideoClaimCapabilityForContract(
   contractVersion: string,
@@ -138,6 +142,9 @@ export function remotionRenderVideoClaimCapabilityForContract(
   }
   if (contractVersion === REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION) {
     return REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY;
+  }
+  if (contractVersion === REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION) {
+    return REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY;
   }
   return null;
 }
@@ -241,6 +248,7 @@ export const remotionExecutorCapabilityProfileSchema = z.object({
   claimCapability: z.enum([
     REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY,
     REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY,
+    REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY,
   ]),
   containers: z.array(z.literal("mp4")).length(1),
   codecs: z.array(z.literal("h264")).length(1),
@@ -502,6 +510,14 @@ export const remotionRenderVideoWorkerInputSchema = z
   .strict()
   .superRefine((payload, ctx) => {
     const silenceTrimEnabled = payload.postPasses.includes("silence_trim");
+    const usesImageObjectPosition = [
+      payload.remotionTemplate,
+      ...(payload.segmentTemplates ?? []),
+    ].some((template) =>
+      template.layers.some(
+        (layer) => layer.type === "image" && layer.objectPosition !== undefined,
+      ),
+    );
     if (silenceTrimEnabled && !payload.silenceTrimOptions) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -524,6 +540,16 @@ export const remotionRenderVideoWorkerInputSchema = z
         code: z.ZodIssueCode.custom,
         path: ["platformContractVersion"],
         message: "Only the silence-trim contract may include silence_trim, and it must include silence_trim",
+      });
+    }
+    if (
+      usesImageObjectPosition !==
+      (payload.platformContractVersion === REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["platformContractVersion"],
+        message: "The object-position contract must be used exactly when an image layer sets objectPosition",
       });
     }
   });

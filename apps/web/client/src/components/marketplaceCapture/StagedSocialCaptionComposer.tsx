@@ -133,33 +133,6 @@ export function StagedSocialCaptionComposer(props: {
   );
   const caption = props.state?.socialCaption?.caption ?? "";
   const hasCaption = caption.trim().length > 0;
-  const referenceManifest = props.state?.referenceManifest ?? [];
-  const savedCaption = props.state?.socialCaption;
-  const captionSourceImageUrl =
-    savedCaption?.sourceType === "product"
-      ? referenceManifest.find(
-          item =>
-            item.active &&
-            item.role !== "character" &&
-            item.index === savedCaption.referenceIndex
-        )?.url
-      : savedCaption?.sourceType === "shot"
-        ? props.state?.shots.find(shot => shot.shotId === savedCaption.shotId)
-            ?.imageArtifactUrl
-        : "";
-  const requiredReferenceCount =
-    new Set(
-      [
-        captionSourceImageUrl,
-        ...referenceManifest
-          .filter(
-            item =>
-              item.active &&
-              (item.role === "character" || item.role === "product")
-          )
-          .map(item => item.url),
-      ].filter((url): url is string => Boolean(url?.trim()))
-    ).size || 1;
   const hashtags = (props.state?.socialCaption?.hashtags ?? [])
     .slice(0, 5)
     .map(tag => `#${tag.replace(/^#+/, "")}`)
@@ -178,38 +151,12 @@ export function StagedSocialCaptionComposer(props: {
     )
   );
   const imageModelsQuery = trpc.mediaModels.list.useQuery({ type: "image" });
-  const imageModels = useMemo(
-    () =>
-      (imageModelsQuery.data?.models ?? []).filter(model => {
-        const maxReferences = Number(model.maxReferenceImages ?? 0);
-        const ratios = Array.isArray(model.aspectRatios)
-          ? model.aspectRatios.filter(
-              (ratio): ratio is string => typeof ratio === "string"
-            )
-          : [];
-        return (
-          maxReferences >= requiredReferenceCount &&
-          ratios.includes(selectedAspectRatio)
-        );
-      }),
-    [imageModelsQuery.data?.models, requiredReferenceCount, selectedAspectRatio]
-  );
+  const imageModels = imageModelsQuery.data?.models ?? [];
   const selectedOverlayModel = (imageModelsQuery.data?.models ?? []).find(
     model => model.modelId === selectedImageModel
   );
-  const selectedOverlayModelAspectRatios = Array.isArray(selectedOverlayModel?.aspectRatios)
-    ? selectedOverlayModel.aspectRatios.filter(
-        (ratio): ratio is string => typeof ratio === "string"
-      )
-    : [];
   const selectedOverlayModelSupportsTransparency =
     selectedOverlayModel?.configJson?.supportsTransparentBackground === true;
-  const canGenerateVideoOverlay = Boolean(
-    selectedOverlayModel &&
-    selectedOverlayModelSupportsTransparency &&
-    Number(selectedOverlayModel.maxReferenceImages ?? 0) >= requiredReferenceCount &&
-    selectedOverlayModelAspectRatios.includes("9:16")
-  );
   const latestPostImagesJob = (props.state?.workerOperations ?? []).find(
     operation => operation.operation === "staged_social_post_images_generation"
   );
@@ -684,7 +631,7 @@ export function StagedSocialCaptionComposer(props: {
               emptyText={
                 imageModelsQuery.isLoading
                   ? "กำลังโหลดโมเดลภาพ"
-                  : `ไม่มีโมเดลที่รองรับภาพอ้างอิงครบ ${requiredReferenceCount} ภาพและอัตราส่วนแนวตั้ง`
+                  : "ไม่มีโมเดลภาพที่เปิดใช้งาน"
               }
               isLoading={imageModelsQuery.isLoading}
               isDisabled={activePostImageJob || imageModels.length === 0}
@@ -901,11 +848,7 @@ export function StagedSocialCaptionComposer(props: {
             </Text>
             {selectedOverlayModel && !selectedOverlayModelSupportsTransparency ? (
               <Text type="supporting" color="secondary">
-                โมเดลภาพที่เลือกไม่รองรับพื้นหลังโปร่งใสจริง กรุณาเลือกโมเดลที่รองรับก่อนสร้าง PNG สำหรับวิดีโอ
-              </Text>
-            ) : selectedOverlayModel && !canGenerateVideoOverlay ? (
-              <Text type="supporting" color="secondary">
-                โมเดลภาพชุดเดิมต้องรองรับภาพอ้างอิง {requiredReferenceCount} ภาพ และอัตราส่วน 9:16 จึงจะสร้าง PNG สำหรับวิดีโอได้
+                โมเดลที่เลือกอาจไม่คืนพื้นหลังโปร่งใส ระบบจะส่งคำสั่งใน prompt และแสดงภาพที่สร้างได้ให้คุณตรวจหรือสร้างใหม่
               </Text>
             ) : null}
             <HStack hAlign="end" wrap="wrap">
@@ -913,7 +856,7 @@ export function StagedSocialCaptionComposer(props: {
                 label={videoOverlays ? "สร้าง PNG โปร่งใสชุดใหม่ 3 ภาพ" : "สร้าง PNG โปร่งใส 3 ภาพ"}
                 variant="secondary"
                 isLoading={postImagesMutation.isPending || activeVideoOverlayJob}
-                isDisabled={!hasCaption || !props.state.stateDigest || !selectedImageModel || !canGenerateVideoOverlay || activeVideoOverlayJob}
+                isDisabled={!hasCaption || !props.state.stateDigest || !selectedImageModel || activeVideoOverlayJob}
                 onClick={() => generateSocialPostImages({
                   imageSet: "video_overlay",
                   modelId: selectedImageModel,

@@ -6,6 +6,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const { consumeSlidingWindow } = vi.hoisted(() => ({
+  consumeSlidingWindow: vi.fn(),
+}));
+vi.mock("../postgresRateLimitStore", () => ({ consumeSlidingWindow }));
+
 import {
   queueRemotionRenderVideoJob,
   workerJobMatchesSelection,
@@ -15,6 +20,8 @@ import {
   HYPERFRAMES_FINAL_COMPOSITE_CAPABILITY_FAMILIES,
   REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY,
   REMOTION_RENDER_VIDEO_CAPABILITY_FAMILIES,
+  REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY,
+  REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
 } from "../../../shared/workerRuntime";
 
@@ -75,6 +82,7 @@ describe("queueRemotionRenderVideoJob", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    consumeSlidingWindow.mockResolvedValue({ allowed: true });
     delete process.env.DESKTOP_ZEROCLAW_WORKER_DISPATCH_ENABLED;
     repo.findJobByIdempotencyKey.mockResolvedValue(null);
     repo.findActiveRemotionPreviewJobForTarget.mockResolvedValue(null);
@@ -117,6 +125,50 @@ describe("queueRemotionRenderVideoJob", () => {
     );
     const inserted = repo.insertJob.mock.calls[0]![0] as Record<string, unknown>;
     expect(inserted.timeoutSeconds).toBeGreaterThanOrEqual(60 * 60);
+  });
+
+  it("queues object-position overlays only for a worker advertising the matching contract", async () => {
+    const input = buildInput({
+      platformContractVersion: REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+      remotionTemplate: {
+        id: "overlay-template",
+        name: "Overlay",
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        durationInFrames: 900,
+        layers: [{
+          id: "overlay-image",
+          type: "image",
+          startFrame: 0,
+          durationFrames: 900,
+          x: 0,
+          y: 70,
+          width: 100,
+          height: 30,
+          rotationDeg: 0,
+          opacity: 1,
+          zIndex: 1,
+          src: "https://media.example.test/overlay.png",
+          fit: "cover",
+          objectPosition: "center bottom",
+        }],
+      },
+    });
+    await queueRemotionRenderVideoJob(input, { repo: repo as any, reserveCredits, getFeatureFlags });
+    const insertedJob = repo.insertJob.mock.calls[0]![0] as Record<string, any>;
+
+    expect(insertedJob.capabilityRequirementsJson.requiredClaimCapability).toBe(
+      REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY,
+    );
+    expect(workerJobMatchesSelection(insertedJob, "legacy-worker", [
+      ...REMOTION_RENDER_VIDEO_CAPABILITY_FAMILIES,
+      REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY,
+    ])).toBe(false);
+    expect(workerJobMatchesSelection(insertedJob, "overlay-worker", [
+      ...REMOTION_RENDER_VIDEO_CAPABILITY_FAMILIES,
+      REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY,
+    ])).toBe(true);
   });
 
   it("rejects invalid input with a specific schema-parse error, never a blanket message", async () => {
@@ -345,6 +397,7 @@ describe("queueRemotionRenderVideoJob", () => {
       // eslint-disable-next-line no-await-in-loop
       await queueRemotionRenderVideoJob(input, { repo: repo as any, reserveCredits, getFeatureFlags });
     }
+    consumeSlidingWindow.mockResolvedValueOnce({ allowed: false });
     const seventh = buildInput({ tenantId, requestedByUserId, idempotencyKey: "rl-7" });
     await expect(
       queueRemotionRenderVideoJob(seventh, { repo: repo as any, reserveCredits, getFeatureFlags }),

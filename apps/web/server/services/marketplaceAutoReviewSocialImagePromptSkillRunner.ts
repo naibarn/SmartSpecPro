@@ -491,12 +491,6 @@ export async function generateMarketplaceSocialImagePrompt(
     providerName: provider,
     usage,
   });
-  if (outcome.usedVision !== true) {
-    throw new MarketplaceSocialImagePromptFailure(
-      `MARKETPLACE_SKILL_VISION_REQUIRED:${MARKETPLACE_SOCIAL_IMAGE_PROMPT_SKILL}`,
-      creditsUsed
-    );
-  }
   return {
     imagePrompt: outcome.data.imagePrompt.trim(),
     negativePrompt: outcome.data.negativePrompt.trim(),

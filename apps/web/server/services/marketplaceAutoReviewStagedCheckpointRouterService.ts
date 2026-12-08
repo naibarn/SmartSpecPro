@@ -2675,9 +2675,6 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     await resolveMarketplaceSocialPostImageModel({
       modelId: input.modelId,
       aspectRatio: input.aspectRatio,
-      requiredReferenceCount: Math.max(
-        ...Object.values(context.sources).map(source => source.references.length)
-      ),
       transparentOverlay: imageSet === "video_overlay",
     });
   } else if (imageSet !== "video_overlay") {
@@ -3190,7 +3187,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             : "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNCERTAIN";
         const nextVariant = {
           ...previousVariant,
-          status: reviewPassed ? "completed" : "review_required",
+          status: "completed",
           progress: 100,
           imageStorageKey,
           brandReviewPassed: reviewPassed,
@@ -3211,8 +3208,8 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             progress: Math.round(((index + 1) / variants.length) * 100),
             stage: "brand_review",
             message: reviewPassed
-              ? "ตรวจแบรนด์ PNG ผ่านแล้ว พร้อมนำไปเรนเดอร์วิดีโอ"
-              : "ตรวจแบรนด์ PNG แล้ว กรุณาสร้างภาพนี้ใหม่ก่อนนำไปเรนเดอร์",
+              ? "ตรวจแบรนด์ PNG แล้ว ภาพพร้อมใช้งาน"
+              : "มีคำแนะนำจากการตรวจแบรนด์ ผู้ใช้เลือกได้ว่าจะใช้ภาพเดิมหรือสร้างใหม่",
           });
         } catch {
           // Progress delivery is advisory; the stored review result is authoritative.
@@ -3237,7 +3234,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           "MARKETPLACE_SOCIAL_POST_IMAGE_BRAND_REVIEW_UNAVAILABLE";
         const nextVariant = {
           ...previousVariant,
-          status: "review_required",
+          status: "completed",
           progress: 100,
           imageStorageKey,
           reviewRequested: false,
@@ -3341,27 +3338,17 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         })
         ? generatedArtifact
         : null;
-      const artifactPassedReview =
-        safeGeneratedArtifact?.brandReviewStatus === "pass";
       const hasGeneratedArtifact = Boolean(safeGeneratedArtifact);
-      const failedStatus = artifactPassedReview
-        && safeGeneratedArtifact?.transparencyVerified !== false
+      const failedStatus = hasGeneratedArtifact
         ? "completed"
-        : hasGeneratedArtifact
-          ? "review_required"
-          : canKeepPreviousImage
-            ? "completed"
-            : "failed";
-      const failedErrorCode = artifactPassedReview
-        && safeGeneratedArtifact?.transparencyVerified !== false
-        ? undefined
-        : safeGeneratedArtifact?.transparencyErrorCode
-          ? safeGeneratedArtifact.transparencyErrorCode
-        : hasGeneratedArtifact
-          ? errorCode
-          : canKeepPreviousImage
-            ? undefined
-            : errorCode;
+        : canKeepPreviousImage
+          ? "completed"
+          : "failed";
+      const failedErrorCode = hasGeneratedArtifact
+        ? safeGeneratedArtifact?.transparencyErrorCode
+        : canKeepPreviousImage
+          ? undefined
+          : errorCode;
       await persistVariant(variant, {
         status: failedStatus,
         progress: 100,
@@ -3380,7 +3367,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
               taskId: safeGeneratedArtifact.taskId,
               modelId: safeGeneratedArtifact.modelId,
               aspectRatio: safeGeneratedArtifact.aspectRatio,
-              brandReviewPassed: artifactPassedReview,
+              brandReviewPassed: safeGeneratedArtifact.brandReviewStatus === "pass",
               imageCreditsUsed: safeGeneratedArtifact.imageCreditsUsed,
               promptCreditsUsed: safeGeneratedArtifact.promptCreditsUsed,
               totalCreditsUsed:
@@ -3432,7 +3419,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
               taskId: safeGeneratedArtifact.taskId,
               modelId: safeGeneratedArtifact.modelId,
               aspectRatio: safeGeneratedArtifact.aspectRatio,
-              brandReviewPassed: artifactPassedReview,
+              brandReviewPassed: safeGeneratedArtifact.brandReviewStatus === "pass",
               imageCreditsUsed: safeGeneratedArtifact.imageCreditsUsed,
               promptCreditsUsed: safeGeneratedArtifact.promptCreditsUsed,
               totalCreditsUsed:
@@ -3467,7 +3454,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       continue;
     }
     await persistVariant(variant, {
-      status: generated.transparencyVerified === false ? "review_required" : "completed",
+      status: "completed",
       progress: 100,
       generationAttempts,
       imageStorageKey: generated.imageStorageKey,
@@ -3500,7 +3487,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     });
     finalVariantStates[variant] = {
       ...previousVariant,
-      status: generated.transparencyVerified === false ? "review_required" : "completed",
+      status: "completed",
       generationAttempts,
       imageStorageKey: generated.imageStorageKey,
       ...(imageSet === "video_overlay"

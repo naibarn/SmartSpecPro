@@ -16,5 +16,6 @@ export function selectRemotionRuntimeContract({
   return {
     packageVersion: installedPackageVersion,
     platformContractVersion: requiredContracts.at(-1),
+    supportedContractVersions: [...requiredContracts],
   };
 }

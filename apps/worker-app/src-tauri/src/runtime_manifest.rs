@@ -37,6 +37,8 @@ pub struct RuntimePackManifest {
     #[serde(default)]
     pub remotion_platform_contract_version: Option<String>,
     #[serde(default)]
+    pub remotion_supported_contract_versions: Vec<String>,
+    #[serde(default)]
     pub remotion_sidecar_script_path: Option<String>,
     #[serde(default)]
     pub transcription: Option<RuntimeTranscriptionManifest>,
@@ -267,6 +269,7 @@ pub fn doctor_from_manifest(manifest: &RuntimePackManifest, sidecar_root: &Path)
             "runtimeProfileHash": manifest.runtime_profile_hash,
             "rollbackToVersion": manifest.rollback_to_version,
             "remotionPlatformContractVersion": manifest.remotion_platform_contract_version,
+            "remotionSupportedContractVersions": manifest.remotion_supported_contract_versions,
         }),
     });
     if !manifest.allowed {
