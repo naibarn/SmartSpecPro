@@ -54,12 +54,11 @@ export default function AuthCallback() {
   });
 
   const redirectAfterAuth = (returnUrl: string) => {
-    if (returnUrl.startsWith('http://') || returnUrl.startsWith('https://')) {
-      window.location.href = returnUrl;
-      return;
-    }
-
-    setLocation(returnUrl);
+    // The OAuth exchange sets an HTTP-only session cookie, but the existing
+    // AuthContext still has the unauthenticated state from this callback page.
+    // Reload the app so its auth bootstrap reads the newly issued cookie before
+    // protected routes render.
+    window.location.replace(returnUrl);
   };
 
   useEffect(() => {
