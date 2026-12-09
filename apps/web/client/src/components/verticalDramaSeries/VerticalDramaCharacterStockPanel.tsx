@@ -4954,6 +4954,12 @@ export function VerticalDramaCharacterStockPanel({
   >(() => readStoredCharacterPromptJobs(seriesId));
   /** Prevent stale cached active-job data from rehydrating a terminal job. */
   const handledCharacterPromptJobIdsRef = useRef<Set<string>>(new Set());
+  /** A transient status-read failure must not orphan a durable prompt job.
+   *  Count consecutive failures per job so the UI can explain a prolonged
+   *  observation gap without clearing the job or stopping its poll loop. */
+  const promptJobTransientReadFailuresRef = useRef<Map<string, number>>(
+    new Map()
+  );
 
   const trackCharacterPromptJob = useCallback(
     (job: StoredCharacterPromptJob) => {
@@ -5226,6 +5232,23 @@ export function VerticalDramaCharacterStockPanel({
         if (handledCharacterPromptJobIdsRef.current.has(job.jobId)) continue;
 
         if ("error" in outcome) {
+          if (classifyMediaPollError(outcome.error) === "transient") {
+            const consecutiveFailures =
+              (promptJobTransientReadFailuresRef.current.get(job.jobId) ?? 0) +
+              1;
+            promptJobTransientReadFailuresRef.current.set(
+              job.jobId,
+              consecutiveFailures
+            );
+            if (
+              consecutiveFailures ===
+              VD_MEDIA_POLL_MAX_CONSECUTIVE_TRANSIENT_ERRORS
+            ) {
+              toast.info(buildPollUnresolvedOutcomeMessage(lang));
+            }
+            continue;
+          }
+          promptJobTransientReadFailuresRef.current.delete(job.jobId);
           handledCharacterPromptJobIdsRef.current.add(job.jobId);
           forgetCharacterPromptJob(job.characterId, job.jobId);
           setRetryingPortraitCandidateAssetIds(new Set());
@@ -5236,6 +5259,7 @@ export function VerticalDramaCharacterStockPanel({
           continue;
         }
 
+        promptJobTransientReadFailuresRef.current.delete(job.jobId);
         const status = outcome.status;
         if (status.status === "queued" || status.status === "running") {
           const waitingReason =

@@ -168,7 +168,7 @@ export async function getVerticalDramaCharacterPromptJobStatus(
   const snapshot = await createJobControlPlane().getJobSnapshot(jobId, {
     tenantId: owner.tenantId,
     requestedByUserId: owner.userId,
-  }).catch(() => null);
+  });
   return snapshotRecord(snapshot, owner);
 }
 
