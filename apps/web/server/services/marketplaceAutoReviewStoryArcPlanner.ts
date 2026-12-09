@@ -230,6 +230,16 @@ export function getStagedDialogueSpeakerLabels(
       ).values()
     );
   }
+  if (Array.isArray(castInShot)) {
+    const adultsInShot = (cast ?? []).filter(
+      member =>
+        !isStagedCastMemberMinor(member) &&
+        castInShot.includes(member.castId) &&
+        member.name.trim()
+    );
+    if (adultsInShot.length === 1) return [adultsInShot[0]!.name.trim()];
+    return [];
+  }
   const leads = selectStagedLeadCast(cast);
   return leads.length === 1 &&
     leads[0]!.name.trim() &&

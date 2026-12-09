@@ -5043,7 +5043,7 @@ export async function editStagedAutoReviewShot(input: {
         const dialogueSpeakers = getStagedDialogueSpeakerLabels(
           safeDialogue,
           plan.cast,
-          shot.castInShot
+          stagedShotCastInShot(shot, plan)
         );
         const bindings = input.speakerVisualBindings;
         const promptGeneration = record((metadata as any).stagedPipeline?.promptGeneration);
@@ -5915,6 +5915,19 @@ function buildStagedShotSpeakerReferences(input: {
   }
 }
 
+function stagedShotCastInShot(
+  shot: Record<string, any>,
+  plan: StagedStoryArcPlan
+): readonly string[] | undefined {
+  if (Array.isArray(shot.castInShot)) return shot.castInShot;
+  const plannedShot = plan.shots?.find(
+    candidate => candidate.shotId === Number(shot.shotId)
+  );
+  return Array.isArray(plannedShot?.castInShot)
+    ? plannedShot.castInShot
+    : undefined;
+}
+
 function stagedDialogueSpeakerLabels(dialogue: string): string[] {
   return Array.from(
     new Set(
@@ -6022,7 +6035,7 @@ function readCurrentStagedSpeakerVisualBindings(input: {
   const speakers = getStagedDialogueSpeakerLabels(
     safeDialogue,
     input.plan.cast,
-    input.shot.castInShot
+    stagedShotCastInShot(shot, input.plan)
   );
   if (
     Object.keys(bindings).length !== speakers.length ||
@@ -6072,10 +6085,11 @@ export function findStagedVideoPromptShotsMissingSpeakerBindings(input: {
       input.plan.cast
     );
     if (!safeDialogue.trim()) continue;
+    const castInShot = stagedShotCastInShot(shot, input.plan);
     const speakers = getStagedDialogueSpeakerLabels(
       safeDialogue,
       input.plan.cast,
-      shot.castInShot
+      castInShot
     );
     // If dialogue exists but cannot be attributed (for example, two adults
     // are in the cast and the transcript has no speaker labels), it is not
@@ -6083,7 +6097,7 @@ export function findStagedVideoPromptShotsMissingSpeakerBindings(input: {
     const adultsInShot = (input.plan.cast ?? []).filter(
       member =>
         !isStagedCastMemberMinor(member) &&
-        (!shot.castInShot?.length || shot.castInShot.includes(member.castId))
+        (!castInShot || castInShot.includes(member.castId))
     );
     if (speakers.length === 0 && adultsInShot.length > 1) {
       missing.push(target.shotId);
@@ -6766,7 +6780,10 @@ async function generateCompleteStagedShotPrompt(input: {
   const requiredSpeakerLabels = getStagedDialogueSpeakerLabels(
     safeDialogue,
     plan.cast,
-    stagedShot.castInShot
+    stagedShotCastInShot(
+      stagedShot as unknown as Record<string, any>,
+      plan
+    )
   );
   const allowUnresolvedSpeakerVisualMapping =
     speakerMappingDeferred ||
@@ -6994,7 +7011,7 @@ export async function detectStagedAutoReviewShotPeople(input: {
   const dialogueSpeakers = getStagedDialogueSpeakerLabels(
     safeDialogue,
     plan.cast,
-    shot.castInShot
+    stagedShotCastInShot(shot, plan)
   );
   const deterministicBindings = resolveUnambiguousSingleSpeakerBinding(
     dialogueSpeakers,

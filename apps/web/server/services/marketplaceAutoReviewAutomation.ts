@@ -83,6 +83,9 @@ type AutoContinuation = {
 };
 
 type RunRow = typeof marketplaceAutoReviewRuns.$inferSelect;
+type SpeakerCastPlan = {
+  shots?: Array<{ shotId: number; castInShot?: string[] }>;
+};
 
 function record(value: unknown): Record<string, any> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -446,6 +449,7 @@ export async function resumeStagedAutoReviewAutomation(input: {
     const cast = Array.isArray(plan.cast) ? plan.cast as StagedCastMember[] : [];
     const storyboard = record(metadata.stagedSequentialStoryboard);
     const shots = Array.isArray(storyboard.shots) ? storyboard.shots : [];
+    const stagedPlan = plan as unknown as SpeakerCastPlan;
     const checkpoints = Array.isArray(storyboard.reviewCheckpoints)
       ? storyboard.reviewCheckpoints
       : [];
@@ -454,9 +458,16 @@ export async function resumeStagedAutoReviewAutomation(input: {
     };
     for (const shot of shots) {
       if (
-        completeSpeakerBindings(shot, cast) ||
+        completeSpeakerBindings(shot, cast, stagedPlan) ||
         !imageResultApproved(shot, checkpoints)
       ) continue;
+      const castInShot = castInShotForShot(shot, stagedPlan);
+      if (dialogueSpeakers(shot.dialogue, cast, castInShot).length > 0) {
+        // A deterministic speaker is available from the selected cast. Retry
+        // visual matching instead of deferring this shot without attempting it.
+        delete warnings[String(shot.shotId)];
+        continue;
+      }
       const warning = createDeferredSpeakerMatchWarning({
         metadata,
         shot,
@@ -588,13 +599,31 @@ function dialogueSpeakers(
   return getStagedDialogueSpeakerLabels(dialogue, cast, castInShot);
 }
 
+function castInShotForShot(
+  shot: Record<string, any>,
+  plan: SpeakerCastPlan
+): readonly string[] | undefined {
+  if (Array.isArray(shot.castInShot)) return shot.castInShot;
+  const plannedShot = plan.shots?.find(
+    candidate => candidate.shotId === Number(shot.shotId)
+  );
+  return Array.isArray(plannedShot?.castInShot)
+    ? plannedShot.castInShot
+    : undefined;
+}
+
 function completeSpeakerBindings(
   shot: Record<string, any>,
-  cast: StagedCastMember[]
+  cast: StagedCastMember[],
+  plan?: SpeakerCastPlan
 ): boolean {
   const safeDialogue = removeStagedMinorDialogueLines(text(shot.dialogue), cast);
   if (!safeDialogue.trim()) return true;
-  const speakers = dialogueSpeakers(safeDialogue, cast, shot.castInShot);
+  const speakers = dialogueSpeakers(
+    safeDialogue,
+    cast,
+    plan ? castInShotForShot(shot, plan) : shot.castInShot
+  );
   if (speakers.length === 0) return false;
   const bindings = record(shot.speakerVisualBindings);
   const values = speakers.map(speaker => text(bindings[speaker]));
@@ -639,8 +668,7 @@ function createDeferredSpeakerMatchWarning(input: {
   if (
     !Number.isInteger(shotId) ||
     !imageArtifactHash ||
-    !safeDialogue.trim() ||
-    dialogueSpeakers(safeDialogue, input.cast, input.shot.castInShot).length === 0
+    !safeDialogue.trim()
   ) return null;
 
   const promptGeneration = record(
@@ -662,6 +690,15 @@ function createDeferredSpeakerMatchWarning(input: {
     sourceHash: speakerMatchWarningSourceHash(input),
     recordedAt: input.recordedAt ?? new Date().toISOString(),
   };
+}
+
+export function createDeferredSpeakerMatchWarningForTest(input: {
+  metadata: Record<string, any>;
+  shot: Record<string, any>;
+  cast: StagedCastMember[];
+  planRevision: number;
+}) {
+  return createDeferredSpeakerMatchWarning(input);
 }
 
 function hasCurrentDeferredSpeakerMatchWarning(input: {
@@ -1558,7 +1595,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       };
       const incompleteShots = targetShots.filter(
         shot =>
-          !completeSpeakerBindings(shot, cast) &&
+          !completeSpeakerBindings(shot, cast, plan as unknown as SpeakerCastPlan) &&
           !hasCurrentDeferredSpeakerMatchWarning({ automation, shot, cast })
       );
       if (incompleteShots.length === 0) {
@@ -1691,7 +1728,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       };
       if (targetShots.every(
         shot =>
-          completeSpeakerBindings(shot, cast) ||
+          completeSpeakerBindings(shot, cast, plan as unknown as SpeakerCastPlan) ||
           hasCurrentDeferredSpeakerMatchWarning({
             automation: automationWithSpeakerWarnings,
             shot,
