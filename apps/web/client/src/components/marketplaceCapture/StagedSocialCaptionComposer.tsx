@@ -6,6 +6,7 @@ import { Collapsible } from "@astryxdesign/core/Collapsible";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
 import { Link } from "@astryxdesign/core/Link";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
@@ -13,6 +14,7 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
 import { useClipboard } from "@astryxdesign/core/hooks";
 import { useLightbox } from "@astryxdesign/core/Lightbox";
+import { Captions, Clapperboard, ImageIcon } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import {
   AuthenticatedMediaImage,
@@ -590,7 +592,18 @@ export function StagedSocialCaptionComposer(props: {
           </Text>
         ) : null}
         <Collapsible
-          trigger={`ภาพสำหรับโพสต์ Facebook · ${activePostImageJob ? "กำลังสร้าง · " : ""}พร้อมแล้ว ${readyPostImageCount}/3 ภาพ`}
+          data-testid="facebook-post-images-collapsible"
+          className="overflow-hidden rounded-[var(--radius-container)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)]"
+          trigger={
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Icon icon={ImageIcon} color="accent" size="md" />
+              <Text type="label">ภาพสำหรับโพสต์ Facebook</Text>
+              <Text type="supporting" color="secondary">
+                {activePostImageJob ? "· กำลังสร้าง · " : "· "}
+                {`พร้อมแล้ว ${readyPostImageCount}/3 ภาพ`}
+              </Text>
+            </HStack>
+          }
           defaultIsOpen={false}
         >
           <VStack gap={3}>
@@ -834,7 +847,18 @@ export function StagedSocialCaptionComposer(props: {
           </VStack>
         </Collapsible>
         <Collapsible
-          trigger={`PNG โปร่งใสสำหรับวิดีโอ · ${activeVideoOverlayJob ? "กำลังสร้าง · " : ""}มีภาพแล้ว ${availableVideoOverlayCount}/3 ภาพ`}
+          data-testid="video-overlay-images-collapsible"
+          className="overflow-hidden rounded-[var(--radius-container)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)]"
+          trigger={
+            <HStack gap={2} vAlign="center" wrap="wrap">
+              <Icon icon={Clapperboard} color="purple" size="md" />
+              <Text type="label">PNG โปร่งใสสำหรับวิดีโอ</Text>
+              <Text type="supporting" color="secondary">
+                {activeVideoOverlayJob ? "· กำลังสร้าง · " : "· "}
+                {`มีภาพแล้ว ${availableVideoOverlayCount}/3 ภาพ`}
+              </Text>
+            </HStack>
+          }
           defaultIsOpen={false}
         >
           <VStack gap={3}>
@@ -999,7 +1023,18 @@ export function StagedSocialCaptionComposer(props: {
         </Collapsible>
         {postImages ? (
           <Collapsible
-            trigger={`Caption Facebook แยกตามภาพ · ${activePhotoCaptionJob ? "กำลังสร้าง · " : ""}พร้อมแล้ว ${readyPhotoCaptionCount}/3 ชุด`}
+            data-testid="photo-captions-collapsible"
+            className="overflow-hidden rounded-[var(--radius-container)] border border-[var(--color-border-emphasized)] bg-[var(--color-background-muted)]"
+            trigger={
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Icon icon={Captions} color="cyan" size="md" />
+                <Text type="label">Caption Facebook แยกตามภาพ</Text>
+                <Text type="supporting" color="secondary">
+                  {activePhotoCaptionJob ? "· กำลังสร้าง · " : "· "}
+                  {`พร้อมแล้ว ${readyPhotoCaptionCount}/3 ชุด`}
+                </Text>
+              </HStack>
+            }
             defaultIsOpen={false}
           >
             <VStack gap={2}>

@@ -159,6 +159,53 @@ describe("StagedSocialCaptionComposer social post images", () => {
     mocks.fetchAuthenticatedMedia.mockResolvedValue(new Blob(["image"]));
   });
 
+  it("frames the image sections and gives each collapsed heading its own icon", () => {
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-1"
+        state={
+          stateFixture({
+            socialCaption: {
+              postImages: {
+                batchId: "social-images-1",
+                requestHash: "social-images-hash-1",
+                modelId: "image-model-a",
+                aspectRatio: "4:5",
+                status: "completed",
+                variants: {},
+              },
+            },
+          }) as any
+        }
+        onRefresh={vi.fn()}
+      />
+    );
+
+    const sections = [
+      {
+        testId: "facebook-post-images-collapsible",
+        iconClass: "lucide-image",
+      },
+      {
+        testId: "video-overlay-images-collapsible",
+        iconClass: "lucide-clapperboard",
+      },
+      {
+        testId: "photo-captions-collapsible",
+        iconClass: "lucide-captions",
+      },
+    ];
+
+    for (const section of sections) {
+      const container = screen.getByTestId(section.testId);
+      expect(container).toHaveClass(
+        "border-[var(--color-border-emphasized)]",
+        "rounded-[var(--radius-container)]"
+      );
+      expect(container.querySelector(`svg.${section.iconClass}`)).toBeInTheDocument();
+    }
+  });
+
   it("queues three variants using job references without asking the user to select them", async () => {
     render(
       <StagedSocialCaptionComposer
