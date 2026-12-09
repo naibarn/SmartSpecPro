@@ -720,6 +720,9 @@ const STAGED_SOCIAL_IMAGE_AUTO_RETRY_PREFIX = "social-post-image-auto-retry:";
 const STAGED_SOCIAL_IMAGE_MAX_GENERATION_ATTEMPTS = 3;
 const STAGED_SOCIAL_IMAGE_AUTO_RETRYABLE_ERRORS = new Set([
   "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT",
+  "MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE",
+  "SOCIAL_POST_IMAGE_GENERATION_FAILED",
 ]);
 const STAGED_SOCIAL_IMAGE_PUBLIC_FAILURE_CODES = new Set([
   "MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_UNAVAILABLE",
@@ -741,6 +744,29 @@ const STAGED_SOCIAL_IMAGE_PUBLIC_FAILURE_CODES = new Set([
   "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID",
   "SOCIAL_POST_IMAGE_GENERATION_FAILED",
 ]);
+const STAGED_SOCIAL_IMAGE_FAILURE_STAGES = new Set([
+  "prompt_generation",
+  "provider_submission",
+  "provider_polling",
+  "output_persistence",
+  "unknown",
+]);
+
+function isStagedSocialImageAutoRetryable(errorCode: string, attempts: number) {
+  return (
+    STAGED_SOCIAL_IMAGE_AUTO_RETRYABLE_ERRORS.has(errorCode) &&
+    Number.isSafeInteger(attempts) &&
+    attempts > 0 &&
+    attempts < STAGED_SOCIAL_IMAGE_MAX_GENERATION_ATTEMPTS
+  );
+}
+
+export function isStagedSocialImageAutoRetryableForTest(
+  errorCode: string,
+  attempts: number
+) {
+  return isStagedSocialImageAutoRetryable(errorCode, attempts);
+}
 const ACTIVE_STAGED_SOCIAL_IMAGE_JOB_STATUSES = new Set([
   "pending",
   "queued",
@@ -775,7 +801,11 @@ function stagedSocialPostImagesProjection(
     requestHash: stagedTextOrEmpty(postImages.requestHash).slice(0, 256),
     modelId: stagedTextOrEmpty(postImages.modelId).slice(0, 200),
     aspectRatio:
-      postImages.aspectRatio === "9:16" ? ("9:16" as const) : ("4:5" as const),
+      postImages.aspectRatio === "1:1"
+        ? ("1:1" as const)
+        : postImages.aspectRatio === "9:16"
+          ? ("9:16" as const)
+          : ("4:5" as const),
     transparentTopFraction:
       Number(postImages.transparentTopFraction) === 0.7 ? (0.7 as const) : null,
     characterReferenceIndex:
@@ -877,6 +907,11 @@ function stagedSocialPostImagesProjection(
             ...(projectedLastRepairErrorCode
               ? { lastRepairErrorCode: projectedLastRepairErrorCode }
               : {}),
+            failureStage: STAGED_SOCIAL_IMAGE_FAILURE_STAGES.has(
+              stagedTextOrEmpty(entry.failureStage)
+            )
+              ? stagedTextOrEmpty(entry.failureStage)
+              : null,
             repairRequested: entry.repairRequested === true,
             reviewRequested: entry.reviewRequested === true,
             progress: Number.isFinite(Number(entry.progress))
@@ -2507,8 +2542,10 @@ async function queueStagedSocialPostImageAutoRetry(input: {
     const retryableVariants = input.failedVariants
       .filter(
         candidate =>
-          STAGED_SOCIAL_IMAGE_AUTO_RETRYABLE_ERRORS.has(candidate.errorCode) &&
-          candidate.attempts < STAGED_SOCIAL_IMAGE_MAX_GENERATION_ATTEMPTS
+          isStagedSocialImageAutoRetryable(
+            candidate.errorCode,
+            candidate.attempts
+          )
       )
       .filter(candidate => {
         const current = record(currentVariants[candidate.variant]);
@@ -3272,6 +3309,32 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       (Number.isSafeInteger(previousAttempts) && previousAttempts > 0
         ? previousAttempts
         : 0) + 1;
+    const previousFailureCode = stagedTextOrEmpty(
+      previousVariant.errorCode || previousVariant.lastFailureCode
+    );
+    const previousProviderRequestKey = stagedTextOrEmpty(
+      previousVariant.providerRequestIdempotencyKey ||
+        previousVariant.attemptKey
+    );
+    const previousProviderTaskId = stagedTextOrEmpty(previousVariant.taskId);
+    const canResumeProviderTask =
+      [
+        "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT",
+        "MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE",
+        "SOCIAL_POST_IMAGE_GENERATION_FAILED",
+      ].includes(previousFailureCode) || previousVariant.status === "running";
+    const resumeProviderTask =
+      canResumeProviderTask &&
+      previousProviderTaskId &&
+      previousProviderRequestKey
+        ? {
+            taskId: previousProviderTaskId,
+            requestIdempotencyKey: previousProviderRequestKey,
+          }
+        : undefined;
+    const providerRequestIdempotencyKey =
+      resumeProviderTask?.requestIdempotencyKey ??
+      input.requestIdempotencyKey;
     const reusablePrompt =
       reusableSocialImagePromptFromVariant(previousVariant);
     await persistVariant(variant, {
@@ -3280,6 +3343,8 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       generationAttempts,
       sourceLabel: context.sources[variant].label,
       attemptKey: input.requestIdempotencyKey,
+      providerRequestIdempotencyKey,
+      taskId: resumeProviderTask?.taskId ?? null,
       errorCode: undefined,
     });
     let generated: MarketplaceSocialPostImageResult;
@@ -3291,6 +3356,16 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         runId: run.id,
         batchId: input.batchId,
         requestIdempotencyKey: input.requestIdempotencyKey,
+        resumeProviderTask,
+        onProviderTaskCreated: async taskId => {
+          await persistVariant(variant, {
+            status: "running",
+            taskId,
+            attemptKey: input.requestIdempotencyKey,
+            providerRequestIdempotencyKey,
+            failureStage: "provider_polling",
+          });
+        },
         modelId: input.modelId,
         aspectRatio: input.aspectRatio,
         transparentOverlay: imageSet === "video_overlay",
@@ -3410,6 +3485,17 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
                 : {}),
             }
           : {}),
+        taskId:
+          error instanceof MarketplaceSocialPostImageFailure
+            ? error.providerTaskId
+            : null,
+        attemptKey: input.requestIdempotencyKey,
+        providerRequestIdempotencyKey,
+        lastFailureCode: errorCode,
+        failureStage:
+          error instanceof MarketplaceSocialPostImageFailure
+            ? error.failureStage
+            : "unknown",
         errorCode: failedErrorCode,
         reviewRequested: false,
         repairRequested: false,
@@ -3448,6 +3534,17 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           : {}),
         status: failedStatus,
         generationAttempts,
+        taskId:
+          error instanceof MarketplaceSocialPostImageFailure
+            ? error.providerTaskId
+            : null,
+        attemptKey: input.requestIdempotencyKey,
+        providerRequestIdempotencyKey,
+        lastFailureCode: errorCode,
+        failureStage:
+          error instanceof MarketplaceSocialPostImageFailure
+            ? error.failureStage
+            : "unknown",
         errorCode: failedErrorCode,
         reviewRequested: false,
         repairRequested: false,
@@ -3481,6 +3578,8 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           }
         : {}),
       taskId: generated.taskId,
+      attemptKey: input.requestIdempotencyKey,
+      providerRequestIdempotencyKey: input.requestIdempotencyKey,
       modelId: generated.modelId,
       brandReviewPassed: generated.brandReview.status === "pass",
       aspectRatio: generated.aspectRatio,
@@ -3504,6 +3603,11 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       ...previousVariant,
       status: "completed",
       generationAttempts,
+      taskId: generated.taskId,
+      attemptKey: input.requestIdempotencyKey,
+      providerRequestIdempotencyKey: input.requestIdempotencyKey,
+      lastFailureCode: undefined,
+      failureStage: undefined,
       imageStorageKey: generated.imageStorageKey,
       ...(imageSet === "video_overlay"
         ? {

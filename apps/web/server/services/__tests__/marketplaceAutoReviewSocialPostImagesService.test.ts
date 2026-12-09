@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Readable } from "node:stream";
+import { createHash } from "node:crypto";
 
 const mocks = vi.hoisted(() => ({
   hasEnoughCredits: vi.fn(),
@@ -276,6 +277,9 @@ describe("marketplace social post image generation billing", () => {
       expect.objectContaining({ aspectRatio: "1:1" }),
       "worker-media-token"
     );
+    expect(mocks.generateMarketplaceSocialImagePrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ aspectRatio: "1:1" })
+    );
   });
 
   it("creates transparent overlays with the selected image model without requiring provider-native alpha support", async () => {
@@ -349,6 +353,154 @@ describe("marketplace social post image generation billing", () => {
     expect(mocks.refundCredits).toHaveBeenCalledWith(
       expect.objectContaining({ amount: 30, sourceType: "media_image" })
     );
+  });
+
+  it("keeps waiting for a provider task that completes after 15 minutes", async () => {
+    vi.useFakeTimers();
+    const startedAt = Date.now();
+    const taskEvents: string[] = [];
+    mocks.generateImageAsync.mockResolvedValueOnce({
+      id: "slow-media-task",
+      mediaType: "image",
+      status: "processing",
+      resultUrl: null,
+    });
+    mocks.getTask.mockImplementation(async () => {
+      taskEvents.push("polled");
+      return {
+        id: "slow-media-task",
+        mediaType: "image",
+        status:
+          Date.now() - startedAt >= 17 * 60_000 ? "completed" : "processing",
+        resultUrl:
+          Date.now() - startedAt >= 17 * 60_000
+            ? "https://provider.example.test/slow-generated.jpg"
+            : null,
+      };
+    });
+
+    try {
+      const generation = generateMarketplaceSocialPostImage({
+        ...params,
+        onProviderTaskCreated: async taskId => {
+          taskEvents.push(`saved:${taskId}`);
+        },
+      });
+      const result = expect(generation).resolves.toMatchObject({
+        imageStorageKey: "marketplace-auto-review/generated.jpg",
+        taskId: "slow-media-task",
+      });
+      await vi.advanceTimersByTimeAsync(18 * 60_000);
+      await result;
+      expect(mocks.refundCredits).not.toHaveBeenCalled();
+      expect(taskEvents[0]).toBe("saved:slow-media-task");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("retains the submitted task and reserved credits when the extended wait expires", async () => {
+    vi.useFakeTimers();
+    mocks.generateImageAsync.mockResolvedValueOnce({
+      id: "slow-media-task",
+      mediaType: "image",
+      status: "processing",
+      resultUrl: null,
+    });
+    mocks.getTask.mockResolvedValue({
+      id: "slow-media-task",
+      mediaType: "image",
+      status: "processing",
+      resultUrl: null,
+    });
+
+    try {
+      const generation = generateMarketplaceSocialPostImage(params);
+      const failure = expect(generation).rejects.toMatchObject({
+        message: "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT",
+        providerTaskId: "slow-media-task",
+        failureStage: "provider_polling",
+      });
+      await vi.advanceTimersByTimeAsync(46 * 60_000);
+      await failure;
+      expect(mocks.refundCredits).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("resumes an existing provider task instead of submitting a duplicate", async () => {
+    mocks.getTask.mockResolvedValueOnce({
+      id: "slow-media-task",
+      mediaType: "image",
+      status: "completed",
+      resultUrl: "https://provider.example.test/slow-generated.jpg",
+    });
+
+    const result = await generateMarketplaceSocialPostImage({
+      ...params,
+      requestIdempotencyKey: "social-image-retry-2",
+      reusablePrompt: {
+        imagePrompt: "Previously saved image prompt",
+        negativePrompt: "watermark",
+        model: "vision-model-a",
+        provider: "openrouter",
+        creditsUsed: 12,
+      },
+      resumeProviderTask: {
+        taskId: "slow-media-task",
+        requestIdempotencyKey: "social-image-original-1",
+      },
+    });
+
+    expect(result.taskId).toBe("slow-media-task");
+    expect(mocks.getTask).toHaveBeenCalledWith(
+      "slow-media-task",
+      "worker-media-token",
+      expect.any(Object)
+    );
+    expect(mocks.generateImageAsync).not.toHaveBeenCalled();
+    expect(mocks.hasEnoughCredits).not.toHaveBeenCalled();
+    expect(mocks.deductCredits).toHaveBeenCalledWith(
+      expect.objectContaining({
+        idempotencyKey: `marketplace-social-post-image:${createHash("sha256")
+          .update(
+            `tenant-a\nmar_run_1\nsocial-set-1\nsocial-image-original-1\nproduct_reference`
+          )
+          .digest("hex")}:reserve`,
+        amount: 30,
+      })
+    );
+  });
+
+  it("retries transient provider polling errors while the image task is active", async () => {
+    vi.useFakeTimers();
+    mocks.generateImageAsync.mockResolvedValueOnce({
+      id: "slow-media-task",
+      mediaType: "image",
+      status: "processing",
+      resultUrl: null,
+    });
+    mocks.getTask
+      .mockRejectedValueOnce(new Error("HTTP 503 upstream temporarily unavailable"))
+      .mockResolvedValueOnce({
+        id: "slow-media-task",
+        mediaType: "image",
+        status: "completed",
+        resultUrl: "https://provider.example.test/slow-generated.jpg",
+      });
+
+    try {
+      const generation = generateMarketplaceSocialPostImage(params);
+      const result = expect(generation).resolves.toMatchObject({
+        taskId: "slow-media-task",
+      });
+      await vi.advanceTimersByTimeAsync(30_000);
+      await result;
+      expect(mocks.getTask).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reports a completed provider image as unavailable when durable storage fails", async () => {

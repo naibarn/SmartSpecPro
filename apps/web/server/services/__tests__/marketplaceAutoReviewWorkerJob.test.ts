@@ -89,7 +89,17 @@ describe("Marketplace Auto Review worker job admission", () => {
     });
     const [{ definition }] = createControlPlaneJobMock.mock.calls[0];
     expect(definition.input).toMatchObject(operation);
+    expect(definition.timeoutPolicy).toEqual({
+      softTimeoutMs: 50 * 60_000,
+      hardTimeoutMs: 60 * 60_000,
+    });
     expect(() => validateJobDefinition(definition)).not.toThrow();
+    expect(() =>
+      marketplaceAutoReviewWorkerInputSchema.parse({
+        ...operation,
+        aspectRatio: "1:1",
+      })
+    ).not.toThrow();
 
     await executeMarketplaceAutoReviewWorkerJob({
       job: marketplaceAutoReviewWorkerInputSchema.parse(operation),

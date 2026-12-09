@@ -86,7 +86,7 @@ export type GenerateMarketplaceSocialImagePromptInput = {
     context?: string;
     roles: MarketplaceSocialImageReferenceRole[];
   }>;
-  aspectRatio: "4:5" | "9:16";
+  aspectRatio: "1:1" | "4:5" | "9:16";
   transparentOverlay?: boolean;
 };
 

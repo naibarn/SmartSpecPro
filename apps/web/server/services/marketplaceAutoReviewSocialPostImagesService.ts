@@ -31,8 +31,13 @@ import { resolveAdBannerImageModelPricing } from "./verticalDramaAdBanner";
 import { prepareMarketplaceAutoReviewVideoOverlayPng } from "./marketplaceAutoReviewVideoOverlayImage";
 import { resolveTransparentBackgroundCapability } from "../../shared/mediaModelCapabilities";
 
-const IMAGE_TASK_TIMEOUT_MS = 15 * 60_000;
-const IMAGE_TASK_POLL_INTERVAL_MS = 2_500;
+// Providers can take longer than 15 minutes for image-to-image jobs. Keep the
+// wait below the worker's 60 minute hard timeout so a timed-out attempt can
+// hand the same provider task to a follow-up worker.
+const IMAGE_TASK_TIMEOUT_MS = 45 * 60_000;
+const IMAGE_TASK_INITIAL_POLL_INTERVAL_MS = 2_500;
+const IMAGE_TASK_MAX_POLL_INTERVAL_MS = 30_000;
+const IMAGE_TASK_MAX_CONSECUTIVE_POLL_FAILURES = 10;
 const PRODUCT_BRAND_NEGATIVE_PROMPT =
   "standalone brand names, logos, or store marks outside product packaging; logo-like symbols outside packaging; branding or icon marks in the header or corners; badges, seals, watermarks, signage, clothing marks, and floating branded graphics outside the exact product or its packaging";
 
@@ -58,6 +63,11 @@ export type GenerateMarketplaceSocialPostImageInput = {
   };
   productBrand?: string | null;
   reusablePrompt?: MarketplaceSocialImagePromptResult | null;
+  resumeProviderTask?: {
+    taskId: string;
+    requestIdempotencyKey: string;
+  };
+  onProviderTaskCreated?: (taskId: string) => Promise<void>;
   repairInstruction?: string;
   sources: Array<{
     label: string;
@@ -104,13 +114,22 @@ export type MarketplaceSocialPostImageGeneratedArtifact = {
   brandReviewStatus: "not_run" | "pass" | "reject" | "uncertain" | "unavailable";
 };
 
+export type MarketplaceSocialPostImageFailureStage =
+  | "prompt_generation"
+  | "provider_submission"
+  | "provider_polling"
+  | "output_persistence"
+  | "unknown";
+
 export class MarketplaceSocialPostImageFailure extends Error {
   constructor(
     message: string,
     readonly promptCreditsUsed: number,
     readonly imageCreditsUsed: number,
     readonly reusablePrompt: MarketplaceSocialImagePromptResult | null = null,
-    readonly generatedArtifact: MarketplaceSocialPostImageGeneratedArtifact | null = null
+    readonly generatedArtifact: MarketplaceSocialPostImageGeneratedArtifact | null = null,
+    readonly providerTaskId: string | null = null,
+    readonly failureStage: MarketplaceSocialPostImageFailureStage = "unknown"
   ) {
     super(message);
     this.name = "MarketplaceSocialPostImageFailure";
@@ -346,6 +365,13 @@ function ensureProductBrandFidelityNegativePrompt(
     : PRODUCT_BRAND_NEGATIVE_PROMPT;
 }
 
+function isRetryableImageTaskPollError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /\b(?:408|429|5\d\d)\b|timeout|timed out|failed to fetch|upstream|connection reset|networkerror|econnreset|econnrefused/i.test(
+    message
+  );
+}
+
 async function waitForImageTask(input: {
   request: GenerateMarketplaceSocialPostImageInput;
   task: MediaTask;
@@ -353,18 +379,39 @@ async function waitForImageTask(input: {
 }): Promise<MediaTask> {
   const deadline = Date.now() + IMAGE_TASK_TIMEOUT_MS;
   let task = input.task;
+  let pollIntervalMs = IMAGE_TASK_INITIAL_POLL_INTERVAL_MS;
+  let consecutivePollFailures = 0;
   while (["pending", "processing"].includes(task.status)) {
     if (Date.now() > deadline) {
       throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT");
     }
-    await new Promise(resolve =>
-      setTimeout(resolve, IMAGE_TASK_POLL_INTERVAL_MS)
-    );
-    task = await mediaGenerationService.getTask(
-      task.id,
-      input.userToken,
-      mediaAuditContext(input.request)
-    );
+    await new Promise(resolve => setTimeout(resolve, pollIntervalMs));
+    try {
+      task = await mediaGenerationService.getTask(
+        task.id,
+        input.userToken,
+        mediaAuditContext(input.request)
+      );
+      consecutivePollFailures = 0;
+      pollIntervalMs = Math.min(
+        pollIntervalMs * 2,
+        IMAGE_TASK_MAX_POLL_INTERVAL_MS
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!isRetryableImageTaskPollError(error)) {
+        throw error;
+      }
+      if (
+        ++consecutivePollFailures >= IMAGE_TASK_MAX_CONSECUTIVE_POLL_FAILURES
+      ) {
+        throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT");
+      }
+      const backoffMs = /\b429\b|rate.?limit/i.test(message)
+        ? 15_000
+        : Math.min(15_000, 1_000 * 2 ** consecutivePollFailures);
+      pollIntervalMs = Math.max(pollIntervalMs, backoffMs);
+    }
   }
   if (task.status !== "completed") {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED");
@@ -385,18 +432,32 @@ export async function generateMarketplaceSocialPostImage(
     aspectRatio: input.aspectRatio,
     transparentOverlay: input.transparentOverlay,
   });
+  const isResumingProviderTask = Boolean(
+    input.resumeProviderTask?.taskId.trim() &&
+      input.resumeProviderTask.requestIdempotencyKey.trim()
+  );
   if (
+    !isResumingProviderTask &&
     model.creditCost > 0 &&
     !(await hasEnoughCredits(input.userId, model.creditCost))
   ) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_INSUFFICIENT_CREDITS");
   }
 
-  const key = reservationKey(input);
+  const reservationRequest = input.resumeProviderTask
+    ? {
+        ...input,
+        requestIdempotencyKey:
+          input.resumeProviderTask.requestIdempotencyKey,
+      }
+    : input;
+  const key = reservationKey(reservationRequest);
   let imageReservationCreated = false;
   let providerCompleted = false;
   let taskId: string | null = null;
   let generatedArtifact: MarketplaceSocialPostImageGeneratedArtifact | null = null;
+  let failureStage: MarketplaceSocialPostImageFailureStage =
+    "prompt_generation";
   let reusablePrompt = input.transparentOverlay ? null : input.reusablePrompt ?? null;
   let promptCreditsUsed = reusablePrompt?.creditsUsed ?? 0;
   if (model.creditCost > 0) {
@@ -478,39 +539,63 @@ export async function generateMarketplaceSocialPostImage(
       progress: 25,
       message: "กำลังส่งภาพไปสร้างและรอผลจากโมเดลภาพ",
     });
-    const submittedTask = await mediaGenerationService.generateImageAsync(
-      {
-        // Product brand fidelity belongs in the main prompt because the
-        // selected media provider may ignore the separate negativePrompt.
-        prompt: imagePrompt,
-        negativePrompt,
-        model: model.modelId,
-        strictModelSelection: true,
-        numImages: 1,
-        aspectRatio: model.aspectRatio,
-        outputFormat: "png",
-        referenceImageUrls: promptSources.map(source => source.imageUrl),
-        preserveReferenceOrder: true,
-        publicUrl: input.publicUrl ?? undefined,
-        controlPlaneOperationKey: mediaRequestKey,
-        extraParams: {
-          ...(input.transparentOverlay && model.transparentBackground
-            ? { [model.transparentBackground.inputKey]: model.transparentBackground.enabledValue }
-            : {}),
-          __auto_review_run_id: input.runId,
-          __unit_id: unitId,
+    let submittedTask: MediaTask;
+    if (isResumingProviderTask && input.resumeProviderTask) {
+      failureStage = "provider_polling";
+      taskId = input.resumeProviderTask.taskId;
+      try {
+        submittedTask = await mediaGenerationService.getTask(
+          input.resumeProviderTask.taskId,
+          userToken,
+          auditContext
+        );
+      } catch (error) {
+        if (isRetryableImageTaskPollError(error)) {
+          throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT");
+        }
+        throw error;
+      }
+    } else {
+      failureStage = "provider_submission";
+      submittedTask = await mediaGenerationService.generateImageAsync(
+        {
+          // Product brand fidelity belongs in the main prompt because the
+          // selected media provider may ignore the separate negativePrompt.
+          prompt: imagePrompt,
+          negativePrompt,
+          model: model.modelId,
+          strictModelSelection: true,
+          numImages: 1,
+          aspectRatio: model.aspectRatio,
+          outputFormat: "png",
+          referenceImageUrls: promptSources.map(source => source.imageUrl),
+          preserveReferenceOrder: true,
+          publicUrl: input.publicUrl ?? undefined,
+          controlPlaneOperationKey: mediaRequestKey,
+          extraParams: {
+            ...(input.transparentOverlay && model.transparentBackground
+              ? { [model.transparentBackground.inputKey]: model.transparentBackground.enabledValue }
+              : {}),
+            __auto_review_run_id: input.runId,
+            __unit_id: unitId,
+          },
+          auditContext,
         },
-        auditContext,
-      },
-      userToken
-    );
-    taskId = submittedTask.id;
+        userToken
+      );
+      taskId = submittedTask.id;
+    }
+    failureStage = "provider_polling";
+    if (taskId) {
+      await input.onProviderTaskCreated?.(taskId);
+    }
     const completedTask = await waitForImageTask({
       request: input,
       task: submittedTask,
       userToken,
     });
     providerCompleted = true;
+    failureStage = "output_persistence";
     let durable: Awaited<
       ReturnType<typeof ensureMarketplaceAutoReviewTaskResultDurable>
     >;
@@ -588,7 +673,17 @@ export async function generateMarketplaceSocialPostImage(
     if (generatedArtifact) {
       generatedArtifact = { ...generatedArtifact, promptCreditsUsed };
     }
-    if (imageReservationCreated && !providerCompleted) {
+    const providerTaskMayStillComplete = Boolean(
+      taskId &&
+        failureStage === "provider_polling" &&
+        (!(error instanceof Error) ||
+          error.message !== "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED")
+    );
+    if (
+      imageReservationCreated &&
+      !providerCompleted &&
+      !providerTaskMayStillComplete
+    ) {
       await refundCredits({
         userId: input.userId,
         tenantId: input.tenantId,
@@ -614,7 +709,9 @@ export async function generateMarketplaceSocialPostImage(
       promptCreditsUsed,
       providerCompleted ? model.creditCost : 0,
       reusablePrompt,
-      generatedArtifact
+      generatedArtifact,
+      taskId,
+      failureStage
     );
   }
 }

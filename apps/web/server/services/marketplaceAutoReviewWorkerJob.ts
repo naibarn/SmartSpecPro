@@ -163,7 +163,7 @@ export const marketplaceAutoReviewWorkerInputSchema = z.discriminatedUnion(
         expectedRequestHash: z.string().trim().min(1).max(256),
         requestIdempotencyKey: operationIdempotencySchema,
         modelId: z.string().trim().min(1).max(200),
-        aspectRatio: z.enum(["4:5", "9:16"]),
+        aspectRatio: z.enum(["1:1", "4:5", "9:16"]),
         reviewExistingImages: z.boolean().optional(),
         variants: z
           .array(
@@ -337,7 +337,10 @@ function buildDefinition(input: MarketplaceAutoReviewAdmission) {
         allowedErrorClasses: ["retryable", "timeout", "unavailable"],
       },
       timeoutPolicy: {
-        softTimeoutMs: 10 * 60_000,
+        // Social image providers can legitimately spend 20+ minutes on one
+        // image. Leave room for that external wait before requesting a
+        // cooperative stop; the image service's own timeout is 45 minutes.
+        softTimeoutMs: 50 * 60_000,
         hardTimeoutMs: 60 * 60_000,
       },
       ...(input.scheduledAt

@@ -12,9 +12,59 @@ vi.mock("../marketplaceAutoReviewWorkerJob", async importOriginal => {
   };
 });
 
-import { projectStagedSocialPostImagesForTest } from "../marketplaceAutoReviewStagedCheckpointRouterService";
+import {
+  isStagedSocialImageAutoRetryableForTest,
+  projectStagedSocialPostImagesForTest,
+} from "../marketplaceAutoReviewStagedCheckpointRouterService";
 
 describe("staged generated image recovery projection", () => {
+  it("preserves the selected square ratio in saved image state", () => {
+    const projected = projectStagedSocialPostImagesForTest({
+      batchId: "batch-square",
+      requestHash: "request-hash-square",
+      modelId: "image-model-a",
+      aspectRatio: "1:1",
+      status: "completed",
+      variants: {
+        caption_source: {
+          status: "completed",
+          imageStorageKey:
+            "marketplace-auto-review/tenant-1/run-1/media/image/social-post-batch-caption_source-" +
+            "b".repeat(64) +
+            ".png",
+        },
+      },
+    });
+
+    expect(projected.aspectRatio).toBe("1:1");
+  });
+
+  it.each([
+    "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_FAILED",
+    "MARKETPLACE_SOCIAL_POST_IMAGE_PROVIDER_TIMEOUT",
+    "MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE",
+    "SOCIAL_POST_IMAGE_GENERATION_FAILED",
+  ])("automatically retries recoverable image failure %s", errorCode => {
+    expect(isStagedSocialImageAutoRetryableForTest(errorCode, 1)).toBe(true);
+    expect(isStagedSocialImageAutoRetryableForTest(errorCode, 2)).toBe(true);
+    expect(isStagedSocialImageAutoRetryableForTest(errorCode, 3)).toBe(false);
+  });
+
+  it("does not retry configuration or credit errors that need user action", () => {
+    expect(
+      isStagedSocialImageAutoRetryableForTest(
+        "MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_UNAVAILABLE",
+        1
+      )
+    ).toBe(false);
+    expect(
+      isStagedSocialImageAutoRetryableForTest(
+        "MARKETPLACE_SOCIAL_POST_IMAGE_INSUFFICIENT_CREDITS",
+        1
+      )
+    ).toBe(false);
+  });
+
   it("keeps a saved overlay visible while brand review is required or running", () => {
     const imageStorageKey =
       "marketplace-auto-review/tenant-1/run-1/media/image/social-post-batch-caption_source-" +
@@ -65,6 +115,28 @@ describe("staged generated image recovery projection", () => {
       status: "failed",
       imageUrl: null,
       errorCode: "SOCIAL_POST_IMAGE_STORAGE_KEY_INVALID",
+    });
+  });
+
+  it("preserves a safe generation failure stage for diagnosis", () => {
+    const projected = projectStagedSocialPostImagesForTest({
+      batchId: "batch-1",
+      requestHash: "request-hash-1",
+      modelId: "image-model-a",
+      aspectRatio: "4:5",
+      status: "failed",
+      variants: {
+        product_reference: {
+          status: "failed",
+          errorCode: "SOCIAL_POST_IMAGE_GENERATION_FAILED",
+          failureStage: "prompt_generation",
+        },
+      },
+    });
+
+    expect(projected.variants.product_reference).toMatchObject({
+      errorCode: "SOCIAL_POST_IMAGE_GENERATION_FAILED",
+      failureStage: "prompt_generation",
     });
   });
 });
