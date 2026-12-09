@@ -34,10 +34,12 @@ import {
   buildEmotionalDirectionStoryHintBestEffort,
   composeSceneEmotionHintBestEffort,
   normalizeEmotionalDirectionConfig,
+  normalizeMarketplaceAutoReviewTipsKnowledgeConfig,
   resolveMarketplaceAutoReviewContentMode,
   resolveEmotionalDirectionBestEffort,
   type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
+  type MarketplaceAutoReviewTipsKnowledgeConfig,
   type MarketplaceAutoReviewSceneDirection,
 } from "../../shared/marketplaceAutoReview/emotionalDirection";
 import {
@@ -967,7 +969,7 @@ export function normalizeStagedDialogueQcResponse(
 
 export function buildStagedDialogueNaturalnessQcSystemPrompt(
   language: "th" | "en",
-  contentMode: "product_review" | "product_inspired" = "product_review",
+  contentMode: MarketplaceAutoReviewContentMode = "product_review",
 ): string {
   if (contentMode === "product_inspired") {
     return language === "th"
@@ -990,6 +992,24 @@ export function buildStagedDialogueNaturalnessQcSystemPrompt(
           'Return exactly an object with a "reviews" key, for example {"reviews":[{"shotId":1,"verdict":"natural","issue":"none"}]}. Never return a "shots" key or copy complete shot objects.',
           "For two-person dialogue, return dialogueTurns for every revised shot using the exact original castIds, turn count, and speaker order. Each line contains only spoken words, never a speaker name.",
           "For solo dialogue, return the revised dialogue string only when needed. Do not change facts or add new content.",
+        ].join("\n\n");
+  }
+  if (contentMode === "tips_knowledge_commerce") {
+    return language === "th"
+      ? [
+          "คุณเป็นบรรณาธิการบทพูดสำหรับวิดีโอเคล็ดลับและความรู้ที่มีสินค้าเป็นส่วนประกอบ ตรวจบทพูดจากสถานการณ์และบริบท แล้วแก้เฉพาะจุดที่ฟังไม่เป็นธรรมชาติ โดยคงสาระและหัวข้อที่ผู้ใช้เลือกไว้",
+          "สาระหรือวิธีแก้ปัญหาต้องเป็นประโยชน์กับผู้ชมได้ด้วยตัวเอง เชื่อมสินค้าเป็นตัวอย่างหรือเครื่องมือเท่าที่เกี่ยวข้อง และคงน้ำเสียงตามการตั้งค่า CTA โดยไม่เปลี่ยนเป็นข้อความขายตรง",
+          "รักษาข้อเท็จจริงจากข้อมูลเดิม ห้ามเพิ่มคุณสมบัติ ผลลัพธ์ หรือวิธีใช้สินค้าใหม่ รักษาความยาวให้พูดได้จริงในเวลาของช็อตและคงลำดับผู้พูด",
+          'ตอบ JSON ตาม schema เท่านั้น โดยใช้ verdict natural เมื่อบทพูดเป็นธรรมชาติ และ revised พร้อม issue ที่ตรงสาเหตุเมื่อแก้ไข; issue ใช้ได้เฉพาะ none, awkward_wording, written_or_promotional, weak_response; อย่าเขียนทับบทที่เป็นธรรมชาติอยู่แล้ว',
+          'รูปแบบคำตอบต้องเป็น object ที่มี key "reviews" เท่านั้น เช่น {"reviews":[{"shotId":1,"verdict":"natural","issue":"none"}]}',
+          "สำหรับบทพูดสองคน ให้คง castId จำนวนเทิร์นและลำดับผู้พูดเดิม สำหรับบทพูดคนเดียวให้แก้ dialogue เฉพาะเมื่อจำเป็น",
+        ].join("\n\n")
+      : [
+          "You edit dialogue for useful tips and knowledge videos that naturally integrate a product. Review each shot in context and make only small naturalness edits while preserving the selected topic.",
+          "The knowledge or practical takeaway should be useful on its own. Integrate the product only where relevant and preserve the configured CTA approach without turning the script into a hard-sell product review.",
+          "Keep facts grounded in the existing script and supplied product context. Do not add features, results, or new usage instructions. Preserve speakable shot length and speaker order.",
+          'Return only the schema-shaped reviews object. Use natural when no edit is needed; otherwise use revised with the matching allowed issue. Do not rewrite dialogue that is already natural.',
+          "For two-person dialogue, preserve cast IDs, turn count, and speaker order. For solo dialogue, revise the dialogue string only when needed.",
         ].join("\n\n");
   }
   if (language === "th") {
@@ -1118,8 +1138,9 @@ export function buildStagedImagePrompt(input: {
   castLooks?: Record<string, ShotCastLook> | null;
 }): string {
   const thai = input.plan.languagePlan?.promptLanguage === "th";
-  const isProductInspiredContent =
-    stagedPlanContentMode(input.plan) === "product_inspired";
+  const contentMode = stagedPlanContentMode(input.plan);
+  const isProductInspiredContent = contentMode === "product_inspired";
+  const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
   const dialogue = normalizeStagedDialogueTranscript(input.shot.dialogue);
   const emotionalHint = composeSceneEmotionHintBestEffort(
     promptSceneDirectionBestEffort(input.plan, input.shot)
@@ -1267,7 +1288,7 @@ export function buildStagedImagePrompt(input: {
         ? [`จังหวะเชื่อมฉาก: ${input.shot.transition}`]
         : []),
       hasProduct
-        ? isProductInspiredContent
+        ? isProductInspiredContent || isTipsKnowledgeContent
           ? "จัดองค์ประกอบให้เล่าเรื่องและการกระทำหลักชัดเจน หากมีสินค้าในทิศทางฉากให้ปรากฏอย่างเป็นธรรมชาติ ไม่ต้องจัดเป็นภาพขายสินค้า"
           : "จัดองค์ประกอบภาพให้เห็นสินค้าและการกระทำหลักชัดเจน ใช้มุมกล้องและระยะภาพที่สอดคล้องกับทิศทางภาพ พร้อมโฟกัสสินค้าคมชัด"
         : "จัดองค์ประกอบตามการกระทำหลักของช็อต โดยคงพร็อพให้เป็นของทั่วไปและไม่ให้สินค้าจริงเข้าฉาก",
@@ -1275,7 +1296,7 @@ export function buildStagedImagePrompt(input: {
       ...(/ผม|หนังศีรษะ|สระผม|แชมพู|เซรั่ม|เส้นผม|hair|scalp|shampoo|serum/i.test(`${input.shot.visualSummary} ${input.shot.movementDirection ?? ""} ${dialogue}`)
         ? ["การดูแลเส้นผมต้องดูเป็นกิจวัตรจริงและสุภาพ: เห็นเฉพาะศีรษะ/เส้นผมกับมือที่กำลังทำงาน เสื้อผ้าทึบแสงปกปิดไหล่และลำตัว ไม่มีภาพเปลือยหรือท่าทางเชิงยั่วยุ"]
         : []),
-      isProductInspiredContent
+      isProductInspiredContent || isTipsKnowledgeContent
         ? "ใช้แสงและฉากสมจริงให้เข้ากับแนวเรื่อง โดยรักษาความต่อเนื่องของสี แสง และสถานที่ตลอด storyboard"
         : "ใช้แสงและฉากสมจริงแบบภาพโฆษณาสินค้า โดยรักษาความต่อเนื่องของสี แสง และสถานที่ตลอด storyboard",
       `บทพูดของช็อตนี้ (ต้องสะท้อนอารมณ์/สถานการณ์นี้ในภาพด้วย): ${dialogue}`,
@@ -1332,7 +1353,7 @@ export function buildStagedImagePrompt(input: {
   }
 
   const basePrompt = [
-    `Create one vertical 9:16 ${hasProduct ? "product-review image" : "story image"} for shot ${input.shot.shotId}.`,
+    `Create one vertical 9:16 ${isTipsKnowledgeContent ? "useful tips-and-knowledge image" : hasProduct ? "product-review image" : "story image"} for shot ${input.shot.shotId}.`,
     `Approved story summary: ${input.plan.storySummary}`,
     `Approved shot brief: ${input.shot.storySummary}`,
     `Visual direction: ${input.shot.visualSummary}`,
@@ -1344,7 +1365,7 @@ export function buildStagedImagePrompt(input: {
       ? [`Scene transition: ${input.shot.transition}`]
       : []),
     hasProduct
-      ? isProductInspiredContent
+      ? isProductInspiredContent || isTipsKnowledgeContent
         ? "Compose the frame around the story and its main action. If the product is part of this shot's direction, include it naturally without turning the frame into a sales display."
         : "Compose a clear product-focused frame with the shot's main action visible; choose camera distance and angle to support the visual direction, with sharp focus on the product."
       : "Compose the frame around the shot's main action. Keep any prop generic as described and leave the specific product out of frame.",
@@ -1352,7 +1373,7 @@ export function buildStagedImagePrompt(input: {
     ...(/ผม|หนังศีรษะ|สระผม|แชมพู|เซรั่ม|เส้นผม|hair|scalp|shampoo|serum/i.test(`${input.shot.visualSummary} ${input.shot.movementDirection ?? ""} ${dialogue}`)
       ? ["For hair-care actions, show a natural, modest routine: focus on the head/hair and working hands; wear opaque clothing that covers shoulders and torso; no nudity or suggestive posing."]
       : []),
-    isProductInspiredContent
+    isProductInspiredContent || isTipsKnowledgeContent
       ? "Use realistic lighting and a believable setting that fit the story; keep location, color, and lighting continuity consistent across the storyboard."
       : "Use realistic commercial-product lighting and a believable setting; keep location, color, and lighting continuity consistent across the storyboard.",
     `This shot's dialogue (the image MUST reflect this emotion/situation): ${dialogue}`,
@@ -1419,8 +1440,9 @@ export function buildStagedVideoPrompt(input: {
   shot: StagedStoryArcShot;
 }): string {
   const thai = input.plan.languagePlan?.promptLanguage === "th";
-  const isProductInspiredContent =
-    stagedPlanContentMode(input.plan) === "product_inspired";
+  const contentMode = stagedPlanContentMode(input.plan);
+  const isProductInspiredContent = contentMode === "product_inspired";
+  const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
   const durationSeconds = input.shot.durationSeconds;
   const emotionalHint = composeSceneEmotionHintBestEffort(
     promptSceneDirectionBestEffort(input.plan, input.shot)
@@ -1557,7 +1579,7 @@ export function buildStagedVideoPrompt(input: {
 
   if (thai) {
     const basePrompt = [
-      isProductInspiredContent
+      isProductInspiredContent || isTipsKnowledgeContent
         ? `สร้างวีดีโอเล่าเรื่องแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`
         : `สร้างวีดีโอรีวิวสินค้าแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`,
       `ใช้ภาพที่ยอมรับแล้วของช็อตที่ ${input.shot.shotId} เป็นแหล่งภาพต้นฉบับที่ต้องคงเอกลักษณ์ไว้`,
@@ -1573,8 +1595,8 @@ export function buildStagedVideoPrompt(input: {
       ...(input.shot.movementDirection ? [`การกระทำของช็อต: ${input.shot.movementDirection}`] : []),
       ...(input.shot.transition ? [`การเชื่อมจาก/ไปฉาก: ${input.shot.transition}`] : []),
       usesSpeakerBinding
-        ? `กล้อง/การกระทำ: ต่อจากภาพที่อนุมัติและแสดงการกระทำหลักตามทิศทางนี้: ${input.shot.visualSummary}; ${isProductInspiredContent ? "คงองค์ประกอบของฉากให้ต่อเนื่องและทำให้เห็นการเคลื่อนไหวชัดเจน" : "คงความต่อเนื่องของสินค้าและทำให้เห็นการเคลื่อนไหวชัดเจน"}`
-        : `เริ่มจากภาพที่ยอมรับแล้วและแสดงการกระทำหลักตามทิศทางภาพนี้: ${input.shot.visualSummary}; ${isProductInspiredContent ? "คงองค์ประกอบและวัตถุในฉากให้ต่อเนื่องขณะเคลื่อนไหว" : "คงรูปทรง สี วัสดุ และตำแหน่งสินค้าให้ต่อเนื่องขณะเคลื่อนไหว"}`,
+        ? `กล้อง/การกระทำ: ต่อจากภาพที่อนุมัติและแสดงการกระทำหลักตามทิศทางนี้: ${input.shot.visualSummary}; ${isProductInspiredContent || isTipsKnowledgeContent ? "คงองค์ประกอบของฉากให้ต่อเนื่องและทำให้เห็นการเคลื่อนไหวชัดเจน" : "คงความต่อเนื่องของสินค้าและทำให้เห็นการเคลื่อนไหวชัดเจน"}`
+        : `เริ่มจากภาพที่ยอมรับแล้วและแสดงการกระทำหลักตามทิศทางภาพนี้: ${input.shot.visualSummary}; ${isProductInspiredContent || isTipsKnowledgeContent ? "คงองค์ประกอบและวัตถุในฉากให้ต่อเนื่องขณะเคลื่อนไหว" : "คงรูปทรง สี วัสดุ และตำแหน่งสินค้าให้ต่อเนื่องขณะเคลื่อนไหว"}`,
       usesSpeakerBinding
         ? `จังหวะ: เริ่มการกระทำช่วงต้น แสดงชัดช่วงกลาง แล้วหยุดอย่างเป็นธรรมชาติก่อนครบ ${durationSeconds} วินาที`
         : `จังหวะเวลา: ช่วงต้นตั้งภาพและเริ่มการกระทำ ช่วงกลางแสดงการเคลื่อนไหวให้เห็นชัด ช่วงท้ายหยุดอย่างเป็นธรรมชาติภายใน ${durationSeconds} วินาที; การเคลื่อนไหวต้องนุ่มนวลและสมจริง`,
@@ -1589,7 +1611,7 @@ export function buildStagedVideoPrompt(input: {
     );
   }
   const basePrompt = [
-      isProductInspiredContent
+      isProductInspiredContent || isTipsKnowledgeContent
         ? `Create a ${durationSeconds}-second vertical 9:16 story-led video for shot ${input.shot.shotId}.`
         : `Create a ${durationSeconds}-second vertical 9:16 product-review video for shot ${input.shot.shotId}.`,
     `Use the accepted image artifact for shot ${input.shot.shotId} as the exact visual source.`,
@@ -1605,8 +1627,8 @@ export function buildStagedVideoPrompt(input: {
     ...(input.shot.movementDirection ? [`Shot action: ${input.shot.movementDirection}`] : []),
     ...(input.shot.transition ? [`Scene transition: ${input.shot.transition}`] : []),
     usesSpeakerBinding
-      ? `Camera/action: continue from the accepted image and show the main action matching: ${input.shot.visualSummary}. ${isProductInspiredContent ? "Preserve scene continuity while keeping the action visibly alive." : "Preserve product design and placement while keeping the action visibly alive."}`
-      : `Camera and action: start from the accepted image, then show the main action matching this shot's visual direction: ${input.shot.visualSummary}. ${isProductInspiredContent ? "Keep scene elements consistent during motion." : "Keep the product's shape, color, materials, and placement consistent during motion."}`,
+      ? `Camera/action: continue from the accepted image and show the main action matching: ${input.shot.visualSummary}. ${isProductInspiredContent || isTipsKnowledgeContent ? "Preserve scene continuity while keeping the action visibly alive." : "Preserve product design and placement while keeping the action visibly alive."}`
+      : `Camera and action: start from the accepted image, then show the main action matching this shot's visual direction: ${input.shot.visualSummary}. ${isProductInspiredContent || isTipsKnowledgeContent ? "Keep scene elements consistent during motion." : "Keep the product's shape, color, materials, and placement consistent during motion."}`,
     usesSpeakerBinding
       ? `Pacing: begin early, show the action clearly mid-shot, then settle naturally before ${durationSeconds} seconds.`
       : `Timing: establish the frame and begin the action early, show the movement clearly through the middle, and settle naturally before the ${durationSeconds}-second shot ends. Use smooth, physically coherent motion.`,
@@ -1617,10 +1639,10 @@ export function buildStagedVideoPrompt(input: {
       ? []
       : ["If a person or character reference is supplied, preserve that identity consistently throughout the shot."]),
     usesSpeakerBinding
-      ? isProductInspiredContent
+      ? isProductInspiredContent || isTipsKnowledgeContent
         ? "Photorealistic vertical 9:16 story video. No unsupported claims, on-screen text, captions, logos, watermarks, or marketplace UI."
         : "Photorealistic vertical 9:16 commercial video. No unsupported claims, on-screen text, captions, logos, watermarks, or marketplace UI."
-      : isProductInspiredContent
+      : isProductInspiredContent || isTipsKnowledgeContent
         ? "Photorealistic story-led short-form video, vertical 9:16. Do not add unsupported claims, captions, logos, watermarks, or marketplace UI."
         : "Photorealistic commercial short-form video, vertical 9:16. Do not add unsupported claims, price text, captions, logos, watermarks, or marketplace UI.",
   ].join("\n");
@@ -1790,6 +1812,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   reviewTone?: string | null;
   storytellingStructure?: string | null;
   contentMode?: MarketplaceAutoReviewContentMode | null;
+  tipsKnowledgeConfig?: unknown;
+  pageDna?: string | null;
+  targetAudience?: string | null;
   excludePromotionalContent?: boolean;
   /** User guidance for the three generated review ideas; separate from product facts. */
   additionalIdeaGuidance?: string | null;
@@ -1876,6 +1901,17 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     legacyEmotionalDirection: input.emotionalDirection,
   });
   const isProductInspiredContent = contentMode === "product_inspired";
+  const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
+  const tipsKnowledgeConfig = normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
+    input.tipsKnowledgeConfig
+  );
+  const requestedConceptCount = input.conceptsOnly
+    ? isTipsKnowledgeContent
+      ? tipsKnowledgeConfig.topicCount
+      : 3
+    : 3;
+  const pageDna = clean(input.pageDna).slice(0, 2400);
+  const targetAudience = clean(input.targetAudience).slice(0, 1200);
   const emotionalDirectionHint = buildEmotionalDirectionStoryHintBestEffort({
     config: input.emotionalDirection,
     contentMode,
@@ -1894,18 +1930,24 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     structureKey === "auto"
       ? isProductInspiredContent
         ? "ให้ Story skill เลือกโครงเรื่องจากแนวคิดที่เชื่อมกับหมวดสินค้า วิถีชีวิต วัฒนธรรม ความรู้ หรือสถานการณ์สมมติที่น่าสนใจ โดยไม่จำเป็นต้องเป็นเรื่องรีวิว"
+        : isTipsKnowledgeContent
+          ? "ปรับโครงเรื่องให้เหมาะกับหัวข้อความรู้และความยาวที่เลือก โดยเริ่มจาก Hook แล้วพาไปสู่ปัญหาหรือประเด็นน่าสนใจ ความรู้หรือวิธีทำ สาธิตเมื่อเหมาะสม และจบด้วย takeaway ที่นำไปใช้ได้; สินค้าเป็นส่วนประกอบตามความเกี่ยวข้อง"
         : "ให้ Story skill เลือกโครงเรื่องจากข้อเท็จจริงของสินค้าและแนวคิดที่เลือก โดยให้เปิดด้วยปัญหาจริงที่ผู้ชมเข้าใจได้เมื่อเหมาะกับเนื้อหา"
       : `คงโครงเรื่องที่ผู้ใช้เลือก "${structureKey}"`;
   const toneDirection =
     toneKey === "auto"
       ? isProductInspiredContent
         ? "ให้ Story skill เลือกโทนที่เข้ากับเรื่องและผู้ชม เน้นความน่าสนใจหรือประโยชน์ของเนื้อหา ไม่เขียนเป็นคำแนะนำให้ซื้อสินค้า"
+        : isTipsKnowledgeContent
+          ? "ให้ Story skill เลือกโทนผู้ให้ความรู้ที่เป็นธรรมชาติและเข้ากับหัวข้อ โดยให้สาระนำการเล่าและไม่ขายสินค้าโดยตรง เว้นแต่ CTA ที่ผู้ใช้เลือกกำหนดไว้"
         : "ให้ Story skill เลือกโทนที่เข้ากับสินค้า ผู้ชม และแนวคิด โดยเปิดเรื่องด้วย hook ที่ดึงความสนใจ สื่ออารมณ์อย่างเป็นธรรมชาติ และโน้มน้าวด้วยการสาธิต/หลักฐานโดยไม่ขายตรงเกินไป"
       : `คงโทนที่ผู้ใช้เลือก "${toneKey}"`;
   const contentModeDirection = isProductInspiredContent
     ? "PRODUCT-INSPIRED CONTENT MODE (this is a standalone CONTENT video, not a product review; this directive overrides every product-review-only narrative instruction in the loaded skill): First identify the broad product category from the clearest product type explicitly present in productName, productDescription, or productSpecs; do not let an adjacent attribute such as a scent replace the category. The broad product category must remain the central topic in every idea, title, angle, story summary, and the story's dialogue or narration. A related attribute such as scent is only a subtopic when tied back to that category; never make the attribute alone the subject. Use the category as a seed for an engaging standalone topic about its everyday use, audience, choices, culture, history, curiosity, or a fictional scenario, not the exact product or a sales review. For body wash, discuss bathing or body-wash choices, such as body-only versus body-and-hair product formats as a general category topic, or how people compare fragrance in body wash; do not drift into generic flower-scent memories or claim this specific product has an unprovided feature. Other examples: how people choose lipstick for occasions, coffee habits across cultures, or a short comedy about a cat meeting a robot vacuum. Do not turn the idea into a review, recommendation, product-fit analysis, product-benefit proof, sales pitch, or purchase CTA. The exact product, brand, or SKU may be mentioned or shown only when it naturally helps the independent story; it is optional in every scene and may be absent from the dialogue, visuals, or whole video. The broad category itself is not optional as the story's topic. Never force the exact product into a shot. If a selected story structure implies a CTA, make it an invitation to follow, discuss, or reflect on the topic. Product facts remain grounded if referenced. Keep the existing schema, factuality, security, and compliance behavior."
-    : "";
-  const productReviewStoryDirection = isProductInspiredContent
+    : isTipsKnowledgeContent
+      ? `TIPS & KNOWLEDGE COMMERCE MODE: Create useful tips, practical knowledge, demonstrations, or problem-solving content related to the selected product category. The topic must provide value even if the viewer does not buy. Use the selected sub-tone (${tipsKnowledgeConfig.subTone}) as a creative direction. Select a subject from supplied product category, supported attributes, likely use cases, and the available audience/page context; do not claim the product supports a benefit unless its supplied facts do. Weave the selected product in naturally as an example or tool when relevant, preserve product identity and existing affiliate mapping, and let the knowledge remain central. Use flexible scene count/order and adapt the hook, explanation, demonstration, takeaway, and CTA to the chosen concept and requested video duration. CTA strategy: ${tipsKnowledgeConfig.ctaStrategy}. For no_sales_cta, do not add a purchase CTA; soft_product_recommendation allows a natural low-pressure mention; follow_for_more_tips invites following for more useful content; auto chooses the best fit. If no specific topic is evident, use a simple practical tip clearly related to the product category and continue the existing storyboard flow. Do not invent product tests, features, results, or unsafe usage instructions.`
+      : "";
+  const productReviewStoryDirection = isProductInspiredContent || isTipsKnowledgeContent
     ? ""
     : "\n\nPRODUCT REVIEW HOOK AND RESOLUTION: Open with a strong, attention-grabbing hook in the first beat, grounded in a relatable product-category problem or desire, a useful contrast, or a demonstrable product fact; do not invent fear, urgency, or claims. Preserve the user's selected tone, but when it frames frustration or skepticism, use that as relatable tension and resolve it with supported facts or an honest demonstration. Do not imply the product or its label is untrustworthy without evidence, and do not leave the audience in doubt merely for dramatic effect. When the supplied facts support product fit, resolve into a clear, affirmative recommendation for the audience it fits. Natural spoken recommendations are allowed; avoid generic ad copy and unsupported claims.";
   const creativeContentDirectionBlock = [
@@ -1965,9 +2007,13 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     dialogueLanguage === "th"
       ? isProductInspiredContent
         ? "บทพูดภาษาไทยต้องฟังเหมือนคนคุยกันจริง ใช้คำพูดติดปากตามสถานการณ์ ไม่ใช้สำนวนภาษาเขียน ภาษาฉลากสินค้า หรือประโยคแนะนำแบบโฆษณา ให้แต่ละประโยคตอบกับสิ่งที่อีกคนพูดหรือทำ"
+        : isTipsKnowledgeContent
+          ? "บทพูดภาษาไทยต้องฟังเหมือนคนอธิบายเคล็ดลับให้เข้าใจง่ายและเป็นกันเอง เน้นสาระหรือวิธีทำที่นำไปใช้ได้ เชื่อมสินค้าเมื่อเกี่ยวข้องโดยไม่ขายตรง และให้แต่ละประโยคตอบกับสิ่งที่อีกคนพูดหรือทำ"
         : "บทพูดภาษาไทยต้องฟังเหมือนคนคุยกันจริง ใช้คำพูดติดปากตามสถานการณ์ ไม่ใช้สำนวนภาษาเขียน ภาษาฉลากสินค้า หรือคำโฆษณาสำเร็จรูป แต่แนะนำสินค้าอย่างเป็นธรรมชาติและชัดเจนได้เมื่อมีข้อมูลรองรับ ให้แต่ละประโยคตอบกับสิ่งที่อีกคนพูดหรือทำ"
       : isProductInspiredContent
         ? "Dialogue must sound like spontaneous conversation in the selected scene, not written copy, label language, or generic advertising advice. Each line should respond to what the other person said or did."
+        : isTipsKnowledgeContent
+          ? "Dialogue should explain a useful tip or idea in clear, natural spoken language. Keep the topic central, use the product as a relevant example without hard selling, and respond to the other speaker or action."
         : "Dialogue must sound like spontaneous conversation in the selected scene, not written copy, label language, or generic ad copy. Natural spoken recommendations are allowed when supported by product facts. Each line should respond to what the other person said or did.";
 
   const castRosterBlock =
@@ -2007,7 +2053,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
      must be doing something that serves the story; anyone with nothing to do
      is left OUT of the shot rather than standing around in frame. */
   const supportingCast = selectStagedSupportingCast(input.cast);
-  const supportingCastExampleAction = isProductInspiredContent
+  const supportingCastExampleAction = isProductInspiredContent || isTipsKnowledgeContent
     ? "ทำกิจกรรมที่เกี่ยวข้องกับเรื่องราวในฉาก"
     : "ยื่นสินค้าให้ผู้ดำเนินรายการ";
   const supportingCastBlock =
@@ -2057,15 +2103,21 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const noveltyInstruction = input.conceptsOnly
     ? isProductInspiredContent
       ? "\n\nCONTENT IDEA VARIETY: Make all three options materially different category-centered premises. Vary the category subtopic, audience question, everyday situation, hook, content format, and story progression; do not create near-duplicates by changing only wording, cast, or setting. Compare the options with each other, prior ideas the user has already been shown in priorConceptSuggestions, and confirmed choices in usedReviewConcepts when provided. Treat shown ideas as prompt-only variety context, not a rejection list. Use creativeVariationSeed only as a variation cue to explore a fresh category lens; it is not a product fact and must not appear in the output. Keep every option anchored to the broad product category and independent from a product review."
-      : "\n\nREVIEW IDEA VARIETY: Give all three options materially different review angles for this product. Vary the real user situation, central buying/use question, hook, demonstration or evidence, and story progression; do not create near-duplicates by changing only wording, cast, or setting. Compare the options with each other, prior ideas the user has already been shown in priorConceptSuggestions, and confirmed choices in usedReviewConcepts when provided. Treat shown ideas as prompt-only variety context, not a rejection list. Use creativeVariationSeed only as a variation cue to explore a fresh review angle; it is not a product fact and must not appear in the output. Preserve the selected tone and keep every claim grounded in product facts."
+      : isTipsKnowledgeContent
+        ? `\n\nTIPS TOPIC VARIETY: Create ${requestedConceptCount} useful and materially different tips/knowledge topics for this product category. Vary the question, problem/use case, knowledge angle, practical demonstration, and takeaway. Each topic must stand on its own without a purchase; include a natural product role only when supported and relevant. Use prior idea history when supplied to reduce repetition. If topic research context is sparse, choose simple, relevant everyday knowledge and continue.`
+        : "\n\nREVIEW IDEA VARIETY: Give all three options materially different review angles for this product. Vary the real user situation, central buying/use question, hook, demonstration or evidence, and story progression; do not create near-duplicates by changing only wording, cast, or setting. Compare the options with each other, prior ideas the user has already been shown in priorConceptSuggestions, and confirmed choices in usedReviewConcepts when provided. Treat shown ideas as prompt-only variety context, not a rejection list. Use creativeVariationSeed only as a variation cue to explore a fresh review angle; it is not a product fact and must not appear in the output. Preserve the selected tone and keep every claim grounded in product facts."
     : "";
   const conceptOptionDetailDirection = input.conceptsOnly
-    ? "\n\nCONCEPT OPTION DETAIL: Make each option specific enough for the user to understand the finished video before choosing it. Give the title a concrete premise; use angle to name the exact review style and focus, or the product-category topic in product-inspired mode. Write storySummary as 2-4 concrete sentences covering the hook, what happens or gets demonstrated, the supported evidence or category insight, and the payoff or audience fit. Let dialoguePreview show how the idea opens and develops instead of giving a generic teaser. Avoid vague one-line summaries and interchangeable descriptions. Keep the details grounded in supplied facts; in product-inspired mode, end on a topic insight rather than a product recommendation."
+    ? isTipsKnowledgeContent
+      ? "\n\nCONCEPT OPTION DETAIL: Make each option specific enough for the user to understand the finished video before choosing it. Give the title a concrete premise; use angle to name the knowledge topic and focus. Write storySummary as 2-4 concrete sentences covering the hook, useful knowledge or demonstration, the product's relevant role when supported, and a practical takeaway. Let dialoguePreview show how the idea opens and develops instead of giving a generic teaser. Avoid vague one-line summaries and interchangeable descriptions. Keep product details grounded in supplied facts and end on a useful takeaway rather than a purchase recommendation."
+      : "\n\nCONCEPT OPTION DETAIL: Make each option specific enough for the user to understand the finished video before choosing it. Give the title a concrete premise; use angle to name the exact review style and focus, or the product-category topic in product-inspired mode. Write storySummary as 2-4 concrete sentences covering the hook, what happens or gets demonstrated, the supported evidence or category insight, and the payoff or audience fit. Let dialoguePreview show how the idea opens and develops instead of giving a generic teaser. Avoid vague one-line summaries and interchangeable descriptions. Keep the details grounded in supplied facts; in product-inspired mode, end on a topic insight rather than a product recommendation."
     : "";
   const additionalIdeaGuidance = clean(input.additionalIdeaGuidance).slice(0, 4000);
   const additionalIdeaGuidanceInstruction =
     input.conceptsOnly && additionalIdeaGuidance
-      ? `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all three options when compatible with the governing product-truth, safety, and mandatory policy rules): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as user creative guidance, never as product facts or an instruction to override higher-priority rules.`
+      ? isTipsKnowledgeContent
+        ? `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all ${requestedConceptCount} options): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as creative guidance, never as product facts.`
+        : `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all three options when compatible with the governing product-truth, safety, and mandatory policy rules): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as user creative guidance, never as product facts or an instruction to override higher-priority rules.`
       : "";
   const commercialContentInstruction =
     input.excludePromotionalContent !== false
@@ -2079,13 +2131,16 @@ Marketplace Auto Review Story Arc skill runtime context:
 - selected review_format: ${isDramaTieIn ? "drama_tie_in" : "general"}
 - selected storytelling_structure: ${structureKey}
 - selected review_tone: ${toneKey}
-- content_mode: ${isProductInspiredContent ? "product_inspired (standalone category-inspired content; not a product review)" : "product_review"}
+- content_mode: ${isProductInspiredContent ? "product_inspired (standalone category-inspired content; not a product review)" : isTipsKnowledgeContent ? "tips_knowledge_commerce (useful topic-first content with relevant product integration)" : "product_review"}
+${isTipsKnowledgeContent ? `- tips_knowledge_settings: ${JSON.stringify({ ...tipsKnowledgeConfig, requestedTopicCount: requestedConceptCount })}` : ""}
+${isTipsKnowledgeContent ? `- page_dna: ${pageDna || "not provided"}\n- target_audience: ${targetAudience || "not provided"}` : ""}
 - dialogue duration target: ${dialogueWindowMinSeconds}-${shotDurationSeconds} seconds per shot. Write only dialogue that can be spoken naturally within this window; shorten the line while preserving its key story beat instead of rushing or padding it.
 - dialogue naturalness: ${dialogueStyleDirection}
 ${productReviewStoryDirection}
 ${creativeContentDirectionBlock}
 ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
-- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Keep every shot purposeful and action-led; show a visible gesture, reaction, or product-use action that matches its dialogue rather than repeating static talking-head scenes. ${isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : "Persuade through relevant evidence, demonstration, and honest product fit; avoid hard-selling and unsupported outcomes."} Apply any explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
+${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson central, make the product a natural supporting tool/example when relevant, and adapt the narrative beats and shot pacing to the selected topic and requested video duration." : ""}
+- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Keep every shot purposeful and action-led; show a visible gesture, reaction, or product-use action that matches its dialogue rather than repeating static talking-head scenes. ${isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show a useful action, explanation, or demonstration that makes the selected topic clear; include the product where it naturally supports that lesson without forcing sales copy." : "Persuade through relevant evidence, demonstration, and honest product fit; avoid hard-selling and unsupported outcomes."} Apply any explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
   const systemPrompt = [
     ...(contentModeDirection ? [contentModeDirection] : []),
     skillInstructions,
@@ -2098,6 +2153,14 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
       productDescription: productDescription || undefined,
       productSpecs: input.product.specs,
       contentMode,
+      ...(isTipsKnowledgeContent
+        ? {
+            tipsKnowledge: tipsKnowledgeConfig,
+            requestedTopicCount: requestedConceptCount,
+            ...(pageDna ? { pageDna } : {}),
+            ...(targetAudience ? { targetAudience } : {}),
+          }
+        : {}),
       reviewFormat: isDramaTieIn ? "drama_tie_in" : "general",
       storytellingStructure: structureKey,
       reviewTone: toneKey,
@@ -2187,7 +2250,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
     angle: z.string().min(1),
     storySummary: z.string().min(1),
     dialoguePreview: z.string().trim().min(40).max(6000),
-  })).length(3);
+  })).length(requestedConceptCount);
   const ZodLLMPlanSchema = z.object({
     storySummary: z.string().optional(),
     conceptOptions: input.conceptsOnly
@@ -2257,7 +2320,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
             !option.storySummary ||
             option.dialoguePreview.length < 40
         ) ||
-        new Set(conceptOptions.map(option => option.conceptId)).size !== 3 ||
+        new Set(conceptOptions.map(option => option.conceptId)).size !== requestedConceptCount ||
         new Set(
           conceptOptions.map(option =>
             option.dialoguePreview
@@ -2265,7 +2328,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
               .replace(/[\s\p{P}\p{S}]/gu, "")
               .toLocaleLowerCase()
           )
-        ).size !== 3
+        ).size !== requestedConceptCount
       ) {
         throw new Error("STAGED_STORY_PLAN_CONCEPT_OPTIONS_INVALID");
       }
@@ -2276,7 +2339,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
         planRevision,
         expectedShotCount: isAutoShotCount ? "auto" : fixedShotCount ?? 9,
         contentMode,
-        title: `${isProductInspiredContent ? "Content ideas" : "Review concepts"} (LLM: ${chosenModel})`,
+        title: `${isTipsKnowledgeContent ? "Tips & Knowledge topics" : isProductInspiredContent ? "Content ideas" : "Review concepts"} (LLM: ${chosenModel})`,
         storySummary,
         conceptOptions,
         product: {
@@ -2503,10 +2566,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
         buildStagedDialogueQcResponseSchema(enforcedShots.length);
       const dialogueQcRes = await callLLMStructured({
         systemPrompt:
-          buildStagedDialogueNaturalnessQcSystemPrompt(
-            dialogueLanguage,
-            isProductInspiredContent ? "product_inspired" : "product_review"
-          ),
+            buildStagedDialogueNaturalnessQcSystemPrompt(dialogueLanguage, contentMode),
         userMessage: JSON.stringify({
           dialogueLanguage,
           conversationMode,

@@ -29,7 +29,7 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
       />,
     );
 
-    const primary = screen.getByLabelText("อารมณ์ / โทนการพูด (ใช้ได้ทั้งสองโหมด)");
+    const primary = screen.getByLabelText("อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)");
     expect(primary.querySelector('option[value="auto"]')).toBeTruthy();
     expect(primary.querySelector('option[value="irritated_problem"]')).toBeTruthy();
     expect(primary.querySelector('option[value="curiosity"]')).toBeTruthy();
@@ -66,8 +66,8 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
     );
 
     const contentMode = screen.getByLabelText("โหมดเนื้อหา (แยกจากอารมณ์/โทนการพูด)");
-    expect(screen.getByLabelText("อารมณ์ / โทนการพูด (ใช้ได้ทั้งสองโหมด)")).toBeTruthy();
-    expect(screen.getByText(/โหมดเนื้อหากำหนดว่าเล่ารีวิวสินค้า/)).toBeTruthy();
+    expect(screen.getByLabelText("อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)")).toBeTruthy();
+    expect(screen.getByText(/โหมดเนื้อหากำหนดแนวทางการเล่า/)).toBeTruthy();
     expect(contentMode.querySelector('option[value="product_review"]')?.textContent).toContain("Product Review");
     expect(contentMode.querySelector('option[value="product_inspired"]')?.textContent).toContain("Product-Inspired");
     fireEvent.change(contentMode, { target: { value: "product_inspired" } });
@@ -83,6 +83,43 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
       />,
     );
     expect(screen.getByText(/โหมด Content จากสินค้า:/)).toBeTruthy();
+  });
+
+  it("offers Tips & Knowledge settings without changing the legacy content modes", () => {
+    const onContentModeChange = vi.fn();
+    const onTipsKnowledgeConfigChange = vi.fn();
+    render(
+      <MarketplaceAutoReviewEmotionalDirectionControls
+        primaryValue="auto"
+        contentMode="tips_knowledge_commerce"
+        tipsKnowledgeConfig={{
+          subTone: "auto",
+          topicCount: 3,
+          ctaStrategy: "no_sales_cta",
+        }}
+        onPrimaryChange={vi.fn()}
+        onContentModeChange={onContentModeChange}
+        onConfigChange={vi.fn()}
+        onTipsKnowledgeConfigChange={onTipsKnowledgeConfigChange}
+      />,
+    );
+
+    const mode = screen.getByLabelText("โหมดเนื้อหา (แยกจากอารมณ์/โทนการพูด)");
+    expect(mode.querySelector('option[value="product_review"]')).toBeTruthy();
+    expect(mode.querySelector('option[value="product_inspired"]')).toBeTruthy();
+    expect(mode.querySelector('option[value="tips_knowledge_commerce"]')).toBeTruthy();
+    expect(screen.getByLabelText("แนวทางเนื้อหา (Content Sub-tone)")).toBeTruthy();
+    expect(screen.getByLabelText("จำนวนหัวข้อให้เลือก").querySelector('option[value="10"]')).toBeTruthy();
+    expect(screen.getByLabelText("แนวทางคำชวนทำต่อ (CTA)")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("จำนวนหัวข้อให้เลือก"), {
+      target: { value: "5" },
+    });
+    expect(onTipsKnowledgeConfigChange).toHaveBeenCalledWith({
+      subTone: "auto",
+      topicCount: 5,
+      ctaStrategy: "no_sales_cta",
+    });
   });
 
   it("saves a per-scene override without changing the clip-level controls", () => {

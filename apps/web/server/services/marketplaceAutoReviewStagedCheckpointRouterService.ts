@@ -46,7 +46,11 @@ import {
   type StagedStoryConceptOption,
 } from "./marketplaceAutoReviewStoryArcPlanner";
 import { normalizeStagedDialogueTranscript } from "../../shared/marketplaceAutoReview/stagedDialogue";
-import { normalizeEmotionalDirectionConfig } from "../../shared/marketplaceAutoReview/emotionalDirection";
+import {
+  normalizeEmotionalDirectionConfig,
+  normalizeMarketplaceAutoReviewTipsKnowledgeConfig,
+  resolveMarketplaceAutoReviewContentMode,
+} from "../../shared/marketplaceAutoReview/emotionalDirection";
 import {
   findConfirmedStagedReviewConcept,
   rememberUsedReviewConcept,
@@ -76,6 +80,7 @@ import {
 import {
   generateMarketplaceSocialCaption,
   MARKETPLACE_SOCIAL_CAPTION_SKILL,
+  type GenerateMarketplaceSocialCaptionInput,
 } from "./marketplaceAutoReviewSocialCaptionSkillRunner";
 import {
   generateMarketplaceSocialPostImage,
@@ -1749,6 +1754,9 @@ export async function generateStagedAutoReviewSocialCaption(input: {
     language: sourceContext.language,
     product: sourceContext.product,
     source: sourceContext.source,
+    ...(sourceContext.contentContext
+      ? { contentContext: sourceContext.contentContext }
+      : {}),
     onProgress: input.onProgress,
   });
 
@@ -1862,6 +1870,7 @@ type StagedSocialPhotoCaptionContext = {
   };
   language: "th" | "en";
   captionsToAvoid: string[];
+  contentContext?: GenerateMarketplaceSocialCaptionInput["contentContext"];
 };
 
 function resolveStagedSocialPhotoCaptionContexts(input: {
@@ -1965,6 +1974,9 @@ function resolveStagedSocialPhotoCaptionContexts(input: {
       product: captionContext.product,
       language: captionContext.language,
       captionsToAvoid,
+      ...(captionContext.contentContext
+        ? { contentContext: captionContext.contentContext }
+        : {}),
     };
   }
   return {
@@ -2366,6 +2378,9 @@ export async function generateStagedAutoReviewSocialPhotoPostCaptions(input: {
         ].slice(0, 3),
         product: context.product,
         source: context.source,
+        ...(context.contentContext
+          ? { contentContext: context.contentContext }
+          : {}),
         onProgress: async progress =>
           input.onProgress?.({
             progress: Math.round(((index + progress.progress / 100) / variants.length) * 100),
@@ -5337,6 +5352,53 @@ function resolveStagedSocialCaptionContext(
   };
   const languagePlan = record(plan.languagePlan);
   const language = languagePlan.summaryLanguage === "en" ? "en" : "th";
+  const anchors = record(base.referenceAnchors);
+  const contentMode = resolveMarketplaceAutoReviewContentMode({
+    contentMode: plan.contentMode ?? anchors.contentMode,
+    legacyEmotionalDirection: anchors.emotionalDirection,
+  });
+  const conceptOptions = Array.isArray(plan.conceptOptions)
+    ? plan.conceptOptions.map(record)
+    : [];
+  const selectedConceptId = stagedTextOrEmpty(plan.selectedConceptId);
+  const selectedConcept = conceptOptions.find(
+    concept => stagedTextOrEmpty(concept.conceptId) === selectedConceptId
+  );
+  const contentContext =
+    contentMode === "tips_knowledge_commerce"
+      ? {
+          contentMode,
+          tipsKnowledge: normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
+            plan.tipsKnowledge ?? anchors.tipsKnowledge
+          ),
+          ...(stagedTextOrEmpty(selectedConcept?.title)
+            ? {
+                selectedTopicTitle: stagedTextOrEmpty(
+                  selectedConcept?.title
+                ).slice(0, 240),
+              }
+            : {}),
+          ...(stagedTextOrEmpty(selectedConcept?.storySummary) ||
+          stagedTextOrEmpty(plan.storySummary)
+            ? {
+                selectedTopicSummary: (
+                  stagedTextOrEmpty(selectedConcept?.storySummary) ||
+                  stagedTextOrEmpty(plan.storySummary)
+                ).slice(0, 1200),
+              }
+            : {}),
+          ...(stagedTextOrEmpty(anchors.pageDna)
+            ? { pageDna: stagedTextOrEmpty(anchors.pageDna).slice(0, 2400) }
+            : {}),
+          ...(stagedTextOrEmpty(anchors.targetAudience)
+            ? {
+                targetAudience: stagedTextOrEmpty(
+                  anchors.targetAudience
+                ).slice(0, 1200),
+              }
+            : {}),
+        }
+      : undefined;
 
   let source: {
     type: "product" | "shot";
@@ -5418,11 +5480,12 @@ function resolveStagedSocialCaptionContext(
       JSON.stringify({
         product: productInfo,
         language,
+        contentContext,
         source: sourceEvidence,
       })
     )
     .digest("hex");
-  return { sourceHash, source, product: productInfo, language };
+  return { sourceHash, source, product: productInfo, language, contentContext };
 }
 
 export function resolveStagedSocialCaptionContextForTest(
@@ -7700,6 +7763,14 @@ export async function redraftStagedAutoReviewPlan(input: {
     reviewTone,
     storytellingStructure,
     contentMode: current.contentMode ?? anchors.contentMode,
+    tipsKnowledgeConfig: normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
+      current.tipsKnowledge ?? anchors.tipsKnowledge
+    ),
+    pageDna: typeof anchors.pageDna === "string" ? anchors.pageDna : undefined,
+    targetAudience:
+      typeof anchors.targetAudience === "string"
+        ? anchors.targetAudience
+        : undefined,
     cast,
     shotCount,
     shotDurationSeconds,

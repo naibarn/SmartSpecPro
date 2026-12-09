@@ -1,0 +1,33 @@
+{
+  "plugin_root": "/home/dev/.codex/skills/deep-implement",
+  "sections_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/specs/quick/303-auto-review-tips-knowledge-commerce/sections",
+  "target_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+  "state_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/specs/quick/303-auto-review-tips-knowledge-commerce/implementation",
+  "git_root": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+  "commit_style": "simple",
+  "test_command": "uv run pytest",
+  "sections": [
+    "section-01-tips-knowledge-commerce"
+  ],
+  "sections_state": {
+    "section-01-tips-knowledge-commerce": {
+      "status": "in_progress",
+      "next_action": "Run focused Auto Review and shared contract tests with resource evidence; inspect the task-only staged diff, integrate via the required protected Git path, then deploy and verify legacy-debian-dev."
+    }
+  },
+  "pre_commit": {
+    "present": false,
+    "type": "none",
+    "config_file": null,
+    "native_hook": null,
+    "may_modify_files": false,
+    "detected_formatters": []
+  },
+  "created_at": "2026-12-09T02:59:35.867420+00:00",
+  "generation": 3,
+  "updated_at": "2026-12-09T04:03:44.343182+00:00",
+  "progress": {
+    "active_section": "section-01-tips-knowledge-commerce",
+    "next_action": "Run focused Auto Review and shared contract tests with resource evidence; inspect the task-only staged diff, integrate via the required protected Git path, then deploy and verify legacy-debian-dev."
+  }
+}

@@ -38,7 +38,48 @@ export type MarketplaceAutoReviewEmotionalArc =
   | "scene_based"
   | "build"
   | "open_strong_then_soften";
-export type MarketplaceAutoReviewContentMode = "product_review" | "product_inspired";
+export type MarketplaceAutoReviewContentMode =
+  | "product_review"
+  | "product_inspired"
+  | "tips_knowledge_commerce";
+
+export const MARKETPLACE_AUTO_REVIEW_TIPS_SUBTONES = [
+  "auto",
+  "life_hacks",
+  "tutorial",
+  "knowledge",
+  "problem_solving",
+  "mistakes",
+  "professional",
+  "smart_living",
+  "time_saving",
+  "money_saving",
+  "creative",
+  "diy",
+  "maintenance",
+  "before_after",
+  "experiment",
+  "secret",
+] as const;
+
+export type MarketplaceAutoReviewTipsSubtone =
+  (typeof MARKETPLACE_AUTO_REVIEW_TIPS_SUBTONES)[number];
+export type MarketplaceAutoReviewTipsCtaStrategy =
+  | "no_sales_cta"
+  | "soft_product_recommendation"
+  | "follow_for_more_tips"
+  | "auto";
+export type MarketplaceAutoReviewTipsKnowledgeConfig = {
+  subTone: MarketplaceAutoReviewTipsSubtone;
+  topicCount: 1 | 3 | 5 | 10;
+  ctaStrategy: MarketplaceAutoReviewTipsCtaStrategy;
+};
+
+export const DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG: MarketplaceAutoReviewTipsKnowledgeConfig = {
+  subTone: "auto",
+  topicCount: 3,
+  ctaStrategy: "no_sales_cta",
+};
 
 export const MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE = "product_sales_direct";
 export const MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE =
@@ -85,9 +126,39 @@ const ARC_IDS = new Set<MarketplaceAutoReviewEmotionalArc>([
 export function normalizeMarketplaceAutoReviewContentMode(
   value: unknown,
 ): MarketplaceAutoReviewContentMode | undefined {
-  return value === "product_review" || value === "product_inspired"
+  return value === "product_review" ||
+    value === "product_inspired" ||
+    value === "tips_knowledge_commerce"
     ? value
     : undefined;
+}
+
+/** Reads optional Tips & Knowledge creative settings without rejecting a run. */
+export function normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
+  value: unknown,
+): MarketplaceAutoReviewTipsKnowledgeConfig {
+  const source = asRecord(value);
+  const defaults = DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG;
+  const topicCount = source.topicCount;
+  const ctaStrategy = source.ctaStrategy;
+  return {
+    subTone: MARKETPLACE_AUTO_REVIEW_TIPS_SUBTONES.includes(
+      source.subTone as MarketplaceAutoReviewTipsSubtone,
+    )
+      ? (source.subTone as MarketplaceAutoReviewTipsSubtone)
+      : defaults.subTone,
+    topicCount:
+      topicCount === 1 || topicCount === 3 || topicCount === 5 || topicCount === 10
+        ? topicCount
+        : defaults.topicCount,
+    ctaStrategy:
+      ctaStrategy === "no_sales_cta" ||
+      ctaStrategy === "soft_product_recommendation" ||
+      ctaStrategy === "follow_for_more_tips" ||
+      ctaStrategy === "auto"
+        ? ctaStrategy
+        : defaults.ctaStrategy,
+  };
 }
 
 /**

@@ -68,9 +68,11 @@ import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
+  DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG,
   resolveMarketplaceAutoReviewStorytellingStructure,
   type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
+  type MarketplaceAutoReviewTipsKnowledgeConfig,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
 import { MarketplaceInsightsSection } from "@/components/marketplace/MarketplaceInsightsSection";
 import { MarketplaceAutoReviewLaunchModeSwitch } from "@/components/marketplaceCapture/MarketplaceAutoReviewLaunchModeSwitch";
@@ -2965,6 +2967,10 @@ export default function MarketplaceCaptureProductDetail() {
     useState<MarketplaceAutoReviewEmotionalDirectionConfig>();
   const [autoReviewContentMode, setAutoReviewContentMode] =
     useState<MarketplaceAutoReviewContentMode>("product_review");
+  const [autoReviewTipsKnowledgeConfig, setAutoReviewTipsKnowledgeConfig] =
+    useState<MarketplaceAutoReviewTipsKnowledgeConfig>(
+      DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG
+    );
   const [autoReviewFormat, setAutoReviewFormat] =
     useState<AutoReviewFormat>("");
   const [autoReviewStorytellingStructure, setAutoReviewStorytellingStructure] =
@@ -5121,7 +5127,9 @@ export default function MarketplaceCaptureProductDetail() {
   const selectedAutoReviewContentMode =
     autoReviewContentMode === "product_inspired"
       ? "Content จากสินค้า (ไม่เน้นขาย)"
-      : "รีวิวสินค้า";
+      : autoReviewContentMode === "tips_knowledge_commerce"
+        ? "เคล็ดลับและเรื่องน่ารู้พร้อมแนะนำสินค้า"
+        : "รีวิวสินค้า";
   const selectedReviewFormat = AUTO_REVIEW_FORMATS.find(
     option => option.id === autoReviewFormat
   );
@@ -5718,6 +5726,15 @@ export default function MarketplaceCaptureProductDetail() {
         creationIntent,
         requiredRoles,
         contentMode: autoReviewContentMode,
+        ...(autoReviewContentMode === "tips_knowledge_commerce"
+          ? {
+              tipsKnowledge: autoReviewTipsKnowledgeConfig,
+              ...(typeof autoStoryboardOverrides.targetAudience === "string" &&
+              autoStoryboardOverrides.targetAudience.trim()
+                ? { targetAudience: autoStoryboardOverrides.targetAudience.trim() }
+                : {}),
+            }
+          : {}),
         ...(autoReviewFormat ? { reviewFormat: autoReviewFormat } : {}),
         ...(autoReviewTone ? { reviewTone: autoReviewTone } : {}),
         ...(autoReviewEmotionalDirection
@@ -5909,6 +5926,7 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewTone,
       autoReviewEmotionalDirection,
       autoReviewContentMode,
+      autoReviewTipsKnowledgeConfig,
       autoReviewFormat,
       autoStoryboardOverrides,
       characterAnchor,
@@ -6032,16 +6050,21 @@ export default function MarketplaceCaptureProductDetail() {
       });
       return;
     }
+    const tipsTopicCount = autoReviewTipsKnowledgeConfig.topicCount ?? 3;
     const confirmed = await confirm({
       title: isAutoReviewJobSetupRoute
-        ? autoReviewContentMode === "product_inspired"
-          ? "เริ่มสร้างไอเดีย Content 3 แบบ?"
-          : "เริ่มสร้างไอเดียรีวิว 3 แบบ?"
+        ? autoReviewContentMode === "tips_knowledge_commerce"
+          ? `เริ่มสร้างหัวข้อ Tips & Knowledge ${tipsTopicCount} แบบ?`
+          : autoReviewContentMode === "product_inspired"
+            ? "เริ่มสร้างไอเดีย Content 3 แบบ?"
+            : "เริ่มสร้างไอเดียรีวิว 3 แบบ?"
         : "ยืนยันเริ่ม Auto Storyboard Review ใหม่?",
       description: isAutoReviewJobSetupRoute
-        ? autoReviewContentMode === "product_inspired"
-          ? "ระบบจะใช้หมวดสินค้าเป็นแรงบันดาลใจเพื่อร่างไอเดีย Content 3 แบบ โดยไม่บังคับให้รีวิวหรือแสดงสินค้าในทุกฉาก ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ"
-          : "ระบบจะอ่านข้อมูลสินค้าและ Product brief เพื่อร่างไอเดียรีวิว 3 แบบใน Job Workbench ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ คุณจะเลือกแนวทาง ตรวจและแก้ Storyboard ก่อนยืนยันสร้างสื่อได้"
+        ? autoReviewContentMode === "tips_knowledge_commerce"
+          ? `ระบบจะคิดหัวข้อความรู้ที่สัมพันธ์กับสินค้าที่เลือก ${tipsTopicCount} แบบ คุณเลือกหัวข้อก่อนสร้าง Storyboard ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ`
+          : autoReviewContentMode === "product_inspired"
+            ? "ระบบจะใช้หมวดสินค้าเป็นแรงบันดาลใจเพื่อร่างไอเดีย Content 3 แบบ โดยไม่บังคับให้รีวิวหรือแสดงสินค้าในทุกฉาก ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ"
+            : "ระบบจะอ่านข้อมูลสินค้าและ Product brief เพื่อร่างไอเดียรีวิว 3 แบบใน Job Workbench ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ คุณจะเลือกแนวทาง ตรวจและแก้ Storyboard ก่อนยืนยันสร้างสื่อได้"
         : "ระบบจะสร้าง run ใหม่จาก Hero/Product image ปัจจุบัน และซ่อน error จาก run เก่าไว้ระหว่างรอสถานะล่าสุด",
     });
     if (!confirmed) return;
@@ -6982,6 +7005,8 @@ export default function MarketplaceCaptureProductDetail() {
           primaryValue={autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone ?? "auto"}
           contentMode={autoReviewContentMode}
           config={autoReviewEmotionalDirection}
+          tipsKnowledgeConfig={autoReviewTipsKnowledgeConfig}
+          onTipsKnowledgeConfigChange={setAutoReviewTipsKnowledgeConfig}
           onContentModeChange={value => {
             setAutoReviewContentMode(value);
             if (

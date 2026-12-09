@@ -8,6 +8,8 @@ import {
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
   type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
+  type MarketplaceAutoReviewTipsKnowledgeConfig,
+  type MarketplaceAutoReviewTipsSubtone,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
 
 const LEGACY_EMOTIONS = new Set([
@@ -37,6 +39,33 @@ const emotionOptions = [
 const contentModeOptions = [
   { value: "product_review", label: "โหมดรีวิวสินค้า (Product Review)" },
   { value: "product_inspired", label: "โหมด Content จากสินค้า (Product-Inspired)" },
+  { value: "tips_knowledge_commerce", label: "เคล็ดลับและเรื่องน่ารู้พร้อมแนะนำสินค้า (Tips & Knowledge Commerce)" },
+];
+
+const tipsSubtoneOptions = [
+  { value: "auto", label: "Auto · ให้ระบบเลือกตามสินค้า" },
+  { value: "life_hacks", label: "เคล็ดลับในชีวิตประจำวัน" },
+  { value: "tutorial", label: "สอนวิธีทำ / วิธีใช้" },
+  { value: "knowledge", label: "ความรู้และเรื่องน่ารู้" },
+  { value: "problem_solving", label: "วิธีแก้ปัญหา" },
+  { value: "mistakes", label: "ข้อผิดพลาดที่พบบ่อย" },
+  { value: "professional", label: "มุมมองมืออาชีพ" },
+  { value: "smart_living", label: "การใช้ชีวิตอย่างชาญฉลาด" },
+  { value: "time_saving", label: "วิธีประหยัดเวลา" },
+  { value: "money_saving", label: "วิธีประหยัดเงิน" },
+  { value: "creative", label: "ไอเดียสร้างสรรค์" },
+  { value: "diy", label: "ลงมือทำเอง (DIY)" },
+  { value: "maintenance", label: "การดูแลและบำรุงรักษา" },
+  { value: "before_after", label: "เปรียบเทียบก่อนและหลัง" },
+  { value: "experiment", label: "ทดลองหรือสาธิต" },
+  { value: "secret", label: "เคล็ดลับที่คนมักไม่รู้" },
+];
+
+const tipsCtaOptions = [
+  { value: "no_sales_cta", label: "ไม่พูด CTA ขายสินค้า (ค่าเริ่มต้น)" },
+  { value: "soft_product_recommendation", label: "แนะนำสินค้าอย่างนุ่มนวล" },
+  { value: "follow_for_more_tips", label: "ชวนติดตามเคล็ดลับเพิ่มเติม" },
+  { value: "auto", label: "ให้ AI เลือกให้เหมาะกับเรื่อง" },
 ];
 
 const deliveryOptions = [
@@ -61,21 +90,26 @@ export type MarketplaceAutoReviewEmotionalDirectionControlsProps = {
   primaryValue: string;
   contentMode?: MarketplaceAutoReviewContentMode;
   config?: MarketplaceAutoReviewEmotionalDirectionConfig;
+  tipsKnowledgeConfig?: MarketplaceAutoReviewTipsKnowledgeConfig;
   onPrimaryChange: (value: string) => void;
   onContentModeChange?: (value: MarketplaceAutoReviewContentMode) => void;
   onConfigChange: (value: MarketplaceAutoReviewEmotionalDirectionConfig | undefined) => void;
+  onTipsKnowledgeConfigChange?: (value: MarketplaceAutoReviewTipsKnowledgeConfig) => void;
 };
 
 export function MarketplaceAutoReviewEmotionalDirectionControls({
   primaryValue,
   contentMode = "product_review",
   config,
+  tipsKnowledgeConfig,
   onPrimaryChange,
   onContentModeChange,
   onConfigChange,
+  onTipsKnowledgeConfigChange,
 }: MarketplaceAutoReviewEmotionalDirectionControlsProps) {
   const selected = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === primaryValue);
   const isProductInspired = contentMode === "product_inspired";
+  const isTipsKnowledge = contentMode === "tips_knowledge_commerce";
   const visibleEmotionOptions = isProductInspired
     ? emotionOptions
         .map(section => ({
@@ -111,16 +145,58 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
         onChange={value => onContentModeChange?.(value as MarketplaceAutoReviewContentMode)}
       />
       <Text type="supporting">
-        โหมดเนื้อหากำหนดว่าเล่ารีวิวสินค้า หรือทำ Content โดยใช้สินค้าเป็นแรงบันดาลใจ ส่วนอารมณ์/โทนการพูดเป็นอีกตัวเลือกและใช้ได้ทั้งสองโหมด
+        โหมดเนื้อหากำหนดแนวทางการเล่า ส่วนอารมณ์และวิธีพูดเป็นตัวเลือกแยกที่ใช้ร่วมกันได้
       </Text>
       {isProductInspired ? (
         <Text type="supporting">
           โหมด Content จากสินค้า: ใช้สินค้าเป็นแรงบันดาลใจ เช่น เรื่องน่ารู้ ไลฟ์สไตล์ ตลก สารคดี หรือเรื่องสั้น ไม่เน้นขาย และสินค้าอาจปรากฏเฉพาะฉากที่เหมาะสมหรือไม่ปรากฏเลยก็ได้
         </Text>
       ) : null}
+      {isTipsKnowledge ? (
+        <VStack gap={2}>
+          <Text type="supporting">
+            ให้สาระหรือเคล็ดลับเป็นประโยชน์หลัก แล้วเชื่อมสินค้าเป็นตัวอย่างหรือเครื่องมือเมื่อเกี่ยวข้อง โดยไม่บังคับขายตรง
+          </Text>
+          <Selector
+            label="แนวทางเนื้อหา (Content Sub-tone)"
+            description="เลือกมุมการเล่าเรื่องความรู้และเคล็ดลับ"
+            value={tipsKnowledgeConfig?.subTone ?? "auto"}
+            options={tipsSubtoneOptions}
+            onChange={value => onTipsKnowledgeConfigChange?.({
+              subTone: value as MarketplaceAutoReviewTipsSubtone,
+              topicCount: tipsKnowledgeConfig?.topicCount ?? 3,
+              ctaStrategy: tipsKnowledgeConfig?.ctaStrategy ?? "no_sales_cta",
+            })}
+          />
+          <Selector
+            label="จำนวนหัวข้อให้เลือก"
+            description="ระบบจะแสดงหัวข้อให้เลือกก่อนเริ่มสร้าง Storyboard"
+            value={String(tipsKnowledgeConfig?.topicCount ?? 3)}
+            options={[1, 3, 5, 10].map(count => ({
+              value: String(count),
+              label: `${count} หัวข้อ`,
+            }))}
+            onChange={value => onTipsKnowledgeConfigChange?.({
+              subTone: tipsKnowledgeConfig?.subTone ?? "auto",
+              topicCount: Number(value) as 1 | 3 | 5 | 10,
+              ctaStrategy: tipsKnowledgeConfig?.ctaStrategy ?? "no_sales_cta",
+            })}
+          />
+          <Selector
+            label="แนวทางคำชวนทำต่อ (CTA)"
+            value={tipsKnowledgeConfig?.ctaStrategy ?? "no_sales_cta"}
+            options={tipsCtaOptions}
+            onChange={value => onTipsKnowledgeConfigChange?.({
+              subTone: tipsKnowledgeConfig?.subTone ?? "auto",
+              topicCount: tipsKnowledgeConfig?.topicCount ?? 3,
+              ctaStrategy: value as MarketplaceAutoReviewTipsKnowledgeConfig["ctaStrategy"],
+            })}
+          />
+        </VStack>
+      ) : null}
       <Selector
-        label="อารมณ์ / โทนการพูด (ใช้ได้ทั้งสองโหมด)"
-        description="คงตัวเลือกโทนรีวิวเดิมและเลือกอารมณ์เพิ่มเติมได้ โดยไม่เปลี่ยนโหมดเนื้อหา"
+        label="อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)"
+        description="เลือกวิธีพูดแยกจากแนวเนื้อหา โดยไม่เปลี่ยนโหมดที่เลือก"
         value={primaryValue}
         options={visibleEmotionOptions}
         hasSearch

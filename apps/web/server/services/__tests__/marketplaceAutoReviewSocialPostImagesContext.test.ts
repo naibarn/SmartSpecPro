@@ -98,6 +98,51 @@ function makeContext() {
 }
 
 describe("staged social post image context and projection", () => {
+  it("carries the selected Tips & Knowledge topic and CTA into caption context", () => {
+    const { run, metadata } = makeContext();
+    metadata.referenceAnchors = {
+      contentMode: "tips_knowledge_commerce",
+      tipsKnowledge: {
+        subTone: "life_hacks",
+        topicCount: 5,
+        ctaStrategy: "follow_for_more_tips",
+      },
+      pageDna: "Friendly practical family advice.",
+      targetAudience: "Parents with young children.",
+    };
+    metadata.stagedPipeline.plan.contentMode = "tips_knowledge_commerce";
+    metadata.stagedPipeline.plan.storySummary =
+      "อธิบายวิธีดูแลผิวหลังทำกิจกรรมกลางแจ้ง พร้อมแนะนำขั้นตอนที่ทำได้ทุกวัน";
+    metadata.stagedPipeline.plan.selectedConceptId = "topic-2";
+    metadata.stagedPipeline.plan.conceptOptions = [
+      {
+        conceptId: "topic-2",
+        title: "ดูแลผิวหลังเล่นกลางแจ้ง",
+        storySummary: "เริ่มจากปัญหาผิวแห้ง แล้วสาธิตขั้นตอนดูแลผิวอย่างง่าย",
+      },
+    ];
+
+    const context = resolveStagedSocialCaptionContextForTest(
+      run,
+      metadata,
+      { sourceType: "shot", shotId: 1 }
+    );
+
+    expect(context.contentContext).toMatchObject({
+      contentMode: "tips_knowledge_commerce",
+      tipsKnowledge: {
+        subTone: "life_hacks",
+        topicCount: 5,
+        ctaStrategy: "follow_for_more_tips",
+      },
+      selectedTopicTitle: "ดูแลผิวหลังเล่นกลางแจ้ง",
+      selectedTopicSummary:
+        "เริ่มจากปัญหาผิวแห้ง แล้วสาธิตขั้นตอนดูแลผิวอย่างง่าย",
+      pageDna: "Friendly practical family advice.",
+      targetAudience: "Parents with young children.",
+    });
+  });
+
   it("returns saved generated post images as part of the Caption projection", async () => {
     const projector = (
       await import("../marketplaceAutoReviewStagedCheckpointRouterService")

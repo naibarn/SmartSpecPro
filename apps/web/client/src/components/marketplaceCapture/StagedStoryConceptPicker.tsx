@@ -8,6 +8,7 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import type { MarketplaceAutoReviewContentMode } from "@shared/marketplaceAutoReview/emotionalDirection";
 
 export type StagedStoryConceptOption = {
   conceptId: string;
@@ -26,7 +27,7 @@ export function StagedStoryConceptPicker(props: {
   generationStatus?: "idle" | "generating" | "complete" | "failed";
   disabled?: boolean;
   canAutoContinue?: boolean;
-  contentMode?: "product_review" | "product_inspired";
+  contentMode?: MarketplaceAutoReviewContentMode;
   onApply: (option: StagedStoryConceptOption, autoContinue: boolean) => void;
 }) {
   const groupId = useId();
@@ -61,6 +62,8 @@ export function StagedStoryConceptPicker(props: {
       ? `${props.generatedShotCount ?? 0}/${props.expectedShotCount}`
       : `${props.generatedShotCount ?? 0}`;
   const isProductInspiredContent = props.contentMode === "product_inspired";
+  const isTipsKnowledgeContent =
+    props.contentMode === "tips_knowledge_commerce";
 
   if (props.options.length === 0) return null;
 
@@ -68,7 +71,7 @@ export function StagedStoryConceptPicker(props: {
     <section className="mt-3 rounded-lg border-2 border-sky-300 bg-sky-50 p-3 shadow-sm">
       <header className="rounded-md border border-sky-200 bg-white px-3 py-2">
         <p className="text-sm font-bold text-sky-950">
-          เลือก 1 แนวคิดจาก 3 แบบ เพื่อสร้าง Storyboard
+          {isTipsKnowledgeContent ? "เลือกหัวข้อความรู้" : "เลือกแนวคิด"} จาก {props.options.length} แบบ เพื่อสร้าง Storyboard
         </p>
         <p className="mt-1 text-xs leading-5 text-slate-700">
           ระบบไฮไลต์แนวคิดแนะนำไว้ให้เป็นค่าเริ่มต้น คุณเปลี่ยนไปเลือกแนวอื่นได้
@@ -83,7 +86,9 @@ export function StagedStoryConceptPicker(props: {
         aria-label={
           isProductInspiredContent
             ? "เลือกหนึ่งไอเดียคอนเทนต์"
-            : "เลือกหนึ่งแนวคิดรีวิว"
+            : isTipsKnowledgeContent
+              ? "เลือกหนึ่งหัวข้อความรู้"
+              : "เลือกหนึ่งแนวคิดรีวิว"
         }
         className="mt-3"
         disabled={props.disabled || props.generationStatus === "generating"}

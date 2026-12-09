@@ -171,6 +171,69 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     });
   });
 
+  it("creates the requested number of Tips & Knowledge topics and keeps the selected strategy in the prompt", async () => {
+    const tips = [
+      ["Pack a leak-proof commuter bottle", "Prepare a bottle for a bag without spills"],
+      ["Clean a reusable bottle safely", "Rinse the lid and bottle parts after daily use"],
+      ["Keep water cool on a commute", "Use shade and timing to keep a drink cool"],
+      ["Choose bottle size for a day trip", "Match bottle capacity to outing length"],
+      ["Build a simple hydration reminder", "Pair a drink break with an everyday routine"],
+    ].map(([title, summary], index) => ({
+      conceptId: `tip-${index + 1}`,
+      title,
+      angle: `A distinct practical lesson: ${summary}`,
+      storySummary: `A useful explanation and demonstration about ${summary}. The viewer leaves with a practical next step.`,
+      dialoguePreview: `Host: ${summary}. Guest: That gives me a practical way to use this tip in everyday life without buying anything new.`,
+    }));
+    mockCallLLMStructured.mockResolvedValueOnce({
+      data: { ...planData, conceptOptions: tips, selectedConceptId: undefined, shots: undefined },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
+
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-tips-ideas",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-tips-ideas",
+      product: {
+        productId: "product-1",
+        productName: "Travel bottle",
+        description: "A reusable bottle for commuting.",
+        specs: { volume: "500 ml" },
+        imageUrls: [],
+      },
+      contentMode: "tips_knowledge_commerce",
+      tipsKnowledgeConfig: {
+        subTone: "life_hacks",
+        topicCount: 5,
+        ctaStrategy: "follow_for_more_tips",
+      },
+      conceptsOnly: true,
+    });
+
+    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      userMessage: string;
+      systemPrompt: string;
+      zodSchema: { safeParse: (value: unknown) => { success: boolean } };
+    };
+    expect(plan.contentMode).toBe("tips_knowledge_commerce");
+    expect(plan.conceptOptions).toHaveLength(5);
+    expect(call.zodSchema.safeParse({ conceptOptions: tips }).success).toBe(true);
+    expect(call.systemPrompt).toContain("TIPS & KNOWLEDGE COMMERCE");
+    expect(call.systemPrompt).toContain("follow_for_more_tips");
+    expect(call.systemPrompt).not.toContain("REVIEW IDEA VARIETY: Give all three");
+    expect(JSON.parse(call.userMessage)).toMatchObject({
+      contentMode: "tips_knowledge_commerce",
+      tipsKnowledge: {
+        subTone: "life_hacks",
+        topicCount: 5,
+        ctaStrategy: "follow_for_more_tips",
+      },
+    });
+  });
+
   it("reads the previous nested content-mode field for already-created runs", async () => {
     const plan = await generateStagedStoryArcPlanWithLLM({
       runId: "run-legacy-nested-content-mode",

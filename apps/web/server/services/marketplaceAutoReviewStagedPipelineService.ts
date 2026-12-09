@@ -11,6 +11,7 @@ import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
   normalizeEmotionalDirectionConfig,
   resolveMarketplaceAutoReviewContentMode,
+  normalizeMarketplaceAutoReviewTipsKnowledgeConfig,
 } from "../../shared/marketplaceAutoReview/emotionalDirection";
 import {
   StagedSequentialStoryboardMetadataV1Schema,
@@ -1179,6 +1180,9 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     contentMode: anchors.contentMode,
     legacyEmotionalDirection: anchors.emotionalDirection,
   });
+  const tipsKnowledgeConfig = normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
+    anchors.tipsKnowledge
+  );
   // User-chosen per-shot duration (advanced overrides). Omitted -> undefined
   // -> buildStagedStoryArcPlan's default of 10. Video generation later
   // requires the selected model to support this exact duration.
@@ -1217,6 +1221,12 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    tipsKnowledgeConfig,
+    pageDna: typeof anchors.pageDna === "string" ? anchors.pageDna : undefined,
+    targetAudience:
+      typeof anchors.targetAudience === "string"
+        ? anchors.targetAudience
+        : undefined,
     shotDurationSeconds,
     shotCount,
     storyPlanningModel,
@@ -1336,6 +1346,9 @@ export async function buildStagedPlanAndMetadataForInit(
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    tipsKnowledgeConfig,
+    pageDna,
+    targetAudience,
     shotDurationSeconds,
     shotCount,
     storyPlanningModel,
@@ -1377,6 +1390,9 @@ export async function buildStagedPlanAndMetadataForInit(
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    tipsKnowledgeConfig,
+    pageDna,
+    targetAudience,
     excludePromotionalContent,
     additionalIdeaGuidance:
       typeof base.additionalIdeaGuidance === "string"
@@ -1514,6 +1530,9 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    tipsKnowledgeConfig,
+    pageDna,
+    targetAudience,
     shotDurationSeconds,
     shotCount,
     storyPlanningModel,
@@ -1546,6 +1565,9 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    tipsKnowledgeConfig,
+    pageDna,
+    targetAudience,
     excludePromotionalContent,
     cast,
     shotDurationSeconds: resolvedShotDurationSeconds,
