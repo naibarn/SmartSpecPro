@@ -293,12 +293,22 @@ function inferSingleShotDialogueSpeaker(
   shot: Pick<StagedStoryArcShot, "castInShot">,
   cast: readonly StagedCastMember[]
 ): string | undefined {
+  const selectedCastIds = shot.castInShot ?? [];
+  if (selectedCastIds.length > 0) {
+    const adultsInShot = cast.filter(
+      member =>
+        !isStagedCastMemberMinor(member) &&
+        selectedCastIds.includes(member.castId) &&
+        member.name.trim()
+    );
+    if (adultsInShot.length === 1) return adultsInShot[0]!.name.trim();
+  }
+
   // The story planner emits plain narration when there is one eligible
   // lead, even if silent supporting characters also appear in the frame.
   const leads = selectStagedLeadCast([...cast]);
   if (leads.length !== 1) return undefined;
   const speaker = leads[0]!;
-  const selectedCastIds = shot.castInShot ?? [];
   if (
     selectedCastIds.length > 0 &&
     !selectedCastIds.includes(speaker.castId)
@@ -556,6 +566,44 @@ function parseDialogue(
   return lines as Array<{ speaker: string; line: string }>;
 }
 
+function resolveMarketplaceVideoPromptDialogue(input: {
+  dialogue: string;
+  shot: Pick<StagedStoryArcShot, "castInShot">;
+  cast: readonly StagedCastMember[];
+}): {
+  dialogue: Array<{ speaker: string; line: string }>;
+  offCameraVoiceover: boolean;
+} {
+  const defaultSpeaker = inferSingleShotDialogueSpeaker(input.shot, input.cast);
+  try {
+    return {
+      dialogue: filterMinorDialogueTurns(
+        parseDialogue(input.dialogue, defaultSpeaker),
+        input.cast
+      ),
+      offCameraVoiceover: false,
+    };
+  } catch (error) {
+    const lines = input.dialogue
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(Boolean);
+    const isFullyUnattributed =
+      lines.length > 0 &&
+      lines.every(line => !/^([^:\n]{1,100}):\s*(.+)$/.test(line));
+    if (!isFullyUnattributed) {
+      throw error;
+    }
+    return {
+      dialogue: lines.map(line => ({
+        speaker: UNATTRIBUTED_VOICEOVER_SPEAKER,
+        line,
+      })),
+      offCameraVoiceover: true,
+    };
+  }
+}
+
 function minorSpeechSafetyLock(cast: readonly StagedCastMember[]): string | null {
   const minors = cast.filter(isStagedCastMemberMinor);
   if (minors.length === 0) return null;
@@ -739,6 +787,7 @@ type MarketplaceSpeakerVisualEntry = {
 };
 
 const MARKETPLACE_AUTO_REVIEW_VIDEO_PROMPT_MAX_CHARS = 3000;
+const UNATTRIBUTED_VOICEOVER_SPEAKER = "Voiceover";
 
 const MARKETPLACE_OBJECT_CONTINUITY_LOCK =
   "Preserve visible objects and existing printed labels. Add an object only if the approved action explicitly requires it.";
@@ -846,6 +895,17 @@ function buildUnresolvedSpeakerSections(
     "Do not guess which visible person speaks. Keep detected people visually consistent and do not animate a specific person's mouth until the user confirms the mapping.",
     "Approved dialogue:",
     ...dialogue.map(turn => `- ${turn.speaker}: ${turn.line}`),
+  ].join("\n");
+}
+
+function buildOffCameraVoiceoverSections(
+  dialogue: readonly { speaker: string; line: string }[]
+): string {
+  return [
+    "OFF-CAMERA VOICEOVER:",
+    "Treat the approved unattributed dialogue as narration by an unseen adult narrator. Do not assign this narration to a visible person, match it to a character portrait, or animate any visible person's mouth. Keep all visible people silent.",
+    "Approved voiceover:",
+    ...dialogue.map(turn => turn.line),
   ].join("\n");
 }
 
@@ -1049,13 +1109,12 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
     input.shot.dialogue,
     input.cast
   );
-  const dialogue = filterMinorDialogueTurns(
-    parseDialogue(
-      safeDialogueText,
-      inferSingleShotDialogueSpeaker(input.shot, input.cast)
-    ),
-    input.cast
-  );
+  const dialogueResolution = resolveMarketplaceVideoPromptDialogue({
+    dialogue: safeDialogueText,
+    shot: input.shot,
+    cast: input.cast,
+  });
+  const dialogue = dialogueResolution.dialogue;
   const productName = clean(input.productName, 200);
   const approvedShotAction = marketplaceApprovedShotAction(input.shot);
   const approvedProductFacts = input.productFacts
@@ -1087,7 +1146,12 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
     ])
   );
   const unknownSpeaker = dialogue.find(
-    line => !castByName.has(line.speaker.normalize("NFKC").trim().toLowerCase())
+    line =>
+      !castByName.has(line.speaker.normalize("NFKC").trim().toLowerCase()) &&
+      !(
+        dialogueResolution.offCameraVoiceover &&
+        line.speaker === UNATTRIBUTED_VOICEOVER_SPEAKER
+      )
   );
   if (unknownSpeaker) {
     throw new Error(
@@ -1096,6 +1160,10 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
   }
   const missingPortrait = dialogue.find(line => {
     const key = line.speaker.normalize("NFKC").trim().toLowerCase();
+    if (
+      dialogueResolution.offCameraVoiceover &&
+      line.speaker === UNATTRIBUTED_VOICEOVER_SPEAKER
+    ) return false;
     return castByName.has(key) && !portraitsByName.has(key);
   });
   if (missingPortrait) {
@@ -1140,10 +1208,20 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
       new Set(verifiedSpeakerMap.map(binding => binding.personId)).size ===
         uniqueSpeakers.length
   );
-  if (input.speakerVisualBindings && !hasCompleteSavedSpeakerMap) {
+  if (
+    input.speakerVisualBindings &&
+    !hasCompleteSavedSpeakerMap &&
+    !dialogueResolution.offCameraVoiceover
+  ) {
     throw new Error("MARKETPLACE_VIDEO_PROMPT_SAVED_SPEAKER_BINDINGS_INVALID");
   }
-  const speakerMatchingInstruction = hasCompleteSavedSpeakerMap
+  const speakerMatchingInstruction = dialogueResolution.offCameraVoiceover
+    ? [
+        "OFF-CAMERA VOICEOVER (mandatory): The dialogue has no approved visible speaker attribution.",
+        "Do not assign this narration to a visible person or match it to a character portrait.",
+        "Keep all visible people silent; do not add lip-sync or mouth movement.",
+      ].join("\n")
+    : hasCompleteSavedSpeakerMap
     ? [
         "SAVED SPEAKER-TO-PERSON MATCH (authoritative and already reviewed):",
         ...verifiedSpeakerMap.map(
@@ -1173,7 +1251,9 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
     clean(input.instruction, 1200)
       ? `Secondary user instruction; honor camera or pacing requests only when consistent with the authoritative action:\n${clean(input.instruction, 1200)}`
       : null,
-    "Return the required skill JSON. In prompt, repeat only the selected camera preset key. The application composes the final prompt using the verified speaker mapping and approved action and dialogue.",
+    dialogueResolution.offCameraVoiceover
+      ? "Return the required skill JSON. Keep the approved dialogue as off-camera voiceover; do not lip-sync any visible person. The application adds the exact voiceover and approved shot action later."
+      : "Return the required skill JSON. In prompt, repeat only the selected camera preset key. The application composes the final prompt using the verified speaker mapping and approved action and dialogue.",
   ]
     .filter((line): line is string => Boolean(line))
     .join("\n\n");
@@ -1203,14 +1283,12 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     input.shot.dialogue,
     input.cast
   );
-  const defaultDialogueSpeaker = inferSingleShotDialogueSpeaker(
-    input.shot,
-    input.cast
-  );
-  const dialogue = filterMinorDialogueTurns(
-    parseDialogue(safeShotDialogue, defaultDialogueSpeaker),
-    input.cast
-  );
+  const dialogueResolution = resolveMarketplaceVideoPromptDialogue({
+    dialogue: safeShotDialogue,
+    shot: input.shot,
+    cast: input.cast,
+  });
+  const dialogue = dialogueResolution.dialogue;
   if (dialogue.reduce((size, turn) => size + turn.speaker.length + turn.line.length, 0) >=
     MARKETPLACE_AUTO_REVIEW_VIDEO_PROMPT_MAX_CHARS) {
     throw new Error("MARKETPLACE_VIDEO_PROMPT_APPROVED_CONTENT_TOO_LONG");
@@ -1259,6 +1337,10 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
   );
   for (const line of dialogue) {
     const speaker = line.speaker.normalize("NFKC").trim().toLowerCase();
+    if (
+      dialogueResolution.offCameraVoiceover &&
+      line.speaker === UNATTRIBUTED_VOICEOVER_SPEAKER
+    ) continue;
     if (!castNames.has(speaker)) {
       throw new Error(
         `MARKETPLACE_VIDEO_PROMPT_SPEAKER_NOT_IN_CAST:${line.speaker}`
@@ -1325,7 +1407,8 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
   if (
     dialogue.length > 0 &&
     detectedPeople.length === 0 &&
-    !input.allowUnresolvedSpeakerVisualMapping
+    !input.allowUnresolvedSpeakerVisualMapping &&
+    !dialogueResolution.offCameraVoiceover
   ) {
     throw new Error(
       `MARKETPLACE_VIDEO_PROMPT_NO_PEOPLE_DETECTED:shot-${input.shotId}`
@@ -1411,6 +1494,12 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
 
   const approvedTurns = dialogue;
   const buildSpeakerSections = (data: typeof generated.data) => {
+    if (dialogueResolution.offCameraVoiceover) {
+      return [
+        buildOffCameraVoiceoverSections(approvedTurns),
+        minorSpeechSafetyLock(input.cast),
+      ].filter(Boolean).join("\n\n");
+    }
     const deferredSpeakerSections = () =>
       [
         buildUnresolvedSpeakerSections(approvedTurns),
@@ -1561,13 +1650,14 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
       derivedDialogueTurns: safeShot.dialogueTurns,
       cast: input.cast,
       allowUnresolvedSpeakerVisualMapping:
-        input.allowUnresolvedSpeakerVisualMapping === true &&
-        speakerSections.includes("SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW"),
+        dialogueResolution.offCameraVoiceover ||
+        (input.allowUnresolvedSpeakerVisualMapping === true &&
+          speakerSections.includes("SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW")),
     })
   ) {
     const detectedPersonIds = detectedPeople.map(person => person.id);
     const approvedTurnKeys = new Set(
-      parseDialogue(safeShot.dialogue, defaultDialogueSpeaker).map(turn =>
+      dialogue.map(turn =>
         `${turn.speaker.normalize("NFKC").trim().toLocaleLowerCase()}\n${turn.line}`
       )
     );

@@ -904,6 +904,18 @@ export function missingApprovedVideoPromptShots(
   });
 }
 
+function isFullyUnattributedDialogue(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const lines = value
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+  return (
+    lines.length > 0 &&
+    lines.every(line => !/^([^:\n]{1,100}):\s*(.+)$/.test(line))
+  );
+}
+
 async function recoverVideoPromptsWithViewerSideLabels(input: {
   db: any;
   run: RunRow;
@@ -928,28 +940,42 @@ async function recoverVideoPromptsWithViewerSideLabels(input: {
 
   const pipeline = record(record(run.metadataJson).stagedPipeline);
   const promptGeneration = record(pipeline.promptGeneration);
+  const plan = record(pipeline.plan);
   const videoPromptJobs = { ...record(record(automation.workerJobIds).videoPromptsByShot) };
   let recovered = false;
   for (const shot of missingApprovedVideoPromptShots(shots, reviewCheckpoints)) {
     const shotId = Number(shot.shotId);
+    const previousJob = await getJobById(db, auth.tenantId, text(videoPromptJobs[shotId]));
+    if (previousJob?.status !== "failed") continue;
+
     const detection = record(promptGeneration[`person_detection:${shotId}`]);
-    if (
-      detection.sourceImageHash !== shot.imageArtifactHash ||
-      !Array.isArray(detection.detectedPeople) ||
-      !detection.detectedPeople.some(person => {
+    const hasViewerSideLabels =
+      detection.sourceImageHash === shot.imageArtifactHash &&
+      Array.isArray(detection.detectedPeople) &&
+      detection.detectedPeople.some(person => {
         const appearance = text(person?.appearance);
         return removeMarketplaceViewerSideLabels(appearance) !== appearance;
-      })
-    ) continue;
-    const previousJob = await getJobById(db, auth.tenantId, text(videoPromptJobs[shotId]));
-    if (
-      previousJob?.status !== "failed" ||
-      previousJob.errorMessage !== `MARKETPLACE_VIDEO_PROMPT_SKILL_OUTPUT_INCOMPLETE:shot-${shotId}`
-    ) continue;
+      });
+    const isViewerSideFailure =
+      previousJob.errorMessage ===
+        `MARKETPLACE_VIDEO_PROMPT_SKILL_OUTPUT_INCOMPLETE:shot-${shotId}` &&
+      hasViewerSideLabels;
+    const safeDialogue = removeStagedMinorDialogueLines(
+      text(shot.dialogue),
+      Array.isArray(plan.cast) ? plan.cast : []
+    );
+    const isDialogueFailure =
+      previousJob.errorMessage ===
+        "MARKETPLACE_VIDEO_PROMPT_APPROVED_DIALOGUE_INVALID" &&
+      isFullyUnattributedDialogue(safeDialogue);
+    if (!isViewerSideFailure && !isDialogueFailure) continue;
 
-    // Allow one new prompt attempt per exact frame after the detector text fix.
+    // Use one stable recovery job per exact image and failure type. A failed
+    // recovery job is never enqueued again on the periodic reconciler.
     const key = continuationKey(
-      run.id, planRevision, `video-prompt-viewer-side-recovery-${shotId}-${shot.imageArtifactHash}`
+      run.id,
+      planRevision,
+      `video-prompt-${isDialogueFailure ? "dialogue" : "viewer-side"}-recovery-${shotId}-${shot.imageArtifactHash}`
     );
     const existing = await getJobByKey(db, auth.tenantId, key);
     if (existing && !isActiveJob(existing.status)) continue;

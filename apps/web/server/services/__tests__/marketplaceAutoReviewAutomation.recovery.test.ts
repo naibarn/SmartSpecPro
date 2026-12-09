@@ -307,6 +307,54 @@ it.each(["missing", "failed"] as const)(
   }
 );
 
+it.each(["missing", "failed"] as const)(
+  "reconciles a %s one-time recovery for fully unattributed approved dialogue",
+  async recoveryStatus => {
+    vi.clearAllMocks();
+    const { auth, db, row, workerReads } = imageResultRun("paused_error");
+    const metadata = row.metadataJson;
+    Object.assign(metadata.stagedPipeline.autoContinuation!, {
+      stage: "video_prompts",
+      errorCode: "video_prompt_generation_failed",
+      workerJobIds: { videoPromptsByShot: { "1": "failed-prompt" } },
+    });
+    metadata.stagedSequentialStoryboard.shots[0].dialogue =
+      "ปิดฝาไว้ก็ช่วยให้อาหารสดใหม่ได้นานขึ้นนะ";
+    Object.assign(metadata.stagedSequentialStoryboard.reviewCheckpoints[0], {
+      state: "approved",
+      approvedHash: "current-image",
+    });
+    workerReads.push(
+      [{
+        id: "failed-prompt",
+        status: "failed",
+        errorMessage: "MARKETPLACE_VIDEO_PROMPT_APPROVED_DIALOGUE_INVALID",
+      }],
+      recoveryStatus === "failed" ? [{ id: "failed-dialogue-recovery", status: "failed" }] : []
+    );
+    vi.mocked(generateStagedAutoReviewShotPrompt).mockReset().mockResolvedValueOnce({
+      workerJobId: "recovered-dialogue-prompt",
+    } as Awaited<ReturnType<typeof generateStagedAutoReviewShotPrompt>>);
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    const continuation = row.metadataJson.stagedPipeline.autoContinuation;
+    if (recoveryStatus === "failed") {
+      expect(generateStagedAutoReviewShotPrompt).not.toHaveBeenCalled();
+      expect(continuation?.status).toBe("paused_error");
+      return;
+    }
+    expect(generateStagedAutoReviewShotPrompt).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ shotId: 1, stage: "video" })
+    );
+    expect(continuation).toMatchObject({
+      status: "running",
+      stage: "video_prompts",
+      workerJobIds: { videoPromptsByShot: { "1": "recovered-dialogue-prompt" } },
+    });
+  }
+);
+
 describe("missingApprovedVideoPromptShots", () => {
   it("returns only approved-image shots whose video prompt checkpoint is missing or stale", () => {
     const shots = [
