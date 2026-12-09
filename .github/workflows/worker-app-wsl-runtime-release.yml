@@ -167,14 +167,18 @@ jobs:
           cd apps/web
           node --import tsx --input-type=module - <<'JS'
           import { validateRuntimePackArchive } from './server/services/workerRuntimePackValidation.ts';
+          import { readFileSync } from 'node:fs';
           const fileName = `smart-ai-hub-worker-runtime-hyperframes-wsl2-${process.env.RUNTIME_VERSION}.zip`;
           const result = await validateRuntimePackArchive({
             filePath: `${process.env.RUNTIME_BUILD_ROOT}/release/${fileName}`, fileName,
             version: process.env.RUNTIME_VERSION, runtimeId: 'hyperframes-wsl2',
             publicKey: process.env.SMARTAIHUB_RUNTIME_PACK_PUBLIC_KEY,
           });
-          console.log(JSON.stringify({ valid: result.valid, checks: result.checks }));
-          if (!result.valid || result.manifest?.remotionPlatformContractVersion !== '2026-11-15.1') process.exit(1);
+          const schemaSource = readFileSync('../../packages/remotion-render/src/remotionRenderVideoSchema.ts', 'utf8');
+          const expectedContract = schemaSource.match(/REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION\s*=\s*["']([^"']+)["']/)?.[1];
+          if (!expectedContract) throw new Error('Current object-position Remotion contract is missing from source');
+          console.log(JSON.stringify({ valid: result.valid, expectedRemotionPlatformContractVersion: expectedContract, checks: result.checks }));
+          if (!result.valid || result.manifest?.remotionPlatformContractVersion !== expectedContract) process.exit(1);
           JS
 
       - uses: actions/upload-artifact@v4
