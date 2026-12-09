@@ -76,6 +76,7 @@ const MARKETPLACE_REELS_CONTRACT_VERSION = "feature-186-v1";
 const MAX_REELS_BYTES = 1024 * 1024 * 1024;
 const MAX_REELS_DURATION_SECONDS = 90;
 const MAX_REELS_COMPOSITION_SOURCE_DURATION_SECONDS = MAX_REELS_DURATION_SECONDS + 5;
+const MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY = "contain-safe-area-v1";
 const ACTIVE_JOB_STATUSES = ["pending", "queued", "leased", "claimed", "preparing", "running", "waiting_external", "retry_scheduled", "uploading", "publishing", "indexing"] as const;
 const affiliateModeSchema = z.enum(["description", "first_comment", "manual_native", "none"]);
 const ACTIVE_REELS_PUBLISH_STATES = new Set([
@@ -520,6 +521,7 @@ function compositionInputFingerprint(input: {
     sourceVideoChecksum: input.sourceVideoChecksum,
     imageVariant: input.imageVariant,
     imageStorageKey: input.imageStorageKey,
+    ...(mode === "split_screen" ? { splitImageFitPolicy: MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY } : {}),
     ...(mode === "video_ad_overlay" ? {
       compositionMode: mode,
       ...(!input.legacyOverlayLayout ? {
@@ -606,12 +608,14 @@ async function enqueueDesktopReelsComposition(input: {
     const videoLayer = compositionMode === "video_ad_overlay"
       ? { x: 0, y: 0, width: 100, height: 100 }
       : { x: 0, y: 0, width: 50, height: 100 };
+    // Portrait posters can be slightly wider than a half-width split panel.
+    // Preserve the full image so edge copy is never clipped by the render.
     const imageLayer = compositionMode === "video_ad_overlay"
       ? {
           ...marketplaceReelsOverlayLayerGeometry({ position: overlayPosition, scalePercent: overlayScalePercent }),
           fit: "cover" as const,
         }
-      : { x: 50, y: 0, width: 50, height: 100, fit: "cover" as const };
+      : { x: 50, y: 0, width: 50, height: 100, fit: "contain" as const };
     const template = RemotionTemplateConfigSchema.parse({
       id: `marketplace-reels-${compositionMode}-${input.source.inputFingerprint.slice(0, 16)}`,
       name: compositionMode === "video_ad_overlay" ? "Marketplace Reel with Ad Overlay" : "Marketplace Split-screen Reel",
