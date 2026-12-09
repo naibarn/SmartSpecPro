@@ -77,3 +77,11 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Integration: commit `ff1c217fdec35c87df45116413319c2067b8b066` is pushed to `origin/main`; fetched `main` and `origin/main` match this SHA.
 - Verification: `StagedSocialCaptionComposer.test.tsx` passes 11/11 tests; `git diff --check` passes.
 - Deployment: not deployed. The Dec 9 release-status check showed `smartaihub.app` on release generation 888 / source `de6e1e9215afd8f798e897eef400f20e7ee6d831` (HTTP 200); this UI update needs a later `legacy-debian-dev` release to appear live.
+
+## Recovery checkpoint — unattributed dialogue stopped video prompts (2026-12-09)
+
+- Affected run: `mar_733b821c6a5adef15be425e12f42375d`. All four shots had approved images and speaker bindings, but the approved Thai dialogue had no speaker labels / `dialogueTurns`; two supporting adults prevented the old lead-only inference, so prompt validation rejected every shot before the LLM call. Repeating the same failed payload could not recover it.
+- Fix: infer the only adult in a shot regardless of lead/support role. For wholly unattributed dialogue with multiple visible adults, retain the exact dialogue as an off-camera adult voiceover and keep visible characters silent. A fresh deterministic worker retry is queued once for this exact failure/image; explicitly unknown named speakers remain a real error.
+- Integration: fix commit `f365c191b9a9fe9a94528d58f8ccb9746b05de99` is an ancestor of current `origin/main` `df5514f0818b34192ecc59ee1613142e1fec8a55`.
+- Verification: focused recovery and dialogue fallback suites passed (21/21 tests). On the live development DB, recovery completed, video prompts are ready for all 4/4 shots, and the run is now at `storyboard_review`; that is the expected user review checkpoint.
+- Deployment: `legacy-debian-dev` release for `f365c191...` reported `DEPLOYED_VERIFIED`; later current runtime `df5514f...` includes that fix. `smartspec-web.service` and `smartspec-node-worker.service` are active and the site health endpoints returned HTTP 200.
