@@ -9,8 +9,15 @@ import {
   buildStagedProviderPollAdmission,
   buildStagedRenderReconcileAdmission,
   isMarketplaceAutoReviewAdvanceOutboxJobType,
+  selectMarketplaceAutoReviewRunsFairly,
   runMarketplaceAutoReviewJob,
 } from "../marketplaceAutoReviewJob";
+
+function runsWithPrefix(prefix: string, count: number) {
+  return Array.from({ length: count }, (_, index) => ({
+    id: `${prefix}-${index}`,
+  }));
+}
 
 function createEmptySchedulerDb() {
   const chain = {
@@ -25,6 +32,41 @@ function createEmptySchedulerDb() {
 }
 
 describe("marketplaceAutoReviewJob", () => {
+  it("keeps continuations in the bounded scan when provider queues are full", () => {
+    const selected = selectMarketplaceAutoReviewRunsFairly({
+      automaticStagedRuns: runsWithPrefix("continuation", 50),
+      stagedProviderPollRuns: runsWithPrefix("provider", 25),
+      stagedFinalRenderRuns: runsWithPrefix("render", 25),
+      otherActiveRuns: runsWithPrefix("other", 50),
+      runLimit: 50,
+    });
+
+    expect(selected).toHaveLength(50);
+    expect(new Set(selected.map(run => run.id)).size).toBe(50);
+    expect(selected.some(run => run.id.startsWith("continuation-"))).toBe(true);
+    expect(selected.some(run => run.id.startsWith("provider-"))).toBe(true);
+    expect(selected.some(run => run.id.startsWith("render-"))).toBe(true);
+    expect(selected.some(run => run.id.startsWith("other-"))).toBe(true);
+  });
+
+  it("deduplicates runs that are eligible in more than one scheduler lane", () => {
+    const selected = selectMarketplaceAutoReviewRunsFairly({
+      automaticStagedRuns: [{ id: "shared" }, { id: "continuation" }],
+      stagedProviderPollRuns: [{ id: "shared" }, { id: "provider" }],
+      stagedFinalRenderRuns: [{ id: "render" }],
+      otherActiveRuns: [{ id: "other" }],
+      runLimit: 5,
+    });
+
+    expect(selected.map(run => run.id)).toEqual([
+      "shared",
+      "provider",
+      "render",
+      "other",
+      "continuation",
+    ]);
+  });
+
   it("keeps paused automatic continuations in the scheduler recovery scan", () => {
     expect(AUTO_CONTINUATION_RECOVERY_STATUSES).toContain("running");
     expect(AUTO_CONTINUATION_RECOVERY_STATUSES).toContain("paused_error");

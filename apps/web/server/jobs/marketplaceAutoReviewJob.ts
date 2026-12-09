@@ -92,6 +92,48 @@ function stagedProviderPollTargets(metadataValue: unknown) {
   });
 }
 
+export function selectMarketplaceAutoReviewRunsFairly<
+  T extends { id: string },
+>(input: {
+  automaticStagedRuns: T[];
+  stagedProviderPollRuns: T[];
+  stagedFinalRenderRuns: T[];
+  otherActiveRuns: T[];
+  runLimit: number;
+}): T[] {
+  const limit = Number.isFinite(input.runLimit)
+    ? Math.max(0, Math.floor(input.runLimit))
+    : 0;
+  const lanes = [
+    input.automaticStagedRuns,
+    input.stagedProviderPollRuns,
+    input.stagedFinalRenderRuns,
+    input.otherActiveRuns,
+  ];
+  const offsets = lanes.map(() => 0);
+  const selected = new Map<string, T>();
+
+  while (selected.size < limit) {
+    let addedThisRound = false;
+    for (let laneIndex = 0; laneIndex < lanes.length; laneIndex += 1) {
+      const lane = lanes[laneIndex] ?? [];
+      while ((offsets[laneIndex] ?? 0) < lane.length) {
+        const offset = offsets[laneIndex] ?? 0;
+        offsets[laneIndex] = offset + 1;
+        const candidate = lane[offset];
+        if (!candidate || selected.has(candidate.id)) continue;
+        selected.set(candidate.id, candidate);
+        addedThisRound = true;
+        break;
+      }
+      if (selected.size >= limit) break;
+    }
+    if (!addedThisRound) break;
+  }
+
+  return [...selected.values()];
+}
+
 export function buildStagedProviderPollAdmission(input: {
   runId: string;
   pollTargets: Array<{
@@ -500,21 +542,13 @@ export async function runMarketplaceAutoReviewJob(
       )
       .orderBy(asc(marketplaceAutoReviewRuns.updatedAt))
       .limit(stagedPollRunLimit);
-    const selectedRuns = new Map(
-      [...stagedFinalRenderRuns, ...pollableStagedRuns].map(run => [run.id, run])
-    );
-    const remainingCandidates = [
-      ...automaticStagedRuns,
-      ...otherActiveRuns,
-    ].sort(
-      (left, right) =>
-        new Date(left.updatedAt).getTime() - new Date(right.updatedAt).getTime()
-    );
-    for (const run of remainingCandidates) {
-      if (selectedRuns.size >= runLimit) break;
-      if (!selectedRuns.has(run.id)) selectedRuns.set(run.id, run);
-    }
-    const runs = Array.from(selectedRuns.values()).slice(0, runLimit);
+    const runs = selectMarketplaceAutoReviewRunsFairly({
+      automaticStagedRuns,
+      stagedProviderPollRuns: pollableStagedRuns,
+      stagedFinalRenderRuns,
+      otherActiveRuns,
+      runLimit,
+    });
 
     let advancedRuns = 0;
     let processedOutboxJobs = 0;
