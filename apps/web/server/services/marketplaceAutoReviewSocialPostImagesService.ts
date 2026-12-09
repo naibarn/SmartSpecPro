@@ -36,7 +36,7 @@ const IMAGE_TASK_POLL_INTERVAL_MS = 2_500;
 const PRODUCT_BRAND_NEGATIVE_PROMPT =
   "standalone brand names, logos, or store marks outside product packaging; logo-like symbols outside packaging; branding or icon marks in the header or corners; badges, seals, watermarks, signage, clothing marks, and floating branded graphics outside the exact product or its packaging";
 
-export type MarketplaceSocialPostAspectRatio = "4:5" | "9:16";
+export type MarketplaceSocialPostAspectRatio = "1:1" | "4:5" | "9:16";
 
 export type GenerateMarketplaceSocialPostImageInput = {
   userId: number;

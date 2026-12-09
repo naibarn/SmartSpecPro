@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   generateCaption: vi.fn(),
   generatePostImages: vi.fn(),
   generatePhotoCaptions: vi.fn(),
+  updateUserPreferences: vi.fn(),
+  userPreferences: { marketplaceAutoReviewSocialPostAspectRatio: "4:5" as string },
   fetchAuthenticatedMedia: vi.fn(),
   openLightbox: vi.fn(),
 }));
@@ -31,6 +33,14 @@ vi.mock("@/lib/trpc", () => ({
         }),
       },
     },
+    users: {
+      getPreferences: {
+        useQuery: () => ({ data: mocks.userPreferences, isLoading: false }),
+      },
+      updatePreferences: {
+        useMutation: () => ({ mutate: mocks.updateUserPreferences }),
+      },
+    },
     mediaModels: {
       list: {
         useQuery: () => ({
@@ -41,7 +51,7 @@ vi.mock("@/lib/trpc", () => ({
                 name: "Portrait Image Model",
                 provider: "provider-a",
                 maxReferenceImages: 1,
-                aspectRatios: ["4:5"],
+                aspectRatios: ["1:1", "4:5"],
               },
               {
                 modelId: "image-model-limited",
@@ -156,7 +166,77 @@ function stateFixture(overrides: Record<string, unknown> = {}) {
 describe("StagedSocialCaptionComposer social post images", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.userPreferences = { marketplaceAutoReviewSocialPostAspectRatio: "4:5" };
     mocks.fetchAuthenticatedMedia.mockResolvedValue(new Blob(["image"]));
+  });
+
+  it("offers 1:1 for a compatible model, saves the choice, and uses it for generation", async () => {
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-1"
+        state={stateFixture() as any}
+        onRefresh={vi.fn()}
+      />
+    );
+
+    const ratioSelector = screen.getByRole("combobox", {
+      name: "อัตราส่วนภาพโพสต์",
+    });
+    fireEvent.click(ratioSelector);
+    const squareOption = screen.getByRole("option", {
+      name: "1:1 · สี่เหลี่ยมจัตุรัส",
+    });
+
+    fireEvent.click(squareOption);
+    expect(mocks.updateUserPreferences).toHaveBeenCalledWith({
+      marketplaceAutoReviewSocialPostAspectRatio: "1:1",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "สร้างภาพโพสต์ 3 ภาพ" }));
+    expect(mocks.generatePostImages).toHaveBeenCalledWith(
+      expect.objectContaining({ aspectRatio: "1:1" })
+    );
+  });
+
+  it("restores the saved aspect ratio in another Auto Review project", () => {
+    mocks.userPreferences = {
+      marketplaceAutoReviewSocialPostAspectRatio: "1:1",
+    };
+    render(
+      <StagedSocialCaptionComposer
+        runId="another-auto-review-run"
+        state={stateFixture() as any}
+        onRefresh={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.getByRole("combobox", { name: "อัตราส่วนภาพโพสต์" })
+    ).toHaveTextContent("1:1 · สี่เหลี่ยมจัตุรัส");
+  });
+
+  it("uses a supported ratio for a model that cannot create the saved square ratio", async () => {
+    mocks.userPreferences = {
+      marketplaceAutoReviewSocialPostAspectRatio: "1:1",
+    };
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-limited-model"
+        state={stateFixture() as any}
+        onRefresh={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("combobox", { name: "โมเดล AI สร้างภาพโพสต์" }));
+    fireEvent.click(screen.getByRole("option", { name: /Limited Image Model/ }));
+    expect(screen.getByText(/ค่าที่จำไว้ 1:1 ไม่รองรับโดยโมเดลนี้/)).toHaveTextContent(
+      "รอบนี้จะใช้ 4:5"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "สร้างภาพโพสต์ 3 ภาพ" }));
+    expect(mocks.generatePostImages).toHaveBeenCalledWith(
+      expect.objectContaining({ modelId: "image-model-limited", aspectRatio: "4:5" })
+    );
   });
 
   it("frames the image sections and gives each collapsed heading its own icon", () => {

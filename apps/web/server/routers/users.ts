@@ -156,6 +156,7 @@ const updatePreferencesSchema = z.object({
   translationLanguage: z.enum(SUPPORTED_LANGUAGES).optional(),
   translationModel: z.string().max(100).optional(),
   displayLocale: z.enum(SUPPORTED_LANGUAGES).optional(),
+  marketplaceAutoReviewSocialPostAspectRatio: z.enum(["1:1", "4:5", "9:16"]).optional(),
   localAi: localAiPreferencesSchema.partial().optional(),
 });
 
@@ -193,6 +194,7 @@ const userPreferencesOutputSchema = z
     translationLanguage: z.enum(SUPPORTED_LANGUAGES).optional(),
     translationModel: z.string().max(100).optional(),
     displayLocale: z.enum(SUPPORTED_LANGUAGES).optional(),
+    marketplaceAutoReviewSocialPostAspectRatio: z.enum(["1:1", "4:5", "9:16"]).optional(),
     workerAccessKeys: z.array(workerAccessKeyRecordSchema).default([]),
     privateVault: z
       .object({
@@ -1174,6 +1176,10 @@ export const usersRouter = router({
 
       if (input.translationLanguage !== undefined) updated.translationLanguage = input.translationLanguage;
       if (input.displayLocale !== undefined) updated.displayLocale = input.displayLocale;
+      if (input.marketplaceAutoReviewSocialPostAspectRatio !== undefined) {
+        updated.marketplaceAutoReviewSocialPostAspectRatio =
+          input.marketplaceAutoReviewSocialPostAspectRatio;
+      }
       if (input.translationModel !== undefined) {
         updated.translationModel =
           (await resolveEnabledLlmModelId([input.translationModel])) || undefined;

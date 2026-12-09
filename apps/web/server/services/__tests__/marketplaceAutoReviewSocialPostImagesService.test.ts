@@ -262,6 +262,22 @@ describe("marketplace social post image generation billing", () => {
     expect(mocks.refundCredits).not.toHaveBeenCalled();
   });
 
+  it("submits and records a square social post image when 1:1 is selected", async () => {
+    const result = await generateMarketplaceSocialPostImage({
+      ...params,
+      aspectRatio: "1:1",
+    });
+
+    expect(result).toMatchObject({
+      aspectRatio: "1:1",
+      imageStorageKey: "marketplace-auto-review/generated.jpg",
+    });
+    expect(mocks.generateImageAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ aspectRatio: "1:1" }),
+      "worker-media-token"
+    );
+  });
+
   it("creates transparent overlays with the selected image model without requiring provider-native alpha support", async () => {
     const overlayModelId = "image-model-a";
     const result = await generateMarketplaceSocialPostImage({

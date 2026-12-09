@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
@@ -37,6 +37,22 @@ type CaptionSourceOption = {
 
 type SocialImageVariant =
   "caption_source" | "character_reference" | "product_reference";
+type SocialPostAspectRatio = "1:1" | "4:5" | "9:16";
+
+const SOCIAL_POST_ASPECT_RATIOS: Array<{
+  value: SocialPostAspectRatio;
+  label: string;
+}> = [
+  { value: "1:1", label: "1:1 · สี่เหลี่ยมจัตุรัส" },
+  { value: "4:5", label: "4:5 · แนวตั้งสำหรับฟีด" },
+  { value: "9:16", label: "9:16 · แนวตั้งเต็มจอ" },
+];
+
+function isSocialPostAspectRatio(
+  value: unknown
+): value is SocialPostAspectRatio {
+  return SOCIAL_POST_ASPECT_RATIOS.some(ratio => ratio.value === value);
+}
 
 const SOCIAL_IMAGE_VARIANTS: Array<{
   key: SocialImageVariant;
@@ -122,9 +138,9 @@ export function StagedSocialCaptionComposer(props: {
   const [repairInstructions, setRepairInstructions] = useState<
     Partial<Record<SocialImageVariant, string>>
   >({});
-  const [selectedAspectRatio, setSelectedAspectRatio] = useState<
-    "4:5" | "9:16"
-  >("4:5");
+  const [selectedAspectRatio, setSelectedAspectRatio] =
+    useState<SocialPostAspectRatio>("4:5");
+  const hasChosenAspectRatio = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const sourceOptions = useMemo(
     () => captionSourceOptions(props.state ?? undefined),
@@ -154,6 +170,31 @@ export function StagedSocialCaptionComposer(props: {
   );
   const imageModelsQuery = trpc.mediaModels.list.useQuery({ type: "image" });
   const imageModels = imageModelsQuery.data?.models ?? [];
+  const userPreferencesQuery = trpc.users.getPreferences.useQuery();
+  const updateUserPreferences = trpc.users.updatePreferences.useMutation({
+    onError: () => {
+      setActionError(
+        "บันทึกอัตราส่วนภาพไม่สำเร็จ ระบบจะใช้ค่านี้ในงานปัจจุบันเท่านั้น"
+      );
+    },
+  });
+  const availablePostAspectRatios = useMemo(() => {
+    const model = imageModels.find(item => item.modelId === selectedImageModel);
+    const supported = model?.aspectRatios;
+    if (!Array.isArray(supported) || supported.length === 0) {
+      return SOCIAL_POST_ASPECT_RATIOS;
+    }
+    const supportedSet = new Set(supported);
+    const compatible = SOCIAL_POST_ASPECT_RATIOS.filter(ratio =>
+      supportedSet.has(ratio.value)
+    );
+    return compatible.length > 0 ? compatible : SOCIAL_POST_ASPECT_RATIOS;
+  }, [imageModels, selectedImageModel]);
+  const effectivePostAspectRatio = availablePostAspectRatios.some(
+    ratio => ratio.value === selectedAspectRatio
+  )
+    ? selectedAspectRatio
+    : (availablePostAspectRatios[0]?.value ?? selectedAspectRatio);
   const selectedOverlayModel = (imageModelsQuery.data?.models ?? []).find(
     model => model.modelId === selectedImageModel
   );
@@ -344,6 +385,15 @@ export function StagedSocialCaptionComposer(props: {
     setSelectedImageModel(imageModels[0]?.modelId ?? "");
   }, [imageModels, selectedImageModel]);
 
+  useEffect(() => {
+    if (hasChosenAspectRatio.current) return;
+    const savedRatio = userPreferencesQuery.data
+      ?.marketplaceAutoReviewSocialPostAspectRatio;
+    if (isSocialPostAspectRatio(savedRatio)) {
+      setSelectedAspectRatio(savedRatio);
+    }
+  }, [userPreferencesQuery.data?.marketplaceAutoReviewSocialPostAspectRatio]);
+
   if (!props.state) return null;
 
   const generateCaption = () => {
@@ -366,7 +416,7 @@ export function StagedSocialCaptionComposer(props: {
     expectedRequestHash?: string;
     variants?: SocialImageVariant[];
     modelId?: string;
-    aspectRatio?: "4:5" | "9:16";
+    aspectRatio?: SocialPostAspectRatio;
     replaceCompletedVariants?: boolean;
     reviewExistingImages?: boolean;
     repairInstructions?: Partial<Record<SocialImageVariant, string>>;
@@ -386,7 +436,9 @@ export function StagedSocialCaptionComposer(props: {
         : {}),
       requestIdempotencyKey: crypto.randomUUID(),
       modelId,
-      aspectRatio: options?.aspectRatio ?? (imageSet === "video_overlay" ? "9:16" : selectedAspectRatio),
+      aspectRatio:
+        options?.aspectRatio ??
+        (imageSet === "video_overlay" ? "9:16" : effectivePostAspectRatio),
       ...(imageSet === "video_overlay" ? { imageSet } : {}),
       ...(options?.replaceCompletedVariants
         ? { replaceCompletedVariants: true }
@@ -610,7 +662,7 @@ export function StagedSocialCaptionComposer(props: {
             <Text type="supporting" color="secondary">
               ทั้งสามภาพใช้ Caption ภาพต้นทาง ตัวละคร และสินค้าจาก job
               ร่วมกันเป็นภาพโฆษณาใหม่ โดยปรับองค์ประกอบให้ต่างกันอัตโนมัติ
-              ระบบสร้างเป็นภาพแนวตั้ง และคิดเครดิต prompt
+              ระบบสร้างภาพตามอัตราส่วนที่เลือก และคิดเครดิต prompt
               ตามการใช้งานจริงพร้อมเครดิตภาพตามโมเดล
             </Text>
             {!hasCaption ? (
@@ -623,15 +675,26 @@ export function StagedSocialCaptionComposer(props: {
             ) : null}
             <Selector
               label="อัตราส่วนภาพโพสต์"
-              options={[
-                { value: "4:5", label: "4:5 · แนวตั้งสำหรับฟีด" },
-                { value: "9:16", label: "9:16 · แนวตั้งเต็มจอ" },
-              ]}
-              value={selectedAspectRatio}
-              onChange={value => setSelectedAspectRatio(value as "4:5" | "9:16")}
+              options={availablePostAspectRatios}
+              value={effectivePostAspectRatio}
+              onChange={value => {
+                if (!isSocialPostAspectRatio(value)) return;
+                hasChosenAspectRatio.current = true;
+                setSelectedAspectRatio(value);
+                setActionError(null);
+                updateUserPreferences.mutate({
+                  marketplaceAutoReviewSocialPostAspectRatio: value,
+                });
+              }}
               isDisabled={activePostImageJob}
               width="100%"
             />
+            {effectivePostAspectRatio !== selectedAspectRatio ? (
+              <Text type="supporting" color="secondary">
+                ค่าที่จำไว้ {selectedAspectRatio} ไม่รองรับโดยโมเดลนี้
+                รอบนี้จะใช้ {effectivePostAspectRatio}
+              </Text>
+            ) : null}
             <Selector
               label="โมเดล AI สร้างภาพโพสต์"
               options={imageModels.map(model => ({
@@ -733,7 +796,9 @@ export function StagedSocialCaptionComposer(props: {
                                 aspectRatio:
                                   postImages.aspectRatio === "9:16"
                                     ? "9 / 16"
-                                    : "4 / 5",
+                                    : postImages.aspectRatio === "1:1"
+                                      ? "1 / 1"
+                                      : "4 / 5",
                                 borderRadius: "var(--radius-md)",
                                 cursor: "zoom-in",
                                 objectFit: "contain",
