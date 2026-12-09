@@ -29,6 +29,14 @@ Run focused Vitest tests for changed shared/UI/server paths plus a fast syntax/p
 - The test environment printed non-fatal `Could not parse CSS stylesheet` warnings; all selected tests passed.
 - End-to-end generation using a real product through final video is still pending post-integration/runtime verification; these unit and focused integration tests do not prove that external providers produced a final video.
 
+### Integrated deployment verification — 2026-12-09
+
+- Deployed to `legacy-debian-dev` (`smartaihub.app`) from source SHA `9009d0321a5505e632c0d4e2665a85f65f01b709`; release ID `smartspec-web-9009d0321a5505e632c0d4e2665a85f65f01b709-822c05e5b47a`, generation 890, artifact digest `sha256:977e8a6b7a7f5bcc22a8d1bbeecabe4fa27459006676c4462e98b294055edb6c`.
+- Release status verified source and backend revision match, target manifest matches, and the feature strings are present in the deployed Auto Review bundle.
+- `smartspec-web.service` restarted at 11:14:45 +07 on 2026-12-09 and is active/running with exit status 0.
+- Production smoke check: 12 routes reachable, 0 server errors, API health true; website health returned HTTP 200 in 222 ms, SSL valid, and no missing security headers. The smoke audit separately reported no CORS header on `/api/health` and the existing `/404-test-page` fallback returning 200.
+- Authenticated real-product generation through final video remains unverified: no authenticated app session was exposed to this session, and the local computer-use provider was unavailable. No provider generation or publishing was triggered for this check.
+
 ## Risks and coordination
 
 Overlapping Auto Review files have pre-existing uncommitted edits. Do not reset, stash, stage whole-file diffs, or include unrelated changes. Keep the canonical branch/workspace on `main` and serialize stage/commit/push.

@@ -11,8 +11,10 @@
   ],
   "sections_state": {
     "section-01-tips-knowledge-commerce": {
-      "status": "in_progress",
-      "next_action": "Run focused Auto Review and shared contract tests with resource evidence; inspect the task-only staged diff, integrate via the required protected Git path, then deploy and verify legacy-debian-dev."
+      "status": "checkpointed",
+      "next_action": "Implementation and legacy-debian-dev deployment are verified; authenticated real-product generation through final video remains to be exercised when a session is available.",
+      "checkpoint_sha": "9009d0321a5505e632c0d4e2665a85f65f01b709",
+      "merged_main_sha": "9009d0321a5505e632c0d4e2665a85f65f01b709"
     }
   },
   "pre_commit": {
@@ -24,10 +26,14 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-09T02:59:35.867420+00:00",
-  "generation": 3,
-  "updated_at": "2026-12-09T04:03:44.343182+00:00",
+  "generation": 5,
+  "updated_at": "2026-12-09T04:18:56.967427+00:00",
   "progress": {
     "active_section": "section-01-tips-knowledge-commerce",
-    "next_action": "Run focused Auto Review and shared contract tests with resource evidence; inspect the task-only staged diff, integrate via the required protected Git path, then deploy and verify legacy-debian-dev."
+    "next_action": "Implementation and legacy-debian-dev deployment are verified; authenticated real-product generation through final video remains to be exercised when a session is available.",
+    "merged_main_sha": "9009d0321a5505e632c0d4e2665a85f65f01b709",
+    "gaps": [
+      "Authenticated real-product end-to-end generation through final video was not run because this session had no authenticated app session; the visible desktop/browser provider was unavailable."
+    ]
   }
 }
