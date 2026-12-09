@@ -69,3 +69,11 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Integration: commit `c797f01875454e2d189a38cd8099f1eab3a5bc37` is pushed to `origin/main`; fetched `main` and `origin/main` both resolve to this SHA.
 - Verification: focused Vitest batch 7 files / 98 tests passed; worker runtime contract Node tests 3/3 passed; Rust object-position capability test 1/1 passed; staged diff check passed. Vitest emitted existing CSS parser/navigation environment warnings. No provider-backed image or Reel job was triggered.
 - Deployment: not deployed. A development release is still required before the running site and installed worker runtime use this source SHA.
+
+## Active UI checkpoint — social image sections (2026-12-09)
+
+- Objective: make the collapsed image-generation sections easier to scan and distinguish.
+- Implementation: add a visible token-based border to each section and use separate image, clapperboard, and captions icons before the headings.
+- Integration: commit `ff1c217fdec35c87df45116413319c2067b8b066` is pushed to `origin/main`; fetched `main` and `origin/main` match this SHA.
+- Verification: `StagedSocialCaptionComposer.test.tsx` passes 11/11 tests; `git diff --check` passes.
+- Deployment: not deployed. The Dec 9 release-status check showed `smartaihub.app` on release generation 888 / source `de6e1e9215afd8f798e897eef400f20e7ee6d831` (HTTP 200); this UI update needs a later `legacy-debian-dev` release to appear live.
