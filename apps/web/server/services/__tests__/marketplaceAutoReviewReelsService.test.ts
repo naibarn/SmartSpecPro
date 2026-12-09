@@ -7,6 +7,7 @@ import {
   getMarketplaceAutoReviewReelsReadiness,
   hashFacebookReelsContentSnapshot,
   isFacebookReelPublished,
+  retryTransientMediaStorageRead,
   marketplaceAutoReviewReelsWorkerInputSchema,
   resolveUnstartedReelsPublicationStatus,
   selectExecutableFfprobe,
@@ -116,6 +117,7 @@ describe("Auto Review Reel publishing from the final render", () => {
       definition: expect.objectContaining({
         jobType: "social.facebook.reels.publish",
         input: expect.objectContaining({ postId: 15, runId: scope.runId }),
+        retryPolicy: expect.objectContaining({ maxAttempts: 1 }),
       }),
     }));
   });
@@ -228,6 +230,56 @@ describe("Auto Review Reel publishing from the final render", () => {
 });
 
 describe("Marketplace Auto Review Facebook Reels contract", () => {
+  it("retries a TLS stream abort once before returning the staged video", async () => {
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const operation = vi.fn(async (attempt: number) => {
+      if (attempt === 1) {
+        throw Object.assign(new Error("aborted"), {
+          stack: "Error: aborted\n    at TLSSocket.socketCloseListener (node:_http_client:535:19)",
+          bytesRead: 1_024,
+        });
+      }
+      return "verified-video";
+    });
+
+    await expect(retryTransientMediaStorageRead(operation, { sleep })).resolves.toMatchObject({
+      value: "verified-video",
+      attempts: 2,
+    });
+    expect(operation).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry permanent storage errors and preserves a safe diagnostic code", async () => {
+    const operation = vi.fn().mockRejectedValue(new Error("permission denied"));
+
+    await expect(retryTransientMediaStorageRead(operation)).rejects.toMatchObject({
+      code: "MEDIA_STORAGE_READ_FAILED",
+      stage: "storage_read",
+      retryable: false,
+      attempts: 1,
+    });
+    expect(operation).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports exhausted transient storage retries with bounded byte diagnostics", async () => {
+    const operation = vi.fn().mockRejectedValue(Object.assign(new Error("aborted"), {
+      stack: "Error: aborted\n    at TLSSocket.socketCloseListener (node:_http_client:535:19)",
+      bytesRead: 65_536,
+    }));
+    const sleep = vi.fn().mockResolvedValue(undefined);
+
+    await expect(retryTransientMediaStorageRead(operation, { sleep })).rejects.toMatchObject({
+      code: "MEDIA_STORAGE_READ_INTERRUPTED",
+      stage: "storage_read",
+      retryable: true,
+      attempts: 2,
+      bytesRead: 65_536,
+    });
+    expect(operation).toHaveBeenCalledTimes(2);
+    expect(sleep).toHaveBeenCalledTimes(1);
+  });
+
   it("recognizes publication from the publishing phase even when video_status is ready", () => {
     expect(isFacebookReelPublished({
       video_status: "ready",

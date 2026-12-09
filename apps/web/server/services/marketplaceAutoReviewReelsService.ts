@@ -1560,6 +1560,8 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
         ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}),
         idempotencyKey: jobKeys.idempotencyKey,
         activeDedupeKey: jobKeys.activeDedupeKey,
+        // Keep the whole job single-attempt; replay after a Meta request can duplicate a post.
+        // Transient storage reads retry inside preflight, before a Meta session starts.
         retryPolicy: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, jitter: "bounded", deadlineMs: 30 * 60_000, allowedErrorClasses: [] },
         timeoutPolicy: { softTimeoutMs: 15 * 60_000, hardTimeoutMs: 30 * 60_000 },
         // Instagram shares the existing Meta Reel worker path; do not add a
@@ -1596,6 +1598,194 @@ export function selectExecutableFfprobe(
   return candidates.find(candidate => candidate && canExecute(candidate)) ?? "ffprobe";
 }
 
+const MEDIA_STORAGE_READ_MAX_ATTEMPTS = 2;
+const MEDIA_STORAGE_READ_RETRY_BASE_DELAY_MS = 250;
+const TRANSIENT_MEDIA_STORAGE_ERROR_CODES = new Set([
+  "ECONNABORTED",
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "EPIPE",
+  "ETIMEDOUT",
+  "EAI_AGAIN",
+  "ERR_STREAM_PREMATURE_CLOSE",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_SOCKET",
+  "RequestTimeout",
+  "SlowDown",
+  "Throttling",
+  "ServiceUnavailable",
+]);
+
+type MarketplaceReelsPreflightFailureCode =
+  | "MEDIA_STORAGE_READ_FAILED"
+  | "MEDIA_STORAGE_READ_INTERRUPTED"
+  | "MEDIA_PREFLIGHT_FFPROBE_UNAVAILABLE"
+  | "MEDIA_PREFLIGHT_FFPROBE_FAILED"
+  | "MEDIA_PREFLIGHT_INVALID"
+  | "MEDIA_PREFLIGHT_TIMEOUT";
+
+class MarketplaceReelsMediaPreflightError extends Error {
+  readonly code: MarketplaceReelsPreflightFailureCode;
+  readonly stage: "storage_read" | "ffprobe";
+  readonly retryable: boolean;
+  readonly attempts: number;
+  readonly bytesRead?: number;
+  readonly durationMs?: number;
+  readonly exitCode?: number | null;
+
+  constructor(input: {
+    code: MarketplaceReelsPreflightFailureCode;
+    stage: "storage_read" | "ffprobe";
+    retryable: boolean;
+    attempts: number;
+    bytesRead?: number;
+    durationMs?: number;
+    exitCode?: number | null;
+  }) {
+    super(input.code);
+    this.name = "MarketplaceReelsMediaPreflightError";
+    this.code = input.code;
+    this.stage = input.stage;
+    this.retryable = input.retryable;
+    this.attempts = input.attempts;
+    this.bytesRead = input.bytesRead;
+    this.durationMs = input.durationMs;
+    this.exitCode = input.exitCode;
+  }
+}
+
+function errorChain(value: unknown): Record<string, unknown>[] {
+  const chain: Record<string, unknown>[] = [];
+  let current: unknown = value;
+  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth += 1) {
+    const candidate = current as Record<string, unknown>;
+    chain.push(candidate);
+    current = candidate.cause;
+  }
+  return chain;
+}
+
+function nestedBytesRead(error: unknown): number | undefined {
+  for (const candidate of errorChain(error)) {
+    const value = Number(candidate.bytesRead);
+    if (Number.isFinite(value) && value >= 0) return value;
+  }
+  return undefined;
+}
+
+export function isTransientMediaStorageReadError(error: unknown): boolean {
+  return errorChain(error).some(candidate => {
+    const code = String(candidate.code ?? candidate.Code ?? "");
+    const name = String(candidate.name ?? "");
+    const message = String(candidate.message ?? "").toLowerCase();
+    const stack = String(candidate.stack ?? "");
+    const response = candidate.$metadata && typeof candidate.$metadata === "object"
+      ? candidate.$metadata as Record<string, unknown>
+      : {};
+    const statusCode = Number(response.httpStatusCode);
+
+    return TRANSIENT_MEDIA_STORAGE_ERROR_CODES.has(code) ||
+      [408, 425, 429, 500, 502, 503, 504].includes(statusCode) ||
+      ["TimeoutError", "RequestTimeout", "SlowDown", "Throttling", "ServiceUnavailable"].includes(name) ||
+      /socket hang up|connection reset|connection closed|premature close|timed out/.test(message) ||
+      (message === "aborted" && /TLSSocket\.socketCloseListener/.test(stack));
+  });
+}
+
+export async function retryTransientMediaStorageRead<T>(
+  operation: (attempt: number) => Promise<T>,
+  options: {
+    sleep?: (milliseconds: number) => Promise<void>;
+    onRetry?: (input: { attempt: number; maxAttempts: number; bytesRead?: number }) => void;
+  } = {},
+): Promise<{ value: T; attempts: number; durationMs: number }> {
+  const sleep = options.sleep ?? (milliseconds => new Promise<void>(resolve => setTimeout(resolve, milliseconds)));
+  const startedAt = Date.now();
+
+  for (let attempt = 1; attempt <= MEDIA_STORAGE_READ_MAX_ATTEMPTS; attempt += 1) {
+    try {
+      return { value: await operation(attempt), attempts: attempt, durationMs: Date.now() - startedAt };
+    } catch (error) {
+      if (error instanceof TRPCError) throw error;
+
+      const retryable = isTransientMediaStorageReadError(error);
+      const bytesRead = nestedBytesRead(error);
+      if (retryable && attempt < MEDIA_STORAGE_READ_MAX_ATTEMPTS) {
+        options.onRetry?.({ attempt, maxAttempts: MEDIA_STORAGE_READ_MAX_ATTEMPTS, bytesRead });
+        const jitterMs = Math.floor(Math.random() * 101);
+        await sleep(MEDIA_STORAGE_READ_RETRY_BASE_DELAY_MS * attempt + jitterMs);
+        continue;
+      }
+
+      throw new MarketplaceReelsMediaPreflightError({
+        code: retryable ? "MEDIA_STORAGE_READ_INTERRUPTED" : "MEDIA_STORAGE_READ_FAILED",
+        stage: "storage_read",
+        retryable,
+        attempts: attempt,
+        bytesRead,
+        durationMs: Date.now() - startedAt,
+      });
+    }
+  }
+
+  throw new MarketplaceReelsMediaPreflightError({
+    code: "MEDIA_STORAGE_READ_FAILED",
+    stage: "storage_read",
+    retryable: false,
+    attempts: MEDIA_STORAGE_READ_MAX_ATTEMPTS,
+    durationMs: Date.now() - startedAt,
+  });
+}
+
+function preflightFailureDetails(error: unknown): {
+  code: string;
+  stage: string;
+  retryable: boolean;
+  attempts: number;
+  bytesRead?: number;
+  durationMs?: number;
+  exitCode?: number | null;
+  userMessage: string;
+} {
+  const codedError = error instanceof TRPCError
+    ? error.message.match(/^([A-Z0-9_]+):/)?.[1]
+    : undefined;
+  const typedError = error instanceof MarketplaceReelsMediaPreflightError ? error : null;
+  const code = typedError?.code ?? codedError ?? "MEDIA_PREFLIGHT_FAILED";
+  const stageByCode: Record<string, string> = {
+    RENDER_ARTIFACT_STORAGE_MISMATCH: "storage_metadata",
+    RENDER_ARTIFACT_INTEGRITY_FAILED: "integrity_check",
+    FACEBOOK_REELS_MEDIA_UNSUPPORTED: "media_validation",
+  };
+  const stage = typedError?.stage ?? stageByCode[code] ??
+    (code.startsWith("RENDER_ARTIFACT") ? "artifact_validation" :
+      code.startsWith("MEDIA_PREFLIGHT") ? "ffprobe" : "preflight");
+  const userMessages: Record<string, string> = {
+    MEDIA_STORAGE_READ_INTERRUPTED: "The final video could not be read from storage after an automatic retry. No Facebook upload was started. Check storage availability, then retry publishing.",
+    MEDIA_STORAGE_READ_FAILED: "The final video could not be read from storage. No Facebook upload was started. Check storage availability, then retry publishing.",
+    MEDIA_PREFLIGHT_TIMEOUT: "The final video took too long to inspect. No Facebook upload was started. Check the render, then retry publishing.",
+    MEDIA_PREFLIGHT_FFPROBE_UNAVAILABLE: "Video inspection is unavailable on the publishing worker. No Facebook upload was started; contact support.",
+    MEDIA_PREFLIGHT_FFPROBE_FAILED: "The final video could not be inspected. No Facebook upload was started. Render the video again, then retry publishing.",
+    MEDIA_PREFLIGHT_INVALID: "The final video could not be inspected. No Facebook upload was started. Render the video again, then retry publishing.",
+    FACEBOOK_REELS_MEDIA_UNSUPPORTED: "The final video does not meet Facebook Reel format requirements. No Facebook upload was started.",
+    RENDER_ARTIFACT_STORAGE_MISMATCH: "The stored final video is missing or its file metadata changed. No Facebook upload was started. Render the video again, then retry publishing.",
+    RENDER_ARTIFACT_INTEGRITY_FAILED: "The final video's size or checksum did not match its verified metadata. No Facebook upload was started. Render the video again, then retry publishing.",
+    RENDER_ARTIFACT_INTEGRITY_METADATA_MISSING: "The final video is missing verified file metadata. No Facebook upload was started. Render the video again, then retry publishing.",
+  };
+  const userMessage = userMessages[code] ?? "The final video failed the publishing preflight. No Facebook upload was started.";
+
+  return {
+    code,
+    stage,
+    retryable: typedError?.retryable ?? false,
+    attempts: typedError?.attempts ?? 1,
+    ...(typedError?.bytesRead !== undefined ? { bytesRead: typedError.bytesRead } : {}),
+    ...(typedError?.durationMs !== undefined ? { durationMs: typedError.durationMs } : {}),
+    ...(typedError?.exitCode !== undefined ? { exitCode: typedError.exitCode } : {}),
+    userMessage,
+  };
+}
+
 function resolveFfprobe(): string {
   return selectExecutableFfprobe([
     process.env.FFPROBE_PATH,
@@ -1612,29 +1802,75 @@ async function stageAndInspectArtifact(input: {
   aspectRatio?: "9:16" | "1:1";
   maxDurationSeconds?: number;
 }) {
-  const stored = await storageStreamFile(input.storageRef);
-  if (!stored || stored.isPartial || stored.contentType !== "video/mp4" || stored.totalLength !== input.expectedSize) {
-    fail("RENDER_ARTIFACT_STORAGE_MISMATCH", "Private MP4 object size or content type differs from its verified artifact metadata");
-  }
   const directory = await mkdtemp(join(tmpdir(), "facebook-reels-"));
-  const filePath = join(directory, "final-video.mp4");
-  const digest = createHash("sha256");
-  let byteCount = 0;
-  const meter = new Transform({ transform(chunk, _encoding, callback) { byteCount += chunk.length; digest.update(chunk); callback(null, chunk); } });
-  const source = stored.stream instanceof Readable ? stored.stream : Readable.fromWeb(stored.stream as ReadableStream<Uint8Array>);
   try {
-    await pipeline(source, meter, createWriteStream(filePath, { flags: "wx" }));
-    const checksum = digest.digest("hex");
+    const stagedRead = await retryTransientMediaStorageRead(async attempt => {
+      const stored = await storageStreamFile(input.storageRef);
+      if (!stored || stored.isPartial || stored.contentType !== "video/mp4" || stored.totalLength !== input.expectedSize) {
+        fail("RENDER_ARTIFACT_STORAGE_MISMATCH", "Private MP4 object size or content type differs from its verified artifact metadata");
+      }
+      const filePath = join(directory, `final-video-${attempt}.mp4`);
+      const digest = createHash("sha256");
+      let byteCount = 0;
+      const meter = new Transform({ transform(chunk, _encoding, callback) { byteCount += chunk.length; digest.update(chunk); callback(null, chunk); } });
+      const source = stored.stream instanceof Readable ? stored.stream : Readable.fromWeb(stored.stream as ReadableStream<Uint8Array>);
+      try {
+        await pipeline(source, meter, createWriteStream(filePath, { flags: "wx" }));
+      } catch (error) {
+        await rm(filePath, { force: true }).catch(() => undefined);
+        const enrichedError = new Error("Storage object stream interrupted", { cause: error });
+        Object.assign(enrichedError, { bytesRead: byteCount });
+        throw enrichedError;
+      }
+      return { filePath, byteCount, checksum: digest.digest("hex") };
+    }, {
+      onRetry: detail => console.warn("[marketplace-auto-review] retrying final video storage read", {
+        stage: "storage_read",
+        attempt: detail.attempt,
+        maxAttempts: detail.maxAttempts,
+        bytesRead: detail.bytesRead ?? 0,
+      }),
+    });
+    const { filePath, byteCount, checksum } = stagedRead.value;
+    if (stagedRead.attempts > 1) {
+      console.info("[marketplace-auto-review] final video storage read recovered", {
+        stage: "storage_read",
+        attempts: stagedRead.attempts,
+        durationMs: stagedRead.durationMs,
+        bytesRead: byteCount,
+      });
+    }
     if (byteCount !== input.expectedSize || checksum !== input.expectedChecksum || byteCount > MAX_REELS_BYTES) {
       fail("RENDER_ARTIFACT_INTEGRITY_FAILED", "Final video checksum or size verification failed");
     }
+    const probeStartedAt = Date.now();
     const probe = await new Promise<Record<string, any>>((resolve, reject) => {
       const child = spawn(resolveFfprobe(), ["-v", "error", "-show_streams", "-show_format", "-of", "json", filePath], { stdio: ["ignore", "pipe", "ignore"] });
       let stdout = "";
-      const timeout = setTimeout(() => { child.kill("SIGKILL"); reject(new Error("MEDIA_PREFLIGHT_TIMEOUT")); }, 10_000);
+      const timeout = setTimeout(() => {
+        child.kill("SIGKILL");
+        reject(new MarketplaceReelsMediaPreflightError({ code: "MEDIA_PREFLIGHT_TIMEOUT", stage: "ffprobe", retryable: false, attempts: 1, durationMs: Date.now() - probeStartedAt }));
+      }, 10_000);
       child.stdout?.on("data", chunk => { stdout += chunk.toString(); });
-      child.on("error", error => { clearTimeout(timeout); reject(error); });
-      child.on("close", code => { clearTimeout(timeout); if (code !== 0) reject(new Error("MEDIA_PREFLIGHT_FAILED")); else { try { resolve(JSON.parse(stdout)); } catch { reject(new Error("MEDIA_PREFLIGHT_INVALID")); } } });
+      child.on("error", error => {
+        clearTimeout(timeout);
+        const code = (error as NodeJS.ErrnoException).code === "ENOENT"
+          ? "MEDIA_PREFLIGHT_FFPROBE_UNAVAILABLE"
+          : "MEDIA_PREFLIGHT_FFPROBE_FAILED";
+        reject(new MarketplaceReelsMediaPreflightError({ code, stage: "ffprobe", retryable: false, attempts: 1, durationMs: Date.now() - probeStartedAt }));
+      });
+      child.on("close", code => {
+        clearTimeout(timeout);
+        if (code !== 0) {
+          reject(new MarketplaceReelsMediaPreflightError({ code: "MEDIA_PREFLIGHT_FFPROBE_FAILED", stage: "ffprobe", retryable: false, attempts: 1, durationMs: Date.now() - probeStartedAt, exitCode: code }));
+          return;
+        }
+        try {
+          resolve(JSON.parse(stdout));
+        } catch {
+          reject(new MarketplaceReelsMediaPreflightError({ code: "MEDIA_PREFLIGHT_INVALID", stage: "ffprobe", retryable: false, attempts: 1, durationMs: Date.now() - probeStartedAt }));
+        }
+      });
     });
     const streams = Array.isArray(probe.streams) ? probe.streams : [];
     const video = streams.find((stream: any) => stream.codec_type === "video");
@@ -1656,7 +1892,17 @@ async function stageAndInspectArtifact(input: {
       width < 540 || height < 960 || Math.abs(width / height - expectedAspectRatio) > 0.01 ||
       frameRate < 23 || frameRate > 61 || (audio && audio.codec_name !== "aac")
     ) fail("FACEBOOK_REELS_MEDIA_UNSUPPORTED", `Video must be H.264 MP4, ${aspectRatio}, with supported frame rate and AAC audio when present`);
-    return { directory, filePath, byteCount, checksum, width, height, duration, frameRate, hasAudio: Boolean(audio) };
+    return {
+      directory,
+      filePath,
+      byteCount,
+      checksum,
+      width,
+      height,
+      duration,
+      frameRate,
+      hasAudio: Boolean(audio),
+    };
   } catch (error) {
     await rm(directory, { recursive: true, force: true }).catch(() => undefined);
     throw error;
@@ -1974,11 +2220,23 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
       aspectRatio: pkg.composition?.compositionMode === "split_screen" ? "1:1" : "9:16",
     });
   } catch (error) {
+    const failure = preflightFailureDetails(error);
+    console.error("[marketplace-auto-review] final video preflight failed", {
+      postId: input.postId,
+      runId: input.runId,
+      stage: failure.stage,
+      code: failure.code,
+      retryable: failure.retryable,
+      attempts: failure.attempts,
+      ...(failure.bytesRead !== undefined ? { bytesRead: failure.bytesRead } : {}),
+      ...(failure.durationMs !== undefined ? { durationMs: failure.durationMs } : {}),
+      ...(failure.exitCode !== undefined ? { ffprobeExitCode: failure.exitCode } : {}),
+    });
     await patchMetadata({
-      failureCode: error instanceof TRPCError ? error.message.slice(0, 120) : "MEDIA_PREFLIGHT_FAILED",
+      failureCode: failure.code,
       reconciliation: { state: "not_started", checkedAt: new Date().toISOString() },
     }, "failed");
-    await db.update(socialPosts).set({ status: "failed", errorMessage: "Final video failed the publishing preflight. Auto Review was not changed.", updatedAt: new Date() }).where(eq(socialPosts.id, input.postId));
+    await db.update(socialPosts).set({ status: "failed", errorMessage: failure.userMessage, updatedAt: new Date() }).where(eq(socialPosts.id, input.postId));
     throw error;
   }
   let offset = 0;
