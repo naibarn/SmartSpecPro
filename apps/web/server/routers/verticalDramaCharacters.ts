@@ -22,7 +22,7 @@
 
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { router, protectedProcedure } from "../_core/trpc";
 import type { TrpcContext } from "../_core/context";
 import { requireFeatureFlag } from "../middleware/requireFeatureFlag";
@@ -3473,6 +3473,122 @@ export const verticalDramaCharactersRouter = router({
       }
 
       return { character: characterRowToDto(character) };
+    }),
+
+  /** Suggest a concise label for an uploaded character look image. The image
+   * must be an owner-scoped media asset; the model only names visible styling
+   * and does not create or mutate a character row. */
+  suggestCharacterVariantLabel: verticalDramaProcedure
+    .input(
+      seriesScope.extend({
+        parentCharacterId: z.string().min(1),
+        mediaAssetId: z.string().min(1),
+        variantType: z.enum(["outfit", "age_stage"]),
+        language: z.enum(["th", "en"]).default("th"),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const tenantId = requireTenantId(ctx.tenantId);
+      const userId = ctx.user.id;
+      const seriesId = parseId(input.seriesId, "series id");
+      const parentCharacterId = parseId(
+        input.parentCharacterId,
+        "parent character id"
+      );
+      const mediaAssetId = parseId(input.mediaAssetId, "media asset id");
+      await loadOwnedSeries(tenantId, userId, seriesId);
+      const parent = await loadOwnedCharacter(
+        tenantId,
+        userId,
+        seriesId,
+        parentCharacterId
+      );
+      const [asset] = await db
+        .select({
+          originalUrl: mediaAssets.originalUrl,
+          storageKey: mediaAssets.storageKey,
+          mimeType: mediaAssets.mimeType,
+        })
+        .from(mediaAssets)
+        .where(
+          and(
+            eq(mediaAssets.id, mediaAssetId),
+            eq(mediaAssets.tenantId, tenantId),
+            eq(mediaAssets.userId, userId),
+            ne(mediaAssets.status, "expired")
+          )
+        )
+        .limit(1);
+      if (!asset || !asset.mimeType.toLowerCase().startsWith("image/")) {
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Look image not found",
+        });
+      }
+      const assetUrl =
+        asset.originalUrl ??
+        (asset.storageKey
+          ? `/api/storage/files/${encodeURI(asset.storageKey)}`
+          : null);
+      if (!assetUrl) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Look image is unavailable",
+        });
+      }
+      const [imageUrl] =
+        (await resolveExternalMediaReferenceUrls(
+          [assetUrl],
+          { userId, tenantId },
+          ctx.publicUrl
+        )) ?? [];
+      if (!imageUrl) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "Look image is unavailable",
+        });
+      }
+
+      try {
+        const { suggestVerticalDramaCharacterLookLabel } = await import(
+          "../services/verticalDramaCharacterLookSuggestion"
+        );
+        return await suggestVerticalDramaCharacterLookLabel({
+          tenantId,
+          userId,
+          seriesId,
+          parentCharacterId,
+          mediaAssetId,
+          characterName: parent.name,
+          characterRole: parent.role ?? undefined,
+          variantType: input.variantType,
+          imageUrl,
+          language: input.language,
+          publicUrl: ctx.publicUrl,
+        });
+      } catch (error) {
+        const code = error instanceof Error ? error.message : "";
+        if (code === "VD_LOOK_LABEL_INSUFFICIENT_CREDITS") {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "Insufficient credits to suggest a look name",
+          });
+        }
+        if (code === "VD_LOOK_LABEL_NO_VISION_MODEL") {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "No vision model is available to suggest a look name",
+          });
+        }
+        debugError(
+          "[VerticalDramaCharacters] Look label suggestion failed",
+          error
+        );
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message: "Could not suggest a look name from this image",
+        });
+      }
     }),
 
   /**

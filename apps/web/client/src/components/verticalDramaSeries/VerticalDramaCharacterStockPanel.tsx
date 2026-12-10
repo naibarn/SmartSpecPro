@@ -3876,14 +3876,25 @@ export function VerticalDramaCharacterStockPanel({
   >(null);
   const [variantReferenceResolving, setVariantReferenceResolving] =
     useState(false);
+  const [variantLabelSuggesting, setVariantLabelSuggesting] = useState(false);
   const [variantReferenceDragOver, setVariantReferenceDragOver] =
     useState(false);
   const variantReferenceInputRef = useRef<HTMLInputElement>(null);
+  const variantLabelManuallyEditedRef = useRef(false);
+  const variantLabelSuggestionRequestRef = useRef(0);
+  const variantLabelEditVersionRef = useRef(0);
+  const variantDialogSessionRef = useRef(0);
 
   const openVariantDialog = (character: {
     characterId: string;
     name: string;
   }) => {
+    variantDialogSessionRef.current += 1;
+    variantLabelSuggestionRequestRef.current += 1;
+    variantLabelEditVersionRef.current += 1;
+    variantLabelManuallyEditedRef.current = false;
+    setVariantLabelSuggesting(false);
+    setVariantReferenceResolving(false);
     setVariantDialogCharacter(character);
     setVariantLabelInput("");
     setVariantTypeInput("outfit");
@@ -3897,6 +3908,12 @@ export function VerticalDramaCharacterStockPanel({
     age?: number,
     customInstruction?: string
   ) => {
+    variantDialogSessionRef.current += 1;
+    variantLabelSuggestionRequestRef.current += 1;
+    variantLabelEditVersionRef.current += 1;
+    variantLabelManuallyEditedRef.current = true;
+    setVariantLabelSuggesting(false);
+    setVariantReferenceResolving(false);
     setVariantDialogCharacter(character);
     setVariantLabelInput(age ? `วัยเด็ก ${age} ขวบ` : "วัยเด็ก");
     setVariantTypeInput("age_stage");
@@ -3931,7 +3948,14 @@ export function VerticalDramaCharacterStockPanel({
     );
     return true;
   };
-  const closeVariantDialog = () => setVariantDialogCharacter(null);
+  const closeVariantDialog = () => {
+    variantDialogSessionRef.current += 1;
+    variantLabelSuggestionRequestRef.current += 1;
+    variantLabelEditVersionRef.current += 1;
+    setVariantLabelSuggesting(false);
+    setVariantReferenceResolving(false);
+    setVariantDialogCharacter(null);
+  };
 
   /**
    * "สร้างภาพใหม่ของลุคนี้" dialog
@@ -4439,6 +4463,9 @@ export function VerticalDramaCharacterStockPanel({
         }
       },
     });
+
+  const suggestCharacterVariantLabelMutation =
+    trpc.verticalDramaCharacters.suggestCharacterVariantLabel.useMutation();
   const startLookPromptPreviewRef = useRef<
     ((params: {
       characterId: string;
@@ -6151,14 +6178,19 @@ export function VerticalDramaCharacterStockPanel({
   const makeReferenceAttachHandlers = (
     setMediaAssetId: (id: string | null) => void,
     setPreviewUrl: (url: string | null) => void,
-    setResolving: (resolving: boolean) => void
+    setResolving: (resolving: boolean) => void,
+    onResolved?: (mediaAssetId: string) => void
   ) => {
+    const dialogSessionId = variantDialogSessionRef.current;
     const resolve = async (url: string) => {
+      if (dialogSessionId !== variantDialogSessionRef.current) return;
       setResolving(true);
       try {
         const mediaAssetId = await resolveReferenceImageToMediaAssetId(url);
+        if (dialogSessionId !== variantDialogSessionRef.current) return;
         setMediaAssetId(mediaAssetId);
         setPreviewUrl(url);
+        onResolved?.(mediaAssetId);
       } catch (err) {
         toast.error(
           err instanceof Error
@@ -6166,7 +6198,9 @@ export function VerticalDramaCharacterStockPanel({
             : t(lang, "นำเข้าอ้างอิงไม่สำเร็จ", "Failed to import reference")
         );
       } finally {
-        setResolving(false);
+        if (dialogSessionId === variantDialogSessionRef.current) {
+          setResolving(false);
+        }
       }
     };
     const handleDrop = (event: React.DragEvent) => {
@@ -6229,10 +6263,68 @@ export function VerticalDramaCharacterStockPanel({
     return { handleDrop, handleFileInput };
   };
 
+  const handleVariantReferenceResolved = async (mediaAssetId: string) => {
+    const parent = variantDialogCharacter;
+    const wasLabelBlank = !variantLabelInput.trim();
+    if (
+      !parent ||
+      (variantLabelManuallyEditedRef.current && !wasLabelBlank)
+    ) {
+      return;
+    }
+
+    const requestId = ++variantLabelSuggestionRequestRef.current;
+    const editVersion = variantLabelEditVersionRef.current;
+    const existingLookCount = (characters as VdCharacterListItem[]).filter(
+      candidate => candidate.parentCharacterId === parent.characterId
+    ).length;
+    const lookNumber = existingLookCount + 1;
+    const fallbackLabel =
+      variantTypeInput === "age_stage"
+        ? t(lang, `ช่วงวัยใหม่ ${lookNumber}`, `New age stage ${lookNumber}`)
+        : t(lang, `ชุดใหม่ ${lookNumber}`, `New look ${lookNumber}`);
+    if (!variantLabelManuallyEditedRef.current || wasLabelBlank) {
+      setVariantLabelInput(fallbackLabel);
+    }
+    setVariantLabelSuggesting(true);
+
+    try {
+      const suggestion =
+        await suggestCharacterVariantLabelMutation.mutateAsync({
+          seriesId,
+          parentCharacterId: parent.characterId,
+          mediaAssetId,
+          variantType: variantTypeInput,
+          language: lang,
+        });
+      if (
+        requestId === variantLabelSuggestionRequestRef.current &&
+        editVersion === variantLabelEditVersionRef.current
+      ) {
+        setVariantLabelInput(suggestion.suggestedLabel);
+      }
+    } catch {
+      if (requestId === variantLabelSuggestionRequestRef.current) {
+        toast.error(
+          t(
+            lang,
+            "อัปโหลดภาพแล้ว แต่แนะนำชื่อลุคด้วย AI ไม่สำเร็จ คุณแก้ชื่อสำรองได้เลย",
+            "Image uploaded, but AI could not suggest a look name. You can edit the fallback name."
+          )
+        );
+      }
+    } finally {
+      if (requestId === variantLabelSuggestionRequestRef.current) {
+        setVariantLabelSuggesting(false);
+      }
+    }
+  };
+
   const variantReferenceHandlers = makeReferenceAttachHandlers(
     setVariantReferenceMediaAssetId,
     setVariantReferencePreviewUrl,
-    setVariantReferenceResolving
+    setVariantReferenceResolving,
+    handleVariantReferenceResolved
   );
 
   const characters = listQuery.data?.characters ?? [];
@@ -13210,10 +13302,35 @@ export function VerticalDramaCharacterStockPanel({
               <Input
                 id="vd-variant-label"
                 value={variantLabelInput}
-                onChange={e => setVariantLabelInput(e.target.value)}
-                placeholder={t(lang, "เช่น ชุดทำงาน", "e.g. Work outfit")}
+                placeholder={t(
+                  lang,
+                  "อัปโหลดภาพเพื่อให้ AI ช่วยตั้งชื่อ หรือพิมพ์ชื่อเอง",
+                  "Upload an image for an AI name suggestion, or enter a name"
+                )}
                 maxLength={64}
+                onChange={event => {
+                  variantLabelManuallyEditedRef.current = true;
+                  variantLabelEditVersionRef.current += 1;
+                  setVariantLabelInput(event.target.value);
+                }}
               />
+              {variantLabelSuggesting && (
+                <p
+                  className="flex items-center gap-1.5 text-[11px] text-muted-foreground"
+                  role="status"
+                  data-testid="vd-variant-label-suggesting"
+                >
+                  <Loader2
+                    aria-hidden="true"
+                    className="h-3 w-3 animate-spin"
+                  />
+                  {t(
+                    lang,
+                    "กำลังวิเคราะห์ภาพและเสนอชื่อลุค…",
+                    "Analyzing image and suggesting a look name…"
+                  )}
+                </p>
+              )}
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="vd-variant-type" className="text-xs">
@@ -13314,10 +13431,17 @@ export function VerticalDramaCharacterStockPanel({
               <Label className="text-xs">
                 {t(
                   lang,
-                  "ภาพอ้างอิง (ไม่บังคับ)",
-                  "Reference image (optional)"
+                  "ภาพลุค (ไม่บังคับ)",
+                  "Look image (optional)"
                 )}
               </Label>
+              <p className="text-[11px] text-muted-foreground">
+                {t(
+                  lang,
+                  "อัปโหลดภาพเพื่อเพิ่มเป็นภาพของลุคนี้โดยตรง และให้ AI ช่วยตั้งชื่อ (อาจใช้เครดิต) ชื่อที่แนะนำแก้ไขได้",
+                  "Upload an image to use directly for this look. AI will suggest an editable name and may use credits."
+                )}
+              </p>
               <div
                 onDragOver={event => {
                   event.preventDefault();
@@ -13435,6 +13559,8 @@ export function VerticalDramaCharacterStockPanel({
               disabled={
                 !variantDialogCharacter ||
                 variantLabelInput.trim() === "" ||
+                variantReferenceResolving ||
+                variantLabelSuggesting ||
                 createVariantMutation.isPending
               }
               onClick={() => {
