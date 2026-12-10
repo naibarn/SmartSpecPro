@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `34`
-- Updated (UTC): `2026-12-10T18:22:04.888625+00:00`
+- State generation: `38`
+- Updated (UTC): `2026-12-10T19:22:39.737831+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/330-smartaihub-social-growth-intelligence/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0`
+- Latest recorded merged Main SHA: `acd79fbb8cdde48b5974d147547d002d7e0c3feb`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-10-final-validation-and-acceptance`
-- Next action: Implementation phases 01–09 are integrated and deployed at 3a003a3. Focused code/DB verification and source-availability fallback checks pass. Keep section 10 in progress; run one consolidated authenticated real-data UI/API and screenshot acceptance round after a valid DEV session and working browser provider are available. Current ledger has 25 PASS, 47 PARTIAL, and 7 VALIDATION_PENDING rows; review the remaining partial criteria and promote only with criterion-specific evidence.
+- Next action: Close the remaining 23 source/automated criteria with criterion-level evidence, keep browser acceptance deferred, then run one final authenticated real-data UI/API and screenshot round when authorized DEV access and a working browser provider are available.
 
 ## Sections
 
@@ -26,11 +26,12 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-07-daily-content-planning | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | Daily plan and action lifecycle are integrated; migrations 0473–0474 applied to local development smartspec; focused tests passed. Continue with the already integrated Auto Review context and opt-in automation sections before final acceptance. |
 | section-08-auto-review-context-and-preparation | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | Optional Social Growth context now reaches the existing Auto Review pipeline; invalid context falls back to the legacy request. Verify exact-SHA deployment and final browser acceptance in section 10. |
 | section-09-continuous-feedback-and-automation | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0 | 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0 | Section 09 implementation and optional analytics-source degradation fix are integrated/deployed at 3a003a3. Continue Section 10 by reconciling criterion-specific partials and run one consolidated authenticated browser/runtime acceptance round at the end. |
-| section-10-final-validation-and-acceptance | in_progress | — | /mnt/SmartSpecDev/projects/SmartSpecPro | — | — | Implementation phases 01–09 are integrated and deployed at 3a003a3. Focused code/DB verification and source-availability fallback checks pass. Keep section 10 in progress; run one consolidated authenticated real-data UI/API and screenshot acceptance round after a valid DEV session and working browser provider are available. Current ledger has 25 PASS, 47 PARTIAL, and 7 VALIDATION_PENDING rows; review the remaining partial criteria and promote only with criterion-specific evidence. |
+| section-10-final-validation-and-acceptance | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | acd79fbb8cdde48b5974d147547d002d7e0c3feb | acd79fbb8cdde48b5974d147547d002d7e0c3feb | Close the remaining 23 source/automated criteria with criterion-level evidence, keep browser acceptance deferred, then run one final authenticated real-data UI/API and screenshot round when authorized DEV access and a working browser provider are available. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
 - Authenticated real-data UI/API and screenshot acceptance is pending: configured DEV password is invalid and account has 2FA; Orca browser sidecar exited with code 1. Defer one consolidated browser/user acceptance round as requested; do not alter credentials or 2FA.
+- Authenticated browser and real-user acceptance is intentionally deferred until all implementation and automated evidence work is complete.
 
 ## Resume
 

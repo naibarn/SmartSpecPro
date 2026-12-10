@@ -1,10 +1,12 @@
 {
   "acceptance": {
     "evidence": [
-      "Implementation Sections 01–09 and development deployment are complete at 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0.",
-      "The final browser attempt failed before authenticated UI navigation because the Orca computer sidecar exited with code 1.",
-      "DEV login preflight found a password mismatch and enabled 2FA; the configured guard identity has no DEV user row. No credential or 2FA setting was changed. No content was published and no paid video job was created.",
-      "SPEC-330 remains NOT_ACCEPTED; 47 requirement rows are PARTIAL and seven authenticated-runtime requirements are VALIDATION_PENDING."
+      "Implementation phases 01–09 and runtime fixes are integrated; current canonical test/source SHA is acd79fbb8cdde48b5974d147547d002d7e0c3feb and deployed runtime code SHA is 07fa95a.",
+      "Canonical ledger has 49 PASS, 23 PARTIAL, 0 OPEN, and 7 VALIDATION_PENDING rows; acceptance remains partial and completion_eligible is false.",
+      "No browser or real-user acceptance was attempted in this update, following the request to defer it until the final round.",
+      "A prior pre-deferral attempt failed before navigation because the Orca computer sidecar exited with code 1; the available DEV credentials lacked a valid authenticated session with 2FA. No credentials or 2FA settings were changed.",
+      "No content was published and no paid video job was created.",
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
     ],
     "required": true,
     "status": "PARTIAL"
@@ -34,31 +36,31 @@
     }
   ],
   "concurrency": {
-    "expected_canonical_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+    "expected_canonical_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
     "expected_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6"
   },
   "continuation": {
-    "next_action": "Implementation Sections 01–09 are integrated and deployed at 3a003a3. Close the criterion-level service/integration evidence gaps recorded on the 47 PARTIAL requirements. Then, when an authorized DEV session and a functioning Orca browser provider are available, perform one authenticated real-data UI/API and screenshot round for the seven VALIDATION_PENDING requirements; do not alter credentials or bypass 2FA.",
+    "next_action": "Sections 01–09 are integrated and runtime code is deployed at 07fa95a; latest canonical test/source checkpoint is acd79fb. Continue the remaining 23 automated/source criteria without browser acceptance. After those are complete, perform one authenticated real-data UI/API and screenshot round for the seven VALIDATION_PENDING requirements.",
     "next_ready_workunit": "section-10-final-validation-and-acceptance",
-    "reactivation_predicate": "Reopen section-10-final-validation-and-acceptance when both the authenticated DEV session and working browser provider are available.",
+    "reactivation_predicate": "Resume section-10-final-validation-and-acceptance after the source/test evidence review is complete; run the one browser round only when both authorized DEV access and a functioning browser provider are available.",
     "resume_point": "SECTION_10",
-    "waiting_predicate": "An authorized DEV session is available and the Orca computer/browser sidecar can open and inspect smartaihub.app."
+    "waiting_predicate": "Automated implementation/evidence work is complete and one final acceptance session has both an authorized DEV login and a functioning Orca browser provider."
   },
   "continuation_assessment": {
     "confidence": "HIGH",
     "decision": "VALIDATION_ONLY",
     "evidence": [
-      "Implementation Sections 01–09 are integrated and deployed at 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0.",
-      "Canonical requirement ledger now has 25 PASS, 47 PARTIAL, 0 OPEN and 7 VALIDATION_PENDING rows; no evidence rows remain stale.",
-      "Focused automated evidence totals 11 files / 45 passing tests at the current SHA; drizzle-kit check and canonical build passed.",
-      "The exact-SHA legacy development release is healthy and public health is HTTP 200.",
-      "Authenticated UI acceptance could not start because the Orca computer sidecar exited with code 1; no valid DEV session was available and credentials/2FA were not changed."
+      "Implementation Sections 01–09 and the runtime code are integrated at 07fa95a7c16d28e6dbef108d55f29a7f0d265850; latest test/source checkpoint is acd79fbb8cdde48b5974d147547d002d7e0c3feb.",
+      "Canonical requirement ledger has 49 PASS, 23 PARTIAL, 0 OPEN, and 7 VALIDATION_PENDING rows; all PASS evidence is fresh and bound to acd79fbb8cdde48b5974d147547d002d7e0c3feb.",
+      "Focused automated evidence totals 16 files / 66 Vitest tests plus 1 Companion file / 2 tests at acd79fbb8cdde48b5974d147547d002d7e0c3feb; drizzle-kit check passed.",
+      "The exact-SHA legacy runtime release at 07fa95a is healthy; later commits contain tests only and do not change runtime code.",
+      "Authenticated acceptance and screenshots are intentionally deferred to the single final round; the earlier pre-deferral attempt failed before navigation and did not change credentials or 2FA."
     ],
-    "next_action": "Close the criterion-specific service/integration tests recorded on the 47 PARTIAL rows. Preserve the seven authenticated-runtime requirements as VALIDATION_PENDING until a valid DEV session and working browser provider allow the one final real-data UI/API and screenshot round.",
-    "rationale": "All planned implementation phases are integrated and deployed, but SPEC-330 is not accepted. The remaining 47 PARTIAL rows need criterion-level service/integration evidence; seven separate rows require authenticated real-tenant browser evidence. The single final browser attempt failed before navigation because the computer sidecar exited with code 1. Preserve VALIDATION_PENDING and completion_eligible=false.",
+    "next_action": "Close the remaining 23 criterion-level source/automated evidence gaps without browser acceptance. Once implementation and automated evidence work is complete, perform one authenticated real-data UI/API and screenshot round for the seven VALIDATION_PENDING requirements.",
+    "rationale": "All implementation phases are integrated; runtime code is deployed and test-only checkpoints are integrated. SPEC-330 is not accepted: 23 PARTIAL criteria still need complete criterion-level evidence, while seven authenticated real-tenant browser checks remain VALIDATION_PENDING until the one final round. Preserve completion_eligible=false.",
     "residual_requirements": [
-      "Complete the criterion-specific service/integration coverage and evidence for the 47 PARTIAL requirements, including handoff replay/TTL, plan/action persistence, execution-time automation rechecks, and worker recovery.",
-      "Complete authenticated real-tenant Page/UI/tRPC and screenshot acceptance for the seven VALIDATION_PENDING requirements when authorized session and browser capability are available."
+      "Complete the 23 remaining PARTIAL criteria, especially DNA snapshot/learning, Companion fallback and replay, full action audit transitions, execution-time budget/idempotency checks, audience-comment attribution, and remaining UI/API contract coverage.",
+      "Perform authenticated real-tenant Page/UI/tRPC and screenshot acceptance for the seven VALIDATION_PENDING requirements once, after implementation and automated evidence work is complete and authorized session/browser capability are available."
     ]
   },
   "dependencies": {
@@ -68,17 +70,18 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:f6898a4b357f357e2958f643ea18a476c5f7df13d4013c08e151471e540d4971",
+    "artifact_digest": "sha256:df1e05b81ed9cd192d37cb5e512cf7bf76e61dc9b5c1c958b5b46bc3212a32a7",
     "environment": "legacy-debian-dev",
     "evidence": [
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0-30f038e5361b-900.json",
-      "Target identity: legacy-debian-dev / https://smartaihub.app / Debian smartspec-web.service / port 3000.",
-      "Linux controller status DEPLOYED_VERIFIED; health HTTP 200; anonymous diagnostics HTTP 403; web and Node-worker runtime revisions both equal 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0.",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-07fa95a7c16d28e6dbef108d55f29a7f0d265850-e0f981238d41-901.json",
+      "Target: legacy-debian-dev / https://smartaihub.app / Debian smartspec-web.service / port 3000.",
+      "Linux controller status DEPLOYED_VERIFIED; web health HTTP 200; anonymous diagnostics HTTP 403; web and Node-worker revisions both equal 07fa95a7c16d28e6dbef108d55f29a7f0d265850.",
       "Public https://smartaihub.app/healthz returned HTTP 200.",
-      "Canonical build receipt source SHA: 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0."
+      "Runtime implementation source SHA: 07fa95a7c16d28e6dbef108d55f29a7f0d265850; commits 27fcbea and acd79fb added tests only, with no runtime code or pipeline changes.",
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
     ],
     "required": true,
-    "source_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+    "source_sha": "07fa95a7c16d28e6dbef108d55f29a7f0d265850",
     "status": "PASS"
   },
   "disposition": {
@@ -90,7 +93,7 @@
     "rationale": "The owner approved the Phase 0 architecture and explicitly authorized Phase 1 implementation in the attached request dated 2026-12-10.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 25,
+  "generation": 31,
   "identity": {
     "canonical_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
     "digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
@@ -114,7 +117,10 @@
       "4de27a1ac05ca82284a0e17524080dd84e69099f",
       "59078335633967987f3077b4d5634c3704cbb264",
       "a969572daabfbe25e55ce72eca7dfa536f0f6e51",
-      "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0"
+      "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+      "07fa95a7c16d28e6dbef108d55f29a7f0d265850",
+      "27fcbea611ce793fe42a3bd5db72cdbb5e0ef09f",
+      "acd79fbb8cdde48b5974d147547d002d7e0c3feb"
     ],
     "mapping": [],
     "source_paths": [
@@ -140,16 +146,24 @@
       "apps/web/drizzle/0472_social_growth_product_keyword_intelligence.sql",
       "apps/web/drizzle/0473_social_growth_daily_planning.sql",
       "apps/web/drizzle/0474_social_growth_daily_action_open_day.sql",
-      "apps/web/drizzle/0475_social_growth_automation.sql"
+      "apps/web/drizzle/0475_social_growth_automation.sql",
+      "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts",
+      "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts",
+      "apps/web/server/services/socialGrowth/dailyPlanning.service.test.ts",
+      "apps/web/server/services/socialGrowth/autoReviewContext.service.test.ts",
+      "apps/web/server/services/socialGrowth/automation.service.test.ts",
+      "apps/web/server/services/__tests__/socialGrowthStrategyPersistence.test.ts",
+      "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
     ],
     "started": true,
     "status": "IMPLEMENTATION_COMPLETE"
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+    "canonical_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
     "integrated": true,
-    "integrated_at": "2026-12-10T18:18:32Z"
+    "integrated_at": "2026-12-10T19:15:29Z"
   },
   "lifecycle": {
     "current_state": "VALIDATION_PENDING",
@@ -179,17 +193,17 @@
       "confidence": "HIGH",
       "decision": "VALIDATION_ONLY",
       "evidence": [
-        "Implementation Sections 01–09 are integrated and deployed at 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0.",
-        "Canonical requirement ledger now has 25 PASS, 47 PARTIAL, 0 OPEN and 7 VALIDATION_PENDING rows; no evidence rows remain stale.",
-        "Focused automated evidence totals 11 files / 45 passing tests at the current SHA; drizzle-kit check and canonical build passed.",
-        "The exact-SHA legacy development release is healthy and public health is HTTP 200.",
-        "Authenticated UI acceptance could not start because the Orca computer sidecar exited with code 1; no valid DEV session was available and credentials/2FA were not changed."
+        "Implementation Sections 01–09 and the runtime code are integrated at 07fa95a7c16d28e6dbef108d55f29a7f0d265850; latest test/source checkpoint is acd79fbb8cdde48b5974d147547d002d7e0c3feb.",
+        "Canonical requirement ledger has 49 PASS, 23 PARTIAL, 0 OPEN, and 7 VALIDATION_PENDING rows; all PASS evidence is fresh and bound to acd79fbb8cdde48b5974d147547d002d7e0c3feb.",
+        "Focused automated evidence totals 16 files / 66 Vitest tests plus 1 Companion file / 2 tests at acd79fbb8cdde48b5974d147547d002d7e0c3feb; drizzle-kit check passed.",
+        "The exact-SHA legacy runtime release at 07fa95a is healthy; later commits contain tests only and do not change runtime code.",
+        "Authenticated acceptance and screenshots are intentionally deferred to the single final round; the earlier pre-deferral attempt failed before navigation and did not change credentials or 2FA."
       ],
-      "next_action": "Close the criterion-specific service/integration tests recorded on the 47 PARTIAL rows. Preserve the seven authenticated-runtime requirements as VALIDATION_PENDING until a valid DEV session and working browser provider allow the one final real-data UI/API and screenshot round.",
-      "rationale": "All planned implementation phases are integrated and deployed, but SPEC-330 is not accepted. The remaining 47 PARTIAL rows need criterion-level service/integration evidence; seven separate rows require authenticated real-tenant browser evidence. The single final browser attempt failed before navigation because the computer sidecar exited with code 1. Preserve VALIDATION_PENDING and completion_eligible=false.",
+      "next_action": "Close the remaining 23 criterion-level source/automated evidence gaps without browser acceptance. Once implementation and automated evidence work is complete, perform one authenticated real-data UI/API and screenshot round for the seven VALIDATION_PENDING requirements.",
+      "rationale": "All implementation phases are integrated; runtime code is deployed and test-only checkpoints are integrated. SPEC-330 is not accepted: 23 PARTIAL criteria still need complete criterion-level evidence, while seven authenticated real-tenant browser checks remain VALIDATION_PENDING until the one final round. Preserve completion_eligible=false.",
       "residual_requirements": [
-        "Complete the criterion-specific service/integration coverage and evidence for the 47 PARTIAL requirements, including handoff replay/TTL, plan/action persistence, execution-time automation rechecks, and worker recovery.",
-        "Complete authenticated real-tenant Page/UI/tRPC and screenshot acceptance for the seven VALIDATION_PENDING requirements when authorized session and browser capability are available."
+        "Complete the 23 remaining PARTIAL criteria, especially DNA snapshot/learning, Companion fallback and replay, full action audit transitions, execution-time budget/idempotency checks, audience-comment attribution, and remaining UI/API contract coverage.",
+        "Perform authenticated real-tenant Page/UI/tRPC and screenshot acceptance for the seven VALIDATION_PENDING requirements once, after implementation and automated evidence work is complete and authorized session/browser capability are available."
       ]
     },
     "disposition": {
@@ -361,7 +375,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/autoReviewReferences.ts",
@@ -469,27 +483,28 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L123"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L123",
-        "blocker": "database persistence/readback is not covered.",
+        "blocker": null,
         "current_relevance": "UNASSESSED",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
           "apps/web/shared/socialGrowth.ts"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Add a plan service readback test confirming the full creative context and null cost survive persistence.",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "c174037b61c8546f7673f07cfc9decb3880647879dfef43e27715fe78443a831",
         "requirement_id": "REQ-1A040539CDB6",
         "requirement_text": "- Content opportunities SHALL include product, objective, keywords, angle, mode/tone/story recommendations, evidence, confidence, and estimated cost where available. Unknown cost SHALL remain unknown.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
+          "apps/web/server/services/socialGrowth/dailyPlanning.service.test.ts",
           "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Opportunity drafts include objective, keywords, angle, mode, tone, review format, story structure, evidence, confidence and nullable unknown cost. Policy tests assert these output fields; database persistence/readback is not covered."
+        "verification_method": "Service/policy tests assert product, objective, keywords, angle, mode, tone, review format, story structure, character references, evidence, confidence, and nullable unknown cost."
       },
       "REQ-1CCDA37562B0": {
         "applicability": "APPLICABLE",
@@ -551,27 +566,28 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L33"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L33",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/drizzle/schema.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "feb49939dc727e688e3df8661bf770b8dd2955a6d0b9ab87d8235ad20a550acd",
         "requirement_id": "REQ-2194BE198221",
         "requirement_text": "3. Build virtual product inventory and normalized Content Memory projections from existing source records without copying the Marketplace catalog or inventing attribution.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/server/services/__tests__/socialGrowthService.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "The read-model service test links products only through a source-backed Auto Review run and social post, keeps catalog-only inventory unlinked, and leaves unverified content fields unknown."
       },
       "REQ-21AC00214E97": {
         "applicability": "APPLICABLE",
@@ -637,7 +653,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/shared/socialGrowth.ts",
@@ -665,18 +681,18 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L175"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L175",
-        "blocker": "Full provenance coverage for every inferred content angle/topic remains unverified.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/productIntelligence.ts",
           "apps/web/shared/socialGrowth.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowthService.ts"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "e75ebcb343115655a095533307df228bf25c840759b69e7fa4b01aa29467bc60",
         "requirement_id": "REQ-293B671D3C50",
         "requirement_text": "- Preserve unknown fields and provenance. Any LLM-derived topic/angle/classification must be clearly marked inferred and include provenance.",
@@ -684,11 +700,11 @@
         "successor_mapping": [],
         "verification_evidence": [
           "apps/web/server/services/socialGrowth/productIntelligence.test.ts",
-          "apps/web/server/services/__tests__/socialGrowthService.test.ts",
-          "apps/web/client/src/pages/__tests__/SocialGrowth.test.tsx",
+          "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Focused tests verify generated keyword ideas use hypothesis provenance and have no observed-popularity metrics; UI/service tests preserve unavailable and unknown values."
+        "verification_method": "Tests distinguish generated keyword hypotheses from measured popularity and preserve source/user provenance while leaving unlinked content fields unknown."
       },
       "REQ-2B8456D4FA6F": {
         "applicability": "APPLICABLE",
@@ -809,7 +825,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/__tests__/socialGrowthService.test.ts",
@@ -884,7 +900,7 @@
         "blocker": null,
         "current_relevance": "UNASSESSED",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/productIntelligence.ts"
@@ -911,7 +927,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
@@ -999,7 +1015,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
@@ -1028,7 +1044,7 @@
         "blocker": null,
         "current_relevance": "FUTURE_PHASE",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/productIntelligence.ts",
@@ -1088,27 +1104,27 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L165"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L165",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
-          "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowthService.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "524ca3c95ede3d10bda363dfc2f84e64627272f93ef01dbb7ea2e4d8fa814098",
         "requirement_id": "REQ-480F3728BC19",
         "requirement_text": "- Store persistent, versioned desired strategy per Page, separate from observed DNA.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthStrategyPersistence.test.ts",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "Persistence and read-model service tests verify versioned per-Page desired strategy, current-version linkage to DNA evidence, user origin, audit, and separation from observed facts."
       },
       "REQ-48685113A15F": {
         "applicability": "APPLICABLE",
@@ -1146,7 +1162,7 @@
         "blocker": null,
         "current_relevance": "UNASSESSED",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/automationPolicy.ts",
@@ -1175,7 +1191,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/shared/socialGrowth.ts",
@@ -1202,27 +1218,28 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L172"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L172",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowth/productIntelligence.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "fd746566c2cbd2c205e0b5283b86550038dd275a3cb5c2188b78d91769dd52c3",
         "requirement_id": "REQ-50C9B55CF318",
         "requirement_text": "- Query the existing Marketplace catalog with supported Product × Page links and production/publishing history; do not copy products into Page-owned catalog rows.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "The service read model queries the existing Marketplace catalog and distinguishes a product linked through confirmed Page production/publishing history from a catalog-only product."
       },
       "REQ-510DB501F42B": {
         "applicability": "APPLICABLE",
@@ -1257,27 +1274,27 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L159"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L159",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
-          "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowthService.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "4f32918d4a9486d1ebfa1f24da443f51dc6b5626c6a9a090b4fbb34ddbfceb0f",
         "requirement_id": "REQ-53161404BFA2",
         "requirement_text": "- Derive deterministic observed facts from supported Page/post/analytics rows, retaining source window and provenance.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/server/services/socialGrowth/performanceWindows.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "The Page read-model service test asserts the deterministic observation window, source-backed metrics, evidence sample/date range and explicit provenance."
       },
       "REQ-5317DF2F63EC": {
         "applicability": "APPLICABLE",
@@ -1316,7 +1333,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "specs/feature/330-smartaihub-social-growth-intelligence/handoff/manifest.json",
@@ -1340,30 +1357,30 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L132"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L132",
-        "blocker": "concurrent/replayed database requests and job attachment need direct integration evidence.",
+        "blocker": null,
         "current_relevance": "UNASSESSED",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/dailyPlanning.ts",
           "apps/web/server/services/socialGrowth/automation.ts",
           "apps/web/server/jobs/socialGrowthAutomationJob.ts"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Add a service test that repeats the same preparation request and verifies it attaches the existing run/job.",
+        "next_action": "No further work for this criterion; authenticated runtime acceptance remains tracked separately.",
         "requirement_digest": "ff7197541ff30c8f98d4c141bad98dcdd80ddc4bee59c64dc48fd1e0336f7032",
         "requirement_id": "REQ-53EEA448F793",
         "requirement_text": "- Repeated preparation requests SHALL reconcile to the existing action/run/worker job through stable idempotency keys, and SHALL attach existing jobs instead of duplicating them.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts",
-          "apps/web/server/services/socialGrowth/automationPolicy.test.ts",
+          "apps/web/server/services/socialGrowth/dailyPlanning.service.test.ts",
+          "apps/web/server/services/socialGrowth/automation.service.test.ts",
           "apps/web/server/services/__tests__/socialGrowthAutomationRegistration.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Stable action and worker idempotency keys plus existing-run reconciliation are implemented. Policy/registration tests pass; concurrent/replayed database requests and job attachment need direct integration evidence."
+        "verification_method": "Service-level replay test attaches the existing Auto Review run and worker once with a stable idempotency key; worker preparation test asserts the stable action key and registration tests cover the canonical worker path."
       },
       "REQ-5755D06D9BFF": {
         "applicability": "APPLICABLE",
@@ -1428,7 +1445,7 @@
         "blocker": null,
         "current_relevance": "FUTURE_PHASE",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/productIntelligence.ts",
@@ -1457,7 +1474,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/scripts/deployment-targets.json"
@@ -1480,27 +1497,29 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L211"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L211",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
-          "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowth/dailyPlanning.ts",
+          "apps/web/server/services/socialGrowth/automation.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "d4ce39cfb4277e85a79fa3440ef0f410ffac97d1b305e53a894ce36bcc1fe206",
         "requirement_id": "REQ-5CE6BBBD30BC",
         "requirement_text": "8. Existing work is reconciled and no duplicate production or publishing job is created.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts",
+          "apps/web/server/services/socialGrowth/dailyPlanning.service.test.ts",
+          "apps/web/server/services/socialGrowth/automation.service.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "Policy/service tests deduplicate repeated source references, reconcile existing Auto Review and worker jobs, and replay preparation attachment without creating a duplicate run/action link."
       },
       "REQ-5D6E18C11F1B": {
         "applicability": "UNASSESSED",
@@ -1569,7 +1588,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/dailyPlanning.ts",
@@ -1656,7 +1675,7 @@
         "blocker": null,
         "current_relevance": "UNASSESSED",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
@@ -1822,27 +1841,26 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L167"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L167",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
-          "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowthService.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "96d2e249c65c4dc23a6a5f1a0138969dd75490bc9e69a34af19ae7ef1451b311",
         "requirement_id": "REQ-68FC02426878",
         "requirement_text": "- Offer a proposed starting strategy from available evidence without requiring configuration. Clearly label proposals and allow the user to edit/save them.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "Read-model service test confirms an unsaved Page receives an explicitly suggested starting strategy derived from observed Page/category evidence and remains usable without prior configuration."
       },
       "REQ-7052FC9F8566": {
         "applicability": "UNASSESSED",
@@ -1853,7 +1871,7 @@
         "blocker": null,
         "current_relevance": "UNASSESSED",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/productIntelligence.ts"
@@ -1880,7 +1898,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/runtime-data-coverage-2026-12-10.md"
@@ -1987,7 +2005,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
@@ -2154,27 +2172,27 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L174"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L174",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
-          "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowthService.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "e22dc8664eb5d274e2706aa24f3b33b675a05407130036313821aa3fb55cf484",
         "requirement_id": "REQ-86F58CA4EBEF",
         "requirement_text": "- Project content records with Page, Product, Auto Review run, mode, review format, topic, keywords, angle, tone, story structure, character/reference, artifact, publishing identity, publish time, and performance snapshots when linkable.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/server/services/socialGrowth/performanceWindows.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "Read-model service tests assert linkable Page/Product/run fields, creative metadata, references, artifact count, provider publishing identity/time, and post-age performance snapshots."
       },
       "REQ-871B22766E2B": {
         "applicability": "APPLICABLE",
@@ -2212,7 +2230,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/__tests__/socialGrowthService.test.ts",
@@ -2282,29 +2300,28 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L197"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L197",
-        "blocker": "No direct outage simulation for optional LLM/skill execution was run.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/server/services/socialGrowth/productIntelligence.ts",
-          "apps/web/shared/socialGrowth.ts"
+          "apps/web/server/services/socialGrowth/sourceAvailability.ts"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "b5bf6edba1d3c40db91ae3d99b20eeecac34e3abd158a4130a18340273f9ae99",
         "requirement_id": "REQ-8C4DB987A763",
         "requirement_text": "- LLM/skill unavailability must not make source-backed Growth data unavailable.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "apps/web/server/services/__tests__/socialGrowthService.test.ts",
-          "apps/web/shared/socialGrowth.test.ts",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/server/services/socialGrowth/sourceAvailability.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review confirms deterministic data reads do not depend on LLM/skill execution; focused service tests cover null-aware source availability but not a simulated LLM outage."
+        "verification_method": "Source-backed Page reads are deterministic and do not invoke LLM/skill execution; tests verify the read model remains available without such services and degrades missing optional sources explicitly."
       },
       "REQ-8CE2E78C99D6": {
         "applicability": "APPLICABLE",
@@ -2315,7 +2332,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/shared/socialGrowth.ts",
@@ -2341,27 +2358,26 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L168"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L168",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
-          "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowthService.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "1ddea352771bff1ca0bdf4987baff1c20a344232f801807bbbdd6b656645e1b0",
         "requirement_id": "REQ-8F1DB91270AF",
         "requirement_text": "- Apply tenant authorization, audit history, and optimistic versioning to writes.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthStrategyPersistence.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "Write-service tests verify authorized Page scope, audit event persistence, version advancement, and conflict rejection for stale expected versions."
       },
       "REQ-8F1DCFB8C521": {
         "applicability": "APPLICABLE",
@@ -2372,7 +2388,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
@@ -2431,7 +2447,7 @@
         "blocker": null,
         "current_relevance": "UNASSESSED",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/shared/socialGrowth.ts",
@@ -2650,27 +2666,28 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L158"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L158",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
           "apps/web/client/src/pages/SocialGrowth.tsx"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "be1ecdb1ec785875f35774db3db31bd88d1ebaeca8f3433bae060afa6aa7474a",
         "requirement_id": "REQ-A63A378768F1",
         "requirement_text": "- List each Facebook Page visible to the authenticated tenant and show source readiness, analytics freshness/availability, coverage window, and missing data.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/client/src/pages/__tests__/SocialGrowth.test.tsx",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "The authenticated Page access list feeds per-Page readiness, freshness, coverage horizon and missing-source summaries in the service read model; focused service/UI tests pass."
       },
       "REQ-AA7E4322ECAE": {
         "applicability": "APPLICABLE",
@@ -2705,27 +2722,29 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L31"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L31",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
           "apps/web/client/src/pages/SocialGrowth.tsx"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "bc333fa4af5c945a0ed38a56ca8d6f462a592b3e0ced053bbde853956f85c0de",
         "requirement_id": "REQ-AB3B0D62BBC7",
         "requirement_text": "1. Provide a per-Page Growth Overview grounded in data the signed-in tenant can access.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/server/services/__tests__/socialGrowthService.test.ts",
+          "apps/web/client/src/pages/__tests__/SocialGrowth.test.tsx",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "Page read-model and overview service tests cover authorized per-Page source facts, readiness, freshness, coverage, and missing-coverage summaries; the focused UI regression suite passes."
       },
       "REQ-ABB4A2404214": {
         "applicability": "APPLICABLE",
@@ -2736,7 +2755,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/dailyPlanning.ts",
@@ -2823,27 +2842,29 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L210"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L210",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "919b1f7f4eb95dcec80b41dd2f0444e1a8f861230e2501dabb8effbfb5537a5b",
         "requirement_id": "REQ-B976D5C6A22C",
         "requirement_text": "7. Coverage shows today and 1–3 days and keeps planned, production, scheduled, ready, and published work distinct.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/server/services/__tests__/socialGrowthService.test.ts",
+          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "Service and policy tests cover today through three local days and keep planned, active production, scheduled-unverified, video-ready, ready-to-publish, published, missing, and unknown counts distinct."
       },
       "REQ-BB8B6BEC304D": {
         "applicability": "APPLICABLE",
@@ -2938,7 +2959,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/shared/socialGrowth.ts",
@@ -2965,27 +2986,26 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L209"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L209",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
-          "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowthService.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "dc20e66be1502bde0282376075dc89de3a5cea0470fe68fa756b965985bd1db5",
         "requirement_id": "REQ-BF4A7E9695A2",
         "requirement_text": "6. Product Inventory and Content Memory show supported source-backed links and leave unlinked fields unknown.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "The Page read-model test verifies source-backed Product × Page links and catalog-only inventory, with unsupported content attribution and metadata left unknown."
       },
       "REQ-C0449754BC81": {
         "applicability": "APPLICABLE",
@@ -3214,11 +3234,11 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L37"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L37",
-        "blocker": "Full criterion-level auditability, idempotency, and graceful-degradation evidence remains incomplete.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/productIntelligence.ts",
           "apps/web/server/services/socialGrowth/dailyPlanning.ts",
@@ -3226,7 +3246,7 @@
           "apps/web/server/services/socialGrowth/automationPolicy.ts"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "c66ce124848f26e094703d6eb86e7884e67bdd5ad0c94b4c811f4fe1ff5547e7",
         "requirement_id": "REQ-D1D01FC55F8F",
         "requirement_text": "7. Preserve tenant isolation, auditability, cost budgets, idempotency, backward compatibility, and graceful degradation.",
@@ -3234,13 +3254,16 @@
         "successor_mapping": [],
         "verification_evidence": [
           "apps/web/server/services/__tests__/socialGrowthService.test.ts",
+          "apps/web/server/services/socialGrowth/sourceAvailability.test.ts",
           "apps/web/server/services/socialGrowth/productIntelligence.test.ts",
-          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts",
+          "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts",
+          "apps/web/server/services/socialGrowth/dailyPlanning.service.test.ts",
+          "apps/web/server/services/socialGrowth/automation.service.test.ts",
           "apps/web/server/services/socialGrowth/automationPolicy.test.ts",
-          "apps/web/server/services/socialGrowth/autoReviewReferences.test.ts",
+          "apps/web/server/services/__tests__/socialGrowthStrategyPersistence.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Focused tests cover tenant-scoped reads, explicit product exclusions, action planning/idempotency hooks, unknown cost, budget limits, and backward-compatible Auto Review fallback; full audit/write/automation evidence remains incomplete."
+        "verification_method": "The focused service/policy suite verifies tenant Page access, audit events, cost/budget boundaries, replay/idempotency, legacy Auto Review fallback, explicit exclusions, and optional-source degradation."
       },
       "REQ-D33904C97510": {
         "applicability": "APPLICABLE",
@@ -3330,29 +3353,31 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L240"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L240",
-        "blocker": "Missing optional database table/column failure simulation was not exercised.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
+          "apps/web/server/services/socialGrowth/sourceAvailability.ts",
           "apps/web/server/services/socialGrowthService.ts",
           "apps/web/shared/socialGrowth.ts",
           "apps/web/client/src/pages/SocialGrowth.tsx"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "next_action": "No further work for this criterion; authenticated runtime acceptance remains tracked separately.",
         "requirement_digest": "b731d599f96f6b22c1c31052baf52d16d980b19bea32723422dd889b7e5e11cc",
         "requirement_id": "REQ-D7AA9F3B9C74",
         "requirement_text": "- Missing optional source tables/fields degrade with explicit availability status; they must not silently fabricate empty measured values.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
+          "apps/web/server/services/socialGrowth/sourceAvailability.test.ts",
           "apps/web/server/services/__tests__/socialGrowthService.test.ts",
           "apps/web/client/src/pages/__tests__/SocialGrowth.test.tsx",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Focused tests confirm unavailable analytics fields remain unknown instead of zero; missing optional-table/column failure simulation remains absent."
+        "verification_method": "Focused tests exercise PostgreSQL missing-relation and missing-column classification, verify that missing sources return explicit unavailable status without measured rows, preserve unrelated DB errors, and retain unknown-versus-zero values in the service/UI coverage."
       },
       "REQ-D833E7B1C8D7": {
         "applicability": "APPLICABLE",
@@ -3360,27 +3385,28 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L179"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L179",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowth/performanceWindows.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "899cb2e389faf6e7e23dd3f93a477dd0eaa354d68078847a328724b12ba9eacb",
         "requirement_id": "REQ-D833E7B1C8D7",
         "requirement_text": "- Reconcile `social_posts`, `upload_post_jobs`, Auto Review runs/stages/artifacts, existing publishing jobs, `worker_jobs`, provider receipts/IDs, and analytics snapshots.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/server/services/__tests__/socialGrowthService.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "The service read model exercises reconciliation across social posts, Auto Review runs/stages/artifacts, worker jobs, UploadPost jobs, provider IDs, Marketplace products, and analytics snapshots."
       },
       "REQ-D9ADBC925EE5": {
         "applicability": "APPLICABLE",
@@ -3416,27 +3442,29 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L153"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L153",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/runtime-data-coverage-2026-12-10.md"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "9ed5ae919dab9dd529c6a49877ea1c6785ddfd2dcca565b0eba4d2b73646fbbe",
         "requirement_id": "REQ-D9D32D2D0B4B",
         "requirement_text": "- Report counts, denominators, coverage percentages, unavailable tables/fields, and query time. Do not expose tokens, secrets, credential values, or unnecessary personal data.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/runtime-data-coverage-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/server/services/socialGrowth/sourceAvailability.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "The sanitized DEV audit records timestamped source counts, denominators and field-coverage percentages; service tests expose sample counts, unavailable-source state and query-generated timestamps without secrets."
       },
       "REQ-D9DF2DFB0923": {
         "applicability": "APPLICABLE",
@@ -3447,7 +3475,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/runtime-data-coverage-2026-12-10.md"
@@ -3498,27 +3526,28 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L166"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L166",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/shared/socialGrowth.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "164e0c6508388378337eb5df824410482fc2c9fbef931de57b78a5d3499a26db",
         "requirement_id": "REQ-DE8293E7D5F2",
         "requirement_text": "- Support identity/positioning, primary and expansion categories, product preferences, publishing frequency, content-mode distribution, media formats, character/series preferences, creative preferences, experimental allocation, and user overrides.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthStrategyPersistence.test.ts",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "Strategy persistence tests assert identity, positioning, category/product preferences, frequency, mode mix, formats, characters, series, creative preferences, experimentation allocation, and user overrides."
       },
       "REQ-E4BE762E82B3": {
         "applicability": "APPLICABLE",
@@ -3553,27 +3582,29 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L161"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L161",
-        "blocker": "Criterion-level service/integration evidence remains incomplete; authenticated UI acceptance is tracked separately.",
+        "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
-          "apps/web/client/src/pages/SocialGrowth.tsx"
+          "apps/web/server/services/socialGrowth/autoReviewReferences.ts"
         ],
-        "implementation_status": "PARTIALLY_IMPLEMENTED",
-        "next_action": "Close the criterion-specific service/integration evidence gap recorded for this requirement; the seven authenticated-runtime checks remain separate.",
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "c33490e2fea32b7cd4094b1a4d94258cde756326b5a5be61734848d0f139ee7f",
         "requirement_id": "REQ-EA9EB893653F",
         "requirement_text": "- Keep user overrides separate from observations. Do not require DNA or a minimum score to open any existing workflow.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+          "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+          "apps/web/server/services/__tests__/socialGrowthStrategyPersistence.test.ts",
+          "apps/web/server/services/socialGrowth/autoReviewReferences.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+        "verification_method": "Service tests keep observed Page facts separate from user-edited strategy/overrides; Auto Review reference tests preserve legacy manual requests without requiring intelligence context or a score."
       },
       "REQ-ED93707CD70F": {
         "applicability": "APPLICABLE",
@@ -3608,29 +3639,29 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L122"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L122",
-        "blocker": "full plan persistence and override service tests remain incomplete.",
+        "blocker": null,
         "current_relevance": "UNASSESSED",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/dailyPlanning.ts",
           "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
           "apps/web/shared/socialGrowth.ts"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Add service tests for timezone-derived start date, source freshness persistence and plan override/version behavior.",
+        "next_action": "No further work for this criterion; final authenticated runtime acceptance is tracked separately.",
         "requirement_digest": "59d508b7deaada844588f8629984da8ff1c08f3614f1c4cb2ec9e124c2b75b3f",
         "requirement_id": "REQ-EFC59A9433F4",
         "requirement_text": "- The system SHALL let a user request a deterministic, overridable plan for today through the next three local calendar days, with Page timezone and source freshness recorded.",
         "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
         "successor_mapping": [],
         "verification_evidence": [
+          "apps/web/server/services/socialGrowth/dailyPlanning.service.test.ts",
           "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts",
-          "apps/web/client/src/pages/__tests__/SocialGrowth.test.tsx",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "The planner uses Page timezone, source freshness and deterministic action keys over the 0–3 day coverage window. Policy tests cover multi-day rotation and existing-work reconciliation; full plan persistence and override service tests remain incomplete."
+        "verification_method": "Service tests persist a timezone- and freshness-bound plan and user overrides; policy tests cover deterministic rotation across the multi-day window and existing-work reconciliation."
       },
       "REQ-EFE3A9E17BF4": {
         "applicability": "APPLICABLE",
@@ -3665,18 +3696,18 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L124"
         ],
         "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L124",
-        "blocker": "policy tests deduplicate repeated run references. Cross-source duplicate fixtures for drafts, active workers and published records remain incomplete.",
+        "blocker": null,
         "current_relevance": "UNASSESSED",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
-        "final_state": "PARTIAL",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+        "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
           "apps/web/server/services/socialGrowth/dailyPlanning.ts",
           "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Add reconciliation tests combining Auto Review, worker, draft, scheduled and published source records.",
+        "next_action": "No further work for this criterion; authenticated runtime acceptance remains tracked separately.",
         "requirement_digest": "b5e984900af85f123d21e716a1f1c0eeaa5cf7b093371d4c8fcfc550e3d8afc4",
         "requirement_id": "REQ-F0058165F102",
         "requirement_text": "- The system SHALL reconcile existing Auto Review runs, active worker jobs, drafts, scheduled posts, and published posts before recommending work; each source item SHALL be counted once.",
@@ -3684,10 +3715,11 @@
         "successor_mapping": [],
         "verification_evidence": [
           "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts",
+          "apps/web/server/services/socialGrowth/dailyPlanning.service.test.ts",
           "apps/web/server/services/__tests__/socialGrowthService.test.ts",
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
         ],
-        "verification_method": "Existing Auto Review work, worker status and publishing coverage are reconciled before recommendations; policy tests deduplicate repeated run references. Cross-source duplicate fixtures for drafts, active workers and published records remain incomplete."
+        "verification_method": "Focused policy and service tests provide draft, Auto Review, worker, scheduled, and published source fixtures; repeated source references are reconciled to five unique refs and existing work attaches rather than creating a duplicate action."
       },
       "REQ-F250105D821C": {
         "applicability": "APPLICABLE",
@@ -3753,7 +3785,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+        "evidence_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/drizzle/0472_social_growth_product_keyword_intelligence.sql",
@@ -4348,30 +4380,31 @@
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
-    "pass": 25,
+    "pass": 49,
     "total": 79,
-    "unresolved": 54
+    "unresolved": 30
   },
   "schema_version": 1,
-  "updated_at": "2026-12-10T18:19:42.148877Z",
+  "updated_at": "2026-12-10T19:22:12.465609Z",
   "verification": {
     "baseline_issues": [
-      "Authenticated real-tenant browser acceptance and screenshot remain pending because the Orca computer sidecar exited with code 1 and no valid authenticated DEV session was available."
+      "Authenticated real-tenant browser acceptance and screenshots are intentionally deferred to the single final round; the earlier pre-deferral attempt stopped before navigation because the Orca computer sidecar exited with code 1 and no valid authenticated DEV session was available."
     ],
     "evidence": [
-      "Social Growth focused Vitest selection: 10 files / 43 tests passed at 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0.",
-      "Companion bridge test: 1 file / 2 tests passed at 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0; combined 11 files / 45 tests.",
-      "pnpm --filter @smartspec/web exec drizzle-kit check passed at 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0.",
-      "Canonical build passed at 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0; Vite emitted the existing large-chunk warning.",
-      "Requirement-level service/integration evidence remains incomplete for 47 PARTIAL rows; authenticated real-tenant UI/tRPC and screenshot evidence remains pending for seven VALIDATION_PENDING rows.",
-      "Final browser attempt failed before navigation when the Orca computer sidecar exited with code 1; no credentials or 2FA settings changed."
+      "Social Growth focused Vitest selection: 16 files / 66 tests passed at acd79fbb8cdde48b5974d147547d002d7e0c3feb.",
+      "Companion handoff bridge: 1 file / 2 tests passed at acd79fbb8cdde48b5974d147547d002d7e0c3feb; combined focused evidence: 17 files / 68 tests.",
+      "Focused service/policy coverage includes read-model and strategy fallback, product/control, plan/action persistence, source reconciliation, Auto Review context, automation boundary, and failure classification (specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md).",
+      "pnpm --filter @smartspec/web exec drizzle-kit check passed at acd79fbb8cdde48b5974d147547d002d7e0c3feb.",
+      "Focused Prettier checks and changed-path review passed at acd79fbb8cdde48b5974d147547d002d7e0c3feb; repository-wide npm run typecheck was not run per resource policy.",
+      "Canonical build and verified legacy development deployment are at 07fa95a7c16d28e6dbef108d55f29a7f0d265850; later commits 27fcbea and acd79fb contain test changes only.",
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+    "sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
     "status": "PARTIAL",
     "task_regressions": []
   }

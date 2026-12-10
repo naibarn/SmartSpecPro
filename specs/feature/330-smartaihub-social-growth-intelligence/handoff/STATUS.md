@@ -4,9 +4,9 @@
 - Disposition: `ACTIVE_CANONICAL` (HIGH)
 - Lifecycle: `VALIDATION_PENDING`
 - Continuation: `VALIDATION_ONLY` (HIGH)
-- Requirements: 25 pass / 54 unresolved of 79
-- Next action: Close the criterion-specific service/integration tests recorded on the 47 PARTIAL rows. Preserve the seven authenticated-runtime requirements as VALIDATION_PENDING until a valid DEV session and working browser provider allow the one final real-data UI/API and screenshot round.
-- Manifest generation: 25
+- Requirements: 49 pass / 30 unresolved of 79
+- Next action: Close the remaining 23 criterion-level source/automated evidence gaps without browser acceptance. Once implementation and automated evidence work is complete, perform one authenticated real-data UI/API and screenshot round for the seven VALIDATION_PENDING requirements.
+- Manifest generation: 31
 
 ## Source-declared status and relationship claims
 
