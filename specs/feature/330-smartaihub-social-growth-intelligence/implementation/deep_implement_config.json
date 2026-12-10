@@ -79,9 +79,9 @@
     "section-10-final-validation-and-acceptance": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "next_action": "Close the remaining 23 source/automated criteria with criterion-level evidence, keep browser acceptance deferred, then run one final authenticated real-data UI/API and screenshot round when authorized DEV access and a working browser provider are available.",
-      "checkpoint_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
-      "merged_main_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb"
+      "next_action": "Reconcile the remaining criterion-specific requirements against the current automated evidence; then run the one consolidated authenticated browser/runtime acceptance round.",
+      "checkpoint_sha": "6c09fc0789a755513fae825f50561142a5df5cf9",
+      "merged_main_sha": "6c09fc0789a755513fae825f50561142a5df5cf9"
     }
   },
   "pre_commit": {
@@ -93,12 +93,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 38,
-  "updated_at": "2026-12-10T19:22:39.737831+00:00",
+  "generation": 42,
+  "updated_at": "2026-12-10T19:55:14.664204+00:00",
   "progress": {
     "active_section": "section-10-final-validation-and-acceptance",
-    "next_action": "Close the remaining 23 source/automated criteria with criterion-level evidence, keep browser acceptance deferred, then run one final authenticated real-data UI/API and screenshot round when authorized DEV access and a working browser provider are available.",
-    "merged_main_sha": "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
+    "next_action": "Reconcile the remaining criterion-specific requirements against the current automated evidence; then run the one consolidated authenticated browser/runtime acceptance round.",
+    "merged_main_sha": "6c09fc0789a755513fae825f50561142a5df5cf9",
     "gaps": [
       "Authenticated real-data UI/API and screenshot acceptance is pending: configured DEV password is invalid and account has 2FA; Orca browser sidecar exited with code 1. Defer one consolidated browser/user acceptance round as requested; do not alter credentials or 2FA.",
       "Authenticated browser and real-user acceptance is intentionally deferred until all implementation and automated evidence work is complete."

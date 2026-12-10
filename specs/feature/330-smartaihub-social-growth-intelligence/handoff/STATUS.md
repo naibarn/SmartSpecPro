@@ -4,9 +4,9 @@
 - Disposition: `ACTIVE_CANONICAL` (HIGH)
 - Lifecycle: `VALIDATION_PENDING`
 - Continuation: `VALIDATION_ONLY` (HIGH)
-- Requirements: 49 pass / 30 unresolved of 79
-- Next action: Close the remaining 23 criterion-level source/automated evidence gaps without browser acceptance. Once implementation and automated evidence work is complete, perform one authenticated real-data UI/API and screenshot round for the seven VALIDATION_PENDING requirements.
-- Manifest generation: 31
+- Requirements: 70 pass / 9 unresolved of 79
+- Next action: Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the final browser/UI acceptance only when an authorized DEV session and a functioning Orca computer/browser provider are available; do not retry an unchanged provider or alter credentials/2FA.
+- Manifest generation: 36
 
 ## Source-declared status and relationship claims
 
