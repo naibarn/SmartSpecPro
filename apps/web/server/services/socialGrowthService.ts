@@ -44,11 +44,13 @@ import {
 import { getDb } from "../db";
 import { listSocialAnalyticsPages } from "./socialAnalyticsService";
 import { resolveSocialPublishingPostStatus } from "./socialPublishingService";
+import { buildSocialGrowthAgeWindowPerformance } from "./socialGrowth/performanceWindows";
 
 const DNA_WINDOW_DAYS = 30;
 const PAGE_POST_LIMIT = 5_000;
 const CONTENT_MEMORY_LIMIT = 100;
 const INVENTORY_LIMIT = 100;
+const DEFAULT_PAGE_TIMEZONE = "Asia/Bangkok";
 const ACTIVE_WORKER_STATUSES = new Set([
   "queued",
   "claimed",
@@ -126,10 +128,35 @@ function bangkokDate(value = new Date()): string {
   return `${fields.year}-${fields.month}-${fields.day}`;
 }
 
-function dateInBangkok(value: Date | string | null | undefined): string | null {
+function dateInTimezone(
+  value: Date | string | null | undefined,
+  timezone = DEFAULT_PAGE_TIMEZONE
+): string | null {
   if (!value) return null;
   const date = value instanceof Date ? value : new Date(value);
-  return Number.isNaN(date.getTime()) ? null : bangkokDate(date);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timezone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(date);
+    const fields = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${fields.year}-${fields.month}-${fields.day}`;
+  } catch {
+    return null;
+  }
+}
+
+function validTimezone(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value }).format(new Date(0));
+    return value;
+  } catch {
+    return null;
+  }
 }
 
 function postAgeDays(
@@ -602,11 +629,12 @@ export function buildCoverage(
   >,
   stagesByRun: Map<string, { status: string; outputJson: unknown }>,
   activeWorkerRunIds: Set<string>,
-  days = 3
+  days = 3,
+  timezoneByPage = new Map<number, string>()
 ): Map<number, SocialGrowthCoverageDay[]> {
-  const today = bangkokDate();
   const coverage = new Map<number, SocialGrowthCoverageDay[]>();
   for (const pageId of pageIds) {
+    const today = dateInTimezone(new Date(), timezoneByPage.get(pageId)) ?? bangkokDate();
     coverage.set(
       pageId,
       Array.from({ length: days + 1 }, (_, index) => ({
@@ -628,17 +656,23 @@ export function buildCoverage(
     date ? coverage.get(pageId)?.find(day => day.date === date) : undefined;
   for (const post of posts) {
     if (post.status === "published") {
-      const day = byPageAndDate(post.pageId, dateInBangkok(post.publishedAt));
+      const day = byPageAndDate(
+        post.pageId,
+        dateInTimezone(post.publishedAt, timezoneByPage.get(post.pageId))
+      );
       if (day) day.published += 1;
     }
-    const scheduledDate = dateInBangkok(post.scheduledAt);
+    const scheduledDate = dateInTimezone(
+      post.scheduledAt,
+      timezoneByPage.get(post.pageId)
+    );
     const scheduledDay = byPageAndDate(post.pageId, scheduledDate);
     if (scheduledDay && post.status === "scheduled") {
       if (post.providerPostId) scheduledDay.scheduledVerified += 1;
       else scheduledDay.scheduledUnverified += 1;
     } else if (scheduledDay && post.status === "draft") {
-      scheduledDay.planned += 1;
       if (isReadyToPublishPost(post)) scheduledDay.readyToPublish += 1;
+      else scheduledDay.planned += 1;
     } else if (
       scheduledDay &&
       !["published", "failed", "cancelled", "canceled"].includes(post.status)
@@ -697,6 +731,20 @@ async function loadCoverageForPages(
   userId: number,
   pageIds: number[]
 ) {
+  const db = await requireDb();
+  const pageRows = pageIds.length
+    ? await db
+        .select({ id: socialPages.id, metadata: socialPages.metadata })
+        .from(socialPages)
+        .where(
+          and(eq(socialPages.tenantId, tenantId), inArray(socialPages.id, pageIds))
+        )
+    : [];
+  const timezoneByPage = new Map<number, string>();
+  for (const row of pageRows) {
+    const timezone = validTimezone(record(row.metadata).timezone);
+    if (timezone) timezoneByPage.set(row.id, timezone);
+  }
   const reconciliation = await loadReconciliationData(
     tenantId,
     userId,
@@ -707,7 +755,9 @@ async function loadCoverageForPages(
     reconciliation.posts,
     reconciliation.runsById,
     reconciliation.stagesByRun,
-    reconciliation.activeWorkerRunIds
+    reconciliation.activeWorkerRunIds,
+    3,
+    timezoneByPage
   );
 }
 
@@ -927,6 +977,11 @@ async function loadPageSourceRows(
     if (!snapshotsByPost.has(snapshot.providerPostId))
       snapshotsByPost.set(snapshot.providerPostId, snapshot);
   }
+  const audiencePerformanceWindows = buildSocialGrowthAgeWindowPerformance(
+    publishedRows.map(post => ({ providerPostId: post.providerPostId, publishedAt: post.publishedAt })),
+    snapshots,
+    new Date(),
+  );
   const runIds = Array.from(
     new Set(
       publishedRows
@@ -1026,10 +1081,10 @@ async function loadPageSourceRows(
       source: "social_posts",
       sampleCount: publishedRows.length,
       from: publishedRows.length
-        ? dateInBangkok(publishedRows.at(-1)?.publishedAt)
+        ? dateInTimezone(publishedRows.at(-1)?.publishedAt)
         : null,
       to: publishedRows.length
-        ? dateInBangkok(publishedRows[0]?.publishedAt)
+        ? dateInTimezone(publishedRows[0]?.publishedAt)
         : null,
       fields: ["status", "publishedAt", "providerPostId", "mediaRefs"],
     },
@@ -1054,6 +1109,7 @@ async function loadPageSourceRows(
       linkedRunId: readText(record(post.metadata).autoReviewRunId),
     })),
     categories,
+    audiencePerformanceWindows,
   };
   const latestViews = Array.from(snapshotsByPost.values()).map(row =>
     metricValue(row.views)
@@ -1092,6 +1148,7 @@ async function loadPageSourceRows(
         : null,
     })),
     categories,
+    audiencePerformanceWindows,
   });
   const observed: SocialPageDnaObserved = {
     pageIdentity: { name: page[0].pageName, category: page[0].pageCategory },
@@ -1143,6 +1200,7 @@ async function loadPageSourceRows(
           )
       ).length,
     },
+    audiencePerformanceWindows,
     evidence,
   };
   const knownEvidence =
@@ -1320,6 +1378,7 @@ export async function getSocialGrowthPage(input: {
     reconciliation,
     readinessByPage,
     unattributedPublishing,
+    timezoneRows,
   ] = await Promise.all([
     loadPageSourceRows(input.tenantId, input.userId, input.pageId),
     db
@@ -1352,7 +1411,20 @@ export async function getSocialGrowthPage(input: {
       new Map([[input.pageId, access]])
     ),
     getUnattributedPublishingSummary(input.tenantId, input.userId),
+    db
+      .select({ id: socialPages.id, metadata: socialPages.metadata })
+      .from(socialPages)
+      .where(
+        and(
+          eq(socialPages.id, input.pageId),
+          eq(socialPages.tenantId, input.tenantId)
+        )
+      )
+      .limit(1),
   ]);
+  const pageTimezone = validTimezone(record(timezoneRows[0]?.metadata).timezone);
+  const timezone = pageTimezone ?? DEFAULT_PAGE_TIMEZONE;
+  const timezoneSource = pageTimezone ? "page_metadata" : "default";
   const storedDna = snapshots[0];
   const sourceIsCurrent = storedDna?.sourceDigest === sourceDigest;
   const dna: SocialPageDnaReadModel = {
@@ -1372,7 +1444,9 @@ export async function getSocialGrowthPage(input: {
     reconciliation.posts,
     reconciliation.runsById,
     reconciliation.stagesByRun,
-    reconciliation.activeWorkerRunIds
+    reconciliation.activeWorkerRunIds,
+    3,
+    new Map([[input.pageId, timezone]])
   );
 
   const catalogRows = await db
@@ -1585,6 +1659,8 @@ export async function getSocialGrowthPage(input: {
     page: {
       pageId: input.pageId,
       pageName: access.label,
+      timezone,
+      timezoneSource,
       canAnalyze: access.canAnalyze,
       missingScopes: access.missingScopes,
       readiness: readinessByPage.get(input.pageId),

@@ -98,12 +98,180 @@ export const socialGrowthAcceptCompanionHandoffSchema = z.object({
   handoffId: z.string().uuid(),
 });
 
+export const socialGrowthDailyActionStatusSchema = z.enum([
+  "recommended",
+  "accepted",
+  "overridden",
+  "skipped",
+  "snoozed",
+  "continue_existing_work",
+  "completed",
+]);
+
+export const socialGrowthDailyActionDecisionSchema = z.enum([
+  "accepted",
+  "overridden",
+  "skipped",
+  "snoozed",
+  "continue_existing_work",
+  "completed",
+]);
+
+export const socialGrowthContentObjectiveSchema = z.enum([
+  "new_product_test",
+  "product_angle_rotation",
+  "coverage_gap",
+  "continue_existing_work",
+  "reconcile_existing_work",
+]);
+
+export const socialGrowthDailyPlanRequestSchema = z.object({
+  pageId: z.number().int().positive(),
+  requestId: z.string().uuid(),
+  horizonDays: z.number().int().min(1).max(3).default(3),
+});
+
+export const socialGrowthAutomationSettingsSchema = z
+  .object({
+    pageId: z.number().int().positive(),
+    enabled: z.boolean(),
+    prepareContent: z.boolean(),
+    maxPreparationsPerDay: z.number().int().min(0).max(5),
+    maxEstimatedCreditsPerDay: z.number().int().min(0).max(10_000),
+  })
+  .superRefine((settings, ctx) => {
+    if (!settings.enabled) return;
+    if (!settings.prepareContent) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["prepareContent"],
+        message: "Choose at least one permitted automation action",
+      });
+    }
+    if (settings.maxPreparationsPerDay < 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["maxPreparationsPerDay"],
+        message:
+          "An enabled automation needs a positive daily preparation limit",
+      });
+    }
+    if (settings.maxEstimatedCreditsPerDay < 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["maxEstimatedCreditsPerDay"],
+        message: "An enabled automation needs a positive daily credit budget",
+      });
+    }
+  });
+
+export const socialGrowthCreativeDirectionSchema = z.object({
+  angle: z.string().trim().max(240).nullable().default(null),
+  contentMode: z.string().trim().max(64).nullable().default(null),
+  emotionalTone: z.string().trim().max(64).nullable().default(null),
+  reviewFormat: z.string().trim().max(64).nullable().default(null),
+  storyStructure: z.string().trim().max(80).nullable().default(null),
+  characterReferences: z
+    .array(z.string().trim().min(1).max(160))
+    .max(30)
+    .default([]),
+});
+
+export const socialGrowthAutoReviewContextSchema = z.object({
+  schemaVersion: z.literal(1),
+  dailyActionId: z.string().uuid(),
+  pageId: z.number().int().positive(),
+  productId: z.string().trim().min(1).max(64),
+  pageDnaSnapshotId: z.string().uuid().nullable(),
+  contentObjective: socialGrowthContentObjectiveSchema,
+  contentKeywords: z.array(z.string().trim().min(1).max(160)).max(12),
+  creativeDirection: socialGrowthCreativeDirectionSchema,
+});
+
+export const socialGrowthDailyActionOverrideSchema = z.object({
+  productId: z.string().trim().min(1).max(64).nullable().optional(),
+  contentObjective: socialGrowthContentObjectiveSchema.optional(),
+  contentKeywords: z
+    .array(z.string().trim().min(1).max(160))
+    .max(30)
+    .optional(),
+  creativeDirection: socialGrowthCreativeDirectionSchema.partial().optional(),
+});
+
+export const socialGrowthUpdateDailyActionSchema = z
+  .object({
+    actionId: z.string().uuid(),
+    requestId: z.string().uuid(),
+    decision: socialGrowthDailyActionDecisionSchema,
+    reason: z.string().trim().max(500).nullable().optional(),
+    snoozedUntil: z.string().datetime().nullable().optional(),
+    expectedUpdatedAt: z.string().datetime(),
+    override: socialGrowthDailyActionOverrideSchema.optional(),
+  })
+  .superRefine((input, ctx) => {
+    if (input.decision === "snoozed" && !input.snoozedUntil) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["snoozedUntil"],
+        message: "snoozedUntil is required for snoozed actions",
+      });
+    }
+    if (input.decision === "overridden" && !input.override) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["override"],
+        message: "override values are required",
+      });
+    }
+  });
+
 export type SocialGrowthStrategy = z.infer<typeof socialGrowthStrategySchema>;
 export type SocialGrowthProductControlState = z.infer<
   typeof socialGrowthProductControlStateSchema
 >;
 export type SocialGrowthKeywordSourceKind = z.infer<
   typeof socialGrowthKeywordSourceKindSchema
+>;
+export type SocialGrowthDailyActionStatus = z.infer<
+  typeof socialGrowthDailyActionStatusSchema
+>;
+export type SocialGrowthDailyActionDecision = z.infer<
+  typeof socialGrowthDailyActionDecisionSchema
+>;
+export type SocialGrowthAutomationSettings = z.infer<
+  typeof socialGrowthAutomationSettingsSchema
+>;
+export type SocialGrowthContentObjective = z.infer<
+  typeof socialGrowthContentObjectiveSchema
+>;
+export type SocialGrowthCreativeDirection = z.infer<
+  typeof socialGrowthCreativeDirectionSchema
+>;
+export type SocialGrowthAutoReviewContext = z.infer<
+  typeof socialGrowthAutoReviewContextSchema
+>;
+
+export function formatSocialGrowthAutoReviewGuidance(
+  context: SocialGrowthAutoReviewContext
+): string {
+  const direction = Object.entries(context.creativeDirection)
+    .filter(([, value]) => value && (!Array.isArray(value) || value.length > 0))
+    .map(
+      ([key, value]) =>
+        `${key}: ${Array.isArray(value) ? value.join(", ") : value}`
+    );
+  return [
+    `Social Growth objective: ${context.contentObjective}`,
+    context.contentKeywords.length
+      ? `Priority content keywords: ${context.contentKeywords.join(", ")}`
+      : "",
+    direction.length ? `Creative direction: ${direction.join("; ")}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+export type SocialGrowthDailyActionOverride = z.infer<
+  typeof socialGrowthDailyActionOverrideSchema
 >;
 
 export type SocialGrowthProductOpportunity = {
@@ -161,6 +329,20 @@ export type SocialGrowthMetric = {
   source: string;
 };
 
+export type SocialGrowthAgeWindowPerformance = {
+  targetAgeDays: 1 | 7 | 30;
+  commentAttribution: "provider_aggregate_unattributed";
+  minAgeHours: number;
+  maxAgeHours: number;
+  eligiblePosts: number;
+  snapshotPosts: number;
+  capturedAt: { from: string | null; to: string | null };
+  metrics: Record<
+    "views" | "likes" | "comments" | "shares",
+    SocialGrowthMetric
+  >;
+};
+
 export type SocialPageDnaObserved = {
   pageIdentity: {
     name: string | null;
@@ -180,6 +362,7 @@ export type SocialPageDnaObserved = {
     averageLikesPerPost: SocialGrowthMetric;
     ageNormalizedViewsPerPostDay: SocialGrowthMetric;
   };
+  audiencePerformanceWindows: SocialGrowthAgeWindowPerformance[];
   content: {
     publishedPosts: number;
     snapshotPosts: number;
@@ -236,6 +419,72 @@ export type SocialGrowthCoverageDay = {
   published: number;
   missing: number;
   unknown: number;
+};
+
+export type SocialGrowthActionSourceRef = {
+  sourceType: string;
+  sourceId: string;
+  workerJobId: string | null;
+  productId: string | null;
+  status: string;
+};
+
+export type SocialGrowthDailyActionDraft = {
+  actionKey: string;
+  pageId: number;
+  localDate: string;
+  timezone: string;
+  actionType: "create_content" | "continue_existing_work";
+  status: "recommended";
+  productId: string | null;
+  productName: string | null;
+  contentObjective: SocialGrowthContentObjective;
+  contentKeywords: string[];
+  contentAngle: string | null;
+  contentMode: string | null;
+  emotionalTone: string | null;
+  reviewFormat: string | null;
+  storyStructure: string | null;
+  characterReferences: string[];
+  sourceRefs: SocialGrowthActionSourceRef[];
+  evidence: Array<Record<string, unknown>>;
+  confidence: "high" | "medium" | "low";
+  estimatedCost: {
+    amount: number | null;
+    currency: string | null;
+    availability: "known" | "unknown";
+  };
+  nextSteps: string[];
+};
+
+export type SocialGrowthDailyAction = SocialGrowthDailyActionDraft & {
+  id: string;
+  planId: string;
+  state: SocialGrowthDailyActionStatus;
+  reason: string | null;
+  snoozedUntil: string | null;
+  createdAt: string;
+  updatedAt: string;
+  acceptedAt: string | null;
+  completedAt: string | null;
+};
+
+export type SocialGrowthDailyPlan = {
+  id: string;
+  pageId: number;
+  pageName: string;
+  startDate: string;
+  horizonDays: number;
+  timezone: string;
+  timezoneSource: "page_metadata" | "default";
+  generatedAt: string;
+  sourceFreshness: {
+    analytics: SocialGrowthFreshness;
+    catalog: SocialGrowthFreshness;
+    capturedAt: string;
+  };
+  coverage: Array<SocialGrowthCoverageDay & { acceptedPlanActions: number }>;
+  actions: SocialGrowthDailyAction[];
 };
 
 export type SocialGrowthProductInventoryItem = {

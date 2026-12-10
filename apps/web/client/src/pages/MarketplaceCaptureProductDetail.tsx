@@ -2647,6 +2647,14 @@ export default function MarketplaceCaptureProductDetail() {
     "/marketplace/auto-review/new/"
   );
   const productId = getProductId(location);
+  const socialGrowthActionId = isAutoReviewJobSetupRoute
+    ? new URLSearchParams(window.location.search).get("socialGrowthActionId")
+    : null;
+  const socialGrowthContextQuery = trpc.socialGrowth.autoReviewContext.useQuery(
+    { dailyActionId: socialGrowthActionId ?? "", productId },
+    { enabled: Boolean(socialGrowthActionId && productId), retry: false, staleTime: 0 }
+  );
+  const socialGrowthContext = socialGrowthContextQuery.data;
   const [panelTab, setPanelTab] = useState<ProductPanelTab>("product");
   const [mediaTab, setMediaTab] = useState<ProductMediaTab>("image");
   const [productFilterEnabled, setProductFilterEnabled] = useState(true);
@@ -3716,9 +3724,26 @@ export default function MarketplaceCaptureProductDetail() {
       },
       onError: error => toast.error(error.message),
     });
+  const linkPreparedAutoReviewRunMutation =
+    trpc.socialGrowth.linkPreparedAutoReviewRun.useMutation({
+      onSuccess: async () => {
+        if (socialGrowthContext) {
+          await utils.socialGrowth.dailyPlan.invalidate({ pageId: socialGrowthContext.pageId });
+        }
+      },
+      onError: error => toast.error(error.message),
+    });
   const startAutoReviewMutation =
     trpc.marketplaceCapture.startAutoReview.useMutation({
       onSuccess: async (result: any) => {
+        const linkedRunId = compactText(result?.run?.id ?? result?.id);
+        if (socialGrowthContext && linkedRunId) {
+          await linkPreparedAutoReviewRunMutation.mutateAsync({
+            dailyActionId: socialGrowthContext.dailyActionId,
+            requestId: window.crypto.randomUUID(),
+            autoReviewRunId: linkedRunId,
+          }).catch(() => undefined);
+        }
         const startedRunKeys = autoReviewRunIdentityKeys(result);
         if (startedRunKeys.length > 0) {
           setSuppressedAutoReviewRunIds(previous => {
@@ -3765,6 +3790,14 @@ export default function MarketplaceCaptureProductDetail() {
   const startAutoStoryboardReviewMutation =
     trpc.marketplaceCapture.startAutoStoryboardReview.useMutation({
       onSuccess: async (result, variables) => {
+        const linkedRunId = compactText(result.run?.id);
+        if (socialGrowthContext && linkedRunId) {
+          await linkPreparedAutoReviewRunMutation.mutateAsync({
+            dailyActionId: socialGrowthContext.dailyActionId,
+            requestId: window.crypto.randomUUID(),
+            autoReviewRunId: linkedRunId,
+          }).catch(() => undefined);
+        }
         if (variables.idempotencyKey) {
           autoStoryboardStalePlanRetryKeysRef.current.delete(
             variables.idempotencyKey
@@ -6053,7 +6086,10 @@ export default function MarketplaceCaptureProductDetail() {
       startAutoStoryboardReviewMutation.mutate({
         productId,
         expectedPlanHash: autoStoryboardPlan.planHash,
-        idempotencyKey: `hf-auto-resume:${autoStoryboardPlan.planHash}:${startAttemptKey}`,
+        idempotencyKey: socialGrowthContext
+          ? `social-growth:${socialGrowthContext.dailyActionId}`
+          : `hf-auto-resume:${autoStoryboardPlan.planHash}:${startAttemptKey}`,
+        ...(socialGrowthContext ? { socialGrowthContext } : {}),
         overrides: autoStoryboardOverridesWithCast,
         ...(isAutoReviewJobSetupRoute
           ? { workflowMode: "job_workbench" as const }
@@ -6108,7 +6144,10 @@ export default function MarketplaceCaptureProductDetail() {
     startAutoStoryboardReviewMutation.mutate({
       productId,
       expectedPlanHash: autoStoryboardPlan.planHash,
-      idempotencyKey: `hf-auto-start:${autoStoryboardPlan.planHash}:${startAttemptKey}`,
+      idempotencyKey: socialGrowthContext
+        ? `social-growth:${socialGrowthContext.dailyActionId}`
+        : `hf-auto-start:${autoStoryboardPlan.planHash}:${startAttemptKey}`,
+      ...(socialGrowthContext ? { socialGrowthContext } : {}),
       ...(creativeMode !== "legacy" ? { creativeDirection: {
         enabled: true as const,
         mode: creativeMode,
@@ -6206,6 +6245,12 @@ export default function MarketplaceCaptureProductDetail() {
       const trimmedVisionQaModel = autoReviewVisionQaModel.trim();
       startAutoReviewMutation.mutate({
         productId,
+        ...(socialGrowthContext
+          ? {
+              socialGrowthContext,
+              idempotencyKey: `social-growth:${socialGrowthContext.dailyActionId}`,
+            }
+          : {}),
         creationIntent: action,
         ...(allowBasicVideoFallback ? { allowBasicVideoFallback: true } : {}),
         ...(creativeMode !== "legacy" && requestedFrameStrategy === "sequential_shot_storyboard"
@@ -7559,6 +7604,15 @@ export default function MarketplaceCaptureProductDetail() {
                   <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5">
                     Product ID: {productId}
                   </span>
+                  {socialGrowthActionId ? (
+                    <span role="status" aria-live="polite" className="rounded-full border border-sky-300/30 bg-sky-300/10 px-3 py-1.5 text-sky-100">
+                      {socialGrowthContext
+                        ? `${isThaiLocale ? "คำแนะนำ Social Growth" : "Social Growth brief"}: ${socialGrowthContext.contentObjective}${socialGrowthContext.contentKeywords.length ? ` · ${socialGrowthContext.contentKeywords.join(", ")}` : ""}`
+                        : socialGrowthContextQuery.isFetching
+                          ? (isThaiLocale ? "กำลังตรวจสอบคำแนะนำ Social Growth…" : "Checking Social Growth brief…")
+                          : (isThaiLocale ? "โหลดคำแนะนำ Social Growth ไม่สำเร็จ" : "Social Growth brief could not be loaded")}
+                    </span>
+                  ) : null}
                   <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5">
                     รูปอ้างอิง {setupProductImageCount} รูป
                   </span>

@@ -6,6 +6,10 @@ import { z } from "zod";
 import { STORYBOARD_VIDEO_PROMPT_MAX_CHARS } from "../../shared/storyboardPromptBudget";
 import { MARKETPLACE_PRODUCT_COMPLIANCE_CATEGORIES } from "../../shared/marketplaceProductClassification";
 import { AutoReviewCreativePresetSelectionSchema } from "../../shared/hyperframes/autoReviewCreativePresets";
+import {
+  formatSocialGrowthAutoReviewGuidance,
+  socialGrowthAutoReviewContextSchema,
+} from "@shared/socialGrowth";
 import { HyperframesFinalCompositeSubtitlePresetSchema } from "../../shared/hyperframes/runtimeApiSchemas";
 import {
   MARKETPLACE_CHARACTER_CAST_ROLES,
@@ -218,6 +222,7 @@ import {
   replayHyperframesDeadLetterByIdAsOperator,
 } from "../services/hyperframesOperatorService";
 import { readHyperframesFeatureFlagsForTenant } from "../services/hyperframesFeatureAccessService";
+import { resolveSocialGrowthAutoReviewContext } from "../services/socialGrowth/autoReviewContext";
 
 const mcpTransportMetadataSchema = z
   .object({
@@ -1205,6 +1210,9 @@ export const marketplaceCaptureRouter = router({
     .input(
       z.object({
         productId: z.string().min(1).max(64),
+        idempotencyKey: z.string().trim().min(1).max(192).optional(),
+        socialGrowthContext: socialGrowthAutoReviewContextSchema.optional(),
+        additionalIdeaGuidance: z.string().trim().max(4000).optional(),
         creativeDirection: MarketplaceAutoReviewCreativeDirectionInputSchema.optional(),
         allowBasicVideoFallback: z.boolean().optional(),
         workflowMode: z.enum(["standard", "job_workbench"]).optional(),
@@ -1450,8 +1458,46 @@ export const marketplaceCaptureRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const auth = authFromCtx(ctx);
+      const { socialGrowthContext, ...startInput } = input;
+      let effectiveInput = startInput;
+      if (socialGrowthContext) {
+        let verifiedContext: typeof socialGrowthContext | undefined;
+        try {
+          if (!auth.tenantId) {
+            throw new TRPCError({ code: "FORBIDDEN", message: "Tenant context is required for Social Growth preparation." });
+          }
+          verifiedContext = await resolveSocialGrowthAutoReviewContext({
+            tenantId: auth.tenantId,
+            userId: auth.userId,
+            dailyActionId: socialGrowthContext.dailyActionId,
+            productId: input.productId,
+          });
+        } catch (error) {
+          console.warn("[SocialGrowth] Optional Auto Review context omitted", {
+            reason: error instanceof TRPCError ? error.code : "unavailable",
+          });
+        }
+        if (verifiedContext) {
+          const anchors = startInput.referenceAnchors ?? {};
+          effectiveInput = {
+            ...startInput,
+            idempotencyKey: `social-growth:${verifiedContext.dailyActionId}`,
+            additionalIdeaGuidance: [
+              startInput.additionalIdeaGuidance?.trim(),
+              formatSocialGrowthAutoReviewGuidance(verifiedContext),
+            ].filter(Boolean).join("\n\n").slice(0, 4000),
+            referenceAnchors: {
+              ...anchors,
+              auditMetadata: {
+                ...(anchors.auditMetadata ?? {}),
+                socialGrowth: verifiedContext,
+              },
+            },
+          };
+        }
+      }
       return enqueueMarketplaceAutoReviewRun(
-        input,
+        effectiveInput,
         auth,
         autoReviewRuntimeFromCtx(ctx)
       );
@@ -1487,11 +1533,52 @@ export const marketplaceCaptureRouter = router({
   startAutoStoryboardReview: protectedProcedure
     .input(StartAutoStoryboardReviewInputSchema)
     .output(StartAutoStoryboardReviewOutputSchema)
-    .mutation(async ({ input, ctx }) =>
-      startAutoStoryboardReviewForApi({
+    .mutation(async ({ input, ctx }) => {
+      const auth = authFromCtx(ctx);
+      let referenceAnchors = input.referenceAnchors;
+      let idempotencyKey = input.idempotencyKey;
+      let additionalIdeaGuidance = input.additionalIdeaGuidance;
+      let resolvedSocialGrowthContext = undefined as
+        | typeof input.socialGrowthContext
+        | undefined;
+      if (input.socialGrowthContext) {
+        let verifiedContext: typeof input.socialGrowthContext | undefined;
+        try {
+          if (!auth.tenantId) {
+            throw new TRPCError({ code: "FORBIDDEN", message: "Tenant context is required for Social Growth preparation." });
+          }
+          verifiedContext = await resolveSocialGrowthAutoReviewContext({
+            tenantId: auth.tenantId,
+            userId: auth.userId,
+            dailyActionId: input.socialGrowthContext.dailyActionId,
+            productId: input.productId,
+          });
+        } catch (error) {
+          console.warn("[SocialGrowth] Optional Auto Review context omitted", {
+            reason: error instanceof TRPCError ? error.code : "unavailable",
+          });
+        }
+        if (verifiedContext) {
+          resolvedSocialGrowthContext = verifiedContext;
+          const anchors = referenceAnchors ?? {};
+          referenceAnchors = {
+            ...anchors,
+            auditMetadata: {
+              ...(anchors.auditMetadata ?? {}),
+              socialGrowth: verifiedContext,
+            },
+          };
+          idempotencyKey = `social-growth:${verifiedContext.dailyActionId}`;
+          additionalIdeaGuidance = [
+            input.additionalIdeaGuidance?.trim(),
+            formatSocialGrowthAutoReviewGuidance(verifiedContext),
+          ].filter(Boolean).join("\n\n").slice(0, 4000);
+        }
+      }
+      return startAutoStoryboardReviewForApi({
         productId: input.productId,
         expectedPlanHash: input.expectedPlanHash,
-        idempotencyKey: input.idempotencyKey,
+        idempotencyKey,
         overrides: input.overrides,
         workflowMode: input.workflowMode,
         creativeDirection: input.creativeDirection,
@@ -1499,13 +1586,14 @@ export const marketplaceCaptureRouter = router({
         summaryLanguage: input.summaryLanguage,
         dialogueLanguage: input.dialogueLanguage,
         promptLanguage: input.promptLanguage,
-        additionalIdeaGuidance: input.additionalIdeaGuidance,
+        additionalIdeaGuidance,
         transportMetadata: input.transportMetadata,
-        referenceAnchors: input.referenceAnchors,
-        auth: authFromCtx(ctx),
+        referenceAnchors,
+        socialGrowthContext: resolvedSocialGrowthContext,
+        auth,
         runtime: autoReviewRuntimeFromCtx(ctx),
-      })
-    ),
+      });
+    }),
 
   createHyperframesPreview: protectedProcedure
     .input(CreateHyperframesPreviewInputSchema)

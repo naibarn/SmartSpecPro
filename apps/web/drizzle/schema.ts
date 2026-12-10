@@ -24410,6 +24410,240 @@ export const socialGrowthCompanionHandoffs = pgTable(
   ],
 );
 
+/** Deterministic, tenant-scoped snapshot of a user's daily Social Growth plan. */
+export const socialGrowthDailyPlans = pgTable(
+  "social_growth_daily_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    requestedByUserId: integer("requestedByUserId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    startDate: date("startDate", { mode: "string" }).notNull(),
+    horizonDays: integer("horizonDays").notNull().default(3),
+    timezone: varchar("timezone", { length: 64 }).notNull(),
+    timezoneSource: varchar("timezoneSource", { length: 24 }).notNull(),
+    sourceFreshnessJson: jsonb("sourceFreshnessJson")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    sourceDigest: varchar("sourceDigest", { length: 64 }).notNull(),
+    requestId: varchar("requestId", { length: 36 }).notNull(),
+    generatedAt: timestamp("generatedAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    uniqueIndex("social_growth_daily_plans_request_uq").on(
+      t.tenantId,
+      t.pageId,
+      t.requestedByUserId,
+      t.requestId,
+    ),
+    index("social_growth_daily_plans_page_start_idx").on(
+      t.tenantId,
+      t.pageId,
+      t.startDate,
+      t.generatedAt,
+    ),
+    check(
+      "social_growth_daily_plans_horizon_check",
+      sql`${t.horizonDays} BETWEEN 1 AND 3`,
+    ),
+    check(
+      "social_growth_daily_plans_timezone_source_check",
+      sql`${t.timezoneSource} IN ('page_metadata', 'default')`,
+    ),
+  ],
+);
+
+/** Advisory action cards. These rows never create or dispatch production jobs. */
+export const socialGrowthDailyActions = pgTable(
+  "social_growth_daily_actions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    planId: uuid("planId")
+      .notNull()
+      .references(() => socialGrowthDailyPlans.id, { onDelete: "cascade" }),
+    localDate: date("localDate", { mode: "string" }).notNull(),
+    actionKey: varchar("actionKey", { length: 64 }).notNull(),
+    actionType: varchar("actionType", { length: 40 }).notNull(),
+    state: varchar("state", { length: 32 }).notNull().default("recommended"),
+    productId: varchar("productId", { length: 64 }).references(
+      () => marketplaceProducts.id,
+      { onDelete: "set null" },
+    ),
+    recommendedContentJson: jsonb("recommendedContentJson")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    evidenceJson: jsonb("evidenceJson")
+      .$type<Record<string, unknown>[]>()
+      .notNull()
+      .default([]),
+    sourceRefsJson: jsonb("sourceRefsJson")
+      .$type<Record<string, unknown>[]>()
+      .notNull()
+      .default([]),
+    confidence: varchar("confidence", { length: 12 }).notNull().default("low"),
+    estimatedCost: numeric("estimatedCost", { precision: 12, scale: 6 }),
+    estimatedCostCurrency: varchar("estimatedCostCurrency", { length: 8 }),
+    estimatedCostAvailability: varchar("estimatedCostAvailability", { length: 12 })
+      .notNull()
+      .default("unknown"),
+    reason: varchar("reason", { length: 500 }),
+    snoozedUntil: timestamp("snoozedUntil", { withTimezone: true }),
+    changedByUserId: integer("changedByUserId").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    acceptedAt: timestamp("acceptedAt", { withTimezone: true }),
+    completedAt: timestamp("completedAt", { withTimezone: true }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    uniqueIndex("social_growth_daily_actions_identity_uq").on(
+      t.tenantId,
+      t.pageId,
+      t.localDate,
+      t.actionKey,
+    ),
+    uniqueIndex("social_growth_daily_actions_active_day_uq")
+      .on(t.tenantId, t.pageId, t.localDate)
+      .where(
+        sql`${t.state} IN ('recommended', 'accepted', 'overridden', 'snoozed', 'continue_existing_work')`,
+      ),
+    index("social_growth_daily_actions_plan_state_idx").on(
+      t.tenantId,
+      t.planId,
+      t.state,
+      t.localDate,
+    ),
+    index("social_growth_daily_actions_page_state_idx").on(
+      t.tenantId,
+      t.pageId,
+      t.state,
+      t.localDate,
+    ),
+    check(
+      "social_growth_daily_actions_type_check",
+      sql`${t.actionType} IN ('create_content', 'continue_existing_work')`,
+    ),
+    check(
+      "social_growth_daily_actions_state_check",
+      sql`${t.state} IN ('recommended', 'accepted', 'overridden', 'skipped', 'snoozed', 'continue_existing_work', 'completed')`,
+    ),
+    check(
+      "social_growth_daily_actions_cost_availability_check",
+      sql`${t.estimatedCostAvailability} IN ('known', 'unknown')`,
+    ),
+    check(
+      "social_growth_daily_actions_cost_unknown_check",
+      sql`${t.estimatedCostAvailability} <> 'unknown' OR ${t.estimatedCost} IS NULL`,
+    ),
+  ],
+);
+
+/** Append-only action lifecycle history for user, system, and automation decisions. */
+export const socialGrowthDailyActionEvents = pgTable(
+  "social_growth_daily_action_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    actionId: uuid("actionId")
+      .notNull()
+      .references(() => socialGrowthDailyActions.id, { onDelete: "cascade" }),
+    actorUserId: integer("actorUserId").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    actorType: varchar("actorType", { length: 16 }).notNull().default("user"),
+    eventType: varchar("eventType", { length: 40 }).notNull(),
+    fromState: varchar("fromState", { length: 32 }),
+    toState: varchar("toState", { length: 32 }).notNull(),
+    reason: varchar("reason", { length: 500 }),
+    idempotencyKey: varchar("idempotencyKey", { length: 160 }).notNull(),
+    payloadJson: jsonb("payloadJson")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    uniqueIndex("social_growth_daily_action_events_idempotency_uq").on(
+      t.tenantId,
+      t.actionId,
+      t.idempotencyKey,
+    ),
+    index("social_growth_daily_action_events_action_created_idx").on(
+      t.tenantId,
+      t.actionId,
+      t.createdAt,
+    ),
+    check(
+      "social_growth_daily_action_events_actor_check",
+      sql`${t.actorType} IN ('user', 'system', 'automation')`,
+    ),
+  ],
+);
+
+/** Explicit, bounded opt-in for recurring Social Growth preparation per Page. */
+export const socialGrowthAutomationSettings = pgTable(
+  "social_growth_automation_settings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    configuredByUserId: integer("configuredByUserId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    enabled: boolean("enabled").notNull().default(false),
+    prepareContent: boolean("prepareContent").notNull().default(false),
+    maxPreparationsPerDay: integer("maxPreparationsPerDay").notNull().default(0),
+    maxEstimatedCreditsPerDay: integer("maxEstimatedCreditsPerDay").notNull().default(0),
+    timezone: varchar("timezone", { length: 64 }).notNull().default("Asia/Bangkok"),
+    dailyBudgetLocalDate: date("dailyBudgetLocalDate", { mode: "string" }),
+    dailyPreparationCount: integer("dailyPreparationCount").notNull().default(0),
+    dailyEstimatedCreditsUsed: integer("dailyEstimatedCreditsUsed").notNull().default(0),
+    lastOutcome: varchar("lastOutcome", { length: 16 }).notNull().default("idle"),
+    lastOutcomeCode: varchar("lastOutcomeCode", { length: 80 }),
+    lastOutcomeAt: timestamp("lastOutcomeAt", { withTimezone: true }),
+    createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true }).defaultNow().notNull(),
+  },
+  t => [
+    uniqueIndex("social_growth_automation_settings_tenant_page_uq").on(t.tenantId, t.pageId),
+    index("social_growth_automation_settings_due_idx").on(t.enabled, t.updatedAt),
+    check("social_growth_automation_settings_outcome_check", sql`${t.lastOutcome} IN ('idle', 'queued', 'prepared', 'skipped', 'attention')`),
+    check("social_growth_automation_settings_preparation_limit_check", sql`${t.maxPreparationsPerDay} BETWEEN 0 AND 5`),
+    check("social_growth_automation_settings_credit_budget_check", sql`${t.maxEstimatedCreditsPerDay} BETWEEN 0 AND 10000`),
+    check("social_growth_automation_settings_counters_check", sql`${t.dailyPreparationCount} >= 0 AND ${t.dailyEstimatedCreditsUsed} >= 0`),
+    check("social_growth_automation_settings_enabled_budget_check", sql`NOT ${t.enabled} OR (${t.prepareContent} AND ${t.maxPreparationsPerDay} > 0 AND ${t.maxEstimatedCreditsPerDay} > 0)`),
+  ],
+);
+
 export const socialComments = pgTable(
   "social_comments",
   {

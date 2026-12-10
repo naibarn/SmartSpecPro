@@ -17,12 +17,26 @@ import {
   researchSocialGrowthProductKeywords,
   setSocialGrowthProductControl,
 } from "../services/socialGrowth/productIntelligence";
+import {
+  generateSocialGrowthDailyPlan,
+  getLatestSocialGrowthDailyPlan,
+  linkSocialGrowthPreparedAutoReviewRun,
+  updateSocialGrowthDailyAction,
+} from "../services/socialGrowth/dailyPlanning";
+import {
+  getSocialGrowthAutomationSettings,
+  saveSocialGrowthAutomationSettings,
+} from "../services/socialGrowth/automation";
+import { resolveSocialGrowthAutoReviewContext } from "../services/socialGrowth/autoReviewContext";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
 import {
   socialGrowthCreateCompanionHandoffSchema,
+  socialGrowthDailyPlanRequestSchema,
+  socialGrowthAutomationSettingsSchema,
   socialGrowthResearchKeywordsSchema,
   socialGrowthSetProductControlSchema,
   socialGrowthStrategySchema,
+  socialGrowthUpdateDailyActionSchema,
 } from "../../shared/socialGrowth";
 
 const socialGrowthProcedure = protectedProcedure.use(async ({ ctx, next }) => {
@@ -67,6 +81,81 @@ export const socialGrowthRouter = router({
         tenantId: ctx.tenantId,
         userId: ctx.user.id,
         pageId: input.pageId,
+      })
+    ),
+
+  dailyPlan: socialGrowthProcedure.input(pageInput).query(({ ctx, input }) =>
+    getLatestSocialGrowthDailyPlan({
+      tenantId: ctx.tenantId,
+      userId: ctx.user.id,
+      pageId: input.pageId,
+    })
+  ),
+
+  automationSettings: socialGrowthProcedure
+    .input(pageInput)
+    .query(({ ctx, input }) =>
+      getSocialGrowthAutomationSettings({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        pageId: input.pageId,
+      })
+    ),
+
+  saveAutomationSettings: socialGrowthProcedure
+    .input(socialGrowthAutomationSettingsSchema)
+    .mutation(({ ctx, input }) =>
+      saveSocialGrowthAutomationSettings({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  generateDailyPlan: socialGrowthProcedure
+    .input(socialGrowthDailyPlanRequestSchema)
+    .mutation(({ ctx, input }) =>
+      generateSocialGrowthDailyPlan({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  updateDailyAction: socialGrowthProcedure
+    .input(socialGrowthUpdateDailyActionSchema)
+    .mutation(({ ctx, input }) =>
+      updateSocialGrowthDailyAction({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  autoReviewContext: socialGrowthProcedure
+    .input(z.object({
+      dailyActionId: z.string().uuid(),
+      productId: z.string().trim().min(1).max(64),
+    }))
+    .query(({ ctx, input }) =>
+      resolveSocialGrowthAutoReviewContext({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  linkPreparedAutoReviewRun: socialGrowthProcedure
+    .input(z.object({
+      dailyActionId: z.string().uuid(),
+      requestId: z.string().uuid(),
+      autoReviewRunId: z.string().trim().min(1).max(64),
+    }))
+    .mutation(({ ctx, input }) =>
+      linkSocialGrowthPreparedAutoReviewRun({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
       })
     ),
 

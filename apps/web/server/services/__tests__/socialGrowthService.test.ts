@@ -78,6 +78,24 @@ describe("socialGrowthService", () => {
     expect(days[1].missing).toBe(1);
   });
 
+  it("keeps ready-to-publish coverage separate from unfinished planned coverage", () => {
+    const days = buildCoverage(
+      [10],
+      [
+        post({
+          status: "draft",
+          approvedByUserId: 7,
+          scheduledAt: new Date("2026-12-10T04:00:00.000Z"),
+        }) as never,
+      ],
+      new Map(),
+      new Map(),
+      new Set()
+    ).get(10)!;
+
+    expect(days[0]).toMatchObject({ planned: 0, readyToPublish: 1, missing: 0 });
+  });
+
   it("only treats the explicit awaiting user render submit stage as video ready", () => {
     expect(
       isVideoReadyStage({

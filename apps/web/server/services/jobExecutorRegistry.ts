@@ -1644,6 +1644,52 @@ defaultJobExecutorRegistry.register({
 });
 
 defaultJobExecutorRegistry.register({
+  jobType: "social.growth.daily_sweep",
+  executionClass: "short",
+  contractVersions: new Set(["feature-186-v1"]),
+  executor: async ({ context, reporter, lease }) => {
+    const systemTenantId = String(process.env.FEATURE_186_SYSTEM_TENANT_ID ?? "").trim();
+    if (!systemTenantId || context.tenantId !== systemTenantId || context.requestedByUserId != null) {
+      throw Object.assign(new Error("SOCIAL_GROWTH_AUTOMATION_SYSTEM_CONTEXT_INVALID"), { class: "permanent" as const });
+    }
+    await reporter.assertActive(lease);
+    const { enqueueSocialGrowthAutomationPages } = await import("./socialGrowth/automation");
+    const output = await enqueueSocialGrowthAutomationPages({
+      systemTenantId: context.tenantId,
+      requestedByUserId: context.requestedByUserId,
+    });
+    await reporter.assertActive(lease);
+    return { output };
+  },
+});
+
+defaultJobExecutorRegistry.register({
+  jobType: "social.growth.page_automation",
+  executionClass: "long",
+  contractVersions: new Set(["feature-186-v1"]),
+  executor: async ({ context, reporter, lease }) => {
+    const input = context.input as Record<string, unknown>;
+    const automationSettingId = typeof input.automationSettingId === "string" ? input.automationSettingId : "";
+    const pageId = Number(input.pageId);
+    const localDate = typeof input.localDate === "string" ? input.localDate : "";
+    if (context.requestedByUserId != null || !/^[0-9a-f-]{36}$/i.test(automationSettingId) ||
+        !Number.isSafeInteger(pageId) || pageId <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
+      throw Object.assign(new Error("SOCIAL_GROWTH_AUTOMATION_JOB_INPUT_INVALID"), { class: "permanent" as const });
+    }
+    await reporter.assertActive(lease);
+    const { executeSocialGrowthPageAutomation } = await import("./socialGrowth/automation");
+    const output = await withLeaseHeartbeat(lease, reporter, () => executeSocialGrowthPageAutomation({
+      tenantId: context.tenantId,
+      automationSettingId,
+      pageId,
+      localDate,
+    }));
+    await reporter.assertActive(lease);
+    return { output };
+  },
+});
+
+defaultJobExecutorRegistry.register({
   jobType: "social.analytics.sync",
   executionClass: "long",
   contractVersions: new Set(["feature-186-v1"]),

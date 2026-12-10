@@ -170,6 +170,10 @@ import {
   shutdownSocialAnalyticsDailySweep,
 } from "../jobs/socialAnalyticsJob";
 import {
+  initializeSocialGrowthAutomationJob,
+  shutdownSocialGrowthAutomationJob,
+} from "../jobs/socialGrowthAutomationJob";
+import {
   initializeFinanceOcrRetentionJob,
   shutdownFinanceOcrRetentionJob,
 } from "../jobs/financeOcrRetentionJob";
@@ -2675,6 +2679,12 @@ async function main() {
     console.error("[Startup] Failed to initialize Social Analytics daily sync:", error);
   }
 
+  try {
+    initializeSocialGrowthAutomationJob();
+  } catch (error) {
+    console.error("[Startup] Failed to initialize Social Growth automation:", error);
+  }
+
   // Initialize content staleness checker (every 6h) — Spec 038
   try {
     await initializeContentRefreshJob();
@@ -2974,6 +2984,7 @@ process.on("SIGTERM", async () => {
   await shutdownUploadPostCleanupWorker().catch(() => {});
   shutdownUploadPostScheduledPublishJob();
   shutdownSocialAnalyticsDailySweep();
+  shutdownSocialGrowthAutomationJob();
   await shutdownTrashPurgeWorker().catch(() => {});
   shutdownFeedbackAutoCloseJob();
   await shutdownBillingJobs().catch(() => {});
@@ -3052,6 +3063,7 @@ process.on("SIGINT", async () => {
   await shutdownUploadPostCleanupWorker().catch(() => {});
   shutdownUploadPostScheduledPublishJob();
   shutdownSocialAnalyticsDailySweep();
+  shutdownSocialGrowthAutomationJob();
   await shutdownTrashPurgeWorker().catch(() => {});
   await shutdownBillingJobs().catch(() => {});
   await shutdownNotificationJobs().catch(() => {});

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "social_growth_daily_actions_active_day_uq" ON "social_growth_daily_actions" USING btree ("tenantId","pageId","localDate") WHERE "social_growth_daily_actions"."state" IN ('recommended', 'accepted', 'overridden', 'snoozed', 'continue_existing_work');

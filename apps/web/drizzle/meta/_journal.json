@@ -3214,6 +3214,27 @@
       "when": 1796913172093,
       "tag": "0472_social_growth_product_keyword_intelligence",
       "breakpoints": true
+    },
+    {
+      "idx": 473,
+      "version": "7",
+      "when": 1796915743178,
+      "tag": "0473_social_growth_daily_planning",
+      "breakpoints": true
+    },
+    {
+      "idx": 474,
+      "version": "7",
+      "when": 1796916678703,
+      "tag": "0474_social_growth_daily_action_open_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 475,
+      "version": "7",
+      "when": 1796918818798,
+      "tag": "0475_social_growth_automation",
+      "breakpoints": true
     }
   ]
 }

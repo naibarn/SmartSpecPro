@@ -17,6 +17,17 @@ const apiState = vi.hoisted(() => ({
   researchKeywordsMutation: vi.fn(),
   linkDiscoveryMutation: vi.fn(),
   companionHandoffMutation: vi.fn(),
+  dailyPlanQuery: vi.fn(),
+  automationSettingsQuery: vi.fn(),
+  saveAutomationSettingsMutation: vi.fn(),
+  generateDailyPlanMutation: vi.fn(),
+  updateDailyActionMutation: vi.fn(),
+  planAction: {} as any,
+  setLocation: vi.fn(),
+}));
+
+vi.mock("wouter", () => ({
+  useLocation: () => ["/social/growth", apiState.setLocation],
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -28,6 +39,13 @@ vi.mock("@/lib/trpc", () => ({
       refreshDna: { useMutation: apiState.refreshMutation },
       saveStrategy: { useMutation: apiState.saveMutation },
       productOpportunities: { useQuery: apiState.productOpportunitiesQuery },
+      dailyPlan: { useQuery: apiState.dailyPlanQuery },
+      automationSettings: { useQuery: apiState.automationSettingsQuery },
+      saveAutomationSettings: {
+        useMutation: apiState.saveAutomationSettingsMutation,
+      },
+      generateDailyPlan: { useMutation: apiState.generateDailyPlanMutation },
+      updateDailyAction: { useMutation: apiState.updateDailyActionMutation },
       keywordEvidence: { useQuery: apiState.keywordEvidenceQuery },
       setProductControl: { useMutation: apiState.setProductControlMutation },
       researchProductKeywords: {
@@ -189,6 +207,7 @@ describe("Social Growth page", () => {
                 source: "snapshots",
               },
             },
+            audiencePerformanceWindows: [],
             content: {
               publishedPosts: 0,
               snapshotPosts: 0,
@@ -272,6 +291,104 @@ describe("Social Growth page", () => {
       mutate: vi.fn(),
       isPending: false,
     });
+    apiState.planAction = {
+      id: "00000000-0000-4000-8000-000000000001",
+      planId: "plan-1",
+      pageId: 10,
+      localDate: "2026-12-10",
+      timezone: "Asia/Bangkok",
+      actionKey: "stable-key",
+      actionType: "create_content",
+      status: "recommended",
+      state: "recommended",
+      productId: "product-1",
+      productName: "Tea maker",
+      contentObjective: "new_product_test",
+      contentKeywords: ["tea maker"],
+      contentAngle: "problem_solution",
+      contentMode: "product_inspired",
+      emotionalTone: null,
+      reviewFormat: "drama_tie_in",
+      storyStructure: "problem_solution",
+      characterReferences: ["character-123", "reference-456"],
+      sourceRefs: [],
+      evidence: [],
+      confidence: "low",
+      estimatedCost: { amount: null, currency: null, availability: "unknown" },
+      nextSteps: ["review_recommendation"],
+      reason: null,
+      snoozedUntil: null,
+      createdAt: "2026-12-10T05:00:00.000Z",
+      updatedAt: "2026-12-10T05:00:00.000Z",
+      acceptedAt: null,
+      completedAt: null,
+    };
+    apiState.setLocation.mockClear();
+    apiState.dailyPlanQuery.mockReturnValue({
+      data: {
+        id: "plan-1",
+        pageId: 10,
+        pageName: "Demo Page",
+        startDate: "2026-12-10",
+        horizonDays: 3,
+        timezone: "Asia/Bangkok",
+        timezoneSource: "default",
+        generatedAt: "2026-12-10T05:00:00.000Z",
+        sourceFreshness: {
+          analytics: "fresh",
+          catalog: "unknown",
+          capturedAt: "2026-12-10T05:00:00.000Z",
+        },
+        coverage: [
+          {
+            date: "2026-12-10",
+            planned: 0,
+            production: 0,
+            scheduledVerified: 0,
+            scheduledUnverified: 0,
+            readyToPublish: 0,
+            videoReady: 0,
+            published: 0,
+            missing: 1,
+            unknown: 0,
+            acceptedPlanActions: 0,
+          },
+        ],
+        actions: [apiState.planAction],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiState.automationSettingsQuery.mockReturnValue({
+      data: {
+        pageId: 10,
+        enabled: false,
+        prepareContent: false,
+        maxPreparationsPerDay: 0,
+        maxEstimatedCreditsPerDay: 0,
+        lastOutcome: "idle",
+        lastOutcomeCode: null,
+        lastOutcomeAt: null,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiState.saveAutomationSettingsMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    apiState.generateDailyPlanMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+      isError: false,
+    });
+    apiState.updateDailyActionMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+      isError: false,
+    });
   });
 
   it("shows Page DNA from runtime data without turning unavailable metrics into zero", () => {
@@ -281,6 +398,51 @@ describe("Social Growth page", () => {
     expect(screen.getByText("growth.dna.title")).toBeTruthy();
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     expect(screen.getAllByText("0").length).toBeGreaterThan(0);
+  });
+
+  it("shows Page automation as off until the user explicitly enables it", () => {
+    const { container } = render(<SocialGrowth />);
+
+    expect(container.textContent).toContain("growth.automation.outcome.idle");
+    expect(
+      screen.getByText("growth.automation.enabledDescription")
+    ).toBeTruthy();
+    expect(
+      screen.queryByText("growth.automation.code.preparation_failed")
+    ).toBeNull();
+  });
+
+  it("shows an actionable instruction when automated preparation fails", () => {
+    apiState.automationSettingsQuery.mockReturnValue({
+      data: {
+        pageId: 10,
+        enabled: true,
+        prepareContent: true,
+        maxPreparationsPerDay: 1,
+        maxEstimatedCreditsPerDay: 80,
+        lastOutcome: "attention",
+        lastOutcomeCode: "preparation_failed",
+        lastOutcomeAt: "2026-12-10T09:00:00.000Z",
+        lastAutoReviewRunId: "run-failed",
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const { container } = render(<SocialGrowth />);
+
+    expect(container.textContent).toContain(
+      "growth.automation.outcome.attention"
+    );
+    expect(
+      screen.getByText("growth.automation.code.preparation_failed")
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "growth.automation.openAutoReview" })
+    );
+    expect(apiState.setLocation).toHaveBeenCalledWith(
+      "/marketplace/auto-review/run-failed"
+    );
   });
 
   it("lets the user request a Page DNA refresh", () => {
@@ -345,5 +507,80 @@ describe("Social Growth page", () => {
       scope: "page",
       state: "excluded",
     });
+  });
+
+  it("shows daily actions with separate planned and ready-to-publish coverage", () => {
+    render(<SocialGrowth />);
+
+    expect(screen.getByText("growth.dailyPlan.title")).toBeTruthy();
+    expect(
+      screen.getAllByText("growth.dailyPlan.objective.new_product_test").length
+    ).toBeGreaterThan(0);
+    expect(screen.getByText("growth.dailyPlan.costUnknown")).toBeTruthy();
+    expect(
+      screen.getByText("growth.dailyPlan.actionState.recommended")
+    ).toBeTruthy();
+  });
+
+  it("records acceptance with the current action version", () => {
+    const mutate = vi.fn();
+    apiState.updateDailyActionMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+      isError: false,
+    });
+    render(<SocialGrowth />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "growth.dailyPlan.accept" })
+    );
+
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actionId: "00000000-0000-4000-8000-000000000001",
+        decision: "accepted",
+        expectedUpdatedAt: "2026-12-10T05:00:00.000Z",
+        requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+      })
+    );
+  });
+
+  it("preserves the recommended review format and character references when overriding an action", () => {
+    const mutate = vi.fn();
+    apiState.updateDailyActionMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+    render(<SocialGrowth />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "growth.dailyPlan.override" })
+    );
+
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        decision: "overridden",
+        override: expect.objectContaining({
+          creativeDirection: expect.objectContaining({
+            reviewFormat: "drama_tie_in",
+            storyStructure: "problem_solution",
+            characterReferences: ["character-123", "reference-456"],
+          }),
+        }),
+      })
+    );
+  });
+
+  it("opens the existing Auto Review setup with the accepted action reference", () => {
+    apiState.planAction.state = "accepted";
+    render(<SocialGrowth />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "growth.dailyPlan.prepareAutoReview" })
+    );
+
+    expect(apiState.setLocation).toHaveBeenCalledWith(
+      "/marketplace/auto-review/new/product-1?socialGrowthActionId=00000000-0000-4000-8000-000000000001"
+    );
   });
 });

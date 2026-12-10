@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, RefreshCw, TrendingUp } from "lucide-react";
+import { useLocation } from "wouter";
 
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack, VStack } from "@astryxdesign/core/Layout";
@@ -11,6 +13,7 @@ import { Table } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { NumberInput } from "@astryxdesign/core/NumberInput";
 
 import { SocialPageShell } from "@/components/social/SocialPageShell";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
@@ -37,6 +40,17 @@ function formatDate(value: string | null | undefined): string {
   return Number.isNaN(date.getTime())
     ? "—"
     : new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+}
+
+function formatTimestamp(value: string | null | undefined): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat(undefined, {
+        dateStyle: "short",
+        timeStyle: "short",
+      }).format(date);
 }
 
 function splitValues(value: string): string[] {
@@ -91,6 +105,7 @@ function emptyStrategy(): SocialGrowthStrategy {
 
 export default function SocialGrowth() {
   const { t } = useScopedTranslation("social");
+  const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
   const overviewQuery = trpc.socialGrowth.overview.useQuery();
   const pages = overviewQuery.data?.pages ?? [];
@@ -115,6 +130,25 @@ export default function SocialGrowth() {
   );
   const [selectedDiscoveryId, setSelectedDiscoveryId] = useState("");
   const [productActionMessage, setProductActionMessage] = useState("");
+  const [selectedPlanActionId, setSelectedPlanActionId] = useState("");
+  const [overrideProductId, setOverrideProductId] = useState("");
+  const [overrideObjective, setOverrideObjective] = useState("coverage_gap");
+  const [overrideKeywordsText, setOverrideKeywordsText] = useState("");
+  const [overrideAngle, setOverrideAngle] = useState("");
+  const [overrideMode, setOverrideMode] = useState("");
+  const [overrideTone, setOverrideTone] = useState("");
+  const [overrideReviewFormat, setOverrideReviewFormat] = useState("");
+  const [overrideStoryStructure, setOverrideStoryStructure] = useState("");
+  const [overrideCharacterReferencesText, setOverrideCharacterReferencesText] =
+    useState("");
+  const [dailyPlanMessage, setDailyPlanMessage] = useState("");
+  const [automationEnabled, setAutomationEnabled] = useState(false);
+  const [automationPrepareContent, setAutomationPrepareContent] =
+    useState(false);
+  const [automationDailyLimit, setAutomationDailyLimit] = useState(0);
+  const [automationDailyBudget, setAutomationDailyBudget] = useState(0);
+  const [automationMessage, setAutomationMessage] = useState("");
+  const pendingPlanRequestId = useRef<string | null>(null);
 
   useEffect(() => {
     if (!selectedPageId && pages.length)
@@ -165,6 +199,56 @@ export default function SocialGrowth() {
       { pageId },
       { enabled: pageId > 0 }
     );
+  const dailyPlanQuery = trpc.socialGrowth.dailyPlan.useQuery(
+    { pageId },
+    { enabled: pageId > 0 }
+  );
+  const automationSettingsQuery = trpc.socialGrowth.automationSettings.useQuery(
+    { pageId },
+    { enabled: pageId > 0 }
+  );
+  const saveAutomationSettingsMutation =
+    trpc.socialGrowth.saveAutomationSettings.useMutation({
+      onSuccess: async () => {
+        setAutomationMessage(t("growth.automation.saved"));
+        await automationSettingsQuery.refetch();
+      },
+      onError: () => setAutomationMessage(t("growth.automation.saveFailed")),
+    });
+  useEffect(() => {
+    const settings = automationSettingsQuery.data;
+    if (!settings) return;
+    setAutomationEnabled(settings.enabled);
+    setAutomationPrepareContent(settings.prepareContent);
+    setAutomationDailyLimit(settings.maxPreparationsPerDay);
+    setAutomationDailyBudget(settings.maxEstimatedCreditsPerDay);
+  }, [automationSettingsQuery.data]);
+  const generateDailyPlanMutation =
+    trpc.socialGrowth.generateDailyPlan.useMutation({
+      onSuccess: async () => {
+        pendingPlanRequestId.current = null;
+        setDailyPlanMessage(t("growth.dailyPlan.generated"));
+        await dailyPlanQuery.refetch();
+      },
+      onError: () => setDailyPlanMessage(t("growth.dailyPlan.generateFailed")),
+    });
+  const updateDailyActionMutation =
+    trpc.socialGrowth.updateDailyAction.useMutation({
+      onSuccess: async () => {
+        setDailyPlanMessage(t("growth.dailyPlan.actionUpdated"));
+        await Promise.all([
+          dailyPlanQuery.refetch(),
+          pageQuery.refetch(),
+          overviewQuery.refetch(),
+        ]);
+      },
+      onError: error =>
+        setDailyPlanMessage(
+          error.data?.code === "CONFLICT"
+            ? t("growth.dailyPlan.actionStale")
+            : t("growth.dailyPlan.actionUpdateFailed")
+        ),
+    });
   const keywordEvidenceQuery = trpc.socialGrowth.keywordEvidence.useQuery(
     { pageId, productId: selectedProductId || undefined },
     { enabled: pageId > 0 && Boolean(selectedProductId) }
@@ -214,6 +298,37 @@ export default function SocialGrowth() {
       },
       onError: () => setProductActionMessage(t("growth.keyword.handoffFailed")),
     });
+
+  const dailyPlan = dailyPlanQuery.data;
+  const planActions = dailyPlan?.actions ?? [];
+  const selectedPlanAction =
+    planActions.find(action => action.id === selectedPlanActionId) ??
+    planActions[0];
+
+  useEffect(() => {
+    if (!planActions.length) {
+      setSelectedPlanActionId("");
+      return;
+    }
+    if (!planActions.some(action => action.id === selectedPlanActionId)) {
+      setSelectedPlanActionId(planActions[0].id);
+    }
+  }, [planActions, selectedPlanActionId]);
+
+  useEffect(() => {
+    if (!selectedPlanAction) return;
+    setOverrideProductId(selectedPlanAction.productId ?? "");
+    setOverrideObjective(selectedPlanAction.contentObjective);
+    setOverrideKeywordsText(selectedPlanAction.contentKeywords.join(", "));
+    setOverrideAngle(selectedPlanAction.contentAngle ?? "");
+    setOverrideMode(selectedPlanAction.contentMode ?? "");
+    setOverrideTone(selectedPlanAction.emotionalTone ?? "");
+    setOverrideReviewFormat(selectedPlanAction.reviewFormat ?? "");
+    setOverrideStoryStructure(selectedPlanAction.storyStructure ?? "");
+    setOverrideCharacterReferencesText(
+      selectedPlanAction.characterReferences.join(", ")
+    );
+  }, [selectedPlanAction?.id]);
 
   const overviewRows = useMemo(
     () =>
@@ -352,6 +467,74 @@ export default function SocialGrowth() {
       pageId,
       productId: selectedProductId,
       discoveryId: selectedDiscoveryId,
+    });
+  }
+
+  function requestDailyPlan() {
+    if (!pageId) return;
+    pendingPlanRequestId.current ??= window.crypto.randomUUID();
+    setDailyPlanMessage("");
+    generateDailyPlanMutation.mutate({
+      pageId,
+      requestId: pendingPlanRequestId.current,
+      horizonDays: 3,
+    });
+  }
+
+  function saveAutomationSettings() {
+    setAutomationMessage("");
+    saveAutomationSettingsMutation.mutate({
+      pageId,
+      enabled: automationEnabled,
+      prepareContent: automationPrepareContent,
+      maxPreparationsPerDay: automationDailyLimit,
+      maxEstimatedCreditsPerDay: automationDailyBudget,
+    });
+  }
+
+  function updateDailyAction(
+    decision:
+      | "accepted"
+      | "overridden"
+      | "skipped"
+      | "snoozed"
+      | "continue_existing_work"
+      | "completed"
+  ) {
+    if (!selectedPlanAction) return;
+    setDailyPlanMessage("");
+    updateDailyActionMutation.mutate({
+      actionId: selectedPlanAction.id,
+      requestId: window.crypto.randomUUID(),
+      decision,
+      expectedUpdatedAt: selectedPlanAction.updatedAt,
+      ...(decision === "snoozed"
+        ? { snoozedUntil: new Date(Date.now() + 86_400_000).toISOString() }
+        : {}),
+      ...(decision === "overridden"
+        ? {
+            override: {
+              productId: overrideProductId || null,
+              contentObjective: overrideObjective as
+                | "new_product_test"
+                | "product_angle_rotation"
+                | "coverage_gap"
+                | "continue_existing_work"
+                | "reconcile_existing_work",
+              contentKeywords: splitValues(overrideKeywordsText),
+              creativeDirection: {
+                angle: overrideAngle.trim() || null,
+                contentMode: overrideMode.trim() || null,
+                emotionalTone: overrideTone.trim() || null,
+                reviewFormat: overrideReviewFormat.trim() || null,
+                storyStructure: overrideStoryStructure.trim() || null,
+                characterReferences: splitValues(
+                  overrideCharacterReferencesText
+                ),
+              },
+            },
+          }
+        : {}),
     });
   }
 
@@ -597,6 +780,56 @@ export default function SocialGrowth() {
                       </Card>
                     ))}
                   </Grid>
+                  <Heading level={3}>
+                    {t("growth.dna.ageWindows.title")}
+                  </Heading>
+                  <Text type="supporting">
+                    {t("growth.dna.ageWindows.description")}
+                  </Text>
+                  <Table
+                    data={(dna?.observed.audiencePerformanceWindows ?? []).map(
+                      window => ({
+                        age: t("growth.dna.ageWindows.age", {
+                          days: window.targetAgeDays,
+                        }),
+                        samples: t("growth.dna.ageWindows.samples", {
+                          snapshots: window.snapshotPosts,
+                          eligible: window.eligiblePosts,
+                        }),
+                        views:
+                          window.metrics.views.value === null
+                            ? t(
+                                `growth.overview.${window.metrics.views.availability}`
+                              )
+                            : `${formatNumber(window.metrics.views.value, 1)} · ${t(`growth.overview.${window.metrics.views.availability}`)}`,
+                        likes:
+                          window.metrics.likes.value === null
+                            ? t(
+                                `growth.overview.${window.metrics.likes.availability}`
+                              )
+                            : `${formatNumber(window.metrics.likes.value, 1)} · ${t(`growth.overview.${window.metrics.likes.availability}`)}`,
+                        capturedAt: window.capturedAt.to
+                          ? formatTimestamp(window.capturedAt.to)
+                          : t("growth.dna.ageWindows.unknown"),
+                      })
+                    )}
+                    idKey="age"
+                    density="compact"
+                    textOverflow="truncate"
+                    columns={[
+                      { key: "age", header: t("growth.dna.ageWindows.window") },
+                      {
+                        key: "samples",
+                        header: t("growth.dna.ageWindows.samplesLabel"),
+                      },
+                      { key: "views", header: t("growth.dna.views") },
+                      { key: "likes", header: t("growth.dna.likes") },
+                      {
+                        key: "capturedAt",
+                        header: t("growth.dna.ageWindows.capturedAt"),
+                      },
+                    ]}
+                  />
                   <Text type="supporting">
                     {t("growth.dna.identity")}:{" "}
                     {dna?.observed.pageIdentity.name ||
@@ -933,6 +1166,594 @@ export default function SocialGrowth() {
                   />
                   <Text type="supporting">{t("growth.coverage.note")}</Text>
                 </VStack>
+
+                <Card>
+                  <VStack gap={4}>
+                    <HStack gap={3} wrap="wrap" vAlign="center">
+                      <Heading level={2}>{t("growth.dailyPlan.title")}</Heading>
+                      <Button
+                        label={
+                          generateDailyPlanMutation.isPending
+                            ? t("growth.dailyPlan.generating")
+                            : t("growth.dailyPlan.generate")
+                        }
+                        variant="primary"
+                        isLoading={generateDailyPlanMutation.isPending}
+                        onClick={requestDailyPlan}
+                      />
+                    </HStack>
+                    <Text type="supporting">
+                      {t("growth.dailyPlan.description")}
+                    </Text>
+                    {dailyPlanQuery.isLoading ? (
+                      <Text type="supporting">
+                        {t("growth.dailyPlan.loading")}
+                      </Text>
+                    ) : null}
+                    {dailyPlanQuery.isError ? (
+                      <Text type="supporting">
+                        {t("growth.dailyPlan.loadFailed")}
+                      </Text>
+                    ) : null}
+                    {generateDailyPlanMutation.isError ? (
+                      <Text type="supporting">
+                        {t("growth.dailyPlan.generateFailed")}
+                      </Text>
+                    ) : null}
+                    {updateDailyActionMutation.isError ? (
+                      <Text type="supporting">
+                        {t("growth.dailyPlan.actionUpdateFailed")}
+                      </Text>
+                    ) : null}
+                    {dailyPlanMessage ? (
+                      <Text type="supporting">{dailyPlanMessage}</Text>
+                    ) : null}
+                    {dailyPlan ? (
+                      <>
+                        <Text type="supporting">
+                          {t("growth.dailyPlan.generatedAt", {
+                            date: formatDate(dailyPlan.generatedAt),
+                            timezone: dailyPlan.timezone,
+                          })}
+                        </Text>
+                        <Text type="supporting">
+                          {t("growth.dailyPlan.freshness", {
+                            analytics: t(
+                              `growth.overview.${dailyPlan.sourceFreshness.analytics}`
+                            ),
+                            catalog: t(
+                              `growth.overview.${dailyPlan.sourceFreshness.catalog}`
+                            ),
+                          })}
+                        </Text>
+                        {dailyPlan.startDate !== pageData.coverage[0]?.date ? (
+                          <Text type="supporting">
+                            {t("growth.dailyPlan.stale")}
+                          </Text>
+                        ) : null}
+                        <Table
+                          data={dailyPlan.coverage.map(day => ({
+                            date: formatDate(day.date),
+                            planned: formatNumber(day.planned),
+                            acceptedPlan: formatNumber(day.acceptedPlanActions),
+                            production: formatNumber(day.production),
+                            ready: formatNumber(day.readyToPublish),
+                            scheduled: formatNumber(
+                              day.scheduledVerified + day.scheduledUnverified
+                            ),
+                            videoReady: formatNumber(day.videoReady),
+                            missing: day.missing
+                              ? t("growth.overview.missing")
+                              : day.unknown
+                                ? t("growth.coverage.unknown")
+                                : t("growth.overview.ok"),
+                          }))}
+                          idKey="date"
+                          density="compact"
+                          textOverflow="truncate"
+                          columns={[
+                            { key: "date", header: t("growth.coverage.date") },
+                            {
+                              key: "planned",
+                              header: t("growth.coverage.planned"),
+                            },
+                            {
+                              key: "acceptedPlan",
+                              header: t("growth.dailyPlan.acceptedPlan"),
+                            },
+                            {
+                              key: "production",
+                              header: t("growth.coverage.production"),
+                            },
+                            {
+                              key: "scheduled",
+                              header: t("growth.dailyPlan.scheduled"),
+                            },
+                            {
+                              key: "videoReady",
+                              header: t("growth.coverage.videoReady"),
+                            },
+                            {
+                              key: "ready",
+                              header: t("growth.coverage.ready"),
+                            },
+                            {
+                              key: "missing",
+                              header: t("growth.coverage.gap"),
+                            },
+                          ]}
+                        />
+                        {planActions.length ? (
+                          <>
+                            <Table
+                              data={planActions.map(action => ({
+                                id: action.id,
+                                date: formatDate(action.localDate),
+                                product:
+                                  action.productName ||
+                                  t("growth.valueUnknown"),
+                                objective: t(
+                                  `growth.dailyPlan.objective.${action.contentObjective}`
+                                ),
+                                keywords:
+                                  action.contentKeywords.join(", ") ||
+                                  t("growth.valueUnknown"),
+                                creative:
+                                  [
+                                    action.contentMode,
+                                    action.emotionalTone,
+                                    action.storyStructure,
+                                    action.contentAngle,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ") || t("growth.valueUnknown"),
+                                state: t(
+                                  `growth.dailyPlan.actionState.${action.state}`
+                                ),
+                                confidence: t(
+                                  `growth.dailyPlan.confidence.${action.confidence}`
+                                ),
+                                cost:
+                                  action.estimatedCost.availability ===
+                                    "known" &&
+                                  action.estimatedCost.amount !== null
+                                    ? `${formatNumber(action.estimatedCost.amount, 2)} ${action.estimatedCost.currency ?? ""}`
+                                    : t("growth.dailyPlan.costUnknown"),
+                                sourceCount: action.sourceRefs.length,
+                              }))}
+                              idKey="id"
+                              density="compact"
+                              textOverflow="truncate"
+                              columns={[
+                                {
+                                  key: "date",
+                                  header: t("growth.coverage.date"),
+                                },
+                                {
+                                  key: "product",
+                                  header: t("growth.inventory.product"),
+                                },
+                                {
+                                  key: "objective",
+                                  header: t("growth.dailyPlan.objectiveLabel"),
+                                },
+                                {
+                                  key: "keywords",
+                                  header: t("growth.keyword.keyword"),
+                                },
+                                {
+                                  key: "creative",
+                                  header: t(
+                                    "growth.dailyPlan.creativeDirection"
+                                  ),
+                                },
+                                {
+                                  key: "state",
+                                  header: t("growth.dailyPlan.state"),
+                                },
+                                {
+                                  key: "confidence",
+                                  header: t("growth.dailyPlan.confidenceLabel"),
+                                },
+                                {
+                                  key: "cost",
+                                  header: t("growth.dailyPlan.cost"),
+                                },
+                                {
+                                  key: "sourceCount",
+                                  header: t("growth.dailyPlan.linkedSources"),
+                                },
+                              ]}
+                            />
+                            <Selector
+                              label={t("growth.dailyPlan.selectAction")}
+                              value={selectedPlanAction?.id ?? ""}
+                              options={planActions.map(action => ({
+                                value: action.id,
+                                label: `${formatDate(action.localDate)} · ${action.productName || t("growth.valueUnknown")} · ${t(`growth.dailyPlan.actionState.${action.state}`)}`,
+                              }))}
+                              onChange={setSelectedPlanActionId}
+                            />
+                            {selectedPlanAction ? (
+                              <VStack gap={3}>
+                                <Text type="supporting">
+                                  {selectedPlanAction.sourceRefs.length
+                                    ? t("growth.dailyPlan.linkedWork", {
+                                        refs: selectedPlanAction.sourceRefs
+                                          .map(
+                                            ref =>
+                                              `${ref.sourceType}:${ref.sourceId}${ref.workerJobId ? ` / ${ref.workerJobId}` : ""}`
+                                          )
+                                          .join(", "),
+                                      })
+                                    : t("growth.dailyPlan.noLinkedWork")}
+                                </Text>
+                                {(() => {
+                                  const linkedRun =
+                                    selectedPlanAction.sourceRefs.find(
+                                      ref =>
+                                        ref.sourceType === "auto_review_run"
+                                    );
+                                  if (linkedRun) {
+                                    return (
+                                      <Button
+                                        label={t(
+                                          "growth.dailyPlan.openExistingAutoReview"
+                                        )}
+                                        variant="secondary"
+                                        onClick={() =>
+                                          setLocation(
+                                            `/marketplace/auto-review/${encodeURIComponent(linkedRun.sourceId)}`
+                                          )
+                                        }
+                                      />
+                                    );
+                                  }
+                                  if (
+                                    selectedPlanAction.actionType !==
+                                      "create_content" ||
+                                    !selectedPlanAction.productId
+                                  )
+                                    return null;
+                                  const accepted = [
+                                    "accepted",
+                                    "overridden",
+                                  ].includes(selectedPlanAction.state);
+                                  return (
+                                    <VStack gap={1}>
+                                      <Button
+                                        label={t(
+                                          "growth.dailyPlan.prepareAutoReview"
+                                        )}
+                                        variant="primary"
+                                        isDisabled={!accepted}
+                                        onClick={() =>
+                                          setLocation(
+                                            `/marketplace/auto-review/new/${encodeURIComponent(selectedPlanAction.productId!)}?socialGrowthActionId=${encodeURIComponent(selectedPlanAction.id)}`
+                                          )
+                                        }
+                                      />
+                                      {!accepted ? (
+                                        <Text type="supporting">
+                                          {t(
+                                            "growth.dailyPlan.acceptBeforePrepare"
+                                          )}
+                                        </Text>
+                                      ) : null}
+                                    </VStack>
+                                  );
+                                })()}
+                                {selectedPlanAction.sourceRefs.some(
+                                  ref => ref.sourceType === "social_post"
+                                ) ? (
+                                  <Button
+                                    label={t("growth.dailyPlan.openPublishing")}
+                                    variant="secondary"
+                                    href="/social/publishing"
+                                  />
+                                ) : null}
+                                {selectedPlanAction.nextSteps.includes(
+                                  "reconcile_source_status"
+                                ) ? (
+                                  <HStack gap={2} wrap="wrap">
+                                    <Button
+                                      label={t(
+                                        "growth.dailyPlan.openAutoReviewJobs"
+                                      )}
+                                      variant="secondary"
+                                      href="/marketplace/auto-review"
+                                    />
+                                    <Button
+                                      label={t(
+                                        "growth.dailyPlan.openPublishing"
+                                      )}
+                                      variant="secondary"
+                                      href="/social/publishing"
+                                    />
+                                  </HStack>
+                                ) : null}
+                                <TextArea
+                                  label={t("growth.dailyPlan.overrideKeywords")}
+                                  value={overrideKeywordsText}
+                                  onChange={setOverrideKeywordsText}
+                                  rows={2}
+                                  maxLength={1200}
+                                />
+                                <Grid
+                                  columns={{ minWidth: 220, max: 2 }}
+                                  gap={3}
+                                >
+                                  <Selector
+                                    label={t(
+                                      "growth.dailyPlan.overrideProduct"
+                                    )}
+                                    value={overrideProductId}
+                                    options={[
+                                      {
+                                        value: "",
+                                        label: t("growth.dailyPlan.noProduct"),
+                                      },
+                                      ...(productOpportunitiesQuery.data ?? [])
+                                        .filter(
+                                          item =>
+                                            item.control.state !== "excluded"
+                                        )
+                                        .map(item => ({
+                                          value: item.productId,
+                                          label: item.productName,
+                                        })),
+                                    ]}
+                                    onChange={setOverrideProductId}
+                                  />
+                                  <Selector
+                                    label={t(
+                                      "growth.dailyPlan.overrideObjective"
+                                    )}
+                                    value={overrideObjective}
+                                    options={[
+                                      "new_product_test",
+                                      "product_angle_rotation",
+                                      "coverage_gap",
+                                      "continue_existing_work",
+                                      "reconcile_existing_work",
+                                    ].map(value => ({
+                                      value,
+                                      label: t(
+                                        `growth.dailyPlan.objective.${value}`
+                                      ),
+                                    }))}
+                                    onChange={setOverrideObjective}
+                                  />
+                                  <TextInput
+                                    label={t("growth.dailyPlan.overrideAngle")}
+                                    value={overrideAngle}
+                                    onChange={setOverrideAngle}
+                                  />
+                                  <TextInput
+                                    label={t("growth.dailyPlan.overrideMode")}
+                                    value={overrideMode}
+                                    onChange={setOverrideMode}
+                                  />
+                                  <TextInput
+                                    label={t("growth.dailyPlan.overrideTone")}
+                                    value={overrideTone}
+                                    onChange={setOverrideTone}
+                                  />
+                                  <TextInput
+                                    label={t(
+                                      "growth.dailyPlan.overrideReviewFormat"
+                                    )}
+                                    value={overrideReviewFormat}
+                                    onChange={setOverrideReviewFormat}
+                                  />
+                                  <TextInput
+                                    label={t(
+                                      "growth.dailyPlan.overrideStoryStructure"
+                                    )}
+                                    value={overrideStoryStructure}
+                                    onChange={setOverrideStoryStructure}
+                                  />
+                                  <TextInput
+                                    label={t(
+                                      "growth.dailyPlan.overrideCharacterReferences"
+                                    )}
+                                    value={overrideCharacterReferencesText}
+                                    onChange={
+                                      setOverrideCharacterReferencesText
+                                    }
+                                  />
+                                </Grid>
+                                <HStack gap={2} wrap="wrap">
+                                  <Button
+                                    label={t("growth.dailyPlan.accept")}
+                                    variant="primary"
+                                    isDisabled={
+                                      selectedPlanAction.state !==
+                                        "recommended" ||
+                                      updateDailyActionMutation.isPending
+                                    }
+                                    onClick={() =>
+                                      updateDailyAction("accepted")
+                                    }
+                                  />
+                                  <Button
+                                    label={t("growth.dailyPlan.override")}
+                                    variant="secondary"
+                                    isDisabled={
+                                      ["completed", "skipped"].includes(
+                                        selectedPlanAction.state
+                                      ) || updateDailyActionMutation.isPending
+                                    }
+                                    onClick={() =>
+                                      updateDailyAction("overridden")
+                                    }
+                                  />
+                                  <Button
+                                    label={t("growth.dailyPlan.continue")}
+                                    variant="secondary"
+                                    isDisabled={
+                                      !selectedPlanAction.sourceRefs.length ||
+                                      ["completed", "skipped"].includes(
+                                        selectedPlanAction.state
+                                      ) ||
+                                      updateDailyActionMutation.isPending
+                                    }
+                                    onClick={() =>
+                                      updateDailyAction(
+                                        "continue_existing_work"
+                                      )
+                                    }
+                                  />
+                                  <Button
+                                    label={t("growth.dailyPlan.snooze")}
+                                    variant="secondary"
+                                    isDisabled={
+                                      ["completed", "skipped"].includes(
+                                        selectedPlanAction.state
+                                      ) || updateDailyActionMutation.isPending
+                                    }
+                                    onClick={() => updateDailyAction("snoozed")}
+                                  />
+                                  <Button
+                                    label={t("growth.dailyPlan.skip")}
+                                    variant="secondary"
+                                    isDisabled={
+                                      ["completed", "skipped"].includes(
+                                        selectedPlanAction.state
+                                      ) || updateDailyActionMutation.isPending
+                                    }
+                                    onClick={() => updateDailyAction("skipped")}
+                                  />
+                                  <Button
+                                    label={t("growth.dailyPlan.complete")}
+                                    variant="secondary"
+                                    isDisabled={
+                                      ![
+                                        "accepted",
+                                        "overridden",
+                                        "snoozed",
+                                        "continue_existing_work",
+                                      ].includes(selectedPlanAction.state) ||
+                                      updateDailyActionMutation.isPending
+                                    }
+                                    onClick={() =>
+                                      updateDailyAction("completed")
+                                    }
+                                  />
+                                </HStack>
+                              </VStack>
+                            ) : null}
+                          </>
+                        ) : (
+                          <Text type="supporting">
+                            {t("growth.dailyPlan.noActions")}
+                          </Text>
+                        )}
+                      </>
+                    ) : !dailyPlanQuery.isLoading ? (
+                      <Text type="supporting">
+                        {t("growth.dailyPlan.notGenerated")}
+                      </Text>
+                    ) : null}
+                  </VStack>
+                </Card>
+
+                <Card>
+                  <VStack gap={3}>
+                    <Heading level={2}>{t("growth.automation.title")}</Heading>
+                    <Text type="supporting">
+                      {t("growth.automation.description")}
+                    </Text>
+                    {automationSettingsQuery.isLoading ? (
+                      <Text type="supporting">
+                        {t("growth.automation.loading")}
+                      </Text>
+                    ) : null}
+                    {automationSettingsQuery.isError ? (
+                      <Text type="supporting">
+                        {t("growth.automation.loadFailed")}
+                      </Text>
+                    ) : null}
+                    <CheckboxInput
+                      label={t("growth.automation.enabled")}
+                      value={automationEnabled}
+                      onChange={setAutomationEnabled}
+                      description={t("growth.automation.enabledDescription")}
+                    />
+                    <CheckboxInput
+                      label={t("growth.automation.prepareContent")}
+                      value={automationPrepareContent}
+                      onChange={setAutomationPrepareContent}
+                      description={t("growth.automation.prepareDescription")}
+                    />
+                    <HStack gap={3} wrap="wrap" vAlign="end">
+                      <NumberInput
+                        label={t("growth.automation.dailyLimit")}
+                        value={automationDailyLimit}
+                        onChange={setAutomationDailyLimit}
+                        min={0}
+                        max={5}
+                        isIntegerOnly
+                        isWheelEnabled={false}
+                      />
+                      <NumberInput
+                        label={t("growth.automation.dailyBudget")}
+                        value={automationDailyBudget}
+                        onChange={setAutomationDailyBudget}
+                        min={0}
+                        max={10_000}
+                        units={t("growth.automation.credits")}
+                        isIntegerOnly
+                        isWheelEnabled={false}
+                      />
+                      <Button
+                        label={
+                          saveAutomationSettingsMutation.isPending
+                            ? t("growth.automation.saving")
+                            : t("growth.automation.save")
+                        }
+                        variant="primary"
+                        isLoading={saveAutomationSettingsMutation.isPending}
+                        onClick={saveAutomationSettings}
+                      />
+                    </HStack>
+                    {automationMessage ? (
+                      <Text type="supporting">{automationMessage}</Text>
+                    ) : null}
+                    {automationSettingsQuery.data ? (
+                      <VStack gap={1}>
+                        <Text type="supporting">
+                          {t("growth.automation.lastOutcome")}:{" "}
+                          {t(
+                            `growth.automation.outcome.${automationSettingsQuery.data.lastOutcome}`
+                          )}{" "}
+                          ·{" "}
+                          {formatDate(
+                            automationSettingsQuery.data.lastOutcomeAt
+                          )}
+                        </Text>
+                        {automationSettingsQuery.data.lastOutcomeCode ? (
+                          <Text type="supporting">
+                            {t(
+                              `growth.automation.code.${automationSettingsQuery.data.lastOutcomeCode}`
+                            )}
+                          </Text>
+                        ) : null}
+                        {automationSettingsQuery.data.lastAutoReviewRunId ? (
+                          <Button
+                            label={t("growth.automation.openAutoReview")}
+                            variant="secondary"
+                            onClick={() =>
+                              setLocation(
+                                `/marketplace/auto-review/${encodeURIComponent(automationSettingsQuery.data!.lastAutoReviewRunId!)}`
+                              )
+                            }
+                          />
+                        ) : null}
+                      </VStack>
+                    ) : null}
+                  </VStack>
+                </Card>
 
                 <VStack gap={3}>
                   <Heading level={2}>{t("growth.inventory.title")}</Heading>

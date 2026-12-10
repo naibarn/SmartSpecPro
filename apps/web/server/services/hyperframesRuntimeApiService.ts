@@ -25,6 +25,8 @@ import {
   type HyperframesCreativePreset,
 } from "@shared/hyperframes/creativePresets";
 import { listHyperframesTemplateRegistry } from "./hyperframesTemplateRegistry";
+import type { SocialGrowthAutoReviewContext } from "@shared/socialGrowth";
+import { mergeSocialGrowthAutoReviewReferenceAnchors } from "./socialGrowth/autoReviewReferences";
 import {
   getHyperframesAutoStoryboardReviewPlan,
   getHyperframesAutoStoryboardReviewPlanWithEvidence,
@@ -1380,6 +1382,7 @@ async function buildStartAutoStoryboardReviewResumeResponse(input: {
 export async function startAutoStoryboardReviewForApi(input: {
   productId: string;
   auth: HyperframesAuthContext;
+  socialGrowthContext?: SocialGrowthAutoReviewContext;
   expectedPlanHash?: string;
   idempotencyKey?: string;
   overrides?: Record<string, unknown>;
@@ -1450,9 +1453,11 @@ export async function startAutoStoryboardReviewForApi(input: {
     input.productId,
     input.auth
   );
-  const referenceAnchors =
-    input.referenceAnchors ??
-    buildAutoStoryboardProductReferenceAnchors(productBundle);
+  const referenceAnchors = mergeSocialGrowthAutoReviewReferenceAnchors({
+    productDefaults: buildAutoStoryboardProductReferenceAnchors(productBundle),
+    provided: input.referenceAnchors,
+    context: input.socialGrowthContext,
+  });
   // Feature 136 (section 01, §5.7) — defense-in-depth FORBIDDEN gate against
   // `plan.defaults.frameStrategy`. The plan service already sanitizes
   // flag-off sequential requests (§5.8), so this only fires when the flag is

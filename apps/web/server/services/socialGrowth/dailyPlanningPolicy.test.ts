@@ -1,0 +1,373 @@
+import { describe, expect, it } from "vitest";
+import * as policyModule from "./dailyPlanningPolicy";
+import * as planningServiceModule from "./dailyPlanning";
+
+const policy = policyModule as unknown as {
+  buildSocialGrowthDailyActionDrafts?: (
+    input: Record<string, unknown>
+  ) => Array<Record<string, unknown>>;
+  canTransitionSocialGrowthAction?: (from: string, to: string) => boolean;
+  isSocialGrowthActionOpen?: (
+    state: string,
+    snoozedUntil: string | null,
+    now?: Date
+  ) => boolean;
+  nextSocialGrowthActionUpdatedAt?: (previous: Date, now: Date) => Date;
+};
+
+describe("social growth daily planning policy", () => {
+  it("exposes tenant-scoped plan and action service operations", () => {
+    expect(typeof planningServiceModule.generateSocialGrowthDailyPlan).toBe(
+      "function"
+    );
+    expect(typeof planningServiceModule.getLatestSocialGrowthDailyPlan).toBe(
+      "function"
+    );
+    expect(typeof planningServiceModule.updateSocialGrowthDailyAction).toBe(
+      "function"
+    );
+  });
+
+  it("recommends a new action only for an uncovered day and never selects an excluded product", () => {
+    expect(typeof policy.buildSocialGrowthDailyActionDrafts).toBe("function");
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: [
+        {
+          date: "2026-12-10",
+          planned: 0,
+          production: 0,
+          scheduledVerified: 0,
+          scheduledUnverified: 0,
+          readyToPublish: 0,
+          videoReady: 0,
+          published: 0,
+          missing: 1,
+          unknown: 0,
+        },
+      ],
+      products: [
+        {
+          productId: "excluded-product",
+          productName: "Excluded product",
+          pageState: "new_to_page",
+          recommendation: "excluded",
+          suitability: "strong_match",
+          control: { state: "excluded" },
+          catalogStatus: "active",
+          lastActivityAt: null,
+        },
+        {
+          productId: "eligible-product",
+          productName: "Eligible product",
+          pageState: "previously_produced",
+          recommendation: "rotate_content_angle",
+          suitability: "possible_match",
+          control: { state: "active" },
+          catalogStatus: "active",
+          lastActivityAt: "2026-12-01T00:00:00.000Z",
+        },
+      ],
+      existingWork: [],
+      modeDistribution: { product_inspired: 0.8, tips_knowledge: 0.2 },
+      recentContent: [
+        {
+          productId: "eligible-product",
+          contentAngle: "hands_on_demo",
+          emotionalTone: "warm",
+          reviewFormat: "drama_tie_in",
+          storyStructure: "problem_solution",
+          characterReferences: ["character-123", "reference-456"],
+          contentMode: "product_inspired",
+        },
+      ],
+      keywordsByProduct: { "eligible-product": ["travel mug review"] },
+      keywordEvidenceByProduct: {
+        "eligible-product": [
+          {
+            id: "evidence-1",
+            keyword: "travel mug review",
+            sourceKind: "capture_observation",
+            observedMetrics: { resultCount: 24 },
+          },
+        ],
+      },
+      analyticsFreshness: "fresh",
+    });
+
+    expect(actions).toHaveLength(1);
+    expect(actions[0]).toMatchObject({
+      localDate: "2026-12-10",
+      actionType: "create_content",
+      productId: "eligible-product",
+      contentObjective: "product_angle_rotation",
+      contentKeywords: ["travel mug review"],
+      contentMode: "product_inspired",
+      emotionalTone: "warm",
+      reviewFormat: "drama_tie_in",
+      storyStructure: "problem_solution",
+      characterReferences: ["character-123", "reference-456"],
+      estimatedCost: { amount: null, availability: "unknown" },
+    });
+    expect(actions[0].evidence).toContainEqual({
+      source: "keyword_evidence",
+      items: [
+        {
+          id: "evidence-1",
+          keyword: "travel mug review",
+          sourceKind: "capture_observation",
+          observedMetrics: { resultCount: 24 },
+        },
+      ],
+    });
+    expect(actions[0].contentAngle).not.toBe("hands_on_demo");
+    expect(actions[0].productId).not.toBe("excluded-product");
+  });
+
+  it("links existing production work instead of proposing a duplicate", () => {
+    expect(typeof policy.buildSocialGrowthDailyActionDrafts).toBe("function");
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: [
+        {
+          date: "2026-12-10",
+          planned: 0,
+          production: 1,
+          scheduledVerified: 0,
+          scheduledUnverified: 0,
+          readyToPublish: 0,
+          videoReady: 0,
+          published: 0,
+          missing: 0,
+          unknown: 0,
+        },
+      ],
+      products: [],
+      existingWork: [
+        {
+          localDate: "2026-12-10",
+          sourceType: "auto_review_run",
+          sourceId: "run-1",
+          workerJobId: "job-1",
+          productId: "product-1",
+          status: "running",
+        },
+        {
+          localDate: "2026-12-10",
+          sourceType: "auto_review_run",
+          sourceId: "run-1",
+          workerJobId: "job-1",
+          productId: "product-1",
+          status: "running",
+        },
+      ],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "unknown",
+    });
+
+    expect(actions).toHaveLength(1);
+    expect(actions[0]).toMatchObject({
+      actionType: "continue_existing_work",
+      sourceRefs: [{ sourceType: "auto_review_run", sourceId: "run-1" }],
+    });
+    expect(actions[0].sourceRefs).toHaveLength(1);
+  });
+
+  it("keeps verified scheduled posts actionable and directs unlinked work to reconciliation", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const scheduled = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: [
+        {
+          date: "2026-12-10",
+          planned: 0,
+          production: 0,
+          scheduledVerified: 1,
+          scheduledUnverified: 0,
+          readyToPublish: 0,
+          videoReady: 0,
+          published: 0,
+          missing: 0,
+          unknown: 0,
+        },
+      ],
+      products: [],
+      existingWork: [
+        {
+          localDate: "2026-12-10",
+          sourceType: "social_post",
+          sourceId: "post-1",
+          status: "scheduled",
+        },
+      ],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "fresh",
+    });
+    expect(scheduled[0]).toMatchObject({
+      actionType: "continue_existing_work",
+      sourceRefs: [{ sourceType: "social_post", sourceId: "post-1" }],
+      nextSteps: ["continue_linked_work"],
+    });
+
+    const unlinked = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: [
+        {
+          date: "2026-12-10",
+          planned: 0,
+          production: 0,
+          scheduledVerified: 0,
+          scheduledUnverified: 0,
+          readyToPublish: 0,
+          videoReady: 0,
+          published: 0,
+          missing: 0,
+          unknown: 1,
+        },
+      ],
+      products: [],
+      existingWork: [],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "unknown",
+    });
+    expect(unlinked[0]).toMatchObject({
+      actionType: "continue_existing_work",
+      sourceRefs: [],
+      nextSteps: ["reconcile_source_status"],
+    });
+  });
+
+  it("rotates products and content angles across uncovered days", () => {
+    expect(typeof policy.buildSocialGrowthDailyActionDrafts).toBe("function");
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: ["2026-12-10", "2026-12-11", "2026-12-12"].map(date => ({
+        date,
+        planned: 0,
+        production: 0,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 1,
+        unknown: 0,
+      })),
+      products: [
+        {
+          productId: "new-product",
+          productName: "New product",
+          pageState: "new_to_page",
+          recommendation: "try_new_product",
+          suitability: "strong_match",
+          catalogStatus: "active",
+        },
+        {
+          productId: "existing-product",
+          productName: "Existing product",
+          pageState: "previously_produced",
+          recommendation: "rotate_content_angle",
+          suitability: "strong_match",
+          catalogStatus: "active",
+          lastActivityAt: "2026-12-01T00:00:00.000Z",
+        },
+      ],
+      existingWork: [],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "unknown",
+    });
+
+    expect(actions.map(action => action.productId)).toEqual([
+      "new-product",
+      "existing-product",
+      "new-product",
+    ]);
+    expect(actions[0].contentAngle).not.toBe(actions[2].contentAngle);
+  });
+
+  it("allows only valid action lifecycle transitions and keeps completed actions terminal", () => {
+    expect(typeof policy.canTransitionSocialGrowthAction).toBe("function");
+    if (!policy.canTransitionSocialGrowthAction) return;
+    expect(
+      policy.canTransitionSocialGrowthAction("recommended", "accepted")
+    ).toBe(true);
+    expect(
+      policy.canTransitionSocialGrowthAction("recommended", "overridden")
+    ).toBe(true);
+    expect(policy.canTransitionSocialGrowthAction("accepted", "snoozed")).toBe(
+      true
+    );
+    expect(
+      policy.canTransitionSocialGrowthAction("accepted", "completed")
+    ).toBe(true);
+    expect(
+      policy.canTransitionSocialGrowthAction("completed", "accepted")
+    ).toBe(false);
+    expect(policy.canTransitionSocialGrowthAction("excluded", "accepted")).toBe(
+      false
+    );
+  });
+
+  it("expires snoozed actions without treating them as permanently open", () => {
+    expect(typeof policy.isSocialGrowthActionOpen).toBe("function");
+    if (!policy.isSocialGrowthActionOpen) return;
+    const now = new Date("2026-12-10T12:00:00.000Z");
+    expect(
+      policy.isSocialGrowthActionOpen(
+        "snoozed",
+        "2026-12-11T12:00:00.000Z",
+        now
+      )
+    ).toBe(true);
+    expect(
+      policy.isSocialGrowthActionOpen(
+        "snoozed",
+        "2026-12-10T11:59:59.000Z",
+        now
+      )
+    ).toBe(false);
+    expect(policy.isSocialGrowthActionOpen("snoozed", null, now)).toBe(false);
+    expect(policy.isSocialGrowthActionOpen("completed", null, now)).toBe(false);
+    expect(policy.isSocialGrowthActionOpen("accepted", null, now)).toBe(true);
+  });
+
+  it("advances optimistic action timestamps even when the database timestamp is sub-millisecond", () => {
+    expect(typeof policy.nextSocialGrowthActionUpdatedAt).toBe("function");
+    if (!policy.nextSocialGrowthActionUpdatedAt) return;
+    const previous = new Date("2026-12-10T12:00:00.000Z");
+    expect(
+      policy.nextSocialGrowthActionUpdatedAt(previous, previous).getTime()
+    ).toBe(previous.getTime() + 1);
+    expect(
+      policy
+        .nextSocialGrowthActionUpdatedAt(
+          previous,
+          new Date(previous.getTime() + 20)
+        )
+        .getTime()
+    ).toBe(previous.getTime() + 20);
+  });
+});

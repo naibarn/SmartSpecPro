@@ -35,6 +35,7 @@ import {
   VideoSegmentPlanSchema,
   VideoSegmentPlanWarningSchema,
 } from "../videoSegmentPlanner";
+import { socialGrowthAutoReviewContextSchema } from "../socialGrowth";
 
 const ProductIdInputSchema = z.object({
   productId: z.string().min(1).max(64),
@@ -180,6 +181,7 @@ export const StartAutoStoryboardReviewInputSchema = ProductIdInputSchema.extend(
     dialogueLanguage: z.enum(["th", "en"]).optional(),
     promptLanguage: z.enum(["th", "en"]).optional(),
     additionalIdeaGuidance: z.string().trim().max(4000).optional(),
+    socialGrowthContext: socialGrowthAutoReviewContextSchema.optional(),
     transportMetadata: HyperframesAutoReviewTransportMetadataSchema,
     referenceAnchors: z
       .object({

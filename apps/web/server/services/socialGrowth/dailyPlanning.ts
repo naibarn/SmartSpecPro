@@ -1,0 +1,1090 @@
+import { createHash } from "node:crypto";
+import { TRPCError } from "@trpc/server";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+
+import {
+  apiAuditEvents,
+  marketplaceAutoReviewRuns,
+  marketplaceAutoReviewStages,
+  socialGrowthDailyActionEvents,
+  socialGrowthDailyActions,
+  socialGrowthDailyPlans,
+  socialGrowthKeywordEvidence,
+  socialPosts,
+  workerJobs,
+} from "../../../drizzle/schema";
+import type {
+  SocialGrowthDailyAction,
+  SocialGrowthDailyActionDecision,
+  SocialGrowthDailyPlan,
+} from "../../../shared/socialGrowth";
+import { getDb } from "../../db";
+import { listSocialGrowthProductOpportunities } from "./productIntelligence";
+import {
+  buildSocialGrowthDailyActionDrafts,
+  canTransitionSocialGrowthAction,
+  isSocialGrowthActionOpen,
+  nextSocialGrowthActionUpdatedAt,
+} from "./dailyPlanningPolicy";
+import { getSocialGrowthPage, isVideoReadyStage } from "../socialGrowthService";
+
+const DEFAULT_TIMEZONE = "Asia/Bangkok";
+const ACTIVE_ACTION_STATES = [
+  "recommended",
+  "accepted",
+  "overridden",
+  "snoozed",
+  "continue_existing_work",
+] as const;
+const ACTIVE_WORKER_STATES = [
+  "pending",
+  "queued",
+  "leased",
+  "claimed",
+  "preparing",
+  "running",
+  "uploading",
+  "publishing",
+  "indexing",
+  "retry_scheduled",
+  "waiting_external",
+] as const;
+
+type Db = NonNullable<ReturnType<typeof getDb>>;
+type PlanRow = typeof socialGrowthDailyPlans.$inferSelect;
+type ActionRow = typeof socialGrowthDailyActions.$inferSelect;
+
+function requireDb(): Db {
+  const db = getDb();
+  if (!db) {
+    throw new TRPCError({
+      code: "SERVICE_UNAVAILABLE",
+      message: "Social Growth planning storage is unavailable",
+    });
+  }
+  return db;
+}
+
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function stableDigest(value: unknown) {
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+function localDate(date: Date, timezone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const fields = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${fields.year}-${fields.month}-${fields.day}`;
+}
+
+function freshnessFromTimestamp(value: Date | string | null | undefined, now: Date) {
+  if (!value) return "unknown" as const;
+  const timestamp = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(timestamp.getTime()) || timestamp.getTime() > now.getTime())
+    return "unknown" as const;
+  return now.getTime() - timestamp.getTime() <= 7 * 86_400_000
+    ? ("fresh" as const)
+    : ("stale" as const);
+}
+
+function actionView(row: ActionRow): SocialGrowthDailyAction {
+  const content = object(row.recommendedContentJson);
+  const expiredSnooze = row.state === "snoozed" && !isSocialGrowthActionOpen(
+    row.state,
+    row.snoozedUntil,
+  );
+  return {
+    id: row.id,
+    planId: row.planId,
+    pageId: row.pageId,
+    localDate: row.localDate,
+    timezone: String(content.timezone ?? DEFAULT_TIMEZONE),
+    actionKey: row.actionKey,
+    actionType: row.actionType as SocialGrowthDailyAction["actionType"],
+    status: "recommended",
+    state: expiredSnooze ? "recommended" : row.state as SocialGrowthDailyAction["state"],
+    productId: row.productId,
+    productName: typeof content.productName === "string" ? content.productName : null,
+    contentObjective: String(content.contentObjective ?? "coverage_gap") as SocialGrowthDailyAction["contentObjective"],
+    contentKeywords: Array.isArray(content.contentKeywords)
+      ? content.contentKeywords.filter((value): value is string => typeof value === "string")
+      : [],
+    contentAngle: typeof content.contentAngle === "string" ? content.contentAngle : null,
+    contentMode: typeof content.contentMode === "string" ? content.contentMode : null,
+    emotionalTone: typeof content.emotionalTone === "string" ? content.emotionalTone : null,
+    reviewFormat: typeof content.reviewFormat === "string" ? content.reviewFormat : null,
+    storyStructure: typeof content.storyStructure === "string" ? content.storyStructure : null,
+    characterReferences: Array.isArray(content.characterReferences)
+      ? content.characterReferences.filter((value): value is string => typeof value === "string")
+      : [],
+    sourceRefs: Array.isArray(row.sourceRefsJson) ? row.sourceRefsJson as SocialGrowthDailyAction["sourceRefs"] : [],
+    evidence: Array.isArray(row.evidenceJson) ? row.evidenceJson as Array<Record<string, unknown>> : [],
+    confidence: row.confidence as "high" | "medium" | "low",
+    estimatedCost: {
+      amount: row.estimatedCost === null ? null : Number(row.estimatedCost),
+      currency: row.estimatedCostCurrency,
+      availability: row.estimatedCostAvailability as "known" | "unknown",
+    },
+    nextSteps: Array.isArray(content.nextSteps)
+      ? content.nextSteps.filter((value): value is string => typeof value === "string")
+      : [],
+    reason: row.reason,
+    snoozedUntil: row.snoozedUntil?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    acceptedAt: row.acceptedAt?.toISOString() ?? null,
+    completedAt: row.completedAt?.toISOString() ?? null,
+  };
+}
+
+async function readPlan(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  plan: PlanRow;
+  pageName: string;
+}) {
+  const db = requireDb();
+  const rows = await db
+    .select()
+    .from(socialGrowthDailyActions)
+    .where(
+      and(
+        eq(socialGrowthDailyActions.tenantId, input.tenantId),
+        eq(socialGrowthDailyActions.pageId, input.pageId),
+        eq(socialGrowthDailyActions.planId, input.plan.id),
+      ),
+    )
+    .orderBy(socialGrowthDailyActions.localDate, socialGrowthDailyActions.createdAt);
+  const freshness = object(input.plan.sourceFreshnessJson);
+  const snapshotCoverage = Array.isArray(freshness.coverage)
+    ? freshness.coverage as SocialGrowthDailyPlan["coverage"]
+    : [];
+  const activeAccepted = new Map<string, number>();
+  for (const action of rows) {
+    if (["accepted", "overridden"].includes(action.state)) {
+      activeAccepted.set(action.localDate, (activeAccepted.get(action.localDate) ?? 0) + 1);
+    }
+  }
+  const coverage = snapshotCoverage.map(day => ({
+    ...day,
+    acceptedPlanActions: activeAccepted.get(day.date) ?? 0,
+  }));
+  return {
+    id: input.plan.id,
+    pageId: input.plan.pageId,
+    pageName: input.pageName,
+    startDate: input.plan.startDate,
+    horizonDays: input.plan.horizonDays,
+    timezone: input.plan.timezone,
+    timezoneSource: input.plan.timezoneSource as SocialGrowthDailyPlan["timezoneSource"],
+    generatedAt: input.plan.generatedAt.toISOString(),
+    sourceFreshness: {
+      analytics: String(freshness.analytics ?? "unknown") as SocialGrowthDailyPlan["sourceFreshness"]["analytics"],
+      catalog: String(freshness.catalog ?? "unknown") as SocialGrowthDailyPlan["sourceFreshness"]["catalog"],
+      capturedAt: String(freshness.capturedAt ?? input.plan.generatedAt.toISOString()),
+    },
+    coverage,
+    actions: rows.map(actionView),
+  } satisfies SocialGrowthDailyPlan;
+}
+
+async function loadExistingWork(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  timezone: string;
+  startDate: string;
+  endDate: string;
+}) {
+  const db = requireDb();
+  const posts = await db
+    .select({
+      id: socialPosts.id,
+      status: socialPosts.status,
+      providerPostId: socialPosts.providerPostId,
+      scheduledAt: socialPosts.scheduledAt,
+      updatedAt: socialPosts.updatedAt,
+      metadata: socialPosts.metadata,
+    })
+    .from(socialPosts)
+    .where(
+      and(
+        eq(socialPosts.tenantId, input.tenantId),
+        eq(socialPosts.pageId, input.pageId),
+        inArray(socialPosts.status, ["draft", "scheduled"]),
+      ),
+    )
+    .orderBy(desc(socialPosts.updatedAt), desc(socialPosts.id))
+    .limit(1_000);
+  const candidatePosts = posts.flatMap(post => {
+    const date = post.scheduledAt
+      ? localDate(post.scheduledAt, input.timezone)
+      : input.startDate;
+    return date >= input.startDate && date <= input.endDate
+      ? [{ ...post, localDate: date }]
+      : [];
+  });
+  const runIds = Array.from(
+    new Set(
+      candidatePosts
+        .map(post => object(post.metadata).autoReviewRunId)
+        .filter((value): value is string => typeof value === "string" && Boolean(value)),
+    ),
+  );
+  const runs = runIds.length
+    ? await db
+        .select({ id: marketplaceAutoReviewRuns.id, productId: marketplaceAutoReviewRuns.productId, status: marketplaceAutoReviewRuns.status })
+        .from(marketplaceAutoReviewRuns)
+        .where(
+          and(
+            eq(marketplaceAutoReviewRuns.tenantId, input.tenantId),
+            eq(marketplaceAutoReviewRuns.userId, input.userId),
+            inArray(marketplaceAutoReviewRuns.id, runIds),
+          ),
+        )
+    : [];
+  const authorizedRunIds = runs.map(run => run.id);
+  const [workers, stages] = authorizedRunIds.length
+    ? await Promise.all([
+        db
+          .select({
+            id: workerJobs.id,
+            runId: sql<string>`${workerJobs.inputJson}->>'runId'`,
+            status: workerJobs.status,
+          })
+          .from(workerJobs)
+          .where(
+            and(
+              eq(workerJobs.tenantId, input.tenantId),
+              eq(workerJobs.jobType, "marketplace.auto_review.execute"),
+              inArray(sql<string>`${workerJobs.inputJson}->>'runId'`, authorizedRunIds),
+            ),
+          ),
+        db
+          .select({ runId: marketplaceAutoReviewStages.runId, status: marketplaceAutoReviewStages.status, outputJson: marketplaceAutoReviewStages.outputJson })
+          .from(marketplaceAutoReviewStages)
+          .where(
+            and(
+              inArray(marketplaceAutoReviewStages.runId, authorizedRunIds),
+              eq(marketplaceAutoReviewStages.stageKey, "render"),
+            ),
+          ),
+      ])
+    : [[], []];
+  const runById = new Map(runs.map(run => [run.id, run]));
+  const workerByRun = new Map<string, typeof workers[number]>();
+  for (const worker of workers) {
+    if (worker.runId && !workerByRun.has(worker.runId)) workerByRun.set(worker.runId, worker);
+  }
+  const stageByRun = new Map(stages.map(stage => [stage.runId, stage]));
+  const result: Array<{
+    localDate: string | null;
+    sourceType: string;
+    sourceId: string;
+    workerJobId?: string | null;
+    productId?: string | null;
+    status: string;
+  }> = [];
+  for (const post of candidatePosts) {
+    result.push({
+      localDate: post.localDate,
+      sourceType: "social_post",
+      sourceId: String(post.id),
+      status: post.status,
+    });
+    const runId = object(post.metadata).autoReviewRunId;
+    if (typeof runId !== "string") continue;
+    const run = runById.get(runId);
+    if (!run) continue;
+    const worker = workerByRun.get(runId);
+    const stage = stageByRun.get(runId);
+    const videoReady = stage ? isVideoReadyStage(stage) : false;
+    const workerIsActive = Boolean(worker && ACTIVE_WORKER_STATES.includes(worker.status as typeof ACTIVE_WORKER_STATES[number]));
+    const runIsActive = ["queued", "running", "waiting_provider", "processing"].includes(run.status);
+    if (videoReady || workerIsActive || runIsActive || ["failed", "paused_error"].includes(run.status)) {
+      result.push({
+        localDate: post.localDate,
+        sourceType: "auto_review_run",
+        sourceId: runId,
+        workerJobId: worker?.id ?? null,
+        productId: run.productId,
+        status: videoReady ? "video_ready" : worker?.status ?? run.status,
+      });
+    }
+    if (workerIsActive && worker) {
+      result.push({
+        localDate: post.localDate,
+        sourceType: "worker_job",
+        sourceId: worker.id,
+        workerJobId: worker.id,
+        productId: run.productId,
+        status: worker.status,
+      });
+    }
+  }
+
+  const growthRuns = await db
+    .select({
+      id: marketplaceAutoReviewRuns.id,
+      status: marketplaceAutoReviewRuns.status,
+      metadataJson: marketplaceAutoReviewRuns.metadataJson,
+      createdAt: marketplaceAutoReviewRuns.createdAt,
+      productId: marketplaceAutoReviewRuns.productId,
+    })
+    .from(marketplaceAutoReviewRuns)
+    .where(and(
+      eq(marketplaceAutoReviewRuns.tenantId, input.tenantId),
+      eq(marketplaceAutoReviewRuns.userId, input.userId),
+      inArray(marketplaceAutoReviewRuns.status, ["queued", "running", "waiting_provider", "processing"]),
+      eq(
+        sql<string>`${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->'sourceMetadata'->'auditMetadata'->'socialGrowth'->>'pageId'`,
+        String(input.pageId),
+      ),
+    ))
+    .orderBy(desc(marketplaceAutoReviewRuns.updatedAt))
+    .limit(100);
+  const growthActionIds = Array.from(new Set(growthRuns.flatMap(run => {
+    const metadata = object(run.metadataJson);
+    const anchors = object(metadata.referenceAnchors);
+    const source = object(anchors.sourceMetadata);
+    const audit = object(source.auditMetadata);
+    const growth = object(audit.socialGrowth);
+    return typeof growth.dailyActionId === "string" ? [growth.dailyActionId] : [];
+  })));
+  const growthActions = growthActionIds.length
+    ? await db
+        .select({ id: socialGrowthDailyActions.id, localDate: socialGrowthDailyActions.localDate })
+        .from(socialGrowthDailyActions)
+        .where(and(
+          eq(socialGrowthDailyActions.tenantId, input.tenantId),
+          eq(socialGrowthDailyActions.pageId, input.pageId),
+          inArray(socialGrowthDailyActions.id, growthActionIds),
+        ))
+    : [];
+  const actionDateById = new Map(growthActions.map(action => [action.id, action.localDate]));
+  const growthRunIds = growthRuns.map(run => run.id);
+  const growthWorkers = growthRunIds.length
+    ? await db
+        .select({
+          runId: sql<string>`${workerJobs.inputJson}->>'runId'`,
+          id: workerJobs.id,
+          status: workerJobs.status,
+        })
+        .from(workerJobs)
+        .where(and(
+          eq(workerJobs.tenantId, input.tenantId),
+          eq(workerJobs.jobType, "marketplace.auto_review.execute"),
+          inArray(sql<string>`${workerJobs.inputJson}->>'runId'`, growthRunIds),
+        ))
+        .orderBy(desc(workerJobs.createdAt))
+    : [];
+  const latestGrowthWorker = new Map<string, typeof growthWorkers[number]>();
+  for (const worker of growthWorkers) {
+    if (worker.runId && !latestGrowthWorker.has(worker.runId)) {
+      latestGrowthWorker.set(worker.runId, worker);
+    }
+  }
+  const alreadyLinkedRuns = new Set(
+    result.filter(item => item.sourceType === "auto_review_run").map(item => item.sourceId),
+  );
+  for (const run of growthRuns) {
+    if (alreadyLinkedRuns.has(run.id)) continue;
+    const metadata = object(run.metadataJson);
+    const anchors = object(metadata.referenceAnchors);
+    const source = object(anchors.sourceMetadata);
+    const audit = object(source.auditMetadata);
+    const growth = object(audit.socialGrowth);
+    const actionId = typeof growth.dailyActionId === "string" ? growth.dailyActionId : null;
+    const worker = latestGrowthWorker.get(run.id);
+    const runDate = actionId
+      ? actionDateById.get(actionId) ?? input.startDate
+      : input.startDate;
+    if (runDate < input.startDate || runDate > input.endDate) continue;
+    result.push({
+      localDate: runDate,
+      sourceType: "auto_review_run",
+      sourceId: run.id,
+      workerJobId: worker?.id ?? null,
+      productId: run.productId,
+      status: worker?.status ?? run.status,
+    });
+    if (worker && ACTIVE_WORKER_STATES.includes(worker.status as typeof ACTIVE_WORKER_STATES[number])) {
+      result.push({
+        localDate: runDate,
+        sourceType: "worker_job",
+        sourceId: worker.id,
+        workerJobId: worker.id,
+        productId: run.productId,
+        status: worker.status,
+      });
+    }
+  }
+  return result;
+}
+
+async function loadKeywordEvidence(input: {
+  tenantId: string;
+  pageId: number;
+  productIds: string[];
+}) {
+  const db = requireDb();
+  if (!input.productIds.length) return { keywordsByProduct: {}, evidenceByProduct: {} };
+  const rows = await db
+    .select()
+    .from(socialGrowthKeywordEvidence)
+    .where(
+      and(
+        eq(socialGrowthKeywordEvidence.tenantId, input.tenantId),
+        eq(socialGrowthKeywordEvidence.pageId, input.pageId),
+        inArray(socialGrowthKeywordEvidence.productId, input.productIds),
+      ),
+    )
+    .orderBy(desc(socialGrowthKeywordEvidence.createdAt))
+    .limit(500);
+  const keywordsByProduct: Record<string, string[]> = {};
+  const evidenceByProduct: Record<string, Array<Record<string, unknown>>> = {};
+  for (const row of rows) {
+    if (!row.productId) continue;
+    const keywords = keywordsByProduct[row.productId] ?? [];
+    if (!keywords.includes(row.keyword)) keywords.push(row.keyword);
+    keywordsByProduct[row.productId] = keywords;
+    const items = evidenceByProduct[row.productId] ?? [];
+    items.push({
+      id: row.id,
+      keyword: row.keyword,
+      sourceKind: row.sourceKind,
+      provider: row.provider,
+      locale: row.locale,
+      observedMetrics: row.observedMetricsJson,
+      createdAt: row.createdAt.toISOString(),
+    });
+    evidenceByProduct[row.productId] = items;
+  }
+  return { keywordsByProduct, evidenceByProduct };
+}
+
+function actionContent(draft: ReturnType<typeof buildSocialGrowthDailyActionDrafts>[number]) {
+  return {
+    timezone: draft.timezone,
+    productName: draft.productName,
+    contentObjective: draft.contentObjective,
+    contentKeywords: draft.contentKeywords,
+    contentAngle: draft.contentAngle,
+    contentMode: draft.contentMode,
+    emotionalTone: draft.emotionalTone,
+    reviewFormat: draft.reviewFormat,
+    storyStructure: draft.storyStructure,
+    characterReferences: draft.characterReferences,
+    nextSteps: draft.nextSteps,
+  };
+}
+
+export async function getLatestSocialGrowthDailyPlan(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+}) {
+  const page = await getSocialGrowthPage(input);
+  const db = requireDb();
+  const [plan] = await db
+    .select()
+    .from(socialGrowthDailyPlans)
+    .where(
+      and(
+        eq(socialGrowthDailyPlans.tenantId, input.tenantId),
+        eq(socialGrowthDailyPlans.pageId, input.pageId),
+        eq(socialGrowthDailyPlans.requestedByUserId, input.userId),
+      ),
+    )
+    .orderBy(desc(socialGrowthDailyPlans.generatedAt))
+    .limit(1);
+  if (!plan) return null;
+  const result = await readPlan({
+    ...input,
+    plan,
+    pageName: page.page.pageName,
+  });
+  return result;
+}
+
+export async function generateSocialGrowthDailyPlan(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  requestId: string;
+  horizonDays: number;
+}) {
+  const page = await getSocialGrowthPage(input);
+  const db = requireDb();
+  const timezone = page.page.timezone || DEFAULT_TIMEZONE;
+  const now = new Date();
+  const startDate = localDate(now, timezone);
+  const coverage = page.coverage.slice(0, input.horizonDays + 1);
+  const existingPlan = await db
+    .select()
+    .from(socialGrowthDailyPlans)
+    .where(
+      and(
+        eq(socialGrowthDailyPlans.tenantId, input.tenantId),
+        eq(socialGrowthDailyPlans.pageId, input.pageId),
+        eq(socialGrowthDailyPlans.requestedByUserId, input.userId),
+        eq(socialGrowthDailyPlans.requestId, input.requestId),
+      ),
+    )
+    .limit(1);
+  if (existingPlan[0]) {
+    return readPlan({ ...input, plan: existingPlan[0], pageName: page.page.pageName });
+  }
+
+  const productResult = await listSocialGrowthProductOpportunities(input);
+  const productIds = productResult.map(product => product.productId);
+  const keywordData = await loadKeywordEvidence({
+    tenantId: input.tenantId,
+    pageId: input.pageId,
+    productIds,
+  });
+  const endDate = coverage.at(-1)?.date ?? startDate;
+  const existingWork = await loadExistingWork({
+    ...input,
+    timezone,
+    startDate,
+    endDate,
+  });
+  const activeActions = await db
+    .select()
+    .from(socialGrowthDailyActions)
+    .where(
+      and(
+        eq(socialGrowthDailyActions.tenantId, input.tenantId),
+        eq(socialGrowthDailyActions.pageId, input.pageId),
+        gte(socialGrowthDailyActions.localDate, startDate),
+        lte(socialGrowthDailyActions.localDate, endDate),
+        inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
+      ),
+    );
+  const activeDates = new Set(activeActions.map(action => action.localDate));
+  const filteredCoverage = coverage.filter(day => !activeDates.has(day.date));
+  const keywordDigest = Object.entries(keywordData.evidenceByProduct).map(([productId, rows]) => [productId, rows.map(row => row.id)]);
+  const catalogTimestamp = productResult
+    .map(product => product.catalogUpdatedAt)
+    .filter((value): value is string => typeof value === "string")
+    .sort()
+    .at(-1) ?? null;
+  const sourceFreshness = {
+    analytics: page.page.readiness?.analyticsFreshness ?? "unknown",
+    catalog: productResult.length ? freshnessFromTimestamp(catalogTimestamp, now) : "unknown",
+    capturedAt: now.toISOString(),
+    coverage: coverage.map(day => ({ ...day })),
+  };
+  const sourceDigest = stableDigest({
+    pageId: input.pageId,
+    startDate,
+    horizonDays: input.horizonDays,
+    timezone,
+    freshness: sourceFreshness,
+    coverage,
+    products: productResult.map(({ productId, pageState, recommendation, suitability, control, catalogUpdatedAt }) => ({ productId, pageState, recommendation, suitability, control, catalogUpdatedAt })),
+    keywords: keywordDigest,
+    actions: activeActions.map(action => [action.id, action.state, action.updatedAt.toISOString()]),
+    recentContent: page.contentMemory.items.slice(0, 40).map(item => [item.socialPostId, item.productId, item.contentAngle, item.contentMode, item.emotionalTone, item.reviewFormat, item.storyStructure, item.characterReferences]),
+  });
+
+  const [createdPlan] = await db
+    .insert(socialGrowthDailyPlans)
+    .values({
+      tenantId: input.tenantId,
+      pageId: input.pageId,
+      requestedByUserId: input.userId,
+      startDate,
+      horizonDays: input.horizonDays,
+      timezone,
+      timezoneSource: page.page.timezoneSource,
+      sourceFreshnessJson: sourceFreshness,
+      sourceDigest,
+      requestId: input.requestId,
+    })
+    .onConflictDoNothing()
+    .returning();
+  const [plan] = createdPlan
+    ? [createdPlan]
+    : await db
+        .select()
+        .from(socialGrowthDailyPlans)
+        .where(
+          and(
+            eq(socialGrowthDailyPlans.tenantId, input.tenantId),
+            eq(socialGrowthDailyPlans.pageId, input.pageId),
+            eq(socialGrowthDailyPlans.requestedByUserId, input.userId),
+            eq(socialGrowthDailyPlans.requestId, input.requestId),
+          ),
+        )
+        .limit(1);
+  if (!plan) {
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Daily plan could not be saved" });
+  }
+  if (!createdPlan) {
+    return readPlan({ ...input, plan, pageName: page.page.pageName });
+  }
+
+  if (activeActions.length) {
+    await db
+      .update(socialGrowthDailyActions)
+      .set({ planId: plan.id })
+      .where(
+        and(
+          eq(socialGrowthDailyActions.tenantId, input.tenantId),
+          inArray(socialGrowthDailyActions.id, activeActions.map(action => action.id)),
+          inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
+        ),
+      );
+  }
+
+  const drafts = buildSocialGrowthDailyActionDrafts({
+    pageId: input.pageId,
+    pageName: page.page.pageName,
+    timezone,
+    coverage: filteredCoverage,
+    products: productResult,
+    existingWork,
+    modeDistribution: page.growthStrategy.strategy.contentModeDistribution,
+    recentContent: page.contentMemory.items,
+    keywordsByProduct: keywordData.keywordsByProduct,
+    keywordEvidenceByProduct: keywordData.evidenceByProduct,
+    analyticsFreshness: page.page.readiness?.analyticsFreshness ?? "unknown",
+  });
+
+  for (const draft of drafts) {
+    const [createdAction] = await db
+      .insert(socialGrowthDailyActions)
+      .values({
+        tenantId: input.tenantId,
+        pageId: input.pageId,
+        planId: plan.id,
+        localDate: draft.localDate,
+        actionKey: draft.actionKey,
+        actionType: draft.actionType,
+        state: "recommended",
+        productId: draft.productId,
+        recommendedContentJson: actionContent(draft),
+        evidenceJson: draft.evidence,
+        sourceRefsJson: draft.sourceRefs,
+        confidence: draft.confidence,
+        estimatedCost: null,
+        estimatedCostCurrency: null,
+        estimatedCostAvailability: "unknown",
+      })
+      .onConflictDoNothing()
+      .returning();
+    const action = createdAction ?? (await db
+      .select()
+      .from(socialGrowthDailyActions)
+      .where(
+        and(
+          eq(socialGrowthDailyActions.tenantId, input.tenantId),
+          eq(socialGrowthDailyActions.pageId, input.pageId),
+          eq(socialGrowthDailyActions.localDate, draft.localDate),
+          inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
+        ),
+      )
+      .limit(1))[0];
+    if (action && action.planId !== plan.id) {
+      await db
+        .update(socialGrowthDailyActions)
+        .set({ planId: plan.id })
+        .where(
+          and(
+            eq(socialGrowthDailyActions.id, action.id),
+            eq(socialGrowthDailyActions.tenantId, input.tenantId),
+            inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
+          ),
+        );
+    }
+    if (createdAction) {
+      await db.insert(socialGrowthDailyActionEvents).values({
+        tenantId: input.tenantId,
+        actionId: createdAction.id,
+        actorType: "system",
+        eventType: "recommended",
+        fromState: null,
+        toState: "recommended",
+        idempotencyKey: `plan:${plan.id}`,
+        payloadJson: { sourceDigest, actionKey: draft.actionKey },
+      }).onConflictDoNothing();
+    }
+  }
+
+  await db.insert(apiAuditEvents).values({
+    traceId: stableDigest([input.tenantId, input.userId, plan.id, "daily_plan_generated"]).slice(0, 32),
+    eventType: "social_growth_daily_plan_generated",
+    userId: input.userId,
+    endpoint: "/api/trpc/socialGrowth.generateDailyPlan",
+    statusCode: 200,
+    metadata: {
+      tenantId: input.tenantId,
+      pageId: input.pageId,
+      planId: plan.id,
+      sourceDigest,
+      horizonDays: input.horizonDays,
+      timezone,
+      proposedActions: drafts.length,
+    },
+  }).onConflictDoNothing();
+
+  return readPlan({ ...input, plan, pageName: page.page.pageName });
+}
+
+export async function updateSocialGrowthDailyAction(input: {
+  tenantId: string;
+  userId: number;
+  actionId: string;
+  requestId: string;
+  decision: SocialGrowthDailyActionDecision;
+  reason?: string | null;
+  snoozedUntil?: string | null;
+  expectedUpdatedAt: string;
+  override?: {
+    productId?: string | null;
+    contentObjective?: string;
+    contentKeywords?: string[];
+    creativeDirection?: Record<string, unknown>;
+  };
+}) {
+  const db = requireDb();
+  const [initial] = await db
+    .select({ pageId: socialGrowthDailyActions.pageId })
+    .from(socialGrowthDailyActions)
+    .where(
+      and(
+        eq(socialGrowthDailyActions.id, input.actionId),
+        eq(socialGrowthDailyActions.tenantId, input.tenantId),
+      ),
+    )
+    .limit(1);
+  if (!initial) throw new TRPCError({ code: "NOT_FOUND", message: "Daily action not found" });
+  const page = await getSocialGrowthPage({ tenantId: input.tenantId, userId: input.userId, pageId: initial.pageId });
+  const now = new Date();
+  const requestPayload = {
+    decision: input.decision,
+    reason: input.reason ?? null,
+    snoozedUntil: input.snoozedUntil ?? null,
+    override: input.override ?? null,
+  };
+  const payloadDigest = stableDigest(requestPayload);
+  return db.transaction(async tx => {
+    const [row] = await tx
+      .select()
+      .from(socialGrowthDailyActions)
+      .where(
+        and(
+          eq(socialGrowthDailyActions.id, input.actionId),
+          eq(socialGrowthDailyActions.tenantId, input.tenantId),
+          eq(socialGrowthDailyActions.pageId, initial.pageId),
+        ),
+      )
+      .for("update")
+      .limit(1);
+    if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Daily action not found" });
+    const [priorEvent] = await tx
+      .select()
+      .from(socialGrowthDailyActionEvents)
+      .where(
+        and(
+          eq(socialGrowthDailyActionEvents.tenantId, input.tenantId),
+          eq(socialGrowthDailyActionEvents.actionId, input.actionId),
+          eq(socialGrowthDailyActionEvents.idempotencyKey, input.requestId),
+        ),
+      )
+      .limit(1);
+    if (priorEvent) {
+      if (priorEvent.payloadJson.payloadDigest !== payloadDigest) {
+        throw new TRPCError({ code: "CONFLICT", message: "This action request ID was already used" });
+      }
+      return actionView(row);
+    }
+    if (row.updatedAt.getTime() !== new Date(input.expectedUpdatedAt).getTime()) {
+      throw new TRPCError({ code: "CONFLICT", message: "This daily action changed. Reload the plan before updating it." });
+    }
+    if (!canTransitionSocialGrowthAction(row.state, input.decision)) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "This daily action cannot move to that state" });
+    }
+    if (input.decision === "continue_existing_work" && !row.sourceRefsJson.length) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "No linked work is available to continue" });
+    }
+    let productId = row.productId;
+    if (input.decision === "overridden" && input.override?.productId !== undefined) {
+      productId = input.override.productId;
+      if (productId) {
+        const opportunities = await listSocialGrowthProductOpportunities({
+          tenantId: input.tenantId,
+          userId: input.userId,
+          pageId: page.page.pageId,
+        });
+        const candidate = opportunities.find(item => item.productId === productId);
+        if (!candidate) throw new TRPCError({ code: "NOT_FOUND", message: "Marketplace product not found for this Page" });
+        if (candidate.control.state === "excluded" || candidate.recommendation === "excluded") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "An excluded product cannot be selected for a Social Growth action" });
+        }
+      }
+    }
+    if (input.decision === "snoozed") {
+      const until = input.snoozedUntil ? new Date(input.snoozedUntil) : null;
+      if (!until || until.getTime() <= now.getTime()) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a snooze time in the future" });
+      }
+    }
+    const content = object(row.recommendedContentJson);
+    const override = input.decision === "overridden" ? input.override : undefined;
+    const creativeDirection = {
+      angle: content.contentAngle ?? null,
+      contentMode: content.contentMode ?? null,
+      emotionalTone: content.emotionalTone ?? null,
+      reviewFormat: content.reviewFormat ?? null,
+      storyStructure: content.storyStructure ?? null,
+      characterReferences: Array.isArray(content.characterReferences) ? content.characterReferences : [],
+      ...(override?.creativeDirection ?? {}),
+    };
+    const nextContent = {
+      ...content,
+      ...(override?.contentObjective ? { contentObjective: override.contentObjective } : {}),
+      ...(override?.contentKeywords ? { contentKeywords: override.contentKeywords } : {}),
+      ...(override?.creativeDirection ? {
+        contentAngle: creativeDirection.angle,
+        contentMode: creativeDirection.contentMode,
+        emotionalTone: creativeDirection.emotionalTone,
+        reviewFormat: creativeDirection.reviewFormat,
+        storyStructure: creativeDirection.storyStructure,
+        characterReferences: creativeDirection.characterReferences,
+      } : {}),
+    };
+    const accepted = ["accepted", "overridden", "continue_existing_work"].includes(input.decision);
+    const [updated] = await tx
+      .update(socialGrowthDailyActions)
+      .set({
+        state: input.decision,
+        productId,
+        recommendedContentJson: nextContent,
+        reason: input.reason ?? null,
+        snoozedUntil: input.decision === "snoozed" && input.snoozedUntil ? new Date(input.snoozedUntil) : null,
+        changedByUserId: input.userId,
+        acceptedAt: accepted ? row.acceptedAt ?? now : row.acceptedAt,
+        completedAt: input.decision === "completed" ? now : null,
+        updatedAt: nextSocialGrowthActionUpdatedAt(row.updatedAt, now),
+      })
+      .where(
+        and(
+          eq(socialGrowthDailyActions.id, row.id),
+          eq(socialGrowthDailyActions.tenantId, input.tenantId),
+        ),
+      )
+      .returning();
+    if (!updated) throw new TRPCError({ code: "CONFLICT", message: "This daily action changed. Reload the plan before updating it." });
+    await tx.insert(socialGrowthDailyActionEvents).values({
+      tenantId: input.tenantId,
+      actionId: row.id,
+      actorUserId: input.userId,
+      actorType: "user",
+      eventType: input.decision,
+      fromState: row.state,
+      toState: input.decision,
+      reason: input.reason ?? null,
+      idempotencyKey: input.requestId,
+      payloadJson: { ...requestPayload, payloadDigest },
+    });
+    await tx.insert(apiAuditEvents).values({
+      traceId: stableDigest([input.tenantId, input.userId, row.id, input.requestId]).slice(0, 32),
+      eventType: "social_growth_daily_action_updated",
+      userId: input.userId,
+      endpoint: "/api/trpc/socialGrowth.updateDailyAction",
+      statusCode: 200,
+      metadata: {
+        tenantId: input.tenantId,
+        pageId: row.pageId,
+        actionId: row.id,
+        fromState: row.state,
+        toState: input.decision,
+        productId,
+      },
+    }).onConflictDoNothing();
+    return actionView(updated);
+  });
+}
+
+export async function linkSocialGrowthPreparedAutoReviewRun(input: {
+  tenantId: string;
+  userId: number;
+  dailyActionId: string;
+  requestId: string;
+  autoReviewRunId: string;
+  actorType?: "user" | "automation";
+}) {
+  const db = requireDb();
+  const [initial] = await db
+    .select({ pageId: socialGrowthDailyActions.pageId })
+    .from(socialGrowthDailyActions)
+    .where(
+      and(
+        eq(socialGrowthDailyActions.id, input.dailyActionId),
+        eq(socialGrowthDailyActions.tenantId, input.tenantId),
+      ),
+    )
+    .limit(1);
+  if (!initial) throw new TRPCError({ code: "NOT_FOUND", message: "Daily action not found" });
+  await getSocialGrowthPage({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    pageId: initial.pageId,
+  });
+
+  const [run] = await db
+    .select({
+      id: marketplaceAutoReviewRuns.id,
+      productId: marketplaceAutoReviewRuns.productId,
+      status: marketplaceAutoReviewRuns.status,
+      metadataJson: marketplaceAutoReviewRuns.metadataJson,
+    })
+    .from(marketplaceAutoReviewRuns)
+    .where(
+      and(
+        eq(marketplaceAutoReviewRuns.id, input.autoReviewRunId),
+        eq(marketplaceAutoReviewRuns.tenantId, input.tenantId),
+        eq(marketplaceAutoReviewRuns.userId, input.userId),
+      ),
+    )
+    .limit(1);
+  if (!run) throw new TRPCError({ code: "NOT_FOUND", message: "Auto Review run not found" });
+
+  const runMetadata = object(run.metadataJson);
+  const referenceAnchors = object(runMetadata.referenceAnchors);
+  const sourceMetadata = object(referenceAnchors.sourceMetadata);
+  const auditMetadata = object(sourceMetadata.auditMetadata);
+  const growthContext = object(auditMetadata.socialGrowth);
+  if (
+    growthContext.dailyActionId !== input.dailyActionId ||
+    Number(growthContext.pageId) !== initial.pageId
+  ) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "This Auto Review run is not linked to the selected Social Growth action." });
+  }
+
+  const [worker] = await db
+    .select({ id: workerJobs.id, status: workerJobs.status })
+    .from(workerJobs)
+    .where(
+      and(
+        eq(workerJobs.tenantId, input.tenantId),
+        eq(workerJobs.jobType, "marketplace.auto_review.execute"),
+        eq(sql<string>`${workerJobs.inputJson}->>'runId'`, input.autoReviewRunId),
+      ),
+    )
+    .orderBy(desc(workerJobs.createdAt))
+    .limit(1);
+
+  return db.transaction(async tx => {
+    const [row] = await tx
+      .select()
+      .from(socialGrowthDailyActions)
+      .where(
+        and(
+          eq(socialGrowthDailyActions.id, input.dailyActionId),
+          eq(socialGrowthDailyActions.tenantId, input.tenantId),
+          eq(socialGrowthDailyActions.pageId, initial.pageId),
+        ),
+      )
+      .for("update")
+      .limit(1);
+    if (!row) throw new TRPCError({ code: "NOT_FOUND", message: "Daily action not found" });
+    if (!(["accepted", "overridden"].includes(row.state))) {
+      throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Accept this recommendation before linking Auto Review preparation." });
+    }
+    if (row.productId !== run.productId || row.actionType !== "create_content") {
+      throw new TRPCError({ code: "CONFLICT", message: "The Auto Review run no longer matches this content action." });
+    }
+
+    const idempotencyKey = `auto-review-prepared:${input.autoReviewRunId}`;
+    const [priorEvent] = await tx
+      .select({ id: socialGrowthDailyActionEvents.id })
+      .from(socialGrowthDailyActionEvents)
+      .where(
+        and(
+          eq(socialGrowthDailyActionEvents.tenantId, input.tenantId),
+          eq(socialGrowthDailyActionEvents.actionId, row.id),
+          eq(socialGrowthDailyActionEvents.idempotencyKey, idempotencyKey),
+        ),
+      )
+      .limit(1);
+    if (priorEvent) return actionView(row);
+
+    const existingRefs = Array.isArray(row.sourceRefsJson)
+      ? row.sourceRefsJson
+      : [];
+    const alreadyLinked = existingRefs.some(ref =>
+      ref.sourceType === "auto_review_run" && ref.sourceId === run.id
+    );
+    const nextRefs = alreadyLinked
+      ? existingRefs
+      : [
+          ...existingRefs,
+          {
+            sourceType: "auto_review_run",
+            sourceId: run.id,
+            workerJobId: worker?.id ?? null,
+            productId: run.productId,
+            status: worker?.status ?? run.status,
+          },
+        ];
+    const [updated] = await tx
+      .update(socialGrowthDailyActions)
+      .set({
+        sourceRefsJson: nextRefs,
+        updatedAt: nextSocialGrowthActionUpdatedAt(row.updatedAt, new Date()),
+      })
+      .where(
+        and(
+          eq(socialGrowthDailyActions.id, row.id),
+          eq(socialGrowthDailyActions.tenantId, input.tenantId),
+        ),
+      )
+      .returning();
+    if (!updated) throw new TRPCError({ code: "CONFLICT", message: "Daily action changed. Reload the plan and retry." });
+
+    await tx.insert(socialGrowthDailyActionEvents).values({
+      tenantId: input.tenantId,
+      actionId: row.id,
+      actorUserId: input.userId,
+      actorType: input.actorType ?? "user",
+      eventType: input.actorType === "automation" ? "auto_review_linked" : "auto_review_prepared",
+      fromState: row.state,
+      toState: row.state,
+      idempotencyKey,
+      payloadJson: {
+        requestId: input.requestId,
+        autoReviewRunId: run.id,
+        workerJobId: worker?.id ?? null,
+      },
+    });
+    await tx.insert(apiAuditEvents).values({
+      traceId: stableDigest([input.tenantId, input.userId, input.dailyActionId, run.id]).slice(0, 32),
+      eventType: "social_growth_auto_review_prepared",
+      userId: input.userId,
+      endpoint: "/api/trpc/socialGrowth.linkPreparedAutoReviewRun",
+      statusCode: 200,
+      metadata: {
+        tenantId: input.tenantId,
+        pageId: row.pageId,
+        actionId: row.id,
+        autoReviewRunId: run.id,
+        workerJobId: worker?.id ?? null,
+      },
+    }).onConflictDoNothing();
+    return actionView(updated);
+  });
+}
