@@ -1,5 +1,5 @@
 {
-  "indexed_record_count": 507,
+  "indexed_record_count": 509,
   "invariant_discovered_equals_indexed": true,
   "inventory": {
     "alternate_roots": [
@@ -13,19 +13,19 @@
       "specs/security"
     ],
     "counts": {
-      "CANONICAL_SPEC": 346,
+      "CANONICAL_SPEC": 347,
       "COLLECTION_ENTRY_NO_SPEC": 1,
       "HISTORICAL_CANDIDATE": 25,
       "HISTORICAL_SPEC": 2,
       "MALFORMED_CANDIDATE": 1,
-      "PLANNING_ARTIFACT": 115,
+      "PLANNING_ARTIFACT": 116,
       "PROJECT_REQUIREMENTS": 17
     },
     "diagnostics": [],
     "invariants": {
-      "canonical_spec_count": 346,
+      "canonical_spec_count": 347,
       "invalid_candidate_count": 1,
-      "record_count": 507,
+      "record_count": 509,
       "walk_complete": true
     },
     "records": [
@@ -6565,7 +6565,7 @@
       },
       {
         "configured_root": "specs/feature",
-        "digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+        "digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
         "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine",
         "problem": null,
         "record_key": "canonical:specs/feature/329-smartaihub-auto-review-emotional-direction-engine",
@@ -6574,12 +6574,30 @@
           "duplicate_ids": [],
           "duplicate_revisions": []
         },
-        "revision": "0.1",
+        "revision": "0.4",
         "root_kind": "CANONICAL",
         "slug": "329-smartaihub-auto-review-emotional-direction-engine",
         "spec_id": "329",
         "spec_path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md",
         "title": "Auto Review Emotional Direction Engine"
+      },
+      {
+        "configured_root": "specs/feature",
+        "digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence",
+        "problem": null,
+        "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
+        "record_kind": "CANONICAL_SPEC",
+        "relationships": {
+          "duplicate_ids": [],
+          "duplicate_revisions": []
+        },
+        "revision": "1.0",
+        "root_kind": "CANONICAL",
+        "slug": "330-smartaihub-social-growth-intelligence",
+        "spec_id": "330",
+        "spec_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+        "title": "Social Growth Intelligence and Continuous Content Development"
       },
       {
         "configured_root": "specs/feature",
@@ -9086,6 +9104,24 @@
       {
         "configured_root": "specs/quick",
         "digest": null,
+        "path": "specs/quick/303-auto-review-tips-knowledge-commerce",
+        "problem": null,
+        "record_key": "canonical:specs/quick/303-auto-review-tips-knowledge-commerce",
+        "record_kind": "PLANNING_ARTIFACT",
+        "relationships": {
+          "duplicate_ids": [],
+          "duplicate_revisions": []
+        },
+        "revision": null,
+        "root_kind": "CANONICAL",
+        "slug": "303-auto-review-tips-knowledge-commerce",
+        "spec_id": "303",
+        "spec_path": null,
+        "title": "303-auto-review-tips-knowledge-commerce"
+      },
+      {
+        "configured_root": "specs/quick",
+        "digest": null,
         "path": "specs/quick/enhanced-provider-budget-safety",
         "problem": null,
         "record_key": "canonical:specs/quick/enhanced-provider-budget-safety",
@@ -9161,9 +9197,9 @@
   },
   "reconciliation_confidence_counts": {
     "confidence.HIGH": 7,
-    "confidence.LOW": 323,
+    "confidence.LOW": 324,
     "confidence.MEDIUM": 5,
-    "confidence.NOT_APPLICABLE": 133,
+    "confidence.NOT_APPLICABLE": 134,
     "confidence.UNRESOLVED": 39
   },
   "records": [
@@ -149447,7 +149483,7 @@
     {
       "acceptance": "UNKNOWN",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "9f4710c85c82d15f9da82a7419239e1fc1474059",
+      "canonical_sha": "c3864efec0c6224f41d3cb2e3859a8e36c11751b",
       "completion_eligible": true,
       "completion_reasons": [],
       "confidence": "HIGH",
@@ -149465,12 +149501,51 @@
           "commit_hash": null,
           "commit_hash_length": 0,
           "confidence": "LOW",
-          "excerpt": "sections_state.section-01-registry-ui-api-persistence: in_progress; commit_hash=missing",
+          "excerpt": "sections_state.section-01-registry-ui-api-persistence: checkpointed; commit_hash=missing",
           "line": null,
           "section": "section-01-registry-ui-api-persistence",
           "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
-          "source_digest": "7319e40e1de102087c0f9bc08a7b8d301d0f1f872cc304f9d1ab6d4b9b783640",
-          "value": "in_progress"
+          "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-story-and-scene-directions: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-story-and-scene-directions",
+          "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+          "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-cross-modal-best-effort: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-cross-modal-best-effort",
+          "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+          "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-regression-dev-evidence: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-regression-dev-evidence",
+          "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+          "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+          "value": "checkpointed"
         },
         {
           "authority": "AUTHOR_ASSERTION_CANDIDATE",
@@ -149479,7 +149554,7 @@
           "excerpt": "status: IN_PROGRESS",
           "line": 7,
           "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md",
-          "source_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+          "source_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
           "value": "IN_PROGRESS"
         }
       ],
@@ -149492,16 +149567,16 @@
           "excerpt": "status: IN_PROGRESS",
           "line": 7,
           "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md",
-          "source_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+          "source_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
           "value": "IN_PROGRESS"
         }
       ],
       "deployment": "PASS",
-      "digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+      "digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
       "disposition": "ACTIVE_CANONICAL",
       "evidence_freshness": "FRESH",
       "implementation_last_touched_at": null,
-      "last_reconciled": "2026-12-05T23:58:26.471879Z",
+      "last_reconciled": "2026-12-07T03:19:18.908611Z",
       "lifecycle": "DEPLOYED",
       "next_action": "No EDE implementation remains. Reopen only for new provider-level emotion capability or additional acceptance scope.",
       "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine",
@@ -149527,12 +149602,51 @@
             "commit_hash": null,
             "commit_hash_length": 0,
             "confidence": "LOW",
-            "excerpt": "sections_state.section-01-registry-ui-api-persistence: in_progress; commit_hash=missing",
+            "excerpt": "sections_state.section-01-registry-ui-api-persistence: checkpointed; commit_hash=missing",
             "line": null,
             "section": "section-01-registry-ui-api-persistence",
             "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
-            "source_digest": "7319e40e1de102087c0f9bc08a7b8d301d0f1f872cc304f9d1ab6d4b9b783640",
-            "value": "in_progress"
+            "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-02-story-and-scene-directions: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-02-story-and-scene-directions",
+            "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+            "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-03-cross-modal-best-effort: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-03-cross-modal-best-effort",
+            "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+            "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-04-regression-dev-evidence: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-04-regression-dev-evidence",
+            "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+            "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+            "value": "checkpointed"
           },
           {
             "authority": "AUTHOR_ASSERTION_CANDIDATE",
@@ -149541,14 +149655,14 @@
             "excerpt": "status: IN_PROGRESS",
             "line": 7,
             "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md",
-            "source_digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+            "source_digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
             "value": "IN_PROGRESS"
           }
         ],
         "deployment_reality": "UNVERIFIED",
         "evidence": [
           {
-            "digest": "664c984bddc99c901b8651c3dba3bd36822c396d0bc256aa1857ccbdfe4bad30",
+            "digest": "c86a490ad2ddc6df03fedc8dea5b5a9cd7dceb8347e5d0f1c417c9d93c671837",
             "kind": "NORMATIVE_SPEC",
             "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md"
           },
@@ -149568,19 +149682,24 @@
             "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/.deep_implement_state.lock"
           },
           {
-            "digest": "2be774df7d2e176eaa1e1f9d88e782340fa2c8e2bfec546d5ecce4abb8736cf4",
+            "digest": "fe8b20a36af4e7207b552d384b43816341f1a35a3dc03398f1b3dfd5ecf024cb",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/HANDOFF.md"
           },
           {
-            "digest": "7319e40e1de102087c0f9bc08a7b8d301d0f1f872cc304f9d1ab6d4b9b783640",
+            "digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json"
           },
           {
-            "digest": "b3f37827e051ab422a6ed7b57b83892c7a0a83e8f670a4d972a7fa52da8eabeb",
+            "digest": "35ed93c474fd143760ec2544f03c5c3e7e13548c427f375762130bb636d8a858",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "b4e72c16d764df6a41170dfd6294c6fc4dbc713de6b309cb0d50f670dd45ed2a",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/implementation-result-2026-12-06.md"
           },
           {
             "digest": "2148342263a159b0f7d1913154140efd8b9c197a48c99e2068203d5a9c2d4884",
@@ -149593,17 +149712,17 @@
             "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-01-registry-ui-api-persistence.md"
           },
           {
-            "digest": "cc5b4c5281a64483f05d8ad91a19726c3ab050ed7b1704462ae19d21f0bd6bce",
+            "digest": "e7d84e2e26abdcf3698dae8583f9cfc6aae82aef86855de161bddc274ae54c6d",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-02-story-and-scene-directions.md"
           },
           {
-            "digest": "1a3c30bca19161a15e80a46bf8ac6f4db12cdb4839588c77f20bc820904e181a",
+            "digest": "564c1bbed9222849f8b54a2147a27056e2252305589560619f7c10eea87b7e5a",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-03-cross-modal-best-effort.md"
           },
           {
-            "digest": "bb9d61171083668ec1b46b3d0b9f07288fb18e109e29115b4a0d7d46714e54e4",
+            "digest": "4fa09c87e3e8c7cf4850b1eb5ab10289f713da81786593a75bf62697ac721a46",
             "kind": "SUPPORTING_ARTIFACT",
             "path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/sections/section-04-regression-dev-evidence.md"
           }
@@ -149615,10 +149734,10 @@
       },
       "requirements": {
         "open": 0,
-        "pass": 16,
-        "total": 16
+        "pass": 20,
+        "total": 20
       },
-      "revision": "0.1",
+      "revision": "0.4",
       "root_kind": "CANONICAL",
       "section_status_claims": [
         {
@@ -149627,23 +149746,232 @@
           "commit_hash": null,
           "commit_hash_length": 0,
           "confidence": "LOW",
-          "excerpt": "sections_state.section-01-registry-ui-api-persistence: in_progress; commit_hash=missing",
+          "excerpt": "sections_state.section-01-registry-ui-api-persistence: checkpointed; commit_hash=missing",
           "line": null,
           "section": "section-01-registry-ui-api-persistence",
           "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
-          "source_digest": "7319e40e1de102087c0f9bc08a7b8d301d0f1f872cc304f9d1ab6d4b9b783640",
-          "value": "in_progress"
+          "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-story-and-scene-directions: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-story-and-scene-directions",
+          "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+          "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-cross-modal-best-effort: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-cross-modal-best-effort",
+          "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+          "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-regression-dev-evidence: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-regression-dev-evidence",
+          "source": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/implementation/deep_implement_config.json",
+          "source_digest": "b1dc776801eb21c28719255dc0d22ee87423066fa8b94df234d0e459ae96cb50",
+          "value": "checkpointed"
         }
       ],
       "slug": "329-smartaihub-auto-review-emotional-direction-engine",
-      "spec_created_at": null,
+      "spec_created_at": "2026-12-06T07:05:29+07:00",
       "spec_id": "329",
-      "spec_last_changed_at": null,
+      "spec_last_changed_at": "2026-12-07T10:13:40+07:00",
       "spec_path": "specs/feature/329-smartaihub-auto-review-emotional-direction-engine/spec.md",
       "successors": [],
       "title": "Auto Review Emotional Direction Engine",
       "true_blockers": 0,
       "verification": "PASS"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "ACTIVE_CANONICAL",
+      "canonical_sha": null,
+      "completion_eligible": false,
+      "completion_reasons": [
+        "reconciliation confidence is LOW or UNRESOLVED",
+        "lifecycle has not reached implementation completion",
+        "requirement REQ-F250105D821C is OPEN",
+        "requirement REQ-405D9FBDFC53 is OPEN",
+        "requirement REQ-AB3B0D62BBC7 is OPEN",
+        "requirement REQ-854A35D7CE45 is OPEN",
+        "requirement REQ-2194BE198221 is OPEN",
+        "requirement REQ-4371310D500F is OPEN",
+        "requirement REQ-ABB4A2404214 is OPEN",
+        "requirement REQ-45CAE3091E86 is OPEN",
+        "requirement REQ-D1D01FC55F8F is OPEN",
+        "requirement REQ-114015F4338D is OPEN",
+        "requirement REQ-4D405E338581 is OPEN",
+        "requirement REQ-5AEC74EEF7C1 is OPEN",
+        "requirement REQ-A46F5A82A644 is OPEN",
+        "requirement REQ-871B22766E2B is OPEN",
+        "requirement REQ-D71B0345E3A9 is OPEN",
+        "requirement REQ-641CDCA37E66 is OPEN",
+        "requirement REQ-59D0DDE927E0 is OPEN",
+        "requirement REQ-510DB501F42B is OPEN",
+        "requirement REQ-D33904C97510 is OPEN",
+        "requirement REQ-01C86E1D2840 is OPEN",
+        "requirement REQ-D14163C90AB1 is OPEN",
+        "requirement REQ-724C12404DC8 is OPEN",
+        "requirement REQ-7AA2E67B67AC is OPEN",
+        "requirement REQ-2B8456D4FA6F is OPEN",
+        "requirement REQ-2FD4B7656A8D is OPEN",
+        "requirement REQ-671978A54C54 is OPEN",
+        "requirement REQ-A215EC5A170B is OPEN",
+        "requirement REQ-EFE3A9E17BF4 is OPEN",
+        "requirement REQ-82EE5AAA1F2C is OPEN",
+        "requirement REQ-2F849CD47E21 is OPEN",
+        "requirement REQ-21AC00214E97 is OPEN",
+        "requirement REQ-CED3623174A0 is OPEN",
+        "requirement REQ-DD9052CDC7D6 is OPEN",
+        "requirement REQ-C67E1CA1CF21 is OPEN",
+        "requirement REQ-9AAF0F32D23C is OPEN",
+        "requirement REQ-0108370D30DD is OPEN",
+        "requirement REQ-74159A5BEF46 is OPEN",
+        "requirement REQ-CF61EFAD25AB is OPEN",
+        "requirement REQ-14CA1A54EA0E is OPEN",
+        "requirement REQ-BDC72C30C958 is OPEN",
+        "requirement REQ-48685113A15F is OPEN",
+        "requirement REQ-46E299DA555E is OPEN",
+        "requirement REQ-C190DC0A5F5C is OPEN",
+        "requirement REQ-0A68547EC013 is OPEN",
+        "requirement REQ-AA7E4322ECAE is OPEN",
+        "requirement REQ-9D7834AE4FF9 is OPEN",
+        "requirement REQ-0027522833EE is OPEN",
+        "requirement REQ-FB70B5EEA302 is OPEN",
+        "requirement REQ-1CF862AB2CCE is OPEN",
+        "requirement REQ-00BD55009667 is OPEN",
+        "requirement REQ-424CBE653176 is OPEN",
+        "requirement REQ-D5DBD55A581E is OPEN",
+        "requirement REQ-E4BE762E82B3 is OPEN",
+        "requirement REQ-5FCC0E4B3A91 is OPEN",
+        "requirement REQ-ED93707CD70F is OPEN",
+        "requirement REQ-2D47ED3B1B32 is OPEN",
+        "requirement REQ-5755D06D9BFF is OPEN",
+        "requirement REQ-406A7045A0D1 is OPEN",
+        "requirement REQ-F964321FD40C is OPEN",
+        "required verification evidence is missing",
+        "canonical integration evidence is missing"
+      ],
+      "confidence": "LOW",
+      "configured_root": "specs/feature",
+      "continuation": "CONTINUE_REQUIRED",
+      "current_reference_counts": {
+        "DOCUMENTATION_OR_CONFIG": 0,
+        "SOURCE": 0,
+        "TEST": 0
+      },
+      "declared_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "DECLARED_STATUS",
+          "confidence": "LOW",
+          "excerpt": "status: IMPLEMENTATION_IN_PROGRESS",
+          "line": 7,
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+          "source_digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+          "value": "IMPLEMENTATION_IN_PROGRESS"
+        }
+      ],
+      "declared_relationship_claims": [],
+      "declared_status_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "DECLARED_STATUS",
+          "confidence": "LOW",
+          "excerpt": "status: IMPLEMENTATION_IN_PROGRESS",
+          "line": 7,
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+          "source_digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+          "value": "IMPLEMENTATION_IN_PROGRESS"
+        }
+      ],
+      "deployment": "UNKNOWN",
+      "digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+      "disposition": "ACTIVE_CANONICAL",
+      "evidence_freshness": "UNKNOWN",
+      "implementation_last_touched_at": null,
+      "last_reconciled": "2026-12-10T08:38:52.906665Z",
+      "lifecycle": "WORKING",
+      "next_action": "Complete Phase 1 data audit, implementation, focused verification, integration, and legacy-debian-dev runtime evidence.",
+      "path": "specs/feature/330-smartaihub-social-growth-intelligence",
+      "primary_blocker": null,
+      "problem": null,
+      "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
+      "record_kind": "CANONICAL_SPEC",
+      "relationship_claims": [],
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "relevance_assessment": {
+        "active_references": [],
+        "conflict_duplication_risk": "UNASSESSED",
+        "current_architecture_fit": "UNASSESSED",
+        "current_product_relevance": "UNASSESSED",
+        "current_runtime_dependency": "NO_DIRECT_REFERENCE_FOUND",
+        "declared_claims": [
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "DECLARED_STATUS",
+            "confidence": "LOW",
+            "excerpt": "status: IMPLEMENTATION_IN_PROGRESS",
+            "line": 7,
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+            "source_digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+            "value": "IMPLEMENTATION_IN_PROGRESS"
+          }
+        ],
+        "deployment_reality": "UNVERIFIED",
+        "evidence": [
+          {
+            "digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+            "kind": "NORMATIVE_SPEC",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+          }
+        ],
+        "implementation_equivalence": "UNASSESSED",
+        "residual_requirements": [],
+        "security_data_compliance_obligations": "REVIEW_REQUIRED",
+        "successor_or_supersession": "UNASSESSED"
+      },
+      "requirements": {
+        "open": 59,
+        "pass": 0,
+        "total": 59
+      },
+      "revision": "1.0",
+      "root_kind": "CANONICAL",
+      "section_status_claims": [],
+      "slug": "330-smartaihub-social-growth-intelligence",
+      "spec_created_at": null,
+      "spec_id": "330",
+      "spec_last_changed_at": null,
+      "spec_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+      "successors": [],
+      "title": "Social Growth Intelligence and Continuous Content Development",
+      "true_blockers": 0,
+      "verification": "UNKNOWN"
     },
     {
       "acceptance": "UNKNOWN",
@@ -155334,6 +155662,42 @@
       "spec_path": null,
       "successors": [],
       "title": "302-split-screen-marketplace-reels",
+      "verification": "UNKNOWN"
+    },
+    {
+      "acceptance": "UNKNOWN",
+      "authority": "NOT_APPLICABLE",
+      "confidence": "NOT_APPLICABLE",
+      "configured_root": "specs/quick",
+      "continuation": "NOT_APPLICABLE",
+      "deployment": "UNKNOWN",
+      "digest": null,
+      "disposition": "INVALID_OR_UNKNOWN",
+      "evidence_freshness": "UNKNOWN",
+      "last_reconciled": null,
+      "lifecycle": "NOT_A_CANONICAL_SPEC",
+      "next_action": "This record is an inventory item, not a canonical Spec handoff.",
+      "path": "specs/quick/303-auto-review-tips-knowledge-commerce",
+      "primary_blocker": null,
+      "problem": null,
+      "record_key": "canonical:specs/quick/303-auto-review-tips-knowledge-commerce",
+      "record_kind": "PLANNING_ARTIFACT",
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "requirements": {
+        "open": 0,
+        "pass": 0,
+        "total": 0
+      },
+      "revision": null,
+      "root_kind": "CANONICAL",
+      "slug": "303-auto-review-tips-knowledge-commerce",
+      "spec_id": "303",
+      "spec_path": null,
+      "successors": [],
+      "title": "303-auto-review-tips-knowledge-commerce",
       "verification": "UNKNOWN"
     },
     {

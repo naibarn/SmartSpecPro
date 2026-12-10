@@ -1,8 +1,8 @@
 <!-- GENERATED FROM spec-index.json; DO NOT EDIT -->
 # Repository Spec Status
 
-- Discovered records: 507
-- Canonical `spec.md` records: 346
+- Discovered records: 509
+- Canonical `spec.md` records: 347
 - Global index invariant: PASS
 - Declared status/relationship claims are evidence candidates; they do not set authority or continuation.
 
@@ -372,6 +372,7 @@
 | [327 Shared Product Advertising Compliance Engine for SmartAIHub and SmartSIHub](specs/feature/327-smartaihub-product-advertising-compliance-engine) | CANONICAL_SPEC | ACTIVE_CANONICAL | PARTIAL_INTEGRATED | CONTINUE_REQUIRED | HIGH | PARTIAL | IMPLEMENTATION_IN_PROGRESS | Continue SPEC-327 generated-media and scoped recovery coverage across remaining Auto Review/Mini App and final-publish surfaces; then complete authenticated tenant-isolation UAT and authorized legal/policy review. Keep the overall SPEC PARTIAL. |
 | [328 Auto Review Creative Production and Non-Blocking Quality Review](specs/feature/328-smartaihub-auto-review-creative-production) | CANONICAL_SPEC | ACTIVE_CANONICAL | PARTIAL_INTEGRATED | CONTINUE_REQUIRED | LOW | PASS | IN_PROGRESS | Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage. |
 | [329 Auto Review Emotional Direction Engine](specs/feature/329-smartaihub-auto-review-emotional-direction-engine) | CANONICAL_SPEC | ACTIVE_CANONICAL | DEPLOYED | MAINTENANCE_ONLY | HIGH | PASS | IN_PROGRESS | No EDE implementation remains. Reopen only for new provider-level emotion capability or additional acceptance scope. |
+| [330 Social Growth Intelligence and Continuous Content Development](specs/feature/330-smartaihub-social-growth-intelligence) | CANONICAL_SPEC | ACTIVE_CANONICAL | WORKING | CONTINUE_REQUIRED | LOW | UNKNOWN | IMPLEMENTATION_IN_PROGRESS | Complete Phase 1 data audit, implementation, focused verification, integration, and legacy-debian-dev runtime evidence. |
 | [— _candidates](specs/feature/_candidates) | COLLECTION_ENTRY_NO_SPEC | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [012 012-chat-agency-control-plane](specs/project/012-chat-agency-control-plane) | PROJECT_REQUIREMENTS | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [01 Spec: Chat Intent Router](specs/project/012-chat-agency-control-plane/requirements.deep-project/01-chat-intent-router) | PROJECT_REQUIREMENTS | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
@@ -511,6 +512,7 @@
 | [300 300-marketplace-auto-review-worker-jobs](specs/quick/300-marketplace-auto-review-worker-jobs) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [301 301-social-caption-post-images](specs/quick/301-social-caption-post-images) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [302 302-split-screen-marketplace-reels](specs/quick/302-split-screen-marketplace-reels) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
+| [303 303-auto-review-tips-knowledge-commerce](specs/quick/303-auto-review-tips-knowledge-commerce) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [— enhanced-provider-budget-safety](specs/quick/enhanced-provider-budget-safety) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [— worker-overview-realtime](specs/quick/worker-overview-realtime) | PLANNING_ARTIFACT | INVALID_OR_UNKNOWN | NOT_A_CANONICAL_SPEC | NOT_APPLICABLE | NOT_APPLICABLE | UNKNOWN |  | This record is an inventory item, not a canonical Spec handoff. |
 | [— Security Hardening Spec (2026-02-11)](specs/security/20260211) | CANONICAL_SPEC | ACTIVE_CANONICAL | VERIFIED | MAINTENANCE_ONLY | MEDIUM | PASS |  | No further implementation work is required for the external-image security acceptance criteria. Keep focused library/editor and URL policy regressions in the regression set. |

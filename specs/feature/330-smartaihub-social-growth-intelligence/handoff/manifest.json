@@ -1,0 +1,228 @@
+{
+  "acceptance": {
+    "evidence": [],
+    "required": false,
+    "status": "UNKNOWN"
+  },
+  "authority": {
+    "claims": [],
+    "confidence": "HIGH",
+    "conflicts": [],
+    "evidence": [
+      "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+      "docs/architecture/social-growth-intelligence-phase-0-2026-12-10.md"
+    ],
+    "predecessors": [],
+    "status": "ACTIVE_CANONICAL",
+    "successors": []
+  },
+  "blockers": [],
+  "concurrency": {
+    "expected_canonical_sha": null,
+    "expected_spec_digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1"
+  },
+  "continuation": {
+    "next_action": "Verify DEV data source identity and coverage, then implement the Phase 1 foundation.",
+    "next_ready_workunit": "SPEC-330 Phase 1 Social Growth Foundation",
+    "reactivation_predicate": null,
+    "resume_point": "PHASE_1_RUNTIME_DATA_AUDIT",
+    "waiting_predicate": null
+  },
+  "continuation_assessment": {
+    "confidence": "HIGH",
+    "decision": "CONTINUE_REQUIRED",
+    "evidence": [
+      "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+    ],
+    "next_action": "Complete Phase 1 data audit, implementation, focused verification, integration, and legacy-debian-dev runtime evidence.",
+    "rationale": "SPEC-330 is newly approved. Phase 1 has explicit implementation authority and Phase 2–5 remain future roadmap scope.",
+    "residual_requirements": []
+  },
+  "dependencies": {
+    "predicates": [],
+    "runtime_capabilities": [],
+    "satisfaction_evidence": [],
+    "specs": []
+  },
+  "deployment": {
+    "artifact_digest": null,
+    "environment": null,
+    "evidence": [],
+    "required": false,
+    "source_sha": null,
+    "status": "UNKNOWN"
+  },
+  "disposition": {
+    "confidence": "HIGH",
+    "evidence": [
+      "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+      "docs/architecture/social-growth-intelligence-phase-0-2026-12-10.md"
+    ],
+    "rationale": "The owner approved the Phase 0 architecture and explicitly authorized Phase 1 implementation in the attached request dated 2026-12-10.",
+    "value": "ACTIVE_CANONICAL"
+  },
+  "generation": 2,
+  "identity": {
+    "canonical_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+    "digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+    "metadata": {
+      "implementation_last_touched_at": null,
+      "last_evidence_at": "2026-12-10T08:38:52.906665Z",
+      "last_runtime_reference_at": null,
+      "spec_created_at": null,
+      "spec_last_changed_at": null
+    },
+    "revision": "1.0",
+    "slug": "330-smartaihub-social-growth-intelligence",
+    "spec_id": "330",
+    "title": "Social Growth Intelligence and Continuous Content Development"
+  },
+  "implementation": {
+    "checkpoint_shas": [],
+    "mapping": [],
+    "source_paths": [],
+    "started": true,
+    "status": "IN_PROGRESS"
+  },
+  "integration": {
+    "canonical_ref": null,
+    "canonical_sha": null,
+    "integrated": false,
+    "integrated_at": null
+  },
+  "lifecycle": {
+    "current_state": "WORKING",
+    "previous_state": null,
+    "state_evidence": [
+      "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+    ],
+    "updated_at": "2026-12-10T08:38:52.906665Z"
+  },
+  "manual_decisions": {
+    "authority": {
+      "claims": [],
+      "confidence": "HIGH",
+      "conflicts": [],
+      "evidence": [
+        "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+        "docs/architecture/social-growth-intelligence-phase-0-2026-12-10.md"
+      ],
+      "predecessors": [],
+      "status": "ACTIVE_CANONICAL",
+      "successors": []
+    },
+    "continuation_assessment": {
+      "confidence": "HIGH",
+      "decision": "CONTINUE_REQUIRED",
+      "evidence": [
+        "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+      ],
+      "next_action": "Complete Phase 1 data audit, implementation, focused verification, integration, and legacy-debian-dev runtime evidence.",
+      "rationale": "SPEC-330 is newly approved. Phase 1 has explicit implementation authority and Phase 2–5 remain future roadmap scope.",
+      "residual_requirements": []
+    },
+    "disposition": {
+      "confidence": "HIGH",
+      "evidence": [
+        "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+        "docs/architecture/social-growth-intelligence-phase-0-2026-12-10.md"
+      ],
+      "rationale": "The owner approved the Phase 0 architecture and explicitly authorized Phase 1 implementation in the attached request dated 2026-12-10.",
+      "value": "ACTIVE_CANONICAL"
+    },
+    "lifecycle": {
+      "current_state": "WORKING",
+      "previous_state": null,
+      "state_evidence": [
+        "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+      ],
+      "updated_at": "2026-12-10T08:38:52.906665Z"
+    }
+  },
+  "reconciliation": {
+    "confidence": "LOW",
+    "inferred_fields": [
+      "authority.status",
+      "disposition.value",
+      "continuation_assessment.decision"
+    ],
+    "mode": "AUTOMATED_CONSERVATIVE",
+    "reconciled_at": "2026-12-10T08:38:52.906665Z",
+    "sources": [
+      {
+        "digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "DECLARED_STATUS",
+        "confidence": "LOW",
+        "excerpt": "status: IMPLEMENTATION_IN_PROGRESS",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": 7,
+        "source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+        "source_digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+        "value": "IMPLEMENTATION_IN_PROGRESS"
+      }
+    ],
+    "stale_fields": [],
+    "unproven_fields": [
+      "current relevance",
+      "implementation equivalence",
+      "deployment reality",
+      "acceptance"
+    ]
+  },
+  "relevance_assessment": {
+    "active_references": [],
+    "conflict_duplication_risk": "UNASSESSED",
+    "current_architecture_fit": "UNASSESSED",
+    "current_product_relevance": "UNASSESSED",
+    "current_runtime_dependency": "NO_DIRECT_REFERENCE_FOUND",
+    "declared_claims": [
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "DECLARED_STATUS",
+        "confidence": "LOW",
+        "excerpt": "status: IMPLEMENTATION_IN_PROGRESS",
+        "line": 7,
+        "source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+        "source_digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+        "value": "IMPLEMENTATION_IN_PROGRESS"
+      }
+    ],
+    "deployment_reality": "UNVERIFIED",
+    "evidence": [
+      {
+        "digest": "035a25368755d1a140542608b3491b68cacac482d42547d08091ce8e84899ee1",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+      }
+    ],
+    "implementation_equivalence": "UNASSESSED",
+    "residual_requirements": [],
+    "security_data_compliance_obligations": "REVIEW_REQUIRED",
+    "successor_or_supersession": "UNASSESSED"
+  },
+  "requirements_summary": {
+    "applicable": 0,
+    "blocked_true_external": 0,
+    "fail": 0,
+    "not_applicable": 0,
+    "pass": 0,
+    "total": 59,
+    "unresolved": 59
+  },
+  "schema_version": 1,
+  "updated_at": "2026-12-10T08:39:35.080820Z",
+  "verification": {
+    "baseline_issues": [],
+    "evidence": [],
+    "freshness": "UNKNOWN",
+    "required_profiles": [],
+    "sha": null,
+    "status": "UNKNOWN",
+    "task_regressions": []
+  }
+}

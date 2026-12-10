@@ -4163,6 +4163,21 @@
       "spec_id": "328"
     },
     {
+      "authority": "ACTIVE_CANONICAL",
+      "confidence": "LOW",
+      "declared_claim_count": 1,
+      "next_action": "Complete Phase 1 data audit, implementation, focused verification, integration, and legacy-debian-dev runtime evidence.",
+      "path": "specs/feature/330-smartaihub-social-growth-intelligence",
+      "priority": "R4_STATUS_CLAIM",
+      "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
+      "reference_counts": {
+        "DOCUMENTATION_OR_CONFIG": 0,
+        "SOURCE": 0,
+        "TEST": 0
+      },
+      "spec_id": "330"
+    },
+    {
       "authority": "UNRESOLVED",
       "confidence": "UNRESOLVED",
       "declared_claim_count": 0,
@@ -5538,6 +5553,15 @@
       "rationale": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
       "record_key": "canonical:specs/feature/328-smartaihub-auto-review-creative-production",
       "spec_id": "328"
+    },
+    {
+      "confidence": "LOW",
+      "decision": "CONTINUE_REQUIRED",
+      "path": "specs/feature/330-smartaihub-social-growth-intelligence",
+      "priority": "P1",
+      "rationale": "Complete Phase 1 data audit, implementation, focused verification, integration, and legacy-debian-dev runtime evidence.",
+      "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
+      "spec_id": "330"
     },
     {
       "confidence": "LOW",

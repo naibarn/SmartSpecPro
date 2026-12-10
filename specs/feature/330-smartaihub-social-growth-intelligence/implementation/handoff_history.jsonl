@@ -1,0 +1,2 @@
+{"generation": 1, "at": "2026-12-10T08:51:55.524074+00:00", "reason": "config_save", "active_section": null, "merged_main_sha": null, "next_action": null, "open_gap_count": 0}
+{"generation": 2, "at": "2026-12-10T08:52:06.447068+00:00", "reason": "section:section-01-runtime-data-audit", "active_section": "section-01-runtime-data-audit", "merged_main_sha": null, "next_action": "Validate the committed runtime report and generated SPEC registry before implementing the first schema slice.", "open_gap_count": 0}
