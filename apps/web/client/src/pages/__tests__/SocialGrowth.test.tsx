@@ -602,4 +602,31 @@ describe("Social Growth page", () => {
       "/marketplace/auto-review/new/product-1?socialGrowthActionId=00000000-0000-4000-8000-000000000001"
     );
   });
+
+  it("opens linked Auto Review jobs and Social Publishing from an existing action", () => {
+    apiState.planAction.state = "accepted";
+    apiState.planAction.sourceRefs = [
+      {
+        sourceType: "auto_review_run",
+        sourceId: "run-linked-1",
+        workerJobId: "worker-1",
+      },
+      { sourceType: "social_post", sourceId: "post-linked-1" },
+    ];
+    render(<SocialGrowth />);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "growth.dailyPlan.openExistingAutoReview",
+      })
+    );
+    expect(apiState.setLocation).toHaveBeenCalledWith(
+      "/marketplace/auto-review/run-linked-1"
+    );
+
+    const publishingLink = screen.getByRole("link", {
+      name: "growth.dailyPlan.openPublishing",
+    });
+    expect(publishingLink).toHaveAttribute("href", "/social/publishing");
+  });
 });
