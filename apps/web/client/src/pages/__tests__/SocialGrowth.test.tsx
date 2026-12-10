@@ -66,14 +66,19 @@ vi.mock("@/lib/trpc", () => ({
 
 vi.mock("@/i18n/useScopedTranslation", () => ({
   useScopedTranslation: () => ({
-    t: (key: string, params?: Record<string, string | number>) =>
-      params
+    t: (key: string, params?: Record<string, string | number>) => {
+      const template =
+        key === "growth.readiness.optionalSourcesUnavailable"
+          ? "growth.readiness.optionalSourcesUnavailable: {{sources}}"
+          : key;
+      return params
         ? Object.entries(params).reduce(
             (value, [name, replacement]) =>
               value.replace(`{{${name}}}`, String(replacement)),
-            key
+            template
           )
-        : key,
+        : template;
+    },
   }),
 }));
 
@@ -150,6 +155,7 @@ describe("Social Growth page", () => {
             pageAnalyticsDays: 0,
             postAnalyticsPosts: 0,
             firstAnalyticsDate: null,
+            missingSources: ["social_page_analytics_daily"],
           },
         },
         dna: {
@@ -398,6 +404,19 @@ describe("Social Growth page", () => {
     expect(screen.getByText("growth.dna.title")).toBeTruthy();
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
     expect(screen.getAllByText("0").length).toBeGreaterThan(0);
+  });
+
+  it("shows which optional analytics source is unavailable and what to do next", () => {
+    render(<SocialGrowth />);
+
+    expect(
+      screen.getByText("growth.readiness.optionalSourcesTitle")
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "growth.readiness.optionalSourcesUnavailable: growth.readiness.source.pageAnalytics"
+      )
+    ).toBeTruthy();
   });
 
   it("shows Page automation as off until the user explicitly enables it", () => {

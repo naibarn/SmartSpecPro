@@ -45,6 +45,7 @@ import { getDb } from "../db";
 import { listSocialAnalyticsPages } from "./socialAnalyticsService";
 import { resolveSocialPublishingPostStatus } from "./socialPublishingService";
 import { buildSocialGrowthAgeWindowPerformance } from "./socialGrowth/performanceWindows";
+import { readOptionalSocialGrowthSource } from "./socialGrowth/sourceAvailability";
 
 const DNA_WINDOW_DAYS = 30;
 const PAGE_POST_LIMIT = 5_000;
@@ -142,7 +143,9 @@ function dateInTimezone(
       month: "2-digit",
       day: "2-digit",
     }).formatToParts(date);
-    const fields = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    const fields = Object.fromEntries(
+      parts.map(part => [part.type, part.value])
+    );
     return `${fields.year}-${fields.month}-${fields.day}`;
   } catch {
     return null;
@@ -332,39 +335,48 @@ async function loadAnalyticsReadiness(
   if (!pageIds.length) return new Map();
 
   const start = subtractDays(bangkokDate(), DNA_WINDOW_DAYS - 1);
-  const [dailyRows, postRows] = await Promise.all([
-    db
-      .select({
-        pageId: socialPageAnalyticsDaily.pageId,
-        count: sql<number>`count(*)::int`,
-        firstDate: min(socialPageAnalyticsDaily.metricDate),
-        lastCapturedAt: max(socialPageAnalyticsDaily.capturedAt),
-      })
-      .from(socialPageAnalyticsDaily)
-      .where(
-        and(
-          eq(socialPageAnalyticsDaily.tenantId, tenantId),
-          inArray(socialPageAnalyticsDaily.pageId, pageIds),
-          gte(socialPageAnalyticsDaily.metricDate, start)
+  const [dailySource, postSource] = await Promise.all([
+    readOptionalSocialGrowthSource("social_page_analytics_daily", () =>
+      db
+        .select({
+          pageId: socialPageAnalyticsDaily.pageId,
+          count: sql<number>`count(*)::int`,
+          firstDate: min(socialPageAnalyticsDaily.metricDate),
+          lastCapturedAt: max(socialPageAnalyticsDaily.capturedAt),
+        })
+        .from(socialPageAnalyticsDaily)
+        .where(
+          and(
+            eq(socialPageAnalyticsDaily.tenantId, tenantId),
+            inArray(socialPageAnalyticsDaily.pageId, pageIds),
+            gte(socialPageAnalyticsDaily.metricDate, start)
+          )
         )
-      )
-      .groupBy(socialPageAnalyticsDaily.pageId),
-    db
-      .select({
-        pageId: socialPostAnalyticsSnapshots.pageId,
-        count: sql<number>`count(distinct ${socialPostAnalyticsSnapshots.providerPostId})::int`,
-        lastCapturedAt: max(socialPostAnalyticsSnapshots.capturedAt),
-      })
-      .from(socialPostAnalyticsSnapshots)
-      .where(
-        and(
-          eq(socialPostAnalyticsSnapshots.tenantId, tenantId),
-          inArray(socialPostAnalyticsSnapshots.pageId, pageIds),
-          gte(socialPostAnalyticsSnapshots.snapshotDate, start)
+        .groupBy(socialPageAnalyticsDaily.pageId)
+    ),
+    readOptionalSocialGrowthSource("social_post_analytics_snapshots", () =>
+      db
+        .select({
+          pageId: socialPostAnalyticsSnapshots.pageId,
+          count: sql<number>`count(distinct ${socialPostAnalyticsSnapshots.providerPostId})::int`,
+          lastCapturedAt: max(socialPostAnalyticsSnapshots.capturedAt),
+        })
+        .from(socialPostAnalyticsSnapshots)
+        .where(
+          and(
+            eq(socialPostAnalyticsSnapshots.tenantId, tenantId),
+            inArray(socialPostAnalyticsSnapshots.pageId, pageIds),
+            gte(socialPostAnalyticsSnapshots.snapshotDate, start)
+          )
         )
-      )
-      .groupBy(socialPostAnalyticsSnapshots.pageId),
+        .groupBy(socialPostAnalyticsSnapshots.pageId)
+    ),
   ]);
+  const dailyRows = dailySource.rows;
+  const postRows = postSource.rows;
+  const missingSources = [dailySource, postSource]
+    .filter(source => source.sourceStatus === "missing_optional_source")
+    .map(source => source.sourceName);
 
   const dailyByPage = new Map(dailyRows.map(row => [row.pageId, row]));
   const postsByPage = new Map(postRows.map(row => [row.pageId, row]));
@@ -402,6 +414,7 @@ async function loadAnalyticsReadiness(
           pageAnalyticsDays,
           postAnalyticsPosts,
           firstAnalyticsDate: daily?.firstDate ?? pageAccess.firstDataDate,
+          missingSources,
         },
       ];
     })
@@ -509,30 +522,38 @@ async function loadReconciliationData(
     .map(post => post.providerPostId)
     .filter((id): id is string => Boolean(id));
   if (includeContentHistory && providerPostIds.length) {
-    snapshots = (await db
-      .select({
-        providerPostId: socialPostAnalyticsSnapshots.providerPostId,
-        snapshotDate: socialPostAnalyticsSnapshots.snapshotDate,
-        publishedAt: socialPostAnalyticsSnapshots.publishedAt,
-        views: socialPostAnalyticsSnapshots.views,
-        likes: socialPostAnalyticsSnapshots.likes,
-        comments: socialPostAnalyticsSnapshots.comments,
-        shares: socialPostAnalyticsSnapshots.shares,
-        capturedAt: socialPostAnalyticsSnapshots.capturedAt,
-      })
-      .from(socialPostAnalyticsSnapshots)
-      .where(
-        and(
-          eq(socialPostAnalyticsSnapshots.tenantId, tenantId),
-          inArray(socialPostAnalyticsSnapshots.pageId, pageIds),
-          inArray(socialPostAnalyticsSnapshots.providerPostId, providerPostIds)
-        )
-      )
-      .orderBy(
-        desc(socialPostAnalyticsSnapshots.snapshotDate),
-        desc(socialPostAnalyticsSnapshots.capturedAt)
-      )
-      .limit(2_000)) as ReconciliationSnapshot[];
+    const snapshotSource = await readOptionalSocialGrowthSource(
+      "social_post_analytics_snapshots",
+      () =>
+        db
+          .select({
+            providerPostId: socialPostAnalyticsSnapshots.providerPostId,
+            snapshotDate: socialPostAnalyticsSnapshots.snapshotDate,
+            publishedAt: socialPostAnalyticsSnapshots.publishedAt,
+            views: socialPostAnalyticsSnapshots.views,
+            likes: socialPostAnalyticsSnapshots.likes,
+            comments: socialPostAnalyticsSnapshots.comments,
+            shares: socialPostAnalyticsSnapshots.shares,
+            capturedAt: socialPostAnalyticsSnapshots.capturedAt,
+          })
+          .from(socialPostAnalyticsSnapshots)
+          .where(
+            and(
+              eq(socialPostAnalyticsSnapshots.tenantId, tenantId),
+              inArray(socialPostAnalyticsSnapshots.pageId, pageIds),
+              inArray(
+                socialPostAnalyticsSnapshots.providerPostId,
+                providerPostIds
+              )
+            )
+          )
+          .orderBy(
+            desc(socialPostAnalyticsSnapshots.snapshotDate),
+            desc(socialPostAnalyticsSnapshots.capturedAt)
+          )
+          .limit(2_000)
+    );
+    snapshots = snapshotSource.rows as ReconciliationSnapshot[];
   }
   if (authorizedRunIds.length) {
     [stages, workerRows, artifactRows] = await Promise.all([
@@ -634,7 +655,8 @@ export function buildCoverage(
 ): Map<number, SocialGrowthCoverageDay[]> {
   const coverage = new Map<number, SocialGrowthCoverageDay[]>();
   for (const pageId of pageIds) {
-    const today = dateInTimezone(new Date(), timezoneByPage.get(pageId)) ?? bangkokDate();
+    const today =
+      dateInTimezone(new Date(), timezoneByPage.get(pageId)) ?? bangkokDate();
     coverage.set(
       pageId,
       Array.from({ length: days + 1 }, (_, index) => ({
@@ -737,7 +759,10 @@ async function loadCoverageForPages(
         .select({ id: socialPages.id, metadata: socialPages.metadata })
         .from(socialPages)
         .where(
-          and(eq(socialPages.tenantId, tenantId), inArray(socialPages.id, pageIds))
+          and(
+            eq(socialPages.tenantId, tenantId),
+            inArray(socialPages.id, pageIds)
+          )
         )
     : [];
   const timezoneByPage = new Map<number, string>();
@@ -893,25 +918,27 @@ async function loadPageSourceRows(
 
   const today = bangkokDate();
   const windowStart = subtractDays(today, DNA_WINDOW_DAYS - 1);
-  const [dailyRows, publishedRows] = await Promise.all([
-    db
-      .select({
-        metricDate: socialPageAnalyticsDaily.metricDate,
-        views: socialPageAnalyticsDaily.views,
-        likes: socialPageAnalyticsDaily.likes,
-        engagements: socialPageAnalyticsDaily.engagements,
-        follows: socialPageAnalyticsDaily.follows,
-        capturedAt: socialPageAnalyticsDaily.capturedAt,
-      })
-      .from(socialPageAnalyticsDaily)
-      .where(
-        and(
-          eq(socialPageAnalyticsDaily.tenantId, tenantId),
-          eq(socialPageAnalyticsDaily.pageId, pageId),
-          gte(socialPageAnalyticsDaily.metricDate, windowStart)
+  const [dailySource, publishedRows] = await Promise.all([
+    readOptionalSocialGrowthSource("social_page_analytics_daily", () =>
+      db
+        .select({
+          metricDate: socialPageAnalyticsDaily.metricDate,
+          views: socialPageAnalyticsDaily.views,
+          likes: socialPageAnalyticsDaily.likes,
+          engagements: socialPageAnalyticsDaily.engagements,
+          follows: socialPageAnalyticsDaily.follows,
+          capturedAt: socialPageAnalyticsDaily.capturedAt,
+        })
+        .from(socialPageAnalyticsDaily)
+        .where(
+          and(
+            eq(socialPageAnalyticsDaily.tenantId, tenantId),
+            eq(socialPageAnalyticsDaily.pageId, pageId),
+            gte(socialPageAnalyticsDaily.metricDate, windowStart)
+          )
         )
-      )
-      .orderBy(asc(socialPageAnalyticsDaily.metricDate)),
+        .orderBy(asc(socialPageAnalyticsDaily.metricDate))
+    ),
     db
       .select({
         id: socialPosts.id,
@@ -933,6 +960,7 @@ async function loadPageSourceRows(
       .orderBy(desc(socialPosts.publishedAt), desc(socialPosts.id))
       .limit(PAGE_POST_LIMIT),
   ]);
+  const dailyRows = dailySource.rows;
 
   const providerPostIds = Array.from(
     new Set(
@@ -941,36 +969,45 @@ async function loadPageSourceRows(
         .filter((id): id is string => Boolean(id))
     )
   );
-  const snapshots = providerPostIds.length
-    ? await db
-        .select({
-          providerPostId: socialPostAnalyticsSnapshots.providerPostId,
-          snapshotDate: socialPostAnalyticsSnapshots.snapshotDate,
-          publishedAt: socialPostAnalyticsSnapshots.publishedAt,
-          views: socialPostAnalyticsSnapshots.views,
-          likes: socialPostAnalyticsSnapshots.likes,
-          comments: socialPostAnalyticsSnapshots.comments,
-          shares: socialPostAnalyticsSnapshots.shares,
-          mediaType: socialPostAnalyticsSnapshots.mediaType,
-          capturedAt: socialPostAnalyticsSnapshots.capturedAt,
-        })
-        .from(socialPostAnalyticsSnapshots)
-        .where(
-          and(
-            eq(socialPostAnalyticsSnapshots.tenantId, tenantId),
-            eq(socialPostAnalyticsSnapshots.pageId, pageId),
-            inArray(
-              socialPostAnalyticsSnapshots.providerPostId,
-              providerPostIds
-            ),
-            gte(socialPostAnalyticsSnapshots.snapshotDate, windowStart)
-          )
-        )
-        .orderBy(
-          desc(socialPostAnalyticsSnapshots.snapshotDate),
-          desc(socialPostAnalyticsSnapshots.capturedAt)
-        )
-    : [];
+  const snapshotSource = providerPostIds.length
+    ? await readOptionalSocialGrowthSource(
+        "social_post_analytics_snapshots",
+        () =>
+          db
+            .select({
+              providerPostId: socialPostAnalyticsSnapshots.providerPostId,
+              snapshotDate: socialPostAnalyticsSnapshots.snapshotDate,
+              publishedAt: socialPostAnalyticsSnapshots.publishedAt,
+              views: socialPostAnalyticsSnapshots.views,
+              likes: socialPostAnalyticsSnapshots.likes,
+              comments: socialPostAnalyticsSnapshots.comments,
+              shares: socialPostAnalyticsSnapshots.shares,
+              mediaType: socialPostAnalyticsSnapshots.mediaType,
+              capturedAt: socialPostAnalyticsSnapshots.capturedAt,
+            })
+            .from(socialPostAnalyticsSnapshots)
+            .where(
+              and(
+                eq(socialPostAnalyticsSnapshots.tenantId, tenantId),
+                eq(socialPostAnalyticsSnapshots.pageId, pageId),
+                inArray(
+                  socialPostAnalyticsSnapshots.providerPostId,
+                  providerPostIds
+                ),
+                gte(socialPostAnalyticsSnapshots.snapshotDate, windowStart)
+              )
+            )
+            .orderBy(
+              desc(socialPostAnalyticsSnapshots.snapshotDate),
+              desc(socialPostAnalyticsSnapshots.capturedAt)
+            )
+      )
+    : {
+        rows: [],
+        sourceName: "social_post_analytics_snapshots",
+        sourceStatus: "available" as const,
+      };
+  const snapshots = snapshotSource.rows;
 
   const snapshotsByPost = new Map<string, (typeof snapshots)[number]>();
   for (const snapshot of snapshots) {
@@ -978,9 +1015,12 @@ async function loadPageSourceRows(
       snapshotsByPost.set(snapshot.providerPostId, snapshot);
   }
   const audiencePerformanceWindows = buildSocialGrowthAgeWindowPerformance(
-    publishedRows.map(post => ({ providerPostId: post.providerPostId, publishedAt: post.publishedAt })),
+    publishedRows.map(post => ({
+      providerPostId: post.providerPostId,
+      publishedAt: post.publishedAt,
+    })),
     snapshots,
-    new Date(),
+    new Date()
   );
   const runIds = Array.from(
     new Set(
@@ -1058,6 +1098,7 @@ async function loadPageSourceRows(
       from: dailyRows[0]?.metricDate ?? null,
       to: dailyRows.at(-1)?.metricDate ?? null,
       fields: ["views", "likes", "engagements", "follows"],
+      sourceStatus: dailySource.sourceStatus,
     },
     {
       source: "social_post_analytics_snapshots",
@@ -1076,6 +1117,7 @@ async function loadPageSourceRows(
           )
         : null,
       fields: ["views", "likes", "comments", "shares", "publishedAt"],
+      sourceStatus: snapshotSource.sourceStatus,
     },
     {
       source: "social_posts",
@@ -1087,6 +1129,7 @@ async function loadPageSourceRows(
         ? dateInTimezone(publishedRows[0]?.publishedAt)
         : null,
       fields: ["status", "publishedAt", "providerPostId", "mediaRefs"],
+      sourceStatus: "available",
     },
   ];
   const rawMetrics = {
@@ -1422,7 +1465,9 @@ export async function getSocialGrowthPage(input: {
       )
       .limit(1),
   ]);
-  const pageTimezone = validTimezone(record(timezoneRows[0]?.metadata).timezone);
+  const pageTimezone = validTimezone(
+    record(timezoneRows[0]?.metadata).timezone
+  );
   const timezone = pageTimezone ?? DEFAULT_PAGE_TIMEZONE;
   const timezoneSource = pageTimezone ? "page_metadata" : "default";
   const storedDna = snapshots[0];
@@ -1532,8 +1577,8 @@ export async function getSocialGrowthPage(input: {
         catalogStatus: product.status,
         pageState,
         linkedRunCount: runRows.length,
-        failedRunCount: runRows.filter(run =>
-          run.status === "failed" || run.status === "paused_error"
+        failedRunCount: runRows.filter(
+          run => run.status === "failed" || run.status === "paused_error"
         ).length,
         lastActivityAt: toIso(lastActivity),
         attribution: runRows.length ? "page_linked" : "catalog_only",

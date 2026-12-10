@@ -3,6 +3,7 @@ import { Copy, RefreshCw, TrendingUp } from "lucide-react";
 import { useLocation } from "wouter";
 
 import { Button } from "@astryxdesign/core/Button";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Grid } from "@astryxdesign/core/Grid";
@@ -25,6 +26,10 @@ import {
 } from "@shared/socialGrowth";
 
 const SOCIAL_GROWTH_HANDOFF_MESSAGE = "SMARTAIHUB_SOCIAL_GROWTH_HANDOFF";
+const ANALYTICS_SOURCE_LABEL_KEYS: Record<string, string> = {
+  social_page_analytics_daily: "growth.readiness.source.pageAnalytics",
+  social_post_analytics_snapshots: "growth.readiness.source.postSnapshots",
+};
 
 function formatNumber(value: number | null | undefined, digits = 0): string {
   return value === null || value === undefined
@@ -172,6 +177,13 @@ export default function SocialGrowth() {
   }, [pageId]);
 
   const pageData = pageQuery.data;
+  const missingAnalyticsSources = (
+    pageData?.page.readiness?.missingSources ?? []
+  ).map(source =>
+    ANALYTICS_SOURCE_LABEL_KEYS[source]
+      ? t(ANALYTICS_SOURCE_LABEL_KEYS[source])
+      : source
+  );
   const selectedPage = pages.find(page => page.pageId === pageId);
   const refreshMutation = trpc.socialGrowth.refreshDna.useMutation({
     onSuccess: async () => {
@@ -682,6 +694,16 @@ export default function SocialGrowth() {
                       ),
                     })}
                   </Text>
+                  {missingAnalyticsSources.length ? (
+                    <Banner
+                      status="warning"
+                      title={t("growth.readiness.optionalSourcesTitle")}
+                      description={t(
+                        "growth.readiness.optionalSourcesUnavailable",
+                        { sources: missingAnalyticsSources.join(", ") }
+                      )}
+                    />
+                  ) : null}
                   {pageData.page.missingScopes.length ? (
                     <Text type="supporting">
                       {t("growth.readiness.missingScopes", {

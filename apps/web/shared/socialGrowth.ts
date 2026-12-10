@@ -372,6 +372,7 @@ export type SocialPageDnaObserved = {
   };
   evidence: Array<{
     source: string;
+    sourceStatus?: "available" | "missing_optional_source";
     sampleCount: number;
     from: string | null;
     to: string | null;
@@ -406,6 +407,7 @@ export type SocialGrowthPageReadiness = {
   pageAnalyticsDays: number;
   postAnalyticsPosts: number;
   firstAnalyticsDate: string | null;
+  missingSources?: string[];
 };
 
 export type SocialGrowthCoverageDay = {
