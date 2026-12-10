@@ -4165,8 +4165,8 @@
     {
       "authority": "ACTIVE_CANONICAL",
       "confidence": "LOW",
-      "declared_claim_count": 1,
-      "next_action": "Complete Phase 1 data audit, implementation, focused verification, integration, and legacy-debian-dev runtime evidence.",
+      "declared_claim_count": 2,
+      "next_action": "Implement versioned Page DNA and Growth Strategy, then source-backed projections and the Growth UI.",
       "path": "specs/feature/330-smartaihub-social-growth-intelligence",
       "priority": "R4_STATUS_CLAIM",
       "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
@@ -5559,7 +5559,7 @@
       "decision": "CONTINUE_REQUIRED",
       "path": "specs/feature/330-smartaihub-social-growth-intelligence",
       "priority": "P1",
-      "rationale": "Complete Phase 1 data audit, implementation, focused verification, integration, and legacy-debian-dev runtime evidence.",
+      "rationale": "Implement versioned Page DNA and Growth Strategy, then source-backed projections and the Growth UI.",
       "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
       "spec_id": "330"
     },
