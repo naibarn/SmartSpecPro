@@ -153,4 +153,30 @@ describe("Marketplace Auto Review video prompt object continuity", () => {
     expect(sections).toContain("2. Krit: “I can help.”");
     expect(sections).toContain("Only the current speaker moves their mouth. Everyone else stays silent with mouths closed.");
   });
+
+  it("adds distinct voice direction by matched person id before approved dialogue", () => {
+    const sections = renderMarketplaceVideoSpeakerSections([
+      {
+        speaker: "ป้าสายใจ",
+        line: "มีหลายสีแบบนี้ เราควรเก็บไว้กี่สีดีจ๊ะ?",
+        cue: "person-1",
+        voiceProfile: "เสียงผู้หญิงสูงวัย เสียงทุ้มต่ำ พูดช้า น้ำเสียงอบอุ่นเหมือนคุณป้า",
+        person: { id: "person-1", appearance: "older woman in a dark cardigan" },
+      },
+      {
+        speaker: "มินตรา",
+        line: "ลองเลือกสีหลักสักสองถึงสามสีก่อนค่ะ",
+        cue: "person-2",
+        voiceProfile: "เสียงผู้หญิงสาว เสียงสูงใส พูดเร็วกว่าเล็กน้อย น้ำเสียงสดใส",
+        person: { id: "person-2", appearance: "young woman in a light sweater" },
+      },
+    ]);
+
+    expect(sections).toContain("VOICE DIRECTION - สำคัญมาก ต้องแยกเสียงให้ชัด:");
+    expect(sections).toContain("- ป้าสายใจ (person-1): เสียงผู้หญิงสูงวัย เสียงทุ้มต่ำ พูดช้า น้ำเสียงอบอุ่นเหมือนคุณป้า");
+    expect(sections).toContain("- มินตรา (person-2): เสียงผู้หญิงสาว เสียงสูงใส พูดเร็วกว่าเล็กน้อย น้ำเสียงสดใส");
+    expect(sections).toContain("1. ป้าสายใจ [เสียงต่ำ ช้า อบอุ่น]: “มีหลายสีแบบนี้ เราควรเก็บไว้กี่สีดีจ๊ะ?”");
+    expect(sections).toContain("2. มินตรา [เสียงสูง พูดเร็ว สดใส]: “ลองเลือกสีหลักสักสองถึงสามสีก่อนค่ะ”");
+    expect(sections.indexOf("VOICE DIRECTION")).toBeLessThan(sections.indexOf("Approved dialogue:"));
+  });
 });

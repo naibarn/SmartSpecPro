@@ -54,6 +54,7 @@ import type {
   NarrativeRole,
   RoleTier,
 } from "@shared/verticalDramaSeries/narrativeRole";
+import { ensureCharacterVoiceProfileData } from "@shared/verticalDramaSeries/characterVoiceProfile";
 
 /** Matches `verticalDramaCharacters.characterKey`'s `varchar(64)` column limit. */
 const CHARACTER_KEY_MAX_LENGTH = 64;
@@ -560,7 +561,14 @@ export async function ensureRosterCharactersFromStory(
           // preserving today's behavior for organically-introduced names.
           roleReviewStatus:
             narrativeRole && roleTier ? "ready" : "needs_role_review",
-          data: { source: "auto_registered_from_story" },
+          data: ensureCharacterVoiceProfileData(
+            { source: "auto_registered_from_story" },
+            {
+              name,
+              role: refinedCharacter?.role,
+              roleTier,
+            }
+          ),
         } as typeof verticalDramaCharacters.$inferInsert)
         .returning();
 

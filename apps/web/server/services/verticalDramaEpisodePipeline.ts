@@ -68,6 +68,10 @@ import {
   normalizeVerticalDramaSeriesLocale,
 } from "@shared/verticalDramaSeries";
 import { readTargetAudienceRegionFromBible } from "@shared/verticalDramaSeries/targetAudienceRegion";
+import {
+  ensureCharacterVoiceProfileData,
+  readCharacterVoiceProfile,
+} from "@shared/verticalDramaSeries/characterVoiceProfile";
 import { resolveEffectiveImagePromptLanguage } from "@shared/verticalDramaSeries/imagePromptLanguage";
 import {
   readSeriesLookLockControl,
@@ -2296,7 +2300,19 @@ async function resolvePipelineCharacterLooks(params: {
             parentCharacterId: parent.id,
             variantLabel: suggestion.variantLabel,
             variantType: suggestion.variantType,
-            data,
+            data: ensureCharacterVoiceProfileData(
+              {
+                ...data,
+                ...(readCharacterVoiceProfile(parent.data)
+                  ? { voiceProfile: readCharacterVoiceProfile(parent.data) }
+                  : {}),
+              },
+              {
+                name: parent.name,
+                role: parent.role,
+                roleTier: parent.roleTier,
+              }
+            ),
           } as typeof verticalDramaCharacters.$inferInsert)
           .onConflictDoNothing()
           .returning({

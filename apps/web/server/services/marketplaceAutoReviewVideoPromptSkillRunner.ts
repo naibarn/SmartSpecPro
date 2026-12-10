@@ -835,7 +835,43 @@ export type MarketplaceVideoSpeakerBinding = {
   line: string;
   person: Pick<VerticalDramaDetectedShotPerson, "id" | "appearance">;
   cue: string;
+  voiceProfile?: string;
 };
+
+type VoiceDirectionEntry = {
+  speaker: string;
+  voiceProfile: string;
+  personId?: string;
+};
+
+function renderMarketplaceVoiceDirection(
+  entries: readonly VoiceDirectionEntry[]
+): string[] {
+  const seen = new Set<string>();
+  const lines = entries.flatMap(entry => {
+    const key = entry.speaker.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+    const profile = clean(entry.voiceProfile, 260).replace(/\s+/g, " ");
+    if (!profile || seen.has(key)) return [];
+    seen.add(key);
+    return [`- ${entry.speaker}${entry.personId ? ` (${entry.personId})` : ""}: ${profile}`];
+  });
+  return lines.length
+    ? ["VOICE DIRECTION - สำคัญมาก ต้องแยกเสียงให้ชัด:", ...lines]
+    : [];
+}
+
+function conciseVoiceCue(profile: string | undefined): string | undefined {
+  if (!profile) return undefined;
+  const normalized = profile.toLocaleLowerCase();
+  const cues: string[] = [];
+  if (/ทุ้มต่ำ|เสียงต่ำ|โทนต่ำ/.test(normalized)) cues.push("เสียงต่ำ");
+  else if (/สูงใส|เสียงสูง|โทนสูง|แหลม/.test(normalized)) cues.push("เสียงสูง");
+  if (/พูดช้า|พูดเนิบ|ช้า/.test(normalized)) cues.push("ช้า");
+  else if (/พูดเร็ว|พูดไว|เร็ว/.test(normalized)) cues.push("พูดเร็ว");
+  if (/สดใส|ร่าเริง|มีพลัง/.test(normalized)) cues.push("สดใส");
+  else if (/อบอุ่น|อ่อนโยน/.test(normalized)) cues.push("อบอุ่น");
+  return cues.length ? cues.join(" ") : undefined;
+}
 
 export function removeMarketplaceViewerSideLabels(appearance: string): string {
   return appearance
@@ -866,11 +902,19 @@ export function renderMarketplaceVideoSpeakerSections(
       );
       return `- ${binding.speaker}: ${binding.cue}${appearance ? ` — ${appearance}` : ""}`;
     }),
-    "",
-    "Approved dialogue: Speak naturally. Use these lines once, in order, with no overlap or extra dialogue.",
-    ...bindings.map(
-      (binding, index) => `${index + 1}. ${binding.speaker}: “${binding.line}”`
+    ...renderMarketplaceVoiceDirection(
+      uniqueBindings.map(binding => ({
+        speaker: binding.speaker,
+        voiceProfile: binding.voiceProfile ?? "",
+        personId: binding.person.id,
+      }))
     ),
+    "",
+    "Approved dialogue: Speak one person at a time; never speak simultaneously or overlap. Use these lines once, in order, with no extra dialogue.",
+    ...bindings.map((binding, index) => {
+      const cue = conciseVoiceCue(binding.voiceProfile);
+      return `${index + 1}. ${binding.speaker}${cue ? ` [${cue}]` : ""}: “${binding.line}”`;
+    }),
   ].join("\n");
 }
 
@@ -893,17 +937,34 @@ function positionTargetX(value: string): number | undefined {
 }
 
 function buildUnresolvedSpeakerSections(
-  dialogue: readonly { speaker: string; line: string }[]
+  dialogue: readonly { speaker: string; line: string }[],
+  cast: readonly StagedCastMember[] = []
 ): string {
   const speakers = [...new Set(dialogue.map(turn => turn.speaker))];
+  const castByName = new Map(
+    cast.map(member => [member.name.normalize("NFKC").trim().toLowerCase(), member])
+  );
   return [
     "SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW",
     ...speakers.map(
       speaker => `- ${speaker}: UNRESOLVED — visual match needs user confirmation; do not assign a face or add lip-sync.`
     ),
     "Do not guess which visible person speaks. Keep detected people visually consistent and do not animate a specific person's mouth until the user confirms the mapping.",
+    ...renderMarketplaceVoiceDirection(
+      speakers.map(speaker => ({
+        speaker,
+        voiceProfile:
+          castByName.get(speaker.normalize("NFKC").trim().toLowerCase())?.voiceProfile ?? "",
+      }))
+    ),
     "Approved dialogue:",
-    ...dialogue.map(turn => `- ${turn.speaker}: ${turn.line}`),
+    ...dialogue.map(turn => {
+      const voiceProfile = castByName.get(
+        turn.speaker.normalize("NFKC").trim().toLowerCase()
+      )?.voiceProfile;
+      const cue = conciseVoiceCue(voiceProfile);
+      return `- ${turn.speaker}${cue ? ` [${cue}]` : ""}: ${turn.line}`;
+    }),
   ].join("\n");
 }
 
@@ -958,6 +1019,7 @@ function buildAuthoritativeSpeakerSections(input: {
   detectedPeople: readonly VerticalDramaDetectedShotPerson[];
   frameAnalysisPeople: readonly MarketplaceSpeakerVisualEntry[];
   speakerVisualBindings?: Record<string, string>;
+  cast: readonly StagedCastMember[];
 }): string {
   const matchError = (reason: string) => {
     console.warn("[MarketplaceVideoPrompt] speaker matching failed", {
@@ -979,10 +1041,11 @@ function buildAuthoritativeSpeakerSections(input: {
   };
   const normalizedName = (value: string) =>
     value.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  const castByName = new Map(input.cast.map(member => [normalizedName(member.name), member]));
   const usedPersonIds = new Set<string>();
   const bySpeaker = new Map<
     string,
-    { person: VerticalDramaDetectedShotPerson; cue: string }
+    { person: VerticalDramaDetectedShotPerson; cue: string; voiceProfile?: string }
   >();
   const bindings = input.dialogue.map(turn => {
     const speakerKey = normalizedName(turn.speaker);
@@ -1000,8 +1063,9 @@ function buildAuthoritativeSpeakerSections(input: {
       }
       usedPersonIds.add(person.id);
       const cue = person.id;
-      bySpeaker.set(speakerKey, { person, cue });
-      return { ...turn, person, cue };
+      const voiceProfile = castByName.get(speakerKey)?.voiceProfile;
+      bySpeaker.set(speakerKey, { person, cue, voiceProfile });
+      return { ...turn, person, cue, voiceProfile };
     }
     const matches = input.frameAnalysisPeople.filter(
       person => normalizedName(person.name) === speakerKey
@@ -1056,8 +1120,9 @@ function buildAuthoritativeSpeakerSections(input: {
     }
     usedPersonIds.add(person.id);
     const cue = person.id;
-    bySpeaker.set(speakerKey, { person, cue });
-    return { ...turn, person, cue };
+    const voiceProfile = castByName.get(speakerKey)?.voiceProfile;
+    bySpeaker.set(speakerKey, { person, cue, voiceProfile });
+    return { ...turn, person, cue, voiceProfile };
   });
   return renderMarketplaceVideoSpeakerSections(bindings);
 }
@@ -1195,6 +1260,12 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
         .join("\n")
     : "(No spoken dialogue is approved for this shot.)";
   const uniqueSpeakers = Array.from(new Set(dialogue.map(line => line.speaker)));
+  const voiceDirection = renderMarketplaceVoiceDirection(
+    uniqueSpeakers.map(speaker => ({
+      speaker,
+      voiceProfile: castByName.get(speaker.normalize("NFKC").trim().toLowerCase())?.voiceProfile ?? "",
+    }))
+  );
   const savedSpeakerMap = input.speakerVisualBindings
     ? uniqueSpeakers.map(speaker => {
         const personId = input.speakerVisualBindings?.[speaker];
@@ -1255,6 +1326,11 @@ export function buildMarketplaceVerticalDramaVideoPromptInput(input: {
     `CHARACTER IDENTITY MAP (portraits attached after Image 1):\n${portraitManifest}`,
     `People detected from Image 1 by ${MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL}:\n${formatDetectedPeople(input.detectedPeople)}`,
     `Approved dialogue for speaker matching only; the application adds the exact dialogue later:\n${approvedDialogue}`,
+    ...(voiceDirection.length
+      ? [
+          `${voiceDirection.join("\n")}\nThe final prompt must keep these descriptive directions attached to their speakers; do not select or imitate a specific catalog voice.`,
+        ]
+      : []),
     speakerMatchingInstruction,
     "This shot uses one continuous take. Choose a camera move that keeps the essential subjects and objects visible. If the approved action includes a camera instruction, use locked so the application can preserve that instruction directly. Do not invent product claims, graphics, or new label text.",
     clean(input.instruction, 1200)
@@ -1511,7 +1587,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     }
     const deferredSpeakerSections = () =>
       [
-        buildUnresolvedSpeakerSections(approvedTurns),
+        buildUnresolvedSpeakerSections(approvedTurns, input.cast),
         minorSpeechSafetyLock(input.cast),
       ].filter(Boolean).join("\n\n");
     const positionSource = data.frame_analysis?.position_source
@@ -1538,6 +1614,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
         frameAnalysisPeople: (data.frame_analysis?.people ??
           []) as MarketplaceSpeakerVisualEntry[],
         speakerVisualBindings: safeSpeakerVisualBindings,
+        cast: input.cast,
       });
       const minorLock = minorSpeechSafetyLock(input.cast);
       return [sections, minorLock].filter(Boolean).join("\n\n");
@@ -1634,7 +1711,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
         throw repairError;
       }
       speakerSections = [
-        buildUnresolvedSpeakerSections(approvedTurns),
+        buildUnresolvedSpeakerSections(approvedTurns, input.cast),
         minorSpeechSafetyLock(input.cast),
       ].filter(Boolean).join("\n\n");
     }

@@ -26,6 +26,31 @@ describe("VerticalDramaCharacterVoiceCastingCard", () => {
     expect(screen.getByTestId("vd-voice-casting-clear-cta")).toBeDisabled();
   });
 
+  it("saves a voice profile without requiring a catalog voice selection", () => {
+    const onSaveVoiceProfile = vi.fn();
+    render(
+      <VerticalDramaCharacterVoiceCastingCard
+        lang="th"
+        characterName="ป้าสายใจ"
+        voices={voices}
+        voiceSelectionEnabled={false}
+        voiceProfile="เสียงผู้หญิงสูงวัย เสียงทุ้มต่ำ พูดช้า น้ำเสียงอบอุ่น"
+        onSaveVoiceProfile={onSaveVoiceProfile}
+        onCast={vi.fn()}
+        onClear={vi.fn()}
+        onPreview={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("vd-voice-casting-save-voice-profile")).toBeEnabled();
+    expect(screen.queryByTestId("vd-voice-casting-select-cta")).not.toBeInTheDocument();
+    expect(screen.getByTestId("vd-voice-casting-chip").parentElement).toHaveAttribute("hidden");
+    fireEvent.click(screen.getByTestId("vd-voice-casting-save-voice-profile"));
+    expect(onSaveVoiceProfile).toHaveBeenCalledWith(
+      "เสียงผู้หญิงสูงวัย เสียงทุ้มต่ำ พูดช้า น้ำเสียงอบอุ่น",
+    );
+  });
+
   it("shows the cast voice's label + locked-at timestamp when configured", () => {
     render(
       <VerticalDramaCharacterVoiceCastingCard

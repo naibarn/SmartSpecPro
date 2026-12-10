@@ -810,20 +810,20 @@ export const verticalDramaCopy = {
   /* informational/suggestion-only; never auto-saved (see `voiceCasting.ts`'s */
   /* own `styleHints` doc comment).                                          */
   voiceCastingStyleHintsLabel: {
-    th: "คำแนะนำสไตล์การพากย์ (ข้อมูลอ้างอิงเท่านั้น)",
-    en: "Style hints (informational only)",
+    th: "โปรไฟล์เสียงพูด (แก้ไขได้)",
+    en: "Voice profile (editable)",
   },
   voiceCastingStyleHintsPlaceholder: {
-    th: "เช่น เสียงต่ำ, จังหวะช้า, น้ำเสียงอบอุ่น",
-    en: "e.g. low register, slow pace, warm tone",
+    th: "เช่น เสียงผู้หญิงสูงวัย โทนทุ้มต่ำ พูดช้า น้ำเสียงอบอุ่น",
+    en: "e.g. older woman, low warm tone, slow deliberate pacing",
   },
   voiceCastingSuggestStyleHintsCta: {
-    th: "แนะนำจากโปรไฟล์เสียงพูด",
+    th: "แนะนำจากลักษณะการพูด",
     en: "Suggest from speech profile",
   },
   voiceCastingSaveStyleHintsCta: {
-    th: "บันทึกคำแนะนำสไตล์",
-    en: "Save style hints",
+    th: "บันทึกโปรไฟล์เสียง",
+    en: "Save voice profile",
   },
   voiceCastingStyleHintsRequiresCastVoice: {
     th: "ต้องกำหนดเสียงให้ตัวละครนี้ก่อนจึงจะบันทึกคำแนะนำสไตล์ได้",

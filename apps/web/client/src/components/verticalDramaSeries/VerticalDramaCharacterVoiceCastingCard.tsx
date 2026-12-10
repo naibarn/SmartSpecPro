@@ -17,7 +17,7 @@
  * is disabled/hidden when `readOnly` (archived series).
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -174,6 +174,8 @@ export interface VerticalDramaCharacterVoiceCastingCardProps {
   /** When true (archived series), every mutating control is hidden. */
   readOnly?: boolean;
   voiceConfig?: VerticalDramaCharacterVoiceConfig;
+  /** Hide provider-specific voice controls when only descriptive direction is enabled. */
+  voiceSelectionEnabled?: boolean;
   voices: VerticalDramaVoiceCatalogEntry[];
   voicesLoading?: boolean;
   /** `setCharacterVoiceConfig` in flight for a cast (not clear). */
@@ -191,6 +193,11 @@ export interface VerticalDramaCharacterVoiceCastingCardProps {
    *  preview action so the paid-preview confirm dialog's "this spends
    *  credits" warning is followed by the actual resolved amount. */
   previewCreditCost?: number | null;
+  /** Descriptive voice direction; independent from a provider voice selection. */
+  voiceProfile?: string;
+  /** Saves the editable profile even when no catalog voice has been selected. */
+  onSaveVoiceProfile?: (profile: string) => void;
+  savingVoiceProfile?: boolean;
   /** F132F `verticalDramaCharacterProfiles` (spec 132 §7.3, added
    *  2026-07-09) — when present, shows a "suggest from speech profile"
    *  action that proposes style hints derived from this profile. Absent
@@ -213,6 +220,7 @@ export function VerticalDramaCharacterVoiceCastingCard({
   characterName,
   readOnly = false,
   voiceConfig,
+  voiceSelectionEnabled = true,
   voices,
   voicesLoading = false,
   casting = false,
@@ -223,6 +231,9 @@ export function VerticalDramaCharacterVoiceCastingCard({
   previewing = false,
   previewAudioUrl,
   previewCreditCost,
+  voiceProfile,
+  onSaveVoiceProfile,
+  savingVoiceProfile = false,
   speechProfile,
   onSaveStyleHints,
   savingStyleHints = false,
@@ -239,7 +250,13 @@ export function VerticalDramaCharacterVoiceCastingCard({
    *  isn't clobbered by a re-render. Never auto-saved (spec 132 §7.3 hard
    *  rule) — only `handleSaveStyleHints` below persists it. */
   const [styleHintsDraft, setStyleHintsDraft] = useState<string | null>(null);
-  const styleHintsText = styleHintsDraft ?? formatStyleHintsText(voiceConfig?.styleHints);
+  useEffect(() => {
+    setStyleHintsDraft(null);
+  }, [characterName, voiceProfile]);
+  const styleHintsText =
+    styleHintsDraft ??
+    voiceProfile ??
+    formatStyleHintsText(voiceConfig?.styleHints);
 
   const handleSuggestStyleHints = () => {
     if (!speechProfile) return;
@@ -251,7 +268,13 @@ export function VerticalDramaCharacterVoiceCastingCard({
   };
 
   const handleSaveStyleHints = () => {
-    onSaveStyleHints?.(parseStyleHintsText(styleHintsText));
+    const profile = styleHintsText.trim();
+    if (!profile) return;
+    if (onSaveVoiceProfile) {
+      onSaveVoiceProfile(profile);
+      return;
+    }
+    onSaveStyleHints?.(parseStyleHintsText(profile));
   };
 
   const groups = useMemo(() => filterAndGroupVoiceCatalog(voices, searchQuery), [voices, searchQuery]);
@@ -276,7 +299,10 @@ export function VerticalDramaCharacterVoiceCastingCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          className="flex flex-wrap items-center gap-2"
+          hidden={!voiceSelectionEnabled}
+        >
           <Badge
             variant={voiceConfig ? "default" : "outline"}
             className="gap-1"
@@ -292,7 +318,7 @@ export function VerticalDramaCharacterVoiceCastingCard({
           )}
         </div>
 
-        {!readOnly && (
+        {!readOnly && voiceSelectionEnabled && (
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
@@ -345,7 +371,7 @@ export function VerticalDramaCharacterVoiceCastingCard({
           </div>
         )}
 
-        {previewCreditCost != null && (
+        {voiceSelectionEnabled && previewCreditCost != null && (
           <p
             className="text-xs text-muted-foreground"
             data-testid="vd-voice-casting-preview-credit-cost"
@@ -354,7 +380,7 @@ export function VerticalDramaCharacterVoiceCastingCard({
           </p>
         )}
 
-        {previewAudioUrl && (
+        {voiceSelectionEnabled && previewAudioUrl && (
           <audio
             controls
             src={previewAudioUrl}
@@ -366,7 +392,7 @@ export function VerticalDramaCharacterVoiceCastingCard({
 
         {/* Voice picker dialog — searchable, grouped by language (mirrors
             `ModelSelectorDialog.tsx`'s search + grouped-card pattern). */}
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <Dialog open={voiceSelectionEnabled && dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-lg" data-testid="vd-voice-casting-dialog">
             <DialogHeader>
               <DialogTitle>{t("voiceCastingDialogTitle")}</DialogTitle>
@@ -449,7 +475,10 @@ export function VerticalDramaCharacterVoiceCastingCard({
 
         {/* Paid-preview confirm (mirrors the AlertDialog + local `confirming*`
             state convention already used by e.g. `VerticalDramaTieInReportCard.tsx`). */}
-        <AlertDialog open={confirmingPreview} onOpenChange={setConfirmingPreview}>
+        <AlertDialog
+          open={voiceSelectionEnabled && confirmingPreview}
+          onOpenChange={setConfirmingPreview}
+        >
           <AlertDialogContent data-testid="vd-voice-casting-preview-confirm">
             <AlertDialogHeader>
               <AlertDialogTitle>{t("voiceCastingPreviewConfirmTitle")}</AlertDialogTitle>
@@ -470,19 +499,16 @@ export function VerticalDramaCharacterVoiceCastingCard({
           </AlertDialogContent>
         </AlertDialog>
 
-        {!voiceConfig && !readOnly && (
+        {voiceSelectionEnabled && !voiceConfig && !readOnly && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="vd-voice-casting-uncast-hint">
             <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
             {t("voiceCastingPreviewErrorNoVoice")}
           </p>
         )}
 
-        {/* F132F `verticalDramaCharacterProfiles` (spec 132 §7.3, added
-            2026-07-09) — style-hints editor + "suggest from speech profile".
-            Informational only (mirrors `voiceCasting.ts`'s own
-            `styleHints` doc comment) — never sent verbatim to a TTS
-            provider as control parameters, and never auto-saved: only an
-            explicit click on the Save button below persists anything. */}
+        {/* Editable character voice direction. It is a natural-language
+            profile for prompt authoring, separate from the optional catalog
+            voice choice above. */}
         {!readOnly && (
           <div className="flex flex-col gap-1.5 border-t border-border pt-3">
             <Label className="text-xs text-muted-foreground">
@@ -509,17 +535,17 @@ export function VerticalDramaCharacterVoiceCastingCard({
                   {t("voiceCastingSuggestStyleHintsCta")}
                 </Button>
               )}
-              {onSaveStyleHints && (
+              {(onSaveVoiceProfile || onSaveStyleHints) && (
                 <Button
                   type="button"
                   size="sm"
                   variant="secondary"
                   className="gap-2"
-                  disabled={!voiceConfig || savingStyleHints}
+                  disabled={!styleHintsText.trim() || savingStyleHints || savingVoiceProfile}
                   onClick={handleSaveStyleHints}
-                  data-testid="vd-voice-casting-save-style-hints"
+                  data-testid="vd-voice-casting-save-voice-profile"
                 >
-                  {savingStyleHints ? (
+                  {savingStyleHints || savingVoiceProfile ? (
                     <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Save aria-hidden="true" className="h-3.5 w-3.5" />
@@ -528,11 +554,6 @@ export function VerticalDramaCharacterVoiceCastingCard({
                 </Button>
               )}
             </div>
-            {!voiceConfig && onSaveStyleHints && (
-              <p className="text-xs text-muted-foreground">
-                {t("voiceCastingStyleHintsRequiresCastVoice")}
-              </p>
-            )}
           </div>
         )}
       </CardContent>

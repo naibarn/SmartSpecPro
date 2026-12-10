@@ -66,6 +66,9 @@ import {
   readCharacterCastingPreferencesFromData,
 } from "@shared/verticalDramaSeries/characterCasting";
 import {
+  ensureCharacterVoiceProfileData,
+} from "@shared/verticalDramaSeries/characterVoiceProfile";
+import {
   mediaGenerationService,
   DEFAULT_MODELS,
   resolveExternalMediaReferenceUrls,
@@ -1733,7 +1736,11 @@ function characterRowToDto(
     hasApprovedOrGeneratedPortrait?: boolean;
   } = {}
 ) {
-  const data = (row.data as Record<string, unknown> | null) ?? undefined;
+  const data = ensureCharacterVoiceProfileData(row.data, {
+    name: row.name,
+    role: row.role,
+    roleTier: row.roleTier,
+  });
   const needsSetupReasons = computeCharacterNeedsSetupReasons({
     data,
     hasApprovedOrGeneratedPortrait: options.hasApprovedOrGeneratedPortrait,
@@ -2964,7 +2971,7 @@ export const verticalDramaCharactersRouter = router({
       const seriesId = parseId(input.seriesId, "series id");
       await loadOwnedSeries(tenantId, userId, seriesId);
 
-      const data = mergeCharacterRegionOverrideIntoData(
+      const dataWithRegion = mergeCharacterRegionOverrideIntoData(
         {
           ...(input.data ?? {}),
           source: "user_created_manual",
@@ -2976,6 +2983,12 @@ export const verticalDramaCharactersRouter = router({
           castingPreferences: input.castingPreferences,
         }
       );
+      const data = ensureCharacterVoiceProfileData(dataWithRegion, {
+        name: input.name,
+        role: input.role,
+        roleTier: input.roleTier,
+        ageRange: input.ageRange,
+      });
 
       let characterKey = input.characterKey;
       let row: VerticalDramaCharacterRow | undefined;
@@ -3430,7 +3443,17 @@ export const verticalDramaCharactersRouter = router({
           parentCharacterId: parent.id,
           variantLabel: input.variantLabel,
           variantType: input.variantType,
-          data: dataPatch,
+          data: ensureCharacterVoiceProfileData(
+            {
+              ...((parent.data as Record<string, unknown> | null) ?? {}),
+              ...dataPatch,
+            },
+            {
+              name: parent.name,
+              role: parent.role,
+              roleTier: parent.roleTier,
+            }
+          ),
         } as typeof verticalDramaCharacters.$inferInsert)
         .returning();
       const character = row as VerticalDramaCharacterRow;
@@ -3702,6 +3725,7 @@ export const verticalDramaCharactersRouter = router({
           // made by this mutation.
         }
       }
+      if (twinData) delete twinData.voiceProfile;
 
       const [row] = await db
         .insert(verticalDramaCharacters)
@@ -3721,7 +3745,11 @@ export const verticalDramaCharactersRouter = router({
               : source.roleProvenance,
           roleReviewStatus: input.roleTier ? "ready" : source.roleReviewStatus,
           sharesFaceWithCharacterId: faceSource.id,
-          data: twinData,
+          data: ensureCharacterVoiceProfileData(twinData, {
+            name: input.name,
+            role: input.role ?? source.role,
+            roleTier: input.roleTier ?? source.roleTier,
+          }),
         } as typeof verticalDramaCharacters.$inferInsert)
         .returning();
       const character = row as VerticalDramaCharacterRow;
@@ -7219,6 +7247,45 @@ export const verticalDramaCharactersRouter = router({
           idempotencyKey: input.idempotencyKey ?? null,
         },
       });
+
+      return {
+        character: characterRowToDto(row as VerticalDramaCharacterRow, {
+          includeVoiceConfig: true,
+        }),
+      };
+    }),
+
+  /** Save editable, descriptive voice direction without requiring a catalog voice. */
+  setCharacterVoiceProfile: verticalDramaProcedure
+    .input(
+      seriesScope.extend({
+        characterId: z.string().min(1),
+        voiceProfile: z.string().trim().min(1).max(1_000),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const tenantId = requireTenantId(ctx.tenantId);
+      const userId = ctx.user.id;
+      const seriesId = parseId(input.seriesId, "series id");
+      const characterId = parseId(input.characterId, "character id");
+      await loadOwnedSeries(tenantId, userId, seriesId);
+      await loadOwnedCharacter(tenantId, userId, seriesId, characterId);
+
+      const [row] = await db
+        .update(verticalDramaCharacters)
+        .set({
+          data: sql`jsonb_set(coalesce(${verticalDramaCharacters.data}, '{}'::jsonb), '{voiceProfile}', to_jsonb(${input.voiceProfile.trim()}::text), true)`,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(verticalDramaCharacters.id, characterId),
+            eq(verticalDramaCharacters.tenantId, tenantId),
+            eq(verticalDramaCharacters.userId, userId),
+            eq(verticalDramaCharacters.seriesId, seriesId)
+          )
+        )
+        .returning();
 
       return {
         character: characterRowToDto(row as VerticalDramaCharacterRow, {

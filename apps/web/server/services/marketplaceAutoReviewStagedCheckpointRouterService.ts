@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { readMarketplacePrivateRenderDraft } from "./marketplaceAutoReviewPrivateRenderDraft";
 import { createHash } from "node:crypto";
 import { nanoid } from "nanoid";
@@ -13,6 +13,7 @@ import { getDb } from "../db";
 import {
   marketplaceAutoReviewRuns,
   marketplaceProductAffiliateLinks,
+  verticalDramaCharacters,
   workerJobs,
 } from "../../drizzle/schema";
 import {
@@ -31,6 +32,10 @@ import {
 import { createMarketplaceDraftQcState } from "@shared/marketplaceAutoReview/draftQualityQc";
 import { projectStagedReferenceManifestEntry } from "@shared/marketplaceAutoReview/stagedReferenceManifestProjection";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
+import {
+  buildCharacterVoiceProfile,
+  readCharacterVoiceProfile,
+} from "../../shared/verticalDramaSeries/characterVoiceProfile";
 import { deriveAssemblyDocumentationFromProductTruth } from "../../shared/marketplaceCapture/sequentialEvidencePreview";
 import { deriveStagedCastFromManifest } from "./marketplaceAutoReviewStagedPipelineService";
 import {
@@ -42,6 +47,7 @@ import {
   getStagedDialogueSpeakerLabels,
   parseStagedDialogueTurns,
   removeStagedMinorDialogueLines,
+  type StagedCastMember,
   type StagedStoryArcPlan,
   type StagedStoryConceptOption,
 } from "./marketplaceAutoReviewStoryArcPlanner";
@@ -122,7 +128,6 @@ import {
 import { buildShotOrderedReferenceItems } from "../../shared/marketplaceAutoReview/shotCast";
 import {
   getStagedProductFidelity,
-  isStagedProductFrameBlocked,
   stagedProductReferenceNeedsSelection,
 } from "@shared/marketplaceAutoReview/stagedProductFidelity";
 import {
@@ -982,18 +987,6 @@ function assertStagedVideoPromptImageReady(input: {
     )
     .sort((a, b) => (b.revision ?? 0) - (a.revision ?? 0))[0];
   const imageHash = input.shot?.imageArtifactHash?.trim();
-  if (
-    !input.forSpeakerDetection &&
-    !input.allowProductFidelityReview &&
-    (getStagedProductFidelity(input.shot)?.verdict === "mismatch" ||
-      isStagedProductFrameBlocked(
-        input.shot,
-        currentImageResult?.state === "approved" &&
-          currentImageResult.contentHash === imageHash
-      ))
-  ) {
-    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "staged_product_fidelity_review_required" });
-  }
   if (
     !imageHash ||
     !safeArtifactUrl(input.shot.imageArtifactUrl) ||
@@ -6587,6 +6580,74 @@ export function buildStagedSingleShotRefreshInputForTest(input: {
   return buildStagedSingleShotRefreshInput(input);
 }
 
+async function resolveStagedCastVoiceProfiles(
+  cast: readonly StagedCastMember[],
+  owner: { tenantId: string; userId: number }
+): Promise<StagedCastMember[]> {
+  const database = await getDb();
+  const verticalDramaMembers = cast.filter(
+    member => member.source === "vd_character" && member.vdCharacterId && member.vdSeriesId
+  );
+  const characterIds = verticalDramaMembers
+    .map(member => Number(member.vdCharacterId))
+    .filter(id => Number.isSafeInteger(id) && id > 0);
+  const seriesIds = verticalDramaMembers
+    .map(member => Number(member.vdSeriesId))
+    .filter(id => Number.isSafeInteger(id) && id > 0);
+  const profileByCharacter = new Map<string, string>();
+
+  if (database && characterIds.length && seriesIds.length) {
+    const rows = await database
+      .select({
+        id: verticalDramaCharacters.id,
+        seriesId: verticalDramaCharacters.seriesId,
+        name: verticalDramaCharacters.name,
+        role: verticalDramaCharacters.role,
+        roleTier: verticalDramaCharacters.roleTier,
+        data: verticalDramaCharacters.data,
+      })
+      .from(verticalDramaCharacters)
+      .where(
+        and(
+          eq(verticalDramaCharacters.tenantId, owner.tenantId),
+          eq(verticalDramaCharacters.userId, owner.userId),
+          inArray(verticalDramaCharacters.id, [...new Set(characterIds)]),
+          inArray(verticalDramaCharacters.seriesId, [...new Set(seriesIds)])
+        )
+      );
+    for (const row of rows) {
+      const key = `${row.seriesId}:${row.id}`;
+      const profile = readCharacterVoiceProfile(row.data) ??
+        buildCharacterVoiceProfile({
+          name: row.name,
+          role: row.role,
+          roleTier: row.roleTier,
+          data: row.data,
+        });
+      profileByCharacter.set(key, profile);
+    }
+  }
+
+  return cast.map(member => {
+    const characterId = Number(member.vdCharacterId);
+    const seriesId = Number(member.vdSeriesId);
+    const savedProfile =
+      Number.isSafeInteger(characterId) && characterId > 0 &&
+      Number.isSafeInteger(seriesId) && seriesId > 0
+        ? profileByCharacter.get(`${seriesId}:${characterId}`)
+        : undefined;
+    return {
+      ...member,
+      voiceProfile: savedProfile ?? buildCharacterVoiceProfile({
+        name: member.name,
+        role: member.role,
+        ageRange: member.ageRange,
+        data: { description: member.descriptor },
+      }),
+    };
+  });
+}
+
 async function generateCompleteStagedShotPrompt(input: {
   run: StagedCheckpointRun;
   metadata: ReturnType<typeof parseStagedMetadata>;
@@ -6777,6 +6838,10 @@ async function generateCompleteStagedShotPrompt(input: {
     (fact): fact is string => typeof fact === "string" && fact.trim().length > 0
   );
   const tenantId = requireStagedTenantId(input.tenantId, input.run.tenantId);
+  const castWithVoiceProfiles = await resolveStagedCastVoiceProfiles(
+    plan.cast ?? [],
+    { tenantId, userId: input.run.userId }
+  );
   const savedDetection = readCurrentStagedDetectedPeople({
     shotId: input.shotId,
     imageArtifactHash: stagedShot.imageArtifactHash,
@@ -6835,7 +6900,7 @@ async function generateCompleteStagedShotPrompt(input: {
           detectedPeopleSkillRun: savedDetection.detectionSkillRun,
         }
       : {}),
-    cast: plan.cast ?? [],
+    cast: castWithVoiceProfiles,
     productName: plan.product.productName,
     productFacts,
     promptLanguage: plan.languagePlan?.promptLanguage ?? "en",

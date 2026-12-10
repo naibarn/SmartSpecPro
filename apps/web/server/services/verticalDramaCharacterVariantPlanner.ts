@@ -65,6 +65,10 @@ import {
   type StoryScriptLang,
 } from "@shared/verticalDramaSeries/storyScriptText";
 import { normalizeStoryCharacterName } from "./verticalDramaCharacterRosterAutoRegister";
+import {
+  ensureCharacterVoiceProfileData,
+  readCharacterVoiceProfile,
+} from "@shared/verticalDramaSeries/characterVoiceProfile";
 // Circular import (safe — see this file's doc comment): only referenced
 // inside `generateCharacterVariantPlan`'s function body, never at
 // module-evaluation time.
@@ -561,7 +565,19 @@ export async function reconcileCharacterVariantPlan(
           parentCharacterId: parentRow.id,
           variantLabel: variant.variant_label,
           variantType: variant.variant_type,
-          data: dataPatch,
+          data: ensureCharacterVoiceProfileData(
+            {
+              ...dataPatch,
+              ...(variant.variant_type === "outfit" && readCharacterVoiceProfile(parentRow.data)
+                ? { voiceProfile: readCharacterVoiceProfile(parentRow.data) }
+                : {}),
+            },
+            {
+              name: parentRow.name,
+              role: parentRow.role,
+              roleTier: parentRow.roleTier,
+            }
+          ),
         } as typeof verticalDramaCharacters.$inferInsert)
         .returning();
 
@@ -636,7 +652,11 @@ export async function reconcileCharacterVariantPlan(
           name: newCharacter.name,
           role: newCharacter.role || sourceRow.role,
           sharesFaceWithCharacterId: isIdentical ? sourceRow.id : null,
-          data: Object.keys(dataPatch).length > 0 ? dataPatch : null,
+          data: ensureCharacterVoiceProfileData(dataPatch, {
+            name: newCharacter.name,
+            role: newCharacter.role || sourceRow.role,
+            roleTier: sourceRow.roleTier,
+          }),
         } as typeof verticalDramaCharacters.$inferInsert)
         .returning();
 

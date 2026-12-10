@@ -121,6 +121,8 @@ export type StagedCastMember = {
   role: MarketplaceCharacterCastRole;
   descriptor?: string;
   ageRange?: string | null;
+  /** User-editable character-level voice description; never a provider voice ID. */
+  voiceProfile?: string;
   /** Explicit minor grounding — see `project_marketplace_minor_safety_qa_grounding`.
    *  `undefined` stays unknown, which downstream treats conservatively. */
   depictsMinor?: boolean;

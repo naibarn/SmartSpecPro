@@ -181,6 +181,7 @@ import {
   resolveVerticalDramaDurationPlan,
 } from "@shared/verticalDramaSeries/durationProfiles";
 import { readVerticalDramaStoryControlSeed } from "@shared/verticalDramaSeries/storyControl";
+import { ensureCharacterVoiceProfileData } from "@shared/verticalDramaSeries/characterVoiceProfile";
 import { readVerticalDramaDraftStoryContext } from "@shared/verticalDramaSeries/draftStoryContext";
 import { readVerticalDramaDraftStoryDesign } from "@shared/verticalDramaSeries/draftStoryDesign";
 import { inspectStoryConsistency } from "@shared/verticalDramaSeries/storyConsistency";
@@ -5968,7 +5969,11 @@ export async function seedCharactersFromDraft(
           : "migrated",
       roleReviewStatus:
         narrativeRole && roleTier ? "ready" : "needs_role_review",
-      data: Object.keys(data).length > 0 ? data : null,
+      data: ensureCharacterVoiceProfileData(data, {
+        name: character.name,
+        role: character.role,
+        roleTier,
+      }),
     } as typeof verticalDramaCharacters.$inferInsert;
   });
 

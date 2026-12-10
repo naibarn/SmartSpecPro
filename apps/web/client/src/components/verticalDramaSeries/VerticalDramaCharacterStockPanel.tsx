@@ -92,6 +92,7 @@ import {
   VD_SPEECH_PROFILE_METAPHOR_USAGE,
   type VerticalDramaSpeechProfile,
 } from "@shared/verticalDramaSeries/speechProfile";
+import { readCharacterVoiceProfile } from "@shared/verticalDramaSeries/characterVoiceProfile";
 import ImageSourcePicker, {
   readDroppedImageInput,
   readFileAsDataUrl,
@@ -3225,6 +3226,17 @@ export function VerticalDramaCharacterStockPanel({
           variables.voiceConfig === null
             ? t(lang, "ล้างเสียงแล้ว", "Voice cleared")
             : t(lang, "กำหนดเสียงแล้ว", "Voice cast")
+        );
+      },
+      onError,
+    });
+
+  const setVoiceProfileMutation =
+    trpc.verticalDramaCharacters.setCharacterVoiceProfile.useMutation({
+      onSuccess: () => {
+        invalidate();
+        toast.success(
+          t(lang, "บันทึกโปรไฟล์เสียงแล้ว", "Voice profile saved")
         );
       },
       onError,
@@ -6423,6 +6435,9 @@ export function VerticalDramaCharacterStockPanel({
     string,
     unknown
   > | null;
+  const selectedCharacterVoiceProfile = readCharacterVoiceProfile(
+    selectedCharacterData,
+  );
   const selectedCharacterSpeechProfileParse =
     selectedCharacterData?.speechProfile
       ? speechProfileSchema.safeParse(selectedCharacterData.speechProfile)
@@ -11608,12 +11623,13 @@ export function VerticalDramaCharacterStockPanel({
                 {/* W12-B voice chain — per-character voice casting. Gated on
                     `voiceChainEnabled` (flag off -> byte-identical, nothing
                     below renders at all). */}
-                {voiceChainEnabled && (
+                {(voiceChainEnabled || characterProfilesEnabled) && (
                   <VerticalDramaCharacterVoiceCastingCard
                     lang={lang}
                     characterName={selectedCharacter.name}
                     readOnly={readOnly}
                     voiceConfig={selectedCharacterVoiceConfig}
+                    voiceSelectionEnabled={voiceChainEnabled}
                     voices={voiceCatalog}
                     voicesLoading={voiceCatalogQuery.isLoading}
                     casting={
@@ -11651,6 +11667,22 @@ export function VerticalDramaCharacterStockPanel({
                       ] ?? null
                     }
                     speechProfile={selectedCharacterSpeechProfile}
+                    voiceProfile={selectedCharacterVoiceProfile}
+                    onSaveVoiceProfile={
+                      characterProfilesEnabled
+                        ? profile =>
+                            setVoiceProfileMutation.mutate({
+                              seriesId,
+                              characterId: selectedCharacter.characterId,
+                              voiceProfile: profile,
+                            })
+                        : undefined
+                    }
+                    savingVoiceProfile={
+                      setVoiceProfileMutation.isPending &&
+                      setVoiceProfileMutation.variables?.characterId ===
+                        selectedCharacter.characterId
+                    }
                     onSaveStyleHints={
                       characterProfilesEnabled
                         ? hints =>

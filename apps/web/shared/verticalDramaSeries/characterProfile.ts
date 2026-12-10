@@ -315,6 +315,8 @@ export const verticalDramaCharacterTypedDataSchema = z
   .object({
     personality: verticalDramaCharacterPersonalitySchema.optional(),
     speechProfile: speechProfileSchema.optional(),
+    /** Free-form descriptive voice direction, independent from any TTS voice ID. */
+    voiceProfile: z.string().trim().min(1).max(1_000).optional(),
     visualBible: verticalDramaCharacterVisualBibleSchema.optional(),
     consistencyLedger: verticalDramaConsistencyLedgerSchema.optional(),
   })

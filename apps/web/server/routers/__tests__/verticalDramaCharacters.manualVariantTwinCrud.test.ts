@@ -323,10 +323,11 @@ describe("createCharacterVariant", () => {
         parentCharacterId: 1,
         variantLabel: "ชุดนักเรียน",
         variantType: "outfit",
-        data: {
+        data: expect.objectContaining({
           description: "ใส่ชุดนักเรียน",
           wardrobeRules: ["ใส่ชุดนักเรียน"],
-        },
+          voiceProfile: expect.any(String),
+        }),
       })
     );
     expect(result.character.parentCharacterId).toBe("1");
@@ -367,7 +368,12 @@ describe("createCharacterVariant", () => {
       string,
       unknown
     >;
-    expect(insertedValues.data).toEqual({ description: "อายุ 30 ปี" });
+    expect(insertedValues.data).toEqual(
+      expect.objectContaining({
+        description: "อายุ 30 ปี",
+        voiceProfile: expect.any(String),
+      })
+    );
     expect(
       (insertedValues.data as Record<string, unknown>).wardrobeRules
     ).toBeUndefined();
@@ -518,7 +524,10 @@ describe("createCharacterTwin", () => {
         name: "Mimi",
         role: "protagonist", // falls back to source.role since input.role omitted
         sharesFaceWithCharacterId: 1,
-        data: { description: "ผมสั้นกว่า" },
+        data: expect.objectContaining({
+          description: "ผมสั้นกว่า",
+          voiceProfile: expect.any(String),
+        }),
       })
     );
     const insertedValues = valuesSpy.mock.calls[0][0] as Record<
@@ -560,7 +569,9 @@ describe("createCharacterTwin", () => {
       unknown
     >;
     expect(insertedValues.characterKey).toBe("aria-twin-2");
-    expect(insertedValues.data).toBeNull(); // no customDescription given
+    expect(insertedValues.data).toEqual({
+      voiceProfile: expect.any(String),
+    });
   });
 });
 

@@ -29,6 +29,10 @@ import {
   findSpecialStorySceneMatches,
   resolveSpecialStorySceneSlotDecision,
 } from "./verticalDramaSpecialReferences";
+import {
+  ensureCharacterVoiceProfileData,
+  readCharacterVoiceProfile,
+} from "@shared/verticalDramaSeries/characterVoiceProfile";
 import { loadEnabledLlmModelRows } from "./enabledLlmModels";
 import { selectBestLlmModel } from "./intelligentModelSelector";
 import { isAvailable } from "./providerHealth";
@@ -1971,6 +1975,7 @@ export async function selectMarketplaceReviewIdea(input: {
         roleVisualIntent: verticalDramaCharacters.roleVisualIntent,
         roleProvenance: verticalDramaCharacters.roleProvenance,
         roleReviewStatus: verticalDramaCharacters.roleReviewStatus,
+        data: verticalDramaCharacters.data,
       })
       .from(verticalDramaCharacters)
       .where(
@@ -2022,14 +2027,24 @@ export async function selectMarketplaceReviewIdea(input: {
           parentCharacterId: parent.id,
           variantLabel: request.lookLabel,
           variantType: "outfit",
-          data: {
-            description: request.lookLabel,
-            wardrobeRules: [request.lookLabel],
-            slotStatus: "pending",
-            slotReason: request.reason,
-            dnaConstraints: request.dnaConstraints,
-            source: "marketplace_review_idea",
-          },
+          data: ensureCharacterVoiceProfileData(
+            {
+              description: request.lookLabel,
+              wardrobeRules: [request.lookLabel],
+              slotStatus: "pending",
+              slotReason: request.reason,
+              dnaConstraints: request.dnaConstraints,
+              source: "marketplace_review_idea",
+              ...(readCharacterVoiceProfile(parent.data)
+                ? { voiceProfile: readCharacterVoiceProfile(parent.data) }
+                : {}),
+            },
+            {
+              name: parent.name,
+              role: parent.role,
+              roleTier: parent.roleTier,
+            }
+          ),
         })
         .returning({ id: verticalDramaCharacters.id });
       variantId = variant?.id;

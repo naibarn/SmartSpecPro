@@ -64,6 +64,7 @@ import type {
   VerticalDramaCarryOverCharacterDecision,
   VerticalDramaSeriesLineage,
 } from "@shared/verticalDramaSeries/lineage";
+import { ensureCharacterVoiceProfileData } from "@shared/verticalDramaSeries/characterVoiceProfile";
 
 export interface CloneSeriesCastForLineageParams {
   tenantId: string;
@@ -231,7 +232,11 @@ async function runCloneSeriesCastForLineage(
         roleVisualIntent: parentRow.roleVisualIntent,
         roleProvenance: parentRow.roleProvenance,
         roleReviewStatus: parentRow.roleReviewStatus,
-        data: nextData,
+        data: ensureCharacterVoiceProfileData(nextData, {
+          name: parentRow.name,
+          role: parentRow.role,
+          roleTier: parentRow.roleTier,
+        }),
         voiceConfig: parentRow.voiceConfig,
         // Pass 2 (below) remaps these self-FKs from parent-series row ids
         // to the newly-inserted child rows' ids — never left dangling.
