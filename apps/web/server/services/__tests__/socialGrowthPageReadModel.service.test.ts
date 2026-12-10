@@ -1,0 +1,393 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as tables from "../../../drizzle/schema";
+
+const mocks = vi.hoisted(() => ({
+  getDb: vi.fn(),
+  listPages: vi.fn(),
+}));
+
+vi.mock("../../db", () => ({ getDb: mocks.getDb }));
+vi.mock("../socialAnalyticsService", () => ({
+  listSocialAnalyticsPages: mocks.listPages,
+}));
+
+import {
+  getSocialGrowthOverview,
+  getSocialGrowthPage,
+} from "../socialGrowthService";
+
+type Table = object;
+
+function createDb(rowsByTable: Map<Table, unknown[][]>) {
+  const db: any = {
+    select: vi.fn((projection: Record<string, unknown> = {}) => {
+      let selectedTable: Table | undefined;
+      const query: any = {};
+      query.from = vi.fn((table: Table) => {
+        selectedTable = table;
+        return query;
+      });
+      query.where = vi.fn(() => query);
+      query.orderBy = vi.fn(() => query);
+      query.groupBy = vi.fn(() => query);
+      query.limit = vi.fn(() => query);
+      query.then = (
+        resolve: (value: unknown[]) => unknown,
+        reject: (reason?: unknown) => unknown
+      ) => {
+        if (selectedTable === tables.socialPages) {
+          const rows =
+            "pageName" in projection
+              ? [{ id: 7, pageName: "Tea Page", pageCategory: "Kitchen" }]
+              : [{ id: 7, metadata: { timezone: "Asia/Bangkok" } }];
+          return Promise.resolve(rows).then(resolve, reject);
+        }
+        const queue = selectedTable
+          ? rowsByTable.get(selectedTable)
+          : undefined;
+        const rows = queue?.shift() ?? [];
+        return Promise.resolve(rows).then(resolve, reject);
+      };
+      return query;
+    }),
+  };
+  return db;
+}
+
+function createFixtureDb() {
+  const now = new Date("2026-12-10T12:00:00.000Z");
+  const publishedAt = new Date("2026-12-08T10:00:00.000Z");
+  const postMetadata = {
+    autoReviewRunId: "run-1",
+    contentMode: "product_inspired",
+    reviewFormat: "drama_tie_in",
+    contentTopic: "Tea brewing routine",
+    contentKeywords: ["tea maker review"],
+    contentAngle: "Morning routine",
+    emotionalTone: "warm_honest",
+    storyStructure: "problem_solution",
+    characterReferences: ["host-1"],
+    contentProvenance: {
+      contentTopic: "source_fact",
+      contentKeywords: "user_override",
+      contentAngle: "source_fact",
+    },
+  };
+  const post = {
+    id: 100,
+    tenantId: "tenant-a",
+    pageId: 7,
+    providerPostId: "fb-post-1",
+    status: "published",
+    contentText: "How I make tea",
+    contentLink: null,
+    mediaRefs: ["asset-1"],
+    scheduledAt: null,
+    publishedAt,
+    approvedByUserId: null,
+    metadata: postMetadata,
+    createdAt: publishedAt,
+    updatedAt: now,
+  };
+  const unlinkedPost = {
+    ...post,
+    id: 99,
+    providerPostId: null,
+    contentText: "Unlinked publication",
+    mediaRefs: [],
+    publishedAt: new Date("2026-12-09T10:00:00.000Z"),
+    createdAt: new Date("2026-12-09T10:00:00.000Z"),
+    metadata: { contentTopic: "Unverified topic" },
+  };
+  const snapshot = {
+    pageId: 7,
+    providerPostId: "fb-post-1",
+    snapshotDate: "2026-12-10",
+    publishedAt,
+    views: 120,
+    likes: 10,
+    comments: 3,
+    shares: 2,
+    capturedAt: now,
+    mediaType: "video",
+    count: 1,
+    lastCapturedAt: now,
+  };
+  const daily = {
+    pageId: 7,
+    metricDate: "2026-12-10",
+    views: 100,
+    likes: 8,
+    engagements: 15,
+    follows: 2,
+    capturedAt: now,
+    count: 1,
+    firstDate: "2026-12-10",
+    lastCapturedAt: now,
+  };
+  const run = {
+    id: "run-1",
+    productId: "product-1",
+    status: "completed",
+    currentStage: "complete",
+    outputMode: "vertical",
+    resultJson: {},
+    metadataJson: postMetadata,
+    createdAt: publishedAt,
+    updatedAt: now,
+  };
+  const product = {
+    id: "product-1",
+    productId: "product-1",
+    productName: "Tea maker",
+    productCategory: "Kitchen",
+    category: "Kitchen",
+    brand: "Tea House",
+    status: "active",
+    tenantId: "tenant-a",
+    userId: 21,
+    updatedAt: now,
+  };
+  const catalogOnlyProduct = {
+    ...product,
+    id: "product-2",
+    productId: "product-2",
+    productName: "Tea strainer",
+    brand: "Kitchen tools",
+  };
+  const strategy = {
+    version: 2,
+    basedOnDnaVersion: 1,
+    origin: "user_edited",
+    createdAt: now,
+    strategyJson: {
+      pageIdentity: "A practical tea educator",
+      positioning: "Honest kitchen reviews",
+      primaryContentCategories: ["Kitchen"],
+      expansionCategories: [],
+      productCategoryPreferences: ["Kitchen"],
+      publishingFrequencyPerWeek: 3,
+      contentModeDistribution: { product_inspired: 1 },
+      mediaFormatPreferences: ["vertical"],
+      characterPreferences: ["host-1"],
+      seriesPreferences: ["tea basics"],
+      creativePreferences: ["show the brewing steps"],
+      experimentalContentAllocationPercent: 10,
+      userOverrides: { positioning: "Honest kitchen reviews" },
+    },
+  };
+  const rows = new Map<Table, unknown[][]>([
+    [
+      tables.socialPages,
+      [
+        [{ id: 7, pageName: "Tea Page", pageCategory: "Kitchen" }],
+        [{ id: 7, metadata: { timezone: "Asia/Bangkok" } }],
+      ],
+    ],
+    [tables.socialPageDnaSnapshots, [[]]],
+    [tables.socialPageGrowthStrategies, [[strategy]]],
+    [tables.socialPageAnalyticsDaily, [[daily], [daily]]],
+    [
+      tables.socialPosts,
+      [
+        [post, unlinkedPost],
+        [post, unlinkedPost],
+      ],
+    ],
+    [tables.socialPostAnalyticsSnapshots, [[snapshot], [snapshot], [snapshot]]],
+    [tables.marketplaceAutoReviewRuns, [[run], [run]]],
+    [tables.marketplaceAutoReviewStages, [[]]],
+    [
+      tables.workerJobs,
+      [[{ runId: "run-1", status: "succeeded", count: 0 }], [{ count: 0 }]],
+    ],
+    [
+      tables.marketplaceAutoReviewArtifacts,
+      [[{ runId: "run-1", id: "artifact-1" }]],
+    ],
+    [tables.marketplaceProducts, [[product], [product, catalogOnlyProduct]]],
+    [tables.uploadPostJobs, [[{ status: "completed", count: 1 }]]],
+  ]);
+  return createDb(rows);
+}
+
+describe("Social Growth Page read model service", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-10T12:00:00.000Z"));
+    vi.clearAllMocks();
+    mocks.getDb.mockReturnValue(createFixtureDb());
+    mocks.listPages.mockResolvedValue([
+      {
+        id: 7,
+        label: "Tea Page",
+        pageCategory: "Kitchen",
+        status: "active",
+        canAnalyze: true,
+        missingScopes: [],
+        firstDataDate: "2026-12-10",
+      },
+    ]);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("composes source-backed DNA, strategy, inventory, content memory, coverage, and readiness", async () => {
+    const result = await getSocialGrowthPage({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+    });
+
+    expect(result.page).toMatchObject({
+      pageId: 7,
+      timezone: "Asia/Bangkok",
+      timezoneSource: "page_metadata",
+      readiness: {
+        analyticsAvailability: "available",
+        analyticsFreshness: "fresh",
+        pageAnalyticsDays: 1,
+        postAnalyticsPosts: 1,
+      },
+    });
+    expect(result.dna.observed).toMatchObject({
+      window: { from: "2026-11-11", to: "2026-12-10", days: 30 },
+      pageIdentity: { name: "Tea Page", category: "Kitchen" },
+      metrics: {
+        views: {
+          value: 100,
+          availability: "available",
+          sampleCount: 1,
+          source: "social_page_analytics_daily",
+        },
+        follows: { value: 2, availability: "available", sampleCount: 1 },
+      },
+      content: {
+        publishedPosts: 2,
+        topProductCategories: ["Kitchen"],
+        unknownAttributionPosts: 1,
+      },
+      evidence: expect.arrayContaining([
+        expect.objectContaining({
+          source: "social_page_analytics_daily",
+          sampleCount: 1,
+          from: "2026-12-10",
+          to: "2026-12-10",
+          sourceStatus: "available",
+        }),
+      ]),
+    });
+    expect(result.growthStrategy).toMatchObject({
+      version: 2,
+      origin: "user_edited",
+      strategy: {
+        pageIdentity: "A practical tea educator",
+        userOverrides: { positioning: "Honest kitchen reviews" },
+      },
+    });
+    expect(result.productInventory).toMatchObject({
+      summary: {
+        catalogProducts: 2,
+        pageLinkedProducts: 1,
+        previouslyProduced: 1,
+        newToPage: 1,
+      },
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          productId: "product-1",
+          pageState: "published",
+          attribution: "page_linked",
+          linkedRunCount: 1,
+        }),
+        expect.objectContaining({
+          productId: "product-2",
+          pageState: "new_to_page",
+          attribution: "catalog_only",
+          linkedRunCount: 0,
+        }),
+      ]),
+    });
+    expect(result.contentMemory.items[0]).toMatchObject({
+      socialPostId: 100,
+      productId: "product-1",
+      contentMode: "product_inspired",
+      reviewFormat: "drama_tie_in",
+      contentTopic: "Tea brewing routine",
+      contentKeywords: ["tea maker review"],
+      contentAngle: "Morning routine",
+      emotionalTone: "warm_honest",
+      storyStructure: "problem_solution",
+      characterReferences: ["host-1"],
+      artifactCount: 1,
+      providerPostId: "fb-post-1",
+      publishedAt: "2026-12-08T10:00:00.000Z",
+      performance: {
+        views: 120,
+        snapshotDate: "2026-12-10",
+        ageDays: 3,
+      },
+      provenance: {
+        contentTopic: "source_fact",
+        contentKeywords: "user_override",
+        contentAngle: "source_fact",
+      },
+    });
+    expect(result.contentMemory).toMatchObject({
+      unknownAttributionCount: 1,
+      items: [
+        expect.any(Object),
+        {
+          socialPostId: 99,
+          productId: null,
+          productName: null,
+          contentTopic: null,
+          provenance: { contentTopic: "unknown" },
+        },
+      ],
+    });
+    expect(result.coverage).toHaveLength(4);
+    expect(result.coverage[0]).toMatchObject({
+      date: "2026-12-10",
+      missing: 1,
+      published: 0,
+    });
+    expect(result.unattributedPublishing).toMatchObject({
+      uploadPostJobs: 1,
+      activeUploadWorkerJobs: 0,
+    });
+  });
+
+  it("summarizes only authorized Pages with freshness, coverage gaps, counts, and query time", async () => {
+    const result = await getSocialGrowthOverview("tenant-a", 21);
+
+    expect(Number.isNaN(Date.parse(result.generatedAt))).toBe(false);
+    expect(result).toMatchObject({
+      timezone: "Asia/Bangkok",
+      horizonDays: 3,
+      pageCount: 1,
+      pages: [
+        {
+          pageId: 7,
+          pageName: "Tea Page",
+          analyticsAvailability: "available",
+          analyticsFreshness: "fresh",
+          coverage: expect.arrayContaining([
+            expect.objectContaining({ date: "2026-12-10", missing: 1 }),
+          ]),
+          needsAttention: true,
+        },
+      ],
+      totals: {
+        pagesNeedingAttention: 1,
+        pagesNeedingCoverage: 1,
+        pagesWithStaleAnalytics: 0,
+        pagesWithoutAnalytics: 0,
+        readyToPublishPosts: 0,
+      },
+      unattributedPublishing: {
+        uploadPostJobs: 1,
+        activeUploadWorkerJobs: 0,
+      },
+    });
+  });
+});

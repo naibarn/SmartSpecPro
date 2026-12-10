@@ -246,12 +246,17 @@ describe("Social Growth daily planning service", () => {
       actions: [
         {
           id: "action-1",
+          productId: "product-1",
           contentObjective: "new_product_test",
           contentKeywords: ["Face cream review"],
+          contentAngle: "hands_on_demo",
+          contentMode: "product_inspired",
           emotionalTone: "warm",
           reviewFormat: "drama_tie_in",
           storyStructure: "problem_solution",
           characterReferences: ["character-1"],
+          confidence: "medium",
+          evidence: [{ source: "catalog" }],
           estimatedCost: { amount: null, availability: "unknown" },
         },
       ],
@@ -266,11 +271,15 @@ describe("Social Growth daily planning service", () => {
       },
     });
     expect(db.insertedValues[1]).toMatchObject({
+      productId: "product-1",
+      confidence: "medium",
       estimatedCost: null,
       estimatedCostAvailability: "unknown",
       recommendedContentJson: expect.objectContaining({
         contentObjective: "new_product_test",
         contentKeywords: ["Face cream review"],
+        contentAngle: "problem_solution",
+        contentMode: "product_inspired",
         emotionalTone: "warm",
         reviewFormat: "drama_tie_in",
         storyStructure: "problem_solution",
@@ -370,6 +379,75 @@ describe("Social Growth daily planning service", () => {
         expectedUpdatedAt: row.updatedAt.toISOString(),
       })
     ).rejects.toMatchObject<Partial<TRPCError>>({ code: "CONFLICT" });
+  });
+
+  it("persists a user override with revised product and creative direction", async () => {
+    const current = actionRow();
+    const updated = actionRow({
+      state: "overridden",
+      productId: "product-2",
+      updatedAt: new Date("2026-12-10T17:30:00.001Z"),
+      recommendedContentJson: {
+        ...actionContent,
+        contentObjective: "rotate_content_angle",
+        contentKeywords: ["new moisturizer review"],
+        contentAngle: "before and after demo",
+      },
+    });
+    const db = createDb(
+      [[{ pageId: 7 }], [current], []],
+      [[], []],
+      [[updated]]
+    );
+    mocks.getDb.mockReturnValue(db);
+    mocks.listProductOpportunities.mockResolvedValue([
+      {
+        ...product,
+        productId: "product-2",
+        recommendation: "rotate_content_angle",
+      },
+    ]);
+
+    const result = await updateSocialGrowthDailyAction({
+      tenantId: "tenant-a",
+      userId: 21,
+      actionId: "action-1",
+      requestId: "override-request-1",
+      decision: "overridden",
+      reason: "Use the refreshed moisturizer instead",
+      expectedUpdatedAt: current.updatedAt.toISOString(),
+      override: {
+        productId: "product-2",
+        contentObjective: "rotate_content_angle",
+        contentKeywords: ["new moisturizer review"],
+        creativeDirection: { angle: "before and after demo" },
+      },
+    });
+
+    expect(result).toMatchObject({
+      state: "overridden",
+      productId: "product-2",
+      contentObjective: "rotate_content_angle",
+      contentKeywords: ["new moisturizer review"],
+      contentAngle: "before and after demo",
+    });
+    expect(db.insertedValues[0]).toMatchObject({
+      actorUserId: 21,
+      actorType: "user",
+      eventType: "overridden",
+      idempotencyKey: "override-request-1",
+      reason: "Use the refreshed moisturizer instead",
+    });
+    expect(db.insertedValues[1]).toMatchObject({
+      eventType: "social_growth_daily_action_updated",
+      userId: 21,
+      metadata: expect.objectContaining({
+        pageId: 7,
+        actionId: "action-1",
+        toState: "overridden",
+        productId: "product-2",
+      }),
+    });
   });
 
   it("attaches an existing Auto Review run and worker once when preparation is replayed", async () => {

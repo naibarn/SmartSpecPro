@@ -68,6 +68,26 @@ function createDb(selectRows: unknown[][], insertRows: unknown[][]) {
   return db;
 }
 
+function strategyFixture(pageIdentity = "Beauty educator") {
+  return {
+    pageIdentity,
+    positioning: "Practical and honest reviews",
+    primaryContentCategories: ["beauty"],
+    expansionCategories: ["wellness"],
+    productCategoryPreferences: ["skin care"],
+    publishingFrequencyPerWeek: 4,
+    contentModeDistribution: { product_inspired: 0.7, tips_knowledge: 0.3 },
+    mediaFormatPreferences: ["vertical_video"],
+    characterPreferences: ["host-a"],
+    seriesPreferences: ["honest-review"],
+    creativePreferences: ["show real usage"],
+    experimentalContentAllocationPercent: 15,
+    userOverrides: {
+      positioning: "Keep reviews practical, never exaggerated",
+    },
+  };
+}
+
 describe("Social Growth strategy persistence", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -75,23 +95,7 @@ describe("Social Growth strategy persistence", () => {
   });
 
   it("writes a new version with evidence-linked DNA version and preserves explicit user overrides", async () => {
-    const strategy = {
-      pageIdentity: "Beauty educator",
-      positioning: "Practical and honest reviews",
-      primaryContentCategories: ["beauty"],
-      expansionCategories: ["wellness"],
-      productCategoryPreferences: ["skin care"],
-      publishingFrequencyPerWeek: 4,
-      contentModeDistribution: { product_inspired: 0.7, tips_knowledge: 0.3 },
-      mediaFormatPreferences: ["vertical_video"],
-      characterPreferences: ["host-a"],
-      seriesPreferences: ["honest-review"],
-      creativePreferences: ["show real usage"],
-      experimentalContentAllocationPercent: 15,
-      userOverrides: {
-        positioning: "Keep reviews practical, never exaggerated",
-      },
-    };
+    const strategy = strategyFixture();
     const current = { version: 2 };
     const saved = {
       version: 3,
@@ -133,6 +137,21 @@ describe("Social Growth strategy persistence", () => {
       origin: "user_edited",
       isCurrent: true,
       strategyJson: expect.objectContaining({
+        pageIdentity: "Beauty educator",
+        positioning: "Practical and honest reviews",
+        primaryContentCategories: ["beauty"],
+        expansionCategories: ["wellness"],
+        productCategoryPreferences: ["skin care"],
+        publishingFrequencyPerWeek: 4,
+        contentModeDistribution: {
+          product_inspired: 0.7,
+          tips_knowledge: 0.3,
+        },
+        mediaFormatPreferences: ["vertical_video"],
+        characterPreferences: ["host-a"],
+        seriesPreferences: ["honest-review"],
+        creativePreferences: ["show real usage"],
+        experimentalContentAllocationPercent: 15,
         userOverrides: {
           positioning: "Keep reviews practical, never exaggerated",
         },
@@ -149,5 +168,40 @@ describe("Social Growth strategy persistence", () => {
         expectedVersion: 2,
       }),
     });
+  });
+
+  it("rejects writes for a Page outside the caller's authorized Page set", async () => {
+    mocks.listPages.mockResolvedValue([]);
+    mocks.getDb.mockReturnValue(createDb([], []));
+
+    await expect(
+      saveSocialGrowthStrategy({
+        tenantId: "tenant-a",
+        userId: 21,
+        pageId: 8,
+        expectedVersion: null,
+        strategy: strategyFixture("Unauthorized"),
+      })
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    expect(mocks.getDb).not.toHaveBeenCalled();
+  });
+
+  it("rejects an outdated strategy version before writing a new version", async () => {
+    const db = createDb([[{ version: 3 }]], []);
+    mocks.getDb.mockReturnValue(db);
+
+    await expect(
+      saveSocialGrowthStrategy({
+        tenantId: "tenant-a",
+        userId: 21,
+        pageId: 7,
+        expectedVersion: 2,
+        strategy: strategyFixture("New positioning"),
+      })
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    expect(db.updatedValues).toEqual([]);
+    expect(db.insertedValues).toEqual([]);
   });
 });
