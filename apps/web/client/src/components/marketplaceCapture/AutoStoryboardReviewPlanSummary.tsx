@@ -140,7 +140,7 @@ export function AutoStoryboardReviewPlanSummary({
     !ideaGuidanceState.userEdited &&
     guidance === MINOR_CHARACTER_IDEA_GUIDANCE_DEFAULT;
   const keywordInstruction = primaryUsesStart
-    ? buildIdeaKeywordInstruction(ideaKeywordsState.value)
+    ? buildIdeaKeywordInstruction(ideaKeywordsState)
     : "";
   const userGuidance = omitSuggestedMinorGuidance ? "" : guidance;
   const additionalIdeaGuidance = [keywordInstruction, userGuidance]
