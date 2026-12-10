@@ -111,3 +111,19 @@ describe("EN/TH locale parity — partial coverage namespaces (TH keys must be s
     });
   }
 });
+
+describe("EN/TH locale parity — Social Growth", () => {
+  it("provides a non-empty Thai and English string for every Growth UI key", () => {
+    const en = readJson(join(EN_DIR, "social.json"));
+    const th = readJson(join(TH_DIR, "social.json"));
+    const growthKeys = Object.keys(en).filter(key => key.startsWith("growth."));
+    const missingInThai = growthKeys.filter(key => !th[key]);
+    const thaiOnlyGrowthKeys = Object.keys(th).filter(
+      key => key.startsWith("growth.") && !en[key]
+    );
+
+    expect(missingInThai).toEqual([]);
+    expect(thaiOnlyGrowthKeys).toEqual([]);
+    expect(growthKeys.length).toBeGreaterThan(0);
+  });
+});

@@ -28,7 +28,7 @@ function renderShell(children: ReactNode = <div>Content</div>) {
       >
         {children}
       </SocialPageShell>
-    </Suspense>,
+    </Suspense>
   );
 }
 
@@ -37,7 +37,9 @@ describe("SocialPageShell", () => {
     renderShell();
 
     expect(await screen.findByText("Social Workspace")).toBeInTheDocument();
-    const publishing = await screen.findByRole("button", { name: /publishing/i });
+    const publishing = await screen.findByRole("button", {
+      name: /publishing/i,
+    });
     expect(publishing).toHaveClass("bg-fuchsia-600");
     expect(await screen.findByText("Hero content")).toBeInTheDocument();
   });
@@ -48,5 +50,23 @@ describe("SocialPageShell", () => {
     fireEvent.click(await screen.findByRole("button", { name: /inbox/i }));
 
     expect(setLocationMock).toHaveBeenCalledWith("/social/inbox");
+  });
+
+  it("adds Social Growth alongside the existing Analytics and Publishing tabs", async () => {
+    renderShell();
+
+    expect(
+      await screen.findByRole("button", { name: /analytics/i })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /growth/i })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /publishing/i })
+    ).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("button", { name: /analytics/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /growth/i }));
+    expect(setLocationMock).toHaveBeenLastCalledWith("/social/growth");
   });
 });

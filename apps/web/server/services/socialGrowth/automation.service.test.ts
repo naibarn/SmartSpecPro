@@ -173,6 +173,66 @@ describe("Social Growth automation execution-time checks", () => {
     expect(mocks.linkPreparedRun).not.toHaveBeenCalled();
   });
 
+  it.each([
+    {
+      label: "daily preparation limit",
+      changedSetting: {
+        ...setting(),
+        dailyPreparationCount: 1,
+        maxPreparationsPerDay: 1,
+      },
+      reason: "daily_limit_reached",
+    },
+    {
+      label: "daily credit budget",
+      changedSetting: {
+        ...setting(),
+        dailyEstimatedCreditsUsed: 18,
+        maxEstimatedCreditsPerDay: 20,
+      },
+      reason: "daily_budget_exceeded",
+    },
+  ])(
+    "rechecks the live $label inside the reservation transaction",
+    async ({ changedSetting, reason }) => {
+      const db = createDb([
+        [setting()],
+        [], // no existing run for this action
+        [], // no reservation before the transactional check
+        [changedSetting], // current settings may have changed since scheduling
+        [
+          {
+            id: "action-1",
+            state: "recommended",
+            updatedAt: new Date("2026-12-10T17:00:00.000Z"),
+          },
+        ],
+        [], // no matching reservation under the row lock
+      ]);
+      mocks.getDb.mockReturnValue(db);
+      mocks.listProductOpportunities.mockResolvedValue([
+        {
+          productId: "product-1",
+          pageState: "new_to_page",
+          recommendation: "try_new_product",
+          control: { state: "active" },
+        },
+      ]);
+
+      const result = await executeSocialGrowthPageAutomation({
+        tenantId: "tenant-a",
+        automationSettingId: setting().id,
+        pageId: 7,
+        localDate: "2026-12-11",
+      });
+
+      expect(result).toMatchObject({ state: "skipped", reason });
+      expect(mocks.startAutoReview).not.toHaveBeenCalled();
+      expect(mocks.resolveAutoReviewContext).not.toHaveBeenCalled();
+      expect(mocks.linkPreparedRun).not.toHaveBeenCalled();
+    }
+  );
+
   it("stops with attention when the Page is no longer authorized at worker execution", async () => {
     mocks.getDb.mockReturnValue(createDb([[setting()]]));
     mocks.getPage.mockRejectedValue(new TRPCError({ code: "NOT_FOUND" }));
@@ -191,6 +251,59 @@ describe("Social Growth automation execution-time checks", () => {
     expect(mocks.getTenantFeatureFlag).not.toHaveBeenCalled();
     expect(mocks.generateDailyPlan).not.toHaveBeenCalled();
     expect(mocks.startAutoReview).not.toHaveBeenCalled();
+  });
+
+  it("reconciles a matching existing Auto Review run instead of creating a replacement", async () => {
+    const existingRun = {
+      id: "existing-run-1",
+      status: "running",
+      metadataJson: {
+        referenceAnchors: {
+          sourceMetadata: {
+            auditMetadata: {
+              socialGrowth: { dailyActionId: "action-1", pageId: 7 },
+            },
+          },
+        },
+      },
+    };
+    const db = createDb([
+      [setting()],
+      [existingRun],
+      [
+        {
+          stageKey: "storyboard",
+          status: "running",
+          outputJson: null,
+        },
+      ],
+      [{ status: "running" }],
+    ]);
+    mocks.getDb.mockReturnValue(db);
+
+    const result = await executeSocialGrowthPageAutomation({
+      tenantId: "tenant-a",
+      automationSettingId: setting().id,
+      pageId: 7,
+      localDate: "2026-12-11",
+    });
+
+    expect(result).toMatchObject({
+      state: "queued",
+      actionId: "action-1",
+      runId: "existing-run-1",
+      reconciled: true,
+    });
+    expect(mocks.linkPreparedRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        autoReviewRunId: "existing-run-1",
+        dailyActionId: "action-1",
+        actorType: "automation",
+      })
+    );
+    expect(mocks.startAutoReview).not.toHaveBeenCalled();
+    expect(mocks.resolveAutoReviewContext).not.toHaveBeenCalled();
+    expect(mocks.listProductOpportunities).not.toHaveBeenCalled();
   });
 
   it("stops after the existing Auto Review video-ready boundary without rendering or publishing", async () => {
@@ -341,6 +454,12 @@ describe("Social Growth automation execution-time checks", () => {
       });
       expect(db.insertedValues.map(value => value.eventType)).toContain(
         "auto_prepare_failed"
+      );
+      expect(mocks.generateDailyPlan).toHaveBeenCalledTimes(1);
+      expect(mocks.generateDailyPlan).toHaveBeenCalledWith(
+        expect.objectContaining({
+          requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+        })
       );
     }
   );

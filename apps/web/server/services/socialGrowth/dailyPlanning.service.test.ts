@@ -73,13 +73,23 @@ function createDb(
   const inserts = [...insertRows];
   const updates = [...updateRows];
   const insertedValues: unknown[] = [];
+  const updatedValues: unknown[] = [];
   const db: any = {
     select: vi.fn(() => selectChain(selects.shift() ?? [])),
     insert: vi.fn(() =>
       insertChain(inserts.shift() ?? [], values => insertedValues.push(values))
     ),
-    update: vi.fn(() => mutationChain(updates.shift() ?? [])),
+    update: vi.fn(() => {
+      const chain = mutationChain(updates.shift() ?? []);
+      const set = chain.set;
+      chain.set = vi.fn((values: unknown) => {
+        updatedValues.push(values);
+        return set(values);
+      });
+      return chain;
+    }),
     insertedValues,
+    updatedValues,
   };
   db.transaction = vi.fn(async (callback: (tx: any) => Promise<unknown>) =>
     callback(db)
@@ -449,6 +459,105 @@ describe("Social Growth daily planning service", () => {
       }),
     });
   });
+
+  it.each([
+    {
+      decision: "skipped" as const,
+      fromState: "recommended",
+      expectedState: "skipped",
+    },
+    {
+      decision: "snoozed" as const,
+      fromState: "recommended",
+      snoozedUntil: "2026-12-11T17:30:00.000Z",
+      expectedState: "snoozed",
+    },
+    {
+      decision: "continue_existing_work" as const,
+      fromState: "accepted",
+      sourceRefsJson: [{ sourceType: "auto_review_run", sourceId: "run-1" }],
+      expectedState: "continue_existing_work",
+    },
+    {
+      decision: "completed" as const,
+      fromState: "accepted",
+      expectedState: "completed",
+    },
+  ])(
+    "persists the $decision decision as a user-attributed, auditable transition",
+    async ({
+      decision,
+      fromState,
+      snoozedUntil,
+      sourceRefsJson,
+      expectedState,
+    }) => {
+      const current = actionRow({
+        state: fromState,
+        ...(sourceRefsJson ? { sourceRefsJson } : {}),
+      });
+      const updated = actionRow({
+        state: expectedState,
+        ...(sourceRefsJson ? { sourceRefsJson } : {}),
+        changedByUserId: 21,
+        completedAt:
+          decision === "completed"
+            ? new Date("2026-12-10T17:30:00.000Z")
+            : null,
+        snoozedUntil: snoozedUntil ? new Date(snoozedUntil) : null,
+        updatedAt: new Date("2026-12-10T17:30:00.001Z"),
+      });
+      const db = createDb(
+        [[{ pageId: 7 }], [current], []],
+        [[], []],
+        [[updated]]
+      );
+      mocks.getDb.mockReturnValue(db);
+
+      const result = await updateSocialGrowthDailyAction({
+        tenantId: "tenant-a",
+        userId: 21,
+        actionId: "action-1",
+        requestId: `decision-${decision}`,
+        decision,
+        reason: `User chose ${decision}`,
+        expectedUpdatedAt: current.updatedAt.toISOString(),
+        ...(snoozedUntil ? { snoozedUntil } : {}),
+      });
+
+      expect(result.state).toBe(expectedState);
+      expect(db.updatedValues[0]).toMatchObject({
+        state: expectedState,
+        changedByUserId: 21,
+        ...(snoozedUntil ? { snoozedUntil: new Date(snoozedUntil) } : {}),
+        ...(decision === "completed"
+          ? { completedAt: new Date("2026-12-10T17:30:00.000Z") }
+          : {}),
+      });
+      expect(db.insertedValues[0]).toMatchObject({
+        tenantId: "tenant-a",
+        actionId: "action-1",
+        actorUserId: 21,
+        actorType: "user",
+        eventType: decision,
+        fromState,
+        toState: expectedState,
+        reason: `User chose ${decision}`,
+        idempotencyKey: `decision-${decision}`,
+      });
+      expect(db.insertedValues[1]).toMatchObject({
+        eventType: "social_growth_daily_action_updated",
+        userId: 21,
+        metadata: expect.objectContaining({
+          tenantId: "tenant-a",
+          pageId: 7,
+          actionId: "action-1",
+          fromState,
+          toState: expectedState,
+        }),
+      });
+    }
+  );
 
   it("attaches an existing Auto Review run and worker once when preparation is replayed", async () => {
     const acceptedAction = actionRow({ state: "accepted" });
