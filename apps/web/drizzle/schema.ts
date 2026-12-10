@@ -40,6 +40,7 @@ import type {
   AutoTeamStageStatus,
   AutoTeamStageType,
 } from "../shared/autoTeamExecution";
+import type { SocialGrowthStrategy } from "../shared/socialGrowth";
 import type { HermesConnectionCapabilityManifest } from "../shared/hermesMedia";
 
 /**
@@ -24145,6 +24146,105 @@ export const socialPostAnalyticsSnapshots = pgTable(
       t.publishedAt,
     ),
     index("social_post_analytics_snapshots_page_date_idx").on(t.pageId, t.snapshotDate),
+  ],
+);
+
+export const socialPageDnaSnapshots = pgTable(
+  "social_page_dna_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    sourceDigest: varchar("sourceDigest", { length: 64 }).notNull(),
+    sourceWindowStart: date("sourceWindowStart", { mode: "string" }),
+    sourceWindowEnd: date("sourceWindowEnd", { mode: "string" }),
+    observedJson: jsonb("observedJson")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    hypothesesJson: jsonb("hypothesesJson").$type<Record<string, unknown>[] | null>(),
+    hypothesisStatus: varchar("hypothesisStatus", { length: 32 })
+      .notNull()
+      .default("not_requested"),
+    userOverridesJson: jsonb("userOverridesJson")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    confidence: varchar("confidence", { length: 16 }).notNull().default("low"),
+    evidenceJson: jsonb("evidenceJson")
+      .$type<Record<string, unknown>[]>()
+      .notNull()
+      .default([]),
+    algorithmVersion: varchar("algorithmVersion", { length: 32 })
+      .notNull()
+      .default("page-dna-v1"),
+    createdByUserId: integer("createdByUserId").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    uniqueIndex("social_page_dna_snapshots_tenant_page_version_uq").on(
+      t.tenantId,
+      t.pageId,
+      t.version,
+    ),
+    uniqueIndex("social_page_dna_snapshots_source_digest_uq").on(
+      t.tenantId,
+      t.pageId,
+      t.sourceDigest,
+    ),
+    index("social_page_dna_snapshots_tenant_page_created_idx").on(
+      t.tenantId,
+      t.pageId,
+      t.createdAt,
+    ),
+  ],
+);
+
+export const socialPageGrowthStrategies = pgTable(
+  "social_page_growth_strategies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    basedOnDnaVersion: integer("basedOnDnaVersion"),
+    strategyJson: jsonb("strategyJson").$type<SocialGrowthStrategy>().notNull(),
+    origin: varchar("origin", { length: 24 }).notNull().default("user_edited"),
+    isCurrent: boolean("isCurrent").notNull().default(true),
+    createdByUserId: integer("createdByUserId").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    uniqueIndex("social_page_growth_strategies_tenant_page_version_uq").on(
+      t.tenantId,
+      t.pageId,
+      t.version,
+    ),
+    uniqueIndex("social_page_growth_strategies_current_uq")
+      .on(t.tenantId, t.pageId)
+      .where(sql`${t.isCurrent} = true`),
+    index("social_page_growth_strategies_tenant_page_current_idx").on(
+      t.tenantId,
+      t.pageId,
+      t.isCurrent,
+    ),
   ],
 );
 

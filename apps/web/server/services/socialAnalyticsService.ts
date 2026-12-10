@@ -29,6 +29,7 @@ const META_SYNC_TIMEOUT_MS = 120_000;
 export type SocialAnalyticsPage = {
   id: number;
   label: string;
+  pageCategory: string | null;
   provider: string;
   status: string;
   canAnalyze: boolean;
@@ -292,6 +293,7 @@ export async function listSocialAnalyticsPages(
     .select({
       id: socialPages.id,
       pageName: socialPages.pageName,
+      pageCategory: socialPages.pageCategory,
       status: socialPages.status,
       provider: socialProviderConnections.provider,
       grantedScopes: socialProviderConnections.grantedScopes,
@@ -326,6 +328,7 @@ export async function listSocialAnalyticsPages(
     return {
       id: row.id,
       label: row.pageName || `Facebook Page ${row.id}`,
+      pageCategory: row.pageCategory,
       provider: row.provider,
       status: row.status,
       ...readiness,

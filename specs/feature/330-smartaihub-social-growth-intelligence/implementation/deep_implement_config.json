@@ -16,9 +16,21 @@
   "sections_state": {
     "section-01-runtime-data-audit": {
       "status": "checkpointed",
-      "next_action": "Start section 02: inspect schema conventions, add tenant/Page-scoped version tables, then implement deterministic DNA and strategy persistence.",
+      "next_action": "Section 01 and its integration record are on canonical main. Continue with section 02 versioned Page context.",
       "checkpoint_sha": "05f900e0058eccf2b8349a7ab6152507bc361ff3",
-      "merged_main_sha": "05f900e0058eccf2b8349a7ab6152507bc361ff3"
+      "merged_main_sha": "910642d0b1de04ee372d97f6df04739a7163e0c9"
+    },
+    "section-02-versioned-page-context": {
+      "status": "in_progress",
+      "next_action": "Review the additive schema and complete the idempotent DNA refresh plus versioned, optimistic Growth Strategy write path; commit then record the integrated SHA."
+    },
+    "section-03-source-read-models-and-coverage": {
+      "status": "in_progress",
+      "next_action": "Finish tenant-scoped product/content read models and post-age coverage reconciliation; commit with focused Social regression evidence."
+    },
+    "section-04-tenant-api-and-growth-ui": {
+      "status": "in_progress",
+      "next_action": "Finish protected Growth API, Thai/English Social Growth UI and focused tests; integrate before DEV migration and deployment."
     }
   },
   "pre_commit": {
@@ -30,11 +42,11 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 3,
-  "updated_at": "2026-12-10T08:54:39.401099+00:00",
+  "generation": 8,
+  "updated_at": "2026-12-10T09:48:50.611084+00:00",
   "progress": {
-    "active_section": "section-01-runtime-data-audit",
-    "next_action": "Start section 02: inspect schema conventions, add tenant/Page-scoped version tables, then implement deterministic DNA and strategy persistence.",
-    "merged_main_sha": "05f900e0058eccf2b8349a7ab6152507bc361ff3"
+    "active_section": "section-04-tenant-api-and-growth-ui",
+    "next_action": "Finish protected Growth API, Thai/English Social Growth UI and focused tests; integrate before DEV migration and deployment.",
+    "merged_main_sha": "910642d0b1de04ee372d97f6df04739a7163e0c9"
   }
 }

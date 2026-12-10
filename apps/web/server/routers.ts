@@ -118,6 +118,7 @@ import { metaChannelsRouter } from "./routers/metaChannels";
 import { uploadPostRouter } from "./routers/uploadPost";
 import { socialPublishingRouter } from "./routers/socialPublishing";
 import { socialAnalyticsRouter } from "./routers/socialAnalytics";
+import { socialGrowthRouter } from "./routers/socialGrowth";
 import { marketplaceAutoReviewReelsRouter } from "./routers/marketplaceAutoReviewReels";
 import { marketplaceAutoReviewPhotoPostsRouter } from "./routers/marketplaceAutoReviewPhotoPosts";
 import { socialModerationRouter } from "./routers/socialModeration";
@@ -3361,6 +3362,7 @@ type AppRouterShape = {
   uploadPost: typeof uploadPostRouter;
   socialPublishing: typeof socialPublishingRouter;
   socialAnalytics: typeof socialAnalyticsRouter;
+  socialGrowth: typeof socialGrowthRouter;
   marketplaceAutoReviewReels: typeof marketplaceAutoReviewReelsRouter;
   marketplaceAutoReviewPhotoPosts: typeof marketplaceAutoReviewPhotoPostsRouter;
   contentComposer: typeof contentComposerRouter;
@@ -3553,6 +3555,7 @@ const appRouterInternal = router<AppRouterShape>({
   uploadPost: uploadPostRouter,
   socialPublishing: socialPublishingRouter,
   socialAnalytics: socialAnalyticsRouter,
+  socialGrowth: socialGrowthRouter,
   marketplaceAutoReviewReels: marketplaceAutoReviewReelsRouter,
   marketplaceAutoReviewPhotoPosts: marketplaceAutoReviewPhotoPostsRouter,
   contentComposer: contentComposerRouter,

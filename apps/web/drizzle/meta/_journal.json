@@ -3200,6 +3200,13 @@
       "when": 1796718504326,
       "tag": "0470_gpt_image_2_6_transparent_background",
       "breakpoints": true
+    },
+    {
+      "idx": 471,
+      "version": "7",
+      "when": 1796893190235,
+      "tag": "0471_social_growth_foundation",
+      "breakpoints": true
     }
   ]
 }

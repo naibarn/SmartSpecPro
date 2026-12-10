@@ -1,0 +1,1819 @@
+import crypto from "node:crypto";
+import { TRPCError } from "@trpc/server";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  max,
+  min,
+  or,
+  sql,
+} from "drizzle-orm";
+
+import {
+  apiAuditEvents,
+  marketplaceAutoReviewArtifacts,
+  marketplaceAutoReviewRuns,
+  marketplaceAutoReviewStages,
+  marketplaceProducts,
+  socialPageAnalyticsDaily,
+  socialPageDnaSnapshots,
+  socialPageGrowthStrategies,
+  socialPages,
+  socialPostAnalyticsSnapshots,
+  socialPosts,
+  uploadPostJobs,
+  workerJobs,
+} from "../../drizzle/schema";
+import {
+  socialGrowthStrategySchema,
+  type SocialGrowthContentMemoryEntry,
+  type SocialGrowthCoverageDay,
+  type SocialGrowthProductInventoryItem,
+  type SocialPageDnaObserved,
+  type SocialPageDnaReadModel,
+  type SocialGrowthAvailability,
+  type SocialGrowthFreshness,
+  type SocialGrowthMetric,
+  type SocialGrowthStrategy,
+} from "../../shared/socialGrowth";
+import { getDb } from "../db";
+import { listSocialAnalyticsPages } from "./socialAnalyticsService";
+import { resolveSocialPublishingPostStatus } from "./socialPublishingService";
+
+const DNA_WINDOW_DAYS = 30;
+const PAGE_POST_LIMIT = 5_000;
+const CONTENT_MEMORY_LIMIT = 100;
+const INVENTORY_LIMIT = 100;
+const ACTIVE_WORKER_STATUSES = new Set([
+  "queued",
+  "claimed",
+  "running",
+  "retry_wait",
+  "waiting_provider",
+]);
+
+type JsonRecord = Record<string, unknown>;
+type GrowthPageAccess = Awaited<
+  ReturnType<typeof listSocialAnalyticsPages>
+>[number];
+type ReconciliationRun = {
+  id: string;
+  productId: string;
+  status: string;
+  currentStage: string;
+  outputMode: string;
+  resultJson: JsonRecord;
+  metadataJson: JsonRecord;
+  createdAt: Date;
+  updatedAt: Date;
+};
+type ReconciliationStage = {
+  runId: string;
+  status: string;
+  outputJson: unknown;
+};
+type ReconciliationSnapshot = {
+  providerPostId: string;
+  snapshotDate: string;
+  publishedAt: Date | null;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  capturedAt: Date;
+};
+
+function record(value: unknown): JsonRecord {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as JsonRecord)
+    : {};
+}
+
+function readText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function readTextArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value
+        .filter(
+          (entry): entry is string =>
+            typeof entry === "string" && Boolean(entry.trim())
+        )
+        .map(entry => entry.trim())
+    : [];
+}
+
+function toIso(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function bangkokDate(value = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(value);
+  const fields = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${fields.year}-${fields.month}-${fields.day}`;
+}
+
+function dateInBangkok(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : bangkokDate(date);
+}
+
+function postAgeDays(
+  snapshotDate: string,
+  publishedAt: Date | null
+): number | null {
+  if (!publishedAt || Number.isNaN(publishedAt.getTime())) return null;
+  const snapshotDay = new Date(`${snapshotDate}T00:00:00.000Z`).getTime();
+  if (Number.isNaN(snapshotDay)) return null;
+  const publishedDay = Date.UTC(
+    publishedAt.getUTCFullYear(),
+    publishedAt.getUTCMonth(),
+    publishedAt.getUTCDate()
+  );
+  if (snapshotDay < publishedDay) return null;
+  return Math.max(1, Math.floor((snapshotDay - publishedDay) / 86_400_000) + 1);
+}
+
+function addDays(dateValue: string, days: number): string {
+  const date = new Date(`${dateValue}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function subtractDays(dateValue: string, days: number): string {
+  return addDays(dateValue, -days);
+}
+
+export function metric(
+  values: Array<number | null | undefined>,
+  source: string,
+  denominator = values.length
+): SocialGrowthMetric {
+  const known = values.filter(
+    (value): value is number =>
+      value !== null && value !== undefined && Number.isFinite(value)
+  );
+  const value = known.length
+    ? known.reduce((sum, item) => sum + item, 0)
+    : null;
+  return {
+    value,
+    availability:
+      known.length === 0
+        ? "unavailable"
+        : known.length < denominator
+          ? "partial"
+          : "available",
+    sampleCount: known.length,
+    source,
+  };
+}
+
+function averageMetric(
+  values: Array<number | null | undefined>,
+  source: string
+): SocialGrowthMetric {
+  const known = values.filter(
+    (value): value is number =>
+      value !== null && value !== undefined && Number.isFinite(value)
+  );
+  return {
+    value: known.length
+      ? known.reduce((sum, item) => sum + item, 0) / known.length
+      : null,
+    availability: known.length
+      ? known.length < values.length
+        ? "partial"
+        : "available"
+      : "unavailable",
+    sampleCount: known.length,
+    source,
+  };
+}
+
+function metricValue(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function isReadyToPublishPost(post: {
+  status: string;
+  providerPostId: string | null;
+  approvedByUserId: number | null;
+  contentText: string | null;
+  contentLink: string | null;
+  mediaRefs: string[] | null;
+  metadata: unknown;
+}): boolean {
+  return (
+    resolveSocialPublishingPostStatus({
+      status: post.status,
+      providerPostId: post.providerPostId,
+      metadata: post.metadata,
+    }) === "draft" &&
+    post.approvedByUserId !== null &&
+    Boolean(
+      post.contentText?.trim() ||
+      post.contentLink?.trim() ||
+      post.mediaRefs?.length
+    )
+  );
+}
+
+export function isVideoReadyStage(stage: {
+  status: string;
+  outputJson: unknown;
+}): boolean {
+  const output = record(stage.outputJson);
+  const detail = record(output.statusDetail);
+  return (
+    stage.status === "blocked_needs_user" &&
+    detail.state === "awaiting_user_render_submit"
+  );
+}
+
+function stableDigest(value: unknown): string {
+  return crypto
+    .createHash("sha256")
+    .update(JSON.stringify(value))
+    .digest("hex");
+}
+
+function metricFreshness(
+  lastCapturedAt: Date | string | null
+): SocialGrowthFreshness {
+  if (!lastCapturedAt) return "unknown";
+  const capturedAt =
+    lastCapturedAt instanceof Date ? lastCapturedAt : new Date(lastCapturedAt);
+  if (Number.isNaN(capturedAt.getTime())) return "unknown";
+  return Date.now() - capturedAt.getTime() <= 3 * 24 * 60 * 60 * 1000
+    ? "fresh"
+    : "stale";
+}
+
+async function requireAuthorizedPages(tenantId: string, userId: number) {
+  const pages = await listSocialAnalyticsPages(tenantId, userId);
+  return pages;
+}
+
+async function requireAuthorizedPage(
+  tenantId: string,
+  userId: number,
+  pageId: number
+): Promise<GrowthPageAccess> {
+  const pages = await requireAuthorizedPages(tenantId, userId);
+  const page = pages.find(candidate => candidate.id === pageId);
+  if (!page) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Social Page not found",
+    });
+  }
+  return page;
+}
+
+async function requireDb() {
+  const db = await getDb();
+  if (!db) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Database not available",
+    });
+  }
+  return db;
+}
+
+async function loadAnalyticsReadiness(
+  tenantId: string,
+  pageIds: number[],
+  pageAccessById: Map<number, GrowthPageAccess>
+) {
+  const db = await requireDb();
+  if (!pageIds.length) return new Map();
+
+  const start = subtractDays(bangkokDate(), DNA_WINDOW_DAYS - 1);
+  const [dailyRows, postRows] = await Promise.all([
+    db
+      .select({
+        pageId: socialPageAnalyticsDaily.pageId,
+        count: sql<number>`count(*)::int`,
+        firstDate: min(socialPageAnalyticsDaily.metricDate),
+        lastCapturedAt: max(socialPageAnalyticsDaily.capturedAt),
+      })
+      .from(socialPageAnalyticsDaily)
+      .where(
+        and(
+          eq(socialPageAnalyticsDaily.tenantId, tenantId),
+          inArray(socialPageAnalyticsDaily.pageId, pageIds),
+          gte(socialPageAnalyticsDaily.metricDate, start)
+        )
+      )
+      .groupBy(socialPageAnalyticsDaily.pageId),
+    db
+      .select({
+        pageId: socialPostAnalyticsSnapshots.pageId,
+        count: sql<number>`count(distinct ${socialPostAnalyticsSnapshots.providerPostId})::int`,
+        lastCapturedAt: max(socialPostAnalyticsSnapshots.capturedAt),
+      })
+      .from(socialPostAnalyticsSnapshots)
+      .where(
+        and(
+          eq(socialPostAnalyticsSnapshots.tenantId, tenantId),
+          inArray(socialPostAnalyticsSnapshots.pageId, pageIds),
+          gte(socialPostAnalyticsSnapshots.snapshotDate, start)
+        )
+      )
+      .groupBy(socialPostAnalyticsSnapshots.pageId),
+  ]);
+
+  const dailyByPage = new Map(dailyRows.map(row => [row.pageId, row]));
+  const postsByPage = new Map(postRows.map(row => [row.pageId, row]));
+  return new Map(
+    pageIds.map(pageId => {
+      const pageAccess = pageAccessById.get(pageId)!;
+      const daily = dailyByPage.get(pageId);
+      const posts = postsByPage.get(pageId);
+      const pageAnalyticsDays = daily?.count ?? 0;
+      const postAnalyticsPosts = posts?.count ?? 0;
+      const hasDaily = pageAnalyticsDays > 0;
+      const hasPost = postAnalyticsPosts > 0;
+      const lastCapturedAt =
+        [daily?.lastCapturedAt, posts?.lastCapturedAt]
+          .filter((value): value is Date => value instanceof Date)
+          .sort((left, right) => right.getTime() - left.getTime())[0] ?? null;
+      const analyticsAvailability: SocialGrowthAvailability =
+        hasDaily && hasPost
+          ? "available"
+          : hasDaily || hasPost
+            ? "partial"
+            : "unavailable";
+      return [
+        pageId,
+        {
+          pageId,
+          pageName: pageAccess.label,
+          pageCategory: pageAccess.pageCategory,
+          pageStatus: pageAccess.status,
+          canAnalyze: pageAccess.canAnalyze,
+          missingScopes: pageAccess.missingScopes,
+          analyticsAvailability,
+          analyticsFreshness: metricFreshness(lastCapturedAt),
+          lastAnalyticsAt: toIso(lastCapturedAt),
+          pageAnalyticsDays,
+          postAnalyticsPosts,
+          firstAnalyticsDate: daily?.firstDate ?? pageAccess.firstDataDate,
+        },
+      ];
+    })
+  );
+}
+
+type PostReadRow = {
+  id: number;
+  tenantId: string;
+  pageId: number;
+  providerPostId: string | null;
+  status: string;
+  contentText: string | null;
+  contentLink: string | null;
+  mediaRefs: string[] | null;
+  scheduledAt: Date | null;
+  publishedAt: Date | null;
+  approvedByUserId: number | null;
+  metadata: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+async function loadReconciliationData(
+  tenantId: string,
+  userId: number,
+  pageIds: number[],
+  includeContentHistory = false
+) {
+  const db = await requireDb();
+  if (!pageIds.length) {
+    return {
+      posts: [] as PostReadRow[],
+      runsById: new Map<string, ReconciliationRun>(),
+      stagesByRun: new Map<string, ReconciliationStage>(),
+      activeWorkerRunIds: new Set<string>(),
+      artifactsByRun: new Map<string, number>(),
+      snapshotsByProviderPost: new Map<string, ReconciliationSnapshot>(),
+    };
+  }
+
+  const posts = await db
+    .select({
+      id: socialPosts.id,
+      tenantId: socialPosts.tenantId,
+      pageId: socialPosts.pageId,
+      providerPostId: socialPosts.providerPostId,
+      status: socialPosts.status,
+      contentText: socialPosts.contentText,
+      contentLink: socialPosts.contentLink,
+      mediaRefs: socialPosts.mediaRefs,
+      scheduledAt: socialPosts.scheduledAt,
+      publishedAt: socialPosts.publishedAt,
+      approvedByUserId: socialPosts.approvedByUserId,
+      metadata: socialPosts.metadata,
+      createdAt: socialPosts.createdAt,
+      updatedAt: socialPosts.updatedAt,
+    })
+    .from(socialPosts)
+    .where(
+      and(
+        eq(socialPosts.tenantId, tenantId),
+        inArray(socialPosts.pageId, pageIds)
+      )
+    )
+    .orderBy(desc(socialPosts.updatedAt), desc(socialPosts.id))
+    .limit(PAGE_POST_LIMIT);
+
+  const runIds = Array.from(
+    new Set(
+      posts
+        .map(post => readText(record(post.metadata).autoReviewRunId))
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const runs: ReconciliationRun[] = runIds.length
+    ? ((await db
+        .select({
+          id: marketplaceAutoReviewRuns.id,
+          productId: marketplaceAutoReviewRuns.productId,
+          status: marketplaceAutoReviewRuns.status,
+          currentStage: marketplaceAutoReviewRuns.currentStage,
+          outputMode: marketplaceAutoReviewRuns.outputMode,
+          resultJson: marketplaceAutoReviewRuns.resultJson,
+          metadataJson: marketplaceAutoReviewRuns.metadataJson,
+          createdAt: marketplaceAutoReviewRuns.createdAt,
+          updatedAt: marketplaceAutoReviewRuns.updatedAt,
+        })
+        .from(marketplaceAutoReviewRuns)
+        .where(
+          and(
+            eq(marketplaceAutoReviewRuns.tenantId, tenantId),
+            eq(marketplaceAutoReviewRuns.userId, userId),
+            inArray(marketplaceAutoReviewRuns.id, runIds)
+          )
+        )) as ReconciliationRun[])
+    : [];
+  const authorizedRunIds = runs.map(run => run.id);
+
+  let stages: ReconciliationStage[] = [];
+  let workerRows: Array<{ runId: string | null; status: string }> = [];
+  let artifactRows: Array<{ runId: string; id: string }> = [];
+  let snapshots: ReconciliationSnapshot[] = [];
+  const providerPostIds = posts
+    .map(post => post.providerPostId)
+    .filter((id): id is string => Boolean(id));
+  if (includeContentHistory && providerPostIds.length) {
+    snapshots = (await db
+      .select({
+        providerPostId: socialPostAnalyticsSnapshots.providerPostId,
+        snapshotDate: socialPostAnalyticsSnapshots.snapshotDate,
+        publishedAt: socialPostAnalyticsSnapshots.publishedAt,
+        views: socialPostAnalyticsSnapshots.views,
+        likes: socialPostAnalyticsSnapshots.likes,
+        comments: socialPostAnalyticsSnapshots.comments,
+        shares: socialPostAnalyticsSnapshots.shares,
+        capturedAt: socialPostAnalyticsSnapshots.capturedAt,
+      })
+      .from(socialPostAnalyticsSnapshots)
+      .where(
+        and(
+          eq(socialPostAnalyticsSnapshots.tenantId, tenantId),
+          inArray(socialPostAnalyticsSnapshots.pageId, pageIds),
+          inArray(socialPostAnalyticsSnapshots.providerPostId, providerPostIds)
+        )
+      )
+      .orderBy(
+        desc(socialPostAnalyticsSnapshots.snapshotDate),
+        desc(socialPostAnalyticsSnapshots.capturedAt)
+      )
+      .limit(2_000)) as ReconciliationSnapshot[];
+  }
+  if (authorizedRunIds.length) {
+    [stages, workerRows, artifactRows] = await Promise.all([
+      db
+        .select({
+          runId: marketplaceAutoReviewStages.runId,
+          status: marketplaceAutoReviewStages.status,
+          outputJson: marketplaceAutoReviewStages.outputJson,
+        })
+        .from(marketplaceAutoReviewStages)
+        .where(
+          and(
+            inArray(marketplaceAutoReviewStages.runId, authorizedRunIds),
+            eq(marketplaceAutoReviewStages.stageKey, "render")
+          )
+        ) as Promise<ReconciliationStage[]>,
+      db
+        .select({
+          runId: sql<string>`${workerJobs.inputJson}->>'runId'`,
+          status: workerJobs.status,
+        })
+        .from(workerJobs)
+        .where(
+          and(
+            eq(workerJobs.tenantId, tenantId),
+            eq(workerJobs.jobType, "marketplace.auto_review.execute"),
+            inArray(
+              sql<string>`${workerJobs.inputJson}->>'runId'`,
+              authorizedRunIds
+            )
+          )
+        ) as Promise<Array<{ runId: string | null; status: string }>>,
+      db
+        .select({
+          runId: marketplaceAutoReviewArtifacts.runId,
+          id: marketplaceAutoReviewArtifacts.id,
+        })
+        .from(marketplaceAutoReviewArtifacts)
+        .where(
+          and(
+            inArray(marketplaceAutoReviewArtifacts.runId, authorizedRunIds),
+            eq(
+              marketplaceAutoReviewArtifacts.artifactKind,
+              "publishable_asset_package"
+            ),
+            eq(marketplaceAutoReviewArtifacts.status, "ready")
+          )
+        ) as Promise<Array<{ runId: string; id: string }>>,
+    ]);
+  }
+
+  const runsById = new Map<string, ReconciliationRun>(
+    runs.map(run => [run.id, run])
+  );
+  const stagesByRun = new Map<string, ReconciliationStage>(
+    stages.map(stage => [stage.runId, stage])
+  );
+  const activeWorkerRunIds = new Set(
+    workerRows
+      .filter(row => ACTIVE_WORKER_STATUSES.has(String(row.status)))
+      .map(row => row.runId)
+      .filter((runId): runId is string => Boolean(runId))
+  );
+  const artifactsByRun = new Map<string, number>();
+  for (const artifact of artifactRows) {
+    artifactsByRun.set(
+      artifact.runId,
+      (artifactsByRun.get(artifact.runId) ?? 0) + 1
+    );
+  }
+  const snapshotsByProviderPost = new Map<string, ReconciliationSnapshot>();
+  for (const snapshot of snapshots) {
+    if (!snapshotsByProviderPost.has(snapshot.providerPostId)) {
+      snapshotsByProviderPost.set(snapshot.providerPostId, snapshot);
+    }
+  }
+
+  return {
+    posts,
+    runsById,
+    stagesByRun,
+    activeWorkerRunIds,
+    artifactsByRun,
+    snapshotsByProviderPost,
+  };
+}
+
+export function buildCoverage(
+  pageIds: number[],
+  posts: PostReadRow[],
+  runsById: Map<
+    string,
+    { id: string; productId: string; status: string; currentStage: string }
+  >,
+  stagesByRun: Map<string, { status: string; outputJson: unknown }>,
+  activeWorkerRunIds: Set<string>,
+  days = 3
+): Map<number, SocialGrowthCoverageDay[]> {
+  const today = bangkokDate();
+  const coverage = new Map<number, SocialGrowthCoverageDay[]>();
+  for (const pageId of pageIds) {
+    coverage.set(
+      pageId,
+      Array.from({ length: days + 1 }, (_, index) => ({
+        date: addDays(today, index),
+        planned: 0,
+        production: 0,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 0,
+        unknown: 0,
+      }))
+    );
+  }
+
+  const byPageAndDate = (pageId: number, date: string | null) =>
+    date ? coverage.get(pageId)?.find(day => day.date === date) : undefined;
+  for (const post of posts) {
+    if (post.status === "published") {
+      const day = byPageAndDate(post.pageId, dateInBangkok(post.publishedAt));
+      if (day) day.published += 1;
+    }
+    const scheduledDate = dateInBangkok(post.scheduledAt);
+    const scheduledDay = byPageAndDate(post.pageId, scheduledDate);
+    if (scheduledDay && post.status === "scheduled") {
+      if (post.providerPostId) scheduledDay.scheduledVerified += 1;
+      else scheduledDay.scheduledUnverified += 1;
+    } else if (scheduledDay && post.status === "draft") {
+      scheduledDay.planned += 1;
+      if (isReadyToPublishPost(post)) scheduledDay.readyToPublish += 1;
+    } else if (
+      scheduledDay &&
+      !["published", "failed", "cancelled", "canceled"].includes(post.status)
+    ) {
+      scheduledDay.unknown += 1;
+    }
+  }
+
+  const pageRunIds = new Map<number, Set<string>>();
+  for (const post of posts) {
+    const runId = readText(record(post.metadata).autoReviewRunId);
+    if (!runId || !runsById.has(runId)) continue;
+    const ids = pageRunIds.get(post.pageId) ?? new Set<string>();
+    ids.add(runId);
+    pageRunIds.set(post.pageId, ids);
+  }
+  for (const [pageId, runIds] of pageRunIds) {
+    const todayRow = coverage.get(pageId)?.[0];
+    if (!todayRow) continue;
+    for (const runId of runIds) {
+      const stage = stagesByRun.get(runId);
+      if (stage && isVideoReadyStage(stage)) todayRow.videoReady += 1;
+      else if (activeWorkerRunIds.has(runId)) todayRow.production += 1;
+      else {
+        const run = runsById.get(runId);
+        if (
+          run &&
+          ["queued", "running", "waiting_provider", "processing"].includes(
+            run.status
+          )
+        ) {
+          todayRow.unknown += 1;
+        }
+      }
+    }
+  }
+
+  for (const pageDays of coverage.values()) {
+    for (const day of pageDays) {
+      const known =
+        day.planned +
+        day.production +
+        day.scheduledVerified +
+        day.scheduledUnverified +
+        day.readyToPublish +
+        day.videoReady +
+        day.published;
+      if (known === 0 && day.unknown === 0) day.missing = 1;
+    }
+  }
+  return coverage;
+}
+
+async function loadCoverageForPages(
+  tenantId: string,
+  userId: number,
+  pageIds: number[]
+) {
+  const reconciliation = await loadReconciliationData(
+    tenantId,
+    userId,
+    pageIds
+  );
+  return buildCoverage(
+    pageIds,
+    reconciliation.posts,
+    reconciliation.runsById,
+    reconciliation.stagesByRun,
+    reconciliation.activeWorkerRunIds
+  );
+}
+
+export async function getSocialGrowthOverview(
+  tenantId: string,
+  userId: number
+) {
+  const pages = await requireAuthorizedPages(tenantId, userId);
+  const pageIds = pages.map(page => page.id);
+  const accessByPage = new Map(pages.map(page => [page.id, page]));
+  const [readinessByPage, coverageByPage, unattributedPublishing] =
+    await Promise.all([
+      loadAnalyticsReadiness(tenantId, pageIds, accessByPage),
+      loadCoverageForPages(tenantId, userId, pageIds),
+      getUnattributedPublishingSummary(tenantId, userId),
+    ]);
+
+  const items = pages.map(page => {
+    const readiness = readinessByPage.get(page.id)!;
+    const coverage = coverageByPage.get(page.id) ?? [];
+    return {
+      ...readiness,
+      coverage,
+      needsAttention:
+        coverage.some(day => day.missing > 0 || day.unknown > 0) ||
+        readiness.analyticsFreshness === "stale" ||
+        readiness.analyticsAvailability === "unavailable",
+    };
+  });
+  return {
+    generatedAt: new Date().toISOString(),
+    timezone: "Asia/Bangkok",
+    horizonDays: 3,
+    pageCount: items.length,
+    pages: items,
+    totals: {
+      pagesNeedingAttention: items.filter(page => page.needsAttention).length,
+      pagesNeedingCoverage: items.filter(page =>
+        page.coverage.some(day => day.missing > 0 || day.unknown > 0)
+      ).length,
+      pagesWithStaleAnalytics: items.filter(
+        page => page.analyticsFreshness === "stale"
+      ).length,
+      pagesWithoutAnalytics: items.filter(
+        page => page.analyticsAvailability === "unavailable"
+      ).length,
+      productionJobs: items.reduce(
+        (sum, page) =>
+          sum + page.coverage.reduce((count, day) => count + day.production, 0),
+        0
+      ),
+      videoReadyJobs: items.reduce(
+        (sum, page) =>
+          sum + page.coverage.reduce((count, day) => count + day.videoReady, 0),
+        0
+      ),
+      readyToPublishPosts: items.reduce(
+        (sum, page) =>
+          sum +
+          page.coverage.reduce((count, day) => count + day.readyToPublish, 0),
+        0
+      ),
+    },
+    unattributedPublishing,
+  };
+}
+
+async function getUnattributedPublishingSummary(
+  tenantId: string,
+  userId: number
+) {
+  const db = await requireDb();
+  const [uploadPostStatusRows, uploadWorkerRows] = await Promise.all([
+    db
+      .select({
+        status: uploadPostJobs.status,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(uploadPostJobs)
+      .where(
+        and(
+          eq(uploadPostJobs.tenantId, tenantId),
+          eq(uploadPostJobs.userId, userId)
+        )
+      )
+      .groupBy(uploadPostJobs.status),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(workerJobs)
+      .where(
+        and(
+          eq(workerJobs.tenantId, tenantId),
+          eq(workerJobs.requestedByUserId, userId),
+          eq(workerJobs.jobType, "social.upload_post.publish"),
+          inArray(workerJobs.status, Array.from(ACTIVE_WORKER_STATUSES))
+        )
+      ),
+  ]);
+  return {
+    uploadPostJobs: uploadPostStatusRows.reduce(
+      (sum, row) => sum + row.count,
+      0
+    ),
+    uploadPostJobsByStatus: Object.fromEntries(
+      uploadPostStatusRows.map(row => [row.status, row.count])
+    ),
+    activeUploadWorkerJobs: uploadWorkerRows[0]?.count ?? 0,
+    attribution:
+      "Upload Post jobs do not have a confirmed Social Page foreign key and are kept outside per-Page coverage.",
+  };
+}
+
+async function loadPageSourceRows(
+  tenantId: string,
+  userId: number,
+  pageId: number
+) {
+  const db = await requireDb();
+  const page = await db
+    .select({
+      id: socialPages.id,
+      pageName: socialPages.pageName,
+      pageCategory: socialPages.pageCategory,
+    })
+    .from(socialPages)
+    .where(and(eq(socialPages.id, pageId), eq(socialPages.tenantId, tenantId)))
+    .limit(1);
+  if (!page[0])
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Social Page not found",
+    });
+
+  const today = bangkokDate();
+  const windowStart = subtractDays(today, DNA_WINDOW_DAYS - 1);
+  const [dailyRows, publishedRows] = await Promise.all([
+    db
+      .select({
+        metricDate: socialPageAnalyticsDaily.metricDate,
+        views: socialPageAnalyticsDaily.views,
+        likes: socialPageAnalyticsDaily.likes,
+        engagements: socialPageAnalyticsDaily.engagements,
+        follows: socialPageAnalyticsDaily.follows,
+        capturedAt: socialPageAnalyticsDaily.capturedAt,
+      })
+      .from(socialPageAnalyticsDaily)
+      .where(
+        and(
+          eq(socialPageAnalyticsDaily.tenantId, tenantId),
+          eq(socialPageAnalyticsDaily.pageId, pageId),
+          gte(socialPageAnalyticsDaily.metricDate, windowStart)
+        )
+      )
+      .orderBy(asc(socialPageAnalyticsDaily.metricDate)),
+    db
+      .select({
+        id: socialPosts.id,
+        providerPostId: socialPosts.providerPostId,
+        publishedAt: socialPosts.publishedAt,
+        contentText: socialPosts.contentText,
+        mediaRefs: socialPosts.mediaRefs,
+        metadata: socialPosts.metadata,
+      })
+      .from(socialPosts)
+      .where(
+        and(
+          eq(socialPosts.tenantId, tenantId),
+          eq(socialPosts.pageId, pageId),
+          eq(socialPosts.status, "published"),
+          gte(socialPosts.publishedAt, new Date(`${windowStart}T00:00:00.000Z`))
+        )
+      )
+      .orderBy(desc(socialPosts.publishedAt), desc(socialPosts.id))
+      .limit(PAGE_POST_LIMIT),
+  ]);
+
+  const providerPostIds = Array.from(
+    new Set(
+      publishedRows
+        .map(post => post.providerPostId)
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const snapshots = providerPostIds.length
+    ? await db
+        .select({
+          providerPostId: socialPostAnalyticsSnapshots.providerPostId,
+          snapshotDate: socialPostAnalyticsSnapshots.snapshotDate,
+          publishedAt: socialPostAnalyticsSnapshots.publishedAt,
+          views: socialPostAnalyticsSnapshots.views,
+          likes: socialPostAnalyticsSnapshots.likes,
+          comments: socialPostAnalyticsSnapshots.comments,
+          shares: socialPostAnalyticsSnapshots.shares,
+          mediaType: socialPostAnalyticsSnapshots.mediaType,
+          capturedAt: socialPostAnalyticsSnapshots.capturedAt,
+        })
+        .from(socialPostAnalyticsSnapshots)
+        .where(
+          and(
+            eq(socialPostAnalyticsSnapshots.tenantId, tenantId),
+            eq(socialPostAnalyticsSnapshots.pageId, pageId),
+            inArray(
+              socialPostAnalyticsSnapshots.providerPostId,
+              providerPostIds
+            ),
+            gte(socialPostAnalyticsSnapshots.snapshotDate, windowStart)
+          )
+        )
+        .orderBy(
+          desc(socialPostAnalyticsSnapshots.snapshotDate),
+          desc(socialPostAnalyticsSnapshots.capturedAt)
+        )
+    : [];
+
+  const snapshotsByPost = new Map<string, (typeof snapshots)[number]>();
+  for (const snapshot of snapshots) {
+    if (!snapshotsByPost.has(snapshot.providerPostId))
+      snapshotsByPost.set(snapshot.providerPostId, snapshot);
+  }
+  const runIds = Array.from(
+    new Set(
+      publishedRows
+        .map(post => readText(record(post.metadata).autoReviewRunId))
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const linkedRuns = runIds.length
+    ? await db
+        .select({
+          id: marketplaceAutoReviewRuns.id,
+          productId: marketplaceAutoReviewRuns.productId,
+        })
+        .from(marketplaceAutoReviewRuns)
+        .where(
+          and(
+            eq(marketplaceAutoReviewRuns.tenantId, tenantId),
+            eq(marketplaceAutoReviewRuns.userId, userId),
+            inArray(marketplaceAutoReviewRuns.id, runIds)
+          )
+        )
+    : [];
+  const linkedProductIds = Array.from(
+    new Set(linkedRuns.map(run => run.productId))
+  );
+  const categories = linkedProductIds.length
+    ? await db
+        .select({
+          category: marketplaceProducts.productCategory,
+          productId: marketplaceProducts.id,
+        })
+        .from(marketplaceProducts)
+        .where(
+          and(
+            inArray(marketplaceProducts.id, linkedProductIds),
+            or(
+              eq(marketplaceProducts.tenantId, tenantId),
+              and(
+                eq(marketplaceProducts.userId, userId),
+                isNull(marketplaceProducts.tenantId)
+              )
+            )
+          )
+        )
+    : [];
+
+  const formatMix: Record<string, number> = {};
+  for (const post of publishedRows) {
+    const metadata = record(post.metadata);
+    const format =
+      readText(metadata.publicationFormat) ??
+      readText(record(metadata.snapshot).publicationFormat) ??
+      (post.mediaRefs?.length ? "media_post" : "unknown");
+    formatMix[format] = (formatMix[format] ?? 0) + 1;
+  }
+  const categoryCounts = new Map<string, number>();
+  for (const row of categories) {
+    if (row.category)
+      categoryCounts.set(
+        row.category,
+        (categoryCounts.get(row.category) ?? 0) + 1
+      );
+  }
+  const topProductCategories = Array.from(categoryCounts.entries())
+    .sort(
+      (left, right) => right[1] - left[1] || left[0].localeCompare(right[0])
+    )
+    .slice(0, 8)
+    .map(([category]) => category);
+  const evidence = [
+    {
+      source: "social_page_analytics_daily",
+      sampleCount: dailyRows.length,
+      from: dailyRows[0]?.metricDate ?? null,
+      to: dailyRows.at(-1)?.metricDate ?? null,
+      fields: ["views", "likes", "engagements", "follows"],
+    },
+    {
+      source: "social_post_analytics_snapshots",
+      sampleCount: snapshotsByPost.size,
+      from: snapshots.length
+        ? snapshots.reduce(
+            (first, row) =>
+              row.snapshotDate < first ? row.snapshotDate : first,
+            snapshots[0].snapshotDate
+          )
+        : null,
+      to: snapshots.length
+        ? snapshots.reduce(
+            (last, row) => (row.snapshotDate > last ? row.snapshotDate : last),
+            snapshots[0].snapshotDate
+          )
+        : null,
+      fields: ["views", "likes", "comments", "shares", "publishedAt"],
+    },
+    {
+      source: "social_posts",
+      sampleCount: publishedRows.length,
+      from: publishedRows.length
+        ? dateInBangkok(publishedRows.at(-1)?.publishedAt)
+        : null,
+      to: publishedRows.length
+        ? dateInBangkok(publishedRows[0]?.publishedAt)
+        : null,
+      fields: ["status", "publishedAt", "providerPostId", "mediaRefs"],
+    },
+  ];
+  const rawMetrics = {
+    dailyRows: dailyRows.map(row => ({
+      date: row.metricDate,
+      views: row.views,
+      likes: row.likes,
+      engagements: row.engagements,
+      follows: row.follows,
+      capturedAt: row.capturedAt.toISOString(),
+    })),
+    posts: publishedRows.map(post => ({
+      id: post.id,
+      providerPostId: post.providerPostId,
+      publishedAt: toIso(post.publishedAt),
+      format: readText(record(post.metadata).publicationFormat),
+      metrics: post.providerPostId
+        ? (snapshotsByPost.get(post.providerPostId) ?? null)
+        : null,
+      linkedRunId: readText(record(post.metadata).autoReviewRunId),
+    })),
+    categories,
+  };
+  const latestViews = Array.from(snapshotsByPost.values()).map(row =>
+    metricValue(row.views)
+  );
+  const latestLikes = Array.from(snapshotsByPost.values()).map(row =>
+    metricValue(row.likes)
+  );
+  const normalizedViewsPerDay = Array.from(snapshotsByPost.values()).map(
+    row => {
+      const publishedAt =
+        row.publishedAt instanceof Date
+          ? row.publishedAt
+          : row.publishedAt
+            ? new Date(row.publishedAt)
+            : null;
+      const ageDays = postAgeDays(row.snapshotDate, publishedAt);
+      if (ageDays === null || row.views === null) return null;
+      return Number(row.views) / ageDays;
+    }
+  );
+  const sourceDigest = stableDigest({
+    page: page[0],
+    windowStart,
+    windowEnd: today,
+    daily: rawMetrics.dailyRows,
+    posts: rawMetrics.posts.map(post => ({
+      ...post,
+      metrics: post.metrics
+        ? {
+            date: post.metrics.snapshotDate,
+            views: post.metrics.views,
+            likes: post.metrics.likes,
+            comments: post.metrics.comments,
+            shares: post.metrics.shares,
+          }
+        : null,
+    })),
+    categories,
+  });
+  const observed: SocialPageDnaObserved = {
+    pageIdentity: { name: page[0].pageName, category: page[0].pageCategory },
+    window: { from: windowStart, to: today, days: DNA_WINDOW_DAYS },
+    metrics: {
+      views: metric(
+        dailyRows.map(row => metricValue(row.views)),
+        "social_page_analytics_daily",
+        dailyRows.length
+      ),
+      likes: metric(
+        dailyRows.map(row => metricValue(row.likes)),
+        "social_page_analytics_daily",
+        dailyRows.length
+      ),
+      engagements: metric(
+        dailyRows.map(row => metricValue(row.engagements)),
+        "social_page_analytics_daily",
+        dailyRows.length
+      ),
+      follows: metric(
+        dailyRows.map(row => metricValue(row.follows)),
+        "social_page_analytics_daily",
+        dailyRows.length
+      ),
+      averageViewsPerPost: averageMetric(
+        latestViews,
+        "latest social_post_analytics_snapshots per provider post"
+      ),
+      averageLikesPerPost: averageMetric(
+        latestLikes,
+        "latest social_post_analytics_snapshots per provider post"
+      ),
+      ageNormalizedViewsPerPostDay: averageMetric(
+        normalizedViewsPerDay,
+        "latest post views divided by published age in days"
+      ),
+    },
+    content: {
+      publishedPosts: publishedRows.length,
+      snapshotPosts: snapshotsByPost.size,
+      formatMix,
+      topProductCategories,
+      unknownAttributionPosts: publishedRows.filter(
+        post =>
+          !readText(record(post.metadata).autoReviewRunId) ||
+          !linkedRuns.some(
+            run => run.id === readText(record(post.metadata).autoReviewRunId)
+          )
+      ).length,
+    },
+    evidence,
+  };
+  const knownEvidence =
+    dailyRows.length + snapshotsByPost.size + publishedRows.length;
+  const confidence =
+    knownEvidence === 0
+      ? "unavailable"
+      : dailyRows.length >= 14 && snapshotsByPost.size >= 5
+        ? "high"
+        : dailyRows.length > 0 || snapshotsByPost.size >= 3
+          ? "medium"
+          : "low";
+  return {
+    observed,
+    sourceDigest,
+    windowStart,
+    windowEnd: today,
+    confidence,
+    latestPosts: publishedRows,
+    snapshotsByPost,
+    linkedRuns,
+  };
+}
+
+function defaultGrowthStrategy(
+  observed: SocialPageDnaObserved
+): SocialGrowthStrategy {
+  return socialGrowthStrategySchema.parse({
+    pageIdentity: observed.pageIdentity.name,
+    primaryContentCategories: observed.pageIdentity.category
+      ? [observed.pageIdentity.category]
+      : observed.content.topProductCategories.slice(0, 3),
+    productCategoryPreferences: observed.content.topProductCategories,
+    publishingFrequencyPerWeek: observed.content.publishedPosts
+      ? (observed.content.publishedPosts / Math.max(1, observed.window.days)) *
+        7
+      : null,
+    mediaFormatPreferences: Object.entries(observed.content.formatMix)
+      .filter(([format]) => format !== "unknown")
+      .sort((left, right) => right[1] - left[1])
+      .map(([format]) => format)
+      .slice(0, 5),
+    userOverrides: {},
+  });
+}
+
+function strategyReadModel(
+  strategy: {
+    version: number;
+    basedOnDnaVersion: number | null;
+    strategyJson: unknown;
+    origin: string;
+    createdAt: Date;
+  } | null,
+  observed: SocialPageDnaObserved
+) {
+  return strategy
+    ? {
+        version: strategy.version,
+        basedOnDnaVersion: strategy.basedOnDnaVersion,
+        origin: strategy.origin,
+        generatedAt: strategy.createdAt.toISOString(),
+        strategy: socialGrowthStrategySchema.parse(strategy.strategyJson),
+      }
+    : {
+        version: null,
+        basedOnDnaVersion: null,
+        origin: "suggested" as const,
+        generatedAt: null,
+        strategy: defaultGrowthStrategy(observed),
+      };
+}
+
+async function ensureSuggestedStrategy(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  dnaVersion: number;
+  observed: SocialPageDnaObserved;
+}) {
+  const db = await requireDb();
+  return db.transaction(async tx => {
+    await tx.execute(
+      sql`SELECT "id" FROM "social_pages" WHERE "id" = ${input.pageId} AND "tenantId" = ${input.tenantId} FOR UPDATE`
+    );
+    const [current] = await tx
+      .select()
+      .from(socialPageGrowthStrategies)
+      .where(
+        and(
+          eq(socialPageGrowthStrategies.tenantId, input.tenantId),
+          eq(socialPageGrowthStrategies.pageId, input.pageId),
+          eq(socialPageGrowthStrategies.isCurrent, true)
+        )
+      )
+      .orderBy(desc(socialPageGrowthStrategies.version))
+      .limit(1);
+    if (current?.origin === "user_edited") return current;
+    if (current?.basedOnDnaVersion === input.dnaVersion) return current;
+
+    await tx
+      .update(socialPageGrowthStrategies)
+      .set({ isCurrent: false })
+      .where(
+        and(
+          eq(socialPageGrowthStrategies.tenantId, input.tenantId),
+          eq(socialPageGrowthStrategies.pageId, input.pageId),
+          eq(socialPageGrowthStrategies.isCurrent, true)
+        )
+      );
+    const [latest] = await tx
+      .select({ version: max(socialPageGrowthStrategies.version) })
+      .from(socialPageGrowthStrategies)
+      .where(
+        and(
+          eq(socialPageGrowthStrategies.tenantId, input.tenantId),
+          eq(socialPageGrowthStrategies.pageId, input.pageId)
+        )
+      );
+    const version = (latest?.version ?? 0) + 1;
+    const strategy = defaultGrowthStrategy(input.observed);
+    const [created] = await tx
+      .insert(socialPageGrowthStrategies)
+      .values({
+        tenantId: input.tenantId,
+        pageId: input.pageId,
+        version,
+        basedOnDnaVersion: input.dnaVersion,
+        strategyJson: strategy,
+        origin: "generated",
+        isCurrent: true,
+        createdByUserId: input.userId,
+      })
+      .returning();
+    const traceId = stableDigest([
+      input.tenantId,
+      input.userId,
+      input.pageId,
+      "social_growth_strategy_generated",
+      version,
+    ]).slice(0, 32);
+    await tx.insert(apiAuditEvents).values({
+      traceId,
+      eventType: "social_growth_strategy_generated",
+      userId: input.userId,
+      endpoint: "/api/trpc/socialGrowth.refreshDna",
+      statusCode: 200,
+      metadata: {
+        tenantId: input.tenantId,
+        pageId: input.pageId,
+        version,
+        dnaVersion: input.dnaVersion,
+        origin: "deterministic_observed_data",
+      },
+    });
+    return created;
+  });
+}
+
+export async function getSocialGrowthPage(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+}) {
+  const access = await requireAuthorizedPage(
+    input.tenantId,
+    input.userId,
+    input.pageId
+  );
+  const db = await requireDb();
+  const [
+    { observed, sourceDigest, windowStart, windowEnd, confidence },
+    snapshots,
+    strategies,
+    reconciliation,
+    readinessByPage,
+    unattributedPublishing,
+  ] = await Promise.all([
+    loadPageSourceRows(input.tenantId, input.userId, input.pageId),
+    db
+      .select()
+      .from(socialPageDnaSnapshots)
+      .where(
+        and(
+          eq(socialPageDnaSnapshots.tenantId, input.tenantId),
+          eq(socialPageDnaSnapshots.pageId, input.pageId)
+        )
+      )
+      .orderBy(desc(socialPageDnaSnapshots.version))
+      .limit(1),
+    db
+      .select()
+      .from(socialPageGrowthStrategies)
+      .where(
+        and(
+          eq(socialPageGrowthStrategies.tenantId, input.tenantId),
+          eq(socialPageGrowthStrategies.pageId, input.pageId),
+          eq(socialPageGrowthStrategies.isCurrent, true)
+        )
+      )
+      .orderBy(desc(socialPageGrowthStrategies.version))
+      .limit(1),
+    loadReconciliationData(input.tenantId, input.userId, [input.pageId], true),
+    loadAnalyticsReadiness(
+      input.tenantId,
+      [input.pageId],
+      new Map([[input.pageId, access]])
+    ),
+    getUnattributedPublishingSummary(input.tenantId, input.userId),
+  ]);
+  const storedDna = snapshots[0];
+  const sourceIsCurrent = storedDna?.sourceDigest === sourceDigest;
+  const dna: SocialPageDnaReadModel = {
+    version: sourceIsCurrent ? storedDna.version : null,
+    generatedAt: sourceIsCurrent ? storedDna.createdAt.toISOString() : null,
+    sourceDigest,
+    confidence,
+    observed,
+    hypotheses: null,
+    hypothesisStatus: "not_requested",
+    userOverrides: sourceIsCurrent ? record(storedDna.userOverridesJson) : {},
+  };
+  const currentStrategy = strategies[0] ?? null;
+  const growthStrategy = strategyReadModel(currentStrategy, observed);
+  const coverageByPage = buildCoverage(
+    [input.pageId],
+    reconciliation.posts,
+    reconciliation.runsById,
+    reconciliation.stagesByRun,
+    reconciliation.activeWorkerRunIds
+  );
+
+  const catalogRows = await db
+    .select({
+      id: marketplaceProducts.id,
+      productName: marketplaceProducts.productName,
+      productCategory: marketplaceProducts.productCategory,
+      brand: marketplaceProducts.brand,
+      status: marketplaceProducts.status,
+      updatedAt: marketplaceProducts.updatedAt,
+    })
+    .from(marketplaceProducts)
+    .where(
+      and(
+        or(
+          eq(marketplaceProducts.tenantId, input.tenantId),
+          and(
+            eq(marketplaceProducts.userId, input.userId),
+            isNull(marketplaceProducts.tenantId)
+          )
+        )
+      )
+    )
+    .orderBy(desc(marketplaceProducts.updatedAt))
+    .limit(1_000);
+  const runIdsByProduct = new Map<string, string[]>();
+  const pagePostsByRun = new Map<string, PostReadRow[]>();
+  for (const post of reconciliation.posts) {
+    const runId = readText(record(post.metadata).autoReviewRunId);
+    const run = runId ? reconciliation.runsById.get(runId) : null;
+    if (!run) continue;
+    const ids = runIdsByProduct.get(run.productId) ?? [];
+    if (!ids.includes(run.id)) ids.push(run.id);
+    runIdsByProduct.set(run.productId, ids);
+    const runPosts = pagePostsByRun.get(run.id) ?? [];
+    runPosts.push(post);
+    pagePostsByRun.set(run.id, runPosts);
+  }
+
+  const inventory: SocialGrowthProductInventoryItem[] = catalogRows.map(
+    product => {
+      const runIds = runIdsByProduct.get(product.id) ?? [];
+      const runRows = runIds
+        .map(runId => reconciliation.runsById.get(runId))
+        .filter((run): run is NonNullable<typeof run> => Boolean(run));
+      const linkedPosts = runIds.flatMap(
+        runId => pagePostsByRun.get(runId) ?? []
+      );
+      const isPublished = linkedPosts.some(
+        post => post.status === "published" && Boolean(post.providerPostId)
+      );
+      const isReadyToPublish = linkedPosts.some(post =>
+        isReadyToPublishPost(post)
+      );
+      const isVideoReady = runIds.some(runId => {
+        const stage = reconciliation.stagesByRun.get(runId);
+        return stage ? isVideoReadyStage(stage) : false;
+      });
+      const isActive = runIds.some(runId =>
+        reconciliation.activeWorkerRunIds.has(runId)
+      );
+      const pageState: SocialGrowthProductInventoryItem["pageState"] = isActive
+        ? "active_production"
+        : isVideoReady
+          ? "video_ready"
+          : isReadyToPublish
+            ? "ready_to_publish"
+            : isPublished
+              ? "published"
+              : runRows.length
+                ? "previously_produced"
+                : "new_to_page";
+      const lastActivity =
+        runRows
+          .map(run => run.updatedAt)
+          .sort((left, right) => right.getTime() - left.getTime())[0] ??
+        product.updatedAt;
+      return {
+        productId: product.id,
+        productName: product.productName,
+        category: product.productCategory,
+        brand: product.brand,
+        catalogStatus: product.status,
+        pageState,
+        linkedRunCount: runRows.length,
+        lastActivityAt: toIso(lastActivity),
+        attribution: runRows.length ? "page_linked" : "catalog_only",
+      };
+    }
+  );
+
+  const productNameById = new Map(
+    catalogRows.map(product => [product.id, product.productName])
+  );
+  const contentPosts = reconciliation.posts.slice(0, CONTENT_MEMORY_LIMIT);
+  const memory: SocialGrowthContentMemoryEntry[] = contentPosts.map(post => {
+    const postMetadata = record(post.metadata);
+    const runId = readText(postMetadata.autoReviewRunId);
+    const run = runId ? reconciliation.runsById.get(runId) : null;
+    const runMetadata = record(run?.metadataJson);
+    const details = { ...runMetadata, ...postMetadata };
+    const contentProvenance = record(details.contentProvenance);
+    const isVerifiedContentField = (key: string) =>
+      contentProvenance[key] === "source_fact" ||
+      contentProvenance[key] === "user_override";
+    const snapshot = post.providerPostId
+      ? reconciliation.snapshotsByProviderPost.get(post.providerPostId)
+      : null;
+    const ageDays = snapshot
+      ? postAgeDays(snapshot.snapshotDate, post.publishedAt)
+      : null;
+    const hasRun = Boolean(run);
+    return {
+      socialPostId: post.id,
+      runId: run?.id ?? null,
+      productId: run?.productId ?? null,
+      productName: run ? (productNameById.get(run.productId) ?? null) : null,
+      status: post.status,
+      publishedAt: toIso(post.publishedAt),
+      scheduledAt: toIso(post.scheduledAt),
+      providerPostId: post.providerPostId,
+      contentMode: readText(details.contentMode),
+      reviewFormat: readText(details.reviewFormat),
+      contentTopic: isVerifiedContentField("contentTopic")
+        ? readText(details.contentTopic)
+        : null,
+      contentKeywords: isVerifiedContentField("contentKeywords")
+        ? readTextArray(details.contentKeywords)
+        : [],
+      contentAngle: isVerifiedContentField("contentAngle")
+        ? readText(details.contentAngle)
+        : null,
+      emotionalTone: readText(details.emotionalTone),
+      storyStructure: readText(details.storyStructure),
+      characterReferences: readTextArray(
+        details.characterSeriesIds ?? details.characterReferences
+      ),
+      artifactCount: run ? (reconciliation.artifactsByRun.get(run.id) ?? 0) : 0,
+      performance: {
+        views: snapshot?.views ?? null,
+        likes: snapshot?.likes ?? null,
+        comments: snapshot?.comments ?? null,
+        shares: snapshot?.shares ?? null,
+        snapshotDate: snapshot?.snapshotDate ?? null,
+        ageDays,
+      },
+      provenance: {
+        contentMode:
+          readText(details.contentMode) && hasRun ? "source_fact" : "unknown",
+        reviewFormat:
+          readText(details.reviewFormat) && hasRun ? "source_fact" : "unknown",
+        contentTopic: isVerifiedContentField("contentTopic")
+          ? contentProvenance.contentTopic === "user_override"
+            ? "user_override"
+            : "source_fact"
+          : "unknown",
+        contentKeywords: isVerifiedContentField("contentKeywords")
+          ? contentProvenance.contentKeywords === "user_override"
+            ? "user_override"
+            : "source_fact"
+          : "unknown",
+        contentAngle: isVerifiedContentField("contentAngle")
+          ? contentProvenance.contentAngle === "user_override"
+            ? "user_override"
+            : "source_fact"
+          : "unknown",
+        emotionalTone:
+          readText(details.emotionalTone) && hasRun ? "source_fact" : "unknown",
+        storyStructure:
+          readText(details.storyStructure) && hasRun
+            ? "source_fact"
+            : "unknown",
+        characterReferences:
+          readTextArray(
+            details.characterSeriesIds ?? details.characterReferences
+          ).length && hasRun
+            ? "source_fact"
+            : "unknown",
+      },
+    };
+  });
+  const pageInventory = inventory.filter(
+    item => item.attribution === "page_linked"
+  );
+  const inventorySummary = {
+    catalogProducts: inventory.length,
+    pageLinkedProducts: pageInventory.length,
+    newToPage: inventory.filter(item => item.pageState === "new_to_page")
+      .length,
+    activeProduction: inventory.filter(
+      item => item.pageState === "active_production"
+    ).length,
+    videoReady: inventory.filter(item => item.pageState === "video_ready")
+      .length,
+    readyToPublish: inventory.filter(
+      item => item.pageState === "ready_to_publish"
+    ).length,
+    previouslyProduced: inventory.filter(item =>
+      ["published", "previously_produced"].includes(item.pageState)
+    ).length,
+    returnedProducts: Math.min(inventory.length, INVENTORY_LIMIT),
+    attributionNote:
+      "Page links are confirmed only through social_posts.metadata.autoReviewRunId; catalog-only products are not inferred as Page history.",
+  };
+
+  return {
+    page: {
+      pageId: input.pageId,
+      pageName: access.label,
+      canAnalyze: access.canAnalyze,
+      missingScopes: access.missingScopes,
+      readiness: readinessByPage.get(input.pageId),
+    },
+    dna,
+    growthStrategy,
+    coverage: coverageByPage.get(input.pageId) ?? [],
+    unattributedPublishing,
+    productInventory: {
+      summary: inventorySummary,
+      items: inventory.slice(0, INVENTORY_LIMIT),
+    },
+    contentMemory: {
+      items: memory,
+      returnedCount: memory.length,
+      unknownAttributionCount: contentPosts.filter(
+        post => !runsByIdForPost(post, reconciliation.runsById)
+      ).length,
+      note: "Content topics, keywords, and angles remain unverified unless their source explicitly records provenance.",
+    },
+    evidenceWindow: { from: windowStart, to: windowEnd },
+  };
+}
+
+function runsByIdForPost(
+  post: PostReadRow,
+  runsById: Map<string, unknown>
+): boolean {
+  const runId = readText(record(post.metadata).autoReviewRunId);
+  return Boolean(runId && runsById.has(runId));
+}
+
+export async function refreshSocialPageDna(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+}) {
+  await requireAuthorizedPage(input.tenantId, input.userId, input.pageId);
+  const db = await requireDb();
+  const source = await loadPageSourceRows(
+    input.tenantId,
+    input.userId,
+    input.pageId
+  );
+  const result = await db.transaction(async tx => {
+    await tx.execute(
+      sql`SELECT "id" FROM "social_pages" WHERE "id" = ${input.pageId} AND "tenantId" = ${input.tenantId} FOR UPDATE`
+    );
+    const [existing] = await tx
+      .select()
+      .from(socialPageDnaSnapshots)
+      .where(
+        and(
+          eq(socialPageDnaSnapshots.tenantId, input.tenantId),
+          eq(socialPageDnaSnapshots.pageId, input.pageId),
+          eq(socialPageDnaSnapshots.sourceDigest, source.sourceDigest)
+        )
+      )
+      .limit(1);
+    if (existing) return { snapshot: existing, idempotent: true };
+    const [latest] = await tx
+      .select({ version: max(socialPageDnaSnapshots.version) })
+      .from(socialPageDnaSnapshots)
+      .where(
+        and(
+          eq(socialPageDnaSnapshots.tenantId, input.tenantId),
+          eq(socialPageDnaSnapshots.pageId, input.pageId)
+        )
+      );
+    const version = (latest?.version ?? 0) + 1;
+    const [snapshot] = await tx
+      .insert(socialPageDnaSnapshots)
+      .values({
+        tenantId: input.tenantId,
+        pageId: input.pageId,
+        version,
+        sourceDigest: source.sourceDigest,
+        sourceWindowStart: source.windowStart,
+        sourceWindowEnd: source.windowEnd,
+        observedJson: source.observed,
+        hypothesesJson: null,
+        hypothesisStatus: "not_requested",
+        userOverridesJson: {},
+        confidence: source.confidence,
+        evidenceJson: source.observed.evidence,
+        algorithmVersion: "page-dna-v1",
+        createdByUserId: input.userId,
+      })
+      .returning();
+    const traceId = stableDigest([
+      input.tenantId,
+      input.userId,
+      input.pageId,
+      "social_growth_dna_refreshed",
+      version,
+    ]).slice(0, 32);
+    await tx.insert(apiAuditEvents).values({
+      traceId,
+      eventType: "social_growth_dna_refreshed",
+      userId: input.userId,
+      endpoint: "/api/trpc/socialGrowth.refreshDna",
+      statusCode: 200,
+      metadata: {
+        tenantId: input.tenantId,
+        pageId: input.pageId,
+        version,
+        sourceDigest: source.sourceDigest,
+        confidence: source.confidence,
+      },
+    });
+    return { snapshot, idempotent: false };
+  });
+  const snapshot = result.snapshot;
+  const currentStrategy = await ensureSuggestedStrategy({
+    tenantId: input.tenantId,
+    userId: input.userId,
+    pageId: input.pageId,
+    dnaVersion: snapshot.version,
+    observed: source.observed,
+  });
+  return {
+    version: snapshot.version,
+    sourceDigest: snapshot.sourceDigest,
+    confidence: snapshot.confidence,
+    generatedAt: snapshot.createdAt.toISOString(),
+    strategyVersion: currentStrategy?.version ?? null,
+    idempotent: result.idempotent,
+  };
+}
+
+export async function saveSocialGrowthStrategy(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  expectedVersion: number | null;
+  strategy: SocialGrowthStrategy;
+}) {
+  await requireAuthorizedPage(input.tenantId, input.userId, input.pageId);
+  const strategy = socialGrowthStrategySchema.parse(input.strategy);
+  const db = await requireDb();
+  return db.transaction(async tx => {
+    await tx.execute(
+      sql`SELECT "id" FROM "social_pages" WHERE "id" = ${input.pageId} AND "tenantId" = ${input.tenantId} FOR UPDATE`
+    );
+    const [current] = await tx
+      .select()
+      .from(socialPageGrowthStrategies)
+      .where(
+        and(
+          eq(socialPageGrowthStrategies.tenantId, input.tenantId),
+          eq(socialPageGrowthStrategies.pageId, input.pageId),
+          eq(socialPageGrowthStrategies.isCurrent, true)
+        )
+      )
+      .orderBy(desc(socialPageGrowthStrategies.version))
+      .limit(1);
+    const currentVersion = current?.version ?? null;
+    if (currentVersion !== input.expectedVersion) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "Growth Strategy changed. Reload the page and try again.",
+      });
+    }
+    const [latest] = await tx
+      .select({ version: max(socialPageGrowthStrategies.version) })
+      .from(socialPageGrowthStrategies)
+      .where(
+        and(
+          eq(socialPageGrowthStrategies.tenantId, input.tenantId),
+          eq(socialPageGrowthStrategies.pageId, input.pageId)
+        )
+      );
+    const version = (latest?.version ?? 0) + 1;
+    const [latestDna] = await tx
+      .select({ version: max(socialPageDnaSnapshots.version) })
+      .from(socialPageDnaSnapshots)
+      .where(
+        and(
+          eq(socialPageDnaSnapshots.tenantId, input.tenantId),
+          eq(socialPageDnaSnapshots.pageId, input.pageId)
+        )
+      );
+    await tx
+      .update(socialPageGrowthStrategies)
+      .set({ isCurrent: false })
+      .where(
+        and(
+          eq(socialPageGrowthStrategies.tenantId, input.tenantId),
+          eq(socialPageGrowthStrategies.pageId, input.pageId),
+          eq(socialPageGrowthStrategies.isCurrent, true)
+        )
+      );
+    const [saved] = await tx
+      .insert(socialPageGrowthStrategies)
+      .values({
+        tenantId: input.tenantId,
+        pageId: input.pageId,
+        version,
+        basedOnDnaVersion: latestDna?.version ?? null,
+        strategyJson: strategy,
+        origin: "user_edited",
+        isCurrent: true,
+        createdByUserId: input.userId,
+      })
+      .returning();
+    const traceId = stableDigest([
+      input.tenantId,
+      input.userId,
+      input.pageId,
+      "social_growth_strategy_saved",
+      version,
+    ]).slice(0, 32);
+    await tx.insert(apiAuditEvents).values({
+      traceId,
+      eventType: "social_growth_strategy_saved",
+      userId: input.userId,
+      endpoint: "/api/trpc/socialGrowth.saveStrategy",
+      statusCode: 200,
+      metadata: {
+        tenantId: input.tenantId,
+        pageId: input.pageId,
+        version,
+        expectedVersion: input.expectedVersion,
+        changedFields: Object.keys(strategy),
+      },
+    });
+    return {
+      version: saved.version,
+      basedOnDnaVersion: saved.basedOnDnaVersion,
+      origin: saved.origin,
+      generatedAt: saved.createdAt.toISOString(),
+      strategy: socialGrowthStrategySchema.parse(saved.strategyJson),
+    };
+  });
+}

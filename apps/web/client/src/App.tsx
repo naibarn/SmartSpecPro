@@ -250,6 +250,7 @@ const SocialChannels = lazy(() => import("./pages/SocialChannels"));
 const SocialInbox = lazy(() => import("./pages/SocialInbox"));
 const SocialPublishing = lazy(() => import("./pages/SocialPublishing"));
 const SocialAnalytics = lazy(() => import("./pages/SocialAnalytics"));
+const SocialGrowth = lazy(() => import("./pages/SocialGrowth"));
 const SocialModeration = lazy(() => import("./pages/SocialModeration"));
 const SocialAutomation = lazy(() => import("./pages/SocialAutomation"));
 const Notifications = lazy(() => import("./pages/Notifications"));
@@ -1181,6 +1182,11 @@ function Router() {
           <Route path="/social/analytics">
             <RequireAuth>
               <SocialAnalytics />
+            </RequireAuth>
+          </Route>
+          <Route path="/social/growth">
+            <RequireAuth>
+              <SocialGrowth />
             </RequireAuth>
           </Route>
           <Route path="/social/moderation">

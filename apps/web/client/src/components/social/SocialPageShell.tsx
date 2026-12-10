@@ -7,6 +7,7 @@ import {
   BarChart3,
   ShieldAlert,
   Workflow,
+  TrendingUp,
 } from "lucide-react";
 import { useLocation } from "wouter";
 
@@ -20,6 +21,7 @@ const SOCIAL_NAV_ITEMS = [
   { labelKey: "shell.nav.inbox", path: "/social/inbox", icon: MessageCircle },
   { labelKey: "shell.nav.publishing", path: "/social/publishing", icon: Megaphone },
   { labelKey: "shell.nav.analytics", path: "/social/analytics", icon: BarChart3 },
+  { labelKey: "shell.nav.growth", path: "/social/growth", icon: TrendingUp },
   { labelKey: "shell.nav.moderation", path: "/social/moderation", icon: ShieldAlert },
   { labelKey: "shell.nav.automation", path: "/social/automation", icon: Workflow },
 ] as const;
