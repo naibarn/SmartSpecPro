@@ -11,7 +11,12 @@
     "section-02-versioned-page-context",
     "section-03-source-read-models-and-coverage",
     "section-04-tenant-api-and-growth-ui",
-    "section-05-dev-migration-deploy-and-evidence"
+    "section-05-dev-migration-deploy-and-evidence",
+    "section-06-product-keyword-intelligence",
+    "section-07-daily-content-planning",
+    "section-08-auto-review-context-and-preparation",
+    "section-09-continuous-feedback-and-automation",
+    "section-10-final-validation-and-acceptance"
   ],
   "sections_state": {
     "section-01-runtime-data-audit": {
@@ -45,8 +50,36 @@
       "merged_main_sha": "4de27a1ac05ca82284a0e17524080dd84e69099f"
     },
     "section-06-product-keyword-intelligence": {
+      "status": "checkpointed",
+      "next_action": "Phase 2 is integrated at 5907833; migration 0472 applied to local development smartspec with SUCCEEDED canonical receipt. Start Section 07 by designing idempotent daily plans and action lifecycle over existing coverage and Auto Review/publishing jobs.",
+      "checkpoint_sha": "59078335633967987f3077b4d5634c3704cbb264",
+      "merged_main_sha": "59078335633967987f3077b4d5634c3704cbb264"
+    },
+    "section-07-daily-content-planning": {
+      "status": "checkpointed",
+      "next_action": "Daily plan and action lifecycle are integrated; migrations 0473–0474 applied to local development smartspec; focused tests passed. Continue with the already integrated Auto Review context and opt-in automation sections before final acceptance.",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+      "checkpoint_sha": "a969572daabfbe25e55ce72eca7dfa536f0f6e51",
+      "merged_main_sha": "a969572daabfbe25e55ce72eca7dfa536f0f6e51"
+    },
+    "section-08-auto-review-context-and-preparation": {
+      "checkpoint_sha": "a969572daabfbe25e55ce72eca7dfa536f0f6e51",
+      "status": "checkpointed",
+      "merged_main_sha": "a969572daabfbe25e55ce72eca7dfa536f0f6e51",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+      "next_action": "Optional Social Growth context now reaches the existing Auto Review pipeline; invalid context falls back to the legacy request. Verify exact-SHA deployment and final browser acceptance in section 10."
+    },
+    "section-09-continuous-feedback-and-automation": {
+      "checkpoint_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+      "status": "checkpointed",
+      "merged_main_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+      "next_action": "Section 09 implementation and optional analytics-source degradation fix are integrated/deployed at 3a003a3. Continue Section 10 by reconciling criterion-specific partials and run one consolidated authenticated browser/runtime acceptance round at the end."
+    },
+    "section-10-final-validation-and-acceptance": {
       "status": "in_progress",
-      "next_action": "Inspect Marketplace snapshot and Companion contracts; implement additive Product and Product × Page control state, keyword evidence provenance, and short-lived handoff using existing sources."
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+      "next_action": "Implementation phases 01–09 are integrated and deployed at 3a003a3. Focused code/DB verification and source-availability fallback checks pass. Keep section 10 in progress; run one consolidated authenticated real-data UI/API and screenshot acceptance round after a valid DEV session and working browser provider are available. Current ledger has 25 PASS, 47 PARTIAL, and 7 VALIDATION_PENDING rows; review the remaining partial criteria and promote only with criterion-specific evidence."
     }
   },
   "pre_commit": {
@@ -58,14 +91,15 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 21,
-  "updated_at": "2026-12-10T14:21:54.966354+00:00",
+  "generation": 34,
+  "updated_at": "2026-12-10T18:22:04.888625+00:00",
   "progress": {
-    "active_section": "section-06-product-keyword-intelligence",
-    "next_action": "Inspect Marketplace snapshot and Companion contracts; implement additive Product and Product × Page control state, keyword evidence provenance, and short-lived handoff using existing sources.",
-    "merged_main_sha": "4de27a1ac05ca82284a0e17524080dd84e69099f",
+    "active_section": "section-10-final-validation-and-acceptance",
+    "next_action": "Implementation phases 01–09 are integrated and deployed at 3a003a3. Focused code/DB verification and source-availability fallback checks pass. Keep section 10 in progress; run one consolidated authenticated real-data UI/API and screenshot acceptance round after a valid DEV session and working browser provider are available. Current ledger has 25 PASS, 47 PARTIAL, and 7 VALIDATION_PENDING rows; review the remaining partial criteria and promote only with criterion-specific evidence.",
+    "merged_main_sha": "3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0",
     "gaps": [
-      "Read-only DEV preflight confirmed the configured admin account is enabled but admin-login.txt password does not match; the account has 2FA enabled. The configured guard-login identity has no user row in this DEV database. Orca computer sidecar exited with code 1. No account credential or 2FA state was changed; authenticated real-data UI/API and screenshot remain pending."
-    ]
+      "Authenticated real-data UI/API and screenshot acceptance is pending: configured DEV password is invalid and account has 2FA; Orca browser sidecar exited with code 1. Defer one consolidated browser/user acceptance round as requested; do not alter credentials or 2FA."
+    ],
+    "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }
 }
