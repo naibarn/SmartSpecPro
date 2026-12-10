@@ -329,6 +329,12 @@ export async function getMarketplaceAutoReviewProjectForExtension(
     userId: auth.userId,
     tenantId: auth.tenantId,
   });
+  if (checkpointState.metadataInitializationPending === true) {
+    throw Object.assign(new Error("Auto review plan is still initializing"), {
+      status: 409,
+      code: "initialization_pending",
+    });
+  }
   const referenceImages = checkpointState.referenceManifest
     .filter((entry) => entry.role === "product" || entry.role === "character")
     .map((entry) => ({

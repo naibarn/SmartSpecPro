@@ -11,6 +11,21 @@ import {
   type StagedReviewState,
   type StagedSpeakerMatchBatchStatus,
 } from "./StagedCheckpointReviewPanel";
+import {
+  StagedAutoReviewInitializationStatusBanner,
+  type StagedAutoReviewInitializationStatus,
+} from "./StagedAutoReviewInitializationStatusBanner";
+
+type StagedCheckpointQueryData = Partial<StagedReviewState> & {
+  metadataInitializationPending?: boolean;
+  initializationStatus?: StagedAutoReviewInitializationStatus;
+};
+
+const TERMINAL_INITIALIZATION_STATES = new Set([
+  "failed",
+  "cancelled",
+  "needs_attention",
+]);
 
 function uiIdempotencyKey(prefix: string, value: string) {
   return `ui-staged:${prefix}:${value}:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
@@ -38,8 +53,22 @@ export function StagedCheckpointReviewSurface(props: {
       { runId },
       {
         enabled,
-        refetchInterval: enabled ? 4000 : false,
+        refetchInterval: query => {
+          const queryData = query.state.data as
+            | StagedCheckpointQueryData
+            | undefined;
+          const status = queryData?.initializationStatus?.status;
+          if (
+            queryData?.metadataInitializationPending &&
+            status &&
+            TERMINAL_INITIALIZATION_STATES.has(status)
+          ) {
+            return false;
+          }
+          return status === "delayed" ? 15_000 : enabled ? 4000 : false;
+        },
         refetchOnWindowFocus: true,
+        retry: false,
         staleTime: 0,
       }
     );
@@ -64,11 +93,14 @@ export function StagedCheckpointReviewSurface(props: {
       return 'กรุณาอนุมัติภาพของช็อตนี้ก่อน จึงจะสร้างวิดีโอหรือจับคู่ผู้พูดกับคนในภาพได้';
     }
     if (message === "staged_metadata_initializing") {
-      return "กำลังเตรียมแผนเนื้อเรื่องใน Worker — หน้านี้จะตรวจสถานะให้อัตโนมัติ";
+      return "กำลังเตรียมแผนเนื้อเรื่องอยู่ กรุณารอให้ระบบอัปเดตสถานะก่อนทำขั้นตอนถัดไป";
     }
     if (message.startsWith("staged_metadata_initialization_")) {
       const status = message.replace("staged_metadata_initialization_", "");
-      return `เตรียมแผนเนื้อเรื่องไม่สำเร็จ (${status}) — ตรวจงานในคิว Worker แล้วสั่งเริ่มใหม่ด้วยตนเอง`;
+      if (["queued", "pending", "running", "retry_scheduled", "waiting_external"].includes(status)) {
+        return "ระบบยังเตรียมแผนเนื้อเรื่องอยู่ กรุณารอหรือกดตรวจสถานะอีกครั้ง ไม่ต้องสร้างงานซ้ำ";
+      }
+      return "เตรียมแผนเนื้อเรื่องไม่สำเร็จ — เปิดงานนี้จากรายการ Jobs แล้วตรวจสาเหตุใน Job Workbench ก่อน Retry; หากไม่มีปุ่ม Retry ให้ส่ง Run ID ให้ผู้ดูแลตรวจคิว";
     }
     if (message === "staged_metadata_unavailable_for_terminal_run") {
       return "งานนี้จบแล้วและไม่มีแผนเนื้อเรื่องที่บันทึกไว้ จึงไม่สามารถเปิดหน้าตรวจ checkpoint ได้";
@@ -449,7 +481,13 @@ export function StagedCheckpointReviewSurface(props: {
     updateManifestMutation.isPending,
   ]);
   if (!enabled) return null;
-  const state = stateQuery.data as StagedReviewState | null | undefined;
+  const queryData = stateQuery.data as StagedCheckpointQueryData | null | undefined;
+  const initializationStatus = queryData?.metadataInitializationPending
+    ? queryData.initializationStatus ?? null
+    : null;
+  const state = queryData?.metadataInitializationPending
+    ? null
+    : (queryData as StagedReviewState | null | undefined);
   const stateDigest = state?.stateDigest ?? "";
   // Field incident 2026-07-29 (run mar_341efe636f0e6d11fc938a37dd4b19a1,
   // shot 8): every action handler below used to silently `return` when
@@ -943,6 +981,11 @@ export function StagedCheckpointReviewSurface(props: {
   };
   return (
     <div className={props.className}>
+      <StagedAutoReviewInitializationStatusBanner
+        status={initializationStatus}
+        refreshing={stateQuery.isFetching}
+        onRefresh={() => void refresh()}
+      />
       <StagedCheckpointReviewPanel
         runId={runId}
         state={state}

@@ -453,6 +453,13 @@ export async function findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
       jobType: workerJobs.jobType,
       inputJson: workerJobs.inputJson,
       status: workerJobs.status,
+      attempt: workerJobs.attempt,
+      maxAttempts: workerJobs.maxAttempts,
+      nextRetryAt: workerJobs.nextRetryAt,
+      heartbeatAt: workerJobs.heartbeatAt,
+      startedAt: workerJobs.startedAt,
+      scheduledAt: workerJobs.scheduledAt,
+      createdAt: workerJobs.createdAt,
     })
     .from(workerJobs)
     .where(

@@ -14,6 +14,7 @@ import {
   marketplaceAutoReviewRuns,
   marketplaceProductAffiliateLinks,
   verticalDramaCharacters,
+  workerJobOutbox,
   workerJobs,
 } from "../../drizzle/schema";
 import {
@@ -489,7 +490,7 @@ async function ensureStagedRunMetadata(
     });
   }
 
-  const baseKey = `marketplace-auto-review:${run.id}:staged-metadata-init:v1`;
+  const baseKey = `marketplace-auto-review:${run.id}:initialize:v1`;
   const existingJob = await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
     db,
     tenantId,
@@ -1133,6 +1134,235 @@ function stagedResultIdempotencyKey(requestKey: string): string {
   return `marketplace-auto-review-result:${digest}`;
 }
 
+type StagedMetadataInitializationStatus = {
+  status:
+    | "dispatch_pending"
+    | "queued"
+    | "running"
+    | "waiting_external"
+    | "retrying"
+    | "delayed"
+    | "failed"
+    | "cancelled"
+    | "needs_attention";
+  attempt: number | null;
+  maxAttempts: number | null;
+  nextRetryAt: string | null;
+  lastProgressAt: string | null;
+};
+
+function stagedInitializationTimestamp(value: unknown): string | null {
+  if (value instanceof Date && Number.isFinite(value.getTime())) {
+    return value.toISOString();
+  }
+  if (typeof value === "string" && Number.isFinite(Date.parse(value))) {
+    return new Date(value).toISOString();
+  }
+  return null;
+}
+
+function stagedInitializationStatusFromJobStatus(
+  value: unknown
+): StagedMetadataInitializationStatus["status"] {
+  const status = String(value ?? "").toLowerCase();
+  if (["queued", "pending"].includes(status)) return "queued";
+  if (
+    ["leased", "claimed", "preparing", "running", "uploading", "publishing", "indexing"].includes(status)
+  ) {
+    return "running";
+  }
+  if (status === "waiting_external") return "waiting_external";
+  if (["retry_scheduled", "retry"].includes(status)) return "retrying";
+  if (["failed", "expired", "dead_lettered"].includes(status)) return "failed";
+  if (["cancelled", "canceled"].includes(status)) return "cancelled";
+  // A successful Worker without persisted staged metadata is a reconciliation
+  // problem. Do not tell the user it is still running or restart it silently.
+  return "needs_attention";
+}
+
+async function getStagedMetadataInitializationStatus(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  run: StagedCheckpointRun
+): Promise<StagedMetadataInitializationStatus> {
+  const tenantId = String(run.tenantId ?? "").trim();
+  if (!tenantId) {
+    return {
+      status: "needs_attention",
+      attempt: null,
+      maxAttempts: null,
+      nextRetryAt: null,
+      lastProgressAt: null,
+    };
+  }
+
+  // `initialize:v1` is the idempotency key used by the enqueue and recovery
+  // paths. Also read the earlier key so already-created legacy jobs remain
+  // visible while their metadata is being reconciled.
+  const initializationKeys = [
+    `marketplace-auto-review:${run.id}:initialize:v1`,
+    `marketplace-auto-review:${run.id}:staged-metadata-init:v1`,
+  ];
+  const workerJob =
+    (await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
+      db,
+      tenantId,
+      initializationKeys[0]
+    )) ??
+    (await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
+      db,
+      tenantId,
+      initializationKeys[1]
+    ));
+
+  if (workerJob) {
+    const workerStatus = stagedInitializationStatusFromJobStatus(workerJob.status);
+    if (
+      STAGED_TERMINAL_RUN_STATUSES.has(String(run.status)) &&
+      ["dispatch_pending", "queued", "running", "waiting_external", "retrying"].includes(workerStatus)
+    ) {
+      return {
+        status: "needs_attention",
+        attempt: Number.isFinite(Number(workerJob.attempt))
+          ? Number(workerJob.attempt)
+          : null,
+        maxAttempts: Number.isFinite(Number(workerJob.maxAttempts))
+          ? Number(workerJob.maxAttempts)
+          : null,
+        nextRetryAt: stagedInitializationTimestamp(workerJob.nextRetryAt),
+        lastProgressAt: stagedInitializationTimestamp(
+          workerJob.heartbeatAt ?? workerJob.startedAt ?? workerJob.scheduledAt ?? workerJob.createdAt
+        ),
+      };
+    }
+    const [dispatchOutbox] = await db
+      .select({
+        publishedAt: workerJobOutbox.publishedAt,
+        cancelledAt: workerJobOutbox.cancelledAt,
+        quarantinedAt: workerJobOutbox.quarantinedAt,
+        failedReason: workerJobOutbox.failedReason,
+        publishAttempts: workerJobOutbox.publishAttempts,
+        nextAttemptAt: workerJobOutbox.nextAttemptAt,
+        updatedAt: workerJobOutbox.updatedAt,
+        createdAt: workerJobOutbox.createdAt,
+      })
+      .from(workerJobOutbox)
+      .where(eq(workerJobOutbox.workerJobId, workerJob.id))
+      .orderBy(desc(workerJobOutbox.createdAt))
+      .limit(1);
+
+    let status = workerStatus;
+    let lastProgressAt = stagedInitializationTimestamp(
+      workerJob.heartbeatAt ??
+        workerJob.startedAt ??
+        workerJob.scheduledAt ??
+        workerJob.createdAt
+    );
+    let attempt = workerJob.attempt;
+    let maxAttempts = workerJob.maxAttempts;
+    let nextRetryAt = stagedInitializationTimestamp(workerJob.nextRetryAt);
+
+    if (
+      ["failed", "cancelled", "needs_attention"].includes(workerStatus)
+    ) {
+      return {
+        status: workerStatus,
+        attempt: Number.isFinite(Number(attempt)) ? Number(attempt) : null,
+        maxAttempts: Number.isFinite(Number(maxAttempts))
+          ? Number(maxAttempts)
+          : null,
+        nextRetryAt,
+        lastProgressAt,
+      };
+    }
+
+    if (dispatchOutbox?.quarantinedAt) {
+      status = "needs_attention";
+      lastProgressAt = stagedInitializationTimestamp(dispatchOutbox.updatedAt);
+    } else if (dispatchOutbox?.cancelledAt) {
+      status = "cancelled";
+      lastProgressAt = stagedInitializationTimestamp(dispatchOutbox.updatedAt);
+    } else if (!dispatchOutbox?.publishedAt && dispatchOutbox) {
+      status = dispatchOutbox.failedReason ? "retrying" : "dispatch_pending";
+      attempt = dispatchOutbox.publishAttempts;
+      maxAttempts = null;
+      nextRetryAt = stagedInitializationTimestamp(
+        dispatchOutbox.nextAttemptAt
+      );
+      lastProgressAt = stagedInitializationTimestamp(
+        dispatchOutbox.updatedAt ?? dispatchOutbox.createdAt
+      );
+    }
+
+    const isDelayed =
+      ["dispatch_pending", "queued", "running"].includes(status) &&
+      lastProgressAt !== null &&
+      Date.now() - Date.parse(lastProgressAt) > 10 * 60_000;
+    return {
+      status: isDelayed ? "delayed" : status,
+      attempt: Number.isFinite(Number(attempt)) ? Number(attempt) : null,
+      maxAttempts: Number.isFinite(Number(maxAttempts))
+        ? Number(maxAttempts)
+        : null,
+      nextRetryAt,
+      lastProgressAt,
+    };
+  }
+
+  const control = record(record(run.metadataJson).initializationControl);
+  const controlStatus = String(control.status ?? "").toLowerCase();
+  const queuedAt = stagedInitializationTimestamp(
+    control.queuedAt ?? run.updatedAt ?? run.createdAt
+  );
+  const isDelayed =
+    ["queued", "running"].includes(controlStatus) &&
+    queuedAt !== null &&
+    Date.now() - Date.parse(queuedAt) > 10 * 60_000;
+
+  if (controlStatus === "failed" || String(run.status) === "failed") {
+    return {
+      status: "failed",
+      attempt: null,
+      maxAttempts: null,
+      nextRetryAt: null,
+      lastProgressAt: stagedInitializationTimestamp(run.updatedAt),
+    };
+  }
+  if (String(run.status) === "cancelled" || controlStatus === "cancelled") {
+    return {
+      status: "cancelled",
+      attempt: null,
+      maxAttempts: null,
+      nextRetryAt: null,
+      lastProgressAt: stagedInitializationTimestamp(run.updatedAt),
+    };
+  }
+  if (String(run.status) === "completed") {
+    return {
+      status: "needs_attention",
+      attempt: null,
+      maxAttempts: null,
+      nextRetryAt: null,
+      lastProgressAt: stagedInitializationTimestamp(run.updatedAt),
+    };
+  }
+  if (controlStatus === "queued" || controlStatus === "running") {
+    return {
+      status: isDelayed ? "delayed" : "dispatch_pending",
+      attempt: null,
+      maxAttempts: null,
+      nextRetryAt: null,
+      lastProgressAt: queuedAt,
+    };
+  }
+  return {
+    status: "needs_attention",
+    attempt: null,
+    maxAttempts: null,
+    nextRetryAt: null,
+    lastProgressAt: stagedInitializationTimestamp(run.updatedAt),
+  };
+}
+
 export async function getStagedAutoReviewCheckpointState(
   runId: string,
   auth: StagedCheckpointAuth
@@ -1145,10 +1375,24 @@ export async function getStagedAutoReviewCheckpointState(
     });
   }
   const initialRun = await requireOwnedRun(db, runId, auth);
-  let { run, metadata, persisted } = await ensureStagedRunMetadata(
-    db,
-    initialRun
+  const parsedMetadata = StagedSequentialStoryboardMetadataV1Schema.safeParse(
+    initialRun.metadataJson
   );
+  if (!parsedMetadata.success) {
+    return {
+      runId: initialRun.id,
+      runStatus: initialRun.status,
+      currentStage: initialRun.currentStage,
+      metadataInitializationPending: true,
+      initializationStatus: await getStagedMetadataInitializationStatus(
+        db,
+        initialRun
+      ),
+    };
+  }
+  const run = initialRun;
+  const metadata = parsedMetadata.data;
+  const persisted = true;
 
   const base = record(run.metadataJson);
   const anchors = record(base.referenceAnchors);

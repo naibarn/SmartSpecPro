@@ -4173,12 +4173,37 @@ export default function StoryboardReviewPage() {
       { runId: stagedWorkflowRunId },
       {
         enabled: Boolean(stagedWorkflowRunId),
-        refetchInterval: stagedWorkflowRunId ? 4000 : false,
+        refetchInterval: query => {
+          const data = query.state.data as
+            | {
+                metadataInitializationPending?: boolean;
+                initializationStatus?: { status?: string };
+              }
+            | undefined;
+          const status = data?.initializationStatus?.status;
+          if (
+            data?.metadataInitializationPending &&
+            ["failed", "cancelled", "needs_attention"].includes(status ?? "")
+          ) {
+            return false;
+          }
+          return status === "delayed"
+            ? 15_000
+            : stagedWorkflowRunId
+              ? 4000
+              : false;
+        },
         refetchOnWindowFocus: true,
         retry: false,
         staleTime: 0,
       },
     );
+  const stagedMetadataInitialization = stagedCheckpointStateQuery.data as
+    | {
+        metadataInitializationPending?: boolean;
+        initializationStatus?: { status?: string };
+      }
+    | undefined;
   const stagedFinalAssemblyApproved = useMemo(() => {
     if (!stagedWorkflowRunId) return true;
     const checkpoints = Array.isArray(stagedCheckpointStateQuery.data?.checkpoints)
@@ -4192,9 +4217,19 @@ export default function StoryboardReviewPage() {
   }, [stagedCheckpointStateQuery.data, stagedWorkflowRunId]);
   const stagedFinalAssemblyGateReason =
     stagedWorkflowRunId && !stagedFinalAssemblyApproved
-      ? locale === "th"
-        ? "ต้องกลับไป Job Workbench เพื่อยืนยันการประกอบขั้นสุดท้ายก่อน Render"
-        : "Return to Job Workbench and approve final assembly before rendering."
+      ? stagedMetadataInitialization?.metadataInitializationPending
+        ? ["failed", "cancelled", "needs_attention"].includes(
+            stagedMetadataInitialization.initializationStatus?.status ?? ""
+          )
+          ? locale === "th"
+            ? "การเตรียมแผนยังไม่สำเร็จ — เปิดงานนี้จากรายการ Jobs แล้วตรวจสาเหตุใน Job Workbench ก่อนลองใหม่"
+            : "The plan is not ready — open this job from Jobs and review its Job Workbench status before retrying."
+          : locale === "th"
+            ? "Worker กำลังเตรียมแผนเนื้อเรื่อง กรุณารอให้เสร็จก่อน Render"
+            : "The Worker is preparing the story plan. Wait for it to finish before rendering."
+        : locale === "th"
+          ? "ต้องกลับไป Job Workbench เพื่อยืนยันการประกอบขั้นสุดท้ายก่อน Render"
+          : "Return to Job Workbench and approve final assembly before rendering."
       : null;
   const sequentialShotCards = useMemo(
     () => projectSequentialShotCards((autoReviewRunQuery.data as any)?.metadataJson),
