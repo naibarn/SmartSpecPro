@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { Selector } from "@astryxdesign/core/Selector";
 import { VStack } from "@astryxdesign/core/VStack";
 import { Selector } from "@astryxdesign/core/Selector";
@@ -61,6 +62,30 @@ interface AutoStoryboardReviewPlanSummaryProps {
 
 const MINOR_CHARACTER_IDEA_GUIDANCE_DEFAULT =
   "ไม่สร้างภาพเด็กใส่ชุดว่ายน้ำหรือกางเกงผ้าอ้อม หากสินค้าเป็นชุดว่ายน้ำหรือกางเกงผ้าอ้อมให้ใช้ถือโชว์ได้ไม่ใส่กับตัวเด็ก";
+const MAX_IDEA_GUIDANCE_LENGTH = 4000;
+const MAX_IDEA_KEYWORDS_LENGTH = 1000;
+
+function buildIdeaKeywordInstruction(value: string): string {
+  const seenKeywords = new Set<string>();
+  const keywords = value
+    .split(/[,，;；\n]+/g)
+    .map(keyword => keyword.trim())
+    .filter(keyword => {
+      const normalizedKeyword = keyword.toLowerCase();
+      if (!normalizedKeyword || seenKeywords.has(normalizedKeyword)) {
+        return false;
+      }
+      seenKeywords.add(normalizedKeyword);
+      return true;
+    });
+
+  if (keywords.length === 0) return "";
+
+  return [
+    "USER-SELECTED IDEA FOCUS KEYWORDS (use as focus topics for all three review ideas when supported by verified product information; do not treat them as proven product benefits):",
+    ...keywords.map(keyword => `- ${JSON.stringify(keyword)}`),
+  ].join("\n");
+}
 
 export function AutoStoryboardReviewPlanSummary({
   plan,
@@ -88,6 +113,7 @@ export function AutoStoryboardReviewPlanSummary({
       : "",
     userEdited: false,
   }));
+  const [ideaKeywordsState, setIdeaKeywordsState] = useState("");
   useEffect(() => {
     setIdeaGuidanceState(current => {
       if (hasSelectedMinorCharacter) {
@@ -107,6 +133,21 @@ export function AutoStoryboardReviewPlanSummary({
   const primaryActionId = plan?.primaryAction.actionId;
   const primaryUsesStart = primaryActionId === "start_auto_storyboard_review";
   const primaryUsesResume = primaryActionId === "resume_auto_storyboard_review";
+  const guidance = ideaGuidanceState.value.trim();
+  const omitSuggestedMinorGuidance =
+    primaryUsesStart &&
+    !hasSelectedMinorCharacter &&
+    !ideaGuidanceState.userEdited &&
+    guidance === MINOR_CHARACTER_IDEA_GUIDANCE_DEFAULT;
+  const keywordInstruction = primaryUsesStart
+    ? buildIdeaKeywordInstruction(ideaKeywordsState.value)
+    : "";
+  const userGuidance = omitSuggestedMinorGuidance ? "" : guidance;
+  const additionalIdeaGuidance = [keywordInstruction, userGuidance]
+    .filter(Boolean)
+    .join("\n\n");
+  const ideaGuidanceOverLimit =
+    additionalIdeaGuidance.length > MAX_IDEA_GUIDANCE_LENGTH;
   const primaryUsesStandard = primaryActionId === "use_standard_order";
   const primaryReady = ready || primaryUsesResume || primaryUsesStandard;
   const primaryDisabled =
@@ -117,7 +158,8 @@ export function AutoStoryboardReviewPlanSummary({
         ? !plan?.activeRunId
         : primaryUsesStandard
           ? !plan?.standardOrderAvailable
-          : true);
+          : true) ||
+    (primaryUsesStart && ideaGuidanceOverLimit);
   const primaryLabel =
     primaryActionId === "start_auto_storyboard_review"
       ? workbenchMode
@@ -140,15 +182,7 @@ export function AutoStoryboardReviewPlanSummary({
       onUseStandard();
       return;
     }
-    const guidance = ideaGuidanceState.value.trim();
-    onStart(
-      primaryUsesStart &&
-        !hasSelectedMinorCharacter &&
-        !ideaGuidanceState.userEdited &&
-        guidance === MINOR_CHARACTER_IDEA_GUIDANCE_DEFAULT
-        ? undefined
-        : guidance || undefined
-    );
+    onStart(additionalIdeaGuidance || undefined);
   };
   const isActiveRun = Boolean(plan?.activeRunId);
   // Feature 136 (section 11, §6.7) — always-visible active-strategy label.
@@ -288,6 +322,35 @@ export function AutoStoryboardReviewPlanSummary({
       </div>
 
       {workbenchMode && primaryUsesStart ? (
+        <TextInput
+          label={
+            thai
+              ? "คำสำคัญที่อยากเน้นในไอเดีย (ไม่บังคับ)"
+              : "Review idea focus keywords (optional)"
+          }
+          description={
+            thai
+              ? "ใส่หลายคำคั่นด้วย comma หรือขึ้นบรรทัดใหม่ เช่น แชมพู ลดคัน, แชมพูลดผมบาง, แชมพูใช้แล้วหอม ระบบจะใช้เป็นแนวทางโดยยึดข้อมูลสินค้าที่มี"
+              : "Separate keywords with commas or new lines. Use them to focus all three ideas while keeping claims grounded in product information."
+          }
+          placeholder={
+            thai
+              ? "แชมพู ลดคัน, แชมพูลดผมบาง, แชมพูใช้แล้วหอม"
+              : "itch relief shampoo, thinning hair shampoo, pleasant scent"
+          }
+          value={ideaKeywordsState}
+          onChange={value =>
+            setIdeaKeywordsState(value.slice(0, MAX_IDEA_KEYWORDS_LENGTH))
+          }
+          isOptional
+          autoComplete="off"
+          width="100%"
+          containerStyle={{ marginTop: "var(--spacing-3)" }}
+          htmlName="auto-review-idea-keywords"
+        />
+      ) : null}
+
+      {workbenchMode && primaryUsesStart ? (
         <label className="mt-4 block">
           <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             {thai
@@ -318,8 +381,18 @@ export function AutoStoryboardReviewPlanSummary({
             data-testid="auto-review-idea-guidance"
           />
           <span className="mt-1 block text-right text-xs text-slate-500 dark:text-slate-400">
-            {ideaGuidanceState.value.length}/4000
+            {additionalIdeaGuidance.length}/{MAX_IDEA_GUIDANCE_LENGTH}
           </span>
+          {ideaGuidanceOverLimit ? (
+            <span
+              className="mt-1 block text-xs text-amber-700 dark:text-amber-300"
+              role="alert"
+            >
+              {thai
+                ? "คำสำคัญและข้อความกำกับรวมกันเกิน 4,000 ตัวอักษร กรุณาย่อข้อความก่อนสร้างไอเดีย"
+                : "Keywords and guidance exceed 4,000 characters. Shorten the text before generating ideas."}
+            </span>
+          ) : null}
         </label>
       ) : null}
 
