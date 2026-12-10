@@ -5544,7 +5544,7 @@
       "decision": "VALIDATION_ONLY",
       "path": "specs/feature/330-smartaihub-social-growth-intelligence",
       "priority": "P2",
-      "rationale": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the final browser/UI acceptance only when an authorized DEV session and a functioning Orca computer/browser provider are available; do not retry an unchanged provider or alter credentials/2FA.",
+      "rationale": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. The Social Growth overview SQL failure is fixed and deployed; complete the single final browser acceptance round when an authorized DEV session and functioning browser capability are available.",
       "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
       "spec_id": "330"
     },

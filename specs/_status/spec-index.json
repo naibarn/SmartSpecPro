@@ -140662,7 +140662,7 @@
     {
       "acceptance": "PARTIAL",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "6c09fc0789a755513fae825f50561142a5df5cf9",
+      "canonical_sha": "0e32c9ceb887996ec949dba4bed3fe71e21b9889",
       "completion_eligible": false,
       "completion_reasons": [
         "lifecycle has not reached implementation completion",
@@ -140848,7 +140848,7 @@
       "implementation_last_touched_at": null,
       "last_reconciled": "2026-12-10T17:40:15.640992Z",
       "lifecycle": "VALIDATION_PENDING",
-      "next_action": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the final browser/UI acceptance only when an authorized DEV session and a functioning Orca computer/browser provider are available; do not retry an unchanged provider or alter credentials/2FA.",
+      "next_action": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. The Social Growth overview SQL failure is fixed and deployed; complete the single final browser acceptance round when an authorized DEV session and functioning browser capability are available.",
       "path": "specs/feature/330-smartaihub-social-growth-intelligence",
       "primary_blocker": {
         "evidence": [
