@@ -183,6 +183,67 @@ describe("social growth daily planning policy", () => {
     expect(actions[0].sourceRefs).toHaveLength(1);
   });
 
+  it("counts each draft, Auto Review run, worker, scheduled post, and published post once", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const repeatedWork = [
+      { sourceType: "social_post", sourceId: "draft-1", status: "draft" },
+      { sourceType: "social_post", sourceId: "draft-1", status: "draft" },
+      { sourceType: "auto_review_run", sourceId: "run-1", status: "running" },
+      { sourceType: "auto_review_run", sourceId: "run-1", status: "running" },
+      { sourceType: "worker_job", sourceId: "worker-1", status: "running" },
+      { sourceType: "worker_job", sourceId: "worker-1", status: "running" },
+      {
+        sourceType: "social_post",
+        sourceId: "scheduled-1",
+        status: "scheduled",
+      },
+      {
+        sourceType: "published_post",
+        sourceId: "published-1",
+        status: "published",
+      },
+      {
+        sourceType: "published_post",
+        sourceId: "published-1",
+        status: "published",
+      },
+    ].map(item => ({ localDate: "2026-12-10", ...item }));
+
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: [
+        {
+          date: "2026-12-10",
+          planned: 0,
+          production: 0,
+          scheduledVerified: 0,
+          scheduledUnverified: 0,
+          readyToPublish: 0,
+          videoReady: 0,
+          published: 0,
+          missing: 0,
+          unknown: 0,
+        },
+      ],
+      products: [],
+      existingWork: repeatedWork,
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "fresh",
+    });
+
+    expect(actions).toHaveLength(1);
+    expect(actions[0].sourceRefs).toHaveLength(5);
+    expect(
+      new Set(
+        actions[0].sourceRefs.map(ref => `${ref.sourceType}:${ref.sourceId}`)
+      ).size
+    ).toBe(5);
+  });
+
   it("keeps verified scheduled posts actionable and directs unlinked work to reconciliation", () => {
     if (!policy.buildSocialGrowthDailyActionDrafts) return;
     const scheduled = policy.buildSocialGrowthDailyActionDrafts({

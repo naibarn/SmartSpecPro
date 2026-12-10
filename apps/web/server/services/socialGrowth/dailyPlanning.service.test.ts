@@ -1,0 +1,448 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { TRPCError } from "@trpc/server";
+
+const mocks = vi.hoisted(() => ({
+  getDb: vi.fn(),
+  getPage: vi.fn(),
+  listProductOpportunities: vi.fn(),
+}));
+
+vi.mock("../../db", () => ({ getDb: mocks.getDb }));
+vi.mock("../socialGrowthService", () => ({
+  getSocialGrowthPage: mocks.getPage,
+}));
+vi.mock("./productIntelligence", () => ({
+  listSocialGrowthProductOpportunities: mocks.listProductOpportunities,
+}));
+
+import {
+  generateSocialGrowthDailyPlan,
+  linkSocialGrowthPreparedAutoReviewRun,
+  updateSocialGrowthDailyAction,
+} from "./dailyPlanning";
+
+function selectChain(rows: unknown[]) {
+  const chain: any = {};
+  chain.from = vi.fn(() => chain);
+  chain.where = vi.fn(() => chain);
+  chain.orderBy = vi.fn(() => chain);
+  chain.limit = vi.fn(async (count?: number) =>
+    typeof count === "number" ? rows.slice(0, count) : rows
+  );
+  chain.for = vi.fn(() => chain);
+  chain.then = (
+    resolve: (value: unknown[]) => unknown,
+    reject: (reason?: unknown) => unknown
+  ) => Promise.resolve(rows).then(resolve, reject);
+  return chain;
+}
+
+function insertChain(
+  rows: unknown[] = [],
+  onValues?: (values: unknown) => void
+) {
+  const chain: any = {};
+  chain.values = vi.fn((values: unknown) => {
+    onValues?.(values);
+    return chain;
+  });
+  chain.onConflictDoNothing = vi.fn(() => chain);
+  chain.returning = vi.fn(async () => rows);
+  chain.then = (
+    resolve: (value: unknown[]) => unknown,
+    reject: (reason?: unknown) => unknown
+  ) => Promise.resolve(rows).then(resolve, reject);
+  return chain;
+}
+
+function mutationChain(rows: unknown[] = []) {
+  const chain: any = {};
+  chain.set = vi.fn(() => chain);
+  chain.where = vi.fn(() => chain);
+  chain.returning = vi.fn(async () => rows);
+  return chain;
+}
+
+function createDb(
+  selectRows: unknown[][],
+  insertRows: unknown[][] = [],
+  updateRows: unknown[][] = []
+) {
+  const selects = [...selectRows];
+  const inserts = [...insertRows];
+  const updates = [...updateRows];
+  const insertedValues: unknown[] = [];
+  const db: any = {
+    select: vi.fn(() => selectChain(selects.shift() ?? [])),
+    insert: vi.fn(() =>
+      insertChain(inserts.shift() ?? [], values => insertedValues.push(values))
+    ),
+    update: vi.fn(() => mutationChain(updates.shift() ?? [])),
+    insertedValues,
+  };
+  db.transaction = vi.fn(async (callback: (tx: any) => Promise<unknown>) =>
+    callback(db)
+  );
+  return db;
+}
+
+const coverageDay = {
+  date: "2026-12-11",
+  planned: 0,
+  production: 0,
+  scheduledVerified: 0,
+  scheduledUnverified: 0,
+  readyToPublish: 0,
+  videoReady: 0,
+  published: 0,
+  missing: 1,
+  unknown: 0,
+};
+
+const product = {
+  productId: "product-1",
+  productName: "Face cream",
+  catalogUpdatedAt: "2026-12-10T12:00:00.000Z",
+  pageState: "new_to_page",
+  recommendation: "try_new_product",
+  suitability: "strong_match",
+  control: { state: "active" },
+};
+
+const actionContent = {
+  timezone: "Asia/Bangkok",
+  productName: "Face cream",
+  contentObjective: "new_product_test",
+  contentKeywords: ["Face cream review"],
+  contentAngle: "hands_on_demo",
+  contentMode: "product_inspired",
+  emotionalTone: "warm",
+  reviewFormat: "drama_tie_in",
+  storyStructure: "problem_solution",
+  characterReferences: ["character-1"],
+  nextSteps: ["review_recommendation"],
+};
+
+function actionRow(overrides: Record<string, unknown> = {}) {
+  const now = new Date("2026-12-10T17:30:00.000Z");
+  return {
+    id: "action-1",
+    planId: "plan-1",
+    tenantId: "tenant-a",
+    pageId: 7,
+    localDate: "2026-12-11",
+    actionKey: "action-key",
+    actionType: "create_content",
+    state: "recommended",
+    productId: "product-1",
+    recommendedContentJson: actionContent,
+    evidenceJson: [{ source: "catalog" }],
+    sourceRefsJson: [],
+    confidence: "medium",
+    estimatedCost: null,
+    estimatedCostCurrency: null,
+    estimatedCostAvailability: "unknown",
+    reason: null,
+    snoozedUntil: null,
+    createdAt: now,
+    updatedAt: now,
+    acceptedAt: null,
+    completedAt: null,
+    ...overrides,
+  };
+}
+
+function pageResult() {
+  return {
+    page: {
+      pageId: 7,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      timezoneSource: "connection",
+      readiness: { analyticsFreshness: "fresh" },
+    },
+    coverage: [coverageDay],
+    contentMemory: {
+      items: [
+        {
+          productId: "product-1",
+          emotionalTone: "warm",
+          reviewFormat: "drama_tie_in",
+          storyStructure: "problem_solution",
+          characterReferences: ["character-1"],
+          contentMode: "product_inspired",
+        },
+      ],
+    },
+    growthStrategy: {
+      strategy: { contentModeDistribution: { product_inspired: 1 } },
+    },
+  };
+}
+
+describe("Social Growth daily planning service", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-10T17:30:00.000Z"));
+    vi.clearAllMocks();
+    mocks.getPage.mockResolvedValue(pageResult());
+    mocks.listProductOpportunities.mockResolvedValue([product]);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("persists and reads back a timezone-aware plan with full creative context and unknown cost", async () => {
+    const evidence = {
+      id: "keyword-evidence-1",
+      productId: "product-1",
+      keyword: "Face cream review",
+      sourceKind: "capture_observation",
+      provider: "marketplace",
+      locale: "th-TH",
+      observedMetricsJson: { resultCount: 12 },
+      createdAt: new Date("2026-12-10T12:00:00.000Z"),
+    };
+    const plan = {
+      id: "plan-1",
+      tenantId: "tenant-a",
+      pageId: 7,
+      requestedByUserId: 21,
+      startDate: "2026-12-11",
+      horizonDays: 0,
+      timezone: "Asia/Bangkok",
+      timezoneSource: "connection",
+      sourceFreshnessJson: {
+        analytics: "fresh",
+        catalog: "fresh",
+        capturedAt: "2026-12-10T17:30:00.000Z",
+        coverage: [coverageDay],
+      },
+      sourceDigest: "digest",
+      requestId: "request-1",
+      generatedAt: new Date("2026-12-10T17:30:00.000Z"),
+    };
+    const action = actionRow();
+    const db = createDb(
+      [[], [evidence], [], [], [], [action]],
+      [[plan], [action], [], []]
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    const result = await generateSocialGrowthDailyPlan({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+      requestId: "request-1",
+      horizonDays: 0,
+    });
+
+    expect(result).toMatchObject({
+      id: "plan-1",
+      startDate: "2026-12-11",
+      timezone: "Asia/Bangkok",
+      timezoneSource: "connection",
+      sourceFreshness: { analytics: "fresh", catalog: "fresh" },
+      actions: [
+        {
+          id: "action-1",
+          contentObjective: "new_product_test",
+          contentKeywords: ["Face cream review"],
+          emotionalTone: "warm",
+          reviewFormat: "drama_tie_in",
+          storyStructure: "problem_solution",
+          characterReferences: ["character-1"],
+          estimatedCost: { amount: null, availability: "unknown" },
+        },
+      ],
+    });
+    expect(db.insertedValues[0]).toMatchObject({
+      startDate: "2026-12-11",
+      timezone: "Asia/Bangkok",
+      sourceFreshnessJson: {
+        analytics: "fresh",
+        catalog: "fresh",
+        coverage: [coverageDay],
+      },
+    });
+    expect(db.insertedValues[1]).toMatchObject({
+      estimatedCost: null,
+      estimatedCostAvailability: "unknown",
+      recommendedContentJson: expect.objectContaining({
+        contentObjective: "new_product_test",
+        contentKeywords: ["Face cream review"],
+        emotionalTone: "warm",
+        reviewFormat: "drama_tie_in",
+        storyStructure: "problem_solution",
+        characterReferences: ["character-1"],
+      }),
+      evidenceJson: expect.arrayContaining([
+        expect.objectContaining({ source: "keyword_evidence" }),
+      ]),
+    });
+  });
+
+  it("records an accepted action with actor and source audit fields and replays the same request idempotently", async () => {
+    const current = actionRow();
+    const updated = actionRow({
+      state: "accepted",
+      acceptedAt: new Date("2026-12-10T17:30:00.000Z"),
+      updatedAt: new Date("2026-12-10T17:30:00.001Z"),
+    });
+    const requestPayload = {
+      decision: "accepted",
+      reason: "Approved for this Page",
+      snoozedUntil: null,
+      override: null,
+    };
+    const payloadDigest = createHash("sha256")
+      .update(JSON.stringify(requestPayload))
+      .digest("hex");
+    const priorEvent = {
+      id: "event-1",
+      payloadJson: { payloadDigest },
+    };
+    const db = createDb(
+      [
+        [{ pageId: 7 }],
+        [current],
+        [],
+        [{ pageId: 7 }],
+        [updated],
+        [priorEvent],
+      ],
+      [[], []],
+      [[updated]]
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    const input = {
+      tenantId: "tenant-a",
+      userId: 21,
+      actionId: "action-1",
+      requestId: "decision-request-1",
+      decision: "accepted" as const,
+      reason: "Approved for this Page",
+      expectedUpdatedAt: current.updatedAt.toISOString(),
+    };
+    const first = await updateSocialGrowthDailyAction(input);
+    const replay = await updateSocialGrowthDailyAction(input);
+
+    expect(first.state).toBe("accepted");
+    expect(replay.state).toBe("accepted");
+    expect(db.update).toHaveBeenCalledTimes(1);
+    expect(db.insertedValues[0]).toMatchObject({
+      tenantId: "tenant-a",
+      actionId: "action-1",
+      actorUserId: 21,
+      actorType: "user",
+      eventType: "accepted",
+      idempotencyKey: "decision-request-1",
+      payloadJson: expect.objectContaining({
+        reason: "Approved for this Page",
+        payloadDigest,
+      }),
+    });
+  });
+
+  it("rejects reuse of an action request id when the decision payload changes", async () => {
+    const row = actionRow({ state: "accepted" });
+    const changedPayload = {
+      decision: "skipped",
+      reason: null,
+      snoozedUntil: null,
+      override: null,
+    };
+    const db = createDb([
+      [{ pageId: 7 }],
+      [row],
+      [{ id: "event-1", payloadJson: { payloadDigest: "different-payload" } }],
+    ]);
+    mocks.getDb.mockReturnValue(db);
+
+    await expect(
+      updateSocialGrowthDailyAction({
+        tenantId: "tenant-a",
+        userId: 21,
+        actionId: "action-1",
+        requestId: "decision-request-1",
+        decision: changedPayload.decision,
+        expectedUpdatedAt: row.updatedAt.toISOString(),
+      })
+    ).rejects.toMatchObject<Partial<TRPCError>>({ code: "CONFLICT" });
+  });
+
+  it("attaches an existing Auto Review run and worker once when preparation is replayed", async () => {
+    const acceptedAction = actionRow({ state: "accepted" });
+    const linkedAction = actionRow({
+      state: "accepted",
+      sourceRefsJson: [
+        {
+          sourceType: "auto_review_run",
+          sourceId: "run-1",
+          workerJobId: "worker-1",
+          productId: "product-1",
+          status: "running",
+        },
+      ],
+    });
+    const run = {
+      id: "run-1",
+      productId: "product-1",
+      status: "running",
+      metadataJson: {
+        referenceAnchors: {
+          sourceMetadata: {
+            auditMetadata: {
+              socialGrowth: { dailyActionId: "action-1", pageId: 7 },
+            },
+          },
+        },
+      },
+    };
+    const worker = { id: "worker-1", status: "running" };
+    const db = createDb(
+      [
+        [{ pageId: 7 }],
+        [run],
+        [worker],
+        [acceptedAction],
+        [],
+        [{ pageId: 7 }],
+        [run],
+        [worker],
+        [linkedAction],
+        [{ id: "event-1" }],
+      ],
+      [[], []],
+      [[linkedAction]]
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    const input = {
+      tenantId: "tenant-a",
+      userId: 21,
+      dailyActionId: "action-1",
+      requestId: "prepare-request-1",
+      autoReviewRunId: "run-1",
+    };
+    const first = await linkSocialGrowthPreparedAutoReviewRun(input);
+    const replay = await linkSocialGrowthPreparedAutoReviewRun(input);
+
+    expect(first.sourceRefs).toEqual(linkedAction.sourceRefsJson);
+    expect(replay.sourceRefs).toEqual(linkedAction.sourceRefsJson);
+    expect(db.update).toHaveBeenCalledTimes(1);
+    expect(db.insertedValues[0]).toMatchObject({
+      tenantId: "tenant-a",
+      actionId: "action-1",
+      actorUserId: 21,
+      actorType: "user",
+      eventType: "auto_review_prepared",
+      idempotencyKey: "auto-review-prepared:run-1",
+      payloadJson: {
+        autoReviewRunId: "run-1",
+        workerJobId: "worker-1",
+      },
+    });
+  });
+});

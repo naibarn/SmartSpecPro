@@ -308,7 +308,7 @@ export async function listSocialGrowthProductOpportunities(input: {
   return products.map(product => {
     const inventory = inventoryByProduct.get(product.id);
     const productControls = controlsByProduct.get(product.id) ?? [];
-    return opportunityForProduct({
+    return classifySocialGrowthProductOpportunity({
       product,
       inventoryState: inventory?.pageState ?? "new_to_page",
       failedProductionRunCount: inventory?.failedRunCount ?? 0,
