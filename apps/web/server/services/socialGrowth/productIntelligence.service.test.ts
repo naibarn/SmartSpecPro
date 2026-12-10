@@ -224,18 +224,22 @@ describe("Social Growth product intelligence service", () => {
         },
       ],
     ]);
-    db.update = vi.fn(() => {
-      const chain: any = {};
-      chain.set = vi.fn(() => chain);
-      chain.where = vi.fn(() => chain);
-      chain.returning = vi.fn(async () => [
+    const consumeResults = [
+      [
         {
           id: "handoff-1",
           pageId: 7,
           productId: null,
           keywordEvidenceIdsJson: ["keyword-1"],
         },
-      ]);
+      ],
+      [],
+    ];
+    db.update = vi.fn(() => {
+      const chain: any = {};
+      chain.set = vi.fn(() => chain);
+      chain.where = vi.fn(() => chain);
+      chain.returning = vi.fn(async () => consumeResults.shift() ?? []);
       return chain;
     });
     mocks.getDb.mockReturnValue(db);
@@ -260,6 +264,15 @@ describe("Social Growth product intelligence service", () => {
         },
       ],
     });
+    await expect(
+      consumeSocialGrowthCompanionHandoff({
+        tenantId: "tenant-a",
+        userId: 21,
+        handoffId: "handoff-1",
+      })
+    ).rejects.toMatchObject<Partial<TRPCError>>({ code: "NOT_FOUND" });
+    expect(db.update).toHaveBeenCalledTimes(2);
+    expect(db.insertedValues).toHaveLength(1);
     expect(db.insertedValues[0]).toMatchObject({
       eventType: "social_growth_companion_handoff_consumed",
       userId: 21,

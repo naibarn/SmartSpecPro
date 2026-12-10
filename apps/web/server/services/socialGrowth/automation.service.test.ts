@@ -306,6 +306,47 @@ describe("Social Growth automation execution-time checks", () => {
     expect(mocks.listProductOpportunities).not.toHaveBeenCalled();
   });
 
+  it("surfaces a terminal failed Auto Review run without creating a replacement", async () => {
+    const existingRun = {
+      id: "failed-run-1",
+      status: "failed",
+      metadataJson: {
+        referenceAnchors: {
+          sourceMetadata: {
+            auditMetadata: {
+              socialGrowth: { dailyActionId: "action-1", pageId: 7 },
+            },
+          },
+        },
+      },
+    };
+    const db = createDb([
+      [setting()],
+      [existingRun],
+      [{ stageKey: "script", status: "failed", outputJson: null }],
+      [{ status: "failed" }],
+    ]);
+    mocks.getDb.mockReturnValue(db);
+
+    const result = await executeSocialGrowthPageAutomation({
+      tenantId: "tenant-a",
+      automationSettingId: setting().id,
+      pageId: 7,
+      localDate: "2026-12-11",
+    });
+
+    expect(result).toMatchObject({
+      state: "attention",
+      actionId: "action-1",
+      runId: "failed-run-1",
+      reconciled: true,
+    });
+    expect(mocks.startAutoReview).not.toHaveBeenCalled();
+    expect(mocks.resolveAutoReviewContext).not.toHaveBeenCalled();
+    expect(mocks.linkPreparedRun).toHaveBeenCalledTimes(1);
+    expect(mocks.generateDailyPlan).toHaveBeenCalledTimes(1);
+  });
+
   it("stops after the existing Auto Review video-ready boundary without rendering or publishing", async () => {
     const currentSetting = setting();
     const recommendedAction = {
