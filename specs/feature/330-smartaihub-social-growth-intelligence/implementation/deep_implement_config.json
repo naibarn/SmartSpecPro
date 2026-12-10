@@ -79,9 +79,9 @@
     "section-10-final-validation-and-acceptance": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "next_action": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the single final browser acceptance when an authorized DEV session and a functioning Orca/computer browser capability are available; verify the real-data UI and capture criterion-specific screenshots.",
-      "checkpoint_sha": "f6112d7e98f21936a2db9dd61cf3bc83f3e5122a",
-      "merged_main_sha": "f6112d7e98f21936a2db9dd61cf3bc83f3e5122a"
+      "next_action": "Keep 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the single final browser acceptance when an authorized DEV session and functioning browser capability are available; capture evidence from /social/growth and related end-to-end links, then update the canonical requirement ledger.",
+      "checkpoint_sha": "355ca454c26ec91035bba9a0908c183789f9d73f",
+      "merged_main_sha": "355ca454c26ec91035bba9a0908c183789f9d73f"
     }
   },
   "pre_commit": {
@@ -93,12 +93,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 44,
-  "updated_at": "2026-12-10T20:18:23.568748+00:00",
+  "generation": 45,
+  "updated_at": "2026-12-10T22:47:40.995396+00:00",
   "progress": {
     "active_section": "section-10-final-validation-and-acceptance",
-    "next_action": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the single final browser acceptance when an authorized DEV session and a functioning Orca/computer browser capability are available; verify the real-data UI and capture criterion-specific screenshots.",
-    "merged_main_sha": "f6112d7e98f21936a2db9dd61cf3bc83f3e5122a",
+    "next_action": "Keep 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the single final browser acceptance when an authorized DEV session and functioning browser capability are available; capture evidence from /social/growth and related end-to-end links, then update the canonical requirement ledger.",
+    "merged_main_sha": "355ca454c26ec91035bba9a0908c183789f9d73f",
     "gaps": [
       "Final authenticated browser acceptance attempted once after release; Orca computer sidecar exited with code 1 and Linux accessibility/screenshots are unsupported, so no authenticated page or screenshot was captured. Wait for an authorized DEV session and functioning browser capability; do not retry an unchanged provider or alter credentials/2FA."
     ],
