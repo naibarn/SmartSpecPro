@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `42`
-- Updated (UTC): `2026-12-10T19:55:14.664204+00:00`
+- State generation: `44`
+- Updated (UTC): `2026-12-10T20:18:23.568748+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/330-smartaihub-social-growth-intelligence/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `6c09fc0789a755513fae825f50561142a5df5cf9`
+- Latest recorded merged Main SHA: `f6112d7e98f21936a2db9dd61cf3bc83f3e5122a`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-10-final-validation-and-acceptance`
-- Next action: Reconcile the remaining criterion-specific requirements against the current automated evidence; then run the one consolidated authenticated browser/runtime acceptance round.
+- Next action: Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the single final browser acceptance when an authorized DEV session and a functioning Orca/computer browser capability are available; verify the real-data UI and capture criterion-specific screenshots.
 
 ## Sections
 
@@ -26,12 +26,11 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-07-daily-content-planning | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | Daily plan and action lifecycle are integrated; migrations 0473–0474 applied to local development smartspec; focused tests passed. Continue with the already integrated Auto Review context and opt-in automation sections before final acceptance. |
 | section-08-auto-review-context-and-preparation | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | Optional Social Growth context now reaches the existing Auto Review pipeline; invalid context falls back to the legacy request. Verify exact-SHA deployment and final browser acceptance in section 10. |
 | section-09-continuous-feedback-and-automation | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0 | 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0 | Section 09 implementation and optional analytics-source degradation fix are integrated/deployed at 3a003a3. Continue Section 10 by reconciling criterion-specific partials and run one consolidated authenticated browser/runtime acceptance round at the end. |
-| section-10-final-validation-and-acceptance | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 6c09fc0789a755513fae825f50561142a5df5cf9 | 6c09fc0789a755513fae825f50561142a5df5cf9 | Reconcile the remaining criterion-specific requirements against the current automated evidence; then run the one consolidated authenticated browser/runtime acceptance round. |
+| section-10-final-validation-and-acceptance | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | f6112d7e98f21936a2db9dd61cf3bc83f3e5122a | f6112d7e98f21936a2db9dd61cf3bc83f3e5122a | Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the single final browser acceptance when an authorized DEV session and a functioning Orca/computer browser capability are available; verify the real-data UI and capture criterion-specific screenshots. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
-- Authenticated real-data UI/API and screenshot acceptance is pending: configured DEV password is invalid and account has 2FA; Orca browser sidecar exited with code 1. Defer one consolidated browser/user acceptance round as requested; do not alter credentials or 2FA.
-- Authenticated browser and real-user acceptance is intentionally deferred until all implementation and automated evidence work is complete.
+- Final authenticated browser acceptance attempted once after release; Orca computer sidecar exited with code 1 and Linux accessibility/screenshots are unsupported, so no authenticated page or screenshot was captured. Wait for an authorized DEV session and functioning browser capability; do not retry an unchanged provider or alter credentials/2FA.
 
 ## Resume
 
