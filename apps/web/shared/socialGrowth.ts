@@ -58,7 +58,101 @@ export const socialGrowthStrategySchema = z.object({
     .default({}),
 });
 
+export const socialGrowthProductControlStateSchema = z.enum([
+  "active",
+  "paused",
+  "excluded",
+]);
+
+export const socialGrowthKeywordSourceKindSchema = z.enum([
+  "connector_observation",
+  "capture_observation",
+  "llm_hypothesis",
+  "user_entered",
+  "deterministic_suggestion",
+]);
+
+export const socialGrowthSetProductControlSchema = z.object({
+  pageId: z.number().int().positive(),
+  productId: z.string().trim().min(1).max(64),
+  scope: z.enum(["product", "page"]).default("page"),
+  state: socialGrowthProductControlStateSchema,
+  reason: z.string().trim().max(500).nullable().optional(),
+  snoozedUntil: z.string().datetime().nullable().optional(),
+});
+
+export const socialGrowthResearchKeywordsSchema = z.object({
+  pageId: z.number().int().positive(),
+  productId: z.string().trim().min(1).max(64),
+  locale: z.enum(["th-TH", "en-US"]).default("th-TH"),
+});
+
+export const socialGrowthCreateCompanionHandoffSchema = z.object({
+  pageId: z.number().int().positive(),
+  productId: z.string().trim().min(1).max(64).nullable().optional(),
+  keywordEvidenceIds: z.array(z.string().uuid()).min(1).max(12),
+  requestId: z.string().trim().min(8).max(80),
+});
+
+export const socialGrowthAcceptCompanionHandoffSchema = z.object({
+  handoffId: z.string().uuid(),
+});
+
 export type SocialGrowthStrategy = z.infer<typeof socialGrowthStrategySchema>;
+export type SocialGrowthProductControlState = z.infer<
+  typeof socialGrowthProductControlStateSchema
+>;
+export type SocialGrowthKeywordSourceKind = z.infer<
+  typeof socialGrowthKeywordSourceKindSchema
+>;
+
+export type SocialGrowthProductOpportunity = {
+  productId: string;
+  productName: string;
+  category: string | null;
+  brand: string | null;
+  catalogStatus: string | null;
+  catalogUpdatedAt: string | null;
+  pageState: SocialGrowthProductInventoryItem["pageState"];
+  failedProductionRunCount: number;
+  control: {
+    state: SocialGrowthProductControlState;
+    scope: "product" | "page" | "default";
+    reason: string | null;
+    snoozedUntil: string | null;
+  };
+  recommendation:
+    | "try_new_product"
+    | "rotate_content_angle"
+    | "continue_existing_work"
+    | "continue_prepared_content"
+    | "review_product_match"
+    | "paused"
+    | "excluded";
+  suitability: "strong_match" | "possible_match" | "unknown";
+  rationale: string[];
+  lastActivityAt: string | null;
+};
+
+export type SocialGrowthKeywordEvidenceItem = {
+  id: string;
+  keyword: string;
+  sourceKind: SocialGrowthKeywordSourceKind;
+  provider: string | null;
+  locale: string | null;
+  evidenceRef: Record<string, unknown>;
+  observedMetrics: {
+    rank?: number | null;
+    monthlySoldCount?: number | null;
+    historicalSoldCount?: number | null;
+    rating?: number | null;
+    reviewCount?: number | null;
+    resultCount?: number | null;
+    capturedAt?: string | null;
+  } | null;
+  confidence: number | null;
+  createdAt: string;
+};
 
 export type SocialGrowthMetric = {
   value: number | null;
@@ -158,6 +252,7 @@ export type SocialGrowthProductInventoryItem = {
     | "published"
     | "previously_produced";
   linkedRunCount: number;
+  failedRunCount: number;
   lastActivityAt: string | null;
   attribution: "page_linked" | "catalog_only";
 };

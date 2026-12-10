@@ -10,6 +10,13 @@ const apiState = vi.hoisted(() => ({
   pageQuery: vi.fn(),
   refreshMutation: vi.fn(),
   saveMutation: vi.fn(),
+  productOpportunitiesQuery: vi.fn(),
+  keywordEvidenceQuery: vi.fn(),
+  discoveriesQuery: vi.fn(),
+  setProductControlMutation: vi.fn(),
+  researchKeywordsMutation: vi.fn(),
+  linkDiscoveryMutation: vi.fn(),
+  companionHandoffMutation: vi.fn(),
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -20,6 +27,21 @@ vi.mock("@/lib/trpc", () => ({
       page: { useQuery: apiState.pageQuery },
       refreshDna: { useMutation: apiState.refreshMutation },
       saveStrategy: { useMutation: apiState.saveMutation },
+      productOpportunities: { useQuery: apiState.productOpportunitiesQuery },
+      keywordEvidence: { useQuery: apiState.keywordEvidenceQuery },
+      setProductControl: { useMutation: apiState.setProductControlMutation },
+      researchProductKeywords: {
+        useMutation: apiState.researchKeywordsMutation,
+      },
+      linkMarketplaceKeywordDiscovery: {
+        useMutation: apiState.linkDiscoveryMutation,
+      },
+      createCompanionHandoff: {
+        useMutation: apiState.companionHandoffMutation,
+      },
+    },
+    marketplaceIntelligence: {
+      listKeywordDiscoveries: { useQuery: apiState.discoveriesQuery },
     },
   },
 }));
@@ -221,6 +243,35 @@ describe("Social Growth page", () => {
       mutate: vi.fn(),
       isPending: false,
     });
+    apiState.productOpportunitiesQuery.mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiState.keywordEvidenceQuery.mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiState.discoveriesQuery.mockReturnValue({ data: { discoveries: [] } });
+    apiState.setProductControlMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    apiState.researchKeywordsMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    apiState.linkDiscoveryMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    apiState.companionHandoffMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
   });
 
   it("shows Page DNA from runtime data without turning unavailable metrics into zero", () => {
@@ -244,5 +295,55 @@ describe("Social Growth page", () => {
     fireEvent.click(screen.getByRole("button", { name: "growth.dna.refresh" }));
 
     expect(mutate).toHaveBeenCalledWith({ pageId: 10 });
+  });
+
+  it("shows product recommendations with user-controlled pause and exclusion actions", () => {
+    apiState.productOpportunitiesQuery.mockReturnValue({
+      data: [
+        {
+          productId: "product-1",
+          productName: "Tea maker",
+          category: "Kitchen",
+          brand: "Demo",
+          catalogStatus: "active",
+          catalogUpdatedAt: "2026-12-09T00:00:00.000Z",
+          pageState: "new_to_page",
+          failedProductionRunCount: 0,
+          control: {
+            state: "active",
+            scope: "default",
+            reason: null,
+            snoozedUntil: null,
+          },
+          recommendation: "try_new_product",
+          suitability: "strong_match",
+          rationale: ["Category matches the Page strategy"],
+          lastActivityAt: null,
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const mutate = vi.fn();
+    apiState.setProductControlMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+    });
+    render(<SocialGrowth />);
+
+    expect(
+      screen.getByText("growth.product.recommendation.try_new_product")
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "growth.product.exclude" })
+    );
+
+    expect(mutate).toHaveBeenCalledWith({
+      pageId: 10,
+      productId: "product-1",
+      scope: "page",
+      state: "excluded",
+    });
   });
 });

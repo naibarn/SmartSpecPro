@@ -71,6 +71,17 @@
     },
     {
       "matches": [
+        "https://smartaihub.app/*",
+        "https://*.smartaihub.app/*"
+      ],
+      "js": [
+        "assets/socialGrowthHandoffBridge.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    },
+    {
+      "matches": [
         "https://labs.google/*",
         "https://*.labs.google/*",
         "https://flow.google/*",

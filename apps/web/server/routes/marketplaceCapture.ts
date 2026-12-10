@@ -1,6 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import express from "express";
 import multer from "multer";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "../db";
@@ -33,6 +34,7 @@ import { getMarketplaceCaptureConfig, isAllowedMarketplaceOrigin } from "../serv
 import { requireMarketplaceAuth } from "../services/marketplaceExtensionAuthService";
 import { marketplaceOwnerTenantScope } from "../services/marketplaceTenantScope";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
+import { consumeSocialGrowthCompanionHandoff } from "../services/socialGrowth/productIntelligence";
 import { getProductionSpace, isProductionSpaceStorageUnavailable } from "../services/productionSpaceService";
 import {
   listDramaSeriesProjectsForExtension,
@@ -1264,6 +1266,38 @@ export function registerMarketplaceCaptureRoutes(app: Express) {
       res.json(await lookupMarketplaceProductHistory(query, auth));
     } catch (error) {
       sendError(res, error);
+    }
+  });
+
+  router.get("/social-growth/handoffs/:handoffId", async (req, res) => {
+    try {
+      const auth = await requireMarketplaceAuth(req, "marketplace:read");
+      const parsed = z.string().uuid().safeParse(req.params.handoffId);
+      if (!parsed.success || !auth.tenantId) {
+        throw Object.assign(new Error("A valid Companion handoff is required"), {
+          status: 400,
+          code: "invalid_request",
+        });
+      }
+      res.json(
+        await consumeSocialGrowthCompanionHandoff({
+          tenantId: auth.tenantId,
+          userId: auth.userId,
+          handoffId: parsed.data,
+        }),
+      );
+    } catch (error) {
+      if (error instanceof TRPCError && error.code === "NOT_FOUND") {
+        sendError(
+          res,
+          Object.assign(new Error("Companion handoff is unavailable"), {
+            status: 404,
+            code: "handoff_unavailable",
+          }),
+        );
+      } else {
+        sendError(res, error);
+      }
     }
   });
 

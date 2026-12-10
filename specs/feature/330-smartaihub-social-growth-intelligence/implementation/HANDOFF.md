@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `19`
-- Updated (UTC): `2026-12-10T12:51:05.853974+00:00`
+- State generation: `21`
+- Updated (UTC): `2026-12-10T14:21:54.966354+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/330-smartaihub-social-growth-intelligence/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a`
+- Latest recorded merged Main SHA: `4de27a1ac05ca82284a0e17524080dd84e69099f`
 - Outcome: `NOT_ACCEPTED`
-- Active section: `section-05-dev-migration-deploy-and-evidence`
-- Next action: Complete authenticated Social Growth UI/API and screenshot acceptance on smartaihub.app with a valid authorized session and required 2FA; do not alter or bypass account credentials.
+- Active section: `section-06-product-keyword-intelligence`
+- Next action: Inspect Marketplace snapshot and Companion contracts; implement additive Product and Product × Page control state, keyword evidence provenance, and short-lived handoff using existing sources.
 
 ## Sections
 
@@ -21,7 +21,8 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-02-versioned-page-context | checkpointed | — | — | 2f4de90a12b4d0d70f81928d559bfa5eef0ef456 | 2f4de90a12b4d0d70f81928d559bfa5eef0ef456 | DEV migration 0471 and deployment are verified; continue Section 05 authenticated real-data UI/API and screenshot acceptance on smartaihub.app. |
 | section-03-source-read-models-and-coverage | checkpointed | — | — | 2f4de90a12b4d0d70f81928d559bfa5eef0ef456 | 2f4de90a12b4d0d70f81928d559bfa5eef0ef456 | DEV migration 0471 and deployment are verified; continue Section 05 authenticated real-data UI/API and screenshot acceptance on smartaihub.app. |
 | section-04-tenant-api-and-growth-ui | checkpointed | — | — | dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a | dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a | The Social Growth UI and focused regression selection are integrated; deployed feature source 2f4de90 is healthy. Finish authenticated real-data UI/API and screenshot acceptance on smartaihub.app. |
-| section-05-dev-migration-deploy-and-evidence | in_progress | — | — | — | — | Complete authenticated Social Growth UI/API and screenshot acceptance on smartaihub.app with a valid authorized session and required 2FA; do not alter or bypass account credentials. |
+| section-05-dev-migration-deploy-and-evidence | checkpointed | — | — | dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a | 4de27a1ac05ca82284a0e17524080dd84e69099f | Phase 1 implementation, migration, focused checks, and DEV deployment are verified; final authenticated browser acceptance moves to section 10 after all phases. |
+| section-06-product-keyword-intelligence | in_progress | — | — | — | — | Inspect Marketplace snapshot and Companion contracts; implement additive Product and Product × Page control state, keyword evidence provenance, and short-lived handoff using existing sources. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 

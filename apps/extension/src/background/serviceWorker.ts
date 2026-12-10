@@ -3,6 +3,12 @@ import {
   persistNativeExtensionUpdateAvailability,
 } from "../shared/extensionUpdate";
 import { isSupportedCompanionTokenMessage } from "../shared/companionIdentity";
+import {
+  isSocialGrowthHandoffId,
+  isTrustedSmartAiHubPageUrl,
+  SOCIAL_GROWTH_HANDOFF_MESSAGE,
+  SOCIAL_GROWTH_HANDOFF_STORAGE_KEY,
+} from "../shared/socialGrowthHandoff";
 
 declare const chrome: any;
 
@@ -602,6 +608,44 @@ chrome.runtime.onMessage.addListener((message: any, sender: any, sendResponse: (
       : await handleLocalAIChat(message, sender);
     sendResponse(result?.ok === false ? result : { ok: true, ...(result && typeof result === "object" ? result : { content: String(result ?? "") }) });
   })().catch((error) => sendResponse({ ok: false, error: error instanceof Error ? error.message : "local_ai_request_failed" }));
+  return true;
+});
+
+chrome.runtime.onMessage.addListener((message: any, sender: any, sendResponse: (response: any) => void) => {
+  if (message?.type !== SOCIAL_GROWTH_HANDOFF_MESSAGE) return false;
+  const senderUrl = String(sender?.url || sender?.tab?.url || "");
+  if (
+    !sender?.tab?.id ||
+    !isTrustedSmartAiHubPageUrl(senderUrl) ||
+    !isSocialGrowthHandoffId(message.handoffId)
+  ) {
+    sendResponse({ ok: false, error: "social_growth_handoff_sender_invalid" });
+    return true;
+  }
+  let senderOrigin = "";
+  try {
+    senderOrigin = new URL(senderUrl).origin;
+  } catch {
+    sendResponse({ ok: false, error: "social_growth_handoff_sender_invalid" });
+    return true;
+  }
+  if (message.sourceOrigin !== senderOrigin) {
+    sendResponse({ ok: false, error: "social_growth_handoff_origin_mismatch" });
+    return true;
+  }
+  chrome.storage.local.set({
+    [SOCIAL_GROWTH_HANDOFF_STORAGE_KEY]: {
+      handoffId: message.handoffId,
+      receivedAt: Date.now(),
+      sourceOrigin: senderOrigin,
+    },
+  }, () => {
+    if (chrome.runtime.lastError) {
+      sendResponse({ ok: false, error: "social_growth_handoff_storage_failed" });
+      return;
+    }
+    sendResponse({ ok: true });
+  });
   return true;
 });
 

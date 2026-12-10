@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, TrendingUp } from "lucide-react";
+import { Copy, RefreshCw, TrendingUp } from "lucide-react";
 
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -17,8 +17,11 @@ import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { trpc } from "@/lib/trpc";
 import {
   socialGrowthStrategySchema,
+  type SocialGrowthProductOpportunity,
   type SocialGrowthStrategy,
 } from "@shared/socialGrowth";
+
+const SOCIAL_GROWTH_HANDOFF_MESSAGE = "SMARTAIHUB_SOCIAL_GROWTH_HANDOFF";
 
 function formatNumber(value: number | null | undefined, digits = 0): string {
   return value === null || value === undefined
@@ -105,6 +108,13 @@ export default function SocialGrowth() {
   const [userOverridesText, setUserOverridesText] = useState("{}");
   const [formError, setFormError] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
+  const [controlScope, setControlScope] = useState<"page" | "product">("page");
+  const [selectedProductId, setSelectedProductId] = useState("");
+  const [selectedKeywordIds, setSelectedKeywordIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [selectedDiscoveryId, setSelectedDiscoveryId] = useState("");
+  const [productActionMessage, setProductActionMessage] = useState("");
 
   useEffect(() => {
     if (!selectedPageId && pages.length)
@@ -120,6 +130,12 @@ export default function SocialGrowth() {
     );
     setUserOverridesText(JSON.stringify(strategy.userOverrides, null, 2));
   }, [pageQuery.data?.growthStrategy]);
+
+  useEffect(() => {
+    setSelectedProductId("");
+    setSelectedKeywordIds(new Set());
+    setSelectedDiscoveryId("");
+  }, [pageId]);
 
   const pageData = pageQuery.data;
   const selectedPage = pages.find(page => page.pageId === pageId);
@@ -143,6 +159,61 @@ export default function SocialGrowth() {
           : t("growth.strategy.saveFailed")
       ),
   });
+
+  const productOpportunitiesQuery =
+    trpc.socialGrowth.productOpportunities.useQuery(
+      { pageId },
+      { enabled: pageId > 0 }
+    );
+  const keywordEvidenceQuery = trpc.socialGrowth.keywordEvidence.useQuery(
+    { pageId, productId: selectedProductId || undefined },
+    { enabled: pageId > 0 && Boolean(selectedProductId) }
+  );
+  const marketplaceDiscoveriesQuery =
+    trpc.marketplaceIntelligence.listKeywordDiscoveries.useQuery();
+  const setProductControlMutation =
+    trpc.socialGrowth.setProductControl.useMutation({
+      onSuccess: async () => {
+        setProductActionMessage(t("growth.product.controlSaved"));
+        await productOpportunitiesQuery.refetch();
+      },
+      onError: () => setProductActionMessage(t("growth.product.controlFailed")),
+    });
+  const researchKeywordsMutation =
+    trpc.socialGrowth.researchProductKeywords.useMutation({
+      onSuccess: async rows => {
+        setProductActionMessage(
+          t("growth.keyword.researchReady", { count: rows.length })
+        );
+        setSelectedKeywordIds(new Set(rows.map(row => row.id)));
+        await keywordEvidenceQuery.refetch();
+      },
+      onError: () =>
+        setProductActionMessage(t("growth.keyword.researchFailed")),
+    });
+  const linkDiscoveryMutation =
+    trpc.socialGrowth.linkMarketplaceKeywordDiscovery.useMutation({
+      onSuccess: async row => {
+        setProductActionMessage(
+          t("growth.keyword.discoveryLinked", { keyword: row.keyword })
+        );
+        setSelectedKeywordIds(current => new Set(current).add(row.id));
+        await keywordEvidenceQuery.refetch();
+      },
+      onError: () =>
+        setProductActionMessage(t("growth.keyword.discoveryFailed")),
+    });
+  const createCompanionHandoffMutation =
+    trpc.socialGrowth.createCompanionHandoff.useMutation({
+      onSuccess: ({ handoffId }) => {
+        window.postMessage(
+          { type: SOCIAL_GROWTH_HANDOFF_MESSAGE, handoffId },
+          window.location.origin
+        );
+        setProductActionMessage(t("growth.keyword.handoffSent"));
+      },
+      onError: () => setProductActionMessage(t("growth.keyword.handoffFailed")),
+    });
 
   const overviewRows = useMemo(
     () =>
@@ -217,6 +288,70 @@ export default function SocialGrowth() {
       pageId,
       expectedVersion: pageData.growthStrategy.version,
       strategy: parsed.data,
+    });
+  }
+
+  function updateProductControl(
+    productId: string,
+    state: "active" | "paused" | "excluded",
+    scope = controlScope
+  ) {
+    setProductActionMessage("");
+    setProductControlMutation.mutate({ pageId, productId, scope, state });
+  }
+
+  function researchProductKeywords(productId: string) {
+    setSelectedProductId(productId);
+    setSelectedKeywordIds(new Set());
+    setProductActionMessage("");
+    researchKeywordsMutation.mutate({ pageId, productId, locale: "th-TH" });
+  }
+
+  function toggleKeywordSelection(id: string) {
+    setSelectedKeywordIds(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < 12) next.add(id);
+      return next;
+    });
+  }
+
+  async function copySelectedKeywords() {
+    const selected = (keywordEvidenceQuery.data ?? [])
+      .filter(item => selectedKeywordIds.has(item.id))
+      .map(item => item.keyword);
+    if (!selected.length) return;
+    try {
+      await navigator.clipboard.writeText(selected.join("\n"));
+      setProductActionMessage(
+        t("growth.keyword.copied", { count: selected.length })
+      );
+    } catch {
+      setProductActionMessage(t("growth.keyword.copyFailed"));
+    }
+  }
+
+  function sendKeywordsToCompanion() {
+    const selected = (keywordEvidenceQuery.data ?? []).filter(item =>
+      selectedKeywordIds.has(item.id)
+    );
+    if (!selected.length) return;
+    const requestId = window.crypto.randomUUID();
+    setProductActionMessage("");
+    createCompanionHandoffMutation.mutate({
+      pageId,
+      productId: selectedProductId || null,
+      keywordEvidenceIds: selected.map(item => item.id),
+      requestId,
+    });
+  }
+
+  function linkSelectedMarketplaceDiscovery() {
+    if (!selectedProductId || !selectedDiscoveryId) return;
+    linkDiscoveryMutation.mutate({
+      pageId,
+      productId: selectedProductId,
+      discoveryId: selectedDiscoveryId,
     });
   }
 
@@ -849,6 +984,357 @@ export default function SocialGrowth() {
                   ) : (
                     <Text type="supporting">{t("growth.inventory.empty")}</Text>
                   )}
+                </VStack>
+
+                <VStack gap={3}>
+                  <Heading level={2}>{t("growth.product.title")}</Heading>
+                  <Text type="supporting">
+                    {t("growth.product.description")}
+                  </Text>
+                  <Selector
+                    label={t("growth.product.controlScope")}
+                    value={controlScope}
+                    options={[
+                      { value: "page", label: t("growth.product.scopePage") },
+                      {
+                        value: "product",
+                        label: t("growth.product.scopeProduct"),
+                      },
+                    ]}
+                    onChange={value =>
+                      setControlScope(value as "page" | "product")
+                    }
+                  />
+                  {productOpportunitiesQuery.isLoading ? (
+                    <Text type="supporting">{t("growth.loading")}</Text>
+                  ) : null}
+                  {productOpportunitiesQuery.isError ? (
+                    <Text type="supporting">
+                      {t("growth.product.loadFailed")}
+                    </Text>
+                  ) : null}
+                  {productActionMessage ? (
+                    <Text type="supporting">{productActionMessage}</Text>
+                  ) : null}
+                  {productOpportunitiesQuery.data?.length ? (
+                    <Table
+                      data={productOpportunitiesQuery.data.map(item => ({
+                        ...item,
+                        source: item,
+                        suitabilityText: t(
+                          `growth.product.suitability.${item.suitability}`
+                        ),
+                        recommendationText: t(
+                          `growth.product.recommendation.${item.recommendation}`
+                        ),
+                        stateText: t(
+                          `growth.product.state.${item.control.state}`
+                        ),
+                        updatedText: item.catalogUpdatedAt
+                          ? formatDate(item.catalogUpdatedAt)
+                          : t("growth.valueUnknown"),
+                      }))}
+                      idKey="productId"
+                      density="compact"
+                      textOverflow="truncate"
+                      columns={[
+                        {
+                          key: "productName",
+                          header: t("growth.inventory.product"),
+                        },
+                        {
+                          key: "category",
+                          header: t("growth.inventory.category"),
+                        },
+                        {
+                          key: "suitabilityText",
+                          header: t("growth.product.fit"),
+                          renderCell: row => (
+                            <VStack gap={1}>
+                              <Text>{row.suitabilityText}</Text>
+                              <Text type="supporting">
+                                {t("growth.product.catalogUpdated", {
+                                  date: row.updatedText,
+                                })}
+                              </Text>
+                            </VStack>
+                          ),
+                        },
+                        {
+                          key: "pageState",
+                          header: t("growth.product.pageHistory"),
+                          renderCell: row =>
+                            t(
+                              `growth.inventory.${row.pageState === "new_to_page" ? "new" : row.pageState === "active_production" ? "production" : row.pageState === "video_ready" ? "videoReady" : row.pageState === "ready_to_publish" ? "readyToPublish" : row.pageState === "published" ? "published" : "previous"}`
+                            ),
+                        },
+                        {
+                          key: "recommendationText",
+                          header: t("growth.product.recommendationLabel"),
+                          renderCell: row => (
+                            <VStack gap={1}>
+                              <Text>{row.recommendationText}</Text>
+                              {row.source.rationale.map(reason => (
+                                <Text key={reason} type="supporting">
+                                  {t(`growth.product.rationale.${reason}`)}
+                                </Text>
+                              ))}
+                              {row.source.failedProductionRunCount > 0 ? (
+                                <Text type="supporting">
+                                  {t("growth.product.productionErrors", {
+                                    count: row.source.failedProductionRunCount,
+                                  })}
+                                </Text>
+                              ) : null}
+                              <Text type="supporting">
+                                {t("growth.product.controlSummary", {
+                                  state: row.stateText,
+                                  scope: t(
+                                    `growth.product.scope${row.source.control.scope === "product" ? "Product" : row.source.control.scope === "page" ? "Page" : "Default"}`
+                                  ),
+                                })}
+                              </Text>
+                            </VStack>
+                          ),
+                        },
+                        {
+                          key: "productId",
+                          header: t("growth.product.actions"),
+                          renderCell: row => {
+                            const item: SocialGrowthProductOpportunity =
+                              row.source;
+                            const resumeScope =
+                              item.control.scope === "product" ||
+                              item.control.scope === "page"
+                                ? item.control.scope
+                                : controlScope;
+                            return (
+                              <VStack gap={2}>
+                                <Button
+                                  label={t("growth.keyword.research")}
+                                  variant="secondary"
+                                  size="sm"
+                                  isLoading={
+                                    researchKeywordsMutation.isPending &&
+                                    selectedProductId === item.productId
+                                  }
+                                  onClick={() =>
+                                    researchProductKeywords(item.productId)
+                                  }
+                                />
+                                {item.control.state === "active" ? (
+                                  <>
+                                    <Button
+                                      label={t("growth.product.pause")}
+                                      variant="ghost"
+                                      size="sm"
+                                      isLoading={
+                                        setProductControlMutation.isPending
+                                      }
+                                      onClick={() =>
+                                        updateProductControl(
+                                          item.productId,
+                                          "paused"
+                                        )
+                                      }
+                                    />
+                                    <Button
+                                      label={t("growth.product.exclude")}
+                                      variant="ghost"
+                                      size="sm"
+                                      isLoading={
+                                        setProductControlMutation.isPending
+                                      }
+                                      onClick={() =>
+                                        updateProductControl(
+                                          item.productId,
+                                          "excluded"
+                                        )
+                                      }
+                                    />
+                                  </>
+                                ) : (
+                                  <Button
+                                    label={t("growth.product.resume", {
+                                      scope: t(
+                                        `growth.product.scope${resumeScope === "product" ? "Product" : "Page"}`
+                                      ),
+                                    })}
+                                    variant="primary"
+                                    size="sm"
+                                    isLoading={
+                                      setProductControlMutation.isPending
+                                    }
+                                    onClick={() =>
+                                      updateProductControl(
+                                        item.productId,
+                                        "active",
+                                        resumeScope
+                                      )
+                                    }
+                                  />
+                                )}
+                              </VStack>
+                            );
+                          },
+                        },
+                      ]}
+                    />
+                  ) : !productOpportunitiesQuery.isLoading ? (
+                    <Text type="supporting">{t("growth.product.empty")}</Text>
+                  ) : null}
+
+                  {selectedProductId ? (
+                    <VStack gap={3}>
+                      <Heading level={3}>{t("growth.keyword.title")}</Heading>
+                      <Text type="supporting">
+                        {t("growth.keyword.description")}
+                      </Text>
+                      <HStack gap={2} wrap="wrap" vAlign="end">
+                        <Selector
+                          label={t("growth.keyword.marketplaceDiscovery")}
+                          value={selectedDiscoveryId}
+                          options={[
+                            {
+                              value: "",
+                              label: t("growth.keyword.chooseDiscovery"),
+                            },
+                            ...(
+                              marketplaceDiscoveriesQuery.data?.discoveries ??
+                              []
+                            ).map(discovery => ({
+                              value: discovery.id,
+                              label: `${discovery.keyword} · ${formatDate(discovery.capturedAt)}`,
+                            })),
+                          ]}
+                          onChange={setSelectedDiscoveryId}
+                        />
+                        <Button
+                          label={t("growth.keyword.linkDiscovery")}
+                          variant="secondary"
+                          isDisabled={
+                            !selectedDiscoveryId ||
+                            linkDiscoveryMutation.isPending
+                          }
+                          isLoading={linkDiscoveryMutation.isPending}
+                          onClick={linkSelectedMarketplaceDiscovery}
+                        />
+                      </HStack>
+                      {keywordEvidenceQuery.isError ? (
+                        <Text type="supporting">
+                          {t("growth.keyword.loadFailed")}
+                        </Text>
+                      ) : null}
+                      {keywordEvidenceQuery.data?.length ? (
+                        <Table
+                          data={keywordEvidenceQuery.data.map(item => ({
+                            ...item,
+                            source: t(
+                              `growth.keyword.source.${item.sourceKind}`
+                            ),
+                            metrics:
+                              item.observedMetrics?.resultCount == null
+                                ? t("growth.keyword.noMeasuredMetric")
+                                : t("growth.keyword.resultCount", {
+                                    count: item.observedMetrics.resultCount,
+                                  }),
+                            capturedAt: item.observedMetrics?.capturedAt
+                              ? formatDate(item.observedMetrics.capturedAt)
+                              : formatDate(item.createdAt),
+                          }))}
+                          idKey="id"
+                          density="compact"
+                          textOverflow="truncate"
+                          columns={[
+                            {
+                              key: "keyword",
+                              header: t("growth.keyword.keyword"),
+                              renderCell: row => (
+                                <VStack gap={1}>
+                                  <Text>{row.keyword}</Text>
+                                  <Text type="supporting">
+                                    {row.source} · {row.capturedAt}
+                                  </Text>
+                                </VStack>
+                              ),
+                            },
+                            {
+                              key: "metrics",
+                              header: t("growth.keyword.evidence"),
+                            },
+                            {
+                              key: "id",
+                              header: t("growth.keyword.select"),
+                              renderCell: row => (
+                                <Button
+                                  label={
+                                    selectedKeywordIds.has(row.id)
+                                      ? t("growth.keyword.selected")
+                                      : t("growth.keyword.select")
+                                  }
+                                  variant={
+                                    selectedKeywordIds.has(row.id)
+                                      ? "primary"
+                                      : "secondary"
+                                  }
+                                  size="sm"
+                                  onClick={() => toggleKeywordSelection(row.id)}
+                                />
+                              ),
+                            },
+                          ]}
+                        />
+                      ) : (
+                        <Text type="supporting">
+                          {t("growth.keyword.empty")}
+                        </Text>
+                      )}
+                      {selectedKeywordIds.size ? (
+                        <HStack gap={2} wrap="wrap">
+                          <Button
+                            label={t("growth.keyword.copy", {
+                              count: selectedKeywordIds.size,
+                            })}
+                            variant="secondary"
+                            icon={<Copy />}
+                            onClick={() => void copySelectedKeywords()}
+                          />
+                          <Button
+                            label={
+                              createCompanionHandoffMutation.isPending
+                                ? t("growth.keyword.sending")
+                                : t("growth.keyword.sendCompanion")
+                            }
+                            variant="primary"
+                            isLoading={createCompanionHandoffMutation.isPending}
+                            onClick={sendKeywordsToCompanion}
+                          />
+                          {(() => {
+                            const keyword = (
+                              keywordEvidenceQuery.data ?? []
+                            ).find(item =>
+                              selectedKeywordIds.has(item.id)
+                            )?.keyword;
+                            if (!keyword) return null;
+                            return (
+                              <>
+                                <Button
+                                  label={t("growth.keyword.openShopee")}
+                                  href={`https://shopee.co.th/search?keyword=${encodeURIComponent(keyword)}`}
+                                  variant="ghost"
+                                />
+                                <Button
+                                  label={t("growth.keyword.openTikTok")}
+                                  href={`https://www.tiktok.com/shop/th/search?q=${encodeURIComponent(keyword)}`}
+                                  variant="ghost"
+                                />
+                              </>
+                            );
+                          })()}
+                        </HStack>
+                      ) : null}
+                    </VStack>
+                  ) : null}
                 </VStack>
 
                 <VStack gap={3}>

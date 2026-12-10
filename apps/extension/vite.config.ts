@@ -12,6 +12,7 @@ export default defineConfig({
         serviceWorker: resolve(__dirname, "src/background/serviceWorker.ts"),
         content: resolve(__dirname, "src/content/index.ts"),
         dragBridge: resolve(__dirname, "src/content/dragBridge.ts"),
+        socialGrowthHandoffBridge: resolve(__dirname, "src/content/socialGrowthHandoffBridge.ts"),
       },
       output: {
         entryFileNames: "assets/[name].js",

@@ -49,6 +49,10 @@ import {
   type ExtensionUpdateCache,
   type ExtensionUpdateNotice,
 } from "../shared/extensionUpdate";
+import {
+  isSocialGrowthHandoffId,
+  SOCIAL_GROWTH_HANDOFF_STORAGE_KEY,
+} from "../shared/socialGrowthHandoff";
 
 declare const chrome: any;
 
@@ -2349,6 +2353,9 @@ export default function App() {
     excludeSponsored: true,
   });
   const [starterKeyword, setStarterKeyword] = useState("");
+  const [socialGrowthHandoffNotice, setSocialGrowthHandoffNotice] = useState("");
+  const [socialGrowthHandoffKeywords, setSocialGrowthHandoffKeywords] = useState<string[]>([]);
+  const socialGrowthHandoffInFlightRef = useRef(new Set<string>());
   const [product, setProduct] = useState<ProductCapturePayload | null>(null);
   const [liveProduct, setLiveProduct] = useState<ProductCapturePayload | null>(null);
   const [savedLookup, setSavedLookup] = useState<SavedProductLookup | null>(null);
@@ -2478,6 +2485,78 @@ export default function App() {
   const tokenInputExpiresAt = useMemo(() => decodeJwtExpiresAt(tokenInput.trim()), [tokenInput]);
   const canSaveConnection = tokenEditorOpen ? Boolean(tokenInputExpiresAt) : Boolean(settings.token);
 
+  async function consumePendingSocialGrowthHandoff(currentSettings: Settings) {
+    const pending = (await chrome.storage.local.get([SOCIAL_GROWTH_HANDOFF_STORAGE_KEY]))[
+      SOCIAL_GROWTH_HANDOFF_STORAGE_KEY
+    ];
+    const handoffId = pending?.handoffId;
+    if (!isSocialGrowthHandoffId(handoffId)) return;
+    const receivedAt = Number(pending.receivedAt);
+    if (!Number.isFinite(receivedAt) || Date.now() - receivedAt > 10 * 60 * 1000) {
+      await chrome.storage.local.remove(SOCIAL_GROWTH_HANDOFF_STORAGE_KEY);
+      setSocialGrowthHandoffNotice("Social Growth keyword handoff expired. Create a new handoff from SmartAIHub.");
+      return;
+    }
+    if (!currentSettings.token) {
+      setSocialGrowthHandoffNotice("Connect SmartAIHub to Companion to receive the selected keywords.");
+      return;
+    }
+    if (socialGrowthHandoffInFlightRef.current.has(handoffId)) return;
+    socialGrowthHandoffInFlightRef.current.add(handoffId);
+    try {
+      const deviceId = currentSettings.deviceId || await getOrCreateDeviceId();
+      await assertTokenMatchesExtensionBinding(currentSettings.token, deviceId);
+      const response = await fetch(
+        `${normalizeServerBaseUrl(currentSettings.baseUrl)}/api/marketplace-captures/social-growth/handoffs/${encodeURIComponent(handoffId)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${currentSettings.token}`,
+            "X-Marketplace-Device-Id": deviceId,
+            "X-Marketplace-Extension-Origin": extensionOrigin,
+          },
+        },
+      );
+      if (!response.ok) {
+        if (response.status === 404 || response.status === 410) {
+          await chrome.storage.local.remove(SOCIAL_GROWTH_HANDOFF_STORAGE_KEY);
+          setSocialGrowthHandoffNotice("This Social Growth handoff has expired or was already used. Create a new one.");
+          return;
+        }
+        setSocialGrowthHandoffNotice(
+          response.status === 401 || response.status === 403
+            ? "Companion connection needs attention. Reconnect it, then resend the keywords from Social Growth."
+            : "Could not receive the Social Growth keywords. Retry from the handoff on SmartAIHub.",
+        );
+        return;
+      }
+      const result = await response.json() as {
+        keywords?: Array<{ keyword?: string }>;
+      };
+      const keywords = Array.isArray(result.keywords)
+        ? result.keywords.map(item => String(item.keyword || "").trim()).filter(Boolean)
+        : [];
+      if (!keywords.length) {
+        await chrome.storage.local.remove(SOCIAL_GROWTH_HANDOFF_STORAGE_KEY);
+        setSocialGrowthHandoffNotice("The Social Growth handoff did not include any keywords. Create a new one.");
+        return;
+      }
+      const stored = await chrome.storage.local.get([SOCIAL_GROWTH_HANDOFF_STORAGE_KEY]);
+      if (stored[SOCIAL_GROWTH_HANDOFF_STORAGE_KEY]?.handoffId === handoffId) {
+        await chrome.storage.local.remove(SOCIAL_GROWTH_HANDOFF_STORAGE_KEY);
+      }
+      setStarterKeyword(keywords[0]);
+      setSocialGrowthHandoffKeywords(keywords);
+      setActiveTab("capture");
+      setSocialGrowthHandoffNotice(
+        `${keywords.length} keyword${keywords.length === 1 ? "" : "s"} received. Choose a search button when ready.`,
+      );
+    } catch {
+      setSocialGrowthHandoffNotice("Companion could not receive these keywords. Reconnect and create a new handoff.");
+    } finally {
+      socialGrowthHandoffInFlightRef.current.delete(handoffId);
+    }
+  }
+
   useEffect(() => {
     loadSettings()
       .then((loaded) => {
@@ -2490,6 +2569,28 @@ export default function App() {
     loadQueue().then(setQueue).catch(() => undefined);
     loadLocalAISettings().then(setLocalAISettings).catch(() => undefined);
     refreshLocalAICapability().catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    const consume = async () => {
+      const loaded = await loadSettings();
+      if (disposed) return;
+      await consumePendingSocialGrowthHandoff(loaded);
+    };
+    const onStorageChanged = (changes: Record<string, any>, areaName: string) => {
+      if (areaName !== "local") return;
+      const handoffArrived = Boolean(changes[SOCIAL_GROWTH_HANDOFF_STORAGE_KEY]?.newValue);
+      const tokenArrived = Boolean(changes.token?.newValue);
+      if (!handoffArrived && !tokenArrived) return;
+      void consume();
+    };
+    chrome.storage.onChanged.addListener(onStorageChanged);
+    void consume();
+    return () => {
+      disposed = true;
+      chrome.storage.onChanged.removeListener(onStorageChanged);
+    };
   }, []);
 
   useEffect(() => {
@@ -7071,7 +7172,15 @@ export default function App() {
       <div className="section">
         <strong>Open marketplace</strong>
         <div className="muted">เริ่มจากหน้า marketplace ที่เหมาะกับการสแกน แล้วใช้ตัวกรองเลือกสินค้าที่ขายดี/rating สูง</div>
+        {socialGrowthHandoffNotice ? <div className="muted">{socialGrowthHandoffNotice}</div> : null}
         <input className="input" placeholder="Keyword เช่น cleanser, ของใช้ในบ้าน" value={starterKeyword} onChange={(e) => setStarterKeyword(e.target.value)} />
+        {socialGrowthHandoffKeywords.length ? (
+          <div className="row" style={{ justifyContent: "flex-start", flexWrap: "wrap", marginTop: 8 }}>
+            {socialGrowthHandoffKeywords.map((keyword) => (
+              <button className="button" key={keyword} onClick={() => setStarterKeyword(keyword)}>{keyword}</button>
+            ))}
+          </div>
+        ) : null}
         <div className="row" style={{ justifyContent: "flex-start", flexWrap: "wrap", marginTop: 8 }}>
           <button className="button" onClick={openShopeeSearch}>Shopee search</button>
           <button className="button" onClick={openShopeeAffiliateOffer}>Shopee Affiliate</button>

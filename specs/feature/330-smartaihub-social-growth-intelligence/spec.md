@@ -108,6 +108,43 @@ Add optional `contentKeywords` and `contentObjective` plus typed creative-direct
 
 Use the existing scheduler and canonical worker control plane for daily planning, incremental learning, product rotation, and automated preparation. Honor user/page/product scope, exclusions, idempotency, existing-job reconciliation, tenant isolation, audit, and cost budgets. Default stopping point is prepared content ready for video generation; automated rendering and publishing remain opt-in future work.
 
+### Acceptance criteria for Phases 2–5
+
+### Phase 2 — Product and Keyword Intelligence
+
+- The system SHALL include source-backed Page/product fit, catalog freshness, prior production/publishing activity, and explicit unknowns in product recommendations; suitability SHALL remain independent of production-job success.
+- The system SHALL support active, paused, and excluded product controls at product-wide and Product × Page scope. Page-specific state SHALL override product-wide recommendations, while a product exclusion SHALL never be silently cleared by a manual recommendation override.
+- The system SHALL distinguish connector/captured keyword observations, user-entered terms, and generated hypotheses. Popularity/rank metrics SHALL remain null for hypotheses and SHALL include provider, capture time, locale, and evidence references when observed.
+- The system SHALL make Companion handoffs tenant/user-bound, short-lived, and auditable through the existing Companion extension; copy/open-search SHALL remain available when the extension is absent.
+
+### Phase 3 — Daily Content Planning
+
+- The system SHALL let a user request a deterministic, overridable plan for today through the next three local calendar days, with Page timezone and source freshness recorded.
+- Content opportunities SHALL include product, objective, keywords, angle, mode/tone/story recommendations, evidence, confidence, and estimated cost where available. Unknown cost SHALL remain unknown.
+- The system SHALL reconcile existing Auto Review runs, active worker jobs, drafts, scheduled posts, and published posts before recommending work; each source item SHALL be counted once.
+- The system SHALL keep Planned Coverage and Ready-to-Publish Coverage separate and distinguish scheduled-unverified, active production, video-ready, ready-to-publish, published, missing, and unknown states.
+- Daily actions SHALL support accept, override, skip, snooze, continue-existing-work, and completion feedback with actor, reason, timestamps, and linked source/job IDs.
+
+### Phase 4 — Auto Review Context and Preparation
+
+- Existing Auto Review requests SHALL remain backward compatible. Optional content keywords, content objective, Page DNA reference, opportunity/action reference, and typed creative direction SHALL be validated and persisted as additive context.
+- Preparation SHALL reuse existing Content Mode, Emotional Tone, Review Format, Story Structure, Character/Reference, and Auto Review stage/job systems. Recommendation scores SHALL never block manual workflows.
+- Repeated preparation requests SHALL reconcile to the existing action/run/worker job through stable idempotency keys, and SHALL attach existing jobs instead of duplicating them.
+- Recommendation and planning SHALL not generate paid media. User-triggered preparation SHALL follow existing credit, provider, and worker controls and stop at the existing video-ready state; render and publish SHALL remain explicit user actions.
+
+### Phase 5 — Continuous Feedback and Controlled Automation
+
+- Automation SHALL be opt-in, scoped to selected Pages and permitted action types, use the existing scheduler plus `worker_jobs`/outbox, and pause immediately without affecting manual workflows.
+- Scheduled work SHALL recheck tenant/Page access, product controls, exclusions, existing jobs, daily limits, budget, and idempotency at execution time.
+- Recommendation decisions, user overrides, preparation outcomes, publishing outcomes, and audience performance SHALL be recorded with distinct actor/source types. System comments and internal events SHALL not be treated as audience feedback.
+- Performance comparisons SHALL use explicit post-age windows and snapshot timestamps; missing metrics SHALL remain unknown rather than zero. DNA/strategy learning SHALL be versioned and evidence-linked, with user overrides preserved.
+- Failure recovery SHALL be actionable and visible; retryable work SHALL use the canonical worker retry path, while permanent failures SHALL not silently create replacement jobs.
+
+### Final validation
+
+- We SHALL run focused automated checks during implementation and one consolidated browser/runtime acceptance round after all phases are integrated. We SHALL not perform interim browser acceptance or require live-user review between phases.
+- Final acceptance SHALL require tenant-isolation, idempotency, exclusion, backward-compatibility, cost-boundary, and failure-recovery evidence, plus authenticated DEV UI/API evidence when a valid authorized session is available. A missing session SHALL be reported as validation pending and SHALL never be replaced by fixture-only screenshots.
+
 ## 8. Phase 1 functional requirements
 
 ### 8.1 Runtime data audit

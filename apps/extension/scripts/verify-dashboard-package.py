@@ -14,6 +14,7 @@ required_files = {
     "panel.html",
     "assets/content.js",
     "assets/dragBridge.js",
+    "assets/socialGrowthHandoffBridge.js",
     "assets/panel.css",
     "assets/panel.js",
     "assets/serviceWorker.js",
@@ -95,6 +96,19 @@ with zipfile.ZipFile(zip_path) as archive:
     ]:
         if match not in drag_bridge_matches:
             fail(f"drag bridge is not injected on {label}: {match}")
+
+    growth_handoff_matches = {
+        match
+        for script in manifest.get("content_scripts", [])
+        if "assets/socialGrowthHandoffBridge.js" in script.get("js", [])
+        for match in script.get("matches", [])
+    }
+    for match in [
+        "https://smartaihub.app/*",
+        "https://*.smartaihub.app/*",
+    ]:
+        if match not in growth_handoff_matches:
+            fail(f"Social Growth handoff bridge is not injected on SmartAIHub: {match}")
 
     service_worker_js = archive.read("assets/serviceWorker.js").decode("utf-8", errors="ignore")
     if "grok.com" not in service_worker_js:

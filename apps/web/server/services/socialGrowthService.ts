@@ -1458,6 +1458,9 @@ export async function getSocialGrowthPage(input: {
         catalogStatus: product.status,
         pageState,
         linkedRunCount: runRows.length,
+        failedRunCount: runRows.filter(run =>
+          run.status === "failed" || run.status === "paused_error"
+        ).length,
         lastActivityAt: toIso(lastActivity),
         attribution: runRows.length ? "page_linked" : "catalog_only",
       };

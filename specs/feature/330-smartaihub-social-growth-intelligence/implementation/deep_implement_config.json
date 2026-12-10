@@ -39,8 +39,14 @@
       "merged_main_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a"
     },
     "section-05-dev-migration-deploy-and-evidence": {
+      "status": "checkpointed",
+      "next_action": "Phase 1 implementation, migration, focused checks, and DEV deployment are verified; final authenticated browser acceptance moves to section 10 after all phases.",
+      "checkpoint_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
+      "merged_main_sha": "4de27a1ac05ca82284a0e17524080dd84e69099f"
+    },
+    "section-06-product-keyword-intelligence": {
       "status": "in_progress",
-      "next_action": "Complete authenticated Social Growth UI/API and screenshot acceptance on smartaihub.app with a valid authorized session and required 2FA; do not alter or bypass account credentials."
+      "next_action": "Inspect Marketplace snapshot and Companion contracts; implement additive Product and Product × Page control state, keyword evidence provenance, and short-lived handoff using existing sources."
     }
   },
   "pre_commit": {
@@ -52,12 +58,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 19,
-  "updated_at": "2026-12-10T12:51:05.853974+00:00",
+  "generation": 21,
+  "updated_at": "2026-12-10T14:21:54.966354+00:00",
   "progress": {
-    "active_section": "section-05-dev-migration-deploy-and-evidence",
-    "next_action": "Complete authenticated Social Growth UI/API and screenshot acceptance on smartaihub.app with a valid authorized session and required 2FA; do not alter or bypass account credentials.",
-    "merged_main_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
+    "active_section": "section-06-product-keyword-intelligence",
+    "next_action": "Inspect Marketplace snapshot and Companion contracts; implement additive Product and Product × Page control state, keyword evidence provenance, and short-lived handoff using existing sources.",
+    "merged_main_sha": "4de27a1ac05ca82284a0e17524080dd84e69099f",
     "gaps": [
       "Read-only DEV preflight confirmed the configured admin account is enabled but admin-login.txt password does not match; the account has 2FA enabled. The configured guard-login identity has no user row in this DEV database. Orca computer sidecar exited with code 1. No account credential or 2FA state was changed; authenticated real-data UI/API and screenshot remain pending."
     ]

@@ -24248,6 +24248,168 @@ export const socialPageGrowthStrategies = pgTable(
   ],
 );
 
+/** User policy for a catalog product across a tenant or a single social Page. */
+export const socialGrowthProductControls = pgTable(
+  "social_growth_product_controls",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    productId: varchar("productId", { length: 64 })
+      .notNull()
+      .references(() => marketplaceProducts.id, { onDelete: "cascade" }),
+    pageId: integer("pageId").references(() => socialPages.id, {
+      onDelete: "cascade",
+    }),
+    state: varchar("state", { length: 16 }).notNull().default("active"),
+    reason: varchar("reason", { length: 500 }),
+    snoozedUntil: timestamp("snoozedUntil", { withTimezone: true }),
+    changedByUserId: integer("changedByUserId").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    uniqueIndex("social_growth_product_controls_global_uq")
+      .on(t.tenantId, t.productId)
+      .where(sql`${t.pageId} IS NULL`),
+    uniqueIndex("social_growth_product_controls_page_uq")
+      .on(t.tenantId, t.productId, t.pageId)
+      .where(sql`${t.pageId} IS NOT NULL`),
+    index("social_growth_product_controls_page_state_idx").on(
+      t.tenantId,
+      t.pageId,
+      t.state,
+    ),
+    check(
+      "social_growth_product_controls_state_check",
+      sql`${t.state} IN ('active', 'paused', 'excluded')`,
+    ),
+  ],
+);
+
+/** Evidence-classified keyword records; hypotheses never carry measured popularity. */
+export const socialGrowthKeywordEvidence = pgTable(
+  "social_growth_keyword_evidence",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: integer("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    pageId: integer("pageId").references(() => socialPages.id, {
+      onDelete: "cascade",
+    }),
+    productId: varchar("productId", { length: 64 }).references(
+      () => marketplaceProducts.id,
+      { onDelete: "cascade" },
+    ),
+    keyword: varchar("keyword", { length: 160 }).notNull(),
+    sourceKind: varchar("sourceKind", { length: 32 }).notNull(),
+    provider: varchar("provider", { length: 40 }),
+    locale: varchar("locale", { length: 20 }),
+    evidenceRefJson: jsonb("evidenceRefJson")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    observedMetricsJson: jsonb("observedMetricsJson").$type<{
+      rank?: number | null;
+      monthlySoldCount?: number | null;
+      historicalSoldCount?: number | null;
+      rating?: number | null;
+      reviewCount?: number | null;
+      resultCount?: number | null;
+      capturedAt?: string | null;
+    } | null>(),
+    confidence: numeric("confidence", { precision: 5, scale: 4 }),
+    modelKey: varchar("modelKey", { length: 100 }),
+    idempotencyKey: varchar("idempotencyKey", { length: 160 }).notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    uniqueIndex("social_growth_keyword_evidence_idempotency_uq").on(
+      t.tenantId,
+      t.idempotencyKey,
+    ),
+    index("social_growth_keyword_evidence_scope_idx").on(
+      t.tenantId,
+      t.pageId,
+      t.productId,
+      t.createdAt,
+    ),
+    index("social_growth_keyword_evidence_kind_idx").on(
+      t.tenantId,
+      t.sourceKind,
+      t.createdAt,
+    ),
+    check(
+      "social_growth_keyword_evidence_kind_check",
+      sql`${t.sourceKind} IN ('connector_observation', 'capture_observation', 'llm_hypothesis', 'user_entered', 'deterministic_suggestion')`,
+    ),
+    check(
+      "social_growth_keyword_hypothesis_has_no_observed_metrics",
+      sql`${t.sourceKind} <> 'llm_hypothesis' OR ${t.observedMetricsJson} IS NULL`,
+    ),
+    check(
+      "social_growth_keyword_confidence_bounds",
+      sql`${t.confidence} IS NULL OR (${t.confidence} >= 0 AND ${t.confidence} <= 1)`,
+    ),
+  ],
+);
+
+/** Short-lived reference used to hand selected keywords to the existing Companion. */
+export const socialGrowthCompanionHandoffs = pgTable(
+  "social_growth_companion_handoffs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: integer("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    productId: varchar("productId", { length: 64 }).references(
+      () => marketplaceProducts.id,
+      { onDelete: "set null" },
+    ),
+    keywordEvidenceIdsJson: jsonb("keywordEvidenceIdsJson")
+      .$type<string[]>()
+      .notNull(),
+    idempotencyKey: varchar("idempotencyKey", { length: 160 }).notNull(),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+    consumedAt: timestamp("consumedAt", { withTimezone: true }),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    uniqueIndex("social_growth_companion_handoff_idempotency_uq").on(
+      t.tenantId,
+      t.userId,
+      t.idempotencyKey,
+    ),
+    index("social_growth_companion_handoffs_pending_idx").on(
+      t.tenantId,
+      t.userId,
+      t.expiresAt,
+      t.consumedAt,
+    ),
+  ],
+);
+
 export const socialComments = pgTable(
   "social_comments",
   {

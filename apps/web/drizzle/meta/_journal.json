@@ -3207,6 +3207,13 @@
       "when": 1796893190235,
       "tag": "0471_social_growth_foundation",
       "breakpoints": true
+    },
+    {
+      "idx": 472,
+      "version": "7",
+      "when": 1796913172093,
+      "tag": "0472_social_growth_product_keyword_intelligence",
+      "breakpoints": true
     }
   ]
 }

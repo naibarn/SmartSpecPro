@@ -9,8 +9,21 @@ import {
   refreshSocialPageDna,
   saveSocialGrowthStrategy,
 } from "../services/socialGrowthService";
+import {
+  createSocialGrowthCompanionHandoff,
+  linkMarketplaceKeywordDiscovery,
+  listSocialGrowthKeywordEvidence,
+  listSocialGrowthProductOpportunities,
+  researchSocialGrowthProductKeywords,
+  setSocialGrowthProductControl,
+} from "../services/socialGrowth/productIntelligence";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
-import { socialGrowthStrategySchema } from "../../shared/socialGrowth";
+import {
+  socialGrowthCreateCompanionHandoffSchema,
+  socialGrowthResearchKeywordsSchema,
+  socialGrowthSetProductControlSchema,
+  socialGrowthStrategySchema,
+} from "../../shared/socialGrowth";
 
 const socialGrowthProcedure = protectedProcedure.use(async ({ ctx, next }) => {
   const tenantId = resolveTenantIdVarchar(
@@ -46,6 +59,76 @@ export const socialGrowthRouter = router({
       pageId: input.pageId,
     })
   ),
+
+  productOpportunities: socialGrowthProcedure
+    .input(pageInput)
+    .query(({ ctx, input }) =>
+      listSocialGrowthProductOpportunities({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        pageId: input.pageId,
+      })
+    ),
+
+  setProductControl: socialGrowthProcedure
+    .input(socialGrowthSetProductControlSchema)
+    .mutation(({ ctx, input }) =>
+      setSocialGrowthProductControl({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  keywordEvidence: socialGrowthProcedure
+    .input(
+      pageInput.extend({
+        productId: z.string().trim().min(1).max(64).nullable().optional(),
+      })
+    )
+    .query(({ ctx, input }) =>
+      listSocialGrowthKeywordEvidence({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        pageId: input.pageId,
+        productId: input.productId,
+      })
+    ),
+
+  researchProductKeywords: socialGrowthProcedure
+    .input(socialGrowthResearchKeywordsSchema)
+    .mutation(({ ctx, input }) =>
+      researchSocialGrowthProductKeywords({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  linkMarketplaceKeywordDiscovery: socialGrowthProcedure
+    .input(
+      pageInput.extend({
+        productId: z.string().trim().min(1).max(64),
+        discoveryId: z.string().trim().min(1).max(64),
+      })
+    )
+    .mutation(({ ctx, input }) =>
+      linkMarketplaceKeywordDiscovery({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  createCompanionHandoff: socialGrowthProcedure
+    .input(socialGrowthCreateCompanionHandoffSchema)
+    .mutation(({ ctx, input }) =>
+      createSocialGrowthCompanionHandoff({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
 
   refreshDna: socialGrowthProcedure
     .input(pageInput)
