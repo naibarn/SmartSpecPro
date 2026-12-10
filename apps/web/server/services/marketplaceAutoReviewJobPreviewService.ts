@@ -489,12 +489,16 @@ export async function attachMarketplaceAutoReviewJobPreviews<
     const videoPosts = facebookPosts.filter(post =>
       record(post.metadata).source === "marketplace_auto_review_reels"
     );
-    const originalVideoPosts = videoPosts.filter(post =>
-      typeof record(record(post.metadata).snapshot).compositionArtifactId !== "string"
-    );
-    const splitScreenVideoPosts = videoPosts.filter(post =>
-      typeof record(record(post.metadata).snapshot).compositionArtifactId === "string"
-    );
+    const combinedVideoPosts = videoPosts.filter(post => {
+      const snapshot = record(record(post.metadata).snapshot);
+      return typeof snapshot.compositionArtifactId !== "string" ||
+        snapshot.compositionMode === "video_ad_overlay";
+    });
+    const splitScreenVideoPosts = videoPosts.filter(post => {
+      const snapshot = record(record(post.metadata).snapshot);
+      return typeof snapshot.compositionArtifactId === "string" &&
+        snapshot.compositionMode !== "video_ad_overlay";
+    });
     const photoVariants = ["caption_source", "character_reference", "product_reference"] as const;
     const publicationState = (posts: typeof videoPosts) => {
       const latestPost = posts[0];
@@ -509,9 +513,9 @@ export async function attachMarketplaceAutoReviewJobPreviews<
         scheduledAt: latestPost?.scheduledAt instanceof Date ? latestPost.scheduledAt : null,
       };
     };
-    const originalVideoPublication = publicationState(originalVideoPosts);
+    const combinedVideoPublication = publicationState(combinedVideoPosts);
     const splitScreenVideoPublication = publicationState(splitScreenVideoPosts);
-    const videoStatus = originalVideoPublication.status;
+    const videoStatus = combinedVideoPublication.status;
     const photoStatuses = photoVariants.map(variant => {
       const matchingPosts = facebookPosts.filter(post => {
         const metadata = record(post.metadata);
@@ -534,12 +538,14 @@ export async function attachMarketplaceAutoReviewJobPreviews<
     const publishedPhotoCount = photoStatuses.filter(photo => photo.status === "published").length;
     const facebookPublicationProgress = {
       video: videoStatus,
-      videoScheduledAt: originalVideoPublication.scheduledAt,
+      videoScheduledAt: combinedVideoPublication.scheduledAt,
       splitScreenVideo: splitScreenVideoPublication.status,
       splitScreenVideoScheduledAt: splitScreenVideoPublication.scheduledAt,
       photos: photoStatuses,
       publishedPhotoCount,
-      allComplete: videoStatus === "published" && publishedPhotoCount === photoVariants.length,
+      allComplete: videoStatus === "published" &&
+        splitScreenVideoPublication.status === "published" &&
+        publishedPhotoCount === photoVariants.length,
     };
     const hasPublishedFacebookPost = facebookPosts.some(
       post => post.status === "published" && Boolean(post.providerPostId)

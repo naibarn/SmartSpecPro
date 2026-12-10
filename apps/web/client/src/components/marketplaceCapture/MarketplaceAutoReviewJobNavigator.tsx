@@ -19,11 +19,13 @@ import {
   AuthenticatedMediaImage,
   AuthenticatedMediaVideo,
 } from "@/components/media/AuthenticatedMediaImage";
+import { Token } from "@astryxdesign/core/Token";
 import { Text } from "@astryxdesign/core/Text";
 import {
   MARKETPLACE_AUTO_CONTINUATION_STAGES,
   marketplaceAutoContinuationStageLabel,
 } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
+import { resolveMarketplaceAutoReviewContentMode } from "@shared/marketplaceAutoReview/emotionalDirection";
 import { useMarketplaceAutoReviewVideoPoster } from "./useMarketplaceAutoReviewVideoPoster";
 
 export type MarketplaceAutoReviewJobSummary = Record<string, any>;
@@ -69,6 +71,32 @@ function text(...values: unknown[]): string {
       ?.toString()
       .trim() ?? ""
   );
+}
+
+function runContentModePresentation(run: MarketplaceAutoReviewJobSummary): {
+  label: string;
+  color: "purple" | "cyan" | "green";
+} {
+  const metadata =
+    run.metadataJson && typeof run.metadataJson === "object"
+      ? run.metadataJson
+      : {};
+  const referenceAnchors =
+    metadata.referenceAnchors && typeof metadata.referenceAnchors === "object"
+      ? metadata.referenceAnchors
+      : {};
+  const mode = resolveMarketplaceAutoReviewContentMode({
+    contentMode: referenceAnchors.contentMode,
+    legacyEmotionalDirection: referenceAnchors.emotionalDirection,
+  });
+  switch (mode) {
+    case "product_inspired":
+      return { label: "โหมด Content จากสินค้า", color: "cyan" };
+    case "tips_knowledge_commerce":
+      return { label: "โหมด Tips & Knowledge", color: "green" };
+    default:
+      return { label: "โหมดรีวิวสินค้า", color: "purple" };
+  }
 }
 
 function runTimestamp(run: MarketplaceAutoReviewJobSummary): number {
@@ -575,9 +603,14 @@ export function MarketplaceAutoReviewJobNavigator({
     published: allVisibleRuns.filter(
       run => run.facebookPublishStatus === "published"
     ).length,
+    incompleteRequiredPosts: allVisibleRuns.filter(
+      run => run.facebookPublicationProgress?.allComplete !== true
+    ).length,
     missingShotVideos: allVisibleRuns.filter(hasMissingShotVideo).length,
   };
   const visibleRuns = allVisibleRuns.filter(run => {
+    if (jobFilter === "fb_incomplete_required_posts")
+      return run.facebookPublicationProgress?.allComplete !== true;
     if (jobFilter === "fb_not_published")
       return !["published", "scheduled"].includes(run.facebookPublishStatus);
     if (jobFilter === "fb_scheduled") return run.facebookPublishStatus === "scheduled";
@@ -676,6 +709,9 @@ export function MarketplaceAutoReviewJobNavigator({
               onChange={event => setJobFilter(event.target.value)}
             >
               <option value="all">ทุกสถานะ ({allVisibleRuns.length})</option>
+              <option value="fb_incomplete_required_posts">
+                ยังโพสต์ไม่ครบ 3 รูปแบบ ({facebookStatusCounts.incompleteRequiredPosts})
+              </option>
               <option value="fb_not_published">
                 ยังไม่โพสต์ Facebook ({facebookStatusCounts.notPublished})
               </option>
@@ -773,6 +809,7 @@ export function MarketplaceAutoReviewJobNavigator({
               productNameById.get(String(run.productId ?? "")) ||
               productName ||
               jobTitle(run);
+            const contentMode = runContentModePresentation(run);
             return (
               <li key={runId} className="relative">
                 <div
@@ -873,6 +910,7 @@ export function MarketplaceAutoReviewJobNavigator({
                       <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
                     </span>
                     <span className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+                      <Token label={contentMode.label} color={contentMode.color} size="lg" />
                       <span
                         className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 font-medium ${status.className}`}
                       >
@@ -937,7 +975,7 @@ export function MarketplaceAutoReviewJobNavigator({
                             {run.facebookPublicationProgress.allComplete ? (
                               <span className="inline-flex w-fit items-center gap-1 rounded-md border-2 border-emerald-500 bg-emerald-100 px-2.5 py-1 font-bold text-emerald-900" role="status">
                                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                โพสต์ครบแล้ว: วิดีโอ + ภาพ 3/3
+                                โพสต์ครบทั้ง 3 รูปแบบ: วิดีโอรวม + วิดีโอแบ่งจอ + ภาพ 3/3
                               </span>
                             ) : null}
                           </span>
