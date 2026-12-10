@@ -1069,8 +1069,8 @@ export function composeMarketplaceAutoReviewVideoPrompt(input: {
     ? ""
     : cameraCue(input.cameraMotion) ?? CAMERA_CUES.locked;
   const prompt = [
-    marketplaceVideoOpeningDirective(input.promptLanguage),
     `Create a ${input.durationSeconds}-second vertical 9:16 video using the approved image (Image 1) as the exact first frame. Preserve each person's identity and visible appearance; honor changes only when the approved action explicitly requires them. Use one continuous shot with no cuts.`,
+    marketplaceVideoOpeningDirective(input.promptLanguage),
     [
       input.approvedShotAction
         ? `APPROVED SHOT ACTION (authoritative): ${input.approvedShotAction}`

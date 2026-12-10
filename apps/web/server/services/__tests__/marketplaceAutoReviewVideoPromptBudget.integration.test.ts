@@ -158,14 +158,17 @@ describe("Marketplace video prompt generation with real completeness validation"
         "ไม่แสดง subtitle และไม่มีการขยับปากพูดพร้อมกัน",
     },
   ])(
-    "puts the localized subtitle and speaker turn-taking directive first ($promptLanguage)",
+    "puts video framing before the localized subtitle and speaker turn-taking directive ($promptLanguage)",
     async ({ promptLanguage, directive }) => {
       const result = await generateMarketplaceAutoReviewVideoPrompt({
         ...request,
         promptLanguage,
       });
 
-      expect(result.prompt.startsWith(directive)).toBe(true);
+      expect(result.prompt).toMatch(
+        /^Create a \d+-second vertical 9:16 video using the approved image \(Image 1\) as the exact first frame\./
+      );
+      expect(result.prompt.indexOf(directive)).toBeGreaterThan(0);
     }
   );
 
@@ -445,7 +448,9 @@ describe("Marketplace video prompt generation with real completeness validation"
     const result = await generateMarketplaceAutoReviewVideoPrompt(request);
     expect(result.prompt).toContain("vertical 9:16");
     expect(result.prompt).toContain("approved image");
-    expect(result.prompt).toMatch(/^No subtitles and no simultaneous mouth movement\./);
+    expect(result.prompt).toMatch(
+      /^Create a \d+-second vertical 9:16 video using the approved image \(Image 1\) as the exact first frame\./
+    );
     expect(result.prompt).toContain("Keep the camera steady.");
     expect(result.prompt).not.toContain("camera drifts slowly");
   });
