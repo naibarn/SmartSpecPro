@@ -1,5 +1,5 @@
 {
-  "generation": 3,
+  "generation": 4,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -38,7 +38,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowthService.ts"
@@ -249,7 +249,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowthService.ts",
@@ -277,7 +277,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/shared/socialGrowth.ts",
@@ -328,7 +328,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/runtime-data-coverage-2026-12-10.md"
@@ -382,7 +382,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/runtime-data-coverage-2026-12-10.md",
@@ -707,7 +707,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowthService.ts"
@@ -788,7 +788,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/__tests__/socialGrowthService.test.ts",
@@ -948,24 +948,25 @@
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L153"
       ],
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L153",
-      "blocker": "The configured DEV admin login returned HTTP 401 on smartaihub.app; no authenticated runtime session or screenshot was available.",
+      "blocker": "The configured DEV Admin account is enabled but the password in admin-login.txt does not match its stored hash; 2FA is enabled. The configured guard-login identity is absent from this DEV database. Authenticated UI/API and real-data screenshot remain unverified; no credential or 2FA state was changed.",
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "OPEN",
       "implementation_evidence": [
         "apps/web/client/src/pages/SocialGrowth.tsx",
         "apps/web/server/routers/socialGrowth.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Use a valid authenticated legacy DEV session on smartaihub.app, then capture real-data UI/API and screenshot evidence.",
+      "next_action": "Complete the account 2FA challenge using a valid authorized session, then capture authenticated Social Growth UI/tRPC data and screenshot on smartaihub.app.",
       "requirement_digest": "2fbdb6bb93aa7b8b6fb086f9132236ea969e167774cd11d2adff0e07c62f6109",
       "requirement_id": "REQ-0108370D30DD",
       "requirement_text": "- Use actual authenticated DEV data for runtime acceptance; fixture-only rendering is insufficient.",
       "source_spec_digest": "9ff9f281178ee102f3a80903ec52516e35942d1be409f8a879d72ae1b8f45d5b",
       "successor_mapping": [],
       "verification_evidence": [
-        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md"
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+        "Read-only credential preflight against development/shared-tenant DB; no secrets or account identifiers persisted."
       ],
       "verification_method": "Authenticate against the deployed legacy DEV hostname and verify real Page data in UI and tRPC responses."
     },
@@ -1004,7 +1005,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/drizzle/0471_social_growth_foundation.sql",
@@ -1060,7 +1061,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowthService.ts",
@@ -1115,7 +1116,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
@@ -1143,7 +1144,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
@@ -1168,24 +1169,25 @@
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L169"
       ],
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L169",
-      "blocker": "The configured DEV admin login returned HTTP 401 on smartaihub.app; no authenticated runtime session or screenshot was available.",
+      "blocker": "The configured DEV Admin account is enabled but the password in admin-login.txt does not match its stored hash; 2FA is enabled. The configured guard-login identity is absent from this DEV database. Authenticated UI/API and real-data screenshot remain unverified; no credential or 2FA state was changed.",
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "OPEN",
       "implementation_evidence": [
         "apps/web/client/src/pages/SocialGrowth.tsx",
         "apps/web/server/routers/socialGrowth.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Use a valid authenticated legacy DEV session on smartaihub.app, then capture real-data UI/API and screenshot evidence.",
+      "next_action": "Complete the account 2FA challenge using a valid authorized session, then capture authenticated Social Growth UI/tRPC data and screenshot on smartaihub.app.",
       "requirement_digest": "19baa533eeebf686fd49c1aa244668c0346dedb3c1ebc15447c88fa67ba3f953",
       "requirement_id": "REQ-0A68547EC013",
       "requirement_text": "3. Authenticated Social Growth UI works against real DEV data, not fixture data.",
       "source_spec_digest": "9ff9f281178ee102f3a80903ec52516e35942d1be409f8a879d72ae1b8f45d5b",
       "successor_mapping": [],
       "verification_evidence": [
-        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md"
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+        "Read-only credential preflight against development/shared-tenant DB; no secrets or account identifiers persisted."
       ],
       "verification_method": "Authenticate against the deployed legacy DEV hostname and verify real Page data in UI and tRPC responses."
     },
@@ -1333,7 +1335,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/shared/socialGrowth.ts",
@@ -1471,7 +1473,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md"
@@ -1495,24 +1497,25 @@
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L181"
       ],
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L181",
-      "blocker": "The configured DEV admin login returned HTTP 401 on smartaihub.app; no authenticated runtime session or screenshot was available.",
+      "blocker": "The configured DEV Admin account is enabled but the password in admin-login.txt does not match its stored hash; 2FA is enabled. The configured guard-login identity is absent from this DEV database. Authenticated UI/API and real-data screenshot remain unverified; no credential or 2FA state was changed.",
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "OPEN",
       "implementation_evidence": [
         "apps/web/client/src/pages/SocialGrowth.tsx",
         "apps/web/server/routers/socialGrowth.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Use a valid authenticated legacy DEV session on smartaihub.app, then capture real-data UI/API and screenshot evidence.",
+      "next_action": "Complete the account 2FA challenge using a valid authorized session, then capture authenticated Social Growth UI/tRPC data and screenshot on smartaihub.app.",
       "requirement_digest": "fa7d36b678ed1bbff5fd9e67f8f732bfd680ae6fe54a6eb8d0f56a043a837e82",
       "requirement_id": "REQ-2D47ED3B1B32",
       "requirement_text": "15. Authenticated runtime evidence from real DEV data is captured; HTTP 200 alone is insufficient.",
       "source_spec_digest": "9ff9f281178ee102f3a80903ec52516e35942d1be409f8a879d72ae1b8f45d5b",
       "successor_mapping": [],
       "verification_evidence": [
-        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md"
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md",
+        "Read-only credential preflight against development/shared-tenant DB; no secrets or account identifiers persisted."
       ],
       "verification_method": "Authenticate against the deployed legacy DEV hostname and verify real Page data in UI and tRPC responses."
     },
@@ -1552,7 +1555,7 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "evidence_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/shared/socialGrowth.ts",

@@ -5,8 +5,8 @@
 - Lifecycle: `VALIDATION_PENDING`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 14 pass / 45 unresolved of 59
-- Next action: Complete authenticated Social Growth runtime proof on smartaihub.app; then update Phase 1 acceptance evidence.
-- Manifest generation: 6
+- Next action: Use a valid authorized DEV session that completes the account 2FA challenge, then capture the real Page list, Social Growth UI/tRPC responses, and screenshot on smartaihub.app; do not change credentials or bypass 2FA.
+- Manifest generation: 9
 
 ## Source-declared status and relationship claims
 
