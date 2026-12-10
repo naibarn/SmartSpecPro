@@ -4163,21 +4163,6 @@
       "spec_id": "328"
     },
     {
-      "authority": "ACTIVE_CANONICAL",
-      "confidence": "LOW",
-      "declared_claim_count": 11,
-      "next_action": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the final browser/UI acceptance only when an authorized DEV session and a functioning Orca computer/browser provider are available; do not retry an unchanged provider or alter credentials/2FA.",
-      "path": "specs/feature/330-smartaihub-social-growth-intelligence",
-      "priority": "R4_STATUS_CLAIM",
-      "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
-      "reference_counts": {
-        "DOCUMENTATION_OR_CONFIG": 0,
-        "SOURCE": 0,
-        "TEST": 0
-      },
-      "spec_id": "330"
-    },
-    {
       "authority": "UNRESOLVED",
       "confidence": "UNRESOLVED",
       "declared_claim_count": 0,
@@ -5555,7 +5540,7 @@
       "spec_id": "328"
     },
     {
-      "confidence": "LOW",
+      "confidence": "MEDIUM",
       "decision": "VALIDATION_ONLY",
       "path": "specs/feature/330-smartaihub-social-growth-intelligence",
       "priority": "P2",

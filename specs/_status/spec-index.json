@@ -11,8 +11,8 @@
     "completion.INELIGIBLE": 344,
     "completion.NOT_APPLICABLE": 162,
     "confidence.HIGH": 7,
-    "confidence.LOW": 324,
-    "confidence.MEDIUM": 5,
+    "confidence.LOW": 323,
+    "confidence.MEDIUM": 6,
     "confidence.NOT_APPLICABLE": 134,
     "confidence.UNRESOLVED": 39,
     "continuation.CONTINUE_REQUIRED": 33,
@@ -140665,7 +140665,6 @@
       "canonical_sha": "6c09fc0789a755513fae825f50561142a5df5cf9",
       "completion_eligible": false,
       "completion_reasons": [
-        "reconciliation confidence is LOW or UNRESOLVED",
         "lifecycle has not reached implementation completion",
         "requirement REQ-67BC57EF56BA is VALIDATION_PENDING",
         "requirement REQ-BBA09EC4E6BA is VALIDATION_PENDING",
@@ -140679,7 +140678,7 @@
         "required verification evidence is missing",
         "required acceptance evidence is missing"
       ],
-      "confidence": "LOW",
+      "confidence": "MEDIUM",
       "configured_root": "specs/feature",
       "continuation": "VALIDATION_ONLY",
       "current_reference_counts": {

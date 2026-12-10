@@ -99,7 +99,7 @@
     "rationale": "The owner approved the Phase 0 architecture and explicitly authorized Phase 1 implementation in the attached request dated 2026-12-10.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 36,
+  "generation": 37,
   "identity": {
     "canonical_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
     "digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
@@ -235,6 +235,10 @@
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-acceptance-attempt-2026-12-11.md"
       ],
       "updated_at": "2026-12-10T17:39:20.904878Z"
+    },
+    "reconciliation_confidence": {
+      "source_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
+      "value": "MEDIUM"
     },
     "requirements": {
       "REQ-0027522833EE": {
@@ -4026,7 +4030,7 @@
     }
   },
   "reconciliation": {
-    "confidence": "LOW",
+    "confidence": "MEDIUM",
     "inferred_fields": [
       "authority.status",
       "disposition.value",
@@ -4576,7 +4580,7 @@
     "unresolved": 9
   },
   "schema_version": 1,
-  "updated_at": "2026-12-10T20:15:21.350325Z",
+  "updated_at": "2026-12-10T22:45:58.366101Z",
   "verification": {
     "baseline_issues": [
       "Authenticated real-tenant browser acceptance and screenshots are intentionally deferred to the single final round; the earlier pre-deferral attempt stopped before navigation because the Orca computer sidecar exited with code 1 and no valid authenticated DEV session was available.",
