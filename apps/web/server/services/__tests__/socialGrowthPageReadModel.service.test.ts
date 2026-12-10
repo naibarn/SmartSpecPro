@@ -54,7 +54,7 @@ function createDb(rowsByTable: Map<Table, unknown[][]>) {
   return db;
 }
 
-function createFixtureDb() {
+function createFixtureDb(strategyRows?: unknown[][]) {
   const now = new Date("2026-12-10T12:00:00.000Z");
   const publishedAt = new Date("2026-12-08T10:00:00.000Z");
   const postMetadata = {
@@ -185,7 +185,7 @@ function createFixtureDb() {
       ],
     ],
     [tables.socialPageDnaSnapshots, [[]]],
-    [tables.socialPageGrowthStrategies, [[strategy]]],
+    [tables.socialPageGrowthStrategies, strategyRows ?? [[strategy]]],
     [tables.socialPageAnalyticsDaily, [[daily], [daily]]],
     [
       tables.socialPosts,
@@ -387,6 +387,28 @@ describe("Social Growth Page read model service", () => {
       unattributedPublishing: {
         uploadPostJobs: 1,
         activeUploadWorkerJobs: 0,
+      },
+    });
+  });
+
+  it("offers a source-backed starting strategy when the Page has no saved strategy", async () => {
+    mocks.getDb.mockReturnValue(createFixtureDb([[]]));
+
+    const result = await getSocialGrowthPage({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+    });
+
+    expect(result.growthStrategy).toMatchObject({
+      version: null,
+      origin: "suggested",
+      generatedAt: null,
+      strategy: {
+        pageIdentity: "Tea Page",
+        primaryContentCategories: ["Kitchen"],
+        productCategoryPreferences: ["Kitchen"],
+        userOverrides: {},
       },
     });
   });
