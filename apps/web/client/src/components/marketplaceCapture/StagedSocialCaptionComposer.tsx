@@ -16,6 +16,7 @@ import { useClipboard } from "@astryxdesign/core/hooks";
 import { useLightbox } from "@astryxdesign/core/Lightbox";
 import { Captions, Clapperboard, ImageIcon } from "lucide-react";
 import { trpc } from "@/lib/trpc";
+import { MarketplaceAutoReviewContentModeNotice } from "./MarketplaceAutoReviewContentModeNotice";
 import {
   AuthenticatedMediaImage,
   fetchAuthenticatedMedia,
@@ -515,6 +516,9 @@ export function StagedSocialCaptionComposer(props: {
   return (
     <Card>
       <VStack gap={3}>
+        <MarketplaceAutoReviewContentModeNotice
+          contentMode={props.state.storyPlan?.contentMode ?? "product_review"}
+        />
         <Heading level={3}>Caption สำหรับโพสต์โซเชียล</Heading>
         <Text type="supporting" color="secondary">
           ส่งรายละเอียดสินค้าและภาพที่เลือกให้ Skill สร้าง Caption พร้อม Hashtag

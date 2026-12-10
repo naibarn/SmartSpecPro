@@ -1912,14 +1912,11 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   });
   const isProductInspiredContent = contentMode === "product_inspired";
   const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
-  const tipsKnowledgeConfig = normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
-    input.tipsKnowledgeConfig
-  );
-  const requestedConceptCount = input.conceptsOnly
-    ? isTipsKnowledgeContent
-      ? tipsKnowledgeConfig.topicCount
-      : 3
-    : 3;
+  const tipsKnowledgeConfig = {
+    ...normalizeMarketplaceAutoReviewTipsKnowledgeConfig(input.tipsKnowledgeConfig),
+    topicCount: 3 as const,
+  };
+  const requestedConceptCount = 3;
   const pageDna = clean(input.pageDna).slice(0, 2400);
   const targetAudience = clean(input.targetAudience).slice(0, 1200);
   const emotionalDirectionHint = buildEmotionalDirectionStoryHintBestEffort({

@@ -437,11 +437,17 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
   const affiliateMode = pkg.contentMode === "product_inspired" && !pkg.affiliateUrl &&
       ["description", "first_comment"].includes(snapshot.affiliateMode)
     ? "none"
-    : snapshot.affiliateMode;
+    : pkg.contentMode === "tips_knowledge_commerce" && !pkg.affiliateUrl &&
+        ["description", "first_comment"].includes(snapshot.affiliateMode)
+      ? "none"
+      : snapshot.affiliateMode;
   // First-comment permission is checked after publishing; the user's mode selection authorizes the comment.
   const inspected = await readAndInspectPhoto(image.storageKey);
   if (["description", "first_comment"].includes(affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
-  if (affiliateMode === "none" && !snapshot.allowNoAffiliate && pkg.contentMode !== "product_inspired") fail("NO_AFFILIATE_CONFIRMATION_REQUIRED", "Explicitly confirm publishing without the affiliate link");
+  const noAffiliateAllowedWithoutConfirmation =
+    pkg.contentMode === "product_inspired" ||
+    pkg.contentMode === "tips_knowledge_commerce" && !pkg.affiliateUrl;
+  if (affiliateMode === "none" && !snapshot.allowNoAffiliate && !noAffiliateAllowedWithoutConfirmation) fail("NO_AFFILIATE_CONFIRMATION_REQUIRED", "Explicitly confirm publishing without the affiliate link");
 
   const affiliateUrl = affiliateMode === "none" ? null : pkg.affiliateUrl;
   const publishCaption = assertFacebookPhotoPostCaptionLength(composeFacebookPhotoPostCaption({ caption: snapshot.caption, hashtags: snapshot.hashtags, commercialDisclosure: snapshot.commercialDisclosure, affiliateUrl: affiliateMode === "description" ? pkg.affiliateUrl : null }));

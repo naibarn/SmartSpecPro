@@ -338,6 +338,8 @@ export type StagedReviewState = {
     approvedShotAction?: string | null;
     storySummary: string;
     dialogue: string;
+    dialogueDeliveryMode?: "on_camera" | "off_camera_voiceover" | "silent";
+    hasOnlyMinorsInShot?: boolean;
     emotionalDirection?: { emotion?: string } | null;
     emotionalDirectionOverride?: MarketplaceAutoReviewEmotionalDirectionConfig | null;
     speakerFallbackName?: string | null;
@@ -550,6 +552,8 @@ export type StagedSpeakerMatchBatchStatus = {
 export function ShotSpeakerBindingPanel(props: {
   shotId: number;
   dialogue: string;
+  dialogueDeliveryMode?: "on_camera" | "off_camera_voiceover" | "silent";
+  hasOnlyMinorsInShot?: boolean;
   speakerFallbackName?: string | null;
   soloNarration?: boolean;
   imageUrl?: string | null;
@@ -616,9 +620,13 @@ export function ShotSpeakerBindingPanel(props: {
         <VStack as="section" gap={2} aria-label={`จับคู่ผู้พูดกับคนในภาพช็อตที่ ${props.shotId}`}>
           <Heading level={4}>จับคู่ผู้พูดกับคนในภาพ</Heading>
           <Text type="supporting" color="secondary">
-            {props.soloNarration
-              ? "ระบุผู้พูดหลักจากตัวละครผู้ใหญ่ก่อน แม้มีบทพูดเพียงคนเดียว เพื่อให้ระบบวิดีโอรู้ว่าบุคคลใดกำลังพูด"
-              : "ยังจับคู่ไม่ได้เพราะบทพูดไม่มีชื่อผู้พูดหน้าบรรทัด กรุณาใช้รูปแบบ ชื่อตัวละคร: บทพูด แล้วบันทึกก่อนจับคู่"}
+            {props.dialogueDeliveryMode === "off_camera_voiceover"
+              ? props.hasOnlyMinorsInShot
+                ? "ช็อตนี้มีแต่ตัวละครที่ระบุว่าเป็นผู้เยาว์ จึงใช้เสียงบรรยายนอกจอโดยผู้ใหญ่ คนในภาพจะไม่พูดและไม่ขยับปาก ระบบอ้างอิงข้อมูลอายุที่แนบกับตัวละครหรือซีรีส์ แม้ไม่ได้ติ๊กช่องผู้เยาว์ และไม่ได้เดาอายุจากภาพ"
+                : "เสียงของช็อตนี้เป็นเสียงบรรยายนอกจอโดยผู้ใหญ่ คนที่เห็นในภาพจะไม่พูดและไม่ขยับปาก หากต้องการให้ผู้ใหญ่ในภาพพูด ให้ระบุชื่อผู้พูดหน้าบรรทัดและจับคู่กับคนในภาพก่อน"
+              : props.dialogueDeliveryMode === "silent"
+                ? "บทพูดที่ผูกกับผู้เยาว์ถูกตัดออกเพื่อความปลอดภัย ช็อตนี้จึงไม่มีเสียงพูดและใช้เฉพาะเสียงบรรยากาศ"
+                : "ยังจับคู่ไม่ได้เพราะบทพูดไม่มีชื่อผู้พูดหน้าบรรทัด กรุณาใช้รูปแบบ ชื่อตัวละคร: บทพูด แล้วบันทึกก่อนจับคู่"}
           </Text>
         </VStack>
       </Card>
@@ -5329,6 +5337,8 @@ export function StagedCheckpointReviewPanel(props: {
                     <ShotSpeakerBindingPanel
                       shotId={shot.shotId}
                       dialogue={shot.dialogue}
+                      dialogueDeliveryMode={shot.dialogueDeliveryMode}
+                      hasOnlyMinorsInShot={shot.hasOnlyMinorsInShot}
                       speakerFallbackName={shot.speakerFallbackName}
                       soloNarration={!conversationModeActive}
                       imageUrl={shot.imageArtifactUrl}

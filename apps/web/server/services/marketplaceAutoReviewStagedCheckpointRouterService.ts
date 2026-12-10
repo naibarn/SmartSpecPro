@@ -1273,6 +1273,25 @@ export async function getStagedAutoReviewCheckpointState(
       plan,
       shotId: shot.shotId,
     });
+    const safeDialogue = removeStagedMinorDialogueLines(shot.dialogue, plan.cast);
+    const shotCastInShot = (shot as any).castInShot ?? (detail as any).castInShot;
+    const declaredShotCastIds = Array.isArray(shotCastInShot) && shotCastInShot.length > 0
+      ? new Set(shotCastInShot)
+      : null;
+    const visibleCast = plan.cast.filter(
+      member => !declaredShotCastIds || declaredShotCastIds.has(member.castId)
+    );
+    const hasOnlyMinorsInShot = visibleCast.length > 0 && visibleCast.every(isStagedCastMemberMinor);
+    const dialogueSpeakers = getStagedDialogueSpeakerLabels(
+      safeDialogue,
+      plan.cast,
+      shotCastInShot
+    );
+    const dialogueDeliveryMode = !safeDialogue.trim()
+      ? "silent"
+      : dialogueSpeakers.length > 0
+        ? "on_camera"
+        : "off_camera_voiceover";
     const promptCheckpointReady = (
       kind: "image_prompt" | "video_prompt",
       prompt: string | null | undefined,
@@ -1302,15 +1321,11 @@ export async function getStagedAutoReviewCheckpointState(
       state: shot.state,
       storySummary: shot.storySummary,
       dialogue: normalizeStagedDialogueTranscript(shot.dialogue),
+      dialogueDeliveryMode,
+      hasOnlyMinorsInShot,
       speakerFallbackName: (() => {
-        const safeDialogue = removeStagedMinorDialogueLines(shot.dialogue, plan.cast);
-        const speakers = getStagedDialogueSpeakerLabels(
-          safeDialogue,
-          plan.cast,
-          (shot as any).castInShot ?? (detail as any).castInShot
-        );
-        return stagedDialogueSpeakerLabels(safeDialogue).length === 0 && speakers.length === 1
-          ? speakers[0]
+        return stagedDialogueSpeakerLabels(safeDialogue).length === 0 && dialogueSpeakers.length === 1
+          ? dialogueSpeakers[0]
           : null;
       })(),
       title: detail.title ?? null,

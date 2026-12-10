@@ -18,6 +18,7 @@ import { AUTO_REVIEW_PUBLISH_HASHTAG, AUTO_REVIEW_PUBLISH_MAX_HASHTAGS } from "@
 
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
 import { marketplaceSocialImageFailureMessage } from "./marketplaceSocialImageFailurePresentation";
+import { MarketplaceAutoReviewContentModeNotice } from "./MarketplaceAutoReviewContentModeNotice";
 import { trpc } from "@/lib/trpc";
 
 type AffiliateMode = "description" | "first_comment" | "manual_native" | "none";
@@ -492,15 +493,27 @@ export function FacebookReelsPublishCard(props: {
   const pages = readiness.data?.pages ?? [];
   const selectedPage = pages.find(page => String(page.id) === pageId);
   const reelIsProductInspired = reelTargetPlatform === "facebook" && readiness.data?.contentMode === "product_inspired";
+  const reelIsTipsKnowledge = readiness.data?.contentMode === "tips_knowledge_commerce";
+  const reelNoAffiliateWithoutConfirmation = reelIsProductInspired ||
+    (reelIsTipsKnowledge && !readiness.data?.hasAffiliateLink);
   const photoIsProductInspired = photoReadiness.data?.contentMode === "product_inspired";
+  const photoIsTipsKnowledge = photoReadiness.data?.contentMode === "tips_knowledge_commerce";
+  const photoNoAffiliateWithoutConfirmation = photoIsProductInspired ||
+    (photoIsTipsKnowledge && !photoReadiness.data?.hasAffiliateLink);
   const reelAffiliateMode: AffiliateMode = reelIsProductInspired && !readiness.data?.hasAffiliateLink &&
       (affiliateMode === "description" || affiliateMode === "first_comment")
     ? "none"
-    : affiliateMode;
+    : reelIsTipsKnowledge && !readiness.data?.hasAffiliateLink &&
+        (affiliateMode === "description" || affiliateMode === "first_comment")
+      ? "none"
+      : affiliateMode;
   const photoAffiliateMode: AffiliateMode = photoIsProductInspired && !photoReadiness.data?.hasAffiliateLink &&
       (affiliateMode === "description" || affiliateMode === "first_comment")
     ? "none"
-    : affiliateMode;
+    : photoIsTipsKnowledge && !photoReadiness.data?.hasAffiliateLink &&
+        (affiliateMode === "description" || affiliateMode === "first_comment")
+      ? "none"
+      : affiliateMode;
   const parsedHashtags = useMemo(() => normalizedHashtags(hashtags), [hashtags]);
   const tooManyHashtags = parsedHashtags.length > AUTO_REVIEW_PUBLISH_MAX_HASHTAGS;
   const invalidHashtags = tooManyHashtags || parsedHashtags.some(tag => !AUTO_REVIEW_PUBLISH_HASHTAG.test(tag));
@@ -544,7 +557,7 @@ export function FacebookReelsPublishCard(props: {
       : selectedSourceHistory[0]
         ? STATUS_LABELS[String(selectedSourceHistory[0].status)] ?? String(selectedSourceHistory[0].status)
         : "ยังไม่เผยแพร่";
-  const noLinkConfirmed = reelAffiliateMode !== "none" || reelIsProductInspired || allowNoAffiliate;
+  const noLinkConfirmed = reelAffiliateMode !== "none" || reelNoAffiliateWithoutConfirmation || allowNoAffiliate;
   const canPublish = Boolean(
     readiness.data?.ready && sourceReady && selectedPage?.publishingReady && caption.trim() &&
     caption.length <= 2000 && commercialDisclosure.length <= 500 && !invalidHashtags &&
@@ -568,7 +581,7 @@ export function FacebookReelsPublishCard(props: {
     !photoReadiness.isFetching && photoReadiness.data?.featureEnabled && readyPhotoVariants.some(image => image.variant === photoVariant) && selectedPhotoPage?.publishingReady && caption.trim() && caption.length <= 2000 &&
     commercialDisclosure.length <= 500 && !invalidHashtags &&
     (photoAffiliateMode === "description" ? photoReadiness.data?.hasAffiliateLink : photoAffiliateMode === "first_comment" ? photoReadiness.data?.hasAffiliateLink : photoAffiliateMode === "none" || photoAffiliateMode === "manual_native") &&
-    (photoAffiliateMode !== "none" || photoIsProductInspired || allowNoAffiliate) && !photoHistoryHasUncertain &&
+    (photoAffiliateMode !== "none" || photoNoAffiliateWithoutConfirmation || allowNoAffiliate) && !photoHistoryHasUncertain &&
     !blockedPhotoVariants.has(photoVariant) &&
     !photoHistory.isLoading && !photoHistory.isError && !publishPhoto.isPending && !savePagePreference.isPending
   );
@@ -580,7 +593,7 @@ export function FacebookReelsPublishCard(props: {
       pageId: Number(pageId),
       ...(useSeriesPage ? { useSeriesPage: true as const } : {}),
       ...(scheduleEnabled ? { scheduledAt: new Date(scheduleAt).toISOString() } : {}),
-      snapshot: { variant: photoVariant as "caption_source" | "character_reference" | "product_reference", caption, hashtags: parsedHashtags, affiliateMode: photoAffiliateMode, commercialDisclosure, ...(photoAffiliateMode === "none" && !photoIsProductInspired ? { allowNoAffiliate } : {}) },
+      snapshot: { variant: photoVariant as "caption_source" | "character_reference" | "product_reference", caption, hashtags: parsedHashtags, affiliateMode: photoAffiliateMode, commercialDisclosure, ...(photoAffiliateMode === "none" && !photoNoAffiliateWithoutConfirmation ? { allowNoAffiliate } : {}) },
     });
   };
 
@@ -645,6 +658,7 @@ export function FacebookReelsPublishCard(props: {
               width="100%"
             />
             <VStack gap={1}>
+              <MarketplaceAutoReviewContentModeNotice contentMode={photoReadiness.data?.contentMode} />
               <Heading level={4}>Caption Facebook สำหรับภาพนี้ · แยกจาก Reel</Heading>
               <Text>
                 {savedPhotoCaption?.status === "completed"
@@ -698,7 +712,7 @@ export function FacebookReelsPublishCard(props: {
               width="100%"
             />
             <Text type="supporting" color="secondary">Affiliate Link เดิม: {photoReadiness.data?.hasAffiliateLink ? "Available" : "Not configured"} · ระบบใช้ URL ที่บันทึกไว้และคง tracking เดิม</Text>
-            {photoIsProductInspired && !photoReadiness.data?.hasAffiliateLink ? <Text type="supporting" color="secondary">คอนเทนต์นี้เผยแพร่ได้โดยไม่ต้องใช้ Affiliate Link และระบบจะไม่ส่ง Affiliate Link ในคอมเมนต์</Text> : null}
+            {(photoIsProductInspired || photoIsTipsKnowledge) && !photoReadiness.data?.hasAffiliateLink ? <Text type="supporting" color="secondary">โพสต์โหมดนี้ได้แม้ไม่มี Affiliate Link; ระบบจะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate</Text> : null}
             {photoAffiliateMode === "first_comment" && selectedPhotoPage?.firstCommentReady ? <Text type="supporting" color="secondary">หลังเผยแพร่ภาพแล้ว ระบบจะรอให้ Facebook ประมวลผลเสร็จและสถานะคงที่ก่อน จึงส่ง Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
             {photoAffiliateMode === "first_comment" && selectedPhotoPage && !selectedPhotoPage.firstCommentReady ? <Banner title="ยังส่ง Affiliate Link ในคอมเมนต์อัตโนมัติไม่ได้" collapsible={false}><Text>ภาพยังเผยแพร่ได้ แต่ Facebook Page นี้ต้องมีสิทธิ์ pages_manage_engagement ก่อน ระบบจึงจะส่งลิงก์เป็นความคิดเห็นแรกได้ หลังโพสต์สำเร็จจะมีปุ่มให้ยืนยันส่งอีกครั้ง</Text></Banner> : null}
             <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />
@@ -707,7 +721,7 @@ export function FacebookReelsPublishCard(props: {
               <Text type="supporting" color="secondary">ตั้งเวลาได้ล่วงหน้า {scheduleMinimumMinutes} นาทีถึง 30 วัน ตามเขตเวลาของเครื่องนี้</Text>
               <Text type="supporting" color="secondary">Photo Post ใช้ Worker ส่งตามเวลาที่ตั้งไว้</Text>
             </VStack> : null}
-            {photoAffiliateMode === "none" && !photoIsProductInspired ? <CheckboxInput label="ยืนยันเผยแพร่โดยไม่ใส่ Affiliate link" value={allowNoAffiliate} onChange={setAllowNoAffiliate} /> : null}
+            {photoAffiliateMode === "none" && !photoNoAffiliateWithoutConfirmation ? <CheckboxInput label="ยืนยันเผยแพร่โดยไม่ใส่ Affiliate link" value={allowNoAffiliate} onChange={setAllowNoAffiliate} /> : null}
             <TextArea label="ข้อความเปิดเผยความสัมพันธ์เชิงพาณิชย์ (ถ้ามี)" value={commercialDisclosure} onChange={setCommercialDisclosure} rows={2} maxLength={500} width="100%" placeholder="เว้นว่างได้ หากระบุไว้ใน Caption แล้วหรือไม่มีข้อความเพิ่มเติม" />
             <Banner title="ภาพนี้สร้างด้วย AI" collapsible={false}><Text>กรุณาตรวจและเปิดเผยตามข้อกำหนดของ Facebook ก่อนเผยแพร่ การเผยแพร่ภาพผ่าน API นี้ไม่มีช่องส่งค่า is_ai_generated โดยเฉพาะ</Text></Banner>
             {photoHistoryHasUncertain ? <Banner title={selectedPhotoAlreadyPublished ? "ภาพนี้เผยแพร่แล้ว" : "ต้องตรวจสอบสถานะก่อนส่งซ้ำ"} collapsible={false}><Text>{selectedPhotoAlreadyPublished ? "ภาพที่เลือกนี้มีประวัติ Facebook ยืนยันเผยแพร่แล้ว เลือกภาพอื่นเพื่อสร้างโพสต์ใหม่" : "Facebook อาจได้รับคำขอของภาพที่เลือกแล้ว กรุณาตรวจประวัติก่อนส่งภาพเดิมซ้ำ"}</Text></Banner> : null}
@@ -788,7 +802,7 @@ export function FacebookReelsPublishCard(props: {
             compositionOverlayScalePercent: overlayScalePercent,
           } : {}),
         } : {}),
-        ...(reelAffiliateMode === "none" && !reelIsProductInspired ? { allowNoAffiliate } : {}),
+        ...(reelAffiliateMode === "none" && !reelNoAffiliateWithoutConfirmation ? { allowNoAffiliate } : {}),
       },
     });
   };
@@ -812,7 +826,7 @@ export function FacebookReelsPublishCard(props: {
             compositionOverlayScalePercent: overlayScalePercent,
           } : {}),
         } : {}),
-        ...(reelAffiliateMode === "none" && !reelIsProductInspired ? { allowNoAffiliate } : {}),
+        ...(reelAffiliateMode === "none" && !reelNoAffiliateWithoutConfirmation ? { allowNoAffiliate } : {}),
       },
     });
   };
@@ -827,7 +841,7 @@ export function FacebookReelsPublishCard(props: {
         hashtags: parsedHashtags,
         affiliateMode: photoAffiliateMode,
         commercialDisclosure,
-        ...(photoAffiliateMode === "none" && !photoIsProductInspired ? { allowNoAffiliate } : {}),
+        ...(photoAffiliateMode === "none" && !photoNoAffiliateWithoutConfirmation ? { allowNoAffiliate } : {}),
       },
     });
   }
@@ -1077,7 +1091,8 @@ export function FacebookReelsPublishCard(props: {
           isDisabled={!pagesForCurrentFormat.length}
           width="100%"
         />
-        <VStack gap={1}>
+        <VStack gap={2}>
+          <MarketplaceAutoReviewContentModeNotice contentMode={readiness.data?.contentMode} />
           <Heading level={4}>เนื้อหาจาก Caption สำหรับโพสต์โซเชียล</Heading>
           <Text>Caption · {caption.trim() ? "Available" : "Not configured"}</Text>
           <Text>Hashtag · {parsedHashtags.length ? "Available" : "Not configured"}</Text>
@@ -1098,7 +1113,7 @@ export function FacebookReelsPublishCard(props: {
         <Text type="supporting" color="secondary">
           Affiliate Link: {readiness.data?.hasAffiliateLink ? "Available" : "Not configured"} · ใช้ URL ที่บันทึกไว้และคง tracking เดิม {reelTargetPlatform === "instagram" ? "URL ใน Caption และความคิดเห็น Instagram เป็นข้อความที่กดไม่ได้ ใช้ Caption ชวนกดลิงก์ใน Bio หรือใช้ Instagram Shopping เพื่อให้เข้าถึงสินค้าได้" : "การคลิกและ Affiliate Attribution ต้องตรวจสอบกับ Meta อีกครั้ง"}
         </Text>
-        {reelIsProductInspired && !readiness.data?.hasAffiliateLink ? <Text type="supporting" color="secondary">คอนเทนต์นี้เผยแพร่ได้โดยไม่ต้องใช้ Affiliate Link และระบบจะไม่ส่ง Affiliate Link ในคอมเมนต์</Text> : null}
+        {(reelIsProductInspired || reelIsTipsKnowledge) && !readiness.data?.hasAffiliateLink ? <Text type="supporting" color="secondary">โพสต์โหมดนี้ได้แม้ไม่มี Affiliate Link; ระบบจะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate</Text> : null}
         {reelAffiliateMode === "first_comment" && selectedPage?.firstCommentReady ? <Text type="supporting" color="secondary">หลังเผยแพร่ Reel แล้ว ระบบจะรอให้ Facebook ประมวลผลเสร็จและสถานะคงที่ก่อน จึงส่ง Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
         {reelAffiliateMode === "first_comment" && selectedPage && !selectedPage.firstCommentReady ? <Text type="supporting" color="secondary">Reel ยังเผยแพร่ได้ และระบบจะแยกสถานะการส่ง Affiliate Link ออกจากสถานะวิดีโอ</Text> : null}
         <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />
@@ -1112,7 +1127,7 @@ export function FacebookReelsPublishCard(props: {
             <Text>การติดแท็กสินค้าแบบ Native ยังไม่มี API ที่ยืนยันว่าใช้ได้ กรุณาใช้เครื่องมือของ Facebook</Text>
           </Banner>
         ) : null}
-        {reelAffiliateMode === "none" && !reelIsProductInspired ? (
+        {reelAffiliateMode === "none" && !reelNoAffiliateWithoutConfirmation ? (
           <CheckboxInput label="ยืนยันเผยแพร่โดยไม่ใส่ Affiliate link" value={allowNoAffiliate} onChange={setAllowNoAffiliate} />
         ) : null}
         <TextArea

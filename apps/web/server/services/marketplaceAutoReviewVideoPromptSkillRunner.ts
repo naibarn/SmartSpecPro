@@ -604,11 +604,20 @@ function resolveMarketplaceVideoPromptDialogue(input: {
   }
 }
 
-function minorSpeechSafetyLock(cast: readonly StagedCastMember[]): string | null {
+function minorSpeechSafetyLock(
+  cast: readonly StagedCastMember[],
+  preserveOffCameraVoiceover = false
+): string | null {
   const minors = cast.filter(isStagedCastMemberMinor);
   if (minors.length === 0) return null;
   const names = minors.map(member => `${member.name} (${member.castId})`).join(", ");
-  return `MINOR SPEECH SAFETY LOCK (mandatory): ${names} are under 18. They must never speak, narrate, sing, ad-lib, or lip-sync. Keep their mouths closed and keep them silent throughout the clip. Remove any dialogue assigned to them. If adult dialogue remains, only its named adult speaker may move their mouth; otherwise use no speech and keep only ambient sound. กฎบังคับ: ตัวละครที่ระบุอายุต่ำกว่า 18 ปี ห้ามพูด บรรยาย ร้องเพลง หรือขยับปากตามเสียง ให้เงียบและปิดปากตลอดคลิป หากไม่มีบทผู้ใหญ่ที่อนุมัติ ให้ใช้เสียงบรรยากาศโดยไม่มีบทพูด`;
+  const adultSpeechRule = preserveOffCameraVoiceover
+    ? "Preserve the approved off-camera adult voiceover, but do not assign it to or animate any visible person."
+    : "If adult dialogue remains, only its named adult speaker may move their mouth; otherwise use no speech and keep only ambient sound.";
+  const thaiAdultSpeechRule = preserveOffCameraVoiceover
+    ? "ให้คงเสียงบรรยายผู้ใหญ่นอกจอที่อนุมัติไว้ ห้ามกำหนดเสียงนั้นให้บุคคลที่เห็นในภาพหรือทำให้บุคคลใดขยับปาก"
+    : "หากมีบทผู้ใหญ่ ให้เฉพาะผู้พูดผู้ใหญ่ที่ระบุชื่อเท่านั้นขยับปาก หากไม่มีให้ใช้เสียงบรรยากาศโดยไม่มีบทพูด";
+  return `MINOR SPEECH SAFETY LOCK (mandatory): ${names} are under 18. They must never speak, narrate, sing, ad-lib, or lip-sync. Keep their mouths closed and keep them silent throughout the clip. Remove any dialogue assigned to them. ${adultSpeechRule} กฎบังคับ: ตัวละครที่ระบุอายุต่ำกว่า 18 ปี ห้ามพูด บรรยาย ร้องเพลง หรือขยับปากตามเสียง ให้เงียบและปิดปากตลอดคลิป ${thaiAdultSpeechRule}`;
 }
 
 function filterMinorDialogueTurns<T extends { speaker: string }>(
@@ -1497,7 +1506,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     if (dialogueResolution.offCameraVoiceover) {
       return [
         buildOffCameraVoiceoverSections(approvedTurns),
-        minorSpeechSafetyLock(input.cast),
+        minorSpeechSafetyLock(input.cast, true),
       ].filter(Boolean).join("\n\n");
     }
     const deferredSpeakerSections = () =>

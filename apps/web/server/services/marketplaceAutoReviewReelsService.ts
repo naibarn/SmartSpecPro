@@ -1287,13 +1287,19 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
   if (!selectedPageReadiness?.publishingReady || selectedPageReadiness.provider !== "meta") {
     fail("FACEBOOK_PAGE_NOT_READY", selectedPageReadiness?.publishingIssue ?? "Select an active Facebook Page with verified publishing permission");
   }
-  const affiliateMode = targetPlatform === "facebook" && pkg.contentMode === "product_inspired" && !pkg.affiliateUrl &&
+  const affiliateMode = !pkg.affiliateUrl && (
+      targetPlatform === "facebook" && pkg.contentMode === "product_inspired" ||
+      pkg.contentMode === "tips_knowledge_commerce"
+    ) &&
       ["description", "first_comment"].includes(snapshot.affiliateMode)
     ? "none"
     : snapshot.affiliateMode;
   // First-comment permission is checked after publishing; the user's mode selection authorizes the comment.
   if (["description", "first_comment"].includes(affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
-  if (affiliateMode === "none" && !snapshot.allowNoAffiliate && !(targetPlatform === "facebook" && pkg.contentMode === "product_inspired")) fail("NO_AFFILIATE_CONFIRMATION_REQUIRED", "Explicitly confirm publishing without the affiliate link");
+  const noAffiliateAllowedWithoutConfirmation =
+    targetPlatform === "facebook" && pkg.contentMode === "product_inspired" ||
+    pkg.contentMode === "tips_knowledge_commerce" && !pkg.affiliateUrl;
+  if (affiliateMode === "none" && !snapshot.allowNoAffiliate && !noAffiliateAllowedWithoutConfirmation) fail("NO_AFFILIATE_CONFIRMATION_REQUIRED", "Explicitly confirm publishing without the affiliate link");
   const sourcePublicationRows = await db.select({
     id: socialPosts.id,
     status: socialPosts.status,

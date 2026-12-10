@@ -164,21 +164,7 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
             options={tipsSubtoneOptions}
             onChange={value => onTipsKnowledgeConfigChange?.({
               subTone: value as MarketplaceAutoReviewTipsSubtone,
-              topicCount: tipsKnowledgeConfig?.topicCount ?? 3,
-              ctaStrategy: tipsKnowledgeConfig?.ctaStrategy ?? "no_sales_cta",
-            })}
-          />
-          <Selector
-            label="จำนวนหัวข้อให้เลือก"
-            description="ระบบจะแสดงหัวข้อให้เลือกก่อนเริ่มสร้าง Storyboard"
-            value={String(tipsKnowledgeConfig?.topicCount ?? 3)}
-            options={[1, 3, 5, 10].map(count => ({
-              value: String(count),
-              label: `${count} หัวข้อ`,
-            }))}
-            onChange={value => onTipsKnowledgeConfigChange?.({
-              subTone: tipsKnowledgeConfig?.subTone ?? "auto",
-              topicCount: Number(value) as 1 | 3 | 5 | 10,
+              topicCount: 3,
               ctaStrategy: tipsKnowledgeConfig?.ctaStrategy ?? "no_sales_cta",
             })}
           />
@@ -188,7 +174,7 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
             options={tipsCtaOptions}
             onChange={value => onTipsKnowledgeConfigChange?.({
               subTone: tipsKnowledgeConfig?.subTone ?? "auto",
-              topicCount: tipsKnowledgeConfig?.topicCount ?? 3,
+              topicCount: 3,
               ctaStrategy: value as MarketplaceAutoReviewTipsKnowledgeConfig["ctaStrategy"],
             })}
           />

@@ -6063,7 +6063,7 @@ export default function MarketplaceCaptureProductDetail() {
       });
       return;
     }
-    const tipsTopicCount = autoReviewTipsKnowledgeConfig.topicCount ?? 3;
+    const tipsTopicCount = 3;
     const confirmed = await confirm({
       title: isAutoReviewJobSetupRoute
         ? autoReviewContentMode === "tips_knowledge_commerce"
