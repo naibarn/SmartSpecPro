@@ -145,6 +145,8 @@ import type {
 } from "@shared/hyperframes/autoPlan";
 import {
   loadStoredAutoStoryboardOverrides,
+  loadStoredAutoReviewTone,
+  persistStoredAutoReviewTone,
   persistStoredAutoStoryboardOverrides,
 } from "@/lib/marketplaceCaptureAutoReviewPreferences";
 import { type MarketplaceAutoReviewLaunchMode } from "@shared/hyperframes/contracts";
@@ -2962,9 +2964,20 @@ export default function MarketplaceCaptureProductDetail() {
   const [autoReviewCharacterStyle, setAutoReviewCharacterStyle] =
     useState("friendly_everyday");
   const [autoReviewTone, setAutoReviewTone] =
-    useState<AutoReviewReviewTone>("irritated_problem");
+    useState<AutoReviewReviewTone>(() => {
+      const storedTone = loadStoredAutoReviewTone();
+      if (!storedTone) return "irritated_problem";
+      return LEGACY_EMOTIONS.has(storedTone)
+        ? (storedTone as AutoReviewReviewTone)
+        : "";
+    });
   const [autoReviewEmotionalDirection, setAutoReviewEmotionalDirection] =
-    useState<MarketplaceAutoReviewEmotionalDirectionConfig>();
+    useState<MarketplaceAutoReviewEmotionalDirectionConfig | undefined>(() => {
+      const storedTone = loadStoredAutoReviewTone();
+      return storedTone && !LEGACY_EMOTIONS.has(storedTone)
+        ? { primaryEmotion: storedTone }
+        : undefined;
+    });
   const [autoReviewContentMode, setAutoReviewContentMode] =
     useState<MarketplaceAutoReviewContentMode>("product_review");
   const [autoReviewTipsKnowledgeConfig, setAutoReviewTipsKnowledgeConfig] =
@@ -7022,6 +7035,7 @@ export default function MarketplaceCaptureProductDetail() {
             }
           }}
           onPrimaryChange={value => {
+            persistStoredAutoReviewTone(value);
             const selectingDirectSales =
               value === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE;
             const replacingDirectSales =

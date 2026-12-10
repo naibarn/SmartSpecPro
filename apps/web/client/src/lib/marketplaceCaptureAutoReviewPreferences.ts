@@ -1,5 +1,41 @@
 import type { HyperframesAutoPlanOverrideInput } from "@shared/hyperframes/autoPlan";
 import { HyperframesAutoPlanOverrideInputSchema } from "@shared/hyperframes/autoPlan";
+import {
+  MARKETPLACE_AUTO_REVIEW_EMOTIONS,
+  type MarketplaceAutoReviewEmotionId,
+} from "@shared/marketplaceAutoReview/emotionalDirection";
+
+export const AUTO_REVIEW_TONE_STORAGE_KEY =
+  "smartSpecPro.marketplaceCapture.autoReviewTone.v1";
+
+const autoReviewToneIds = new Set<string>([
+  "auto",
+  ...MARKETPLACE_AUTO_REVIEW_EMOTIONS.map(({ id }) => id),
+]);
+
+export function loadStoredAutoReviewTone():
+  | MarketplaceAutoReviewEmotionId
+  | "auto"
+  | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const stored = window.localStorage.getItem(AUTO_REVIEW_TONE_STORAGE_KEY);
+    return stored && autoReviewToneIds.has(stored)
+      ? (stored as MarketplaceAutoReviewEmotionId | "auto")
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function persistStoredAutoReviewTone(tone: string) {
+  if (typeof window === "undefined" || !autoReviewToneIds.has(tone)) return;
+  try {
+    window.localStorage.setItem(AUTO_REVIEW_TONE_STORAGE_KEY, tone);
+  } catch {
+    // Keep Auto Review controls usable when browser storage is unavailable.
+  }
+}
 
 export const AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY =
   "smartSpecPro.marketplaceCapture.autoStoryboardOverrides.v2";
