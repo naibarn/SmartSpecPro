@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PgDialect } from "drizzle-orm/pg-core";
 import * as tables from "../../../drizzle/schema";
 
 const mocks = vi.hoisted(() => ({
@@ -18,7 +19,10 @@ import {
 
 type Table = object;
 
-function createDb(rowsByTable: Map<Table, unknown[][]>) {
+function createDb(
+  rowsByTable: Map<Table, unknown[][]>,
+  whereConditionsByTable?: Map<Table, unknown[]>
+) {
   const db: any = {
     select: vi.fn((projection: Record<string, unknown> = {}) => {
       let selectedTable: Table | undefined;
@@ -27,7 +31,14 @@ function createDb(rowsByTable: Map<Table, unknown[][]>) {
         selectedTable = table;
         return query;
       });
-      query.where = vi.fn(() => query);
+      query.where = vi.fn((condition: unknown) => {
+        if (selectedTable && whereConditionsByTable) {
+          const conditions = whereConditionsByTable.get(selectedTable) ?? [];
+          conditions.push(condition);
+          whereConditionsByTable.set(selectedTable, conditions);
+        }
+        return query;
+      });
       query.orderBy = vi.fn(() => query);
       query.groupBy = vi.fn(() => query);
       query.limit = vi.fn(() => query);
@@ -389,6 +400,53 @@ describe("Social Growth Page read model service", () => {
         activeUploadWorkerJobs: 0,
       },
     });
+  });
+
+  it("filters active Worker Jobs using only statuses in the database enum", async () => {
+    mocks.listPages.mockResolvedValue([]);
+    const whereConditions = new Map<Table, unknown[]>();
+    mocks.getDb.mockReturnValue(
+      createDb(
+        new Map([
+          [tables.uploadPostJobs, [[]]],
+          [tables.workerJobs, [[]]],
+        ]),
+        whereConditions
+      )
+    );
+
+    await getSocialGrowthOverview("tenant-a", 21);
+
+    const workerJobWhere = whereConditions.get(tables.workerJobs)?.[0];
+    expect(workerJobWhere).toBeDefined();
+    const params = new PgDialect().sqlToQuery(workerJobWhere as never).params;
+    const expectedActiveStatuses = [
+      "pending",
+      "queued",
+      "claimed",
+      "preparing",
+      "running",
+      "uploading",
+      "publishing",
+      "indexing",
+      "leased",
+      "waiting_external",
+      "retry_scheduled",
+    ];
+    const statusParams = params.filter(value =>
+      [...expectedActiveStatuses, "retry_wait", "waiting_provider"].includes(
+        String(value)
+      )
+    );
+
+    expect(statusParams).toEqual(expectedActiveStatuses);
+    expect(
+      statusParams.every(value =>
+        tables.workerJobStatusEnum.enumValues.includes(
+          value as (typeof tables.workerJobStatusEnum.enumValues)[number]
+        )
+      )
+    ).toBe(true);
   });
 
   it("offers a source-backed starting strategy when the Page has no saved strategy", async () => {

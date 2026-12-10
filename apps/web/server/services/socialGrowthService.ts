@@ -53,11 +53,17 @@ const CONTENT_MEMORY_LIMIT = 100;
 const INVENTORY_LIMIT = 100;
 const DEFAULT_PAGE_TIMEZONE = "Asia/Bangkok";
 const ACTIVE_WORKER_STATUSES = new Set([
+  "pending",
   "queued",
   "claimed",
+  "preparing",
   "running",
-  "retry_wait",
-  "waiting_provider",
+  "uploading",
+  "publishing",
+  "indexing",
+  "leased",
+  "waiting_external",
+  "retry_scheduled",
 ]);
 
 type JsonRecord = Record<string, unknown>;
