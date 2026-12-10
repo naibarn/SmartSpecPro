@@ -81,7 +81,7 @@
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "next_action": "The Social Growth overview loading failure is fixed and deployed at 0e32c9c; targeted regression and focused service/UI suites pass. Keep the 9 authenticated real-data, responsive, and screenshot criteria pending until the one final browser acceptance round is available; then capture evidence and reconcile the ledger.",
       "checkpoint_sha": "355ca454c26ec91035bba9a0908c183789f9d73f",
-      "merged_main_sha": "70195b1ea8edadc5d4e6b943722b1b77a332b8d2"
+      "merged_main_sha": "f25e78eab22331c03349f001bf5197b8264fbf69"
     }
   },
   "pre_commit": {
@@ -93,12 +93,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 46,
-  "updated_at": "2026-12-10T23:27:47.112209+00:00",
+  "generation": 47,
+  "updated_at": "2026-12-10T23:30:29.173094+00:00",
   "progress": {
     "active_section": "section-10-final-validation-and-acceptance",
     "next_action": "The Social Growth overview loading failure is fixed and deployed at 0e32c9c; targeted regression and focused service/UI suites pass. Keep the 9 authenticated real-data, responsive, and screenshot criteria pending until the one final browser acceptance round is available; then capture evidence and reconcile the ledger.",
-    "merged_main_sha": "70195b1ea8edadc5d4e6b943722b1b77a332b8d2",
+    "merged_main_sha": "f25e78eab22331c03349f001bf5197b8264fbf69",
     "gaps": [
       "Final authenticated browser acceptance attempted once after release; Orca computer sidecar exited with code 1 and Linux accessibility/screenshots are unsupported, so no authenticated page or screenshot was captured. Wait for an authorized DEV session and functioning browser capability; do not retry an unchanged provider or alter credentials/2FA."
     ],
