@@ -21,16 +21,26 @@
       "merged_main_sha": "910642d0b1de04ee372d97f6df04739a7163e0c9"
     },
     "section-02-versioned-page-context": {
-      "status": "in_progress",
-      "next_action": "Review the additive schema and complete the idempotent DNA refresh plus versioned, optimistic Growth Strategy write path; commit then record the integrated SHA."
+      "status": "checkpointed",
+      "next_action": "DEV migration 0471 and deployment are verified; continue Section 05 authenticated real-data UI/API and screenshot acceptance on smartaihub.app.",
+      "checkpoint_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "merged_main_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456"
     },
     "section-03-source-read-models-and-coverage": {
-      "status": "in_progress",
-      "next_action": "Finish tenant-scoped product/content read models and post-age coverage reconciliation; commit with focused Social regression evidence."
+      "status": "checkpointed",
+      "next_action": "DEV migration 0471 and deployment are verified; continue Section 05 authenticated real-data UI/API and screenshot acceptance on smartaihub.app.",
+      "checkpoint_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "merged_main_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456"
     },
     "section-04-tenant-api-and-growth-ui": {
+      "status": "checkpointed",
+      "next_action": "DEV migration 0471 and deployment are verified; continue Section 05 authenticated real-data UI/API and screenshot acceptance on smartaihub.app.",
+      "checkpoint_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+      "merged_main_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456"
+    },
+    "section-05-dev-migration-deploy-and-evidence": {
       "status": "in_progress",
-      "next_action": "Finish protected Growth API, Thai/English Social Growth UI and focused tests; integrate before DEV migration and deployment."
+      "next_action": "Obtain a valid authenticated DEV session for https://smartaihub.app, capture real Social Growth Page/API data and screenshot, then close acceptance evidence."
     }
   },
   "pre_commit": {
@@ -42,11 +52,14 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 8,
-  "updated_at": "2026-12-10T09:48:50.611084+00:00",
+  "generation": 16,
+  "updated_at": "2026-12-10T10:09:34.576084+00:00",
   "progress": {
     "active_section": "section-04-tenant-api-and-growth-ui",
-    "next_action": "Finish protected Growth API, Thai/English Social Growth UI and focused tests; integrate before DEV migration and deployment.",
-    "merged_main_sha": "910642d0b1de04ee372d97f6df04739a7163e0c9"
+    "next_action": "DEV migration 0471 and deployment are verified; continue Section 05 authenticated real-data UI/API and screenshot acceptance on smartaihub.app.",
+    "merged_main_sha": "2f4de90a12b4d0d70f81928d559bfa5eef0ef456",
+    "gaps": [
+      "The configured admin-login credentials returned HTTP 401 on the deployed legacy domain smartaihub.app; Orca computer sidecar also failed with accessibility_error. Deployment health is verified, but authenticated UI acceptance and screenshot remain unproven."
+    ]
   }
 }
