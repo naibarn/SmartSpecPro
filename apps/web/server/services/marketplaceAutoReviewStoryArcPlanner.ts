@@ -699,21 +699,55 @@ const stagedDialogueQcShotCandidateSchema = z
   })
   .passthrough();
 
-function buildStagedDialogueQcResponseSchema(shotCount: number) {
-  return z.union([
-    z
-      .object({
-        reviews: z.array(stagedDialogueQcReviewSchema).length(shotCount),
-      })
-      .strict(),
-    z
-      .object({
-        // Some model/provider combinations echo the input's `shots` envelope.
-        // Keep accepting that shape, then project only dialogue fields below.
-        shots: z.array(stagedDialogueQcShotCandidateSchema).length(shotCount),
-      })
-      .strict(),
-  ]);
+function buildStagedDialogueQcResponseSchema(
+  shots: StagedStoryArcShot[],
+  conversationMode: StagedConversationMode,
+  cast: StagedCastMember[]
+) {
+  return z
+    .union([
+      z
+        .object({
+          reviews: z.array(stagedDialogueQcReviewSchema).length(shots.length),
+        })
+        .strict(),
+      z
+        .object({
+          // Some model/provider combinations echo the input's `shots` envelope.
+          // Keep accepting that shape, then project only dialogue fields below.
+          shots: z
+            .array(stagedDialogueQcShotCandidateSchema)
+            .length(shots.length),
+        })
+        .strict(),
+    ])
+    .superRefine((response, context) => {
+      try {
+        const reviews =
+          "reviews" in response
+            ? normalizeStagedDialogueQcReviewEnvelope(
+                response.reviews,
+                shots,
+                conversationMode,
+                cast
+              )
+            : normalizeStagedDialogueQcShotEnvelope(
+                response.shots,
+                shots,
+                conversationMode,
+                cast
+              );
+        applyStagedDialogueQcReviews(shots, reviews, conversationMode);
+      } catch (error) {
+        context.addIssue({
+          code: z.ZodIssueCode.custom,
+          message:
+            error instanceof Error
+              ? error.message
+              : "STAGED_DIALOGUE_QC_RESPONSE_SEMANTIC_VALIDATION_FAILED",
+        });
+      }
+    });
 }
 
 /**
@@ -819,33 +853,17 @@ export function applyStagedDialogueQcReviews(
   });
 }
 
-/**
- * Normalize both the intended `{ reviews: [...] }` contract and the full-shot
- * `{ shots: [...] }` shape sometimes returned by models. In the latter case,
- * only dialogue is projected into a review; titles, story beats, visuals,
- * timing, and cast assignments always remain sourced from the approved plan.
- */
-export function normalizeStagedDialogueQcResponse(
-  response: unknown,
+function normalizeStagedDialogueQcShotEnvelope(
+  candidates: Array<z.infer<typeof stagedDialogueQcShotCandidateSchema>>,
   shots: StagedStoryArcShot[],
   conversationMode: StagedConversationMode,
   cast: StagedCastMember[]
 ): StagedDialogueQcReview[] {
-  const parsed = buildStagedDialogueQcResponseSchema(shots.length).safeParse(
-    response
-  );
-  if (!parsed.success) {
-    throw new Error(
-      `STAGED_DIALOGUE_QC_RESPONSE_ENVELOPE_INVALID:${parsed.error.message}`
-    );
-  }
-  if ("reviews" in parsed.data) return parsed.data.reviews;
-
   const candidateByShotId = new Map<
     number,
     z.infer<typeof stagedDialogueQcShotCandidateSchema>
   >();
-  for (const candidate of parsed.data.shots) {
+  for (const candidate of candidates) {
     if (candidateByShotId.has(candidate.shotId)) {
       throw new Error("STAGED_DIALOGUE_QC_RESPONSE_SHOT_SET_INVALID");
     }
@@ -977,6 +995,150 @@ export function normalizeStagedDialogueQcResponse(
   });
 }
 
+function normalizeStagedDialogueQcReviewEnvelope(
+  reviews: StagedDialogueQcReview[],
+  shots: StagedStoryArcShot[],
+  conversationMode: StagedConversationMode,
+  cast: StagedCastMember[]
+): StagedDialogueQcReview[] {
+  if (conversationMode !== "two_person_conversation") return reviews;
+
+  const shotById = new Map(shots.map(shot => [shot.shotId, shot] as const));
+  return reviews.map(review => {
+    if (review.verdict !== "revised") return review;
+    const shot = shotById.get(review.shotId);
+    const originalTurns = shot?.dialogueTurns;
+    if (!shot || !originalTurns?.length) {
+      throw new Error(
+        `STAGED_DIALOGUE_QC_RESPONSE_TURNS_MISSING:shot-${review.shotId}`
+      );
+    }
+
+    const transcriptTurns = review.dialogue
+      ? parseStagedDialogueTurns(review.dialogue, cast)
+      : undefined;
+    if (review.dialogue && !transcriptTurns) {
+      throw new Error(
+        `STAGED_DIALOGUE_QC_TRANSCRIPT_INVALID:shot-${review.shotId}`
+      );
+    }
+    if (
+      transcriptTurns &&
+      (transcriptTurns.length !== originalTurns.length ||
+        transcriptTurns.some(
+          (turn, index) => turn.castId !== originalTurns[index]?.castId
+        ))
+    ) {
+      throw new Error(
+        `STAGED_DIALOGUE_QC_SPEAKER_ORDER_CHANGED:shot-${review.shotId}`
+      );
+    }
+
+    const revisedTurns = review.dialogueTurns;
+    if (
+      revisedTurns &&
+      (revisedTurns.length !== originalTurns.length ||
+        revisedTurns.some(
+          (turn, index) => turn.castId !== originalTurns[index]?.castId
+        ))
+    ) {
+      throw new Error(
+        `STAGED_DIALOGUE_QC_SPEAKER_ORDER_CHANGED:shot-${review.shotId}`
+      );
+    }
+    const transcriptTurnsChanged =
+      transcriptTurns?.some(
+        (turn, index) => turn.line !== originalTurns[index]?.line
+      ) ?? false;
+    if (
+      transcriptTurns &&
+      revisedTurns &&
+      transcriptTurnsChanged &&
+      revisedTurns.some(
+        (turn, index) => turn.line !== transcriptTurns[index]?.line
+      )
+    ) {
+      throw new Error(
+        `STAGED_DIALOGUE_QC_RESPONSE_DIALOGUE_CONFLICT:shot-${review.shotId}`
+      );
+    }
+
+    const normalizedTurns =
+      transcriptTurnsChanged && transcriptTurns
+        ? transcriptTurns.map((turn, index) => ({
+            castId: originalTurns[index].castId,
+            line: turn.line,
+          }))
+        : (revisedTurns ??
+          transcriptTurns?.map((turn, index) => ({
+            castId: originalTurns[index].castId,
+            line: turn.line,
+          })));
+    if (!normalizedTurns) {
+      throw new Error(
+        `STAGED_DIALOGUE_QC_REVISED_TEXT_REQUIRED:shot-${review.shotId}`
+      );
+    }
+    if (
+      normalizedTurns.every(
+        (turn, index) => turn.line === originalTurns[index]?.line
+      )
+    ) {
+      throw new Error(
+        `STAGED_DIALOGUE_QC_REVISED_TEXT_UNCHANGED:shot-${review.shotId}`
+      );
+    }
+
+    return {
+      shotId: review.shotId,
+      verdict: review.verdict,
+      issue: review.issue,
+      dialogueTurns: normalizedTurns.map(turn => ({
+        castId: turn.castId,
+        line: turn.line,
+      })),
+    };
+  });
+}
+
+/**
+ * Normalize both the intended `{ reviews: [...] }` contract and the full-shot
+ * `{ shots: [...] }` shape sometimes returned by models. In the latter case,
+ * only dialogue is projected into a review; titles, story beats, visuals,
+ * timing, and cast assignments always remain sourced from the approved plan.
+ */
+export function normalizeStagedDialogueQcResponse(
+  response: unknown,
+  shots: StagedStoryArcShot[],
+  conversationMode: StagedConversationMode,
+  cast: StagedCastMember[]
+): StagedDialogueQcReview[] {
+  const parsed = buildStagedDialogueQcResponseSchema(
+    shots,
+    conversationMode,
+    cast
+  ).safeParse(response);
+  if (!parsed.success) {
+    throw new Error(
+      `STAGED_DIALOGUE_QC_RESPONSE_ENVELOPE_INVALID:${parsed.error.message}`
+    );
+  }
+  if ("reviews" in parsed.data) {
+    return normalizeStagedDialogueQcReviewEnvelope(
+      parsed.data.reviews,
+      shots,
+      conversationMode,
+      cast
+    );
+  }
+  return normalizeStagedDialogueQcShotEnvelope(
+    parsed.data.shots,
+    shots,
+    conversationMode,
+    cast
+  );
+}
+
 export function buildStagedDialogueNaturalnessQcSystemPrompt(
   language: "th" | "en",
   contentMode: MarketplaceAutoReviewContentMode = "product_review",
@@ -1010,16 +1172,16 @@ export function buildStagedDialogueNaturalnessQcSystemPrompt(
           "คุณเป็นบรรณาธิการบทพูดสำหรับวิดีโอเคล็ดลับและความรู้ที่มีสินค้าเป็นส่วนประกอบ ตรวจบทพูดจากสถานการณ์และบริบท แล้วแก้เฉพาะจุดที่ฟังไม่เป็นธรรมชาติ โดยคงสาระและหัวข้อที่ผู้ใช้เลือกไว้",
           "สาระหรือวิธีแก้ปัญหาต้องเป็นประโยชน์กับผู้ชมได้ด้วยตัวเอง เชื่อมสินค้าเป็นตัวอย่างหรือเครื่องมือเท่าที่เกี่ยวข้อง และคงน้ำเสียงตามการตั้งค่า CTA โดยไม่เปลี่ยนเป็นข้อความขายตรง",
           "รักษาข้อเท็จจริงจากข้อมูลเดิม ห้ามเพิ่มคุณสมบัติ ผลลัพธ์ หรือวิธีใช้สินค้าใหม่ รักษาความยาวให้พูดได้จริงในเวลาของช็อตและคงลำดับผู้พูด",
-          'ตอบ JSON ตาม schema เท่านั้น โดยใช้ verdict natural เมื่อบทพูดเป็นธรรมชาติ และ revised พร้อม issue ที่ตรงสาเหตุเมื่อแก้ไข; issue ใช้ได้เฉพาะ none, awkward_wording, written_or_promotional, weak_response; อย่าเขียนทับบทที่เป็นธรรมชาติอยู่แล้ว',
+          "ตอบ JSON ตาม schema เท่านั้น โดยใช้ verdict natural เมื่อบทพูดเป็นธรรมชาติ และ revised พร้อม issue ที่ตรงสาเหตุเมื่อแก้ไข; issue ใช้ได้เฉพาะ none, awkward_wording, written_or_promotional, weak_response; อย่าเขียนทับบทที่เป็นธรรมชาติอยู่แล้ว",
           'รูปแบบคำตอบต้องเป็น object ที่มี key "reviews" เท่านั้น เช่น {"reviews":[{"shotId":1,"verdict":"natural","issue":"none"}]}',
-          "สำหรับบทพูดสองคน ให้คง castId จำนวนเทิร์นและลำดับผู้พูดเดิม สำหรับบทพูดคนเดียวให้แก้ dialogue เฉพาะเมื่อจำเป็น",
+          "ถ้าบทพูดสองคนและ verdict เป็น revised ต้องส่ง dialogueTurns ให้ครบทุกเทิร์น โดยใช้ castId จำนวนเทิร์นและลำดับผู้พูดเดิม และห้ามส่ง key dialogue ในรายการเดียวกัน; แต่ละ line ใส่เฉพาะคำพูดของคนนั้น ส่วนบทพูดคนเดียวให้ส่ง dialogue ที่แก้แล้วและห้ามส่ง dialogueTurns",
         ].join("\n\n")
       : [
           "You edit dialogue for useful tips and knowledge videos that naturally integrate a product. Review each shot in context and make only small naturalness edits while preserving the selected topic.",
           "The knowledge or practical takeaway should be useful on its own. Integrate the product only where relevant and preserve the configured CTA approach without turning the script into a hard-sell product review.",
           "Keep facts grounded in the existing script and supplied product context. Do not add features, results, or new usage instructions. Preserve speakable shot length and speaker order.",
-          'Return only the schema-shaped reviews object. Use natural when no edit is needed; otherwise use revised with the matching allowed issue. Do not rewrite dialogue that is already natural.',
-          "For two-person dialogue, preserve cast IDs, turn count, and speaker order. For solo dialogue, revise the dialogue string only when needed.",
+          "Return only the schema-shaped reviews object. Use natural when no edit is needed; otherwise use revised with the matching allowed issue. Do not rewrite dialogue that is already natural.",
+          "For two-person dialogue with verdict revised, include dialogueTurns for every original turn with the exact cast IDs, count, and order, and omit the dialogue key from that review. Each line must contain only that speaker's words. For solo dialogue with verdict revised, include the corrected dialogue string and omit dialogueTurns.",
         ].join("\n\n");
   }
   if (language === "th") {
@@ -2569,8 +2731,11 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
         cast: input.cast,
       });
 
-      const dialogueQcResponseSchema =
-        buildStagedDialogueQcResponseSchema(enforcedShots.length);
+      const dialogueQcResponseSchema = buildStagedDialogueQcResponseSchema(
+        enforcedShots,
+        conversationMode,
+        activeCast
+      );
       const dialogueQcRes = await callLLMStructured({
         systemPrompt:
             buildStagedDialogueNaturalnessQcSystemPrompt(dialogueLanguage, contentMode),

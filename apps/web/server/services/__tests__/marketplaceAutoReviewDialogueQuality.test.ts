@@ -263,6 +263,134 @@ describe("staged dialogue quality review", () => {
     ).not.toThrow();
   });
 
+  it("rejects a revised two-person review without a complete dialogue-turn rewrite", () => {
+    const original = {
+      shotId: 3,
+      dialogue: "ไอริน: เริ่มจากตรงไหน\nภาคิน: ลองดูทีละขั้นนะ",
+      dialogueTurns: [
+        { castId: "cast-1", speakerName: "ไอริน", line: "เริ่มจากตรงไหน" },
+        { castId: "cast-2", speakerName: "ภาคิน", line: "ลองดูทีละขั้นนะ" },
+      ],
+    };
+
+    expect(() =>
+      normalizeResponse(
+        {
+          reviews: [
+            { shotId: 3, verdict: "revised", issue: "awkward_wording" },
+          ],
+        },
+        [original],
+        "two_person_conversation",
+        [
+          { castId: "cast-1", name: "ไอริน" },
+          { castId: "cast-2", name: "ภาคิน" },
+        ]
+      )
+    ).toThrow("STAGED_DIALOGUE_QC_REVISED_TEXT_REQUIRED:shot-3");
+  });
+
+  it.each([
+    [
+      "a speaker-labelled transcript",
+      {
+        dialogue: "ไอริน: เริ่มจากตรงไหนก่อนดี?\nภาคิน: ลองดูทีละขั้นนะ",
+      },
+    ],
+    [
+      "matching turns and a transcript",
+      {
+        dialogue: "ไอริน: เริ่มจากตรงไหนก่อนดี?\nภาคิน: ลองดูทีละขั้นนะ",
+        dialogueTurns: [
+          { castId: "cast-1", line: "เริ่มจากตรงไหนก่อนดี?" },
+          { castId: "cast-2", line: "ลองดูทีละขั้นนะ" },
+        ],
+      },
+    ],
+    [
+      "revised turns and the unchanged original transcript",
+      {
+        dialogue: "ไอริน: เริ่มจากตรงไหน\nภาคิน: ลองดูทีละขั้นนะ",
+        dialogueTurns: [
+          { castId: "cast-1", line: "เริ่มจากตรงไหนก่อนดี?" },
+          { castId: "cast-2", line: "ลองดูทีละขั้นนะ" },
+        ],
+      },
+    ],
+  ])("normalizes a revised two-person response supplied as %s", (_, edit) => {
+    const original = {
+      shotId: 3,
+      dialogue: "ไอริน: เริ่มจากตรงไหน\nภาคิน: ลองดูทีละขั้นนะ",
+      dialogueTurns: [
+        { castId: "cast-1", speakerName: "ไอริน", line: "เริ่มจากตรงไหน" },
+        { castId: "cast-2", speakerName: "ภาคิน", line: "ลองดูทีละขั้นนะ" },
+      ],
+    };
+    const reviews = normalizeResponse(
+      {
+        reviews: [
+          {
+            shotId: 3,
+            verdict: "revised",
+            issue: "awkward_wording",
+            ...edit,
+          },
+        ],
+      },
+      [original],
+      "two_person_conversation",
+      [
+        { castId: "cast-1", name: "ไอริน" },
+        { castId: "cast-2", name: "ภาคิน" },
+      ]
+    );
+
+    expect(reviews[0]).toEqual({
+      shotId: 3,
+      verdict: "revised",
+      issue: "awkward_wording",
+      dialogueTurns: [
+        { castId: "cast-1", line: "เริ่มจากตรงไหนก่อนดี?" },
+        { castId: "cast-2", line: "ลองดูทีละขั้นนะ" },
+      ],
+    });
+    expect(() =>
+      applyReviews([original], reviews, "two_person_conversation")
+    ).not.toThrow();
+  });
+
+  it("rejects a revised transcript that reorders the selected speakers", () => {
+    const original = {
+      shotId: 3,
+      dialogue: "ไอริน: เริ่มจากตรงไหน\nภาคิน: ลองดูทีละขั้นนะ",
+      dialogueTurns: [
+        { castId: "cast-1", speakerName: "ไอริน", line: "เริ่มจากตรงไหน" },
+        { castId: "cast-2", speakerName: "ภาคิน", line: "ลองดูทีละขั้นนะ" },
+      ],
+    };
+
+    expect(() =>
+      normalizeResponse(
+        {
+          reviews: [
+            {
+              shotId: 3,
+              verdict: "revised",
+              issue: "weak_response",
+              dialogue: "ภาคิน: ลองดูทีละขั้นนะ\nไอริน: เริ่มจากตรงไหนก่อนดี?",
+            },
+          ],
+        },
+        [original],
+        "two_person_conversation",
+        [
+          { castId: "cast-1", name: "ไอริน" },
+          { castId: "cast-2", name: "ภาคิน" },
+        ]
+      )
+    ).toThrow("STAGED_DIALOGUE_QC_SPEAKER_ORDER_CHANGED:shot-3");
+  });
+
   it("rejects a full-shot response that switches conversation speakers", () => {
     const original = {
       shotId: 3,
