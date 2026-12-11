@@ -1,0 +1,19 @@
+{
+  "context": {
+    "check_enabled": true,
+    "_comment": "check_enabled: set false to skip context prompts before critical operations"
+  },
+  "external_review": {
+    "enabled": false,
+    "_comment": "External LLM review is disabled. Codex/Claude perform self-review using the active host model."
+  },
+  "runtime": {
+    "mode": "portable",
+    "requires_uv_at_runtime": false,
+    "external_llm": "disabled"
+  },
+  "plugin_root": "skills/deep-plan",
+  "planning_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation",
+  "initial_file": "/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation/claude-spec.md",
+  "review_mode": "self_review"
+}
