@@ -66,7 +66,8 @@ describe("social growth daily planning policy", () => {
           productName: "Eligible product",
           pageState: "previously_produced",
           recommendation: "rotate_content_angle",
-          suitability: "possible_match",
+          suitability: "strong_match",
+          matchingPageTerms: ["travel mug review"],
           control: { state: "active" },
           catalogStatus: "active",
           lastActivityAt: "2026-12-01T00:00:00.000Z",
@@ -97,6 +98,7 @@ describe("social growth daily planning policy", () => {
         ],
       },
       analyticsFreshness: "fresh",
+      targetPostsPerDay: 1,
     });
 
     expect(actions).toHaveLength(1);
@@ -342,6 +344,7 @@ describe("social growth daily planning policy", () => {
           pageState: "new_to_page",
           recommendation: "try_new_product",
           suitability: "strong_match",
+          matchingPageTerms: ["new-product-keyword"],
           catalogStatus: "active",
         },
         {
@@ -350,6 +353,7 @@ describe("social growth daily planning policy", () => {
           pageState: "previously_produced",
           recommendation: "rotate_content_angle",
           suitability: "strong_match",
+          matchingPageTerms: ["existing-product-keyword"],
           catalogStatus: "active",
           lastActivityAt: "2026-12-01T00:00:00.000Z",
         },
@@ -359,6 +363,7 @@ describe("social growth daily planning policy", () => {
       recentContent: [],
       keywordsByProduct: {},
       analyticsFreshness: "unknown",
+      targetPostsPerDay: 1,
     });
 
     expect(actions.map(action => action.productId)).toEqual([
@@ -367,6 +372,118 @@ describe("social growth daily planning policy", () => {
       "new-product",
     ]);
     expect(actions[0].contentAngle).not.toBe(actions[2].contentAngle);
+  });
+
+  it("generates the configured daily quantity from strong Page matches only", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Home Decor",
+      timezone: "Asia/Bangkok",
+      coverage: [{
+        date: "2026-12-11",
+        planned: 0,
+        production: 0,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 1,
+        unknown: 0,
+      }],
+      products: [
+        {
+          productId: "decor-1",
+          productName: "Christmas Tree Lights",
+          pageState: "new_to_page",
+          recommendation: "try_new_product",
+          suitability: "strong_match",
+          matchingPageTerms: ["คริสต์มาส", "ไฟคริสต์มาส"],
+          catalogStatus: "active",
+        },
+        {
+          productId: "decor-2",
+          productName: "Solar Garden Decoration",
+          pageState: "new_to_page",
+          recommendation: "try_new_product",
+          suitability: "strong_match",
+          matchingPageTerms: ["ตกแต่งบ้าน"],
+          catalogStatus: "active",
+        },
+        {
+          productId: "unrelated-1",
+          productName: "Coffee Machine",
+          pageState: "new_to_page",
+          recommendation: "try_new_product",
+          suitability: "unknown",
+          catalogStatus: "active",
+        },
+      ],
+      existingWork: [],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      pageHashtags: ["#ตกแต่งบ้าน", "#คริสต์มาส", "#ไฟคริสต์มาส"],
+      analyticsFreshness: "fresh",
+      targetPostsPerDay: 2,
+    });
+
+    expect(actions).toHaveLength(2);
+    expect(actions.map(action => action.productId)).toEqual(["decor-1", "decor-2"]);
+    expect(actions.every(action => action.actionType === "create_content")).toBe(true);
+    expect(actions[0].contentKeywords).toEqual(["คริสต์มาส", "ไฟคริสต์มาส"]);
+    expect(actions[1].contentKeywords).toEqual(["ตกแต่งบ้าน"]);
+  });
+
+  it("shows an explicit product gap instead of recommending unrelated or unknown products", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Home Decor",
+      timezone: "Asia/Bangkok",
+      coverage: [{
+        date: "2026-12-11",
+        planned: 0,
+        production: 0,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 1,
+        unknown: 0,
+      }],
+      products: [{
+        productId: "unrelated-1",
+        productName: "Coffee Machine",
+        pageState: "new_to_page",
+        recommendation: "try_new_product",
+        suitability: "unknown",
+        catalogStatus: "active",
+      }],
+      existingWork: [],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      pageHashtags: ["#ตกแต่งบ้าน", "#คริสต์มาส"],
+      analyticsFreshness: "fresh",
+      targetPostsPerDay: 2,
+    });
+
+    expect(actions).toHaveLength(1);
+    expect(actions[0]).toMatchObject({
+      actionType: "create_content",
+      productId: null,
+      productName: null,
+      contentObjective: "coverage_gap",
+      contentKeywords: ["ตกแต่งบ้าน", "คริสต์มาส"],
+      nextSteps: ["search_matching_products"],
+    });
+    expect(actions[0].evidence).toContainEqual(expect.objectContaining({
+      source: "page_keyword_coverage_gap",
+      missingPosts: 2,
+    }));
   });
 
   it("allows only valid action lifecycle transitions and keeps completed actions terminal", () => {

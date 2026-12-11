@@ -117,6 +117,7 @@ const product = {
   pageState: "new_to_page",
   recommendation: "try_new_product",
   suitability: "strong_match",
+  matchingPageTerms: ["Face cream"],
   control: { state: "active" },
 };
 
@@ -131,6 +132,8 @@ const actionContent = {
   reviewFormat: "drama_tie_in",
   storyStructure: "problem_solution",
   characterReferences: ["character-1"],
+  seriesPreferences: ["Demo Series"],
+  characterPreferences: ["Host A"],
   nextSteps: ["review_recommendation"],
 };
 
@@ -172,6 +175,7 @@ function pageResult() {
       timezoneSource: "connection",
       readiness: { analyticsFreshness: "fresh" },
     },
+    pageKeywords: { topHashtags: [{ keyword: "#Face cream" }] },
     coverage: [coverageDay],
     contentMemory: {
       items: [
@@ -186,7 +190,11 @@ function pageResult() {
       ],
     },
     growthStrategy: {
-      strategy: { contentModeDistribution: { product_inspired: 1 } },
+      strategy: {
+        contentModeDistribution: { product_inspired: 1 },
+        seriesPreferences: ["Demo Series"],
+        characterPreferences: ["Host A"],
+      },
     },
   };
 }
@@ -246,6 +254,7 @@ describe("Social Growth daily planning service", () => {
     const db = createDb(
       [
         [],
+        [{ maxPreparationsPerDay: 1 }],
         [evidence],
         [
           trackedKeyword,
@@ -291,6 +300,8 @@ describe("Social Growth daily planning service", () => {
           reviewFormat: "drama_tie_in",
           storyStructure: "problem_solution",
           characterReferences: ["character-1"],
+          seriesPreferences: ["Demo Series"],
+          characterPreferences: ["Host A"],
           confidence: "medium",
           evidence: [{ source: "catalog" }],
           estimatedCost: { amount: null, availability: "unknown" },
@@ -313,13 +324,15 @@ describe("Social Growth daily planning service", () => {
       estimatedCostAvailability: "unknown",
       recommendedContentJson: expect.objectContaining({
         contentObjective: "new_product_test",
-        contentKeywords: ["#กันแดด", "Face cream review"],
+        contentKeywords: ["Face cream", "#กันแดด", "Face cream review"],
         contentAngle: "problem_solution",
         contentMode: "product_inspired",
         emotionalTone: "warm",
         reviewFormat: "drama_tie_in",
         storyStructure: "problem_solution",
         characterReferences: ["character-1"],
+        seriesPreferences: ["Demo Series"],
+        characterPreferences: ["Host A"],
       }),
       evidenceJson: expect.arrayContaining([
         expect.objectContaining({

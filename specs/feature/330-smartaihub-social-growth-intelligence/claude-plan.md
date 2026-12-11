@@ -39,6 +39,10 @@ Required completion evidence: source SHA; additive migration tag and verified sc
 - Compare performance within published-age windows. Keep null analytics null; do not use comment totals as audience-only when comment authorship cannot be distinguished.
 - Optional missing sources or AI interpretation must not break source-backed endpoints. Return availability and provenance rather than synthetic zeros.
 
+## Owner follow-up — daily plan relevance and approval (2026-12-11)
+
+The owner clarified that the saved daily preparation limit (up to 10) is the per-day plan target. Build from observed top Page hashtags and active Page × Product keywords. Exclude products without positive, explainable Page fit, and show a specific product-search gap instead of selecting an unrelated or unknown item. A user approves each date; approval starts the existing Auto Review pipeline for that date's eligible actions, with current per-Page preparation and credit limits, stable idempotency, and precise run links. Carry story/character references only from evidence linked to the same product; otherwise leave them unset. Keep the one browser/real-user acceptance round deferred until all implementation is complete.
+
 ## Verification and deployment
 
 Use existing Vitest focused tests for new service/router/UI behavior and regression suites for Social Analytics and relevant Auto Review read-only contracts. Use a scoped `package` or `integration` verification profile appropriate to the exact changed paths and record profile, SHA, command, time, resource evidence, and result. Run the established DB ledger audit before migration, then verify exact migration receipt and table/index presence. Before release, verify hostname, app, runtime, service, port, target ID from `apps/web/scripts/deployment-targets.json`; release using `pnpm run release:web:linux -- --target legacy-debian-dev`. Capture authenticated data-backed evidence from `https://smartaihub.app` after runtime health; HTTP status alone is not acceptance evidence.

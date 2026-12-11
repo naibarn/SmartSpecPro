@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `50`
-- Updated (UTC): `2026-12-11T00:16:33.744705+00:00`
+- State generation: `53`
+- Updated (UTC): `2026-12-11T07:51:39.347960+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/330-smartaihub-social-growth-intelligence/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Latest recorded merged Main SHA: `0c5f3e33c89683f7dae9404c2914b90a8915661a`
 - Outcome: `NOT_ACCEPTED`
-- Active section: `section-10-final-validation-and-acceptance`
-- Next action: Tab navigation is integrated/deployed at 0c5f3e33 and 31 focused tests pass. Reconcile evidence flagged stale at this newer canonical SHA, then perform the single authenticated real-data/responsive/screenshot browser round when available.
+- Active section: `section-12-approved-day-auto-review`
+- Next action: Per-day approval starts only hashtag-matched Auto Review actions with idempotent run links; integrate with section 11, then run migration 0479 and deploy legacy-debian-dev. Browser validation remains deferred to the final round.
 
 ## Sections
 
@@ -27,6 +27,8 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-08-auto-review-context-and-preparation | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | Optional Social Growth context now reaches the existing Auto Review pipeline; invalid context falls back to the legacy request. Verify exact-SHA deployment and final browser acceptance in section 10. |
 | section-09-continuous-feedback-and-automation | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0 | 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0 | Section 09 implementation and optional analytics-source degradation fix are integrated/deployed at 3a003a3. Continue Section 10 by reconciling criterion-specific partials and run one consolidated authenticated browser/runtime acceptance round at the end. |
 | section-10-final-validation-and-acceptance | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 355ca454c26ec91035bba9a0908c183789f9d73f | 0c5f3e33c89683f7dae9404c2914b90a8915661a | Tab navigation is integrated/deployed at 0c5f3e33 and 31 focused tests pass. Reconcile evidence flagged stale at this newer canonical SHA, then perform the single authenticated real-data/responsive/screenshot browser round when available. |
+| section-11-relevant-daily-plan-generation | in_progress | — | — | — | — | Focused Social Growth suite passes 7 files / 57 tests; stage the section 11/12 implementation, integrate on main, then apply migration 0479 and deploy legacy-debian-dev. |
+| section-12-approved-day-auto-review | in_progress | — | — | — | — | Per-day approval starts only hashtag-matched Auto Review actions with idempotent run links; integrate with section 11, then run migration 0479 and deploy legacy-debian-dev. Browser validation remains deferred to the final round. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 

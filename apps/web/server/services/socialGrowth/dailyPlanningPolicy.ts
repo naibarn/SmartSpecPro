@@ -19,6 +19,7 @@ type ProductInput = {
   pageState: string;
   recommendation: string;
   suitability: string;
+  matchingPageTerms?: string[];
   control?: { state?: string };
   catalogStatus?: string | null;
   lastActivityAt?: string | null;
@@ -65,6 +66,8 @@ type DailyActionDraft = {
   reviewFormat: string | null;
   storyStructure: string | null;
   characterReferences: string[];
+  seriesPreferences: string[];
+  characterPreferences: string[];
   sourceRefs: Array<{
     sourceType: string;
     sourceId: string;
@@ -181,6 +184,8 @@ function eligibleProducts(products: ProductInput[]) {
   return products
     .filter(
       product =>
+        product.suitability === "strong_match" &&
+        Boolean(product.matchingPageTerms?.length) &&
         product.control?.state !== "excluded" &&
         product.control?.state !== "paused" &&
         product.recommendation !== "excluded" &&
@@ -283,26 +288,29 @@ export function buildSocialGrowthDailyActionDrafts(input: {
   existingWork: ExistingWorkInput[];
   modeDistribution: Record<string, number>;
   recentContent: RecentContentInput[];
+  seriesPreferences?: string[];
+  characterPreferences?: string[];
   keywordsByProduct: Record<string, string[]>;
+  pageHashtags?: string[];
+  targetPostsPerDay?: number;
   keywordEvidenceByProduct?: Record<string, Array<Record<string, unknown>>>;
   analyticsFreshness: string;
 }): DailyActionDraft[] {
   const candidates = eligibleProducts(input.products);
+  const targetPostsPerDay = Math.max(1, Math.min(10, Math.floor(input.targetPostsPerDay ?? 1)));
   const actions: DailyActionDraft[] = [];
   const plannedContent: RecentContentInput[] = [...input.recentContent];
+  let rotationCursor = 0;
 
   for (const day of input.coverage) {
     const sourceRefs = sourceRefsForDate(input.existingWork, day.date);
-    const hasExistingWork =
-      day.planned > 0 ||
-      day.production > 0 ||
-      day.scheduledUnverified > 0 ||
-      day.readyToPublish > 0 ||
-      day.videoReady > 0 ||
-      day.unknown > 0 ||
-      sourceRefs.length > 0;
+    const knownWorkCount = day.planned + day.production + day.scheduledVerified +
+      day.readyToPublish + day.videoReady + day.published;
+    const hasUnverifiedWork = day.scheduledUnverified > 0 || day.unknown > 0;
+    const hasExistingWork = knownWorkCount > 0 || hasUnverifiedWork || sourceRefs.length > 0;
     if (hasExistingWork) {
       const hasUnknownWork = day.unknown > 0 || day.scheduledUnverified > 0;
+      const linkedProductId = sourceRefs[0]?.productId ?? null;
       actions.push({
         actionKey: stableActionKey([
           input.pageId,
@@ -318,8 +326,9 @@ export function buildSocialGrowthDailyActionDrafts(input: {
         timezone: input.timezone,
         actionType: "continue_existing_work",
         status: "recommended",
-        productId: sourceRefs[0]?.productId ?? null,
-        productName: null,
+        productId: linkedProductId,
+        productName:
+          input.products.find(product => product.productId === linkedProductId)?.productName ?? null,
         contentObjective: hasUnknownWork
           ? "reconcile_existing_work"
           : "continue_existing_work",
@@ -330,6 +339,8 @@ export function buildSocialGrowthDailyActionDrafts(input: {
         reviewFormat: null,
         storyStructure: null,
         characterReferences: [],
+        seriesPreferences: [],
+        characterPreferences: [],
         sourceRefs,
         evidence: [{ source: "social_growth_coverage", coverage: day }],
         confidence: sourceRefs.length ? "high" : "low",
@@ -342,112 +353,113 @@ export function buildSocialGrowthDailyActionDrafts(input: {
           hasUnknownWork ? "reconcile_source_status" : "continue_linked_work",
         ],
       });
-      continue;
+      if (hasUnverifiedWork) continue;
     }
-    if (day.missing <= 0) continue;
+    const remainingSlots = sourceRefs.length > 0 && knownWorkCount === 0
+      ? 0
+      : Math.max(0, targetPostsPerDay - knownWorkCount);
+    if (remainingSlots === 0) continue;
 
-    const createdActions = actions.filter(
-      action => action.actionType === "create_content"
-    );
     const usedProductIds = new Set(
-      createdActions
-        .map(action => action.productId)
-        .filter((value): value is string => Boolean(value))
+      sourceRefs
+        .map(ref => ref.productId)
+        .filter((productId): productId is string => Boolean(productId))
     );
-    const selectedProduct =
-      candidates.find(product => !usedProductIds.has(product.productId)) ??
-      candidates[createdActions.length % Math.max(candidates.length, 1)] ??
-      null;
-    const contentAngle = nextAngle(
-      plannedContent,
-      selectedProduct?.productId ?? null
-    );
-    const objective = selectedProduct
-      ? selectedProduct.pageState === "new_to_page"
-        ? "new_product_test"
-        : "product_angle_rotation"
-      : "coverage_gap";
     const mode = recommendMode(input.modeDistribution);
-    const recentContent = plannedContent;
     const analyticsKnown =
       input.analyticsFreshness === "fresh" ||
       input.analyticsFreshness === "stale";
-    const suitabilityKnown =
-      selectedProduct?.suitability !== undefined &&
-      selectedProduct.suitability !== "unknown";
-    const confidence = analyticsKnown && suitabilityKnown ? "medium" : "low";
-    const productId = selectedProduct?.productId ?? null;
+    let created = 0;
+    const candidateOrder = candidates.length
+      ? candidates.map((_, index) => candidates[(rotationCursor + index) % candidates.length]!)
+      : [];
+    for (const selectedProduct of candidateOrder) {
+      if (created >= remainingSlots) break;
+      if (usedProductIds.has(selectedProduct.productId)) continue;
+      usedProductIds.add(selectedProduct.productId);
+      rotationCursor = (candidates.findIndex(product => product.productId === selectedProduct.productId) + 1) % candidates.length;
+      const productId = selectedProduct.productId;
+      const recentContent = plannedContent;
+      const contentAngle = nextAngle(recentContent, productId);
+      const objective = selectedProduct.pageState === "new_to_page"
+        ? "new_product_test"
+        : "product_angle_rotation";
+      const contentKeywords = Array.from(new Set([
+        ...(selectedProduct.matchingPageTerms ?? []),
+        ...(input.keywordsByProduct[productId] ?? []),
+      ])).slice(0, 12);
 
-    actions.push({
-      actionKey: stableActionKey([
-        input.pageId,
-        day.date,
-        objective,
+      actions.push({
+        actionKey: stableActionKey([input.pageId, day.date, objective, productId, contentAngle, mode]),
+        pageId: input.pageId,
+        localDate: day.date,
+        timezone: input.timezone,
+        actionType: "create_content",
+        status: "recommended",
+        productId,
+        productName: selectedProduct.productName,
+        contentObjective: objective,
+        contentKeywords,
+        contentAngle,
+        contentMode: mode,
+        emotionalTone: mostRecentKnown(recentContent, productId, "emotionalTone"),
+        reviewFormat: mostRecentKnown(recentContent, productId, "reviewFormat"),
+        storyStructure: mostRecentKnown(recentContent, productId, "storyStructure"),
+        characterReferences: mostRecentCharacterReferences(recentContent, productId),
+        seriesPreferences: (input.seriesPreferences ?? []).slice(0, 30),
+        characterPreferences: (input.characterPreferences ?? []).slice(0, 30),
+        sourceRefs: [],
+        evidence: [
+          { source: "social_growth_coverage", coverage: day },
+          { source: "marketplace_product_opportunities", selectedProductId: productId, suitability: selectedProduct.suitability, matchingPageTerms: selectedProduct.matchingPageTerms ?? [], freshness: selectedProduct.lastActivityAt ?? null },
+          { source: "keyword_evidence", items: input.keywordEvidenceByProduct?.[productId] ?? [] },
+          { source: "page_analytics", freshness: input.analyticsFreshness },
+        ],
+        confidence: analyticsKnown ? "medium" : "low",
+        estimatedCost: { amount: null, currency: null, availability: "unknown" },
+        nextSteps: ["review_recommendation", "prepare_with_auto_review"],
+      });
+      plannedContent.push({
         productId,
         contentAngle,
-        mode,
-      ]),
-      pageId: input.pageId,
-      localDate: day.date,
-      timezone: input.timezone,
-      actionType: "create_content",
-      status: "recommended",
-      productId,
-      productName: selectedProduct?.productName ?? null,
-      contentObjective: objective,
-      contentKeywords: productId
-        ? (input.keywordsByProduct[productId] ?? []).slice(0, 12)
-        : [],
-      contentAngle,
-      contentMode: mode,
-      emotionalTone: mostRecentKnown(recentContent, productId, "emotionalTone"),
-      reviewFormat: mostRecentKnown(recentContent, productId, "reviewFormat"),
-      storyStructure: mostRecentKnown(
-        recentContent,
-        productId,
-        "storyStructure"
-      ),
-      characterReferences: mostRecentCharacterReferences(
-        recentContent,
-        productId
-      ),
-      sourceRefs: [],
-      evidence: [
-        { source: "social_growth_coverage", coverage: day },
-        {
-          source: "marketplace_product_opportunities",
-          selectedProductId: productId,
-          suitability: selectedProduct?.suitability ?? "unknown",
-          freshness: selectedProduct?.lastActivityAt ?? null,
-        },
-        {
-          source: "keyword_evidence",
-          items: productId
-            ? (input.keywordEvidenceByProduct?.[productId] ?? [])
-            : [],
-        },
-        { source: "page_analytics", freshness: input.analyticsFreshness },
-      ],
-      confidence,
-      estimatedCost: { amount: null, currency: null, availability: "unknown" },
-      nextSteps: ["review_recommendation", "prepare_with_auto_review"],
-    });
-    plannedContent.push({
-      productId,
-      contentAngle,
-      emotionalTone: mostRecentKnown(recentContent, productId, "emotionalTone"),
-      reviewFormat: mostRecentKnown(recentContent, productId, "reviewFormat"),
-      storyStructure: mostRecentKnown(
-        recentContent,
-        productId,
-        "storyStructure"
-      ),
-      characterReferences: mostRecentCharacterReferences(
-        recentContent,
-        productId
-      ),
-      contentMode: mode,
-    });
+        emotionalTone: mostRecentKnown(recentContent, productId, "emotionalTone"),
+        reviewFormat: mostRecentKnown(recentContent, productId, "reviewFormat"),
+        storyStructure: mostRecentKnown(recentContent, productId, "storyStructure"),
+        characterReferences: mostRecentCharacterReferences(recentContent, productId),
+        contentMode: mode,
+      });
+      created += 1;
+    }
+
+    const missingPosts = remainingSlots - created;
+    if (missingPosts > 0) {
+      const pageTerms = (input.pageHashtags ?? []).map(term => term.replace(/^#+/u, "").trim()).filter(Boolean).slice(0, 10);
+      actions.push({
+        actionKey: stableActionKey([input.pageId, day.date, "coverage_gap", missingPosts, pageTerms.join(",")]),
+        pageId: input.pageId,
+        localDate: day.date,
+        timezone: input.timezone,
+        actionType: "create_content",
+        status: "recommended",
+        productId: null,
+        productName: null,
+        contentObjective: "coverage_gap",
+        contentKeywords: pageTerms,
+        contentAngle: null,
+        contentMode: mode,
+        emotionalTone: null,
+        reviewFormat: null,
+        storyStructure: null,
+        characterReferences: [],
+        seriesPreferences: [],
+        characterPreferences: [],
+        sourceRefs: [],
+        evidence: [{ source: "social_growth_coverage", coverage: day }, { source: "page_keyword_coverage_gap", missingPosts, targetPostsPerDay, matchedProducts: created, pageHashtags: pageTerms }],
+        confidence: "low",
+        estimatedCost: { amount: null, currency: null, availability: "unknown" },
+        nextSteps: ["search_matching_products"],
+      });
+    }
   }
   return actions;
 }

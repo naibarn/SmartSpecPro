@@ -97,6 +97,12 @@ export async function resolveSocialGrowthAutoReviewContext(input: {
         : "Existing production or prepared content already uses this product. Continue that work from the linked action instead of creating another job.",
     });
   }
+  if (product.suitability !== "strong_match" || !product.matchingPageTerms?.length) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "This product has no verified match to the Page's active hashtags or keywords.",
+    });
+  }
 
   const [dnaSnapshot] = await db
     .select({ id: socialPageDnaSnapshots.id, version: socialPageDnaSnapshots.version })
@@ -110,6 +116,9 @@ export async function resolveSocialGrowthAutoReviewContext(input: {
     .orderBy(desc(socialPageDnaSnapshots.version))
     .limit(1);
   const content = object(action.recommendedContentJson);
+  if (content.contentObjective === "coverage_gap") {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A coverage gap needs a matching product before Auto Review can start." });
+  }
   const direction = {
     angle: optionalText(content.contentAngle, 240),
     contentMode: optionalText(content.contentMode, 64),
@@ -118,6 +127,20 @@ export async function resolveSocialGrowthAutoReviewContext(input: {
     storyStructure: optionalText(content.storyStructure, 80),
     characterReferences: Array.isArray(content.characterReferences)
       ? content.characterReferences
+          .filter((value): value is string => typeof value === "string")
+          .map(value => value.trim().slice(0, 160))
+          .filter(Boolean)
+          .slice(0, 30)
+      : [],
+    seriesPreferences: Array.isArray(content.seriesPreferences)
+      ? content.seriesPreferences
+          .filter((value): value is string => typeof value === "string")
+          .map(value => value.trim().slice(0, 160))
+          .filter(Boolean)
+          .slice(0, 30)
+      : [],
+    characterPreferences: Array.isArray(content.characterPreferences)
+      ? content.characterPreferences
           .filter((value): value is string => typeof value === "string")
           .map(value => value.trim().slice(0, 160))
           .filter(Boolean)

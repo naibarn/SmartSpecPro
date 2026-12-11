@@ -9,6 +9,7 @@ import {
   socialGrowthAutomationSettings,
   socialGrowthDailyActionEvents,
   socialGrowthDailyActions,
+  socialGrowthDailyPlans,
   workerJobs,
 } from "../../../drizzle/schema";
 import type { SocialGrowthAutomationSettings } from "../../../shared/socialGrowth";
@@ -406,21 +407,27 @@ async function reserveBudgetAndAcceptAction(input: {
   actionId: string;
   localDate: string;
   estimatedCredits: number;
+  requireAutomationEnabled?: boolean;
+  actorType?: "automation" | "user";
+  actorUserId?: number;
 }) {
   const db = requireDb();
   const reservationKey = `auto-prepare:${input.setting.id}:${input.localDate}:${input.actionId}`;
   return db.transaction(async tx => {
+    const settingConditions = [
+      eq(socialGrowthAutomationSettings.id, input.setting.id),
+      eq(socialGrowthAutomationSettings.tenantId, input.setting.tenantId),
+    ];
+    if (input.requireAutomationEnabled !== false) {
+      settingConditions.push(eq(socialGrowthAutomationSettings.enabled, true));
+    }
     const [setting] = await tx
       .select()
       .from(socialGrowthAutomationSettings)
-      .where(and(
-        eq(socialGrowthAutomationSettings.id, input.setting.id),
-        eq(socialGrowthAutomationSettings.tenantId, input.setting.tenantId),
-        eq(socialGrowthAutomationSettings.enabled, true),
-      ))
+      .where(and(...settingConditions))
       .for("update")
       .limit(1);
-    if (!setting || !setting.prepareContent) return { allowed: false, reason: "disabled" as const };
+    if (!setting || (input.requireAutomationEnabled !== false && !setting.prepareContent)) return { allowed: false, reason: "disabled" as const };
     const [action] = await tx
       .select()
       .from(socialGrowthDailyActions)
@@ -472,25 +479,166 @@ async function reserveBudgetAndAcceptAction(input: {
     await tx.insert(socialGrowthDailyActionEvents).values({
       tenantId: setting.tenantId,
       actionId: action.id,
-      actorUserId: setting.configuredByUserId,
-      actorType: "automation",
-      eventType: "auto_prepare_queued",
+      actorUserId: input.actorUserId ?? setting.configuredByUserId,
+      actorType: input.actorType ?? "automation",
+      eventType: input.actorType === "user" ? "day_approval_preparation_reserved" : "auto_prepare_queued",
       fromState: action.state,
       toState: action.state === "recommended" ? "accepted" : action.state,
-      reason: "Explicitly enabled Page automation prepared this recommendation within its daily limit and credit budget.",
+      reason: input.actorType === "user"
+        ? "The user approved this day's Social Growth plan within its daily preparation and credit budget."
+        : "Explicitly enabled Page automation prepared this recommendation within its daily limit and credit budget.",
       idempotencyKey: reservationKey,
       payloadJson: { estimatedCredits: input.estimatedCredits, localDate: input.localDate, automationSettingId: setting.id },
     }).onConflictDoNothing();
     await tx.insert(apiAuditEvents).values({
       traceId: digest([setting.tenantId, setting.id, action.id, reservationKey]).slice(0, 32),
       eventType: "social_growth_automation_preparation_reserved",
-      userId: setting.configuredByUserId,
-      endpoint: "worker:social.growth.page_automation",
+      userId: input.actorUserId ?? setting.configuredByUserId,
+      endpoint: input.actorType === "user"
+        ? "/api/trpc/socialGrowth.approveDailyPlanDay"
+        : "worker:social.growth.page_automation",
       statusCode: 202,
       metadata: { tenantId: setting.tenantId, pageId: setting.pageId, actionId: action.id, estimatedCredits: input.estimatedCredits, localDate: input.localDate },
     }).onConflictDoNothing();
     return { allowed: true, alreadyReserved: false };
   });
+}
+
+export async function approveSocialGrowthDailyPlanDay(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  planId: string;
+  localDate: string;
+  requestId: string;
+}) {
+  const db = requireDb();
+  await getSocialGrowthPage({ tenantId: input.tenantId, userId: input.userId, pageId: input.pageId });
+  const [setting] = await db.select().from(socialGrowthAutomationSettings).where(and(
+    eq(socialGrowthAutomationSettings.tenantId, input.tenantId),
+    eq(socialGrowthAutomationSettings.pageId, input.pageId),
+  )).limit(1);
+  if (!setting || setting.maxPreparationsPerDay < 1 || setting.maxEstimatedCreditsPerDay < 1) {
+    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Save a positive daily preparation and credit budget before approving a plan day." });
+  }
+  const [plan] = await db.select().from(socialGrowthDailyPlans).where(and(
+    eq(socialGrowthDailyPlans.id, input.planId),
+    eq(socialGrowthDailyPlans.tenantId, input.tenantId),
+    eq(socialGrowthDailyPlans.pageId, input.pageId),
+  )).limit(1);
+  if (!plan || input.localDate < plan.startDate || input.localDate > addLocalDays(plan.startDate, plan.horizonDays)) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "The selected Social Growth plan day was not found." });
+  }
+  const actions = await db.select().from(socialGrowthDailyActions).where(and(
+    eq(socialGrowthDailyActions.tenantId, input.tenantId),
+    eq(socialGrowthDailyActions.pageId, input.pageId),
+    eq(socialGrowthDailyActions.planId, input.planId),
+    eq(socialGrowthDailyActions.localDate, input.localDate),
+    eq(socialGrowthDailyActions.actionType, "create_content"),
+  )).orderBy(socialGrowthDailyActions.createdAt);
+  const opportunities = await listSocialGrowthProductOpportunities({ tenantId: input.tenantId, userId: input.userId, pageId: input.pageId });
+  const auth = { userId: input.userId, tenantId: input.tenantId };
+  let submitted = 0;
+  let reused = 0;
+  const blocked: Array<{ productName: string | null; reason: string }> = [];
+
+  for (const action of actions) {
+    const content = action.recommendedContentJson && typeof action.recommendedContentJson === "object"
+      ? action.recommendedContentJson as Record<string, unknown>
+      : {};
+    const productName = typeof content.productName === "string" ? content.productName : null;
+    if (!action.productId || content.contentObjective === "coverage_gap") {
+      blocked.push({ productName, reason: "matching_product_needed" });
+      continue;
+    }
+    if (!["recommended", "accepted", "overridden"].includes(action.state)) {
+      blocked.push({ productName, reason: "action_not_approvable" });
+      continue;
+    }
+    const product = opportunities.find(item => item.productId === action.productId);
+    if (!product || product.suitability !== "strong_match" || !product.matchingPageTerms?.length) {
+      blocked.push({ productName, reason: "product_does_not_match_page_keywords" });
+      continue;
+    }
+    if (product.control.state !== "active" || !["try_new_product", "rotate_content_angle"].includes(product.recommendation) || ["active_production", "video_ready", "ready_to_publish"].includes(product.pageState)) {
+      blocked.push({ productName, reason: "product_has_existing_work_or_is_paused" });
+      continue;
+    }
+
+    const existingRun = await findRunForAction({ tenantId: input.tenantId, userId: input.userId, productId: action.productId, dailyActionId: action.id });
+    if (existingRun) {
+      await linkSocialGrowthPreparedAutoReviewRun({ tenantId: input.tenantId, userId: input.userId, dailyActionId: action.id, requestId: deterministicUuid(`social-growth-day-link:${action.id}:${existingRun.id}`), autoReviewRunId: existingRun.id, actorType: "user" });
+      reused += 1;
+      continue;
+    }
+
+    let autoPlan: Awaited<ReturnType<typeof getHyperframesAutoStoryboardReviewPlan>>;
+    try {
+      autoPlan = await getHyperframesAutoStoryboardReviewPlan({ productId: action.productId, auth });
+    } catch {
+      blocked.push({ productName, reason: "auto_review_plan_unavailable" });
+      continue;
+    }
+    const rawEstimate = autoPlan.creditEstimate?.estimatedCredits;
+    const estimate = typeof rawEstimate === "number" && Number.isFinite(rawEstimate) ? Math.ceil(rawEstimate) : null;
+    if (!autoPlan.canStart || estimate === null || estimate < 0) {
+      blocked.push({ productName, reason: autoPlan.canStart ? "credit_estimate_unavailable" : "auto_review_unavailable" });
+      continue;
+    }
+    const reservation = await reserveBudgetAndAcceptAction({
+      setting,
+      actionId: action.id,
+      localDate: input.localDate,
+      estimatedCredits: estimate,
+      requireAutomationEnabled: false,
+      actorType: "user",
+      actorUserId: input.userId,
+    });
+    if (!reservation.allowed) {
+      blocked.push({ productName, reason: reservation.reason });
+      continue;
+    }
+    try {
+      const context = await resolveSocialGrowthAutoReviewContext({ tenantId: input.tenantId, userId: input.userId, dailyActionId: action.id, productId: action.productId });
+      const result = await startAutoStoryboardReviewForApi({
+        productId: action.productId,
+        auth,
+        expectedPlanHash: autoPlan.planHash,
+        idempotencyKey: `social-growth:${action.id}`,
+        socialGrowthContext: context,
+        additionalIdeaGuidance: formatSocialGrowthAutoReviewGuidance(context),
+      });
+      const runId = typeof result.run?.id === "string" ? result.run.id : null;
+      if (!runId) {
+        blocked.push({ productName, reason: "auto_review_not_started" });
+        continue;
+      }
+      await linkSocialGrowthPreparedAutoReviewRun({ tenantId: input.tenantId, userId: input.userId, dailyActionId: action.id, requestId: deterministicUuid(`social-growth-day-link:${action.id}:${runId}`), autoReviewRunId: runId, actorType: "user" });
+      await db.insert(socialGrowthDailyActionEvents).values({
+        tenantId: input.tenantId,
+        actionId: action.id,
+        actorUserId: input.userId,
+        actorType: "user",
+        eventType: "day_approval_auto_review_submitted",
+        fromState: "accepted",
+        toState: "accepted",
+        reason: null,
+        idempotencyKey: `day-approval:${input.planId}:${input.localDate}:${action.id}`,
+        payloadJson: { requestId: input.requestId, runId, planHash: autoPlan.planHash, estimatedCredits: estimate },
+      }).onConflictDoNothing();
+      submitted += 1;
+    } catch {
+      blocked.push({ productName, reason: "auto_review_submission_failed" });
+    }
+  }
+
+  return { localDate: input.localDate, submitted, reused, blocked };
+}
+
+function addLocalDays(date: string, days: number) {
+  const result = new Date(`${date}T12:00:00.000Z`);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().slice(0, 10);
 }
 
 async function recordAutomationActionEvent(input: {

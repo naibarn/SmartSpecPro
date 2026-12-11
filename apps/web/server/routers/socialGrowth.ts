@@ -30,6 +30,7 @@ import {
   updateSocialGrowthDailyAction,
 } from "../services/socialGrowth/dailyPlanning";
 import {
+  approveSocialGrowthDailyPlanDay,
   getSocialGrowthAutomationSettings,
   saveSocialGrowthAutomationSettings,
 } from "../services/socialGrowth/automation";
@@ -38,6 +39,8 @@ import { resolveTenantIdVarchar } from "../services/tenantContext";
 import {
   socialGrowthCreateCompanionHandoffSchema,
   socialGrowthDailyPlanRequestSchema,
+  socialGrowthApproveDailyPlanDaySchema,
+  socialGrowthDailyPlanDayApprovalResultSchema,
   socialGrowthAutomationSettingsSchema,
   socialGrowthResearchKeywordsSchema,
   socialGrowthPageKeywordResearchSchema,
@@ -130,6 +133,13 @@ export const socialGrowthRouter = router({
         userId: ctx.user.id,
         ...input,
       })
+    ),
+
+  approveDailyPlanDay: socialGrowthProcedure
+    .input(socialGrowthApproveDailyPlanDaySchema)
+    .output(socialGrowthDailyPlanDayApprovalResultSchema)
+    .mutation(({ ctx, input }) =>
+      approveSocialGrowthDailyPlanDay({ tenantId: ctx.tenantId, userId: ctx.user.id, ...input })
     ),
 
   updateDailyAction: socialGrowthProcedure

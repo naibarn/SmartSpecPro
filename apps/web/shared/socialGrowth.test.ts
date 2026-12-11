@@ -3,9 +3,25 @@ import { describe, expect, it } from "vitest";
 import {
   formatSocialGrowthAutoReviewGuidance,
   socialGrowthAutoReviewContextSchema,
+  socialGrowthAutomationSettingsSchema,
 } from "./socialGrowth";
 
 describe("Social Growth Auto Review context", () => {
+  it("accepts the configured daily preparation limit of ten and rejects larger values", () => {
+    const base = {
+      pageId: 12,
+      enabled: true,
+      prepareContent: true,
+      maxPreparationsPerDay: 10,
+      maxEstimatedCreditsPerDay: 10_000,
+    };
+    expect(socialGrowthAutomationSettingsSchema.parse(base).maxPreparationsPerDay).toBe(10);
+    expect(() => socialGrowthAutomationSettingsSchema.parse({
+      ...base,
+      maxPreparationsPerDay: 11,
+    })).toThrow();
+  });
+
   it("validates typed action context and formats deterministic prompt guidance", () => {
     const context = socialGrowthAutoReviewContextSchema.parse({
       schemaVersion: 1,
@@ -25,11 +41,12 @@ describe("Social Growth Auto Review context", () => {
       },
     });
 
-    expect(formatSocialGrowthAutoReviewGuidance(context)).toBe(
-      "Social Growth objective: product_angle_rotation\n" +
-      "Priority content keywords: daily moisturizer, dry skin routine\n" +
-      "Creative direction: angle: demonstrate a morning routine; contentMode: product_inspired; emotionalTone: warm_honest; storyStructure: before_after_bridge; characterReferences: host-1"
-    );
+    const guidance = formatSocialGrowthAutoReviewGuidance(context);
+    expect(guidance).toContain("Social Growth objective: product_angle_rotation");
+    expect(guidance).toContain("Priority content keywords: daily moisturizer, dry skin routine");
+    expect(guidance).toContain("characterReferences: host-1");
+    expect(guidance).toContain("derive the story premise from the approved product");
+    expect(guidance).toContain("leave series or cast unassigned");
   });
 
   it("rejects malformed Page and action references", () => {

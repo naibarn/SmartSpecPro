@@ -52,6 +52,8 @@ describe("Social Growth Auto Review context service", () => {
         productId: "product-1",
         control: { state: "active" },
         recommendation: "rotate_content_angle",
+        suitability: "strong_match",
+        matchingPageTerms: ["face cream"],
       },
     ]);
   });
@@ -72,6 +74,8 @@ describe("Social Growth Auto Review context service", () => {
         reviewFormat: "drama_tie_in",
         storyStructure: "problem_solution",
         characterReferences: [" character-1 ", ""],
+        seriesPreferences: [" Demo Series ", ""],
+        characterPreferences: [" Host A ", ""],
       },
     };
     mocks.getDb.mockReturnValue(
@@ -100,6 +104,8 @@ describe("Social Growth Auto Review context service", () => {
         reviewFormat: "drama_tie_in",
         storyStructure: "problem_solution",
         characterReferences: ["character-1"],
+        seriesPreferences: ["Demo Series"],
+        characterPreferences: ["Host A"],
       },
     });
   });

@@ -9,6 +9,7 @@ import {
   socialGrowthDailyActionEvents,
   socialGrowthDailyActions,
   socialGrowthDailyPlans,
+  socialGrowthAutomationSettings,
   socialGrowthKeywordEvidence,
   socialGrowthTrackedProductKeywords,
   socialPosts,
@@ -126,6 +127,12 @@ function actionView(row: ActionRow): SocialGrowthDailyAction {
     storyStructure: typeof content.storyStructure === "string" ? content.storyStructure : null,
     characterReferences: Array.isArray(content.characterReferences)
       ? content.characterReferences.filter((value): value is string => typeof value === "string")
+      : [],
+    seriesPreferences: Array.isArray(content.seriesPreferences)
+      ? content.seriesPreferences.filter((value): value is string => typeof value === "string")
+      : [],
+    characterPreferences: Array.isArray(content.characterPreferences)
+      ? content.characterPreferences.filter((value): value is string => typeof value === "string")
       : [],
     sourceRefs: Array.isArray(row.sourceRefsJson) ? row.sourceRefsJson as SocialGrowthDailyAction["sourceRefs"] : [],
     evidence: Array.isArray(row.evidenceJson) ? row.evidenceJson as Array<Record<string, unknown>> : [],
@@ -532,6 +539,8 @@ function actionContent(draft: ReturnType<typeof buildSocialGrowthDailyActionDraf
     reviewFormat: draft.reviewFormat,
     storyStructure: draft.storyStructure,
     characterReferences: draft.characterReferences,
+    seriesPreferences: draft.seriesPreferences,
+    characterPreferences: draft.characterPreferences,
     nextSteps: draft.nextSteps,
   };
 }
@@ -594,6 +603,19 @@ export async function generateSocialGrowthDailyPlan(input: {
   }
 
   const productResult = await listSocialGrowthProductOpportunities(input);
+  const [automationSettings] = await db
+    .select({ maxPreparationsPerDay: socialGrowthAutomationSettings.maxPreparationsPerDay })
+    .from(socialGrowthAutomationSettings)
+    .where(and(
+      eq(socialGrowthAutomationSettings.tenantId, input.tenantId),
+      eq(socialGrowthAutomationSettings.pageId, input.pageId),
+    ))
+    .limit(1);
+  const targetPostsPerDay = Math.max(1, Math.min(10, automationSettings?.maxPreparationsPerDay || 1));
+  const pageHashtags = page.pageKeywords.topHashtags
+    .slice(0, 10)
+    .map(term => term.keyword.replace(/^#+/u, "").trim())
+    .filter(Boolean);
   const productIds = productResult.map(product => product.productId);
   const keywordData = await loadKeywordEvidence({
     tenantId: input.tenantId,
@@ -637,6 +659,10 @@ export async function generateSocialGrowthDailyPlan(input: {
     pageId: input.pageId,
     startDate,
     horizonDays: input.horizonDays,
+    targetPostsPerDay,
+    pageHashtags,
+    seriesPreferences: page.growthStrategy.strategy.seriesPreferences,
+    characterPreferences: page.growthStrategy.strategy.characterPreferences,
     timezone,
     freshness: sourceFreshness,
     coverage,
@@ -654,7 +680,11 @@ export async function generateSocialGrowthDailyPlan(input: {
     existingWork,
     modeDistribution: page.growthStrategy.strategy.contentModeDistribution,
     recentContent: page.contentMemory.items,
+    seriesPreferences: page.growthStrategy.strategy.seriesPreferences,
+    characterPreferences: page.growthStrategy.strategy.characterPreferences,
     keywordsByProduct: keywordData.keywordsByProduct,
+    pageHashtags,
+    targetPostsPerDay,
     keywordEvidenceByProduct: keywordData.evidenceByProduct,
     analyticsFreshness: page.page.readiness?.analyticsFreshness ?? "unknown",
   });
@@ -881,9 +911,22 @@ export async function updateSocialGrowthDailyAction(input: {
         });
         const candidate = opportunities.find(item => item.productId === productId);
         if (!candidate) throw new TRPCError({ code: "NOT_FOUND", message: "Marketplace product not found for this Page" });
-        if (candidate.control.state === "excluded" || candidate.recommendation === "excluded") {
-          throw new TRPCError({ code: "FORBIDDEN", message: "An excluded product cannot be selected for a Social Growth action" });
+        if (candidate.control.state !== "active" || candidate.recommendation === "excluded" || candidate.suitability !== "strong_match" || !candidate.matchingPageTerms?.length) {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Choose a product with a verified match to this Page's hashtags or keywords." });
         }
+      }
+    }
+    if (["accepted", "overridden"].includes(input.decision) && row.actionType === "create_content") {
+      if (!productId) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A matching product is required before accepting a content recommendation." });
+      }
+      const opportunities = await listSocialGrowthProductOpportunities({ tenantId: input.tenantId, userId: input.userId, pageId: page.page.pageId });
+      const candidate = opportunities.find(item => item.productId === productId);
+      if (!candidate || candidate.control.state !== "active" || candidate.suitability !== "strong_match" || !candidate.matchingPageTerms?.length || ["active_production", "video_ready", "ready_to_publish"].includes(candidate.pageState)) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This product does not have a verified Page keyword match or already has active work." });
+      }
+      if (object(row.recommendedContentJson).contentObjective === "coverage_gap") {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This is a plan coverage gap. Find a matching product before accepting it." });
       }
     }
     if (input.decision === "snoozed") {
@@ -901,6 +944,8 @@ export async function updateSocialGrowthDailyAction(input: {
       reviewFormat: content.reviewFormat ?? null,
       storyStructure: content.storyStructure ?? null,
       characterReferences: Array.isArray(content.characterReferences) ? content.characterReferences : [],
+      seriesPreferences: Array.isArray(content.seriesPreferences) ? content.seriesPreferences : [],
+      characterPreferences: Array.isArray(content.characterPreferences) ? content.characterPreferences : [],
       ...(override?.creativeDirection ?? {}),
     };
     const nextContent = {
@@ -914,6 +959,8 @@ export async function updateSocialGrowthDailyAction(input: {
         reviewFormat: creativeDirection.reviewFormat,
         storyStructure: creativeDirection.storyStructure,
         characterReferences: creativeDirection.characterReferences,
+        seriesPreferences: creativeDirection.seriesPreferences,
+        characterPreferences: creativeDirection.characterPreferences,
       } : {}),
     };
     const accepted = ["accepted", "overridden", "continue_existing_work"].includes(input.decision);

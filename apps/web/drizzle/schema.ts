@@ -24745,7 +24745,7 @@ export const socialGrowthAutomationSettings = pgTable(
     uniqueIndex("social_growth_automation_settings_tenant_page_uq").on(t.tenantId, t.pageId),
     index("social_growth_automation_settings_due_idx").on(t.enabled, t.updatedAt),
     check("social_growth_automation_settings_outcome_check", sql`${t.lastOutcome} IN ('idle', 'queued', 'prepared', 'skipped', 'attention')`),
-    check("social_growth_automation_settings_preparation_limit_check", sql`${t.maxPreparationsPerDay} BETWEEN 0 AND 5`),
+    check("social_growth_automation_settings_preparation_limit_check", sql`${t.maxPreparationsPerDay} BETWEEN 0 AND 10`),
     check("social_growth_automation_settings_credit_budget_check", sql`${t.maxEstimatedCreditsPerDay} BETWEEN 0 AND 10000`),
     check("social_growth_automation_settings_counters_check", sql`${t.dailyPreparationCount} >= 0 AND ${t.dailyEstimatedCreditsUsed} >= 0`),
     check("social_growth_automation_settings_enabled_budget_check", sql`NOT ${t.enabled} OR (${t.prepareContent} AND ${t.maxPreparationsPerDay} > 0 AND ${t.maxEstimatedCreditsPerDay} > 0)`),

@@ -8,6 +8,9 @@ import SocialGrowth from "../SocialGrowth";
 const apiState = vi.hoisted(() => ({
   overviewQuery: vi.fn(),
   pageQuery: vi.fn(),
+  pageKeywordHypothesesQuery: vi.fn(),
+  generatePageKeywordRecommendationsMutation: vi.fn(),
+  completePageKeywordRecommendationsMutation: vi.fn(),
   refreshMutation: vi.fn(),
   saveMutation: vi.fn(),
   productOpportunitiesQuery: vi.fn(),
@@ -25,6 +28,8 @@ const apiState = vi.hoisted(() => ({
   saveAutomationSettingsMutation: vi.fn(),
   generateDailyPlanMutation: vi.fn(),
   updateDailyActionMutation: vi.fn(),
+  approveDailyPlanDayMutation: vi.fn(),
+  skillTaskResultQuery: vi.fn(),
   planAction: {} as any,
   setLocation: vi.fn(),
 }));
@@ -39,6 +44,13 @@ vi.mock("@/lib/trpc", () => ({
     socialGrowth: {
       overview: { useQuery: apiState.overviewQuery },
       page: { useQuery: apiState.pageQuery },
+      pageKeywordHypotheses: { useQuery: apiState.pageKeywordHypothesesQuery },
+      generatePageKeywordRecommendations: {
+        useMutation: apiState.generatePageKeywordRecommendationsMutation,
+      },
+      completePageKeywordRecommendations: {
+        useMutation: apiState.completePageKeywordRecommendationsMutation,
+      },
       refreshDna: { useMutation: apiState.refreshMutation },
       saveStrategy: { useMutation: apiState.saveMutation },
       productOpportunities: { useQuery: apiState.productOpportunitiesQuery },
@@ -49,6 +61,7 @@ vi.mock("@/lib/trpc", () => ({
       },
       generateDailyPlan: { useMutation: apiState.generateDailyPlanMutation },
       updateDailyAction: { useMutation: apiState.updateDailyActionMutation },
+      approveDailyPlanDay: { useMutation: apiState.approveDailyPlanDayMutation },
       keywordEvidence: { useQuery: apiState.keywordEvidenceQuery },
       trackedProductKeywords: {
         useQuery: apiState.trackedProductKeywordsQuery,
@@ -72,6 +85,9 @@ vi.mock("@/lib/trpc", () => ({
     },
     marketplaceIntelligence: {
       listKeywordDiscoveries: { useQuery: apiState.discoveriesQuery },
+    },
+    chat: {
+      getSkillTaskResult: { useQuery: apiState.skillTaskResultQuery },
     },
   },
 }));
@@ -279,7 +295,29 @@ describe("Social Growth page", () => {
       isError: false,
       refetch: vi.fn(),
     });
+    apiState.pageKeywordHypothesesQuery.mockReturnValue({
+      data: [],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiState.skillTaskResultQuery.mockReturnValue({
+      data: null,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
     apiState.refreshMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+      isError: false,
+    });
+    apiState.generatePageKeywordRecommendationsMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+      isError: false,
+    });
+    apiState.completePageKeywordRecommendationsMutation.mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
       isError: false,
@@ -433,6 +471,11 @@ describe("Social Growth page", () => {
       isPending: false,
       isError: false,
     });
+    apiState.approveDailyPlanDayMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+      isError: false,
+    });
   });
 
   it("organizes Page Growth work into navigable topic tabs", () => {
@@ -540,6 +583,30 @@ describe("Social Growth page", () => {
     expect(
       screen.queryByText("growth.automation.code.preparation_failed")
     ).toBeNull();
+  });
+
+  it("saves a daily preparation limit of ten without reducing it", () => {
+    const mutate = vi.fn();
+    apiState.saveAutomationSettingsMutation.mockReturnValue({
+      mutate,
+      reset: vi.fn(),
+      isPending: false,
+    });
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.automation");
+
+    const dailyLimit = screen.getByLabelText("growth.automation.dailyLimit");
+    fireEvent.change(dailyLimit, { target: { value: "10" } });
+    expect((dailyLimit as HTMLInputElement).value).toBe("10");
+    fireEvent.blur(dailyLimit);
+    fireEvent.click(
+      screen.getByRole("button", { name: "growth.automation.save" })
+    );
+
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({
+      pageId: 10,
+      maxPreparationsPerDay: 10,
+    }));
   });
 
   it("shows an actionable instruction when automated preparation fails", () => {
@@ -827,6 +894,41 @@ describe("Social Growth page", () => {
     expect(
       screen.getByText("growth.dailyPlan.actionState.recommended")
     ).toBeTruthy();
+  });
+
+  it("approves a plan day and submits only current Page keyword matches", () => {
+    const mutate = vi.fn();
+    apiState.approveDailyPlanDayMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+      isError: false,
+    });
+    apiState.productOpportunitiesQuery.mockReturnValue({
+      data: [{
+        productId: "product-1",
+        productName: "Decor lights",
+        pageState: "new_to_page",
+        recommendation: "try_new_product",
+        suitability: "strong_match",
+        matchingPageTerms: ["ตกแต่งบ้าน"],
+        rationale: ["matches_page_keywords"],
+        control: { state: "active" },
+      }],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
+    fireEvent.click(screen.getByRole("button", { name: "growth.dailyPlan.approveDay" }));
+
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({
+      pageId: 10,
+      planId: "plan-1",
+      localDate: "2026-12-10",
+      requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+    }));
   });
 
   it("records acceptance with the current action version", () => {

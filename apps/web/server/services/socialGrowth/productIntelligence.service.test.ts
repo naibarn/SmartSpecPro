@@ -89,7 +89,8 @@ const page = {
     },
   },
   dna: { observed: { content: { topProductCategories: [] } } },
-  productInventory: [],
+  productInventory: { items: [] },
+  pageKeywords: { topHashtags: [] },
 };
 
 describe("Social Growth product intelligence service", () => {
@@ -146,6 +147,87 @@ describe("Social Growth product intelligence service", () => {
         failedProductionRunCount: 0,
       }),
     ]);
+  });
+
+  it("matches catalogue products to observed Page hashtags and leaves unrelated products unknown", async () => {
+    mocks.getPage.mockResolvedValue({
+      ...page,
+      pageKeywords: {
+        topHashtags: [
+          { keyword: "#ตกแต่งบ้าน", postCount: 28 },
+          { keyword: "#คริสต์มาส", postCount: 12 },
+          { keyword: "#ไฟคริสต์มาส", postCount: 10 },
+        ],
+      },
+      growthStrategy: {
+        strategy: {
+          productCategoryPreferences: ["Beauty"],
+          primaryContentCategories: [],
+          expansionCategories: [],
+        },
+      },
+    });
+    const db = createDb([
+      [
+        {
+          id: "christmas-lights",
+          productName: "Christmas Tree Lights",
+          productCategory: "home_decor",
+          brand: null,
+          status: "active",
+          updatedAt: new Date("2026-12-10T10:00:00.000Z"),
+        },
+        {
+          id: "coffee-maker",
+          productName: "Coffee Maker",
+          productCategory: "Beauty",
+          brand: null,
+          status: "active",
+          updatedAt: new Date("2026-12-10T10:00:00.000Z"),
+        },
+        {
+          id: "tracked-decor",
+          productName: "Woven Table Runner",
+          productCategory: "household_product",
+          brand: null,
+          status: "active",
+          updatedAt: new Date("2026-12-10T10:00:00.000Z"),
+        },
+      ],
+      [],
+      [
+        {
+          productId: "tracked-decor",
+          keyword: "ของแต่งบ้าน",
+          status: "active",
+        },
+      ],
+    ]);
+    mocks.getDb.mockReturnValue(db);
+
+    const result = await listSocialGrowthProductOpportunities({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+    });
+
+    expect(result).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        productId: "christmas-lights",
+        suitability: "strong_match",
+        matchingPageTerms: expect.arrayContaining(["คริสต์มาส", "ไฟคริสต์มาส"]),
+      }),
+      expect.objectContaining({
+        productId: "tracked-decor",
+        suitability: "strong_match",
+        matchingPageTerms: ["ตกแต่งบ้าน"],
+      }),
+      expect.objectContaining({
+        productId: "coffee-maker",
+        suitability: "unknown",
+        matchingPageTerms: [],
+      }),
+    ]));
   });
 
   it("creates an expiring Companion handoff and audits its creation", async () => {

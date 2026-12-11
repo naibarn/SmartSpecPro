@@ -231,6 +231,65 @@ function isCategoryMatch(
   return expected.length ? ("unknown" as const) : ("possible_match" as const);
 }
 
+const PAGE_TERM_ALIASES: Record<string, string[]> = {
+  "ตกแต่งบ้าน": ["ของแต่งบ้าน", "home decor", "home decoration", "decoration", "decor"],
+  "ของแต่งบ้าน": ["ตกแต่งบ้าน", "home decor", "home decoration", "decoration", "decor"],
+  "home decoration": ["ตกแต่งบ้าน", "ของแต่งบ้าน", "home decor"],
+  "christmas decor": ["คริสต์มาส", "christmas", "home decor", "decoration"],
+  "คริสต์มาส": ["christmas"],
+  "ไฟคริสต์มาส": ["christmas lights", "christmas lighting"],
+  "ต้นคริสต์มาส": ["christmas tree"],
+  "ไฟโซล่า": ["solar light", "solar garden"],
+  "ไฟประดับ": ["string light", "decorative light"],
+};
+
+function normalizeMatchText(value: string) {
+  return value
+    .replace(/^#+/u, "")
+    .normalize("NFKC")
+    .replace(/([a-z])([A-Z])/gu, "$1 $2")
+    .toLocaleLowerCase()
+    .replace(/[._-]+/gu, " ")
+    .replace(/[^\p{L}\p{N}\p{M}\s]/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
+function termMatchesProduct(term: string, productText: string) {
+  const normalizedTerm = normalizeMatchText(term);
+  const normalizedProduct = normalizeMatchText(productText);
+  if (!normalizedTerm || !normalizedProduct) return false;
+  const aliases = PAGE_TERM_ALIASES[normalizedTerm] ?? [];
+  return [normalizedTerm, ...aliases].some(alias => {
+    const normalizedAlias = normalizeMatchText(alias);
+    if (normalizedProduct.includes(normalizedAlias)) return true;
+    const words = normalizedAlias.split(" ").filter(word => word.length > 2);
+    return words.length > 1 && words.every(word => normalizedProduct.includes(word));
+  });
+}
+
+function pageTermMatchesProduct(input: {
+  terms: string[];
+  product: ProductRow;
+  trackedKeywords: string[];
+}) {
+  const productText = [input.product.productName, input.product.brand ?? "", input.product.productCategory ?? ""].join(" ");
+  const matched = new Map<string, string>();
+  for (const term of input.terms) {
+    if (termMatchesProduct(term, productText)) {
+      matched.set(normalizeMatchText(term), term.replace(/^#+/u, "").trim());
+    }
+  }
+  const normalizedTracked = new Set(input.trackedKeywords.map(normalizeMatchText));
+  for (const term of input.terms) {
+    const aliases = PAGE_TERM_ALIASES[normalizeMatchText(term)] ?? [];
+    if ([term, ...aliases].some(alias => normalizedTracked.has(normalizeMatchText(alias)))) {
+      matched.set(normalizeMatchText(term), term.replace(/^#+/u, "").trim());
+    }
+  }
+  return [...matched.values()];
+}
+
 export function classifySocialGrowthProductOpportunity(input: {
   product: ProductRow;
   inventoryState: SocialGrowthProductOpportunity["pageState"];
@@ -238,6 +297,7 @@ export function classifySocialGrowthProductOpportunity(input: {
   lastActivityAt: string | null;
   control: SocialGrowthProductOpportunity["control"];
   suitability: SocialGrowthProductOpportunity["suitability"];
+  matchingPageTerms?: string[];
 }): SocialGrowthProductOpportunity {
   const rationale: string[] = [];
   let recommendation: SocialGrowthProductOpportunity["recommendation"];
@@ -256,15 +316,18 @@ export function classifySocialGrowthProductOpportunity(input: {
   ) {
     recommendation = "continue_prepared_content";
     rationale.push("prepared_content_exists");
-  } else if (input.inventoryState === "new_to_page") {
+  } else if (input.inventoryState === "new_to_page" && input.suitability === "strong_match") {
     recommendation = "try_new_product";
     rationale.push("no_linked_page_history");
+  } else if (input.suitability !== "strong_match") {
+    recommendation = "review_product_match";
+    rationale.push("insufficient_page_keyword_match");
   } else {
     recommendation = "rotate_content_angle";
     rationale.push("reuse_with_new_angle");
   }
   if (input.suitability === "strong_match") {
-    rationale.push("category_matches_strategy");
+    rationale.push(input.matchingPageTerms?.length ? "matches_page_keywords" : "category_matches_strategy");
   } else if (input.suitability === "possible_match") {
     rationale.push("category_limited_evidence");
   } else {
@@ -287,6 +350,7 @@ export function classifySocialGrowthProductOpportunity(input: {
     control: input.control,
     recommendation,
     suitability: input.suitability,
+    matchingPageTerms: input.matchingPageTerms ?? [],
     rationale,
     lastActivityAt: input.lastActivityAt,
   };
@@ -353,20 +417,53 @@ export async function listSocialGrowthProductOpportunities(input: {
     ...strategy.expansionCategories,
   ];
   const topCategories = page.dna.observed.content.topProductCategories;
+  const pageTerms = page.pageKeywords.topHashtags
+    .slice(0, 10)
+    .map(term => term.keyword.replace(/^#+/u, "").trim())
+    .filter(Boolean);
+  const trackedRows = products.length
+    ? await db
+        .select({ productId: socialGrowthTrackedProductKeywords.productId, keyword: socialGrowthTrackedProductKeywords.keyword })
+        .from(socialGrowthTrackedProductKeywords)
+        .where(and(
+          eq(socialGrowthTrackedProductKeywords.tenantId, input.tenantId),
+          eq(socialGrowthTrackedProductKeywords.pageId, input.pageId),
+          eq(socialGrowthTrackedProductKeywords.status, "active"),
+        ))
+    : [];
+  const trackedByProduct = new Map<string, string[]>();
+  for (const row of trackedRows) {
+    const keywords = trackedByProduct.get(row.productId) ?? [];
+    keywords.push(row.keyword);
+    trackedByProduct.set(row.productId, keywords);
+  }
   return products.map(product => {
     const inventory = inventoryByProduct.get(product.id);
     const productControls = controlsByProduct.get(product.id) ?? [];
+    const trackedKeywords = trackedByProduct.get(product.id) ?? [];
+    const matchingPageTerms = pageTermMatchesProduct({
+      terms: pageTerms,
+      product,
+      trackedKeywords,
+    });
+    const categorySuitability = isCategoryMatch(
+      product.productCategory,
+      preferences,
+      topCategories
+    );
+    const suitability = matchingPageTerms.length
+      ? "strong_match"
+      : pageTerms.length > 0
+        ? "unknown"
+        : categorySuitability;
     return classifySocialGrowthProductOpportunity({
       product,
       inventoryState: inventory?.pageState ?? "new_to_page",
       failedProductionRunCount: inventory?.failedRunCount ?? 0,
       lastActivityAt: inventory?.lastActivityAt ?? null,
       control: resolveSocialGrowthEffectiveProductControl(productControls),
-      suitability: isCategoryMatch(
-        product.productCategory,
-        preferences,
-        topCategories
-      ),
+      suitability,
+      matchingPageTerms,
     });
   });
 }

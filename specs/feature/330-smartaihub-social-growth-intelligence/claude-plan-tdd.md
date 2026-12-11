@@ -29,6 +29,14 @@
 - Existing Auto Review and Publishing links navigate to current screens without dispatching work.
 - Desktop and mobile layouts have no horizontal overflow for the coverage summary/tables.
 
+## Owner follow-up
+
+- Automation max preparation count accepts and persists `10` through UI validation, API validation, SQL checks, and schema metadata.
+- Daily plans propose the configured number of missing posts per date, with one distinct matched product per action where available and an explicit deficit when not.
+- A decor Page selects products only from matching observed hashtags or active Page × Product search terms; unrelated/electronics and unknown-fit products never appear as ready actions.
+- Per-date approval is tenant/Page/plan scoped, enqueues the existing Auto Review flow once per eligible action, respects per-day limits and costs, and links each run back to the exact action/product.
+- Product-scoped story structure and character references are preserved; unsupported series/cast fields remain empty and are not guessed.
+
 ## Runtime/integration
 
 - Run the new migration on the verified DEV database only; verify table/index definitions and migration receipt.

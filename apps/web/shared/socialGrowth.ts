@@ -179,12 +179,26 @@ export const socialGrowthDailyPlanRequestSchema = z.object({
   horizonDays: z.number().int().min(1).max(3).default(3),
 });
 
+export const socialGrowthApproveDailyPlanDaySchema = z.object({
+  pageId: z.number().int().positive(),
+  planId: z.string().uuid(),
+  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+  requestId: z.string().uuid(),
+});
+
+export const socialGrowthDailyPlanDayApprovalResultSchema = z.object({
+  localDate: z.string(),
+  submitted: z.number().int().nonnegative(),
+  reused: z.number().int().nonnegative(),
+  blocked: z.array(z.object({ productName: z.string().nullable(), reason: z.string() })),
+});
+
 export const socialGrowthAutomationSettingsSchema = z
   .object({
     pageId: z.number().int().positive(),
     enabled: z.boolean(),
     prepareContent: z.boolean(),
-    maxPreparationsPerDay: z.number().int().min(0).max(5),
+    maxPreparationsPerDay: z.number().int().min(0).max(10),
     maxEstimatedCreditsPerDay: z.number().int().min(0).max(10_000),
   })
   .superRefine((settings, ctx) => {
@@ -223,6 +237,8 @@ export const socialGrowthCreativeDirectionSchema = z.object({
     .array(z.string().trim().min(1).max(160))
     .max(30)
     .default([]),
+  seriesPreferences: z.array(z.string().trim().min(1).max(160)).max(30).default([]),
+  characterPreferences: z.array(z.string().trim().min(1).max(160)).max(30).default([]),
 });
 
 export const socialGrowthAutoReviewContextSchema = z.object({
@@ -314,6 +330,7 @@ export function formatSocialGrowthAutoReviewGuidance(
       ? `Priority content keywords: ${context.contentKeywords.join(", ")}`
       : "",
     direction.length ? `Creative direction: ${direction.join("; ")}` : "",
+    "Before choosing a series or cast, derive the story premise from the approved product, matching Page keywords, content objective, angle, and structure. Treat Page series/character preferences as suggestions, not facts. Select a series only when its established premise fits this story, and select characters only when their documented role or relationship fits that premise. Past references are evidence only when they are linked to this same product and still fit the story. Never invent a series link or character relationship; leave series or cast unassigned and use a standalone story when evidence does not support a fit.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -346,6 +363,7 @@ export type SocialGrowthProductOpportunity = {
     | "paused"
     | "excluded";
   suitability: "strong_match" | "possible_match" | "unknown";
+  matchingPageTerms: string[];
   rationale: string[];
   lastActivityAt: string | null;
 };
@@ -496,6 +514,8 @@ export type SocialGrowthDailyActionDraft = {
   reviewFormat: string | null;
   storyStructure: string | null;
   characterReferences: string[];
+  seriesPreferences: string[];
+  characterPreferences: string[];
   sourceRefs: SocialGrowthActionSourceRef[];
   evidence: Array<Record<string, unknown>>;
   confidence: "high" | "medium" | "low";

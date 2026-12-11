@@ -336,6 +336,29 @@ export default function SocialGrowth() {
             : t("growth.dailyPlan.actionUpdateFailed")
         ),
     });
+  const approveDailyPlanDayMutation =
+    trpc.socialGrowth.approveDailyPlanDay.useMutation({
+      onSuccess: async result => {
+        const reasonSummary = result.blocked
+          .map(item => `${item.productName ?? t("growth.dailyPlan.noMatchingProduct")}: ${t(`growth.dailyPlan.blockReason.${item.reason}`)}`)
+          .join(" · ");
+        setDailyPlanMessage(
+          t("growth.dailyPlan.dayApprovalResult", {
+            submitted: result.submitted,
+            reused: result.reused,
+            blocked: result.blocked.length,
+            reasons: reasonSummary,
+          })
+        );
+        await Promise.all([dailyPlanQuery.refetch(), pageQuery.refetch()]);
+      },
+      onError: error =>
+        setDailyPlanMessage(
+          error.data?.code === "PRECONDITION_FAILED"
+            ? t("growth.dailyPlan.dayApprovalBudgetRequired")
+            : t("growth.dailyPlan.dayApprovalFailed")
+        ),
+    });
   const keywordEvidenceQuery = trpc.socialGrowth.keywordEvidence.useQuery(
     { pageId, productId: selectedProductId || undefined },
     { enabled: pageId > 0 && Boolean(selectedProductId) }
@@ -1733,9 +1756,25 @@ export default function SocialGrowth() {
                             }
                           />
                         ) : null}
+                        {approveDailyPlanDayMutation.isError ? (
+                          <Banner
+                            status="error"
+                            title={approveDailyPlanDayMutation.error.data?.code === "PRECONDITION_FAILED"
+                              ? t("growth.dailyPlan.dayApprovalBudgetRequired")
+                              : t("growth.dailyPlan.dayApprovalFailed")}
+                            endContent={
+                              <Button
+                                label={t("growth.dailyPlan.retryData")}
+                                variant="secondary"
+                                onClick={reloadDailyPlanData}
+                              />
+                            }
+                          />
+                        ) : null}
                         {dailyPlanMessage &&
                         !generateDailyPlanMutation.isError &&
-                        !updateDailyActionMutation.isError ? (
+                        !updateDailyActionMutation.isError &&
+                        !approveDailyPlanDayMutation.isError ? (
                           <Text type="supporting">{dailyPlanMessage}</Text>
                         ) : null}
                         {dailyPlan ? (
@@ -1823,12 +1862,113 @@ export default function SocialGrowth() {
                             {planActions.length ? (
                               <>
                                 <Table
+                                  data={Array.from(
+                                    new Set(
+                                      planActions
+                                        .filter(action => action.actionType === "create_content")
+                                        .map(action => action.localDate)
+                                    )
+                                  ).map(localDate => {
+                                    const dayActions = planActions.filter(
+                                      action => action.localDate === localDate && action.actionType === "create_content"
+                                    );
+                                    const linked = dayActions.filter(action =>
+                                      action.sourceRefs.some(source => source.sourceType === "auto_review_run")
+                                    ).length;
+                                    const ready = dayActions.filter(action => {
+                                      if (
+                                        !action.productId ||
+                                        action.contentObjective === "coverage_gap" ||
+                                        action.sourceRefs.some(source => source.sourceType === "auto_review_run") ||
+                                        !["recommended", "accepted", "overridden"].includes(action.state)
+                                      ) return false;
+                                      const product = productOpportunitiesQuery.data?.find(
+                                        item => item.productId === action.productId
+                                      );
+                                      return Boolean(
+                                        product?.control.state === "active" &&
+                                        product.suitability === "strong_match" &&
+                                        (product.matchingPageTerms?.length ?? 0) > 0 &&
+                                        ["try_new_product", "rotate_content_angle"].includes(product.recommendation) &&
+                                        !["active_production", "video_ready", "ready_to_publish"].includes(product.pageState)
+                                      );
+                                    }).length;
+                                    const needsReview = dayActions.filter(action =>
+                                      action.productId &&
+                                      action.contentObjective !== "coverage_gap" &&
+                                      !action.sourceRefs.some(source => source.sourceType === "auto_review_run") &&
+                                      !["skipped", "completed"].includes(action.state)
+                                    ).length - ready;
+                                    const gap = dayActions
+                                      .filter(action => action.contentObjective === "coverage_gap")
+                                      .reduce((total, action) => {
+                                        const evidence = action.evidence.find(item => item.source === "page_keyword_coverage_gap");
+                                        const missingPosts = evidence?.missingPosts;
+                                        return total + (typeof missingPosts === "number" ? missingPosts : 1);
+                                      }, 0);
+                                    return {
+                                      localDate,
+                                      products: dayActions
+                                        .filter(action => action.productId)
+                                        .map(action => action.productName ?? t("growth.valueUnknown"))
+                                        .join(", ") || t("growth.dailyPlan.noMatchingProduct"),
+                                      coverage: t("growth.dailyPlan.dayApprovalCounts", { ready, linked, gap, needsReview }),
+                                      canApprove: ready > 0,
+                                      alreadySubmitted: linked > 0,
+                                    };
+                                  })}
+                                  idKey="localDate"
+                                  density="compact"
+                                  textOverflow="truncate"
+                                  columns={[
+                                    {
+                                      key: "localDate",
+                                      header: t("growth.coverage.date"),
+                                      renderCell: row => formatDate(row.localDate),
+                                    },
+                                    {
+                                      key: "products",
+                                      header: t("growth.inventory.product"),
+                                    },
+                                    {
+                                      key: "coverage",
+                                      header: t("growth.dailyPlan.dayApprovalStatus"),
+                                    },
+                                    {
+                                      key: "approve",
+                                      header: t("growth.dailyPlan.dayApproval"),
+                                      renderCell: row => (
+                                        <Button
+                                          label={row.canApprove
+                                            ? t("growth.dailyPlan.approveDay")
+                                            : row.alreadySubmitted
+                                              ? t("growth.dailyPlan.dayApprovalDone")
+                                              : t("growth.dailyPlan.noMatchingProduct")}
+                                          variant={row.canApprove ? "primary" : "secondary"}
+                                          isLoading={approveDailyPlanDayMutation.isPending}
+                                          isDisabled={!row.canApprove || approveDailyPlanDayMutation.isPending}
+                                          onClick={() => approveDailyPlanDayMutation.mutate({
+                                            pageId,
+                                            planId: dailyPlan.id,
+                                            localDate: row.localDate,
+                                            requestId: window.crypto.randomUUID(),
+                                          })}
+                                        />
+                                      ),
+                                    },
+                                  ]}
+                                />
+                                <Table
                                   data={planActions.map(action => ({
                                     id: action.id,
                                     date: formatDate(action.localDate),
                                     product:
                                       action.productName ||
-                                      t("growth.valueUnknown"),
+                                      (action.contentObjective === "coverage_gap"
+                                        ? t("growth.dailyPlan.noMatchingProduct")
+                                        : action.contentObjective === "continue_existing_work" || action.contentObjective === "reconcile_existing_work"
+                                          ? t("growth.dailyPlan.existingWork")
+                                          : t("growth.valueUnknown")),
                                     objective: t(
                                       `growth.dailyPlan.objective.${action.contentObjective}`
                                     ),
@@ -1841,6 +1981,9 @@ export default function SocialGrowth() {
                                         action.emotionalTone,
                                         action.storyStructure,
                                         action.contentAngle,
+                                        ...(action.seriesPreferences ?? []).map(series => t("growth.dailyPlan.seriesPreference", { series })),
+                                        ...(action.characterPreferences ?? []).map(character => t("growth.dailyPlan.characterPreference", { character })),
+                                        ...(action.characterReferences ?? []).map(character => t("growth.dailyPlan.characterReference", { character })),
                                       ]
                                         .filter(Boolean)
                                         .join(" · ") ||
@@ -1914,7 +2057,7 @@ export default function SocialGrowth() {
                                   value={selectedPlanAction?.id ?? ""}
                                   options={planActions.map(action => ({
                                     value: action.id,
-                                    label: `${formatDate(action.localDate)} · ${action.productName || t("growth.valueUnknown")} · ${t(`growth.dailyPlan.actionState.${action.state}`)}`,
+                                    label: `${formatDate(action.localDate)} · ${action.productName || (action.contentObjective === "coverage_gap" ? t("growth.dailyPlan.noMatchingProduct") : t("growth.valueUnknown"))} · ${t(`growth.dailyPlan.actionState.${action.state}`)}`,
                                   }))}
                                   onChange={setSelectedPlanActionId}
                                 />
@@ -2048,8 +2191,10 @@ export default function SocialGrowth() {
                                           )
                                             .filter(
                                               item =>
-                                                item.control.state !==
-                                                "excluded"
+                                                item.control.state === "active" &&
+                                                item.suitability === "strong_match" &&
+                                                (item.matchingPageTerms?.length ?? 0) > 0 &&
+                                                !["active_production", "video_ready", "ready_to_publish"].includes(item.pageState)
                                             )
                                             .map(item => ({
                                               value: item.productId,
@@ -2306,7 +2451,7 @@ export default function SocialGrowth() {
                             value={automationDailyLimit}
                             onChange={setAutomationDailyLimit}
                             min={0}
-                            max={5}
+                            max={10}
                             isIntegerOnly
                             isWheelEnabled={false}
                           />
@@ -3027,6 +3172,11 @@ export default function SocialGrowth() {
                               renderCell: row => (
                                 <VStack gap={1}>
                                   <Text>{row.suitabilityText}</Text>
+                                  {row.source.matchingPageTerms?.length ? (
+                                    <Text type="supporting">
+                                      {row.source.matchingPageTerms.map(term => `#${term}`).join(" · ")}
+                                    </Text>
+                                  ) : null}
                                   <Text type="supporting">
                                     {t("growth.product.catalogUpdated", {
                                       date: row.updatedText,

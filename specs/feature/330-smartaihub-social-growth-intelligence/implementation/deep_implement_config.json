@@ -82,6 +82,14 @@
       "next_action": "Tab navigation is integrated/deployed at 0c5f3e33 and 31 focused tests pass. Reconcile evidence flagged stale at this newer canonical SHA, then perform the single authenticated real-data/responsive/screenshot browser round when available.",
       "checkpoint_sha": "355ca454c26ec91035bba9a0908c183789f9d73f",
       "merged_main_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a"
+    },
+    "section-11-relevant-daily-plan-generation": {
+      "status": "in_progress",
+      "next_action": "Focused Social Growth suite passes 7 files / 57 tests; stage the section 11/12 implementation, integrate on main, then apply migration 0479 and deploy legacy-debian-dev."
+    },
+    "section-12-approved-day-auto-review": {
+      "status": "in_progress",
+      "next_action": "Per-day approval starts only hashtag-matched Auto Review actions with idempotent run links; integrate with section 11, then run migration 0479 and deploy legacy-debian-dev. Browser validation remains deferred to the final round."
     }
   },
   "pre_commit": {
@@ -93,11 +101,11 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 50,
-  "updated_at": "2026-12-11T00:16:33.744705+00:00",
+  "generation": 53,
+  "updated_at": "2026-12-11T07:51:39.347960+00:00",
   "progress": {
-    "active_section": "section-10-final-validation-and-acceptance",
-    "next_action": "Tab navigation is integrated/deployed at 0c5f3e33 and 31 focused tests pass. Reconcile evidence flagged stale at this newer canonical SHA, then perform the single authenticated real-data/responsive/screenshot browser round when available.",
+    "active_section": "section-12-approved-day-auto-review",
+    "next_action": "Per-day approval starts only hashtag-matched Auto Review actions with idempotent run links; integrate with section 11, then run migration 0479 and deploy legacy-debian-dev. Browser validation remains deferred to the final round.",
     "merged_main_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a",
     "gaps": [
       "Final authenticated browser acceptance attempted once after release; Orca computer sidecar exited with code 1 and Linux accessibility/screenshots are unsupported, so no authenticated page or screenshot was captured. Wait for an authorized DEV session and functioning browser capability; do not retry an unchanged provider or alter credentials/2FA."
