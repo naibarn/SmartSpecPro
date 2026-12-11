@@ -1751,11 +1751,12 @@ async function getModelName(modelId: string): Promise<string> {
 async function getConfiguredMediaProviderNames(): Promise<{
   providerRowsAvailable: boolean;
   names: Set<string>;
+  managedNames: Set<string>;
 }> {
   try {
     const db = await getDb();
     if (!db) {
-      return { providerRowsAvailable: false, names: new Set() };
+      return { providerRowsAvailable: false, names: new Set(), managedNames: new Set() };
     }
 
     const rows = await db
@@ -1784,12 +1785,22 @@ async function getConfiguredMediaProviderNames(): Promise<{
           )
           .map((row) => normalizeMediaProviderName(row.providerName)),
       ),
+      // Runner-backed providers authenticate through the tenant's connected
+      // Runner, not an API key stored in media_providers.
+      managedNames: new Set(
+        rows
+          .filter((row) =>
+            row.isEnabled !== false &&
+            normalizeMediaProviderName(row.providerName) === "codex_runner",
+          )
+          .map((row) => normalizeMediaProviderName(row.providerName)),
+      ),
     };
   } catch (error) {
     console.warn("[MediaModelLookup] Media provider config lookup failed, falling back to sorted defaults", {
       error: error instanceof Error ? error.message : String(error),
     });
-    return { providerRowsAvailable: false, names: new Set() };
+    return { providerRowsAvailable: false, names: new Set(), managedNames: new Set() };
   }
 }
 
@@ -1812,14 +1823,20 @@ function pickConfiguredDefaultModelId<T extends { modelId: string; provider: str
 
 function filterModelsByConfiguredProviders<T extends { provider: string | null }>(
   rows: T[],
-  configuredProviderInfo: { providerRowsAvailable: boolean; names: ReadonlySet<string> },
+  configuredProviderInfo: {
+    providerRowsAvailable: boolean;
+    names: ReadonlySet<string>;
+    managedNames?: ReadonlySet<string>;
+  },
 ): T[] {
   if (!configuredProviderInfo.providerRowsAvailable) {
     return rows;
   }
-  return rows.filter((row) =>
-    configuredProviderInfo.names.has(normalizeMediaProviderName(row.provider)),
-  );
+  return rows.filter((row) => {
+    const provider = normalizeMediaProviderName(row.provider);
+    return configuredProviderInfo.names.has(provider) ||
+      configuredProviderInfo.managedNames?.has(provider) === true;
+  });
 }
 
 function getAllowedAspectRatiosForModel(

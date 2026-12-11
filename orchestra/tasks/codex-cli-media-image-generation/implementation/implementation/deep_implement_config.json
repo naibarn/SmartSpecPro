@@ -30,7 +30,9 @@
       "checkpoint_sha": "aa0ad62c62f5bcfd959d58f3491fcc3c48606800",
       "status": "checkpointed",
       "merged_main_sha": "a7ec787514ea9dd72263a9db78ea976488a2d41e",
-      "next_action": "Use the signed Runner release path to update and start an authorized server Runner, then confirm Codex authentication and the media-image contract before inviting user image-generation testing."
+      "next_action": "Restore Codex Runner visibility in media.getModels for enabled codex_runner providers without API keys; focused catalog tests pass, then integrate and deploy legacy-debian-dev.",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+      "session_id": "codex-cli-model-catalog-20261211"
     }
   },
   "pre_commit": {
@@ -42,11 +44,11 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-11T01:18:41.172123+00:00",
-  "generation": 14,
-  "updated_at": "2026-12-11T12:34:24.885626+00:00",
+  "generation": 15,
+  "updated_at": "2026-12-11T13:43:21.979117+00:00",
   "progress": {
-    "active_section": "section-01-runner-image-operation",
-    "next_action": "Publish a signed Linux local_device Runner artifact from integrated Main 21897ca5d5678fc00166080ca52ea6c4aeca89fc, install and start it on legacy-debian-dev, then verify the control channel, Codex image execution, and Media History for existing queued tasks.",
+    "active_section": "section-03-catalog-readiness-and-selector-coverage",
+    "next_action": "Restore Codex Runner visibility in media.getModels for enabled codex_runner providers without API keys; focused catalog tests pass, then integrate and deploy legacy-debian-dev.",
     "merged_main_sha": "21897ca5d5678fc00166080ca52ea6c4aeca89fc",
     "gaps": [
       "The generated PNG is readable from managed storage and appears in Media History, while media_task_artifacts remains r2_status=pending without a media_asset registration; confirm whether Runner image artifacts need a separate durable asset projection.",

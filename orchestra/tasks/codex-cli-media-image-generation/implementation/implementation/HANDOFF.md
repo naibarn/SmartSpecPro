@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `14`
-- Updated (UTC): `2026-12-11T12:34:24.885626+00:00`
+- State generation: `15`
+- Updated (UTC): `2026-12-11T13:43:21.979117+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Latest recorded merged Main SHA: `21897ca5d5678fc00166080ca52ea6c4aeca89fc`
 - Outcome: `NOT_ACCEPTED`
-- Active section: `section-01-runner-image-operation`
-- Next action: Publish a signed Linux local_device Runner artifact from integrated Main 21897ca5d5678fc00166080ca52ea6c4aeca89fc, install and start it on legacy-debian-dev, then verify the control channel, Codex image execution, and Media History for existing queued tasks.
+- Active section: `section-03-catalog-readiness-and-selector-coverage`
+- Next action: Restore Codex Runner visibility in media.getModels for enabled codex_runner providers without API keys; focused catalog tests pass, then integrate and deploy legacy-debian-dev.
 
 ## Sections
 
@@ -19,7 +19,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | --- | --- | --- | --- | --- | --- | --- |
 | section-01-runner-image-operation | checkpointed | codex-cli-runner-wss-interleave-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | 21897ca5d5678fc00166080ca52ea6c4aeca89fc | 21897ca5d5678fc00166080ca52ea6c4aeca89fc | Publish a signed Linux local_device Runner artifact from integrated Main 21897ca5d5678fc00166080ca52ea6c4aeca89fc, install and start it on legacy-debian-dev, then verify the control channel, Codex image execution, and Media History for existing queued tasks. |
 | section-02-canonical-job-and-media-task-bridge | checkpointed | — | — | aa0ad62c62f5bcfd959d58f3491fcc3c48606800 | a7ec787514ea9dd72263a9db78ea976488a2d41e | Use the signed Runner release path to update and start an authorized server Runner, then confirm Codex authentication and the media-image contract before inviting user image-generation testing. |
-| section-03-catalog-readiness-and-selector-coverage | checkpointed | — | — | aa0ad62c62f5bcfd959d58f3491fcc3c48606800 | a7ec787514ea9dd72263a9db78ea976488a2d41e | Use the signed Runner release path to update and start an authorized server Runner, then confirm Codex authentication and the media-image contract before inviting user image-generation testing. |
+| section-03-catalog-readiness-and-selector-coverage | checkpointed | codex-cli-model-catalog-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | aa0ad62c62f5bcfd959d58f3491fcc3c48606800 | a7ec787514ea9dd72263a9db78ea976488a2d41e | Restore Codex Runner visibility in media.getModels for enabled codex_runner providers without API keys; focused catalog tests pass, then integrate and deploy legacy-debian-dev. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 

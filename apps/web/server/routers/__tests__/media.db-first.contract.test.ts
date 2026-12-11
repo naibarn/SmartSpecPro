@@ -80,36 +80,44 @@ vi.mock("../../db", () => ({
   getDb: mockGetDb,
 }));
 
-vi.mock("../../../drizzle/schema", () => ({
-  mediaModels: {
-    modelId: "modelId",
-    modelType: "modelType",
-    provider: "provider",
-    isEnabled: "isEnabled",
-    creditCost: "creditCost",
-    configJson: "configJson",
-    name: "name",
-    sortOrder: "sortOrder",
-    priority: "priority",
-    id: "id",
-  },
-  mediaProviders: {
-    providerName: "providerName",
-    baseUrl: "baseUrl",
-    apiKeyEncrypted: "apiKeyEncrypted",
-    isEnabled: "isEnabled",
-  },
-  users: {
-    id: "id",
-    userPreferences: "userPreferences",
-  },
-}));
+vi.mock("../../../drizzle/schema", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../drizzle/schema")>();
+  return {
+    ...actual,
+    mediaModels: {
+      modelId: "modelId",
+      modelType: "modelType",
+      provider: "provider",
+      isEnabled: "isEnabled",
+      creditCost: "creditCost",
+      configJson: "configJson",
+      name: "name",
+      sortOrder: "sortOrder",
+      priority: "priority",
+      id: "id",
+    },
+    mediaProviders: {
+      providerName: "providerName",
+      baseUrl: "baseUrl",
+      apiKeyEncrypted: "apiKeyEncrypted",
+      isEnabled: "isEnabled",
+    },
+    users: {
+      id: "id",
+      userPreferences: "userPreferences",
+    },
+  };
+});
 
-vi.mock("drizzle-orm", () => ({
-  eq: vi.fn(),
-  asc: vi.fn(),
-  and: vi.fn(),
-}));
+vi.mock("drizzle-orm", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("drizzle-orm")>();
+  return {
+    ...actual,
+    eq: vi.fn(),
+    asc: vi.fn(),
+    and: vi.fn(),
+  };
+});
 
 vi.mock("../../_core/tokens", () => ({
   signBearerToken: vi.fn().mockReturnValue("fallback-token"),
@@ -1204,6 +1212,56 @@ describe("media router DB-first model contract", () => {
 
     expect(result.models).toEqual([]);
     expect(result.defaults.video).toBeNull();
+  });
+
+  it("getModels includes enabled Runner-backed image models without provider API keys", async () => {
+    const db = {
+      select: vi
+        .fn()
+        .mockImplementationOnce(() => ({
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              orderBy: vi.fn().mockResolvedValue([
+                {
+                  id: "codex-cli-image-generation",
+                  name: "Codex CLI Image Generation",
+                  description: "Creates an image through the authenticated Runner.",
+                  type: "image",
+                  provider: "codex_runner",
+                  creditCost: 30,
+                  supportsAspectRatios: ["1:1"],
+                  supportsSizes: null,
+                  supportsDurations: null,
+                  configJson: { transport: "codex_runner", requiresReadyRunner: true },
+                },
+              ]),
+            }),
+          }),
+        }))
+        .mockImplementationOnce(() => ({
+          from: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([
+              {
+                providerName: "codex_runner",
+                isEnabled: true,
+                hasApiKey: false,
+                apiKeyEncrypted: null,
+              },
+            ]),
+          }),
+        })),
+    };
+    mockGetDb.mockResolvedValue(db as any);
+
+    const fn = mediaRouter.getModels as Function;
+    const result = await fn({ input: { type: "image" } });
+
+    expect(result.models).toEqual([
+      expect.objectContaining({
+        id: "codex-cli-image-generation",
+        provider: "codex_runner",
+      }),
+    ]);
   });
 
   it("getModels hides enabled models whose provider is disabled", async () => {
