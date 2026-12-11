@@ -17,6 +17,20 @@ describe("autoTeamProviderPolicy", () => {
     });
   });
 
+  it("keeps an explicit Nano Banana 3 image request on the new model", () => {
+    expect(
+      resolveAutoTeamProviderDecision({
+        tenantId: "tenant-1",
+        runId: "run-1",
+        routeClass: "media.image",
+        requestedModel: "Nano Banana 3",
+      }),
+    ).toMatchObject({
+      selectedProvider: "kie_ai",
+      selectedModel: "google-banana-3",
+    });
+  });
+
   it("defers research synthesis model selection to the shared llm router when no explicit model is requested", () => {
     expect(
       resolveAutoTeamProviderDecision({

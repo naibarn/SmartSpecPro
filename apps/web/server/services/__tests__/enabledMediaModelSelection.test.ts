@@ -62,6 +62,8 @@ describe("enabledMediaModelSelection", () => {
   });
 
   it.each([
+    ["Google Banana 3", "google-banana-3"],
+    ["Nano Banana 3", "google-banana-3"],
     ["GPT Image 2.5 Flare", "gpt-image-2-5-flare-text-to-image"],
     ["gpt-image-2-5-sunburst-image-to-image", "gpt-image-2-5-sunburst-text-to-image"],
   ])("keeps GPT Image 2.5 %s natural-language hints on the unified row", async (hint, expectedModel) => {

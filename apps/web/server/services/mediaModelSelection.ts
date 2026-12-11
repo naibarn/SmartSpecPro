@@ -32,6 +32,8 @@ function normalizeModelId(modelId: string | null | undefined): string | null {
 
   const legacyMappings: Record<string, string> = {
     google_nano_banana_pro: "google-nano-banana-pro",
+    google_banana_3: "google-banana-3",
+    nano_banana_3: "google-banana-3",
     google_banana_2: "google-banana-2",
     flux_2_0: "flux-2.0",
     z_image: "z-image",

@@ -6,6 +6,33 @@ describe("mapToApiModelId", () => {
     expect(mapToApiModelId("google banana 2")).toBe("google-banana-2");
   });
 
+  it("resolves Nano Banana 3 aliases and exposes its Kie generation contract", () => {
+    expect(mapToApiModelId("Google Banana 3")).toBe("google-banana-3");
+    expect(mapToApiModelId("nano-banana-3")).toBe("google-banana-3");
+
+    const model = getStaticModelById("google-banana-3");
+    expect(model).toMatchObject({
+      id: "google-banana-3",
+      provider: "kie.ai",
+      type: "image",
+      creditCost: 20,
+      sizes: ["1K", "2K", "4K", "8K"],
+    });
+    expect(model?.configJson).toMatchObject({
+      apiEndpoint: "/api/v1/jobs/createTask",
+      apiPayloadFormat: "market",
+      kieModelId: "nano-banana-3",
+      supportsReferenceImages: true,
+      maxReferenceImages: 14,
+      inputFields: expect.arrayContaining([
+        expect.objectContaining({ key: "image_input", maxItems: 14 }),
+        expect.objectContaining({ key: "resolution", default: "1K" }),
+        expect.objectContaining({ key: "background", default: "auto" }),
+      ]),
+      pricingTiers: { default: 20, "1K": 20, "2K": 30, "4K": 45, "8K": 90 },
+    });
+  });
+
   it("resolves underscore legacy aliases", () => {
     expect(mapToApiModelId("nano_banana_2")).toBe("google-banana-2");
     expect(mapToApiModelId("google_banana_2")).toBe("google-banana-2");

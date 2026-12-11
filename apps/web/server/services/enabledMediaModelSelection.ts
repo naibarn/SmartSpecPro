@@ -115,6 +115,7 @@ export function inferMediaModelHintFromText(mediaType: MediaType, text?: string 
     }
     if (/gpt\s*image\s*2|gpt-image-2/i.test(normalized)) return "gpt-image-2-text-to-image";
     if (/gpt\s*image/i.test(normalized)) return "gpt-image-2-text-to-image";
+    if (/nano\s*banana\s*3|google\s*banana\s*3|banana\s*3|nano-banana-3/i.test(normalized)) return "google-banana-3";
     if (/nano\s*banana\s*2\s*lite|banana\s*2\s*lite|banana\s*lite/i.test(normalized)) return "google-banana-2-lite";
     if (/nano\s*banana\s*2|banana\s*2/i.test(normalized)) return "google-banana-2-lite";
     if (/nano\s*banana\s*pro|banana\s*pro/i.test(normalized)) return "google/nano-banana-pro";

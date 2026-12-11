@@ -67,6 +67,7 @@ function normalizeModelHint(value?: string | null): string | null {
   if (!normalized) return null;
   if (/veo\s*3(?:\.\s*1|\.1)?/i.test(normalized)) return "veo-3-1";
   if (/gpt\s*image/i.test(normalized)) return "gpt-image-1.5-all";
+  if (/nano\s*banana\s*3|google\s*banana\s*3|banana\s*3|nano-banana-3/i.test(normalized)) return "google-banana-3";
   if (/nano\s*banana/i.test(normalized)) return "google-nano-banana-pro";
   if (/seedream/i.test(normalized)) return "seedream-4-5-251128";
   if (/kling/i.test(normalized)) return "kling-2.6";
