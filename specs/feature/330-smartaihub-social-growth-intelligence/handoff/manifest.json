@@ -11,7 +11,8 @@
       "The one final browser round was attempted after release but stopped before navigation because the Orca computer sidecar exited with code 1 and accessibility/screenshots were unsupported; no authenticated UI or screenshot evidence was obtained.",
       "The blank Social Growth overview root cause was fixed and the exact fix release is healthy on legacy-debian-dev. Public HTTP checks do not prove authenticated page-data rendering.",
       "Authenticated browser, real-tenant rendering, and screenshot acceptance remain deferred to the requested single final round; no publishing or paid media generation was run.",
-      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md"
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
+      "Social Growth is organized into six localized topic tabs; 31 focused page and locale tests passed at 0c5f3e33c89683f7dae9404c2914b90a8915661a. Browser, authenticated real-data, responsive, and screenshot acceptance remains pending for the single final round; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md"
     ],
     "required": true,
     "status": "PARTIAL"
@@ -41,11 +42,11 @@
     }
   ],
   "concurrency": {
-    "expected_canonical_sha": "0e32c9ceb887996ec949dba4bed3fe71e21b9889",
+    "expected_canonical_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a",
     "expected_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6"
   },
   "continuation": {
-    "next_action": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. Resume the final browser/UI acceptance only when an authorized DEV session and a functioning Orca computer/browser provider are available; do not retry an unchanged provider or alter credentials/2FA.",
+    "next_action": "Reconcile requirement evidence now flagged as stale against canonical SHA 0c5f3e33, then run the one final authenticated real-data/responsive/screenshot round when the authorized browser session is available. Keep browser acceptance pending; completion_eligible remains false.",
     "next_ready_workunit": "section-10-final-validation-and-acceptance",
     "reactivation_predicate": "A functioning Orca computer/browser provider is available and the user has an authorized authenticated DEV session; the final acceptance attempt has not yet reached page navigation.",
     "resume_point": "SECTION_10",
@@ -63,10 +64,11 @@
       "Latest canonical main SHA is 70195b1ea8edadc5d4e6b943722b1b77a332b8d2; Social Growth focused selection passed 20 files / 87 tests.",
       "The invalid worker_job_status values causing socialGrowth.overview to fail were removed, regression-tested, and deployed at 0e32c9ceb887996ec949dba4bed3fe71e21b9889.",
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-      "The latest SPEC-330 runtime implementation is integrated at 0e32c9ceb887996ec949dba4bed3fe71e21b9889; subsequent main commit 70195b1 is unrelated to Social Growth."
+      "The latest SPEC-330 runtime implementation is integrated at 0e32c9ceb887996ec949dba4bed3fe71e21b9889; subsequent main commit 70195b1 is unrelated to Social Growth.",
+      "At 0c5f3e33c89683f7dae9404c2914b90a8915661a, the Social Growth tab-navigation and locale regression selection passed 31 tests; the exact source is deployed and runtime-verified on legacy-debian-dev. Authenticated browser and screenshot criteria remain pending; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md"
     ],
-    "next_action": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. The Social Growth overview SQL failure is fixed and deployed; complete the single final browser acceptance round when an authorized DEV session and functioning browser capability are available.",
-    "rationale": "All runtime implementation and the Social Growth overview loading fix are integrated. Focused tests pass at latest canonical main, and the exact fix source is deployed healthy on legacy-debian-dev. Authenticated real-data UI and screenshot evidence was not captured; keep those 9 requirements pending and completion_eligible false.",
+    "next_action": "Reconcile requirement evidence now flagged as stale against canonical SHA 0c5f3e33, then run the one final authenticated real-data/responsive/screenshot round when the authorized browser session is available. Keep browser acceptance pending; completion_eligible remains false.",
+    "rationale": "All runtime implementation and the Social Growth overview loading fix are integrated. Focused tests pass at latest canonical main, and the exact fix source is deployed healthy on legacy-debian-dev. Authenticated real-data UI and screenshot evidence was not captured; keep those 9 requirements pending and completion_eligible false. The tab navigation update is integrated and deployed at 0c5f3e33 with 31 focused tests passing. The shared handoff validator now reports prior PASS evidence not bound to this newer canonical SHA; refresh/reverify those evidence records before final acceptance. Browser evidence remains deferred.",
     "residual_requirements": [
       "Run authenticated real-data Social Growth UI/API and responsive browser acceptance with screenshots for the 9 VALIDATION_PENDING requirements after authorized DEV session and computer/browser capability become available."
     ]
@@ -78,7 +80,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:6677f25ecd12ec8c2df0aa67ec9499e796711e1c6db69cd66368b37ae405ddf7",
+    "artifact_digest": "sha256:72038d791406e652e99458b0b08de2cd898c0bd4c8e563cadfb2a9cef004d193",
     "environment": "legacy-debian-dev",
     "evidence": [
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-07fa95a7c16d28e6dbef108d55f29a7f0d265850-e0f981238d41-901.json",
@@ -95,10 +97,13 @@
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-0e32c9ceb887996ec949dba4bed3fe71e21b9889-a13b9aeea56e-903.json",
       "Deployment release smartspec-web-0e32c9ceb887996ec949dba4bed3fe71e21b9889-a13b9aeea56e, generation 903; exact source revision 0e32c9ceb887996ec949dba4bed3fe71e21b9889 on legacy-debian-dev.",
       "The release controller reported healthy web and Node-worker revisions at 0e32c9ceb887996ec949dba4bed3fe71e21b9889; anonymous diagnostics HTTP 403. Public /healthz and /social/growth returned HTTP 200.",
-      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md"
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-0c5f3e33c89683f7dae9404c2914b90a8915661a-f3adf97e65e2-904.json",
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md",
+      "Exact source revision 0c5f3e33c89683f7dae9404c2914b90a8915661a is DEPLOYED_VERIFIED on legacy-debian-dev; web and Node worker revisions match; runtime health HTTP 200 and anonymous diagnostics HTTP 403."
     ],
     "required": true,
-    "source_sha": "0e32c9ceb887996ec949dba4bed3fe71e21b9889",
+    "source_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a",
     "status": "PASS"
   },
   "disposition": {
@@ -110,7 +115,7 @@
     "rationale": "The owner approved the Phase 0 architecture and explicitly authorized Phase 1 implementation in the attached request dated 2026-12-10.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 42,
+  "generation": 44,
   "identity": {
     "canonical_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
     "digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
@@ -138,7 +143,8 @@
       "07fa95a7c16d28e6dbef108d55f29a7f0d265850",
       "27fcbea611ce793fe42a3bd5db72cdbb5e0ef09f",
       "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
-      "6c09fc0789a755513fae825f50561142a5df5cf9"
+      "6c09fc0789a755513fae825f50561142a5df5cf9",
+      "0c5f3e33c89683f7dae9404c2914b90a8915661a"
     ],
     "mapping": [],
     "source_paths": [
@@ -179,9 +185,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "0e32c9ceb887996ec949dba4bed3fe71e21b9889",
+    "canonical_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a",
     "integrated": true,
-    "integrated_at": "2026-12-11T06:12:41+07:00"
+    "integrated_at": "2026-12-11T07:14:20+07:00"
   },
   "lifecycle": {
     "current_state": "VALIDATION_PENDING",
@@ -221,10 +227,11 @@
         "Latest canonical main SHA is 70195b1ea8edadc5d4e6b943722b1b77a332b8d2; Social Growth focused selection passed 20 files / 87 tests.",
         "The invalid worker_job_status values causing socialGrowth.overview to fail were removed, regression-tested, and deployed at 0e32c9ceb887996ec949dba4bed3fe71e21b9889.",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-        "The latest SPEC-330 runtime implementation is integrated at 0e32c9ceb887996ec949dba4bed3fe71e21b9889; subsequent main commit 70195b1 is unrelated to Social Growth."
+        "The latest SPEC-330 runtime implementation is integrated at 0e32c9ceb887996ec949dba4bed3fe71e21b9889; subsequent main commit 70195b1 is unrelated to Social Growth.",
+        "At 0c5f3e33c89683f7dae9404c2914b90a8915661a, the Social Growth tab-navigation and locale regression selection passed 31 tests; the exact source is deployed and runtime-verified on legacy-debian-dev. Authenticated browser and screenshot criteria remain pending; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md"
       ],
-      "next_action": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. The Social Growth overview SQL failure is fixed and deployed; complete the single final browser acceptance round when an authorized DEV session and functioning browser capability are available.",
-      "rationale": "All runtime implementation and the Social Growth overview loading fix are integrated. Focused tests pass at latest canonical main, and the exact fix source is deployed healthy on legacy-debian-dev. Authenticated real-data UI and screenshot evidence was not captured; keep those 9 requirements pending and completion_eligible false.",
+      "next_action": "Reconcile requirement evidence now flagged as stale against canonical SHA 0c5f3e33, then run the one final authenticated real-data/responsive/screenshot round when the authorized browser session is available. Keep browser acceptance pending; completion_eligible remains false.",
+      "rationale": "All runtime implementation and the Social Growth overview loading fix are integrated. Focused tests pass at latest canonical main, and the exact fix source is deployed healthy on legacy-debian-dev. Authenticated real-data UI and screenshot evidence was not captured; keep those 9 requirements pending and completion_eligible false. The tab navigation update is integrated and deployed at 0c5f3e33 with 31 focused tests passing. The shared handoff validator now reports prior PASS evidence not bound to this newer canonical SHA; refresh/reverify those evidence records before final acceptance. Browser evidence remains deferred.",
       "residual_requirements": [
         "Run authenticated real-data Social Growth UI/API and responsive browser acceptance with screenshots for the 9 VALIDATION_PENDING requirements after authorized DEV session and computer/browser capability become available."
       ]
@@ -4674,7 +4681,7 @@
     "unresolved": 9
   },
   "schema_version": 1,
-  "updated_at": "2026-12-10T23:28:43.164367Z",
+  "updated_at": "2026-12-11T00:16:33.707897Z",
   "verification": {
     "baseline_issues": [
       "Authenticated real-tenant browser acceptance and screenshots are intentionally deferred to the single final round; the earlier pre-deferral attempt stopped before navigation because the Orca computer sidecar exited with code 1 and no valid authenticated DEV session was available.",

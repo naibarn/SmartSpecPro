@@ -39,9 +39,9 @@
     },
     "section-04-tenant-api-and-growth-ui": {
       "status": "checkpointed",
-      "next_action": "The Social Growth UI and focused regression selection are integrated; deployed feature source 2f4de90 is healthy. Finish authenticated real-data UI/API and screenshot acceptance on smartaihub.app.",
-      "checkpoint_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a",
-      "merged_main_sha": "dc8a22c3ba7ab65d9d77b0d747c9eae90a452f9a"
+      "next_action": "Social Growth is reorganized into six task-focused tabs and deployed at 0c5f3e33; the final authenticated browser/data acceptance remains deferred to the single final round.",
+      "checkpoint_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a",
+      "merged_main_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a"
     },
     "section-05-dev-migration-deploy-and-evidence": {
       "status": "checkpointed",
@@ -79,9 +79,9 @@
     "section-10-final-validation-and-acceptance": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "next_action": "The Social Growth overview loading failure is fixed and deployed at 0e32c9c; targeted regression and focused service/UI suites pass. Keep the 9 authenticated real-data, responsive, and screenshot criteria pending until the one final browser acceptance round is available; then capture evidence and reconcile the ledger.",
+      "next_action": "Tab navigation is integrated/deployed at 0c5f3e33 and 31 focused tests pass. Reconcile evidence flagged stale at this newer canonical SHA, then perform the single authenticated real-data/responsive/screenshot browser round when available.",
       "checkpoint_sha": "355ca454c26ec91035bba9a0908c183789f9d73f",
-      "merged_main_sha": "f25e78eab22331c03349f001bf5197b8264fbf69"
+      "merged_main_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a"
     }
   },
   "pre_commit": {
@@ -93,12 +93,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 47,
-  "updated_at": "2026-12-10T23:30:29.173094+00:00",
+  "generation": 50,
+  "updated_at": "2026-12-11T00:16:33.744705+00:00",
   "progress": {
     "active_section": "section-10-final-validation-and-acceptance",
-    "next_action": "The Social Growth overview loading failure is fixed and deployed at 0e32c9c; targeted regression and focused service/UI suites pass. Keep the 9 authenticated real-data, responsive, and screenshot criteria pending until the one final browser acceptance round is available; then capture evidence and reconcile the ledger.",
-    "merged_main_sha": "f25e78eab22331c03349f001bf5197b8264fbf69",
+    "next_action": "Tab navigation is integrated/deployed at 0c5f3e33 and 31 focused tests pass. Reconcile evidence flagged stale at this newer canonical SHA, then perform the single authenticated real-data/responsive/screenshot browser round when available.",
+    "merged_main_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a",
     "gaps": [
       "Final authenticated browser acceptance attempted once after release; Orca computer sidecar exited with code 1 and Linux accessibility/screenshots are unsupported, so no authenticated page or screenshot was captured. Wait for an authorized DEV session and functioning browser capability; do not retry an unchanged provider or alter credentials/2FA."
     ],

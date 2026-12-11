@@ -5,8 +5,8 @@
 - Lifecycle: `VALIDATION_PENDING`
 - Continuation: `VALIDATION_ONLY` (HIGH)
 - Requirements: 70 pass / 9 unresolved of 79
-- Next action: Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. The Social Growth overview SQL failure is fixed and deployed; complete the single final browser acceptance round when an authorized DEV session and functioning browser capability are available.
-- Manifest generation: 42
+- Next action: Reconcile requirement evidence now flagged as stale against canonical SHA 0c5f3e33, then run the one final authenticated real-data/responsive/screenshot round when the authorized browser session is available. Keep browser acceptance pending; completion_eligible remains false.
+- Manifest generation: 44
 
 ## Source-declared status and relationship claims
 
