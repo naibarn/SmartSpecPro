@@ -566,6 +566,27 @@ function parseDialogue(
   return lines as Array<{ speaker: string; line: string }>;
 }
 
+function normalizeMarketplaceAutoReviewSpokenLine(value: string): string {
+  return value
+    .normalize("NFKC")
+    .replace(/2\s*[-‐‑‒–—]\s*in\s*[-‐‑‒–—]\s*1/giu, "ทูอินวัน")
+    .replace(/(\p{N}),(?=\p{N})/gu, "$1")
+    .replace(/(^|[^\p{N}])100\s*%(?!\p{N})/gu, "$1 ")
+    .replace(/100\s*เปอร์เซ็นต์|หนึ่งร้อยเปอร์เซ็นต์|ร้อยเปอร์เซ็นต์/gu, " ")
+    .replace(/กม\.?(?![\p{L}\p{M}])/gu, "กิโลเมตร")
+    .replace(/มม\.?(?![\p{L}\p{M}])/gu, "มิลลิเมตร")
+    .replace(/กก\.?(?![\p{L}\p{M}])/gu, "กิโลกรัม")
+    .replace(/มก\.?(?![\p{L}\p{M}])/gu, "มิลลิกรัม")
+    .replace(/มล\.?(?![\p{L}\p{M}])/gu, "มิลลิลิตร")
+    .replace(/ซม\.?(?![\p{L}\p{M}])/gu, "เซนติเมตร")
+    .replace(/(?<![\p{L}\p{M}])ม\.?(?![\p{L}\p{M}])/gu, "เมตร")
+    .replace(/([\p{L}\p{M}\p{N}]+)\s*ๆ/gu, "$1 $1")
+    .replace(/ๆ/gu, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
+    .replace(/\s+/gu, " ")
+    .trim();
+}
+
 function resolveMarketplaceVideoPromptDialogue(input: {
   dialogue: string;
   shot: Pick<StagedStoryArcShot, "castInShot">;
@@ -1577,7 +1598,17 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     usage: promptUsage.current,
   });
 
-  const approvedTurns = dialogue;
+  const approvedTurns = dialogue.map(turn => ({
+    ...turn,
+    line: normalizeMarketplaceAutoReviewSpokenLine(turn.line),
+  }));
+  const approvedDialogueForPrompt = dialogueResolution.offCameraVoiceover
+    ? approvedTurns.map(turn => turn.line).join("\n")
+    : approvedTurns.map(turn => `${turn.speaker}: ${turn.line}`).join("\n");
+  const dialogueTurnsForPrompt = safeShot.dialogueTurns?.map(turn => ({
+    ...turn,
+    line: normalizeMarketplaceAutoReviewSpokenLine(turn.line),
+  }));
   const buildSpeakerSections = (data: typeof generated.data) => {
     if (dialogueResolution.offCameraVoiceover) {
       return [
@@ -1731,9 +1762,9 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
   if (
     !isMarketplaceAutoReviewVideoPromptComplete({
       value: prompt,
-      approvedDialogue: safeShot.dialogue,
+      approvedDialogue: approvedDialogueForPrompt,
       detectedPersonIds: detectedPeople.map(person => person.id),
-      derivedDialogueTurns: safeShot.dialogueTurns,
+      derivedDialogueTurns: dialogueTurnsForPrompt,
       cast: input.cast,
       allowUnresolvedSpeakerVisualMapping:
         dialogueResolution.offCameraVoiceover ||
@@ -1743,11 +1774,11 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
   ) {
     const detectedPersonIds = detectedPeople.map(person => person.id);
     const approvedTurnKeys = new Set(
-      dialogue.map(turn =>
+      approvedTurns.map(turn =>
         `${turn.speaker.normalize("NFKC").trim().toLocaleLowerCase()}\n${turn.line}`
       )
     );
-    const containsStaleDialogue = (safeShot.dialogueTurns ?? []).some(turn => {
+    const containsStaleDialogue = (dialogueTurnsForPrompt ?? []).some(turn => {
       const key = `${turn.speakerName.normalize("NFKC").trim().toLocaleLowerCase()}\n${turn.line}`;
       return (
         !approvedTurnKeys.has(key) &&
@@ -1764,21 +1795,21 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
         ? "stale_dialogue"
         : !isMarketplaceAutoReviewVideoPromptComplete({
               value: prompt,
-              approvedDialogue: safeShot.dialogue,
+              approvedDialogue: approvedDialogueForPrompt,
             })
           ? "dialogue"
           : !isMarketplaceAutoReviewVideoPromptComplete({
                 value: prompt,
-                approvedDialogue: safeShot.dialogue,
+                approvedDialogue: approvedDialogueForPrompt,
                 detectedPersonIds,
-                derivedDialogueTurns: safeShot.dialogueTurns,
+                derivedDialogueTurns: dialogueTurnsForPrompt,
               })
             ? "detected_people"
             : !isMarketplaceAutoReviewVideoPromptComplete({
                   value: prompt,
-                  approvedDialogue: safeShot.dialogue,
+                  approvedDialogue: approvedDialogueForPrompt,
                   detectedPersonIds,
-                  derivedDialogueTurns: safeShot.dialogueTurns,
+                  derivedDialogueTurns: dialogueTurnsForPrompt,
                   cast: input.cast,
                 })
               ? "speaker_map"

@@ -1211,6 +1211,12 @@ export function buildStagedDialogueNaturalnessQcSystemPrompt(
   ].join("\n\n");
 }
 
+function stagedSpokenDialogueFormattingInstruction(language: "th" | "en"): string {
+  return language === "th"
+    ? "กฎรูปแบบนี้ใช้เฉพาะข้อความที่พูดออกเสียง ได้แก่ dialogue, dialogueTurns[].line และ dialoguePreview ที่เป็นบทพูด ห้ามเปลี่ยน title, summary, visual/action, product facts หรือคำสั่งช็อต ห้ามใช้เครื่องหมาย ๆ ให้พูดซ้ำคำก่อนหน้า เช่น สบาย สบาย และ มาก มาก; เขียน 2-in-1 เป็น ทูอินวัน; เขียนคำย่อทุกคำเป็นคำเต็มตามบริบท เช่น มก. เป็น มิลลิกรัม มล. เป็น มิลลิลิตร ซม. เป็น เซนติเมตร และ ม. เป็น เมตร; ห้ามใช้ 100%, หนึ่งร้อยเปอร์เซ็นต์ หรือถ้อยคำรับประกันผลแบบแน่นอน ให้ใช้สำนวนที่ตรงบริบทและไม่กล่าวอ้างเกินข้อเท็จจริง; เขียนตัวเลขโดยไม่ใส่ comma คั่นหลักพัน; ตัดอักขระพิเศษออกหรือเขียนแทนเป็นคำที่พูดได้ กฎนี้บังคับแม้บทพูดส่วนอื่นจะเป็นธรรมชาติอยู่แล้ว"
+    : "Apply these formatting rules only to spoken text: dialogue, dialogueTurns[].line, and spoken dialoguePreview. Do not change titles, summaries, visual/action text, product facts, or shot instructions. Do not use the Thai repetition mark ๆ; repeat the preceding word (for example, สบาย สบาย and มาก มาก). Write 2-in-1 as ทูอินวัน. Expand every abbreviation into its full spoken words in context (for example, มก. as มิลลิกรัม, มล. as มิลลิลิตร, ซม. as เซนติเมตร, and ม. as เมตร). Never use 100%, หนึ่งร้อยเปอร์เซ็นต์, or wording that guarantees an outcome; use contextually accurate, non-absolute wording without adding claims. Omit grouping commas in numbers. Remove special characters from spoken text or spell out their meaning when needed. These rules are mandatory even when the dialogue is otherwise natural.";
+}
+
 export function isStagedProductVisibleInShot(
   shot: Pick<StagedStoryArcShot, "productInShot" | "visualSummary" | "movementDirection">,
   productName?: string | null,
@@ -2307,6 +2313,7 @@ ${isTipsKnowledgeContent ? `- tips_knowledge_settings: ${JSON.stringify({ ...tip
 ${isTipsKnowledgeContent ? `- page_dna: ${pageDna || "not provided"}\n- target_audience: ${targetAudience || "not provided"}` : ""}
 - dialogue duration target: ${dialogueWindowMinSeconds}-${shotDurationSeconds} seconds per shot. Write only dialogue that can be spoken naturally within this window; shorten the line while preserving its key story beat instead of rushing or padding it.
 - dialogue naturalness: ${dialogueStyleDirection}
+- spoken dialogue formatting: ${stagedSpokenDialogueFormattingInstruction(dialogueLanguage)}
 ${productReviewStoryDirection}
 ${creativeContentDirectionBlock}
 ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
@@ -2739,8 +2746,10 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
         activeCast
       );
       const dialogueQcRes = await callLLMStructured({
-        systemPrompt:
-            buildStagedDialogueNaturalnessQcSystemPrompt(dialogueLanguage, contentMode),
+        systemPrompt: [
+          buildStagedDialogueNaturalnessQcSystemPrompt(dialogueLanguage, contentMode),
+          stagedSpokenDialogueFormattingInstruction(dialogueLanguage),
+        ].join("\n\n"),
         userMessage: JSON.stringify({
           dialogueLanguage,
           conversationMode,
