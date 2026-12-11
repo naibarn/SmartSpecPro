@@ -11,11 +11,14 @@ import {
 } from "../services/socialGrowthService";
 import {
   createSocialGrowthCompanionHandoff,
+  completeSocialGrowthPageKeywordResearch,
   linkMarketplaceKeywordDiscovery,
   listSocialGrowthKeywordEvidence,
+  listSocialGrowthPageKeywordHypotheses,
   listSocialGrowthProductOpportunities,
   listSocialGrowthTrackedProductKeywords,
   researchSocialGrowthProductKeywords,
+  startSocialGrowthPageKeywordResearch,
   saveSocialGrowthTrackedProductKeywords,
   setSocialGrowthProductControl,
   setSocialGrowthTrackedProductKeywordState,
@@ -37,6 +40,8 @@ import {
   socialGrowthDailyPlanRequestSchema,
   socialGrowthAutomationSettingsSchema,
   socialGrowthResearchKeywordsSchema,
+  socialGrowthPageKeywordResearchSchema,
+  socialGrowthCompletePageKeywordResearchSchema,
   socialGrowthSaveTrackedProductKeywordsSchema,
   socialGrowthSetProductControlSchema,
   socialGrowthSetTrackedProductKeywordStateSchema,
@@ -189,6 +194,16 @@ export const socialGrowthRouter = router({
       })
     ),
 
+  pageKeywordHypotheses: socialGrowthProcedure
+    .input(pageInput)
+    .query(({ ctx, input }) =>
+      listSocialGrowthPageKeywordHypotheses({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        pageId: input.pageId,
+      })
+    ),
+
   trackedProductKeywords: socialGrowthProcedure
     .input(
       pageInput.extend({ productId: z.string().trim().min(1).max(64) })
@@ -225,6 +240,26 @@ export const socialGrowthRouter = router({
     .input(socialGrowthResearchKeywordsSchema)
     .mutation(({ ctx, input }) =>
       researchSocialGrowthProductKeywords({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  generatePageKeywordRecommendations: socialGrowthProcedure
+    .input(socialGrowthPageKeywordResearchSchema)
+    .mutation(({ ctx, input }) =>
+      startSocialGrowthPageKeywordResearch({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  completePageKeywordRecommendations: socialGrowthProcedure
+    .input(socialGrowthCompletePageKeywordResearchSchema)
+    .mutation(({ ctx, input }) =>
+      completeSocialGrowthPageKeywordResearch({
         tenantId: ctx.tenantId,
         userId: ctx.user.id,
         ...input,

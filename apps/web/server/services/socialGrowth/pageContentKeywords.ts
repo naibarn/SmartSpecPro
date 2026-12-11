@@ -186,6 +186,10 @@ export function aggregatePageContentKeywords(
     historyCapped: options.historyCapped ?? false,
     termsCapped: sortedTerms.length > MAX_RETURNED_TERMS,
     availableTermCount: sortedTerms.length,
+    topHashtags: sortedTerms
+      .filter(term => term.kind === "hashtag")
+      .slice(0, 10)
+      .map(({ id, keyword, postCount }) => ({ id, keyword, postCount })),
     terms: sortedTerms.slice(0, MAX_RETURNED_TERMS),
   };
 }

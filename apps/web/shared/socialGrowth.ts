@@ -87,6 +87,35 @@ export const socialGrowthResearchKeywordsSchema = z.object({
   locale: z.enum(["th-TH", "en-US"]).default("th-TH"),
 });
 
+export const socialGrowthPageKeywordResearchSchema = z.object({
+  pageId: z.number().int().positive(),
+  requestId: z.string().uuid(),
+  locale: z.enum(["th-TH", "en-US"]).default("th-TH"),
+});
+
+export const socialGrowthPageKeywordResearchResultSchema = z
+  .object({
+    recommendations: z
+      .array(
+        z
+          .object({
+            term: z.string().trim().min(1).max(160),
+            kind: z.enum(["keyword", "hashtag"]),
+            rationale: z.string().trim().max(300).optional(),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(12),
+  })
+  .strict();
+
+export const socialGrowthCompletePageKeywordResearchSchema = z.object({
+  pageId: z.number().int().positive(),
+  taskId: z.string().uuid(),
+  requestId: z.string().uuid(),
+});
+
 export const socialGrowthTrackedProductKeywordSchema = z.object({
   value: z.string().trim().min(1).max(160),
   kind: z.enum(["keyword", "hashtag"]),

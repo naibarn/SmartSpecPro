@@ -1310,8 +1310,9 @@ export async function startSkillTask(
   params: SkillExecutionParams,
   userId: number,
   tenantId: string,
-  userToken: string = ""
-): Promise<{ taskId: string }> {
+  userToken: string = "",
+  options: { idempotencyKey?: string; activeDedupeKey?: string } = {}
+): Promise<{ taskId: string; created: boolean }> {
   if (!tenantId.trim()) throw new Error("TENANT_CONTEXT_REQUIRED");
   const taskId = randomUUID();
 
@@ -1322,7 +1323,7 @@ export async function startSkillTask(
       actorId: userId,
       authorizationScope: "skill:execute",
       correlationId: taskId,
-      idempotencyKey: taskId,
+      idempotencyKey: options.idempotencyKey ?? taskId,
     },
     definition: {
       contractVersion: "feature-186-v1",
@@ -1335,6 +1336,9 @@ export async function startSkillTask(
         params,
         runId: params.runId ?? taskId,
       },
+      ...(options.activeDedupeKey
+        ? { activeDedupeKey: options.activeDedupeKey }
+        : {}),
       retryPolicy: {
         maxAttempts: 2,
         baseDelayMs: 5_000,
@@ -1354,7 +1358,7 @@ export async function startSkillTask(
     },
     createOptions: { runtimeType: "node_job_worker" },
   });
-  return { taskId: job.jobId };
+  return { taskId: job.jobId, created: job.created };
 }
 
 /** @deprecated Use startSkillTask. Kept for the Skill Studio compatibility API. */

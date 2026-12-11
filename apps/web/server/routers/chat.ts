@@ -4060,9 +4060,14 @@ export const chatRouter = router({
           : {};
       const result = outputJson.skillExecutionResult as
         SkillExecutionResult | undefined;
-      const status = ["succeeded", "failed", "cancelled", "expired"].includes(
-        job.status
-      )
+      const status = [
+        "succeeded",
+        "completed",
+        "failed",
+        "cancelled",
+        "canceled",
+        "expired",
+      ].includes(job.status)
         ? "done"
         : "running";
       return {

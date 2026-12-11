@@ -28,6 +28,7 @@ import {
 } from "@shared/socialGrowth";
 
 const SOCIAL_GROWTH_HANDOFF_MESSAGE = "SMARTAIHUB_SOCIAL_GROWTH_HANDOFF";
+const PAGE_KEYWORD_RESEARCH_SKILL_ID = "social-growth-keyword-researcher";
 const PAGE_DATA_TABS = [
   "page",
   "products",
@@ -118,7 +119,7 @@ function emptyStrategy(): SocialGrowthStrategy {
 }
 
 export default function SocialGrowth() {
-  const { t } = useScopedTranslation("social");
+  const { t, locale } = useScopedTranslation("social");
   const [, setLocation] = useLocation();
   const utils = trpc.useUtils();
   const overviewQuery = trpc.socialGrowth.overview.useQuery();
@@ -149,6 +150,19 @@ export default function SocialGrowth() {
   const [selectedKeywordIds, setSelectedKeywordIds] = useState<Set<string>>(
     () => new Set()
   );
+  const [selectedPageHypothesisIds, setSelectedPageHypothesisIds] = useState<
+    Set<string>
+  >(() => new Set());
+  const [pageKeywordResearchTask, setPageKeywordResearchTask] = useState<{
+    pageId: number;
+    requestId: string;
+    taskId: string;
+  } | null>(null);
+  const [pageKeywordResearchMessage, setPageKeywordResearchMessage] =
+    useState("");
+  const [pageKeywordResearchFailed, setPageKeywordResearchFailed] =
+    useState(false);
+  const [pageKeywordActionMessage, setPageKeywordActionMessage] = useState("");
   const [selectedDiscoveryId, setSelectedDiscoveryId] = useState("");
   const [productActionMessage, setProductActionMessage] = useState("");
   const [selectedPlanActionId, setSelectedPlanActionId] = useState("");
@@ -170,6 +184,7 @@ export default function SocialGrowth() {
   const [automationDailyBudget, setAutomationDailyBudget] = useState(0);
   const [automationMessage, setAutomationMessage] = useState("");
   const pendingPlanRequestId = useRef<string | null>(null);
+  const completedPageKeywordTaskId = useRef("");
 
   useEffect(() => {
     if (!selectedPageId && pages.length)
@@ -181,6 +196,10 @@ export default function SocialGrowth() {
     setShowAllPageKeywords(false);
     setExpandedPageKeywordId("");
     setActiveProductTab("keywords");
+    setSelectedPageHypothesisIds(new Set());
+    setPageKeywordResearchMessage("");
+    setPageKeywordResearchFailed(false);
+    setPageKeywordActionMessage("");
   }, [pageId]);
 
   useEffect(() => {
@@ -290,6 +309,20 @@ export default function SocialGrowth() {
     { pageId, productId: selectedProductId || undefined },
     { enabled: pageId > 0 && Boolean(selectedProductId) }
   );
+  const pageKeywordHypothesesQuery =
+    trpc.socialGrowth.pageKeywordHypotheses.useQuery(
+      { pageId },
+      { enabled: pageId > 0 }
+    );
+  const pageKeywordResearchTaskResultQuery =
+    trpc.chat.getSkillTaskResult.useQuery(
+      { taskId: pageKeywordResearchTask?.taskId ?? "" },
+      {
+        enabled: Boolean(pageKeywordResearchTask),
+        refetchInterval: pageKeywordResearchTask ? 2000 : false,
+        retry: false,
+      }
+    );
   const trackedProductKeywordsQuery =
     trpc.socialGrowth.trackedProductKeywords.useQuery(
       { pageId, productId: selectedProductId },
@@ -337,6 +370,69 @@ export default function SocialGrowth() {
       onError: () =>
         setProductActionMessage(t("growth.keyword.researchFailed")),
     });
+  const generatePageKeywordRecommendationsMutation =
+    trpc.socialGrowth.generatePageKeywordRecommendations.useMutation({
+      onSuccess: (result, variables) => {
+        setPageKeywordResearchTask({
+          pageId: variables.pageId,
+          requestId: result.requestId,
+          taskId: result.taskId,
+        });
+        if (variables.pageId === pageId) {
+          setPageKeywordResearchMessage(
+            t(
+              result.reused
+                ? "growth.pageKeywordResearch.reconciled"
+                : "growth.pageKeywordResearch.running"
+            )
+          );
+          setPageKeywordResearchFailed(false);
+          setSelectedPageHypothesisIds(new Set());
+        }
+      },
+      onError: (_error, variables) => {
+        if (variables.pageId === pageId) {
+          setPageKeywordResearchMessage(
+            t("growth.pageKeywordResearch.startFailed")
+          );
+          setPageKeywordResearchFailed(true);
+        }
+      },
+    });
+  const completePageKeywordRecommendationsMutation =
+    trpc.socialGrowth.completePageKeywordRecommendations.useMutation({
+      onSuccess: async (result, variables) => {
+        if (result.status !== "completed") return;
+        if (variables.pageId === pageId) {
+          setSelectedPageHypothesisIds(
+            new Set(result.recommendations.map(item => item.id))
+          );
+          setPageKeywordResearchMessage(
+            t("growth.pageKeywordResearch.completed", {
+              count: result.recommendations.length,
+            })
+          );
+          setPageKeywordResearchFailed(false);
+        }
+        setPageKeywordResearchTask(current =>
+          current?.taskId === variables.taskId ? null : current
+        );
+        await utils.socialGrowth.pageKeywordHypotheses.invalidate({
+          pageId: variables.pageId,
+        });
+      },
+      onError: (error, variables) => {
+        if (variables.pageId === pageId) {
+          setPageKeywordResearchMessage(
+            error.data?.code === "BAD_GATEWAY"
+              ? t("growth.pageKeywordResearch.invalidResult")
+              : t("growth.pageKeywordResearch.failed")
+          );
+          setPageKeywordResearchFailed(true);
+        }
+        setPageKeywordResearchTask(null);
+      },
+    });
   const linkDiscoveryMutation =
     trpc.socialGrowth.linkMarketplaceKeywordDiscovery.useMutation({
       onSuccess: async row => {
@@ -363,6 +459,59 @@ export default function SocialGrowth() {
 
   const dailyPlan = dailyPlanQuery.data;
   const planActions = dailyPlan?.actions ?? [];
+
+  useEffect(() => {
+    const task = pageKeywordResearchTask;
+    const result = pageKeywordResearchTaskResultQuery.data;
+    if (!task) return;
+    if (pageKeywordResearchTaskResultQuery.isError) {
+      if (task.pageId === pageId) {
+        setPageKeywordResearchMessage(
+          t("growth.pageKeywordResearch.taskUnavailable")
+        );
+        setPageKeywordResearchFailed(true);
+      }
+      setPageKeywordResearchTask(null);
+      return;
+    }
+    if (!result) return;
+    if (result.status === "not_found") {
+      if (task.pageId === pageId) {
+        setPageKeywordResearchMessage(
+          t("growth.pageKeywordResearch.taskUnavailable")
+        );
+        setPageKeywordResearchFailed(true);
+      }
+      setPageKeywordResearchTask(null);
+      return;
+    }
+    if (result.status !== "done") return;
+    if (
+      result.skillId !== PAGE_KEYWORD_RESEARCH_SKILL_ID ||
+      result.result?.success !== true
+    ) {
+      if (task.pageId === pageId) {
+        setPageKeywordResearchMessage(t("growth.pageKeywordResearch.failed"));
+        setPageKeywordResearchFailed(true);
+      }
+      setPageKeywordResearchTask(null);
+      return;
+    }
+    if (completedPageKeywordTaskId.current === task.taskId) return;
+    completedPageKeywordTaskId.current = task.taskId;
+    completePageKeywordRecommendationsMutation.mutate({
+      pageId: task.pageId,
+      taskId: task.taskId,
+      requestId: task.requestId,
+    });
+  }, [
+    pageKeywordResearchTask,
+    pageId,
+    pageKeywordResearchTaskResultQuery.data,
+    pageKeywordResearchTaskResultQuery.isError,
+    completePageKeywordRecommendationsMutation.mutate,
+    t,
+  ]);
   const selectedPlanAction =
     planActions.find(action => action.id === selectedPlanActionId) ??
     planActions[0];
@@ -491,6 +640,70 @@ export default function SocialGrowth() {
       else if (next.size < 12) next.add(id);
       return next;
     });
+  }
+
+  function togglePageHypothesisSelection(id: string) {
+    setSelectedPageHypothesisIds(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < 12) next.add(id);
+      return next;
+    });
+  }
+
+  function generatePageKeywordRecommendations() {
+    const requestId = window.crypto.randomUUID();
+    completedPageKeywordTaskId.current = "";
+    setPageKeywordResearchMessage(t("growth.pageKeywordResearch.starting"));
+    setPageKeywordResearchFailed(false);
+    setPageKeywordActionMessage("");
+    generatePageKeywordRecommendationsMutation.reset();
+    generatePageKeywordRecommendationsMutation.mutate({
+      pageId,
+      requestId,
+      locale: locale === "th" ? "th-TH" : "en-US",
+    });
+  }
+
+  async function copySelectedPageHypotheses() {
+    const selected = (pageKeywordHypothesesQuery.data ?? [])
+      .filter(item => selectedPageHypothesisIds.has(item.id))
+      .map(item => item.keyword);
+    if (!selected.length) return;
+    try {
+      await navigator.clipboard.writeText(selected.join("\n"));
+      setPageKeywordActionMessage(
+        t("growth.pageKeywordResearch.copied", { count: selected.length })
+      );
+    } catch {
+      setPageKeywordActionMessage(t("growth.pageKeywordResearch.copyFailed"));
+    }
+  }
+
+  function sendSelectedPageHypothesesToCompanion() {
+    const selected = (pageKeywordHypothesesQuery.data ?? []).filter(item =>
+      selectedPageHypothesisIds.has(item.id)
+    );
+    if (!selected.length) return;
+    setPageKeywordActionMessage("");
+    createCompanionHandoffMutation.mutate(
+      {
+        pageId,
+        productId: null,
+        keywordEvidenceIds: selected.map(item => item.id),
+        requestId: window.crypto.randomUUID(),
+      },
+      {
+        onSuccess: () =>
+          setPageKeywordActionMessage(
+            t("growth.pageKeywordResearch.handoffSent")
+          ),
+        onError: () =>
+          setPageKeywordActionMessage(
+            t("growth.pageKeywordResearch.handoffFailed")
+          ),
+      }
+    );
   }
 
   async function copySelectedKeywords() {
@@ -658,6 +871,7 @@ export default function SocialGrowth() {
   const dna = pageData?.dna;
   const inventory = pageData?.productInventory;
   const pageKeywords = pageData?.pageKeywords;
+  const topPageHashtags = pageKeywords?.topHashtags ?? [];
   const normalizedPageKeywordSearch = pageKeywordSearch
     .normalize("NFKC")
     .trim()
@@ -2131,6 +2345,253 @@ export default function SocialGrowth() {
                       hidden={activeProductTab !== "keywords"}
                     >
                       <VStack gap={3}>
+                        <Card>
+                          <VStack gap={3}>
+                            <Heading level={3}>
+                              {t("growth.pageKeywordResearch.title")}
+                            </Heading>
+                            <Text type="supporting">
+                              {t("growth.pageKeywordResearch.description")}
+                            </Text>
+                            {topPageHashtags.length ? (
+                              <Table
+                                data={topPageHashtags.map(item => ({
+                                  ...item,
+                                  kindText: t(
+                                    "growth.pageKeywords.kind.hashtag"
+                                  ),
+                                }))}
+                                idKey="id"
+                                density="compact"
+                                textOverflow="truncate"
+                                columns={[
+                                  {
+                                    key: "keyword",
+                                    header: t(
+                                      "growth.pageKeywordResearch.seeds"
+                                    ),
+                                  },
+                                  {
+                                    key: "postCount",
+                                    header: t("growth.pageKeywords.posts"),
+                                    renderCell: row =>
+                                      formatNumber(row.postCount),
+                                  },
+                                ]}
+                              />
+                            ) : (
+                              <Banner
+                                status="warning"
+                                title={t(
+                                  "growth.pageKeywordResearch.noHashtags"
+                                )}
+                              />
+                            )}
+                            <HStack gap={2} wrap="wrap" vAlign="center">
+                              <Button
+                                label={
+                                  generatePageKeywordRecommendationsMutation.isPending
+                                    ? t("growth.pageKeywordResearch.starting")
+                                    : t("growth.pageKeywordResearch.generate")
+                                }
+                                variant="primary"
+                                isDisabled={
+                                  !topPageHashtags.length ||
+                                  generatePageKeywordRecommendationsMutation.isPending ||
+                                  Boolean(pageKeywordResearchTask)
+                                }
+                                isLoading={
+                                  generatePageKeywordRecommendationsMutation.isPending ||
+                                  (pageKeywordResearchTask?.pageId === pageId &&
+                                    pageKeywordResearchTaskResultQuery.data
+                                      ?.status === "running")
+                                }
+                                onClick={generatePageKeywordRecommendations}
+                              />
+                              {pageKeywordResearchTask?.pageId === pageId ? (
+                                <Text type="supporting">
+                                  {t("growth.pageKeywordResearch.running")}
+                                </Text>
+                              ) : pageKeywordResearchTask ? (
+                                <Text type="supporting">
+                                  {t(
+                                    "growth.pageKeywordResearch.otherPageRunning",
+                                    {
+                                      page:
+                                        pages.find(
+                                          item =>
+                                            item.pageId ===
+                                            pageKeywordResearchTask.pageId
+                                        )?.pageName ??
+                                        String(pageKeywordResearchTask.pageId),
+                                    }
+                                  )}
+                                </Text>
+                              ) : null}
+                            </HStack>
+                            {pageKeywordResearchMessage ? (
+                              <Banner
+                                status={
+                                  pageKeywordResearchFailed
+                                    ? "error"
+                                    : generatePageKeywordRecommendationsMutation.isPending ||
+                                        pageKeywordResearchTask?.pageId ===
+                                          pageId
+                                      ? "info"
+                                      : "success"
+                                }
+                                title={t(
+                                  pageKeywordResearchFailed
+                                    ? "growth.pageKeywordResearch.failed"
+                                    : "growth.pageKeywordResearch.title"
+                                )}
+                                description={pageKeywordResearchMessage}
+                                endContent={
+                                  pageKeywordResearchFailed ? (
+                                    <Button
+                                      label={t(
+                                        "growth.pageKeywordResearch.generate"
+                                      )}
+                                      variant="secondary"
+                                      isDisabled={
+                                        !topPageHashtags.length ||
+                                        generatePageKeywordRecommendationsMutation.isPending
+                                      }
+                                      onClick={
+                                        generatePageKeywordRecommendations
+                                      }
+                                    />
+                                  ) : undefined
+                                }
+                              />
+                            ) : null}
+                            {pageKeywordHypothesesQuery.isError ? (
+                              <Banner
+                                status="error"
+                                title={t("growth.keyword.loadFailed")}
+                              />
+                            ) : null}
+                            {pageKeywordHypothesesQuery.data?.length ? (
+                              <Table
+                                data={pageKeywordHypothesesQuery.data.map(
+                                  item => {
+                                    const kind =
+                                      item.evidenceRef.recommendationKind ===
+                                      "hashtag"
+                                        ? "hashtag"
+                                        : "keyword";
+                                    const rationale =
+                                      typeof item.evidenceRef.rationale ===
+                                      "string"
+                                        ? item.evidenceRef.rationale
+                                        : "";
+                                    return {
+                                      ...item,
+                                      kindText: t(
+                                        `growth.pageKeywordResearch.kind.${kind}`
+                                      ),
+                                      rationaleText: rationale || "—",
+                                      evidenceText: t(
+                                        "growth.pageKeywordResearch.hypothesis"
+                                      ),
+                                    };
+                                  }
+                                )}
+                                idKey="id"
+                                density="compact"
+                                textOverflow="truncate"
+                                columns={[
+                                  {
+                                    key: "keyword",
+                                    header: t("growth.keyword.keyword"),
+                                    renderCell: row => (
+                                      <VStack gap={1}>
+                                        <Text>{row.keyword}</Text>
+                                        <Text type="supporting">
+                                          {row.kindText} · {row.evidenceText}
+                                        </Text>
+                                      </VStack>
+                                    ),
+                                  },
+                                  {
+                                    key: "rationaleText",
+                                    header: t(
+                                      "growth.pageKeywordResearch.rationale"
+                                    ),
+                                  },
+                                  {
+                                    key: "id",
+                                    header: t(
+                                      "growth.pageKeywordResearch.select"
+                                    ),
+                                    renderCell: row => (
+                                      <Button
+                                        label={
+                                          selectedPageHypothesisIds.has(row.id)
+                                            ? t(
+                                                "growth.pageKeywordResearch.selected"
+                                              )
+                                            : t(
+                                                "growth.pageKeywordResearch.select"
+                                              )
+                                        }
+                                        variant={
+                                          selectedPageHypothesisIds.has(row.id)
+                                            ? "primary"
+                                            : "secondary"
+                                        }
+                                        size="sm"
+                                        onClick={() =>
+                                          togglePageHypothesisSelection(row.id)
+                                        }
+                                      />
+                                    ),
+                                  },
+                                ]}
+                              />
+                            ) :
+                            !pageKeywordHypothesesQuery.isLoading &&
+                              !pageKeywordResearchFailed &&
+                              pageKeywordResearchTask?.pageId !== pageId ? (
+                              <Text type="supporting">
+                                {t(
+                                  "growth.pageKeywordResearch.noRecommendations"
+                                )}
+                              </Text>
+                            ) : null}
+                            {selectedPageHypothesisIds.size ? (
+                              <HStack gap={2} wrap="wrap">
+                                <Button
+                                  label={t("growth.pageKeywordResearch.copy", {
+                                    count: selectedPageHypothesisIds.size,
+                                  })}
+                                  variant="secondary"
+                                  icon={<Copy />}
+                                  onClick={() =>
+                                    void copySelectedPageHypotheses()
+                                  }
+                                />
+                                <Button
+                                  label={t(
+                                    "growth.pageKeywordResearch.sendCompanion"
+                                  )}
+                                  variant="primary"
+                                  isLoading={
+                                    createCompanionHandoffMutation.isPending
+                                  }
+                                  onClick={
+                                    sendSelectedPageHypothesesToCompanion
+                                  }
+                                />
+                              </HStack>
+                            ) : null}
+                            {pageKeywordActionMessage ? (
+                              <Text type="supporting">
+                                {pageKeywordActionMessage}
+                              </Text>
+                            ) : null}
+                          </VStack>
+                        </Card>
                         <Heading level={2}>
                           {t("growth.pageKeywords.title")}
                         </Heading>

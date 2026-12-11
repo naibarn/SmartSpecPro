@@ -14,6 +14,7 @@ import {
   socialGrowthTrackedProductKeywords,
   socialPostAnalyticsSnapshots,
   socialPosts,
+  workerJobs,
 } from "../../../drizzle/schema";
 import type {
   SocialGrowthKeywordEvidenceItem,
@@ -21,9 +22,15 @@ import type {
   SocialGrowthProductControlState,
   SocialGrowthProductOpportunity,
 } from "../../../shared/socialGrowth";
+import { socialGrowthPageKeywordResearchResultSchema } from "../../../shared/socialGrowth";
 import { getDb } from "../../db";
 import { listSocialAnalyticsPages } from "../socialAnalyticsService";
 import { getSocialGrowthPage } from "../socialGrowthService";
+import {
+  getSkillByIdAsync,
+  syncSingleSkillIfChanged,
+} from "../skillRegistry";
+import { startSkillTask } from "../skillExecutor";
 import {
   matchTrackedProductKeywords,
   normalizeTrackedProductKeyword,
@@ -42,6 +49,8 @@ type ProductRow = {
 
 type ProductControlRow = typeof socialGrowthProductControls.$inferSelect;
 type KeywordEvidenceRow = typeof socialGrowthKeywordEvidence.$inferSelect;
+
+const PAGE_KEYWORD_RESEARCH_SKILL_ID = "social-growth-keyword-researcher";
 
 function jsonRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -366,7 +375,7 @@ async function writeKeywordEvidence(input: {
   tenantId: string;
   userId: number;
   pageId: number;
-  productId: string;
+  productId: string | null;
   keyword: string;
   sourceKind: SocialGrowthKeywordSourceKind;
   provider?: string | null;
@@ -547,6 +556,365 @@ export async function researchSocialGrowthProductKeywords(input: {
     );
   }
   return result;
+}
+
+export async function startSocialGrowthPageKeywordResearch(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  requestId: string;
+  locale: "th-TH" | "en-US";
+}) {
+  await requirePageAccess(input);
+  const page = await getSocialGrowthPage(input);
+  const seedHashtags = page.pageKeywords.topHashtags.map(term => ({
+    hashtag: term.keyword,
+    postCount: term.postCount,
+  }));
+  if (!seedHashtags.length) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message:
+        "No observed Page hashtags are available yet. Add hashtags to published post captions, then refresh Page data and try again.",
+    });
+  }
+
+  const syncResult = await syncSingleSkillIfChanged(
+    PAGE_KEYWORD_RESEARCH_SKILL_ID
+  );
+  if (syncResult.error) {
+    throw new TRPCError({
+      code: "SERVICE_UNAVAILABLE",
+      message:
+        "Page keyword research is unavailable because its AI Skill could not be loaded.",
+    });
+  }
+  const skill = await getSkillByIdAsync(PAGE_KEYWORD_RESEARCH_SKILL_ID);
+  if (!skill || skill.executionMode !== "llm-only") {
+    throw new TRPCError({
+      code: "SERVICE_UNAVAILABLE",
+      message:
+        "Page keyword research is unavailable because its registered AI Skill is not ready.",
+    });
+  }
+
+  const pageCategory = page.page.readiness?.pageCategory ?? null;
+  const pagePositioning = page.growthStrategy.strategy.positioning;
+  const researchRunId = stableKey([
+    input.tenantId,
+    input.userId,
+    input.pageId,
+    input.requestId,
+  ]);
+  const prompt = [
+    `Research new product-search keywords and hashtags for this social Page. Respond in ${input.locale === "th-TH" ? "Thai" : "English"}.`,
+    "Use the observed Page hashtags below as the main relevance signals. Suggest related product categories, use cases, and search phrases that could help a person find new products aligned with this Page.",
+    "Do not require an existing product. Do not claim search volume, sales, popularity, or performance; these suggestions are hypotheses only.",
+    "Do not repeat any seed hashtag. Return at most 12 useful, distinct recommendations. Hashtags must be a single token beginning with #; keywords may contain spaces.",
+    'Return only one JSON object with this exact shape: {"recommendations":[{"term":"...","kind":"keyword|hashtag","rationale":"..."}]}',
+  ].join("\n");
+  const { taskId, created } = await startSkillTask(
+    skill,
+    {
+      prompt,
+      runId: researchRunId,
+      extraParams: {
+        pageId: input.pageId,
+        requestId: input.requestId,
+        locale: input.locale,
+        pageName: page.page.pageName,
+        pageCategory,
+        pagePositioning,
+        topHashtags: seedHashtags,
+        analyzedPublishedPostCount:
+          page.pageKeywords.analyzedPublishedPostCount,
+        historyCapped: page.pageKeywords.historyCapped,
+      },
+    },
+    input.userId,
+    input.tenantId,
+    "",
+    {
+      idempotencyKey: `growth-page-keywords:${researchRunId}`,
+      activeDedupeKey: `growth-page-keywords:${input.userId}:${input.pageId}`,
+    }
+  );
+  const [job] = await requireDb()
+    .select({ inputJson: workerJobs.inputJson })
+    .from(workerJobs)
+    .where(
+      and(
+        eq(workerJobs.id, taskId),
+        eq(workerJobs.tenantId, input.tenantId),
+        eq(workerJobs.requestedByUserId, input.userId)
+      )
+    )
+    .limit(1);
+  if (!job) {
+    throw new TRPCError({
+      code: "SERVICE_UNAVAILABLE",
+      message:
+        "The analysis job could not be reconciled. Refresh the Page and check its task status before retrying.",
+    });
+  }
+  const jobInput = jsonRecord(job?.inputJson);
+  const params = jsonRecord(jobInput.params);
+  const extraParams = jsonRecord(params.extraParams);
+  if (
+    jobInput.skillId !== PAGE_KEYWORD_RESEARCH_SKILL_ID ||
+    Number(extraParams.pageId) !== input.pageId ||
+    typeof extraParams.requestId !== "string"
+  ) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "The analysis job could not be reconciled with this Page.",
+    });
+  }
+  const actualSeedHashtags = Array.isArray(extraParams.topHashtags)
+    ? extraParams.topHashtags
+        .map(entry => jsonRecord(entry))
+        .filter(
+          entry =>
+            typeof entry.hashtag === "string" &&
+            typeof entry.postCount === "number"
+        )
+        .map(entry => ({
+          hashtag: String(entry.hashtag),
+          postCount: Number(entry.postCount),
+        }))
+    : seedHashtags;
+  return {
+    taskId,
+    requestId: extraParams.requestId,
+    seedHashtags: actualSeedHashtags,
+    reused: !created,
+  };
+}
+
+function normalizePageKeywordRecommendation(
+  rawTerm: string,
+  kind: "keyword" | "hashtag"
+) {
+  const trimmed = rawTerm.normalize("NFKC").replace(/\s+/gu, " ").trim();
+  const withoutPrefix = trimmed.replace(/^#+\s*/u, "");
+  if (!withoutPrefix || (kind === "hashtag" && /\s/u.test(withoutPrefix))) {
+    return null;
+  }
+  const term = kind === "hashtag" ? `#${withoutPrefix}` : withoutPrefix;
+  return {
+    term: term.slice(0, 160),
+    normalized: withoutPrefix.toLocaleLowerCase(),
+  };
+}
+
+function parsePageKeywordSkillResult(value: unknown) {
+  const result = jsonRecord(value);
+  const message = textValue(result.message) ?? textValue(result.content);
+  if (!message) {
+    throw new TRPCError({
+      code: "BAD_GATEWAY",
+      message:
+        "The AI Skill returned no recommendations. Please run the analysis again.",
+    });
+  }
+  const unfenced = message
+    .trim()
+    .replace(/^```(?:json)?\s*/iu, "")
+    .replace(/\s*```$/u, "");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(unfenced);
+  } catch {
+    const objectText = unfenced.match(/\{[\s\S]*\}/u)?.[0];
+    try {
+      parsed = objectText ? JSON.parse(objectText) : null;
+    } catch {
+      parsed = null;
+    }
+  }
+  const validated =
+    socialGrowthPageKeywordResearchResultSchema.safeParse(parsed);
+  if (!validated.success) {
+    throw new TRPCError({
+      code: "BAD_GATEWAY",
+      message:
+        "The AI Skill response could not be read. Please run the analysis again.",
+    });
+  }
+  return validated.data;
+}
+
+export async function completeSocialGrowthPageKeywordResearch(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  taskId: string;
+  requestId: string;
+}) {
+  await requirePageAccess(input);
+  const db = requireDb();
+  const [job] = await db
+    .select({
+      status: workerJobs.status,
+      inputJson: workerJobs.inputJson,
+      outputJson: workerJobs.outputJson,
+    })
+    .from(workerJobs)
+    .where(
+      and(
+        eq(workerJobs.id, input.taskId),
+        eq(workerJobs.tenantId, input.tenantId),
+        eq(workerJobs.requestedByUserId, input.userId),
+        eq(workerJobs.jobType, "skill.execute")
+      )
+    )
+    .limit(1);
+  if (!job) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "The keyword research task is not available for this Page.",
+    });
+  }
+  const jobInput = jsonRecord(job.inputJson);
+  const params = jsonRecord(jobInput.params);
+  const extraParams = jsonRecord(params.extraParams);
+  if (
+    jobInput.skillId !== PAGE_KEYWORD_RESEARCH_SKILL_ID ||
+    Number(extraParams.pageId) !== input.pageId ||
+    extraParams.requestId !== input.requestId
+  ) {
+    throw new TRPCError({
+      code: "FORBIDDEN",
+      message: "The keyword research task does not match this Page request.",
+    });
+  }
+  if (job.status !== "succeeded" && job.status !== "completed") {
+    if (["failed", "cancelled", "canceled", "expired"].includes(job.status)) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message:
+          "The AI Skill could not complete this analysis. Check the AI provider and available credits, then retry.",
+      });
+    }
+    return { status: "running" as const, recommendations: [] };
+  }
+
+  const output = jsonRecord(job.outputJson);
+  const skillResult = jsonRecord(output.skillExecutionResult);
+  if (skillResult.success !== true) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message:
+        "The AI Skill could not complete this analysis. Check the AI provider and available credits, then retry.",
+    });
+  }
+  const parsed = parsePageKeywordSkillResult(skillResult);
+  const seedHashtags = Array.isArray(extraParams.topHashtags)
+    ? extraParams.topHashtags
+        .map(entry => jsonRecord(entry))
+        .filter(
+          entry =>
+            typeof entry.hashtag === "string" &&
+            typeof entry.postCount === "number"
+        )
+        .map(entry => ({
+          hashtag: String(entry.hashtag),
+          postCount: Number(entry.postCount),
+        }))
+    : [];
+  const seedTerms = new Set(
+    seedHashtags.map(seed =>
+      seed.hashtag.replace(/^#+/u, "").normalize("NFKC").toLocaleLowerCase()
+    )
+  );
+  const deduped = new Map<
+    string,
+    { term: string; kind: "keyword" | "hashtag"; rationale: string | null }
+  >();
+  for (const recommendation of parsed.recommendations) {
+    const normalized = normalizePageKeywordRecommendation(
+      recommendation.term,
+      recommendation.kind
+    );
+    if (
+      !normalized ||
+      seedTerms.has(normalized.normalized) ||
+      deduped.has(`${recommendation.kind}:${normalized.normalized}`)
+    ) {
+      continue;
+    }
+    deduped.set(`${recommendation.kind}:${normalized.normalized}`, {
+      term: normalized.term,
+      kind: recommendation.kind,
+      rationale: recommendation.rationale?.trim().slice(0, 300) || null,
+    });
+  }
+  if (!deduped.size) {
+    throw new TRPCError({
+      code: "BAD_GATEWAY",
+      message:
+        "The AI Skill did not suggest any new keywords. Please retry the analysis.",
+    });
+  }
+
+  const saved: SocialGrowthKeywordEvidenceItem[] = [];
+  for (const [normalizedKind, recommendation] of deduped) {
+    saved.push(
+      await writeKeywordEvidence({
+        tenantId: input.tenantId,
+        userId: input.userId,
+        pageId: input.pageId,
+        productId: null,
+        keyword: recommendation.term,
+        sourceKind: "llm_hypothesis",
+        provider: PAGE_KEYWORD_RESEARCH_SKILL_ID,
+        locale:
+          typeof extraParams.locale === "string" ? extraParams.locale : null,
+        evidenceRef: {
+          generator: PAGE_KEYWORD_RESEARCH_SKILL_ID,
+          taskId: input.taskId,
+          requestId: input.requestId,
+          recommendationKind: recommendation.kind,
+          rationale: recommendation.rationale,
+          seedHashtags,
+          popularityStatus: "not_measured",
+        },
+        observedMetrics: null,
+        idempotencyKey: `growth-page-keyword:${stableKey([
+          input.tenantId,
+          input.userId,
+          input.pageId,
+          input.taskId,
+          normalizedKind,
+        ])}`,
+      })
+    );
+  }
+  return { status: "completed" as const, recommendations: saved };
+}
+
+export async function listSocialGrowthPageKeywordHypotheses(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+}) {
+  await requirePageAccess(input);
+  const db = requireDb();
+  const rows = await db
+    .select()
+    .from(socialGrowthKeywordEvidence)
+    .where(
+      and(
+        eq(socialGrowthKeywordEvidence.tenantId, input.tenantId),
+        eq(socialGrowthKeywordEvidence.userId, input.userId),
+        eq(socialGrowthKeywordEvidence.pageId, input.pageId),
+        isNull(socialGrowthKeywordEvidence.productId),
+        eq(socialGrowthKeywordEvidence.sourceKind, "llm_hypothesis")
+      )
+    )
+    .orderBy(desc(socialGrowthKeywordEvidence.createdAt))
+    .limit(100);
+  return rows.map(keywordEvidenceReadModel);
 }
 
 export async function linkMarketplaceKeywordDiscovery(input: {
