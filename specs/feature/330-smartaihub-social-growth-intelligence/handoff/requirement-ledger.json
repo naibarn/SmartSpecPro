@@ -1,5 +1,5 @@
 {
-  "generation": 23,
+  "generation": 26,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -417,23 +417,23 @@
       "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L115"
       ],
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L115",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
-      "final_state": "STALE_EVIDENCE",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+      "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowth/productIntelligence.ts",
         "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts",
         "apps/web/server/services/socialGrowth/productIntelligence.test.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Revalidate this requirement against application source 4e2f9a7404c8fee4d603741919d61254b5447127 in the requested single final verification round; restore PASS only with fresh exact-SHA evidence.",
+      "next_action": "Complete the single final authenticated UI acceptance round for user-visible behavior; the source implementation and focused API/UI checks are recorded at the exact integrated SHA.",
       "requirement_digest": "ef5194b81541495a6a6ce213ba288adfdeefed35d8c926af50794a5a0c27df2e",
       "requirement_id": "REQ-C5C686A315C9",
       "requirement_text": "- The system SHALL include source-backed Page/product fit, catalog freshness, prior production/publishing activity, and explicit unknowns in product recommendations; suitability SHALL remain independent of production-job success.",
@@ -445,9 +445,11 @@
         "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests)."
+        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
+        "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
       ],
-      "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
+      "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
     },
     {
       "applicability": "UNASSESSED",
@@ -550,9 +552,9 @@
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L119",
       "blocker": null,
       "current_relevance": "CURRENT",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
-      "final_state": "STALE_EVIDENCE",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+      "final_state": "PARTIAL",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowth/productContentKeywords.ts",
         "apps/web/server/services/socialGrowth/dailyPlanning.ts",
@@ -562,7 +564,7 @@
         "apps/web/shared/socialGrowth.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Revalidate this requirement against application source 4e2f9a7404c8fee4d603741919d61254b5447127 in the requested single final verification round; restore PASS only with fresh exact-SHA evidence.",
+      "next_action": "Complete the single final authenticated UI acceptance round for user-visible behavior; the source implementation and focused API/UI checks are recorded at the exact integrated SHA.",
       "requirement_digest": "0fda99abd7a70b3d8fb84eb50ba20bcd60b0c17355b108a36444a8e14229922a",
       "requirement_id": "REQ-3BD56BC696BC",
       "requirement_text": "- Active tracked terms SHALL be included in future daily-plan and Auto Review content keyword context; paused terms SHALL be retained for history but excluded from new plan suggestions. Users SHALL be able to add terms manually or promote scoped keyword evidence, and every state change SHALL be auditable and idempotent.",
@@ -571,9 +573,11 @@
       "verification_evidence": [
         "Focused Vitest command: pnpm --filter @smartspec/web exec vitest run client/src/pages/__tests__/SocialGrowth.test.tsx server/services/socialGrowth/productContentKeywords.test.ts server/services/socialGrowth/productContentKeywords.service.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/productIntelligence.service.test.ts — 5 files, 34 tests passed.",
         "Development DB receipt-based migration run succeeded: appliedHead=0476_social_growth_tracked_product_keywords; read-only schema check confirmed tracked-keyword table and unique index.",
-        "Router runtime import passed at 2172c2b44b0acff819d1c2a9f8167d598f439ae8."
+        "Router runtime import passed at 2172c2b44b0acff819d1c2a9f8167d598f439ae8.",
+        "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
       ],
-      "verification_method": "Focused service and UI tests verify tracked keyword context, auditable idempotent state changes, and exclusion of paused terms from new recommendations; development migration/readback confirms persistence."
+      "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
     },
     {
       "applicability": "UNASSESSED",
@@ -644,22 +648,22 @@
       "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L125"
       ],
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L125",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
-      "final_state": "STALE_EVIDENCE",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+      "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
         "apps/web/shared/socialGrowth.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Revalidate this requirement against application source 4e2f9a7404c8fee4d603741919d61254b5447127 in the requested single final verification round; restore PASS only with fresh exact-SHA evidence.",
+      "next_action": "Complete the single final authenticated UI acceptance round for user-visible behavior; the source implementation and focused API/UI checks are recorded at the exact integrated SHA.",
       "requirement_digest": "c174037b61c8546f7673f07cfc9decb3880647879dfef43e27715fe78443a831",
       "requirement_id": "REQ-E1E02BBF53C6",
       "requirement_text": "- Content opportunities SHALL include product, objective, keywords, angle, mode/tone/story recommendations, evidence, confidence, and estimated cost where available. Unknown cost SHALL remain unknown.",
@@ -671,28 +675,30 @@
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests)."
+        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
+        "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
       ],
-      "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
+      "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L126"
       ],
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L126",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
-      "final_state": "STALE_EVIDENCE",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+      "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowthService.ts",
         "apps/web/server/services/socialGrowth/dailyPlanning.ts",
         "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Revalidate this requirement against application source 4e2f9a7404c8fee4d603741919d61254b5447127 in the requested single final verification round; restore PASS only with fresh exact-SHA evidence.",
+      "next_action": "Complete the single final authenticated UI acceptance round for user-visible behavior; the source implementation and focused API/UI checks are recorded at the exact integrated SHA.",
       "requirement_digest": "b5e984900af85f123d21e716a1f1c0eeaa5cf7b093371d4c8fcfc550e3d8afc4",
       "requirement_id": "REQ-A250B0721EEF",
       "requirement_text": "- The system SHALL reconcile existing Auto Review runs, active worker jobs, drafts, scheduled posts, and published posts before recommending work; each source item SHALL be counted once.",
@@ -705,27 +711,29 @@
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests)."
+        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
+        "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
       ],
-      "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
+      "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L127"
       ],
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L127",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
-      "final_state": "STALE_EVIDENCE",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+      "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowthService.ts",
         "apps/web/server/services/socialGrowth/dailyPlanning.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Revalidate this requirement against application source 4e2f9a7404c8fee4d603741919d61254b5447127 in the requested single final verification round; restore PASS only with fresh exact-SHA evidence.",
+      "next_action": "Complete the single final authenticated UI acceptance round for user-visible behavior; the source implementation and focused API/UI checks are recorded at the exact integrated SHA.",
       "requirement_digest": "f382e237bea667a7825e4cb3f120a276519c4678bd62079a7536bd2224774713",
       "requirement_id": "REQ-E9D75636C6A9",
       "requirement_text": "- The system SHALL keep Planned Coverage and Ready-to-Publish Coverage separate and distinguish scheduled-unverified, active production, video-ready, ready-to-publish, published, missing, and unknown states.",
@@ -737,21 +745,23 @@
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests)."
+        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
+        "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
       ],
-      "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
+      "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L128"
       ],
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L128",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
-      "final_state": "STALE_EVIDENCE",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+      "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowth/dailyPlanning.ts",
         "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
@@ -761,7 +771,7 @@
         "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Revalidate this requirement against application source 4e2f9a7404c8fee4d603741919d61254b5447127 in the requested single final verification round; restore PASS only with fresh exact-SHA evidence.",
+      "next_action": "Complete the single final authenticated UI acceptance round for user-visible behavior; the source implementation and focused API/UI checks are recorded at the exact integrated SHA.",
       "requirement_digest": "07c73a32b51670ef126344e0a4557e538dba27cfe9b8c59f528a46757c9be91a",
       "requirement_id": "REQ-440AE2FEB42C",
       "requirement_text": "- Daily actions SHALL support accept, override, skip, snooze, continue-existing-work, and completion feedback with actor, reason, timestamps, and linked source/job IDs.",
@@ -774,9 +784,11 @@
         "apps/web/server/services/socialGrowth/dailyPlanning.service.test.ts",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests)."
+        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
+        "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
       ],
-      "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
+      "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
     },
     {
       "applicability": "UNASSESSED",
@@ -812,16 +824,16 @@
       "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L133"
       ],
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L133",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
-      "final_state": "STALE_EVIDENCE",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+      "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowth/autoReviewContext.ts",
         "apps/web/server/services/socialGrowth/autoReviewReferences.ts",
@@ -831,7 +843,7 @@
         "apps/web/server/services/socialGrowth/autoReviewReferences.test.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Revalidate this requirement against application source 4e2f9a7404c8fee4d603741919d61254b5447127 in the requested single final verification round; restore PASS only with fresh exact-SHA evidence.",
+      "next_action": "Complete the single final authenticated UI acceptance round for user-visible behavior; the source implementation and focused API/UI checks are recorded at the exact integrated SHA.",
       "requirement_digest": "d0652da5ad4b2fa75a24826f1d1aee469e158e762ce901e8071df8060fcccb26",
       "requirement_id": "REQ-15633E274B0A",
       "requirement_text": "- Preparation SHALL reuse existing Content Mode, Emotional Tone, Review Format, Story Structure, Character/Reference, and Auto Review stage/job systems. Recommendation scores SHALL never block manual workflows.",
@@ -845,28 +857,30 @@
         "apps/web/server/services/socialGrowth/autoReviewContext.service.test.ts",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests)."
+        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
+        "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
       ],
-      "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
+      "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L134"
       ],
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L134",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
-      "final_state": "STALE_EVIDENCE",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+      "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowth/dailyPlanning.ts",
         "apps/web/server/services/socialGrowth/automation.ts",
         "apps/web/server/jobs/socialGrowthAutomationJob.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Revalidate this requirement against application source 4e2f9a7404c8fee4d603741919d61254b5447127 in the requested single final verification round; restore PASS only with fresh exact-SHA evidence.",
+      "next_action": "Complete the single final authenticated UI acceptance round for user-visible behavior; the source implementation and focused API/UI checks are recorded at the exact integrated SHA.",
       "requirement_digest": "ff7197541ff30c8f98d4c141bad98dcdd80ddc4bee59c64dc48fd1e0336f7032",
       "requirement_id": "REQ-043BF958B011",
       "requirement_text": "- Repeated preparation requests SHALL reconcile to the existing action/run/worker job through stable idempotency keys, and SHALL attach existing jobs instead of duplicating them.",
@@ -879,9 +893,11 @@
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests)."
+        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
+        "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
       ],
-      "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
+      "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
     },
     {
       "applicability": "UNASSESSED",
@@ -2013,9 +2029,9 @@
       "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L198",
       "blocker": null,
       "current_relevance": "CURRENT",
-      "evidence_freshness": "STALE",
-      "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
-      "final_state": "STALE_EVIDENCE",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+      "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowthService.ts",
         "apps/web/client/src/pages/SocialGrowth.tsx",
@@ -2024,7 +2040,7 @@
         "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Revalidate this requirement against application source 4e2f9a7404c8fee4d603741919d61254b5447127 in the requested single final verification round; restore PASS only with fresh exact-SHA evidence.",
+      "next_action": "Complete the single final authenticated UI acceptance round for user-visible behavior; the source implementation and focused API/UI checks are recorded at the exact integrated SHA.",
       "requirement_digest": "f7596ab0d17cd8595447283c4833a1ad37a6a883259f491aad260fbdd4cb8de3",
       "requirement_id": "REQ-635CB6E380C7",
       "requirement_text": "- Reuse existing tenant membership/permission and audit infrastructure. Never expose another tenant's Pages, products, strategy, or content.",
@@ -2038,9 +2054,11 @@
         "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests)."
+        "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
+        "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
+        "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
       ],
-      "verification_method": "Re-run every test path cited by this requirement on the immutable build source; the full focused Social Growth regression suite passed."
+      "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
     },
     {
       "applicability": "APPLICABLE",

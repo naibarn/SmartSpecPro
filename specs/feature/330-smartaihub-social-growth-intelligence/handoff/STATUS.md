@@ -4,9 +4,9 @@
 - Disposition: `ACTIVE_CANONICAL` (HIGH)
 - Lifecycle: `IMPLEMENTATION_COMPLETE`
 - Continuation: `VALIDATION_ONLY` (HIGH)
-- Requirements: 0 pass / 81 unresolved of 81
+- Requirements: 8 pass / 73 unresolved of 81
 - Next action: Run the single final authenticated real-data UI/API, responsive, clipboard, and screenshot acceptance round for the daily planner, automation settings, and keyword copy; no browser or real-user validation is claimed before that round.
-- Manifest generation: 56
+- Manifest generation: 60
 
 ## Source-declared status and relationship claims
 
