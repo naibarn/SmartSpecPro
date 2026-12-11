@@ -85,13 +85,13 @@
     },
     "section-11-relevant-daily-plan-generation": {
       "status": "checkpointed",
-      "next_action": "Migration 0479 and exact-SHA legacy-debian-dev deployment are verified. Keep the single final authenticated browser round pending.",
+      "next_action": "Top up daily product recommendations to the saved target without double-counting posts linked to active actions; focused tests pass.",
       "checkpoint_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
       "merged_main_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397"
     },
     "section-12-approved-day-auto-review": {
       "status": "checkpointed",
-      "next_action": "Per-day approval and linked Auto Review are implemented and deployed. Keep the single final authenticated browser round pending.",
+      "next_action": "Support approving one, multiple selected, or all eligible product actions for a single local date; focused tests pass.",
       "checkpoint_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
       "merged_main_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397"
     }
@@ -105,11 +105,11 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 57,
-  "updated_at": "2026-12-11T08:05:52.103537+00:00",
+  "generation": 63,
+  "updated_at": "2026-12-11T09:05:26.280997+00:00",
   "progress": {
     "active_section": "section-12-approved-day-auto-review",
-    "next_action": "Per-day approval and linked Auto Review are implemented and deployed. Keep the single final authenticated browser round pending.",
+    "next_action": "Support approving one, multiple selected, or all eligible product actions for a single local date; focused tests pass.",
     "merged_main_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
     "gaps": [
       "Final authenticated browser acceptance attempted once after release; Orca computer sidecar exited with code 1 and Linux accessibility/screenshots are unsupported, so no authenticated page or screenshot was captured. Wait for an authorized DEV session and functioning browser capability; do not retry an unchanged provider or alter credentials/2FA."

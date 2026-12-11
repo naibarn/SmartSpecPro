@@ -183,7 +183,16 @@ export const socialGrowthApproveDailyPlanDaySchema = z.object({
   pageId: z.number().int().positive(),
   planId: z.string().uuid(),
   localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+  actionIds: z.array(z.string().uuid()).min(1).max(10).optional(),
   requestId: z.string().uuid(),
+}).superRefine((input, ctx) => {
+  if (input.actionIds && new Set(input.actionIds).size !== input.actionIds.length) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["actionIds"],
+      message: "Selected action IDs must be unique",
+    });
+  }
 });
 
 export const socialGrowthDailyPlanDayApprovalResultSchema = z.object({

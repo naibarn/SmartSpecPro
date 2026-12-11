@@ -348,6 +348,69 @@ describe("Social Growth daily planning service", () => {
     });
   });
 
+  it("fills remaining daily product slots when a prior plan already has one active item", async () => {
+    const currentCoverage = { ...coverageDay, planned: 9 };
+    const products = Array.from({ length: 10 }, (_, index) => ({
+      ...product,
+      productId: `decor-${index + 1}`,
+      productName: `Decor product ${index + 1}`,
+      pageState: index === 0 ? "previously_produced" : "new_to_page",
+      recommendation: index === 0 ? "rotate_content_angle" : "try_new_product",
+      matchingPageTerms: ["ตกแต่งบ้าน"],
+    }));
+    const activeAction = actionRow({
+      id: "active-action-1",
+      planId: "old-plan",
+      productId: "decor-1",
+      localDate: "2026-12-11",
+    });
+    const plan = {
+      id: "plan-2", tenantId: "tenant-a", pageId: 7, requestedByUserId: 21,
+      startDate: "2026-12-11", horizonDays: 0, timezone: "Asia/Bangkok",
+      timezoneSource: "connection",
+      sourceFreshnessJson: { analytics: "fresh", catalog: "fresh", coverage: [currentCoverage] },
+      sourceDigest: "digest-2", requestId: "request-2",
+      generatedAt: new Date("2026-12-10T17:30:00.000Z"),
+    };
+    const planActions = [activeAction, ...Array.from({ length: 9 }, (_, index) =>
+      actionRow({ id: `new-action-${index + 1}`, productId: `decor-${index + 2}` })
+    )];
+    const db = createDb(
+      [
+        [],
+        [{ maxPreparationsPerDay: 10 }],
+        [], // keyword evidence
+        [], // active tracked keywords
+        [], // scheduled posts
+        [], // existing Auto Review runs
+        [activeAction], // active Social Growth actions
+        planActions, // plan read model
+      ],
+      [[plan], ...Array.from({ length: 9 }, (_, index) => [{ id: `new-action-${index + 1}` }])]
+    );
+    mocks.getDb.mockReturnValue(db);
+    mocks.getPage.mockResolvedValue({
+      ...pageResult(),
+      pageKeywords: { topHashtags: [{ keyword: "#ตกแต่งบ้าน" }] },
+      coverage: [currentCoverage],
+      contentMemory: { items: [] },
+    });
+    mocks.listProductOpportunities.mockResolvedValue(products);
+
+    const result = await generateSocialGrowthDailyPlan({
+      tenantId: "tenant-a", userId: 21, pageId: 7,
+      requestId: "request-2", horizonDays: 0,
+    });
+
+    const newProductActions = db.insertedValues.filter(value =>
+      (value as Record<string, unknown>).actionType === "create_content"
+    ) as Array<Record<string, unknown>>;
+    expect(newProductActions).toHaveLength(9);
+    expect(new Set(newProductActions.map(action => action.productId)).size).toBe(9);
+    expect(newProductActions.map(action => action.productId)).not.toContain("decor-1");
+    expect(result.id).toBe("plan-2");
+  });
+
   it("records an accepted action with actor and source audit fields and replays the same request idempotently", async () => {
     const current = actionRow();
     const updated = actionRow({

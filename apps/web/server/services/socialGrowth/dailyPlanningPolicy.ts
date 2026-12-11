@@ -34,6 +34,11 @@ type ExistingWorkInput = {
   status: string;
 };
 
+type ExistingPlanActionInput = {
+  localDate: string;
+  productId: string;
+};
+
 type RecentContentInput = {
   productId?: string | null;
   contentAngle?: string | null;
@@ -285,6 +290,7 @@ export function buildSocialGrowthDailyActionDrafts(input: {
   timezone: string;
   coverage: CoverageInput[];
   products: ProductInput[];
+  existingPlanActions?: ExistingPlanActionInput[];
   existingWork: ExistingWorkInput[];
   modeDistribution: Record<string, number>;
   recentContent: RecentContentInput[];
@@ -355,15 +361,32 @@ export function buildSocialGrowthDailyActionDrafts(input: {
       });
       if (hasUnverifiedWork) continue;
     }
-    const remainingSlots = sourceRefs.length > 0 && knownWorkCount === 0
-      ? 0
-      : Math.max(0, targetPostsPerDay - knownWorkCount);
+    // The configured target counts product actions. Historical and scheduled
+    // Page posts remain coverage context; active plan items and linked current
+    // work are the only items that consume recommendation slots.
+    const existingProductActions = (input.existingPlanActions ?? []).filter(
+      action => action.localDate === day.date
+    );
+    const existingPlanProductIds = new Set(
+      existingProductActions.map(action => action.productId)
+    );
+    const linkedWorkSlots = new Set(sourceRefs
+      .filter(ref => !ref.productId || !existingPlanProductIds.has(ref.productId))
+      .map(ref => ref.productId
+        ? `product:${ref.productId}`
+        : `${ref.sourceType}:${ref.sourceId}`
+      )).size;
+    const remainingSlots = Math.max(
+      0,
+      targetPostsPerDay - existingProductActions.length - linkedWorkSlots
+    );
     if (remainingSlots === 0) continue;
 
     const usedProductIds = new Set(
-      sourceRefs
-        .map(ref => ref.productId)
-        .filter((productId): productId is string => Boolean(productId))
+      [
+        ...sourceRefs.map(ref => ref.productId),
+        ...existingProductActions.map(action => action.productId),
+      ].filter((productId): productId is string => Boolean(productId))
     );
     const mode = recommendMode(input.modeDistribution);
     const analyticsKnown =

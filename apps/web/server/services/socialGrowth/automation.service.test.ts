@@ -237,6 +237,67 @@ describe("Social Growth automation execution-time checks", () => {
     expect(db.insertedValues.map(value => value.eventType)).toContain("day_approval_auto_review_submitted");
   });
 
+  it("approves only the selected product actions within the requested day", async () => {
+    const currentSetting = { ...setting(), maxPreparationsPerDay: 10, maxEstimatedCreditsPerDay: 100 };
+    const planId = "00000000-0000-4000-8000-000000000030";
+    const action1 = {
+      id: "00000000-0000-4000-8000-000000000020",
+      tenantId: "tenant-a", pageId: 7, planId, localDate: "2026-12-11",
+      actionType: "create_content", state: "recommended", productId: "product-1",
+      recommendedContentJson: { contentObjective: "new_product_test", productName: "Decor lights" },
+      updatedAt: new Date("2026-12-10T17:00:00.000Z"),
+    };
+    const action2 = {
+      ...action1,
+      id: "00000000-0000-4000-8000-000000000021",
+      productId: "product-2",
+      recommendedContentJson: { contentObjective: "new_product_test", productName: "Decor wreath" },
+    };
+    const plan = {
+      id: planId, tenantId: "tenant-a", pageId: 7,
+      startDate: "2026-12-11", horizonDays: 3,
+    };
+    mocks.getDb.mockReturnValue(createDb([
+      [currentSetting],
+      [plan],
+      [action1, action2],
+      [], // action 2 has no existing Auto Review run
+      [currentSetting], // lock current Page settings
+      [action2], // lock selected action
+      [], // no prior budget reservation
+    ]));
+    mocks.listProductOpportunities.mockResolvedValue([
+      {
+        productId: "product-1", productName: "Decor lights", pageState: "new_to_page",
+        recommendation: "try_new_product", suitability: "strong_match",
+        matchingPageTerms: ["ตกแต่งบ้าน"], control: { state: "active" },
+      },
+      {
+        productId: "product-2", productName: "Decor wreath", pageState: "new_to_page",
+        recommendation: "try_new_product", suitability: "strong_match",
+        matchingPageTerms: ["ตกแต่งบ้าน"], control: { state: "active" },
+      },
+    ]);
+    mocks.resolveAutoReviewContext.mockResolvedValue({
+      schemaVersion: 1, dailyActionId: action2.id, pageId: 7, productId: "product-2",
+      pageDnaSnapshotId: null, contentObjective: "new_product_test", contentKeywords: ["ตกแต่งบ้าน"],
+      creativeDirection: { angle: null, contentMode: null, emotionalTone: null, reviewFormat: null,
+        storyStructure: null, characterReferences: [], seriesPreferences: [], characterPreferences: [] },
+    });
+    mocks.startAutoReview.mockResolvedValue({ run: { id: "run-2" } });
+
+    const result = await approveSocialGrowthDailyPlanDay({
+      tenantId: "tenant-a", userId: 21, pageId: 7, planId,
+      localDate: "2026-12-11",
+      actionIds: [action2.id],
+      requestId: "00000000-0000-4000-8000-000000000041",
+    });
+
+    expect(result).toMatchObject({ localDate: "2026-12-11", submitted: 1, reused: 0, blocked: [] });
+    expect(mocks.startAutoReview).toHaveBeenCalledTimes(1);
+    expect(mocks.startAutoReview).toHaveBeenCalledWith(expect.objectContaining({ productId: "product-2" }));
+  });
+
   it("rechecks current product exclusion before invoking Auto Review preparation", async () => {
     mocks.getDb.mockReturnValue(createDb([[setting()], [], []]));
     mocks.listProductOpportunities.mockResolvedValue([

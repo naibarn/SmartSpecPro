@@ -641,8 +641,6 @@ export async function generateSocialGrowthDailyPlan(input: {
         inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
       ),
     );
-  const activeDates = new Set(activeActions.map(action => action.localDate));
-  const filteredCoverage = coverage.filter(day => !activeDates.has(day.date));
   const keywordDigest = Object.entries(keywordData.evidenceByProduct).map(([productId, rows]) => [productId, rows.map(row => row.id)]);
   const catalogTimestamp = productResult
     .map(product => product.catalogUpdatedAt)
@@ -675,8 +673,11 @@ export async function generateSocialGrowthDailyPlan(input: {
     pageId: input.pageId,
     pageName: page.page.pageName,
     timezone,
-    coverage: filteredCoverage,
+    coverage,
     products: productResult,
+    existingPlanActions: activeActions
+      .filter(action => action.actionType === "create_content" && action.productId)
+      .map(action => ({ localDate: action.localDate, productId: action.productId! })),
     existingWork,
     modeDistribution: page.growthStrategy.strategy.contentModeDistribution,
     recentContent: page.contentMemory.items,

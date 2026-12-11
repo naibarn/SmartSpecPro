@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatSocialGrowthAutoReviewGuidance,
   socialGrowthAutoReviewContextSchema,
+  socialGrowthApproveDailyPlanDaySchema,
   socialGrowthAutomationSettingsSchema,
 } from "./socialGrowth";
 
@@ -19,6 +20,30 @@ describe("Social Growth Auto Review context", () => {
     expect(() => socialGrowthAutomationSettingsSchema.parse({
       ...base,
       maxPreparationsPerDay: 11,
+    })).toThrow();
+  });
+
+  it("supports an optional bounded selection of actions for day approval", () => {
+    const request = {
+      pageId: 12,
+      planId: "00000000-0000-4000-8000-000000000001",
+      localDate: "2026-12-11",
+      requestId: "00000000-0000-4000-8000-000000000002",
+    };
+    expect(socialGrowthApproveDailyPlanDaySchema.parse(request)).toEqual(request);
+    expect(socialGrowthApproveDailyPlanDaySchema.parse({
+      ...request,
+      actionIds: ["00000000-0000-4000-8000-000000000003"],
+    }).actionIds).toHaveLength(1);
+    expect(() => socialGrowthApproveDailyPlanDaySchema.parse({
+      ...request,
+      actionIds: ["not-a-uuid"],
+    })).toThrow();
+    expect(() => socialGrowthApproveDailyPlanDaySchema.parse({
+      ...request,
+      actionIds: Array.from({ length: 11 }, (_, index) =>
+        `00000000-0000-4000-8000-${String(index + 10).padStart(12, "0")}`
+      ),
     })).toThrow();
   });
 

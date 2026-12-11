@@ -191,6 +191,9 @@ export default function SocialGrowth() {
   const [overrideCharacterReferencesText, setOverrideCharacterReferencesText] =
     useState("");
   const [dailyPlanMessage, setDailyPlanMessage] = useState("");
+  const [selectedDailyPlanActionIds, setSelectedDailyPlanActionIds] = useState<Set<string>>(
+    () => new Set()
+  );
   const [automationEnabled, setAutomationEnabled] = useState(false);
   const [automationPrepareContent, setAutomationPrepareContent] =
     useState(false);
@@ -235,6 +238,7 @@ export default function SocialGrowth() {
     setExpandedTrackedKeywordId("");
     setSelectedKeywordIds(new Set());
     setSelectedDiscoveryId("");
+    setSelectedDailyPlanActionIds(new Set());
   }, [pageId]);
 
   const pageData = pageQuery.data;
@@ -339,6 +343,7 @@ export default function SocialGrowth() {
   const approveDailyPlanDayMutation =
     trpc.socialGrowth.approveDailyPlanDay.useMutation({
       onSuccess: async result => {
+        setSelectedDailyPlanActionIds(new Set());
         const reasonSummary = result.blocked
           .map(item => `${item.productName ?? t("growth.dailyPlan.noMatchingProduct")}: ${t(`growth.dailyPlan.blockReason.${item.reason}`)}`)
           .join(" · ");
@@ -511,6 +516,25 @@ export default function SocialGrowth() {
 
   const dailyPlan = dailyPlanQuery.data;
   const planActions = dailyPlan?.actions ?? [];
+  const isDailyPlanActionApprovable = (action: (typeof planActions)[number]) => {
+    if (
+      action.actionType !== "create_content" ||
+      !action.productId ||
+      action.contentObjective === "coverage_gap" ||
+      action.sourceRefs.some(source => source.sourceType === "auto_review_run") ||
+      !["recommended", "accepted", "overridden"].includes(action.state)
+    ) return false;
+    const product = productOpportunitiesQuery.data?.find(
+      item => item.productId === action.productId
+    );
+    return Boolean(
+      product?.control.state === "active" &&
+      product.suitability === "strong_match" &&
+      (product.matchingPageTerms?.length ?? 0) > 0 &&
+      ["try_new_product", "rotate_content_angle"].includes(product.recommendation) &&
+      !["active_production", "video_ready", "ready_to_publish"].includes(product.pageState)
+    );
+  };
 
   useEffect(() => {
     const task = pageKeywordResearchTask;
@@ -1875,24 +1899,13 @@ export default function SocialGrowth() {
                                     const linked = dayActions.filter(action =>
                                       action.sourceRefs.some(source => source.sourceType === "auto_review_run")
                                     ).length;
-                                    const ready = dayActions.filter(action => {
-                                      if (
-                                        !action.productId ||
-                                        action.contentObjective === "coverage_gap" ||
-                                        action.sourceRefs.some(source => source.sourceType === "auto_review_run") ||
-                                        !["recommended", "accepted", "overridden"].includes(action.state)
-                                      ) return false;
-                                      const product = productOpportunitiesQuery.data?.find(
-                                        item => item.productId === action.productId
-                                      );
-                                      return Boolean(
-                                        product?.control.state === "active" &&
-                                        product.suitability === "strong_match" &&
-                                        (product.matchingPageTerms?.length ?? 0) > 0 &&
-                                        ["try_new_product", "rotate_content_angle"].includes(product.recommendation) &&
-                                        !["active_production", "video_ready", "ready_to_publish"].includes(product.pageState)
-                                      );
-                                    }).length;
+                                    const approvableActionIds = dayActions
+                                      .filter(isDailyPlanActionApprovable)
+                                      .map(action => action.id);
+                                    const selectedActionIds = approvableActionIds.filter(
+                                      id => selectedDailyPlanActionIds.has(id)
+                                    );
+                                    const ready = approvableActionIds.length;
                                     const needsReview = dayActions.filter(action =>
                                       action.productId &&
                                       action.contentObjective !== "coverage_gap" &&
@@ -1913,8 +1926,10 @@ export default function SocialGrowth() {
                                         .map(action => action.productName ?? t("growth.valueUnknown"))
                                         .join(", ") || t("growth.dailyPlan.noMatchingProduct"),
                                       coverage: t("growth.dailyPlan.dayApprovalCounts", { ready, linked, gap, needsReview }),
+                                      readyCount: ready,
                                       canApprove: ready > 0,
                                       alreadySubmitted: linked > 0,
+                                      selectedActionIds,
                                     };
                                   })}
                                   idKey="localDate"
@@ -1938,22 +1953,37 @@ export default function SocialGrowth() {
                                       key: "approve",
                                       header: t("growth.dailyPlan.dayApproval"),
                                       renderCell: row => (
-                                        <Button
-                                          label={row.canApprove
-                                            ? t("growth.dailyPlan.approveDay")
-                                            : row.alreadySubmitted
-                                              ? t("growth.dailyPlan.dayApprovalDone")
-                                              : t("growth.dailyPlan.noMatchingProduct")}
-                                          variant={row.canApprove ? "primary" : "secondary"}
-                                          isLoading={approveDailyPlanDayMutation.isPending}
-                                          isDisabled={!row.canApprove || approveDailyPlanDayMutation.isPending}
-                                          onClick={() => approveDailyPlanDayMutation.mutate({
-                                            pageId,
-                                            planId: dailyPlan.id,
-                                            localDate: row.localDate,
-                                            requestId: window.crypto.randomUUID(),
-                                          })}
-                                        />
+                                        <HStack gap={2} wrap="wrap">
+                                          <Button
+                                            label={t("growth.dailyPlan.approveSelected", { count: row.selectedActionIds.length })}
+                                            variant="secondary"
+                                            isLoading={approveDailyPlanDayMutation.isPending}
+                                            isDisabled={row.selectedActionIds.length === 0 || approveDailyPlanDayMutation.isPending}
+                                            onClick={() => approveDailyPlanDayMutation.mutate({
+                                              pageId,
+                                              planId: dailyPlan.id,
+                                              localDate: row.localDate,
+                                              actionIds: row.selectedActionIds,
+                                              requestId: window.crypto.randomUUID(),
+                                            })}
+                                          />
+                                          <Button
+                                            label={row.canApprove
+                                              ? t("growth.dailyPlan.approveAllEligible", { count: row.readyCount })
+                                              : row.alreadySubmitted
+                                                ? t("growth.dailyPlan.dayApprovalDone")
+                                                : t("growth.dailyPlan.noMatchingProduct")}
+                                            variant={row.canApprove ? "primary" : "secondary"}
+                                            isLoading={approveDailyPlanDayMutation.isPending}
+                                            isDisabled={!row.canApprove || approveDailyPlanDayMutation.isPending}
+                                            onClick={() => approveDailyPlanDayMutation.mutate({
+                                              pageId,
+                                              planId: dailyPlan.id,
+                                              localDate: row.localDate,
+                                              requestId: window.crypto.randomUUID(),
+                                            })}
+                                          />
+                                        </HStack>
                                       ),
                                     },
                                   ]}
@@ -1961,6 +1991,11 @@ export default function SocialGrowth() {
                                 <Table
                                   data={planActions.map(action => ({
                                     id: action.id,
+                                    selectable: isDailyPlanActionApprovable(action),
+                                    selected: selectedDailyPlanActionIds.has(action.id),
+                                    selectionLabel: t("growth.dailyPlan.selectForApproval", {
+                                      product: action.productName ?? t("growth.valueUnknown"),
+                                    }),
                                     date: formatDate(action.localDate),
                                     product:
                                       action.productName ||
@@ -2006,6 +2041,25 @@ export default function SocialGrowth() {
                                   density="compact"
                                   textOverflow="truncate"
                                   columns={[
+                                    {
+                                      key: "selection",
+                                      header: t("growth.dailyPlan.selectItems"),
+                                      renderCell: row => row.selectable ? (
+                                        <CheckboxInput
+                                          label={row.selectionLabel}
+                                          isLabelHidden
+                                          size="sm"
+                                          value={row.selected}
+                                          isDisabled={approveDailyPlanDayMutation.isPending}
+                                          onChange={checked => setSelectedDailyPlanActionIds(current => {
+                                            const next = new Set(current);
+                                            if (checked) next.add(row.id);
+                                            else next.delete(row.id);
+                                            return next;
+                                          })}
+                                        />
+                                      ) : null,
+                                    },
                                     {
                                       key: "date",
                                       header: t("growth.coverage.date"),

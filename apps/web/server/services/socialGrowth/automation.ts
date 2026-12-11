@@ -510,6 +510,7 @@ export async function approveSocialGrowthDailyPlanDay(input: {
   pageId: number;
   planId: string;
   localDate: string;
+  actionIds?: string[];
   requestId: string;
 }) {
   const db = requireDb();
@@ -536,13 +537,25 @@ export async function approveSocialGrowthDailyPlanDay(input: {
     eq(socialGrowthDailyActions.localDate, input.localDate),
     eq(socialGrowthDailyActions.actionType, "create_content"),
   )).orderBy(socialGrowthDailyActions.createdAt);
+  const requestedActionIds = input.actionIds
+    ? [...new Set(input.actionIds)]
+    : null;
+  if (requestedActionIds && requestedActionIds.length !== input.actionIds?.length) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Selected plan actions must be unique." });
+  }
+  const selectedActions = requestedActionIds
+    ? actions.filter(action => requestedActionIds.includes(action.id))
+    : actions;
+  if (requestedActionIds && selectedActions.length !== requestedActionIds.length) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "One or more selected actions do not belong to this Page plan day." });
+  }
   const opportunities = await listSocialGrowthProductOpportunities({ tenantId: input.tenantId, userId: input.userId, pageId: input.pageId });
   const auth = { userId: input.userId, tenantId: input.tenantId };
   let submitted = 0;
   let reused = 0;
   const blocked: Array<{ productName: string | null; reason: string }> = [];
 
-  for (const action of actions) {
+  for (const action of selectedActions) {
     const content = action.recommendedContentJson && typeof action.recommendedContentJson === "object"
       ? action.recommendedContentJson as Record<string, unknown>
       : {};

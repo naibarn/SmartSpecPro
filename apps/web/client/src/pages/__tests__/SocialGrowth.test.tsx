@@ -921,13 +921,85 @@ describe("Social Growth page", () => {
 
     render(<SocialGrowth />);
     selectGrowthTab("growth.tabs.plan");
-    fireEvent.click(screen.getByRole("button", { name: "growth.dailyPlan.approveDay" }));
+    fireEvent.click(screen.getByRole("button", { name: /growth.dailyPlan.approveAllEligible/u }));
 
     expect(mutate).toHaveBeenCalledWith(expect.objectContaining({
       pageId: 10,
       planId: "plan-1",
       localDate: "2026-12-10",
       requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+    }));
+    expect(mutate.mock.calls[0]?.[0]).not.toHaveProperty("actionIds");
+  });
+
+  it("submits multiple selected product rows for day approval", () => {
+    const mutate = vi.fn();
+    apiState.approveDailyPlanDayMutation.mockReturnValue({
+      mutate,
+      isPending: false,
+      isError: false,
+    });
+    apiState.productOpportunitiesQuery.mockReturnValue({
+      data: ["product-1", "product-2"].map((productId, index) => ({
+        productId,
+        productName: index === 0 ? "Tea maker" : "Tea kettle",
+        pageState: "new_to_page",
+        recommendation: "try_new_product",
+        suitability: "strong_match",
+        matchingPageTerms: ["ชา"],
+        rationale: ["matches_page_keywords"],
+        control: { state: "active" },
+      })),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const secondAction = {
+      ...apiState.planAction,
+      id: "00000000-0000-4000-8000-000000000002",
+      productId: "product-2",
+      productName: "Tea kettle",
+    };
+    apiState.dailyPlanQuery.mockReturnValue({
+      data: {
+        id: "plan-1",
+        pageId: 10,
+        pageName: "Demo Page",
+        startDate: "2026-12-10",
+        horizonDays: 3,
+        timezone: "Asia/Bangkok",
+        timezoneSource: "default",
+        generatedAt: "2026-12-10T05:00:00.000Z",
+        sourceFreshness: { analytics: "fresh", catalog: "unknown", capturedAt: "2026-12-10T05:00:00.000Z" },
+        coverage: [],
+        actions: [apiState.planAction, secondAction],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
+    const checkboxes = screen.getAllByRole("checkbox", {
+      name: "growth.dailyPlan.selectForApproval",
+    });
+    fireEvent.click(checkboxes[0]!);
+    fireEvent.click(screen.getByRole("button", { name: /growth.dailyPlan.approveSelected/u }));
+    fireEvent.click(checkboxes[1]!);
+    fireEvent.click(screen.getByRole("button", { name: /growth.dailyPlan.approveSelected/u }));
+
+    expect(mutate).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      actionIds: ["00000000-0000-4000-8000-000000000001"],
+    }));
+    expect(mutate).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      pageId: 10,
+      planId: "plan-1",
+      localDate: "2026-12-10",
+      actionIds: [
+        "00000000-0000-4000-8000-000000000001",
+        "00000000-0000-4000-8000-000000000002",
+      ],
     }));
   });
 

@@ -436,6 +436,57 @@ describe("social growth daily planning policy", () => {
     expect(actions[1].contentKeywords).toEqual(["ตกแต่งบ้าน"]);
   });
 
+  it("tops up a day to the configured product count without subtracting post history", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const products = Array.from({ length: 10 }, (_, index) => ({
+      productId: `decor-${index + 1}`,
+      productName: `Decor product ${index + 1}`,
+      pageState: index === 0 ? "previously_produced" : "new_to_page",
+      recommendation: index === 0 ? "rotate_content_angle" : "try_new_product",
+      suitability: "strong_match",
+      matchingPageTerms: ["ตกแต่งบ้าน"],
+      catalogStatus: "active",
+    }));
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Home Decor",
+      timezone: "Asia/Bangkok",
+      coverage: [{
+        date: "2026-12-11",
+        planned: 9,
+        production: 0,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 0,
+        unknown: 0,
+      }],
+      products,
+      existingPlanActions: [{ localDate: "2026-12-11", productId: "decor-1" }],
+      existingWork: [{
+        localDate: "2026-12-11",
+        sourceType: "social_post",
+        sourceId: "post-decor-1",
+        productId: "decor-1",
+        status: "published",
+      }],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      pageHashtags: ["#ตกแต่งบ้าน"],
+      targetPostsPerDay: 10,
+      analyticsFreshness: "fresh",
+    });
+
+    const productActions = actions.filter(action => action.actionType === "create_content");
+    expect(productActions).toHaveLength(9);
+    expect(productActions.every(action => action.localDate === "2026-12-11")).toBe(true);
+    expect(productActions.map(action => action.productId)).not.toContain("decor-1");
+    expect(new Set(productActions.map(action => action.productId)).size).toBe(9);
+  });
+
   it("shows an explicit product gap instead of recommending unrelated or unknown products", () => {
     if (!policy.buildSocialGrowthDailyActionDrafts) return;
     const actions = policy.buildSocialGrowthDailyActionDrafts({

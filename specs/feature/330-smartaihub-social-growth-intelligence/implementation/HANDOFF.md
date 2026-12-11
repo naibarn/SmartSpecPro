@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `57`
-- Updated (UTC): `2026-12-11T08:05:52.103537+00:00`
+- State generation: `63`
+- Updated (UTC): `2026-12-11T09:05:26.280997+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/330-smartaihub-social-growth-intelligence/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Latest recorded merged Main SHA: `2cb9efc5a730febb7ddfb2e9923d9589eccf6397`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-12-approved-day-auto-review`
-- Next action: Per-day approval and linked Auto Review are implemented and deployed. Keep the single final authenticated browser round pending.
+- Next action: Support approving one, multiple selected, or all eligible product actions for a single local date; focused tests pass.
 
 ## Sections
 
@@ -27,8 +27,8 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-08-auto-review-context-and-preparation | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | a969572daabfbe25e55ce72eca7dfa536f0f6e51 | Optional Social Growth context now reaches the existing Auto Review pipeline; invalid context falls back to the legacy request. Verify exact-SHA deployment and final browser acceptance in section 10. |
 | section-09-continuous-feedback-and-automation | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0 | 3a003a3ef8a1ec82cededaf0c85d6c4ac089f0a0 | Section 09 implementation and optional analytics-source degradation fix are integrated/deployed at 3a003a3. Continue Section 10 by reconciling criterion-specific partials and run one consolidated authenticated browser/runtime acceptance round at the end. |
 | section-10-final-validation-and-acceptance | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 355ca454c26ec91035bba9a0908c183789f9d73f | 0c5f3e33c89683f7dae9404c2914b90a8915661a | Tab navigation is integrated/deployed at 0c5f3e33 and 31 focused tests pass. Reconcile evidence flagged stale at this newer canonical SHA, then perform the single authenticated real-data/responsive/screenshot browser round when available. |
-| section-11-relevant-daily-plan-generation | checkpointed | — | — | 2cb9efc5a730febb7ddfb2e9923d9589eccf6397 | 2cb9efc5a730febb7ddfb2e9923d9589eccf6397 | Migration 0479 and exact-SHA legacy-debian-dev deployment are verified. Keep the single final authenticated browser round pending. |
-| section-12-approved-day-auto-review | checkpointed | — | — | 2cb9efc5a730febb7ddfb2e9923d9589eccf6397 | 2cb9efc5a730febb7ddfb2e9923d9589eccf6397 | Per-day approval and linked Auto Review are implemented and deployed. Keep the single final authenticated browser round pending. |
+| section-11-relevant-daily-plan-generation | checkpointed | — | — | 2cb9efc5a730febb7ddfb2e9923d9589eccf6397 | 2cb9efc5a730febb7ddfb2e9923d9589eccf6397 | Top up daily product recommendations to the saved target without double-counting posts linked to active actions; focused tests pass. |
+| section-12-approved-day-auto-review | checkpointed | — | — | 2cb9efc5a730febb7ddfb2e9923d9589eccf6397 | 2cb9efc5a730febb7ddfb2e9923d9589eccf6397 | Support approving one, multiple selected, or all eligible product actions for a single local date; focused tests pass. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
