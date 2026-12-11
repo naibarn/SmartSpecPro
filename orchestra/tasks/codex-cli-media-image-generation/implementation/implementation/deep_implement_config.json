@@ -37,11 +37,11 @@
     },
     "section-04-image-generation-stability": {
       "status": "checkpointed",
-      "next_action": "Release the integrated web change and the signed Linux Runner through their canonical legacy-debian-dev controllers. Verify both serving revisions and service health, then inspect existing Codex media task statuses and Media History without creating a new image. Record release evidence and any remaining acceptance gap.",
+      "next_action": "If the user authorizes the signed prerelease, build from integrated main, sync verified signed Linux local_device assets into the internal Runner catalog, queue the update for the existing smartaihub-runner.service, verify automatic rollback-safe completion and Runner readiness. Then inspect existing Codex image jobs and Media History; do not create a new image unless the user asks.",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-cli-image-stability-20261211",
       "checkpoint_sha": "f36f1df12691ee963d4f3382c56b57bfdb0df046",
-      "merged_main_sha": "f36f1df12691ee963d4f3382c56b57bfdb0df046"
+      "merged_main_sha": "35ac46c1d203460afd851c56a71c3ee2e4d82716"
     }
   },
   "pre_commit": {
@@ -53,15 +53,16 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-11T01:18:41.172123+00:00",
-  "generation": 22,
-  "updated_at": "2026-12-11T14:56:38.486665+00:00",
+  "generation": 23,
+  "updated_at": "2026-12-11T15:05:55.808866+00:00",
   "progress": {
     "active_section": "section-04-image-generation-stability",
-    "next_action": "Release the integrated web change and the signed Linux Runner through their canonical legacy-debian-dev controllers. Verify both serving revisions and service health, then inspect existing Codex media task statuses and Media History without creating a new image. Record release evidence and any remaining acceptance gap.",
-    "merged_main_sha": "f36f1df12691ee963d4f3382c56b57bfdb0df046",
+    "next_action": "If the user authorizes the signed prerelease, build from integrated main, sync verified signed Linux local_device assets into the internal Runner catalog, queue the update for the existing smartaihub-runner.service, verify automatic rollback-safe completion and Runner readiness. Then inspect existing Codex image jobs and Media History; do not create a new image unless the user asks.",
+    "merged_main_sha": "35ac46c1d203460afd851c56a71c3ee2e4d82716",
     "gaps": [
       "The generated PNG is readable from managed storage and appears in Media History, while media_task_artifacts remains r2_status=pending without a media_asset registration; confirm whether Runner image artifacts need a separate durable asset projection.",
-      "The signed update command 0c1e87a7-197a-4299-a8cd-7d17a4dc8058 started but did not complete under smartaihub-runner.service: systemd KillMode=control-group removed the post-exit helper; the installed binary remains 0.2.44-dev.5 and temporary update artifacts remain for recovery."
+      "The signed update command 0c1e87a7-197a-4299-a8cd-7d17a4dc8058 started but did not complete under smartaihub-runner.service: systemd KillMode=control-group removed the post-exit helper; the installed binary remains 0.2.44-dev.5 and temporary update artifacts remain for recovery.",
+      "Web control-plane changes are deployed and healthy, but the connected Debian Runner still uses its previous binary. The remaining Runner fixes require a signed prerelease publication and internal catalog sync before the existing runner update can apply them; waiting for the user decision on that release action."
     ],
     "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }
