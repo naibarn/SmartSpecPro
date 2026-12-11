@@ -133,6 +133,7 @@ pub struct NativeControlTransport {
     wss_socket: Option<tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<TcpStream>>>,
     wss_endpoint: Option<String>,
     wss_auth_acknowledged: bool,
+    pending_server_messages: VecDeque<serde_json::Value>,
 }
 
 impl NativeControlTransport {
@@ -149,6 +150,7 @@ impl NativeControlTransport {
             wss_socket: None,
             wss_endpoint: None,
             wss_auth_acknowledged: false,
+            pending_server_messages: VecDeque::new(),
         })
     }
 
@@ -181,6 +183,7 @@ impl NativeControlTransport {
         self.wss_socket = None;
         self.wss_endpoint = None;
         self.wss_auth_acknowledged = false;
+        self.pending_server_messages.clear();
         Ok(true)
     }
 
@@ -194,6 +197,9 @@ impl NativeControlTransport {
     }
 
     pub fn receive_server_message(&mut self) -> Result<serde_json::Value, TransportError> {
+        if let Some(message) = self.pending_server_messages.pop_front() {
+            return Ok(message);
+        }
         let socket = self
             .wss_socket
             .as_mut()
@@ -345,6 +351,7 @@ impl ControlTransport for NativeControlTransport {
             self.wss_socket = None;
             self.wss_endpoint = Some(endpoint.to_string());
             self.wss_auth_acknowledged = false;
+            self.pending_server_messages.clear();
         }
         let mut socket = match self.wss_socket.take() {
             Some(socket) => socket,
@@ -366,20 +373,43 @@ impl ControlTransport for NativeControlTransport {
                 self.wss_auth_acknowledged = false;
                 TransportError::Unavailable
             })?;
-        let message = match read_wss_message_with_retry(self.timeout, || socket.read()) {
-            Ok(message) => message,
-            Err(error) => {
+        let ack_deadline = Instant::now() + self.timeout;
+        let ack = loop {
+            let remaining = ack_deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
                 self.wss_socket = None;
                 self.wss_auth_acknowledged = false;
-                return Err(error);
+                return Err(TransportError::Unavailable);
             }
-        };
-        let ack = match parse_ack_message(message) {
-            Ok(ack) => ack,
-            Err(error) => {
-                self.wss_socket = None;
-                self.wss_auth_acknowledged = false;
-                return Err(error);
+            let message = match read_wss_message_with_retry(remaining, || socket.read()) {
+                Ok(message) => message,
+                Err(error) => {
+                    self.wss_socket = None;
+                    self.wss_auth_acknowledged = false;
+                    return Err(error);
+                }
+            };
+            match parse_ack_or_server_message(message) {
+                Ok(ControlResponse::Ack(ack)) => break ack,
+                Ok(ControlResponse::ServerMessage(message)) => {
+                    self.pending_server_messages.push_back(message);
+                }
+                Ok(ControlResponse::Ping(payload)) => {
+                    if socket
+                        .send(tungstenite::Message::Pong(payload.into()))
+                        .is_err()
+                    {
+                        self.wss_socket = None;
+                        self.wss_auth_acknowledged = false;
+                        return Err(TransportError::Unavailable);
+                    }
+                }
+                Ok(ControlResponse::Ignore) => {}
+                Err(error) => {
+                    self.wss_socket = None;
+                    self.wss_auth_acknowledged = false;
+                    return Err(error);
+                }
             }
         };
         // Debug-only lost-ACK injection for deterministic loopback
@@ -519,6 +549,41 @@ fn parse_ack_message(message: tungstenite::Message) -> Result<AckState, Transpor
             Err(TransportError::Protocol)
         }
     }
+}
+
+enum ControlResponse {
+    Ack(AckState),
+    ServerMessage(serde_json::Value),
+    Ping(Vec<u8>),
+    Ignore,
+}
+
+fn parse_ack_or_server_message(
+    message: tungstenite::Message,
+) -> Result<ControlResponse, TransportError> {
+    match message {
+        tungstenite::Message::Text(text) => parse_ack_or_server_payload(text.as_ref()),
+        tungstenite::Message::Binary(bytes) => {
+            let payload = std::str::from_utf8(&bytes).map_err(|_| TransportError::Protocol)?;
+            parse_ack_or_server_payload(payload)
+        }
+        tungstenite::Message::Ping(payload) => Ok(ControlResponse::Ping(payload.to_vec())),
+        tungstenite::Message::Pong(_) => Ok(ControlResponse::Ignore),
+        tungstenite::Message::Close(_) => Err(TransportError::Unavailable),
+        tungstenite::Message::Frame(_) => Err(TransportError::Protocol),
+    }
+}
+
+fn parse_ack_or_server_payload(payload: &str) -> Result<ControlResponse, TransportError> {
+    let value: serde_json::Value =
+        serde_json::from_str(payload).map_err(|_| TransportError::Protocol)?;
+    if value.get("protocolVersion").is_some() {
+        let envelope: Envelope =
+            serde_json::from_value(value.clone()).map_err(|_| TransportError::Protocol)?;
+        envelope.validate().map_err(|_| TransportError::Protocol)?;
+        return Ok(ControlResponse::ServerMessage(value));
+    }
+    parse_ack_payload(payload).map(ControlResponse::Ack)
 }
 
 fn parse_ack_payload(payload: &str) -> Result<AckState, TransportError> {
@@ -815,6 +880,56 @@ mod tests {
 
         assert_eq!(attempts, 3);
         assert_eq!(parse_ack_message(message), Ok(AckState::Applied));
+    }
+
+    #[test]
+    fn buffers_server_command_received_before_event_ack() {
+        use std::net::TcpListener;
+        use std::thread;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = format!(
+            "ws://{}/api/runners/runner-1/control",
+            listener.local_addr().unwrap()
+        );
+        let server = thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut socket = tungstenite::accept(stream).unwrap();
+            socket
+                .send(tungstenite::Message::Text(
+                    r#"{"ackState":"accepted"}"#.into(),
+                ))
+                .unwrap();
+            let _event = socket.read().unwrap();
+            let command = Envelope::new(
+                NodeKind::LocalDevice,
+                "runner-1",
+                Some("job-1"),
+                None,
+                Some("lease-1"),
+                serde_json::json!({ "type": "runner.job.command", "command": {} }),
+            );
+            let _ = socket.send(tungstenite::Message::Text(
+                serde_json::to_string(&command).unwrap().into(),
+            ));
+            let _ = socket.send(tungstenite::Message::Text(
+                r#"{"ackState":"applied"}"#.into(),
+            ));
+        });
+
+        let mut transport = NativeControlTransport::new("token", Duration::from_secs(2)).unwrap();
+        let send_result = transport.send_wss(&endpoint, &event());
+        let received = send_result
+            .as_ref()
+            .ok()
+            .and_then(|_| transport.receive_server_message().ok());
+        server.join().unwrap();
+
+        assert_eq!(send_result, Ok(AckState::Applied));
+        assert_eq!(
+            received.and_then(|message| message["payload"]["type"].as_str().map(str::to_owned)),
+            Some("runner.job.command".to_string())
+        );
     }
 
     #[test]
