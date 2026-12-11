@@ -14,6 +14,7 @@ Prevent concurrent Codex image jobs and Runner control-channel refresh races fro
 - `apps/runner-app/src/control_channel.rs`
 - `apps/runner-app/src/diagnostics.rs`
 - `apps/web/server/routes/runnerControl.ts`
+- `apps/web/server/services/runnerSessionContracts.ts`
 - `orchestra/tasks/codex-cli-media-image-generation/implementation/implementation/`
 
 ## Work

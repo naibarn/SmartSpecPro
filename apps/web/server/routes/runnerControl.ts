@@ -2635,7 +2635,7 @@ export function registerRunnerControlRoutes(
           expiresAt: expiresAt.toISOString(),
           status: "pending",
         };
-        const pairing = runnerSessionController.start({
+        const pairing = runnerSessionController.startPending({
           runnerId: session.payload.runnerId!,
           tenantId: "pending",
           deviceId: session.payload.deviceId,

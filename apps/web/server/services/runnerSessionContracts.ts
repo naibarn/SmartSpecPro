@@ -59,6 +59,13 @@ export class RunnerSessionError extends Error {
 }
 
 type Clock = { now: () => Date };
+type RunnerSessionStartInput = {
+  runnerId: string;
+  tenantId: string;
+  deviceId: string;
+  ownerUserId?: number | null;
+  ttlMs: number;
+};
 const DEFAULT_AUTHORIZED_SESSION_TTL_MS = 15 * 60 * 1000;
 
 function assertText(value: string, code: RunnerSessionError["code"]): string {
@@ -73,13 +80,19 @@ export class RunnerSessionController {
 
   constructor(private readonly clock: Clock = { now: () => new Date() }) {}
 
-  start(input: {
-    runnerId: string;
-    tenantId: string;
-    deviceId: string;
-    ownerUserId?: number | null;
-    ttlMs: number;
-  }): RunnerSessionRecord {
+  start(input: RunnerSessionStartInput): RunnerSessionRecord {
+    return this.createSession(input, true);
+  }
+
+  // A pending approval must not disrupt the Runner session that is still serving work.
+  startPending(input: RunnerSessionStartInput): RunnerSessionRecord {
+    return this.createSession(input, false);
+  }
+
+  private createSession(
+    input: RunnerSessionStartInput,
+    activateImmediately: boolean,
+  ): RunnerSessionRecord {
     const runnerId = assertText(input.runnerId, "CHALLENGE_INVALID");
     const tenantId = assertText(input.tenantId, "CHALLENGE_INVALID");
     const deviceId = assertText(input.deviceId, "CHALLENGE_INVALID");
@@ -92,13 +105,15 @@ export class RunnerSessionController {
     if (!Number.isFinite(input.ttlMs) || input.ttlMs <= 0)
       throw new RunnerSessionError("CHALLENGE_INVALID");
 
-    const existingId = [...this.sessions.values()].find(
-      session =>
-        session.runnerId === runnerId &&
-        session.state !== "revoked" &&
-        session.state !== "expired",
-    )?.runnerSessionId;
-    if (existingId) this.revoke(existingId, "runner_repaired");
+    if (activateImmediately) {
+      const existingId = [...this.sessions.values()].find(
+        session =>
+          session.runnerId === runnerId &&
+          session.state !== "revoked" &&
+          session.state !== "expired",
+      )?.runnerSessionId;
+      if (existingId) this.revoke(existingId, "runner_repaired");
+    }
     const createdAt = this.clock.now();
     const record: RunnerSessionRecord = {
       runnerSessionId: randomUUID(),
@@ -112,7 +127,8 @@ export class RunnerSessionController {
       expiresAt: new Date(createdAt.getTime() + input.ttlMs).toISOString(),
     };
     this.sessions.set(record.runnerSessionId, record);
-    this.activeByRunner.set(`${tenantId}:${runnerId}`, record.runnerSessionId);
+    if (activateImmediately)
+      this.activeByRunner.set(`${tenantId}:${runnerId}`, record.runnerSessionId);
     this.emit("runner_pairing_started", record);
     return structuredClone(record);
   }
@@ -132,13 +148,22 @@ export class RunnerSessionController {
       throw new RunnerSessionError("OWNER_MISMATCH");
     if (record.nonce !== input.nonce || record.state !== "connected")
       throw new RunnerSessionError("CHALLENGE_INVALID");
+    const previousTenantId = record.tenantId;
+    const tenantId = input.tenantId
+      ? assertText(input.tenantId, "CHALLENGE_INVALID")
+      : previousTenantId;
+    const activeSessionId = this.activeByRunner.get(`${tenantId}:${record.runnerId}`);
+    if (activeSessionId && activeSessionId !== record.runnerSessionId)
+      this.revoke(activeSessionId, "runner_repaired");
+    if (
+      previousTenantId !== tenantId &&
+      this.activeByRunner.get(`${previousTenantId}:${record.runnerId}`) === record.runnerSessionId
+    )
+      this.activeByRunner.delete(`${previousTenantId}:${record.runnerId}`);
     record.state = "paired";
     record.ownerUserId = input.ownerUserId;
-    if (input.tenantId) {
-      this.activeByRunner.delete(`${record.tenantId}:${record.runnerId}`);
-      record.tenantId = input.tenantId;
-      this.activeByRunner.set(`${record.tenantId}:${record.runnerId}`, record.runnerSessionId);
-    }
+    record.tenantId = tenantId;
+    this.activeByRunner.set(`${tenantId}:${record.runnerId}`, record.runnerSessionId);
     record.approvedAt = this.clock.now().toISOString();
     this.emit("runner_pairing_approved", record);
     return structuredClone(record);
