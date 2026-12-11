@@ -134,6 +134,10 @@ export default function SocialGrowth() {
   );
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<SocialGrowthStrategy>(emptyStrategy());
+  const [activeProductTab, setActiveProductTab] = useState("keywords");
+  const [pageKeywordSearch, setPageKeywordSearch] = useState("");
+  const [showAllPageKeywords, setShowAllPageKeywords] = useState(false);
+  const [expandedPageKeywordId, setExpandedPageKeywordId] = useState("");
   const [modeDistributionText, setModeDistributionText] = useState("{}");
   const [userOverridesText, setUserOverridesText] = useState("{}");
   const [formError, setFormError] = useState("");
@@ -171,6 +175,13 @@ export default function SocialGrowth() {
     if (!selectedPageId && pages.length)
       setSelectedPageId(String(pages[0].pageId));
   }, [pages, selectedPageId]);
+
+  useEffect(() => {
+    setPageKeywordSearch("");
+    setShowAllPageKeywords(false);
+    setExpandedPageKeywordId("");
+    setActiveProductTab("keywords");
+  }, [pageId]);
 
   useEffect(() => {
     const strategy = pageQuery.data?.growthStrategy.strategy;
@@ -646,6 +657,24 @@ export default function SocialGrowth() {
   const selectedPageLabel = selectedPage?.pageName ?? "";
   const dna = pageData?.dna;
   const inventory = pageData?.productInventory;
+  const pageKeywords = pageData?.pageKeywords;
+  const normalizedPageKeywordSearch = pageKeywordSearch
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase();
+  const matchingPageKeywords = (pageKeywords?.terms ?? []).filter(item =>
+    item.keyword
+      .normalize("NFKC")
+      .toLowerCase()
+      .includes(normalizedPageKeywordSearch)
+  );
+  const visiblePageKeywords =
+    normalizedPageKeywordSearch || showAllPageKeywords
+      ? matchingPageKeywords
+      : matchingPageKeywords.slice(0, 30);
+  const expandedPageKeyword = pageKeywords?.terms.find(
+    item => item.id === expandedPageKeywordId
+  );
   const memory = pageData?.contentMemory;
 
   return (
@@ -2064,7 +2093,283 @@ export default function SocialGrowth() {
                     <Text type="supporting">
                       {t("growth.tabs.productsDescription")}
                     </Text>
-                    <VStack gap={3}>
+                    <TabList
+                      value={activeProductTab}
+                      onChange={setActiveProductTab}
+                      role="tablist"
+                      aria-label={t("growth.productTabs.label")}
+                      size="sm"
+                      layout="hug"
+                      hasDivider
+                      overflow="auto"
+                    >
+                      <Tab
+                        id="social-growth-product-tab-keywords"
+                        value="keywords"
+                        label={t("growth.productTabs.keywords")}
+                        panelId="social-growth-product-panel-keywords"
+                      />
+                      <Tab
+                        id="social-growth-product-tab-inventory"
+                        value="inventory"
+                        label={t("growth.productTabs.inventory")}
+                        panelId="social-growth-product-panel-inventory"
+                      />
+                      <Tab
+                        id="social-growth-product-tab-opportunities"
+                        value="opportunities"
+                        label={t("growth.productTabs.opportunities")}
+                        panelId="social-growth-product-panel-opportunities"
+                      />
+                    </TabList>
+
+                    <Section
+                      id="social-growth-product-panel-keywords"
+                      role="tabpanel"
+                      aria-labelledby="social-growth-product-tab-keywords"
+                      aria-label={t("growth.productTabs.keywords")}
+                      hidden={activeProductTab !== "keywords"}
+                    >
+                      <VStack gap={3}>
+                        <Heading level={2}>
+                          {t("growth.pageKeywords.title")}
+                        </Heading>
+                        <Text type="supporting">
+                          {t("growth.pageKeywords.description")}
+                        </Text>
+                        <Text type="supporting">
+                          {t("growth.pageKeywords.analyzedPosts", {
+                            count:
+                              pageKeywords?.analyzedPublishedPostCount ?? 0,
+                          })}
+                        </Text>
+                        {(pageKeywords?.postsWithoutCaptionCount ?? 0) > 0 ? (
+                          <Banner
+                            status="warning"
+                            title={t(
+                              "growth.pageKeywords.captionCoverageTitle"
+                            )}
+                            description={t(
+                              "growth.pageKeywords.captionCoverage",
+                              {
+                                count:
+                                  pageKeywords?.analyzedCaptionPostCount ?? 0,
+                                total:
+                                  pageKeywords?.analyzedPublishedPostCount ??
+                                  0,
+                              }
+                            )}
+                          />
+                        ) : null}
+                        {pageKeywords?.sourceStatus ===
+                        "missing_optional_source" ? (
+                          <Banner
+                            status="warning"
+                            title={t(
+                              "growth.pageKeywords.snapshotSourceUnavailableTitle"
+                            )}
+                            description={t(
+                              "growth.pageKeywords.snapshotSourceUnavailable"
+                            )}
+                          />
+                        ) : null}
+                        {pageKeywords?.historyCapped ? (
+                          <Banner
+                            status="warning"
+                            title={t("growth.pageKeywords.historyCappedTitle")}
+                            description={t(
+                              "growth.pageKeywords.historyCapped"
+                            )}
+                          />
+                        ) : null}
+                        {pageKeywords?.termsCapped ? (
+                          <Text type="supporting">
+                            {t("growth.pageKeywords.termsCapped", {
+                              count: pageKeywords.availableTermCount,
+                            })}
+                          </Text>
+                        ) : null}
+                        <TextInput
+                          label={t("growth.pageKeywords.search")}
+                          value={pageKeywordSearch}
+                          onChange={value => {
+                            setPageKeywordSearch(value);
+                            setShowAllPageKeywords(false);
+                          }}
+                        />
+                        {visiblePageKeywords.length ? (
+                          <Table
+                            data={visiblePageKeywords.map(item => ({
+                              ...item,
+                              kindText: t(
+                                `growth.pageKeywords.kind.${item.kind}`
+                              ),
+                              sourceText: t(
+                                `growth.pageKeywords.source.${item.source}`
+                              ),
+                              productsText: item.products.length
+                                ? item.products
+                                    .map(
+                                      product =>
+                                        `${product.productName} · ${formatNumber(product.postCount)}`
+                                    )
+                                    .join(", ")
+                                : t("growth.pageKeywords.noLinkedProduct"),
+                            }))}
+                            idKey="id"
+                            density="compact"
+                            textOverflow="truncate"
+                            columns={[
+                              {
+                                key: "keyword",
+                                header: t("growth.pageKeywords.term"),
+                                renderCell: row => (
+                                  <VStack gap={1}>
+                                    <Text>{row.keyword}</Text>
+                                    <Text type="supporting">
+                                      {row.kindText} · {row.sourceText}
+                                    </Text>
+                                  </VStack>
+                                ),
+                              },
+                              {
+                                key: "postCount",
+                                header: t("growth.pageKeywords.posts"),
+                                renderCell: row => (
+                                  <Button
+                                    label={t(
+                                      "growth.pageKeywords.viewPosts",
+                                      { count: row.postCount }
+                                    )}
+                                    variant={
+                                      expandedPageKeywordId === row.id
+                                        ? "primary"
+                                        : "secondary"
+                                    }
+                                    size="sm"
+                                    isDisabled={row.posts.length === 0}
+                                    onClick={() =>
+                                      setExpandedPageKeywordId(current =>
+                                        current === row.id ? "" : row.id
+                                      )
+                                    }
+                                  />
+                                ),
+                              },
+                              {
+                                key: "productsText",
+                                header: t("growth.pageKeywords.products"),
+                              },
+                            ]}
+                          />
+                        ) : pageKeywordSearch ? (
+                          <Text type="supporting">
+                            {t("growth.pageKeywords.noSearchResults")}
+                          </Text>
+                        ) : (
+                          <Text type="supporting">
+                            {t("growth.pageKeywords.empty")}
+                          </Text>
+                        )}
+                        {!normalizedPageKeywordSearch &&
+                        (pageKeywords?.terms.length ?? 0) > 30 ? (
+                          <Button
+                            label={t(
+                              showAllPageKeywords
+                                ? "growth.pageKeywords.showTop"
+                                : "growth.pageKeywords.showAll",
+                              { count: pageKeywords?.terms.length ?? 0 }
+                            )}
+                            variant="secondary"
+                            size="sm"
+                            onClick={() =>
+                              setShowAllPageKeywords(current => !current)
+                            }
+                          />
+                        ) : null}
+                        {expandedPageKeyword ? (
+                          <VStack gap={2}>
+                            <Heading level={3}>
+                              {t("growth.pageKeywords.matchingPosts", {
+                                keyword: expandedPageKeyword.keyword,
+                              })}
+                            </Heading>
+                            {expandedPageKeyword.postsCapped ? (
+                              <Text type="supporting">
+                                {t("growth.pageKeywords.postsCapped", {
+                                  count: expandedPageKeyword.postCount,
+                                })}
+                              </Text>
+                            ) : null}
+                            {expandedPageKeyword.posts.length ? (
+                              <Table
+                                data={expandedPageKeyword.posts.map(post => ({
+                                  ...post,
+                                  date: formatTimestamp(post.publishedAt),
+                                }))}
+                                idKey="providerPostId"
+                                density="compact"
+                                textOverflow="truncate"
+                                columns={[
+                                  {
+                                    key: "date",
+                                    header: t(
+                                      "growth.pageKeywords.published"
+                                    ),
+                                  },
+                                  {
+                                    key: "caption",
+                                    header: t("growth.pageKeywords.caption"),
+                                    renderCell: row =>
+                                      row.caption ? (
+                                        <Text>{row.caption}</Text>
+                                      ) : (
+                                        <Text type="supporting">
+                                          {t(
+                                            "growth.pageKeywords.captionMissing"
+                                          )}
+                                        </Text>
+                                      ),
+                                  },
+                                  {
+                                    key: "permalinkUrl",
+                                    header: t(
+                                      "growth.pageKeywords.postLink"
+                                    ),
+                                    renderCell: row =>
+                                      row.permalinkUrl ? (
+                                        <Button
+                                          label={t(
+                                            "growth.pageKeywords.openPost"
+                                          )}
+                                          href={row.permalinkUrl}
+                                          variant="ghost"
+                                          size="sm"
+                                        />
+                                      ) : (
+                                        <Text type="supporting">—</Text>
+                                      ),
+                                  },
+                                ]}
+                              />
+                            ) : (
+                              <Text type="supporting">
+                                {t("growth.pageKeywords.noPostExamples")}
+                              </Text>
+                            )}
+                          </VStack>
+                        ) : null}
+                      </VStack>
+                    </Section>
+
+                    <VStack
+                      id="social-growth-product-panel-inventory"
+                      role="tabpanel"
+                      aria-labelledby="social-growth-product-tab-inventory"
+                      aria-label={t("growth.productTabs.inventory")}
+                      hidden={activeProductTab !== "inventory"}
+                      gap={3}
+                    >
                       <Heading level={2}>{t("growth.inventory.title")}</Heading>
                       <Text type="supporting">
                         {t("growth.inventory.summary", {
@@ -2121,7 +2426,14 @@ export default function SocialGrowth() {
                       )}
                     </VStack>
 
-                    <VStack gap={3}>
+                    <VStack
+                      id="social-growth-product-panel-opportunities"
+                      role="tabpanel"
+                      aria-labelledby="social-growth-product-tab-opportunities"
+                      aria-label={t("growth.productTabs.opportunities")}
+                      hidden={activeProductTab !== "opportunities"}
+                      gap={3}
+                    >
                       <Heading level={2}>{t("growth.product.title")}</Heading>
                       <Text type="supporting">
                         {t("growth.product.description")}

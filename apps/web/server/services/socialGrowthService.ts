@@ -45,6 +45,7 @@ import { getDb } from "../db";
 import { listSocialAnalyticsPages } from "./socialAnalyticsService";
 import { resolveSocialPublishingPostStatus } from "./socialPublishingService";
 import { buildSocialGrowthAgeWindowPerformance } from "./socialGrowth/performanceWindows";
+import { aggregatePageContentKeywords } from "./socialGrowth/pageContentKeywords";
 import { readOptionalSocialGrowthSource } from "./socialGrowth/sourceAvailability";
 
 const DNA_WINDOW_DAYS = 30;
@@ -105,6 +106,19 @@ function record(value: unknown): JsonRecord {
 
 function readText(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function safeHttpUrl(value: unknown): string | null {
+  const candidate = readText(value);
+  if (!candidate) return null;
+  try {
+    const url = new URL(candidate);
+    return url.protocol === "http:" || url.protocol === "https:"
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function readTextArray(value: unknown): string[] {
@@ -443,6 +457,69 @@ type PostReadRow = {
   createdAt: Date;
   updatedAt: Date;
 };
+
+type PageKeywordSnapshotRow = {
+  providerPostId: string;
+  publishedAt: Date | string | null;
+  contentText: string | null;
+  permalinkUrl: string | null;
+};
+
+async function loadPageKeywordSnapshotRows(
+  tenantId: string,
+  pageId: number
+): Promise<{
+  rows: PageKeywordSnapshotRow[];
+  sourceStatus: "available" | "missing_optional_source";
+}> {
+  const db = await requireDb();
+  const source = await readOptionalSocialGrowthSource(
+    "social_post_analytics_snapshots",
+    () =>
+      db.execute(sql<PageKeywordSnapshotRow[]>`
+        WITH latest_page_posts AS (
+          SELECT DISTINCT ON ("providerPostId")
+            "providerPostId" AS "providerPostId",
+            "publishedAt" AS "publishedAt",
+            "contentText" AS "contentText",
+            "permalinkUrl" AS "permalinkUrl"
+          FROM "social_post_analytics_snapshots"
+          WHERE "tenantId" = ${tenantId}
+            AND "pageId" = ${pageId}
+            AND "providerPostId" <> ''
+            AND "publishedAt" IS NOT NULL
+          ORDER BY "providerPostId", "contentText" IS NOT NULL DESC,
+            "snapshotDate" DESC, "capturedAt" DESC, "id" DESC
+        )
+        SELECT "providerPostId", "publishedAt", "contentText", "permalinkUrl"
+        FROM latest_page_posts
+        ORDER BY "publishedAt" DESC, "providerPostId"
+        LIMIT ${PAGE_POST_LIMIT + 1}
+      `)
+  );
+  return { rows: source.rows, sourceStatus: source.sourceStatus };
+}
+
+async function loadPublishedPagePostCount(
+  tenantId: string,
+  pageId: number
+): Promise<number> {
+  const db = await requireDb();
+  const rows = await db
+    .select({
+      count: sql<number>`COUNT(DISTINCT ${socialPosts.providerPostId})::int`,
+    })
+    .from(socialPosts)
+    .where(
+      and(
+        eq(socialPosts.tenantId, tenantId),
+        eq(socialPosts.pageId, pageId),
+        eq(socialPosts.status, "published"),
+        sql`${socialPosts.providerPostId} IS NOT NULL AND ${socialPosts.providerPostId} <> ''`
+      )
+    );
+  return Number(rows[0]?.count ?? 0);
+}
 
 async function loadReconciliationData(
   tenantId: string,
@@ -1428,6 +1505,8 @@ export async function getSocialGrowthPage(input: {
     readinessByPage,
     unattributedPublishing,
     timezoneRows,
+    pageKeywordSnapshotSource,
+    publishedPagePostCount,
   ] = await Promise.all([
     loadPageSourceRows(input.tenantId, input.userId, input.pageId),
     db
@@ -1470,6 +1549,8 @@ export async function getSocialGrowthPage(input: {
         )
       )
       .limit(1),
+    loadPageKeywordSnapshotRows(input.tenantId, input.pageId),
+    loadPublishedPagePostCount(input.tenantId, input.pageId),
   ]);
   const pageTimezone = validTimezone(
     record(timezoneRows[0]?.metadata).timezone
@@ -1595,6 +1676,76 @@ export async function getSocialGrowthPage(input: {
   const productNameById = new Map(
     catalogRows.map(product => [product.id, product.productName])
   );
+  const keywordPostsByProviderId = new Map<
+    string,
+    {
+      socialPostId: number;
+      providerPostId: string;
+      publishedAt: string | null;
+      contentText: string | null;
+      permalinkUrl: string | null;
+      keywords: Array<{ value: string; provenance: string }>;
+      product: { productId: string; productName: string } | null;
+    }
+  >();
+  for (const snapshot of pageKeywordSnapshotSource.rows) {
+    keywordPostsByProviderId.set(snapshot.providerPostId, {
+      socialPostId: 0,
+      providerPostId: snapshot.providerPostId,
+      publishedAt: toIso(snapshot.publishedAt),
+      contentText: snapshot.contentText,
+      permalinkUrl: safeHttpUrl(snapshot.permalinkUrl),
+      keywords: [],
+      product: null,
+    });
+  }
+  for (const post of reconciliation.posts) {
+    if (post.status !== "published" || !post.providerPostId) continue;
+    const previous = keywordPostsByProviderId.get(post.providerPostId);
+    if (previous && previous.socialPostId > 0) continue;
+    const postMetadata = record(post.metadata);
+    const runId = readText(postMetadata.autoReviewRunId);
+    const run = runId ? reconciliation.runsById.get(runId) : null;
+    const details = { ...record(run?.metadataJson), ...postMetadata };
+    const contentProvenance = record(details.contentProvenance);
+    const keywordsProvenance = readText(contentProvenance.contentKeywords);
+    keywordPostsByProviderId.set(post.providerPostId, {
+      socialPostId: post.id,
+      providerPostId: post.providerPostId,
+      publishedAt: toIso(post.publishedAt) ?? previous?.publishedAt ?? null,
+      contentText: previous?.contentText?.trim()
+        ? previous.contentText
+        : (post.contentText?.trim() ? post.contentText : null),
+      permalinkUrl: previous?.permalinkUrl ?? null,
+      keywords: readTextArray(details.contentKeywords).map(value => ({
+        value,
+        provenance: keywordsProvenance ?? "unknown",
+      })),
+      product: run
+        ? {
+            productId: run.productId,
+            productName: productNameById.get(run.productId) ?? run.productId,
+          }
+        : null,
+    });
+  }
+  const orderedKeywordPosts = Array.from(
+    keywordPostsByProviderId.values()
+  ).sort((left, right) =>
+    (right.publishedAt ?? "").localeCompare(left.publishedAt ?? "")
+  );
+  const pageKeywords = {
+    ...aggregatePageContentKeywords(
+      orderedKeywordPosts.slice(0, PAGE_POST_LIMIT),
+      {
+        historyCapped:
+          pageKeywordSnapshotSource.rows.length > PAGE_POST_LIMIT ||
+          publishedPagePostCount > PAGE_POST_LIMIT ||
+          orderedKeywordPosts.length > PAGE_POST_LIMIT,
+      }
+    ),
+    sourceStatus: pageKeywordSnapshotSource.sourceStatus,
+  };
   const contentPosts = reconciliation.posts.slice(0, CONTENT_MEMORY_LIMIT);
   const memory: SocialGrowthContentMemoryEntry[] = contentPosts.map(post => {
     const postMetadata = record(post.metadata);
@@ -1724,6 +1875,7 @@ export async function getSocialGrowthPage(input: {
       summary: inventorySummary,
       items: inventory.slice(0, INVENTORY_LIMIT),
     },
+    pageKeywords,
     contentMemory: {
       items: memory,
       returnedCount: memory.length,

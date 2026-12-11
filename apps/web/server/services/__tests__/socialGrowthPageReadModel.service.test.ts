@@ -21,9 +21,11 @@ type Table = object;
 
 function createDb(
   rowsByTable: Map<Table, unknown[][]>,
-  whereConditionsByTable?: Map<Table, unknown[]>
+  whereConditionsByTable?: Map<Table, unknown[]>,
+  keywordSnapshotRows: unknown[] = []
 ) {
   const db: any = {
+    execute: vi.fn(async () => keywordSnapshotRows),
     select: vi.fn((projection: Record<string, unknown> = {}) => {
       let selectedTable: Table | undefined;
       const query: any = {};
@@ -53,10 +55,14 @@ function createDb(
               : [{ id: 7, metadata: { timezone: "Asia/Bangkok" } }];
           return Promise.resolve(rows).then(resolve, reject);
         }
+        const isPublishedPostCount =
+          selectedTable === tables.socialPosts && "count" in projection;
         const queue = selectedTable
           ? rowsByTable.get(selectedTable)
           : undefined;
-        const rows = queue?.shift() ?? [];
+        const rows = isPublishedPostCount
+          ? [{ count: 1 }]
+          : (queue?.shift() ?? []);
         return Promise.resolve(rows).then(resolve, reject);
       };
       return query;
@@ -219,7 +225,14 @@ function createFixtureDb(strategyRows?: unknown[][]) {
     [tables.marketplaceProducts, [[product], [product, catalogOnlyProduct]]],
     [tables.uploadPostJobs, [[{ status: "completed", count: 1 }]]],
   ]);
-  return createDb(rows);
+  return createDb(rows, undefined, [
+    {
+      providerPostId: "fb-post-1",
+      publishedAt,
+      contentText: "How I make tea #teatime",
+      permalinkUrl: "https://facebook.com/posts/fb-post-1",
+    },
+  ]);
 }
 
 describe("Social Growth Page read model service", () => {
@@ -342,6 +355,33 @@ describe("Social Growth Page read model service", () => {
         contentKeywords: "user_override",
         contentAngle: "source_fact",
       },
+    });
+    expect(result.pageKeywords).toMatchObject({
+      analyzedPublishedPostCount: 1,
+      analyzedCaptionPostCount: 1,
+      postsWithoutCaptionCount: 0,
+      historyCapped: false,
+      sourceStatus: "available",
+      terms: [
+        {
+          keyword: "#teatime",
+          kind: "hashtag",
+          postCount: 1,
+          products: [
+            {
+              productId: "product-1",
+              productName: "Tea maker",
+              postCount: 1,
+            },
+          ],
+        },
+        {
+          keyword: "tea maker review",
+          kind: "keyword",
+          source: "verified_content_keyword",
+          postCount: 1,
+        },
+      ],
     });
     expect(result.contentMemory).toMatchObject({
       unknownAttributionCount: 1,

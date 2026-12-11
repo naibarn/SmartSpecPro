@@ -120,6 +120,10 @@ function selectGrowthTab(label: string) {
   fireEvent.click(screen.getByRole("tab", { name: label }));
 }
 
+function selectProductTab(label: string) {
+  fireEvent.click(screen.getByRole("tab", { name: label }));
+}
+
 describe("Social Growth page", () => {
   beforeEach(() => {
     apiState.overviewQuery.mockReturnValue({
@@ -297,7 +301,11 @@ describe("Social Growth page", () => {
       refetch: vi.fn(),
     });
     apiState.trackedProductKeywordsQuery.mockReturnValue({
-      data: { keywords: [], analyzedPublishedPostCount: 0, historyCapped: false },
+      data: {
+        keywords: [],
+        analyzedPublishedPostCount: 0,
+        historyCapped: false,
+      },
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
@@ -454,7 +462,14 @@ describe("Social Growth page", () => {
     expect(
       screen.getByRole("tabpanel", { name: "growth.tabs.products" })
     ).toBeVisible();
+    expect(screen.getByText("growth.pageKeywords.title")).toBeVisible();
+    expect(
+      screen.getByRole("tabpanel", { name: "growth.productTabs.keywords" })
+    ).toBeVisible();
+    selectProductTab("growth.productTabs.inventory");
     expect(screen.getByText("growth.inventory.title")).toBeVisible();
+    selectProductTab("growth.productTabs.opportunities");
+    expect(screen.getByText("growth.product.title")).toBeVisible();
 
     selectGrowthTab("growth.tabs.plan");
     expect(screen.getByText("growth.dailyPlan.title")).toBeVisible();
@@ -611,6 +626,7 @@ describe("Social Growth page", () => {
     });
     render(<SocialGrowth />);
     selectGrowthTab("growth.tabs.products");
+    selectProductTab("growth.productTabs.opportunities");
 
     expect(
       screen.getByText("growth.product.recommendation.try_new_product")
@@ -698,6 +714,7 @@ describe("Social Growth page", () => {
 
     render(<SocialGrowth />);
     selectGrowthTab("growth.tabs.products");
+    selectProductTab("growth.productTabs.opportunities");
     fireEvent.click(
       screen.getByRole("button", { name: "growth.tracked.manage" })
     );
@@ -706,9 +723,7 @@ describe("Social Growth page", () => {
     fireEvent.change(screen.getByLabelText("growth.tracked.inputLabel"), {
       target: { value: "#teatime, tea maker review" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "growth.tracked.add" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "growth.tracked.add" }));
     expect(save).toHaveBeenCalledWith({
       pageId: 10,
       productId: "product-1",
@@ -718,13 +733,85 @@ describe("Social Growth page", () => {
       ],
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "growth.tracked.viewPosts" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "growth.tracked.viewPosts" })
+    );
     expect(
       screen.getByText("Tea time with the new maker #teatime")
     ).toBeVisible();
-    expect(screen.getByRole("link", { name: "growth.tracked.openPost" })).toHaveAttribute(
-      "href",
-      "https://facebook.com/posts/fb-15"
+    expect(
+      screen.getByRole("link", { name: "growth.tracked.openPost" })
+    ).toHaveAttribute("href", "https://facebook.com/posts/fb-15");
+  });
+
+  it("shows page-wide hashtags and post counts without choosing a product", () => {
+    const pageQuery = apiState.pageQuery();
+    apiState.pageQuery.mockClear();
+    apiState.pageQuery.mockReturnValue({
+      ...pageQuery,
+      data: {
+        ...pageQuery.data,
+        pageKeywords: {
+          analyzedPublishedPostCount: 3,
+          historyCapped: false,
+          terms: [
+            {
+              id: "hashtag:ครีมกันแดด",
+              keyword: "#ครีมกันแดด",
+              normalizedKeyword: "ครีมกันแดด",
+              kind: "hashtag",
+              source: "caption_hashtag",
+              postCount: 2,
+              products: [],
+              posts: [
+                {
+                  providerPostId: "fb-1",
+                  publishedAt: "2026-12-10T00:00:00.000Z",
+                  caption: "โพสต์แรก #ครีมกันแดด",
+                  permalinkUrl: "https://facebook.com/posts/fb-1",
+                },
+              ],
+              postsCapped: false,
+            },
+            {
+              id: "keyword:ผิวแพ้ง่าย",
+              keyword: "ผิวแพ้ง่าย",
+              normalizedKeyword: "ผิวแพ้ง่าย",
+              kind: "keyword",
+              source: "verified_content_keyword",
+              postCount: 1,
+              products: [
+                {
+                  productId: "product-1",
+                  productName: "Sunscreen",
+                  postCount: 1,
+                },
+              ],
+              posts: [],
+              postsCapped: false,
+            },
+          ],
+        },
+      },
+    });
+
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.products");
+
+    expect(screen.getByText("growth.pageKeywords.title")).toBeVisible();
+    expect(screen.getByText("#ครีมกันแดด")).toBeVisible();
+    expect(screen.getByText("growth.pageKeywords.posts")).toBeVisible();
+    expect(screen.getByText("ผิวแพ้ง่าย")).toBeVisible();
+    expect(screen.getByText(/Sunscreen · 1/)).toBeVisible();
+    fireEvent.click(
+      screen.getAllByRole("button", {
+        name: "growth.pageKeywords.viewPosts",
+      })[0]!
+    );
+    expect(screen.getByText("โพสต์แรก #ครีมกันแดด")).toBeVisible();
+    expect(apiState.trackedProductKeywordsQuery).toHaveBeenLastCalledWith(
+      { pageId: 10, productId: "" },
+      { enabled: false }
     );
   });
 
