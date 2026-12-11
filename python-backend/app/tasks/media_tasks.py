@@ -1336,6 +1336,7 @@ async def _dispatch_pending_image_tasks_async(user_id: int | str) -> dict[str, A
                     runtime_type="node_job_worker",
                     admission_mode="durable_queue",
                 )
+                canonical_job_id = dispatch_result.job_id
             else:
                 dispatch_result = dispatch_python_task(
                     generate_image_task.name,
@@ -1347,6 +1348,7 @@ async def _dispatch_pending_image_tasks_async(user_id: int | str) -> dict[str, A
                     legacy_task=generate_image_task,
                     admission_mode="durable_queue",
                 )
+                canonical_job_id = dispatch_result.id
             async with AsyncSessionLocal() as db:
                 published_result = await db.execute(
                     select(MediaTask).where(MediaTask.id == task_id).with_for_update()
@@ -1357,13 +1359,13 @@ async def _dispatch_pending_image_tasks_async(user_id: int | str) -> dict[str, A
                     and published_task.status == TaskStatus.PENDING.value
                     and published_task.celery_task_id == celery_task_id
                 ):
-                    published_task.celery_task_id = dispatch_result.id
+                    published_task.celery_task_id = canonical_job_id
                     await db.commit()
             logger.info(
                 "media_image_user_task_dispatched",
                 task_id=task_id,
                 user_id=owner_id,
-                canonical_job_id=dispatch_result.id,
+                canonical_job_id=canonical_job_id,
             )
             dispatched.append(task_id)
         except Exception as exc:

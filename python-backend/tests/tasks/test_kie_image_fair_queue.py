@@ -158,6 +158,44 @@ async def test_dispatcher_submits_every_unclaimed_task_to_worker_jobs():
 
 
 @pytest.mark.asyncio
+async def test_codex_image_dispatch_persists_job_ref_job_id():
+    from app.tasks.media_tasks import _dispatch_pending_image_tasks_async
+
+    task = SimpleNamespace(
+        id="task-codex-image",
+        user_id=7,
+        tenant_id="tenant-7",
+        model="codex-cli-image-generation",
+        prompt="A test image",
+        status=TaskStatus.PENDING.value,
+        parameters={"api_config": {"provider": "codex_runner"}},
+        celery_task_id=None,
+        error_message=None,
+    )
+    session = AsyncMock()
+    session.__aenter__ = AsyncMock(return_value=session)
+    session.__aexit__ = AsyncMock(return_value=False)
+    execution_results = [_result(), _result(rows=[task]), _result()]
+    execution_results[2].scalar_one_or_none.return_value = task
+    session.execute = AsyncMock(side_effect=execution_results)
+    session.commit = AsyncMock()
+    control_plane_client = MagicMock()
+    control_plane_client.create.return_value = SimpleNamespace(job_id="codex-job-7", created=True)
+
+    with patch("app.tasks.media_tasks.AsyncSessionLocal", return_value=session), patch(
+        "app.services.job_control_plane.JobControlPlaneClient", return_value=control_plane_client
+    ):
+        result = await _dispatch_pending_image_tasks_async(7)
+
+    assert result["submitted_count"] == 1
+    assert result["failed_count"] == 0
+    assert result["dispatched_task_ids"] == ["task-codex-image"]
+    assert task.celery_task_id == "codex-job-7"
+    assert control_plane_client.create.call_args.kwargs["runtime_type"] == "node_job_worker"
+    assert control_plane_client.create.call_args.kwargs["admission_mode"] == "durable_queue"
+
+
+@pytest.mark.asyncio
 async def test_failed_worker_jobs_dispatch_releases_image_claim_for_recovery():
     from app.tasks.media_tasks import _dispatch_pending_image_tasks_async
 
