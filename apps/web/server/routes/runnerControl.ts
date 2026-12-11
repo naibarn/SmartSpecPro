@@ -112,6 +112,11 @@ type ActiveRunnerChannel = {
   runnerSessionId: string | null;
   controlPlaneOrigin: string;
   nextServerSequence: number;
+  capabilityUpdateTail: Promise<void>;
+  capabilityPublicationPendingCount: number;
+  acknowledgedCapabilitySnapshotId: string | null;
+  acknowledgedCapabilitySnapshotRevision: string | null;
+  acknowledgedCodexMediaImageAuthorizationGrantRef: string | null;
   sentCommands: Map<string, RunnerCommandCacheEntry>;
   receiptStates: Map<string, RunnerReceiptState>;
 };
@@ -135,13 +140,91 @@ const activeRunnerChannels = new Map<string, ActiveRunnerChannel>();
 export async function sendRunnerEnvelopeAfterPrerequisite<TEnvelope>(input: {
   channel: { nextServerSequence: number };
   beforeSend?: () => Promise<void>;
+  assertReady?: () => void | Promise<void>;
   createEnvelope: (sequence: number) => TEnvelope;
   send: (envelope: TEnvelope) => Promise<unknown> | unknown;
 }): Promise<TEnvelope> {
+  await input.assertReady?.();
   await input.beforeSend?.();
+  await input.assertReady?.();
   const envelope = input.createEnvelope(input.channel.nextServerSequence++);
   await input.send(envelope);
   return envelope;
+}
+
+const CODEX_MEDIA_IMAGE_CONTRACT = "codex-media-image-v1";
+const CAPABILITY_ACK_POLL_INTERVAL_MS = 50;
+
+function codexMediaImageAuthorizationGrantRef(
+  snapshot: RunnerCapabilitySnapshot
+): string | null {
+  if (!snapshot.supportedMediaImageContracts?.includes(CODEX_MEDIA_IMAGE_CONTRACT))
+    return null;
+  const now = Date.now();
+  const capabilities = new Set(snapshot.capabilities);
+  const tool = snapshot.toolInventory?.find(candidate =>
+    candidate.adapterId === "codex.v1" &&
+    capabilities.has(`tool.execute.${candidate.toolId}`) &&
+    candidate.installState === "installed" &&
+    candidate.configurationState === "configured" &&
+    candidate.authState === "authenticated" &&
+    candidate.healthState === "healthy" &&
+    candidate.availabilityState === "available" &&
+    candidate.trustState === "ready" &&
+    candidate.versionProbeState === "passed" &&
+    candidate.taskProbeState === "passed" &&
+    typeof candidate.taskProbeObservedAtMs === "number" &&
+    candidate.taskProbeObservedAtMs <= now &&
+    typeof candidate.taskProbeExpiresAtMs === "number" &&
+    candidate.taskProbeExpiresAtMs > now &&
+    Boolean(candidate.taskProbeEvidenceRef?.trim()) &&
+    Boolean(candidate.authorizationEvidenceRef?.trim())
+  );
+  return tool?.authorizationEvidenceRef?.trim() || null;
+}
+
+async function waitForRunnerCapabilityAcknowledgement(
+  channel: ActiveRunnerChannel,
+  command: RunnerJobCommand
+): Promise<void> {
+  const deadline = Date.now() + PROTECTED_RUNNER_SEND_TIMEOUT_MS;
+  while (true) {
+    if (
+      channel.ws.readyState !== 1 ||
+      activeRunnerChannels.get(channel.runnerId) !== channel
+    ) {
+      throw new RunnerAuthError(
+        "RUNNER_CHANNEL_UNAVAILABLE",
+        503,
+        "Runner control channel is no longer active"
+      );
+    }
+    if (channel.capabilityPublicationPendingCount === 0) {
+      const exactSnapshotAcknowledged =
+        channel.acknowledgedCapabilitySnapshotId === command.capabilitySnapshotId &&
+        channel.acknowledgedCapabilitySnapshotRevision ===
+          command.capabilitySnapshotRevision;
+      const sameCodexMediaAuthorization =
+        command.commandType === "execute" &&
+        command.executionKind === "external_agent_task" &&
+        command.adapterId === "codex.v1" &&
+        command.payload.mediaImageGeneration !== undefined &&
+        channel.acknowledgedCodexMediaImageAuthorizationGrantRef ===
+          command.authorizationGrantRef;
+      if (exactSnapshotAcknowledged || sameCodexMediaAuthorization) return;
+    }
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw new RunnerAuthError(
+        "RUNNER_CAPABILITY_SNAPSHOT_ACK_PENDING",
+        409,
+        "Runner has not acknowledged the capability snapshot required by this command"
+      );
+    }
+    await new Promise(resolve =>
+      setTimeout(resolve, Math.min(CAPABILITY_ACK_POLL_INTERVAL_MS, remainingMs))
+    );
+  }
 }
 
 type PendingSpec224InputGrant = {
@@ -608,6 +691,11 @@ async function handleRunnerSocket(
     runnerSessionId: initialAuth.runnerSessionId ?? null,
     controlPlaneOrigin,
     nextServerSequence: 0,
+    capabilityUpdateTail: Promise.resolve(),
+    capabilityPublicationPendingCount: 0,
+    acknowledgedCapabilitySnapshotId: null,
+    acknowledgedCapabilitySnapshotRevision: null,
+    acknowledgedCodexMediaImageAuthorizationGrantRef: null,
     sentCommands: new Map(),
     receiptStates: new Map(),
   };
@@ -893,16 +981,23 @@ export async function dispatchRunnerJobCommand(
     payload: { type: "runner.job.command", command },
   });
   const sendCommandEnvelope = (
-    send: (envelope: ReturnType<typeof createCommandEnvelope>) => Promise<unknown> | unknown
-  ) => sendRunnerEnvelopeAfterPrerequisite({
-    channel,
-    beforeSend: async () => {
-      dispatchAttempted = true;
-      if (pendingInputGrant) await deliverSpec224RunnerInputGrant(pendingInputGrant);
-    },
-    createEnvelope: createCommandEnvelope,
-    send,
-  });
+    send: (
+      envelope: ReturnType<typeof createCommandEnvelope>
+    ) => Promise<unknown> | unknown
+  ) =>
+    sendRunnerEnvelopeAfterPrerequisite({
+      channel,
+      beforeSend: async () => {
+        if (pendingInputGrant)
+          await deliverSpec224RunnerInputGrant(pendingInputGrant);
+      },
+      assertReady: () => waitForRunnerCapabilityAcknowledgement(channel, command),
+      createEnvelope: createCommandEnvelope,
+      send: envelope => {
+        dispatchAttempted = true;
+        return send(envelope);
+      },
+    });
   const dispatch = async () => {
     await sendCommandEnvelope(envelope =>
       sendRunnerSocketAndWait(
@@ -928,7 +1023,14 @@ export async function dispatchRunnerJobCommand(
     } catch (error) {
       const cachedCommand = channel.sentCommands.get(command.commandId);
       if (cachedCommand?.state === "dispatching") {
-        channel.sentCommands.set(command.commandId, { ...cachedCommand, state: "unknown" });
+        if (dispatchAttempted) {
+          channel.sentCommands.set(command.commandId, {
+            ...cachedCommand,
+            state: "unknown",
+          });
+        } else {
+          channel.sentCommands.delete(command.commandId);
+        }
       }
       throw error;
     }
@@ -990,10 +1092,17 @@ export async function dispatchRunnerJobCommand(
       });
       if (pendingInputGrant) pendingSpec224InputGrants.delete(command.commandId);
     } catch (error) {
-      channel.sentCommands.set(command.commandId, {
-        fingerprint,
-        state: "unknown",
-      });
+      const cachedCommand = channel.sentCommands.get(command.commandId);
+      if (cachedCommand?.state === "dispatching") {
+        if (dispatchAttempted) {
+          channel.sentCommands.set(command.commandId, {
+            ...cachedCommand,
+            state: "unknown",
+          });
+        } else {
+          channel.sentCommands.delete(command.commandId);
+        }
+      }
       throw error;
     }
   }
@@ -1113,6 +1222,8 @@ export async function handleRunnerSocketMessage(
   }
   let failureStage = "parse_envelope";
   let failureEnvelope: RunnerProtocolEnvelope | null = null;
+  let releaseCapabilityPublication: (() => void) | undefined;
+  let capabilityPublicationChannel: ActiveRunnerChannel | undefined;
   try {
     const envelope = validateRunnerProtocolEnvelope(
       JSON.parse(message.toString("utf8")) as RunnerProtocolEnvelope
@@ -1123,6 +1234,18 @@ export async function handleRunnerSocketMessage(
       throw new Error("runner_scope_mismatch");
     const type = envelope.payload.type;
     if (type === "runner.capabilities.update") {
+      const activeChannel = activeRunnerChannels.get(
+        socketAuthContext.runnerId
+      );
+      if (activeChannel?.ws === ws) {
+        capabilityPublicationChannel = activeChannel;
+        activeChannel.capabilityPublicationPendingCount += 1;
+        const previousUpdate = activeChannel.capabilityUpdateTail;
+        activeChannel.capabilityUpdateTail = new Promise<void>(resolve => {
+          releaseCapabilityPublication = resolve;
+        });
+        await previousUpdate;
+      }
       failureStage = "authenticate_capability_scope";
       const auth = await verifyRunnerControlToken(socketAuthContext.token, {
         runnerId: socketAuthContext.runnerId,
@@ -1135,7 +1258,7 @@ export async function handleRunnerSocketMessage(
           "runner_session_mismatch",
           403,
           "Runner WSS session context changed"
-      );
+        );
       assertRunnerEnvelopeBinding(envelope, auth);
       failureStage = "validate_snapshot";
       await authorizeRunnerSession(
@@ -1163,7 +1286,11 @@ export async function handleRunnerSocketMessage(
       // publication into a rejected ACK (which would leave the Runner pending).
       failureStage = "project_execution_readiness";
       const { executionReadiness, readinessReason } =
-        projectRunnerCapabilityReadinessAfterPersist(auth, snapshot, envelope.correlationId);
+        projectRunnerCapabilityReadinessAfterPersist(
+          auth,
+          snapshot,
+          envelope.correlationId
+        );
       console.info("[RunnerControl] capability publication acknowledged", {
         stage: "acknowledge_persisted_snapshot",
         correlationId: envelope.correlationId,
@@ -1175,15 +1302,31 @@ export async function handleRunnerSocketMessage(
         ...(readinessReason ? { readinessReason } : {}),
       });
       failureStage = "acknowledge_persisted_snapshot";
-      sendRunnerSocket(ws, {
-        ackState: result.status === "duplicate" ? "duplicate" : "applied",
-        sequence: envelope.sequence,
-        idempotencyKey: envelope.idempotencyKey,
-        correlationId: envelope.correlationId,
-        snapshotRevision: snapshot.revision,
-        executionReadiness,
-        readinessReason,
-      });
+      await sendRunnerSocketAndWait(
+        ws,
+        {
+          ackState: result.status === "duplicate" ? "duplicate" : "applied",
+          sequence: envelope.sequence,
+          idempotencyKey: envelope.idempotencyKey,
+          correlationId: envelope.correlationId,
+          snapshotRevision: snapshot.revision,
+          executionReadiness,
+          readinessReason,
+        },
+        PROTECTED_RUNNER_SEND_TIMEOUT_MS
+      );
+      if (
+        capabilityPublicationChannel &&
+        activeRunnerChannels.get(socketAuthContext.runnerId) ===
+          capabilityPublicationChannel
+      ) {
+        capabilityPublicationChannel.acknowledgedCapabilitySnapshotId =
+          snapshot.capabilitySnapshotId;
+        capabilityPublicationChannel.acknowledgedCapabilitySnapshotRevision =
+          snapshot.revision;
+        capabilityPublicationChannel.acknowledgedCodexMediaImageAuthorizationGrantRef =
+          codexMediaImageAuthorizationGrantRef(snapshot);
+      }
       return;
     }
     if (type === "runner.reconcile") {
@@ -1668,6 +1811,17 @@ export async function handleRunnerSocketMessage(
           }
         : {}),
     });
+  } finally {
+    if (
+      capabilityPublicationChannel &&
+      activeRunnerChannels.get(socketAuthContext.runnerId) === capabilityPublicationChannel
+    ) {
+      capabilityPublicationChannel.capabilityPublicationPendingCount = Math.max(
+        0,
+        capabilityPublicationChannel.capabilityPublicationPendingCount - 1
+      );
+    }
+    releaseCapabilityPublication?.();
   }
 }
 

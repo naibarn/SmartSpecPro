@@ -2389,6 +2389,9 @@ fn run_live_control_loop_inner(
             }
         };
         if credentials_changed || transport.credential_revision != last_seen_credential_revision {
+            // Credential rotation discards the authenticated WSS socket; the
+            // replacement server channel restarts outbound sequence numbering.
+            channel.reconnect();
             force_capability_refresh = true;
             last_seen_credential_revision = transport.credential_revision;
         }

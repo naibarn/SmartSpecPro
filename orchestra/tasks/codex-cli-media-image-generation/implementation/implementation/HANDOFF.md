@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `17`
-- Updated (UTC): `2026-12-11T14:06:26.591950+00:00`
+- State generation: `21`
+- Updated (UTC): `2026-12-11T14:54:19.971659+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Latest recorded merged Main SHA: `f78232637642bd978fcd61c3e8b7de873e00029c`
 - Outcome: `NOT_ACCEPTED`
-- Active section: `section-03-catalog-readiness-and-selector-coverage`
-- Next action: Catalog fix is deployed on legacy-debian-dev; the live image selector returns codex-cli-image-generation. A real Runner image completed, passed PNG validation, and is visible through Media History. Have the user refresh Auto Review and confirm the Codex option is present; track the pending media_task_artifacts asset registration separately.
+- Active section: `section-04-image-generation-stability`
+- Next action: Run scoped Rust compile and syntax-only TypeScript checks; inspect the owned staged diff and fast gate; then commit and integrate to origin/main. Release the integrated web and signed Runner artifacts only through the legacy-debian-dev controllers, then verify service health and existing media task status without creating a new image.
 
 ## Sections
 
@@ -20,6 +20,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-01-runner-image-operation | checkpointed | codex-cli-runner-wss-interleave-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | 21897ca5d5678fc00166080ca52ea6c4aeca89fc | 21897ca5d5678fc00166080ca52ea6c4aeca89fc | Publish a signed Linux local_device Runner artifact from integrated Main 21897ca5d5678fc00166080ca52ea6c4aeca89fc, install and start it on legacy-debian-dev, then verify the control channel, Codex image execution, and Media History for existing queued tasks. |
 | section-02-canonical-job-and-media-task-bridge | checkpointed | — | — | aa0ad62c62f5bcfd959d58f3491fcc3c48606800 | a7ec787514ea9dd72263a9db78ea976488a2d41e | Use the signed Runner release path to update and start an authorized server Runner, then confirm Codex authentication and the media-image contract before inviting user image-generation testing. |
 | section-03-catalog-readiness-and-selector-coverage | checkpointed | codex-cli-media-live-deploy-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | 1a645cafe411a84eb5f717056a37ffd344b18d43 | f78232637642bd978fcd61c3e8b7de873e00029c | Catalog fix is deployed on legacy-debian-dev; the live image selector returns codex-cli-image-generation. A real Runner image completed, passed PNG validation, and is visible through Media History. Have the user refresh Auto Review and confirm the Codex option is present; track the pending media_task_artifacts asset registration separately. |
+| section-04-image-generation-stability | in_progress | codex-cli-image-stability-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | — | — | Run scoped Rust compile and syntax-only TypeScript checks; inspect the owned staged diff and fast gate; then commit and integrate to origin/main. Release the integrated web and signed Runner artifacts only through the legacy-debian-dev controllers, then verify service health and existing media task status without creating a new image. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 

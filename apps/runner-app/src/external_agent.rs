@@ -420,7 +420,7 @@ pub fn start_external_agent(
     if command.adapter_id == "codex.v1" {
         verify_live_codex_model_selection(command, candidate)?;
     }
-    let (mut media_image, spec) = if is_media_image {
+    let (media_image, spec) = if is_media_image {
         let (spec, execution) = media_image_process_spec(config, command, candidate)?;
         (Some(execution), spec)
     } else {
@@ -537,10 +537,6 @@ pub fn start_external_agent(
     let stderr = std::fs::File::create(&error_path)
         .map_err(|_| "RUNNER_AGENT_ERROR_CREATE_FAILED".to_string())?;
     let mut process = agent_process_command(&spec, stdout, stderr)?;
-    if let Some(execution) = media_image.as_mut() {
-        execution.generated_images_before =
-            snapshot_codex_generated_images(&execution.codex_generated_images_root).ok();
-    }
     #[cfg(windows)]
     let (child, windows_job) = crate::windows_process::WindowsProcessJob::spawn(&mut process)?;
     #[cfg(not(windows))]
@@ -856,6 +852,7 @@ fn find_generated_image_bytes(
 ) -> Result<Vec<u8>, String> {
     let mut saved_paths = Vec::new();
     let mut inline_images = Vec::new();
+    let mut thread_ids = Vec::new();
     for line in stdout.split(|byte| *byte == b'\n') {
         if line.is_empty() {
             continue;
@@ -863,6 +860,9 @@ fn find_generated_image_bytes(
         let Ok(event) = serde_json::from_slice::<Value>(line) else {
             continue;
         };
+        if let Some(thread_id) = codex_image_thread_id(&event) {
+            thread_ids.push(thread_id);
+        }
         collect_image_generation_outputs(&event, false, &mut saved_paths, &mut inline_images);
     }
     saved_paths.sort_unstable();
@@ -903,6 +903,37 @@ fn find_generated_image_bytes(
         return Ok(bytes);
     }
 
+    thread_ids.sort_unstable();
+    thread_ids.dedup();
+    if thread_ids.len() > 1 {
+        return Err("RUNNER_MEDIA_IMAGE_OUTPUT_AMBIGUOUS".into());
+    }
+    if let Some(thread_id) = thread_ids.first() {
+        // Codex stores generated images beneath generated_images/<thread-id>/.
+        // Scope the fallback to this exec thread so simultaneous storyboard
+        // shots cannot mistake one another's files for their own output.
+        let thread_root = codex_generated_images_root.join(thread_id);
+        if let Ok(images) = snapshot_codex_generated_images(&thread_root) {
+            if images.len() > 1 {
+                return Err("RUNNER_MEDIA_IMAGE_OUTPUT_AMBIGUOUS".into());
+            }
+            if let Some((relative_path, _)) = images.first_key_value() {
+                let canonical_root = thread_root
+                    .canonicalize()
+                    .map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_MISSING")?;
+                let canonical_image = thread_root
+                    .join(relative_path)
+                    .canonicalize()
+                    .map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_MISSING")?;
+                if canonical_image.starts_with(&canonical_root) {
+                    return copy_codex_image_to_scratch(&canonical_image, scratch);
+                }
+            }
+        }
+    }
+
+    // Retain compatibility for callers that already captured an inventory,
+    // while production media jobs rely on the thread-scoped lookup above.
     if let Some(generated_images_before) = generated_images_before {
         if let Ok(generated_images_after) =
             snapshot_codex_generated_images(codex_generated_images_root)
@@ -959,6 +990,31 @@ fn find_generated_image_bytes(
         });
     }
     read_generated_image(&generated_files[0])
+}
+
+fn codex_image_thread_id(event: &Value) -> Option<String> {
+    let payload = event.get("payload");
+    let event_type = event
+        .get("type")
+        .or_else(|| payload.and_then(|payload| payload.get("type")))
+        .and_then(Value::as_str);
+    if event_type != Some("thread.started") {
+        return None;
+    }
+    let thread_id = event
+        .get("thread_id")
+        .or_else(|| event.get("threadId"))
+        .or_else(|| payload.and_then(|payload| payload.get("thread_id")))
+        .and_then(Value::as_str)?;
+    if thread_id.is_empty()
+        || thread_id.len() > 160
+        || !thread_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return None;
+    }
+    Some(thread_id.to_string())
 }
 
 fn snapshot_codex_generated_images(root: &Path) -> Result<CodexGeneratedImageInventory, String> {

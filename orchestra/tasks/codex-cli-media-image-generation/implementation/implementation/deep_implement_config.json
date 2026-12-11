@@ -9,7 +9,8 @@
   "sections": [
     "section-01-runner-image-operation",
     "section-02-canonical-job-and-media-task-bridge",
-    "section-03-catalog-readiness-and-selector-coverage"
+    "section-03-catalog-readiness-and-selector-coverage",
+    "section-04-image-generation-stability"
   ],
   "sections_state": {
     "section-01-runner-image-operation": {
@@ -33,6 +34,12 @@
       "next_action": "Catalog fix is deployed on legacy-debian-dev; the live image selector returns codex-cli-image-generation. A real Runner image completed, passed PNG validation, and is visible through Media History. Have the user refresh Auto Review and confirm the Codex option is present; track the pending media_task_artifacts asset registration separately.",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-cli-media-live-deploy-20261211"
+    },
+    "section-04-image-generation-stability": {
+      "status": "in_progress",
+      "next_action": "Run scoped Rust compile and syntax-only TypeScript checks; inspect the owned staged diff and fast gate; then commit and integrate to origin/main. Release the integrated web and signed Runner artifacts only through the legacy-debian-dev controllers, then verify service health and existing media task status without creating a new image.",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+      "session_id": "codex-cli-image-stability-20261211"
     }
   },
   "pre_commit": {
@@ -44,11 +51,11 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-11T01:18:41.172123+00:00",
-  "generation": 17,
-  "updated_at": "2026-12-11T14:06:26.591950+00:00",
+  "generation": 21,
+  "updated_at": "2026-12-11T14:54:19.971659+00:00",
   "progress": {
-    "active_section": "section-03-catalog-readiness-and-selector-coverage",
-    "next_action": "Catalog fix is deployed on legacy-debian-dev; the live image selector returns codex-cli-image-generation. A real Runner image completed, passed PNG validation, and is visible through Media History. Have the user refresh Auto Review and confirm the Codex option is present; track the pending media_task_artifacts asset registration separately.",
+    "active_section": "section-04-image-generation-stability",
+    "next_action": "Run scoped Rust compile and syntax-only TypeScript checks; inspect the owned staged diff and fast gate; then commit and integrate to origin/main. Release the integrated web and signed Runner artifacts only through the legacy-debian-dev controllers, then verify service health and existing media task status without creating a new image.",
     "merged_main_sha": "f78232637642bd978fcd61c3e8b7de873e00029c",
     "gaps": [
       "The generated PNG is readable from managed storage and appears in Media History, while media_task_artifacts remains r2_status=pending without a media_asset registration; confirm whether Runner image artifacts need a separate durable asset projection.",

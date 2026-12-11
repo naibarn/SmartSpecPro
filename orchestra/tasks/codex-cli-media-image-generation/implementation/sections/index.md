@@ -7,6 +7,7 @@ END_PROJECT_CONFIG -->
 section-01-runner-image-operation
 section-02-canonical-job-and-media-task-bridge
 section-03-catalog-readiness-and-selector-coverage
+section-04-image-generation-stability
 END_MANIFEST -->
 
 # Implementation Sections Index
@@ -18,12 +19,14 @@ END_MANIFEST -->
 | section-01-runner-image-operation | - | section-02, section-03 | No |
 | section-02-canonical-job-and-media-task-bridge | section-01 | section-03 | No |
 | section-03-catalog-readiness-and-selector-coverage | section-02 | - | No |
+| section-04-image-generation-stability | section-01, section-02, section-03 | - | No |
 
 ## Execution Order
 
 1. `section-01-runner-image-operation`
 2. `section-02-canonical-job-and-media-task-bridge`
 3. `section-03-catalog-readiness-and-selector-coverage`
+4. `section-04-image-generation-stability`
 
 ## Section Summaries
 
@@ -35,3 +38,6 @@ Add the canonical Node executor and Python admission/reconciliation path. Requir
 
 ### section-03-catalog-readiness-and-selector-coverage
 Add catalog provider/model seed and tenant-specific Runner readiness, then verify shared Character and Auto Review selectors. Requirement IDs: R4, R5. Completion requires focused model selection and migration checks.
+
+### section-04-image-generation-stability
+Isolate output discovery by Codex thread and synchronize Runner WSS sequence and capability snapshot state to prevent avoidable image-task failures.

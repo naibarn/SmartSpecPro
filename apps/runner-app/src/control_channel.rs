@@ -79,6 +79,9 @@ impl ControlChannel {
     }
     pub fn reconnect(&mut self) {
         self.state = ChannelState::Reconciling;
+        // A new authenticated WebSocket session starts the server's outbound
+        // sequence at zero. Do not compare it with the prior socket cursor.
+        self.last_remote_sequence = None;
         self.execution_binding = None;
         self.accepted_commands.clear();
         self.idempotency_commands.clear();
@@ -174,7 +177,21 @@ impl ControlChannel {
         if command.capability_snapshot_id != binding.capability_snapshot_id
             || command.capability_snapshot_revision != binding.capability_snapshot_revision
         {
-            return Err("RUNNER_CAPABILITY_SNAPSHOT_STALE".into());
+            // A media command may have crossed the socket just before a newer
+            // capability publication was acknowledged. Let it proceed only
+            // when the current snapshot still grants this exact Codex adapter
+            // authorization; changed/revoked authorization remains fail-closed.
+            let same_live_media_authorization = command.execution_kind == "external_agent_task"
+                && command.adapter_id == "codex.v1"
+                && command.payload.get("mediaImageGeneration").is_some()
+                && self.external_agent_adapters.contains(&command.adapter_id)
+                && self
+                    .external_agent_authorization_refs
+                    .get(&command.adapter_id)
+                    .is_some_and(|grant| grant == &command.authorization_grant_ref);
+            if !same_live_media_authorization {
+                return Err("RUNNER_CAPABILITY_SNAPSHOT_STALE".into());
+            }
         }
         if command.execution_kind == "computer_use.browser" {
             if !binding.browser_ready {
