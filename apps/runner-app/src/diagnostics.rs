@@ -5576,6 +5576,7 @@ fn capability_snapshot(
         "tenantId": tenant_id,
         "runnerVersion": RUNNER_VERSION,
         "contractVersion": "sah-runner-v1",
+        "supportedMediaImageContracts": ["codex-media-image-v1"],
         "controlPlaneOrigin": control_plane_origin,
         "revision": snapshot_revision,
         "runnerSessionId": runner_session_id,

@@ -14,6 +14,8 @@ export type ReadyCodexMediaImageRunner = {
   adapterVersion?: string;
 };
 
+const REQUIRED_MEDIA_IMAGE_CONTRACT = "codex-media-image-v1";
+
 function readyCodexTool(snapshot: Record<string, unknown>): Record<string, unknown> | null {
   const capabilities = Array.isArray(snapshot.capabilities)
     ? snapshot.capabilities.filter((value): value is string => typeof value === "string")
@@ -90,6 +92,10 @@ export async function getReadyCodexMediaImageRunner(input: {
     const snapshot = row.currentSnapshotJson;
     const sessionId = row.activeSessionId?.trim();
     if (!snapshot || !sessionId || snapshot.runnerSessionId !== sessionId) continue;
+    const supportedMediaImageContracts = Array.isArray(snapshot.supportedMediaImageContracts)
+      ? snapshot.supportedMediaImageContracts.filter((value): value is string => typeof value === "string")
+      : [];
+    if (!supportedMediaImageContracts.includes(REQUIRED_MEDIA_IMAGE_CONTRACT)) continue;
     if (snapshot.controlPlaneOrigin !== expectedOrigin) continue;
     const snapshotId = typeof snapshot.capabilitySnapshotId === "string"
       ? snapshot.capabilitySnapshotId.trim()
