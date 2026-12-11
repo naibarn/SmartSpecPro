@@ -36,6 +36,7 @@ pub struct MediaImageArtifact {
 
 struct MediaImageExecution {
     _scratch: tempfile::TempDir,
+    codex_generated_images_root: PathBuf,
     upload_url: String,
     upload_grant: String,
     output_format: String,
@@ -611,6 +612,8 @@ fn media_image_process_spec(
         .prefix("codex-image-")
         .tempdir_in(&scratch_root)
         .map_err(|_| "RUNNER_MEDIA_IMAGE_SCRATCH_FAILED")?;
+    let codex_home = codex_home_from_environment()?;
+    let codex_generated_images_root = codex_home.join("generated_images");
     let reference_url = format!("{origin}/api/runners/media-artifacts/reference");
     let mut image_args = Vec::new();
     let references = image
@@ -663,16 +666,40 @@ fn media_image_process_spec(
     ];
     args.extend(image_args);
     args.extend(["--".into(), generation_instruction]);
-    let spec = build_process_spec(candidate, scratch.path(), &args)?;
+    let mut spec = build_process_spec(candidate, scratch.path(), &args)?;
+    spec.environment.retain(|(key, _)| key != "CODEX_HOME");
+    spec.environment.push((
+        "CODEX_HOME".into(),
+        codex_home.to_string_lossy().into_owned(),
+    ));
     Ok((
         spec,
         MediaImageExecution {
             _scratch: scratch,
+            codex_generated_images_root,
             upload_url: upload_url.to_string(),
             upload_grant,
             output_format,
         },
     ))
+}
+
+fn codex_home_from_environment() -> Result<PathBuf, String> {
+    if let Some(path) = std::env::var_os("CODEX_HOME").filter(|value| !value.is_empty()) {
+        let path = PathBuf::from(path);
+        return Ok(if path.is_absolute() {
+            path
+        } else {
+            std::env::current_dir()
+                .map_err(|_| "RUNNER_CODEX_AUTH_UNAVAILABLE")?
+                .join(path)
+        });
+    }
+    std::env::var_os("HOME")
+        .or_else(|| std::env::var_os("USERPROFILE"))
+        .map(PathBuf::from)
+        .map(|home| home.join(".codex"))
+        .ok_or_else(|| "RUNNER_CODEX_AUTH_UNAVAILABLE".into())
 }
 
 fn fetch_media_image(url: &str, grant: &str, error_code: &str) -> Result<Vec<u8>, String> {
@@ -810,7 +837,11 @@ fn valid_png(bytes: &[u8]) -> bool {
     false
 }
 
-fn find_generated_image_bytes(stdout: &[u8], scratch: &Path) -> Result<Vec<u8>, String> {
+fn find_generated_image_bytes(
+    stdout: &[u8],
+    scratch: &Path,
+    codex_generated_images_root: &Path,
+) -> Result<Vec<u8>, String> {
     let mut saved_paths = Vec::new();
     let mut inline_images = Vec::new();
     for line in stdout.split(|byte| *byte == b'\n') {
@@ -842,17 +873,13 @@ fn find_generated_image_bytes(stdout: &[u8], scratch: &Path) -> Result<Vec<u8>, 
         let scratch_root = scratch
             .canonicalize()
             .map_err(|_| "RUNNER_MEDIA_IMAGE_SCRATCH_FAILED")?;
-        // Codex keeps generated images in a shared profile directory. Never
-        // upload directly from there: the CLI must copy this invocation's
-        // result into its job-private scratch workspace first.
         if canonical.starts_with(&scratch_root) {
-            let metadata =
-                std::fs::metadata(&canonical).map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_MISSING")?;
-            if metadata.len() == 0 || metadata.len() > MAX_MEDIA_IMAGE_BYTES as u64 {
-                return Err("RUNNER_MEDIA_IMAGE_OUTPUT_SIZE_INVALID".into());
+            return read_generated_image(&canonical);
+        }
+        if let Ok(generated_images_root) = codex_generated_images_root.canonicalize() {
+            if canonical.starts_with(&generated_images_root) {
+                return copy_codex_image_to_scratch(&canonical, scratch);
             }
-            return std::fs::read(canonical)
-                .map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_READ_FAILED".into());
         }
     }
     if let Some(encoded) = inline_images.first() {
@@ -893,12 +920,33 @@ fn find_generated_image_bytes(stdout: &[u8], scratch: &Path) -> Result<Vec<u8>, 
             "RUNNER_MEDIA_IMAGE_OUTPUT_AMBIGUOUS".into()
         });
     }
-    let metadata =
-        std::fs::metadata(&generated_files[0]).map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_MISSING")?;
+    read_generated_image(&generated_files[0])
+}
+
+fn read_generated_image(path: &Path) -> Result<Vec<u8>, String> {
+    let metadata = std::fs::metadata(path).map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_MISSING")?;
     if metadata.len() == 0 || metadata.len() > MAX_MEDIA_IMAGE_BYTES as u64 {
         return Err("RUNNER_MEDIA_IMAGE_OUTPUT_SIZE_INVALID".into());
     }
-    std::fs::read(&generated_files[0]).map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_READ_FAILED".into())
+    let bytes = std::fs::read(path).map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_READ_FAILED")?;
+    image_extension(&bytes)?;
+    Ok(bytes)
+}
+
+fn copy_codex_image_to_scratch(source: &Path, scratch: &Path) -> Result<Vec<u8>, String> {
+    let image = read_generated_image(source)?;
+    let extension = image_extension(&image)?;
+    let destination = scratch.join(format!("codex-generated-image.{extension}"));
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(destination)
+        .map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_WRITE_FAILED")?;
+    file.write_all(&image)
+        .map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_WRITE_FAILED")?;
+    file.flush()
+        .map_err(|_| "RUNNER_MEDIA_IMAGE_OUTPUT_WRITE_FAILED")?;
+    Ok(image)
 }
 
 fn collect_image_generation_outputs(
@@ -923,7 +971,11 @@ fn collect_image_generation_outputs(
                 )
                 || object.get("kind").and_then(Value::as_str) == Some("image_gen.generation");
             if is_image_event {
-                if let Some(path) = object.get("saved_path").and_then(Value::as_str) {
+                if let Some(path) = object
+                    .get("saved_path")
+                    .or_else(|| object.get("savedPath"))
+                    .and_then(Value::as_str)
+                {
                     paths.push(path.to_string());
                 }
                 for key in ["result", "image", "image_url"] {
@@ -957,7 +1009,11 @@ fn upload_media_image(
     execution: &MediaImageExecution,
     stdout: &[u8],
 ) -> Result<MediaImageArtifact, String> {
-    let image = find_generated_image_bytes(stdout, execution._scratch.path())?;
+    let image = find_generated_image_bytes(
+        stdout,
+        execution._scratch.path(),
+        &execution.codex_generated_images_root,
+    )?;
     let extension = image_extension(&image)?;
     if execution.output_format != extension {
         return Err("RUNNER_MEDIA_IMAGE_OUTPUT_FORMAT_UNSUPPORTED".into());
@@ -1634,6 +1690,111 @@ fn read_appended_file(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn png_chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+        let mut chunk = Vec::with_capacity(data.len() + 12);
+        chunk.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        chunk.extend_from_slice(kind);
+        chunk.extend_from_slice(data);
+        let crc = png_crc32_update(png_crc32_update(!0, kind), data) ^ !0;
+        chunk.extend_from_slice(&crc.to_be_bytes());
+        chunk
+    }
+
+    fn test_png() -> Vec<u8> {
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut header = Vec::new();
+        header.extend_from_slice(&1u32.to_be_bytes());
+        header.extend_from_slice(&1u32.to_be_bytes());
+        header.extend_from_slice(&[8, 6, 0, 0, 0]);
+        png.extend(png_chunk(b"IHDR", &header));
+        png.extend(png_chunk(
+            b"IDAT",
+            &[
+                0x78, 0x01, 0x01, 0x05, 0x00, 0xfa, 0xff, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05,
+                0x00, 0x01,
+            ],
+        ));
+        png.extend(png_chunk(b"IEND", &[]));
+        png
+    }
+
+    #[test]
+    fn reads_codex_saved_path_camel_case_from_generated_images_profile() {
+        let codex_home = tempfile::tempdir().expect("create Codex home");
+        let scratch = tempfile::tempdir().expect("create image scratch");
+        let generated_images = codex_home.path().join("generated_images").join("run-1");
+        std::fs::create_dir_all(&generated_images).expect("create generated image directory");
+        let expected = test_png();
+        let image_path = generated_images.join("exec-1.png");
+        std::fs::write(&image_path, &expected).expect("write generated image");
+        let stdout = serde_json::to_vec(&serde_json::json!({
+            "type": "event_msg",
+            "payload": {
+                "type": "item_completed",
+                "item": {
+                    "type": "Extension",
+                    "kind": "image_gen.generation",
+                    "status": "completed",
+                    "savedPath": image_path,
+                }
+            }
+        }))
+        .expect("serialize Codex image event");
+
+        let actual = find_generated_image_bytes(
+            &stdout,
+            scratch.path(),
+            &codex_home.path().join("generated_images"),
+        )
+        .expect("find Codex CLI generated image by savedPath");
+
+        assert_eq!(actual, expected);
+        assert_eq!(
+            std::fs::read(scratch.path().join("codex-generated-image.png"))
+                .expect("read image copied into job scratch"),
+            expected
+        );
+    }
+
+    #[test]
+    fn rejects_multiple_codex_generated_images_as_ambiguous() {
+        let codex_home = tempfile::tempdir().expect("create Codex home");
+        let scratch = tempfile::tempdir().expect("create image scratch");
+        let generated_images = codex_home.path().join("generated_images").join("run-1");
+        std::fs::create_dir_all(&generated_images).expect("create generated image directory");
+        let expected = test_png();
+        let first_path = generated_images.join("exec-1.png");
+        let second_path = generated_images.join("exec-2.png");
+        std::fs::write(&first_path, &expected).expect("write generated image");
+        std::fs::write(&second_path, &expected).expect("write second generated image");
+        let make_event = |path: &Path| {
+            serde_json::to_vec(&serde_json::json!({
+                "type": "event_msg",
+                "payload": {
+                    "type": "item_completed",
+                    "item": {
+                        "kind": "image_gen.generation",
+                        "savedPath": path,
+                    }
+                }
+            }))
+            .expect("serialize Codex image event")
+        };
+        let mut stdout = make_event(&first_path);
+        stdout.push(b'\n');
+        stdout.extend_from_slice(&make_event(&second_path));
+
+        assert_eq!(
+            find_generated_image_bytes(
+                &stdout,
+                scratch.path(),
+                &codex_home.path().join("generated_images")
+            )
+            .unwrap_err(),
+            "RUNNER_MEDIA_IMAGE_OUTPUT_AMBIGUOUS"
+        );
+    }
 
     #[cfg(unix)]
     #[test]
