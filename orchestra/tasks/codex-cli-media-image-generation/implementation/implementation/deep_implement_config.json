@@ -14,9 +14,9 @@
   "sections_state": {
     "section-01-runner-image-operation": {
       "status": "checkpointed",
-      "next_action": "The selected Auto Review image model now flows from MarketplaceCaptureProductDetail through the concept-selection surface into autoContinuation.imageModel; stale stored Seedream no longer overrides the parent selection. Revision cae72243ada237db14f28f0f57f3769602ce5144 is deployed to legacy-debian-dev (smartaihub.app), and public /healthz and / both returned HTTP 200. Ask the user to retest by selecting Codex CLI, choosing an idea and Auto, then confirm generated Media History entries use codex-cli-image-generation. Keep the existing Runner update-queue and media artifact-ledger durability gaps open.",
-      "checkpoint_sha": "cae72243ada237db14f28f0f57f3769602ce5144",
-      "merged_main_sha": "cae72243ada237db14f28f0f57f3769602ce5144",
+      "next_action": "Auto Review no longer gates on Codex CLI being present in media.getModels: it proceeds whenever an image model was selected, retains the exact parent-selected model in the selector and sends it unchanged through autoContinuation.imageModel. Revision e39e90db5306d011480ae3ee8ba8b3afe48cd660 is deployed and healthy on legacy-debian-dev (smartaihub.app); public /healthz and / returned HTTP 200. Ask the user to retest selecting Codex CLI, choosing an idea and Auto, then verify image tasks and Media History use codex-cli-image-generation. Keep the existing Runner update-queue and media artifact-ledger durability gaps open.",
+      "checkpoint_sha": "e39e90db5306d011480ae3ee8ba8b3afe48cd660",
+      "merged_main_sha": "e39e90db5306d011480ae3ee8ba8b3afe48cd660",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-cli-auto-review-model-guardrail-20261211"
     },
@@ -42,12 +42,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-11T01:18:41.172123+00:00",
-  "generation": 12,
-  "updated_at": "2026-12-11T10:14:37.929425+00:00",
+  "generation": 13,
+  "updated_at": "2026-12-11T12:04:14.681812+00:00",
   "progress": {
     "active_section": "section-01-runner-image-operation",
-    "next_action": "The selected Auto Review image model now flows from MarketplaceCaptureProductDetail through the concept-selection surface into autoContinuation.imageModel; stale stored Seedream no longer overrides the parent selection. Revision cae72243ada237db14f28f0f57f3769602ce5144 is deployed to legacy-debian-dev (smartaihub.app), and public /healthz and / both returned HTTP 200. Ask the user to retest by selecting Codex CLI, choosing an idea and Auto, then confirm generated Media History entries use codex-cli-image-generation. Keep the existing Runner update-queue and media artifact-ledger durability gaps open.",
-    "merged_main_sha": "cae72243ada237db14f28f0f57f3769602ce5144",
+    "next_action": "Auto Review no longer gates on Codex CLI being present in media.getModels: it proceeds whenever an image model was selected, retains the exact parent-selected model in the selector and sends it unchanged through autoContinuation.imageModel. Revision e39e90db5306d011480ae3ee8ba8b3afe48cd660 is deployed and healthy on legacy-debian-dev (smartaihub.app); public /healthz and / returned HTTP 200. Ask the user to retest selecting Codex CLI, choosing an idea and Auto, then verify image tasks and Media History use codex-cli-image-generation. Keep the existing Runner update-queue and media artifact-ledger durability gaps open.",
+    "merged_main_sha": "e39e90db5306d011480ae3ee8ba8b3afe48cd660",
     "gaps": [
       "Dashboard-created Runner update command 0c1e87a7-197a-4299-a8cd-7d17a4dc8058 stayed queued because the long-lived WSS control loop does not poll the update queue; dev.5 was installed from a verified signed artifact for the image test.",
       "The generated PNG is readable from managed storage and appears in Media History, while media_task_artifacts remains r2_status=pending without a media_asset registration; confirm whether Runner image artifacts need a separate durable asset projection."
