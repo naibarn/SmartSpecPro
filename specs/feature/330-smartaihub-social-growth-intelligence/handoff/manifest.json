@@ -12,7 +12,8 @@
       "The blank Social Growth overview root cause was fixed and the exact fix release is healthy on legacy-debian-dev. Public HTTP checks do not prove authenticated page-data rendering.",
       "Authenticated browser, real-tenant rendering, and screenshot acceptance remain deferred to the requested single final round; no publishing or paid media generation was run.",
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
-      "Social Growth is organized into six localized topic tabs; 31 focused page and locale tests passed at 0c5f3e33c89683f7dae9404c2914b90a8915661a. Browser, authenticated real-data, responsive, and screenshot acceptance remains pending for the single final round; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md"
+      "Social Growth is organized into six localized topic tabs; 31 focused page and locale tests passed at 0c5f3e33c89683f7dae9404c2914b90a8915661a. Browser, authenticated real-data, responsive, and screenshot acceptance remains pending for the single final round; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md",
+      "Product-keyword and hashtag tracking per Page × Product, distinct post counts, matching post list, pause/resume, and planning context are integrated and deployed at 2172c2b44b0acff819d1c2a9f8167d598f439ae8; focused verification passed 34 tests. Authenticated browser, responsive, and screenshot acceptance remains deferred to the single final round."
     ],
     "required": true,
     "status": "PARTIAL"
@@ -42,11 +43,11 @@
     }
   ],
   "concurrency": {
-    "expected_canonical_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a",
-    "expected_spec_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6"
+    "expected_canonical_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
+    "expected_spec_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd"
   },
   "continuation": {
-    "next_action": "Reconcile requirement evidence now flagged as stale against canonical SHA 0c5f3e33, then run the one final authenticated real-data/responsive/screenshot round when the authorized browser session is available. Keep browser acceptance pending; completion_eligible remains false.",
+    "next_action": "Run the one authenticated real-data, responsive, and screenshot browser acceptance round when the authorized browser session is available. Product keyword/hashtag tracking is implemented, migrated, integrated, and deployed; preserve the remaining browser-only acceptance requirements as pending.",
     "next_ready_workunit": "section-10-final-validation-and-acceptance",
     "reactivation_predicate": "A functioning Orca computer/browser provider is available and the user has an authorized authenticated DEV session; the final acceptance attempt has not yet reached page navigation.",
     "resume_point": "SECTION_10",
@@ -65,12 +66,15 @@
       "The invalid worker_job_status values causing socialGrowth.overview to fail were removed, regression-tested, and deployed at 0e32c9ceb887996ec949dba4bed3fe71e21b9889.",
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
       "The latest SPEC-330 runtime implementation is integrated at 0e32c9ceb887996ec949dba4bed3fe71e21b9889; subsequent main commit 70195b1 is unrelated to Social Growth.",
-      "At 0c5f3e33c89683f7dae9404c2914b90a8915661a, the Social Growth tab-navigation and locale regression selection passed 31 tests; the exact source is deployed and runtime-verified on legacy-debian-dev. Authenticated browser and screenshot criteria remain pending; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md"
+      "At 0c5f3e33c89683f7dae9404c2914b90a8915661a, the Social Growth tab-navigation and locale regression selection passed 31 tests; the exact source is deployed and runtime-verified on legacy-debian-dev. Authenticated browser and screenshot criteria remain pending; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md",
+      "Product keyword and hashtag tracking criteria REQ-7B0FD44695B8 and REQ-3BD56BC696BC are PASS with fresh evidence at 2172c2b44b0acff819d1c2a9f8167d598f439ae8; the change is deployed on legacy-debian-dev.",
+      "Post-reconciliation ledger: 2 PASS, 70 STALE_EVIDENCE, 9 VALIDATION_PENDING. The 9 final runtime/browser requirements remain pending by user instruction; the 70 older implementation rows need evidence revalidation against the reconciled Spec/current source before overall completion can be claimed."
     ],
-    "next_action": "Reconcile requirement evidence now flagged as stale against canonical SHA 0c5f3e33, then run the one final authenticated real-data/responsive/screenshot round when the authorized browser session is available. Keep browser acceptance pending; completion_eligible remains false.",
-    "rationale": "All runtime implementation and the Social Growth overview loading fix are integrated. Focused tests pass at latest canonical main, and the exact fix source is deployed healthy on legacy-debian-dev. Authenticated real-data UI and screenshot evidence was not captured; keep those 9 requirements pending and completion_eligible false. The tab navigation update is integrated and deployed at 0c5f3e33 with 31 focused tests passing. The shared handoff validator now reports prior PASS evidence not bound to this newer canonical SHA; refresh/reverify those evidence records before final acceptance. Browser evidence remains deferred.",
+    "next_action": "Revalidate the 70 older stale requirement rows against the current Spec/source, then perform the one authenticated real-data, responsive, and screenshot acceptance round. Keep the 9 browser/runtime validation requirements pending until that single final round; do not claim overall SPEC completion.",
+    "rationale": "The product keyword/hashtag tracking addition is implemented, migrated, integrated, deployed, and freshly verified at 2172c2b44b0acff819d1c2a9f8167d598f439ae8; its two new requirement rows pass. Reconciliation found 70 older requirement rows whose evidence is stale against the current Spec/source and 9 final runtime/browser validation rows that remain pending. Overall completion eligibility remains false until stale evidence is refreshed and final acceptance is performed.",
     "residual_requirements": [
-      "Run authenticated real-data Social Growth UI/API and responsive browser acceptance with screenshots for the 9 VALIDATION_PENDING requirements after authorized DEV session and computer/browser capability become available."
+      "Revalidate 70 older stale requirement rows against the current Spec and source revision.",
+      "Run one authenticated real-data, responsive, and screenshot browser acceptance round for the 9 validation-pending requirements."
     ]
   },
   "dependencies": {
@@ -80,7 +84,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:72038d791406e652e99458b0b08de2cd898c0bd4c8e563cadfb2a9cef004d193",
+    "artifact_digest": "sha256:00d336f473c8e888bf5e82c5f27bbb385496814733585bbcd7be942fb473c8fd",
     "environment": "legacy-debian-dev",
     "evidence": [
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-07fa95a7c16d28e6dbef108d55f29a7f0d265850-e0f981238d41-901.json",
@@ -100,10 +104,14 @@
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-0c5f3e33c89683f7dae9404c2914b90a8915661a-f3adf97e65e2-904.json",
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md",
-      "Exact source revision 0c5f3e33c89683f7dae9404c2914b90a8915661a is DEPLOYED_VERIFIED on legacy-debian-dev; web and Node worker revisions match; runtime health HTTP 200 and anonymous diagnostics HTTP 403."
+      "Exact source revision 0c5f3e33c89683f7dae9404c2914b90a8915661a is DEPLOYED_VERIFIED on legacy-debian-dev; web and Node worker revisions match; runtime health HTTP 200 and anonymous diagnostics HTTP 403.",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-2172c2b44b0acff819d1c2a9f8167d598f439ae8-71d984102333-905.json",
+      "Release smartspec-web-2172c2b44b0acff819d1c2a9f8167d598f439ae8-71d984102333 deployed to legacy-debian-dev / https://smartaihub.app; source revision 2172c2b44b0acff819d1c2a9f8167d598f439ae8; artifact sha256:00d336f473c8e888bf5e82c5f27bbb385496814733585bbcd7be942fb473c8fd.",
+      "Linux controller DEPLOYED_VERIFIED; web and Node worker both report 2172c2b44b0acff819d1c2a9f8167d598f439ae8; runtime health HTTP 200; anonymous diagnostics HTTP 403; release status target_matches_release=true.",
+      "Public https://smartaihub.app/healthz returned HTTP 200."
     ],
     "required": true,
-    "source_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a",
+    "source_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
     "status": "PASS"
   },
   "disposition": {
@@ -115,13 +123,13 @@
     "rationale": "The owner approved the Phase 0 architecture and explicitly authorized Phase 1 implementation in the attached request dated 2026-12-10.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 44,
+  "generation": 48,
   "identity": {
     "canonical_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
-    "digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
+    "digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
     "metadata": {
       "implementation_last_touched_at": null,
-      "last_evidence_at": "2026-12-10T17:40:15.640992Z",
+      "last_evidence_at": "2026-12-11T01:10:44.902762Z",
       "last_runtime_reference_at": null,
       "spec_created_at": "2026-12-10T15:53:54+07:00",
       "spec_last_changed_at": "2026-12-10T15:53:54+07:00"
@@ -185,9 +193,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "0c5f3e33c89683f7dae9404c2914b90a8915661a",
+    "canonical_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
     "integrated": true,
-    "integrated_at": "2026-12-11T07:14:20+07:00"
+    "integrated_at": "2026-12-11T08:00:44+07:00"
   },
   "lifecycle": {
     "current_state": "VALIDATION_PENDING",
@@ -228,12 +236,15 @@
         "The invalid worker_job_status values causing socialGrowth.overview to fail were removed, regression-tested, and deployed at 0e32c9ceb887996ec949dba4bed3fe71e21b9889.",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
         "The latest SPEC-330 runtime implementation is integrated at 0e32c9ceb887996ec949dba4bed3fe71e21b9889; subsequent main commit 70195b1 is unrelated to Social Growth.",
-        "At 0c5f3e33c89683f7dae9404c2914b90a8915661a, the Social Growth tab-navigation and locale regression selection passed 31 tests; the exact source is deployed and runtime-verified on legacy-debian-dev. Authenticated browser and screenshot criteria remain pending; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md"
+        "At 0c5f3e33c89683f7dae9404c2914b90a8915661a, the Social Growth tab-navigation and locale regression selection passed 31 tests; the exact source is deployed and runtime-verified on legacy-debian-dev. Authenticated browser and screenshot criteria remain pending; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md",
+        "Product keyword and hashtag tracking criteria REQ-7B0FD44695B8 and REQ-3BD56BC696BC are PASS with fresh evidence at 2172c2b44b0acff819d1c2a9f8167d598f439ae8; the change is deployed on legacy-debian-dev.",
+        "Post-reconciliation ledger: 2 PASS, 70 STALE_EVIDENCE, 9 VALIDATION_PENDING. The 9 final runtime/browser requirements remain pending by user instruction; the 70 older implementation rows need evidence revalidation against the reconciled Spec/current source before overall completion can be claimed."
       ],
-      "next_action": "Reconcile requirement evidence now flagged as stale against canonical SHA 0c5f3e33, then run the one final authenticated real-data/responsive/screenshot round when the authorized browser session is available. Keep browser acceptance pending; completion_eligible remains false.",
-      "rationale": "All runtime implementation and the Social Growth overview loading fix are integrated. Focused tests pass at latest canonical main, and the exact fix source is deployed healthy on legacy-debian-dev. Authenticated real-data UI and screenshot evidence was not captured; keep those 9 requirements pending and completion_eligible false. The tab navigation update is integrated and deployed at 0c5f3e33 with 31 focused tests passing. The shared handoff validator now reports prior PASS evidence not bound to this newer canonical SHA; refresh/reverify those evidence records before final acceptance. Browser evidence remains deferred.",
+      "next_action": "Revalidate the 70 older stale requirement rows against the current Spec/source, then perform the one authenticated real-data, responsive, and screenshot acceptance round. Keep the 9 browser/runtime validation requirements pending until that single final round; do not claim overall SPEC completion.",
+      "rationale": "The product keyword/hashtag tracking addition is implemented, migrated, integrated, deployed, and freshly verified at 2172c2b44b0acff819d1c2a9f8167d598f439ae8; its two new requirement rows pass. Reconciliation found 70 older requirement rows whose evidence is stale against the current Spec/source and 9 final runtime/browser validation rows that remain pending. Overall completion eligibility remains false until stale evidence is refreshed and final acceptance is performed.",
       "residual_requirements": [
-        "Run authenticated real-data Social Growth UI/API and responsive browser acceptance with screenshots for the 9 VALIDATION_PENDING requirements after authorized DEV session and computer/browser capability become available."
+        "Revalidate 70 older stale requirement rows against the current Spec and source revision.",
+        "Run one authenticated real-data, responsive, and screenshot browser acceptance round for the 9 validation-pending requirements."
       ]
     },
     "disposition": {
@@ -925,6 +936,39 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md"
         ],
         "verification_method": "Focused Social Growth suite plus Companion bridge test: 10 files / 41 tests passed at source SHA a969572; drizzle-kit check and related esbuild syntax bundle passed. Refreshed on canonical source SHA 6c09fc0789a755513fae825f50561142a5df5cf9 by the 20-file / 100-test Social Growth selection; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md. The overview regression passed at exact Social Growth source SHA 0e32c9c (1 file / 4 tests). The broader 20-file / 87-test selection passed at main SHA 70195b1, whose diff contains no Social Growth source changes; see implementation/social-growth-overview-loading-fix-2026-12-11.md."
+      },
+      "REQ-3BD56BC696BC": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L119"
+        ],
+        "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L119",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/server/services/socialGrowth/productContentKeywords.ts",
+          "apps/web/server/services/socialGrowth/dailyPlanning.ts",
+          "apps/web/server/services/socialGrowth/productIntelligence.ts",
+          "apps/web/server/routers/socialGrowth.ts",
+          "apps/web/client/src/pages/SocialGrowth.tsx",
+          "apps/web/shared/socialGrowth.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "Revalidate when daily-plan or Auto Review keyword context is changed; final authenticated browser acceptance remains tracked separately.",
+        "requirement_digest": "0fda99abd7a70b3d8fb84eb50ba20bcd60b0c17355b108a36444a8e14229922a",
+        "requirement_id": "REQ-3BD56BC696BC",
+        "requirement_text": "- Active tracked terms SHALL be included in future daily-plan and Auto Review content keyword context; paused terms SHALL be retained for history but excluded from new plan suggestions. Users SHALL be able to add terms manually or promote scoped keyword evidence, and every state change SHALL be auditable and idempotent.",
+        "source_spec_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "Focused Vitest command: pnpm --filter @smartspec/web exec vitest run client/src/pages/__tests__/SocialGrowth.test.tsx server/services/socialGrowth/productContentKeywords.test.ts server/services/socialGrowth/productContentKeywords.service.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/productIntelligence.service.test.ts — 5 files, 34 tests passed.",
+          "Development DB receipt-based migration run succeeded: appliedHead=0476_social_growth_tracked_product_keywords; read-only schema check confirmed tracked-keyword table and unique index.",
+          "Router runtime import passed at 2172c2b44b0acff819d1c2a9f8167d598f439ae8."
+        ],
+        "verification_method": "Focused service and UI tests verify tracked keyword context, auditable idempotent state changes, and exclusion of paused terms from new recommendations; development migration/readback confirms persistence."
       },
       "REQ-3DBB57D31AD6": {
         "applicability": "UNASSESSED",
@@ -2141,6 +2185,39 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md"
         ],
         "verification_method": "Source review and focused implementation tests; full authenticated DEV acceptance or deeper write/concurrency coverage remains outstanding."
+      },
+      "REQ-7B0FD44695B8": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L118"
+        ],
+        "authority_source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md#L118",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
+        "final_state": "PASS",
+        "implementation_evidence": [
+          "apps/web/drizzle/schema.ts",
+          "apps/web/drizzle/0476_social_growth_tracked_product_keywords.sql",
+          "apps/web/server/services/socialGrowth/productContentKeywords.ts",
+          "apps/web/server/routers/socialGrowth.ts",
+          "apps/web/client/src/pages/SocialGrowth.tsx",
+          "apps/web/shared/socialGrowth.ts"
+        ],
+        "implementation_status": "IMPLEMENTED",
+        "next_action": "Revalidate this requirement if post linkage, matching rules, or tenant boundaries change; final authenticated browser acceptance remains tracked separately.",
+        "requirement_digest": "61d22493c79fdf0c857b6ce04a0eaa6c709f27fd7eeda550f2e0264d9d1cec89",
+        "requirement_id": "REQ-7B0FD44695B8",
+        "requirement_text": "- The system SHALL let users manage tracked product keywords and hashtags per Page × Product, distinct from Marketplace search evidence; it SHALL show distinct published-post counts and matching posts, count only tenant/user-confirmed Auto Review product links, and expose when the analyzed post history is capped.",
+        "source_spec_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "Focused Vitest command: pnpm --filter @smartspec/web exec vitest run client/src/pages/__tests__/SocialGrowth.test.tsx server/services/socialGrowth/productContentKeywords.test.ts server/services/socialGrowth/productContentKeywords.service.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/productIntelligence.service.test.ts — 5 files, 34 tests passed.",
+          "Development DB receipt-based migration run succeeded: appliedHead=0476_social_growth_tracked_product_keywords; read-only schema check confirmed tracked-keyword table and unique index.",
+          "Changed-path secret scan: 18 committed feature files scanned with zero findings."
+        ],
+        "verification_method": "Focused UI, service, and router tests plus development schema migration/readback; verify distinct published-post aggregation and tenant-confirmed Auto Review product linkage."
       },
       "REQ-7BFCDFD1A802": {
         "applicability": "APPLICABLE",
@@ -4131,17 +4208,17 @@
     }
   },
   "reconciliation": {
-    "confidence": "MEDIUM",
+    "confidence": "LOW",
     "inferred_fields": [
       "authority.status",
       "disposition.value",
       "continuation_assessment.decision"
     ],
     "mode": "AUTOMATED_CONSERVATIVE",
-    "reconciled_at": "2026-12-10T17:40:15.640992Z",
+    "reconciled_at": "2026-12-11T01:10:44.902762Z",
     "sources": [
       {
-        "digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
+        "digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
       },
@@ -4161,24 +4238,39 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "95645b6aa4b9d106735e54efc49f2fcbe23fd6e446b64bbb55bcf9c95c1d8d2f",
+        "digest": "dbc8b46a368f153cebe316e8ff42abd7143a9b697a87a93d18cb7c5dd272865b",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/HANDOFF.md"
       },
       {
-        "digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json"
       },
       {
-        "digest": "de53072f501a6e44350a1cb03c6a3e2ebe4e9b13576c409a43ce9c14fd11acc5",
+        "digest": "61f7098beb74f1ab58a9d17da873508459a12b152c250131c71274ecd569e0f6",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-acceptance-attempt-2026-12-11.md"
+      },
+      {
+        "digest": "4cd33201086d3bccc576330376a11958192eede07ab634b19f59ba5cf1c302e0",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
       },
       {
-        "digest": "414398a4a738848df1a65cd342b1c558ffb304aea1bba20cd78db004b558cd4e",
+        "digest": "104c9b58ee9792e906fdcb51b9279fa7902190925e39fb8387e04b42309cec91",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md"
+      },
+      {
+        "digest": "87af52d53265acc9f3aeb6cf6e441dfc04141baad9a8472f8971e853ef722297",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/handoff_history.jsonl"
+      },
+      {
+        "digest": "04e5b7c608f6dd090f8377f4b5c8ee4dd90df75f2bbb71315558fe1aede14b20",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md"
       },
       {
         "digest": "474976e360eb5ab33a9ca8921d3fc75c3dcc5d2f56e0363f81783c2dee2a5957",
@@ -4189,6 +4281,11 @@
         "digest": "5448e842ed205b5ac24ea2c4691d4a92ed4f75f7e5296f4f44b534a7205bb3d8",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/runtime-data-coverage-2026-12-10.md"
+      },
+      {
+        "digest": "173039df9e4d3e3f87a821b8589fb1052be2f679c70be4b558e5adfe5d3fbaa7",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md"
       },
       {
         "digest": "720000696f8d48cd68b8953d8e240f1b2833d1bfb7b757384cf6605a20c738e0",
@@ -4221,7 +4318,7 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-05-dev-migration-deploy-and-evidence.md"
       },
       {
-        "digest": "6fa37be02057274b2555eb3eb32885dd8681ccffd3397f75fb76338f395234be",
+        "digest": "12b2ca31e61e779d9d9ed3bf9dd01add9d16ed0b4d2502cabe2cbe86230c8a94",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-06-product-keyword-intelligence.md"
       },
@@ -4256,7 +4353,7 @@
         "line": null,
         "section": "section-01-runtime-data-audit",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4270,7 +4367,7 @@
         "line": null,
         "section": "section-02-versioned-page-context",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4284,7 +4381,7 @@
         "line": null,
         "section": "section-03-source-read-models-and-coverage",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4298,7 +4395,7 @@
         "line": null,
         "section": "section-04-tenant-api-and-growth-ui",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4312,7 +4409,7 @@
         "line": null,
         "section": "section-05-dev-migration-deploy-and-evidence",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4326,7 +4423,7 @@
         "line": null,
         "section": "section-06-product-keyword-intelligence",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4340,7 +4437,7 @@
         "line": null,
         "section": "section-07-daily-content-planning",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4354,7 +4451,7 @@
         "line": null,
         "section": "section-08-auto-review-context-and-preparation",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4368,7 +4465,7 @@
         "line": null,
         "section": "section-09-continuous-feedback-and-automation",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4377,13 +4474,13 @@
         "commit_hash": null,
         "commit_hash_length": 0,
         "confidence": "LOW",
-        "excerpt": "sections_state.section-10-final-validation-and-acceptance: in_progress; commit_hash=missing",
+        "excerpt": "sections_state.section-10-final-validation-and-acceptance: checkpointed; commit_hash=missing",
         "kind": "AUTHOR_DECLARED_CLAIM",
         "line": null,
         "section": "section-10-final-validation-and-acceptance",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
-        "value": "in_progress"
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+        "value": "checkpointed"
       },
       {
         "authority": "AUTHOR_ASSERTION_CANDIDATE",
@@ -4393,7 +4490,7 @@
         "kind": "AUTHOR_DECLARED_CLAIM",
         "line": 7,
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
-        "source_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
+        "source_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
         "value": "IMPLEMENTATION_COMPLETE — FINAL_AUTHENTICATED_ACCEPTANCE_PENDING"
       }
     ],
@@ -4427,7 +4524,7 @@
         "line": null,
         "section": "section-01-runtime-data-audit",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4440,7 +4537,7 @@
         "line": null,
         "section": "section-02-versioned-page-context",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4453,7 +4550,7 @@
         "line": null,
         "section": "section-03-source-read-models-and-coverage",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4466,7 +4563,7 @@
         "line": null,
         "section": "section-04-tenant-api-and-growth-ui",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4479,7 +4576,7 @@
         "line": null,
         "section": "section-05-dev-migration-deploy-and-evidence",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4492,7 +4589,7 @@
         "line": null,
         "section": "section-06-product-keyword-intelligence",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4505,7 +4602,7 @@
         "line": null,
         "section": "section-07-daily-content-planning",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4518,7 +4615,7 @@
         "line": null,
         "section": "section-08-auto-review-context-and-preparation",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4531,7 +4628,7 @@
         "line": null,
         "section": "section-09-continuous-feedback-and-automation",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "value": "checkpointed"
       },
       {
@@ -4540,12 +4637,12 @@
         "commit_hash": null,
         "commit_hash_length": 0,
         "confidence": "LOW",
-        "excerpt": "sections_state.section-10-final-validation-and-acceptance: in_progress; commit_hash=missing",
+        "excerpt": "sections_state.section-10-final-validation-and-acceptance: checkpointed; commit_hash=missing",
         "line": null,
         "section": "section-10-final-validation-and-acceptance",
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
-        "source_digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
-        "value": "in_progress"
+        "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+        "value": "checkpointed"
       },
       {
         "authority": "AUTHOR_ASSERTION_CANDIDATE",
@@ -4554,14 +4651,14 @@
         "excerpt": "status: IMPLEMENTATION_COMPLETE — FINAL_AUTHENTICATED_ACCEPTANCE_PENDING",
         "line": 7,
         "source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
-        "source_digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
+        "source_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
         "value": "IMPLEMENTATION_COMPLETE — FINAL_AUTHENTICATED_ACCEPTANCE_PENDING"
       }
     ],
     "deployment_reality": "UNVERIFIED",
     "evidence": [
       {
-        "digest": "39054e85da6966d9e7ca154bd99b09f7a628bd8f57cfd7baaca6d7917aec7ea6",
+        "digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
       },
@@ -4581,24 +4678,39 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "95645b6aa4b9d106735e54efc49f2fcbe23fd6e446b64bbb55bcf9c95c1d8d2f",
+        "digest": "dbc8b46a368f153cebe316e8ff42abd7143a9b697a87a93d18cb7c5dd272865b",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/HANDOFF.md"
       },
       {
-        "digest": "88170099a118e01c554072d58a763910e1ef451047989f4cc435feb266886277",
+        "digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json"
       },
       {
-        "digest": "de53072f501a6e44350a1cb03c6a3e2ebe4e9b13576c409a43ce9c14fd11acc5",
+        "digest": "61f7098beb74f1ab58a9d17da873508459a12b152c250131c71274ecd569e0f6",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-acceptance-attempt-2026-12-11.md"
+      },
+      {
+        "digest": "4cd33201086d3bccc576330376a11958192eede07ab634b19f59ba5cf1c302e0",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
       },
       {
-        "digest": "414398a4a738848df1a65cd342b1c558ffb304aea1bba20cd78db004b558cd4e",
+        "digest": "104c9b58ee9792e906fdcb51b9279fa7902190925e39fb8387e04b42309cec91",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md"
+      },
+      {
+        "digest": "87af52d53265acc9f3aeb6cf6e441dfc04141baad9a8472f8971e853ef722297",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/handoff_history.jsonl"
+      },
+      {
+        "digest": "04e5b7c608f6dd090f8377f4b5c8ee4dd90df75f2bbb71315558fe1aede14b20",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md"
       },
       {
         "digest": "474976e360eb5ab33a9ca8921d3fc75c3dcc5d2f56e0363f81783c2dee2a5957",
@@ -4609,6 +4721,11 @@
         "digest": "5448e842ed205b5ac24ea2c4691d4a92ed4f75f7e5296f4f44b534a7205bb3d8",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/runtime-data-coverage-2026-12-10.md"
+      },
+      {
+        "digest": "173039df9e4d3e3f87a821b8589fb1052be2f679c70be4b558e5adfe5d3fbaa7",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md"
       },
       {
         "digest": "720000696f8d48cd68b8953d8e240f1b2833d1bfb7b757384cf6605a20c738e0",
@@ -4641,7 +4758,7 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-05-dev-migration-deploy-and-evidence.md"
       },
       {
-        "digest": "6fa37be02057274b2555eb3eb32885dd8681ccffd3397f75fb76338f395234be",
+        "digest": "12b2ca31e61e779d9d9ed3bf9dd01add9d16ed0b4d2502cabe2cbe86230c8a94",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-06-product-keyword-intelligence.md"
       },
@@ -4672,16 +4789,16 @@
     "successor_or_supersession": "UNASSESSED"
   },
   "requirements_summary": {
-    "applicable": 59,
+    "applicable": 61,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
-    "pass": 70,
-    "total": 79,
-    "unresolved": 9
+    "pass": 2,
+    "total": 81,
+    "unresolved": 79
   },
   "schema_version": 1,
-  "updated_at": "2026-12-11T00:16:33.707897Z",
+  "updated_at": "2026-12-11T01:16:03.750659Z",
   "verification": {
     "baseline_issues": [
       "Authenticated real-tenant browser acceptance and screenshots are intentionally deferred to the single final round; the earlier pre-deferral attempt stopped before navigation because the Orca computer sidecar exited with code 1 and no valid authenticated DEV session was available.",
@@ -4703,14 +4820,19 @@
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-acceptance-attempt-2026-12-11.md",
       "Social Growth query enum regression: 1 file / 4 tests passed at 0e32c9ceb887996ec949dba4bed3fe71e21b9889.",
       "Social Growth focused selection: 20 files / 87 tests passed at canonical main SHA 70195b1ea8edadc5d4e6b943722b1b77a332b8d2.",
-      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md"
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
+      "Focused Social Growth Vitest selection: 5 files / 34 tests passed at 2172c2b44b0acff819d1c2a9f8167d598f439ae8.",
+      "Drizzle schema consistency check passed; socialGrowth router runtime import passed; git diff --check passed.",
+      "Development migration 0476_social_growth_tracked_product_keywords applied by the receipt-based migration runner; database readback confirmed table and unique index.",
+      "Changed-path secret scan: 18 committed task files scanned, 0 findings.",
+      "Exact-SHA release smartspec-web-2172c2b44b0acff819d1c2a9f8167d598f439ae8-71d984102333 on legacy-debian-dev; controller and public /healthz checks passed."
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "0e32c9ceb887996ec949dba4bed3fe71e21b9889",
+    "sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
     "status": "PARTIAL",
     "task_regressions": []
   }
