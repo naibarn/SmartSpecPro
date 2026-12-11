@@ -17,6 +17,7 @@ import {
   Radio,
   Workflow,
   Plus,
+  ArrowLeft,
   PanelLeftOpen,
   PanelRightOpen,
   Loader2,
@@ -398,11 +399,20 @@ export default function UnifiedWorkspace() {
     <TopNav
       label="SmartAIHub workspace navigation"
       heading={
-        <TopNavHeading
-          heading="SmartAIHub"
-          headingHref="/chat"
-          subheading={currentViewLabel}
-        />
+        <HStack gap={2}>
+          <Button
+            label="Dashboard"
+            icon={<ArrowLeft aria-hidden="true" />}
+            variant="ghost"
+            size="sm"
+            href="/dashboard"
+          />
+          <TopNavHeading
+            heading="SmartAIHub"
+            headingHref="/chat"
+            subheading={currentViewLabel}
+          />
+        </HStack>
       }
       startContent={
         <p>
