@@ -274,18 +274,21 @@ export async function finishRunnerPairingRelay(input: {
   approved: boolean;
   now?: Date;
 }): Promise<RunnerPairingRelayResult> {
+  const now = input.now ?? new Date();
   const [row] = await getDb()
     .update(smartaihubRunnerPairingRelays)
     .set({
       status: input.approved ? "approved" : "failed",
-      updatedAt: input.now ?? new Date(),
+      updatedAt: now,
     })
     .where(
       and(
         eq(smartaihubRunnerPairingRelays.id, input.relayId),
         eq(smartaihubRunnerPairingRelays.runnerId, input.runnerId),
-        eq(smartaihubRunnerPairingRelays.status, "link_ready"),
-        gt(smartaihubRunnerPairingRelays.expiresAt, input.now ?? new Date()),
+        input.approved
+          ? eq(smartaihubRunnerPairingRelays.status, "link_ready")
+          : inArray(smartaihubRunnerPairingRelays.status, ["claimed", "link_ready"]),
+        gt(smartaihubRunnerPairingRelays.expiresAt, now),
       ),
     )
     .returning();

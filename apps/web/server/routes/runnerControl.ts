@@ -2512,6 +2512,7 @@ export function registerRunnerControlRoutes(
           userCode,
           verificationUri,
           verificationUriComplete: `${verificationUri}?code=${encodeURIComponent(userCode)}`,
+          expiresAt: expiresAt.toISOString(),
           expiresIn: RUNNER_CONNECT_TTL_SECONDS,
           interval: RUNNER_CONNECT_POLL_INTERVAL_SECONDS,
           pairingNonce: pairing.nonce,
