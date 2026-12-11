@@ -1845,6 +1845,7 @@ export const marketplaceCaptureRouter = router({
         .object({
           productId: z.string().min(1).max(64).optional(),
           seriesId: z.string().regex(/^\d+$/).max(20).optional(),
+          scheduledOnly: z.boolean().optional(),
           limit: z.number().int().min(1).max(50).optional().default(10),
           cursor: z.number().int().min(0).max(1_000_000).optional().default(0),
           summary: z.boolean().optional().default(false),

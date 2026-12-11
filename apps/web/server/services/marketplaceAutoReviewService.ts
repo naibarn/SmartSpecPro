@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { nanoid } from "nanoid";
 import { getDb } from "../db";
@@ -96,6 +96,7 @@ import {
   marketplaceAutoReviewProviderEvents,
   marketplaceAutoReviewArtifacts,
   marketplaceCaptureInsights,
+  socialPosts,
   mediaModels,
   mediaAssets,
   videoEditorProjects,
@@ -24149,6 +24150,7 @@ export async function listMarketplaceAutoReviewRuns(
   input: {
     productId?: string;
     seriesId?: string;
+    scheduledOnly?: boolean;
     limit?: number;
     cursor?: number;
     summary?: boolean;
@@ -24185,6 +24187,36 @@ export async function listMarketplaceAutoReviewRuns(
               WHERE character_ref.value->>'role' = 'character'
                 AND character_ref.value->>'vdSeriesId' = ${input.seriesId}
             )`
+          : undefined,
+        input.scheduledOnly
+          ? exists(
+              db
+                .select({ id: socialPosts.id })
+                .from(socialPosts)
+                .where(
+                  and(
+                    eq(socialPosts.tenantId, auth.tenantId ?? ""),
+                    eq(socialPosts.createdByUserId, auth.userId),
+                    sql`${socialPosts.metadata}->>'autoReviewRunId' = ${marketplaceAutoReviewRuns.id}`,
+                    or(
+                      and(
+                        eq(
+                          sql<string>`${socialPosts.metadata}->>'source'`,
+                          "marketplace_auto_review_reels"
+                        ),
+                        sql`COALESCE(${socialPosts.metadata}->>'videoPublicationStatus', ${socialPosts.status}) = 'scheduled'`
+                      ),
+                      and(
+                        eq(
+                          sql<string>`${socialPosts.metadata}->>'source'`,
+                          "marketplace_auto_review_photo_post"
+                        ),
+                        sql`COALESCE(${socialPosts.metadata}->>'photoPublicationStatus', ${socialPosts.status}) = 'scheduled'`
+                      )
+                    )
+                  )
+                )
+            )
           : undefined
       )
     )

@@ -22,6 +22,7 @@ export default function MarketplaceAutoReviewJobsPage() {
   const [, setLocation] = useLocation();
   const [selectedProductId, setSelectedProductId] = useState(ALL_PRODUCTS);
   const [selectedSeriesId, setSelectedSeriesId] = useState(ALL_SERIES);
+  const [scheduledOnly, setScheduledOnly] = useState(false);
   const [deletingRunId, setDeletingRunId] = useState<string | null>(null);
   const productsQuery = trpc.marketplaceCapture.listAutoReviewRunProducts.useQuery(
     undefined,
@@ -37,6 +38,7 @@ export default function MarketplaceAutoReviewJobsPage() {
       cursor: 0,
       productId: selectedProductId === ALL_PRODUCTS ? undefined : selectedProductId,
       seriesId: selectedSeriesId === ALL_SERIES ? undefined : selectedSeriesId,
+      scheduledOnly: scheduledOnly || undefined,
       summary: true,
     },
     {
@@ -158,6 +160,7 @@ export default function MarketplaceAutoReviewJobsPage() {
         largeProductThumbnails
         openRunsInNewTab
         productOptions={productsQuery.data ?? []}
+        onScheduledOnlyChange={setScheduledOnly}
         hasMore={jobsQuery.hasNextPage}
         loadingMore={jobsQuery.isFetchingNextPage}
         onLoadMore={() => void jobsQuery.fetchNextPage()}

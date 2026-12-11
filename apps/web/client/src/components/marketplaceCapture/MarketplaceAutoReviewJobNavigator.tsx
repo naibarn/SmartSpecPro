@@ -38,6 +38,7 @@ interface MarketplaceAutoReviewJobNavigatorProps {
   productId?: string;
   productName?: string;
   productOptions?: { productId: string; productName: string | null }[];
+  onScheduledOnlyChange?: (scheduledOnly: boolean) => void;
   selectedProductFilter?: string;
   onProductFilterChange?: (productId: string) => void;
   allProducts?: boolean;
@@ -157,6 +158,20 @@ function facebookPublicationTone(status: unknown, isLight: boolean): string {
       ? "border-slate-200 bg-slate-100 text-slate-600"
       : "border-white/10 bg-white/5 text-slate-400";
   }
+}
+
+function hasScheduledFacebookPost(
+  run: MarketplaceAutoReviewJobSummary
+): boolean {
+  const progress = run.facebookPublicationProgress;
+  if (!progress) return run.facebookPublishStatus === "scheduled";
+  return (
+    progress.video === "scheduled" ||
+    progress.splitScreenVideo === "scheduled" ||
+    progress.photos?.some(
+      (photo: { status?: unknown }) => photo.status === "scheduled"
+    ) === true
+  );
 }
 
 export function sortMarketplaceAutoReviewRunsNewestFirst(
@@ -530,6 +545,7 @@ export function MarketplaceAutoReviewJobNavigator({
   productId,
   productName,
   productOptions,
+  onScheduledOnlyChange,
   selectedProductFilter,
   onProductFilterChange,
   allProducts = false,
@@ -596,7 +612,7 @@ export function MarketplaceAutoReviewJobNavigator({
     notPublished: allVisibleRuns.filter(
       run => !["published", "scheduled"].includes(run.facebookPublishStatus)
     ).length,
-    scheduled: allVisibleRuns.filter(run => run.facebookPublishStatus === "scheduled").length,
+    scheduled: allVisibleRuns.filter(hasScheduledFacebookPost).length,
     awaitingComment: allVisibleRuns.filter(
       run => run.awaitingAffiliateComment === true
     ).length,
@@ -613,7 +629,7 @@ export function MarketplaceAutoReviewJobNavigator({
       return run.facebookPublicationProgress?.allComplete !== true;
     if (jobFilter === "fb_not_published")
       return !["published", "scheduled"].includes(run.facebookPublishStatus);
-    if (jobFilter === "fb_scheduled") return run.facebookPublishStatus === "scheduled";
+    if (jobFilter === "fb_scheduled") return hasScheduledFacebookPost(run);
     if (jobFilter === "comment_pending")
       return run.awaitingAffiliateComment === true;
     if (jobFilter === "fb_published")
@@ -706,7 +722,11 @@ export function MarketplaceAutoReviewJobNavigator({
               aria-label="กรองตามสถานะงาน Auto Review"
               className={`mt-1.5 min-h-10 w-full rounded-lg border px-2.5 text-xs focus:outline-none focus:ring-2 ${isLight ? "border-slate-300 bg-white text-slate-900 focus:ring-violet-400" : "border-white/15 bg-slate-900 text-white focus:ring-sky-400"}`}
               value={jobFilter}
-              onChange={event => setJobFilter(event.target.value)}
+              onChange={event => {
+                const nextFilter = event.target.value;
+                setJobFilter(nextFilter);
+                onScheduledOnlyChange?.(nextFilter === "fb_scheduled");
+              }}
             >
               <option value="all">ทุกสถานะ ({allVisibleRuns.length})</option>
               <option value="fb_incomplete_required_posts">
@@ -716,7 +736,7 @@ export function MarketplaceAutoReviewJobNavigator({
                 ยังไม่โพสต์ Facebook ({facebookStatusCounts.notPublished})
               </option>
               <option value="fb_scheduled">
-                ตั้งเวลาโพสต์แล้ว · รอเผยแพร่ ({facebookStatusCounts.scheduled})
+                รอโพสต์ล่วงหน้า (รวมช็อต/แบ่งจอ/โฆษณา/ภาพ) ({facebookStatusCounts.scheduled})
               </option>
               <option value="comment_pending">
                 รอยืนยันส่งคอมเมนต์ ({facebookStatusCounts.awaitingComment})
