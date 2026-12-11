@@ -37,7 +37,7 @@
     },
     "section-04-image-generation-stability": {
       "status": "checkpointed",
-      "next_action": "Signed prerelease runner-v0.2.44-dev.6 is published from integrated source 1f44e6e3e20de33293078082281708efaf4379f4; workflow 48810746993 passed Runner tests and signed binary, package, and session-host signatures verify. The installed service binary self-reports 0.2.44-dev.6 but SHA-256 3fa399526c4c2e8645f4e156a8ae1f8576f15f5c24b3f64f085662af8719e773 differs from the published signed binary 95ac5921ff0fed5d8d3ff12a36cbd5e1549c62316c740862e6a03a9312b77b9f; it is not proven to be this release. Internal catalog still reports 0.2.44-dev.4. Finish by creating/syncing this release through authenticated Admin Desktop Host, then queue the rollback-safe update and verify service readiness; current session lacks admin browser access and Runner logs show control connect HTTP 500.",
+      "next_action": "Signed prerelease runner-v0.2.44-dev.6 is published from integrated source 1f44e6e3e20de33293078082281708efaf4379f4; GitHub run 48810746993 passed Runner tests and signed binary, package, and session-host signatures verify. SmartAIHub Runner capability publication is healthy after service restart; latest acknowledgement is 2026-12-11 22:24 ICT. The installed service binary self-reports 0.2.44-dev.6 but SHA-256 3fa399526c4c2e8645f4e156a8ae1f8576f15f5c24b3f64f085662af8719e773 differs from the published signed binary 95ac5921ff0fed5d8d3ff12a36cbd5e1549c62316c740862e6a03a9312b77b9f, and catalog remains at .4. Finish by creating/syncing the CLI Linux local_device release through authenticated Admin Desktop Host, queue the rollback-safe update for the existing smartaihub-runner.service, verify installed SHA/readiness, then review existing image jobs and Media History. This Codex session has no SmartAIHub admin browser context to complete those admin actions.",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-cli-media-stability-20261211",
       "checkpoint_sha": "f36f1df12691ee963d4f3382c56b57bfdb0df046",
@@ -53,15 +53,15 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-11T01:18:41.172123+00:00",
-  "generation": 25,
-  "updated_at": "2026-12-11T15:23:59.843998+00:00",
+  "generation": 26,
+  "updated_at": "2026-12-11T15:26:53.438803+00:00",
   "progress": {
     "active_section": "section-04-image-generation-stability",
-    "next_action": "Signed prerelease runner-v0.2.44-dev.6 is published from integrated source 1f44e6e3e20de33293078082281708efaf4379f4; workflow 48810746993 passed Runner tests and signed binary, package, and session-host signatures verify. The installed service binary self-reports 0.2.44-dev.6 but SHA-256 3fa399526c4c2e8645f4e156a8ae1f8576f15f5c24b3f64f085662af8719e773 differs from the published signed binary 95ac5921ff0fed5d8d3ff12a36cbd5e1549c62316c740862e6a03a9312b77b9f; it is not proven to be this release. Internal catalog still reports 0.2.44-dev.4. Finish by creating/syncing this release through authenticated Admin Desktop Host, then queue the rollback-safe update and verify service readiness; current session lacks admin browser access and Runner logs show control connect HTTP 500.",
+    "next_action": "Signed prerelease runner-v0.2.44-dev.6 is published from integrated source 1f44e6e3e20de33293078082281708efaf4379f4; GitHub run 48810746993 passed Runner tests and signed binary, package, and session-host signatures verify. SmartAIHub Runner capability publication is healthy after service restart; latest acknowledgement is 2026-12-11 22:24 ICT. The installed service binary self-reports 0.2.44-dev.6 but SHA-256 3fa399526c4c2e8645f4e156a8ae1f8576f15f5c24b3f64f085662af8719e773 differs from the published signed binary 95ac5921ff0fed5d8d3ff12a36cbd5e1549c62316c740862e6a03a9312b77b9f, and catalog remains at .4. Finish by creating/syncing the CLI Linux local_device release through authenticated Admin Desktop Host, queue the rollback-safe update for the existing smartaihub-runner.service, verify installed SHA/readiness, then review existing image jobs and Media History. This Codex session has no SmartAIHub admin browser context to complete those admin actions.",
     "merged_main_sha": "35ac46c1d203460afd851c56a71c3ee2e4d82716",
     "gaps": [
       "The generated PNG is readable from managed storage and appears in Media History, while media_task_artifacts remains r2_status=pending without a media_asset registration; confirm whether Runner image artifacts need a separate durable asset projection.",
-      "Published, verified Runner 0.2.44-dev.6 is not yet synced to the SmartAIHub catalog (catalog remains .4). The installed Runner's version string is .6 but its executable hash does not match this signed release; Runner control requests currently return HTTP 500. Update and live media verification remain pending authenticated admin catalog sync plus a healthy control channel."
+      "Internal Runner catalog still reports 0.2.44-dev.4, and the installed service executable SHA-256 does not match published signed release 0.2.44-dev.6 although its version string is .6. Control channel is healthy (capability acknowledgements observed through 22:24 ICT); authenticated admin access is still required to sync the signed release and queue rollback-safe update."
     ],
     "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }
