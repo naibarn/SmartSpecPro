@@ -278,6 +278,27 @@ function hasMissingShotVideo(run: MarketplaceAutoReviewJobSummary): boolean {
   );
 }
 
+function hasCompleteShotImages(run: MarketplaceAutoReviewJobSummary): boolean {
+  const progress = stagedProgress(run);
+  return Boolean(
+    progress &&
+    progress.total > 0 &&
+    progress.imageArtifactsReady >= progress.total
+  );
+}
+
+function hasUnpublishedVideoWithCompleteShotImages(
+  run: MarketplaceAutoReviewJobSummary
+): boolean {
+  const publication = run.facebookPublicationProgress;
+  return Boolean(
+    hasCompleteShotImages(run) &&
+    publication &&
+    (publication.video !== "published" ||
+      publication.splitScreenVideo !== "published")
+  );
+}
+
 function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
   const currentStage = text(run.currentStage);
   const progress = stagedProgress(run);
@@ -623,10 +644,15 @@ export function MarketplaceAutoReviewJobNavigator({
       run => run.facebookPublicationProgress?.allComplete !== true
     ).length,
     missingShotVideos: allVisibleRuns.filter(hasMissingShotVideo).length,
+    unpublishedVideoWithCompleteShotImages: allVisibleRuns.filter(
+      hasUnpublishedVideoWithCompleteShotImages
+    ).length,
   };
   const visibleRuns = allVisibleRuns.filter(run => {
     if (jobFilter === "fb_incomplete_required_posts")
       return run.facebookPublicationProgress?.allComplete !== true;
+    if (jobFilter === "video_unpublished_images_complete")
+      return hasUnpublishedVideoWithCompleteShotImages(run);
     if (jobFilter === "fb_not_published")
       return !["published", "scheduled"].includes(run.facebookPublishStatus);
     if (jobFilter === "fb_scheduled") return hasScheduledFacebookPost(run);
@@ -731,6 +757,9 @@ export function MarketplaceAutoReviewJobNavigator({
               <option value="all">ทุกสถานะ ({allVisibleRuns.length})</option>
               <option value="fb_incomplete_required_posts">
                 ยังโพสต์ไม่ครบ 3 รูปแบบ ({facebookStatusCounts.incompleteRequiredPosts})
+              </option>
+              <option value="video_unpublished_images_complete">
+                ยังไม่โพสต์วิดีโอ/วิดีโอแบ่งจอ และภาพครบทุกช็อต ({facebookStatusCounts.unpublishedVideoWithCompleteShotImages})
               </option>
               <option value="fb_not_published">
                 ยังไม่โพสต์ Facebook ({facebookStatusCounts.notPublished})
