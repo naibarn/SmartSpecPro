@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { getDb } from "../db";
 import { mediaModels, mediaProviders } from "../../drizzle/schema";
 import { normalizeMediaProviderName } from "./mediaProviderUtils";
+import { getReadyCodexMediaImageRunner } from "./codexMediaImageRunnerService";
 import type { MediaType } from "./mediaGenerationService";
 
 type MediaModelRow = {
@@ -51,6 +52,7 @@ export type EnabledMediaModelSelection =
         | "media_registry_unavailable"
         | "media_provider_disabled"
         | "media_provider_not_configured"
+        | "media_runner_not_ready"
         | "media_model_disabled"
         | "media_model_not_enabled";
       message: string;
@@ -62,6 +64,8 @@ export interface ResolveEnabledMediaModelSelectionInput {
   requestedProvider?: string | null;
   requireConfiguredProvider?: boolean;
   allowSubstitution?: boolean;
+  tenantId?: string | null;
+  userId?: number | null;
 }
 
 function normalizeModelComparable(value: string | null | undefined): string {
@@ -122,6 +126,7 @@ export function inferMediaModelHintFromText(mediaType: MediaType, text?: string 
 }
 
 function hasConfiguredKey(provider: MediaProviderRow): boolean {
+  if (normalizeMediaProviderName(provider.providerName) === "codex_runner") return true;
   return (
     provider.hasApiKey ||
     (typeof provider.apiKeyEncrypted === "string" && provider.apiKeyEncrypted.trim().length > 0)
@@ -282,6 +287,12 @@ export async function resolveEnabledMediaModelSelection(
   ]);
 
   const rowsFromDb = modelRows as MediaModelRow[];
+  const exactRequestedModel = requestedModel ? findExactModel(rowsFromDb, requestedModel) : null;
+  const needsCodexRunner = requestedProvider === "codex_runner" ||
+    normalizeMediaProviderName(exactRequestedModel?.provider) === "codex_runner";
+  const codexRunnerReady = needsCodexRunner && input.tenantId && input.userId
+    ? Boolean(await getReadyCodexMediaImageRunner({ tenantId: input.tenantId, userId: input.userId }).catch(() => null))
+    : false;
   const providersFromDb = providerRows as MediaProviderRow[];
   const effectiveProviderRows = providersFromDb.length > 0
     ? providersFromDb
@@ -316,6 +327,13 @@ export async function resolveEnabledMediaModelSelection(
         message: `Media provider "${input.requestedProvider}" is not configured.`,
       };
     }
+    if (requestedProvider === "codex_runner" && !codexRunnerReady) {
+      return {
+        ok: false,
+        reasonCode: "media_runner_not_ready",
+        message: "A ready Codex Runner is required for this image model.",
+      };
+    }
   }
 
   const rows = rowsFromDb.filter((row) => !row.modelType || row.modelType === input.mediaType);
@@ -327,6 +345,7 @@ export async function resolveEnabledMediaModelSelection(
       const normalizedProvider = normalizeMediaProviderName(row.provider);
       const provider = providerMap.get(normalizedProvider);
       if (!providerIsEnabled(provider)) return false;
+      if (normalizedProvider === "codex_runner" && !codexRunnerReady) return false;
       if (requireConfiguredProvider && !hasConfiguredKey(provider)) return false;
       if (requestedProvider && normalizedProvider !== requestedProvider) return false;
       return true;
@@ -348,6 +367,12 @@ export async function resolveEnabledMediaModelSelection(
         ok: false,
         reasonCode: "media_provider_not_configured",
         message: `Media provider "${exactModel.provider}" for model "${exactModel.modelId}" is not configured.`,
+      };
+    } else if (normalizedProvider === "codex_runner" && !codexRunnerReady) {
+      exactModelBlocked = {
+        ok: false,
+        reasonCode: "media_runner_not_ready",
+        message: "A ready Codex Runner is required for this image model.",
       };
     } else if (!requestedProvider || normalizedProvider === requestedProvider) {
       return {

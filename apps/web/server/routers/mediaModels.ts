@@ -26,6 +26,7 @@ import {
   normalizeMediaProviderName,
   sanitizeMediaModelConfigJson,
 } from "../services/mediaProviderUtils";
+import { getReadyCodexMediaImageRunner } from "../services/codexMediaImageRunnerService";
 import {
   getMediaModelResolutionCounters,
   resetMediaModelResolutionCounters,
@@ -185,7 +186,8 @@ function getProviderReadiness(provider: MediaProviderStatusRow | undefined): {
     };
   }
 
-  if (!provider.hasApiKey) {
+  const usesCodexRunner = normalizeMediaProviderName(provider.providerName) === "codex_runner";
+  if (!usesCodexRunner && !provider.hasApiKey) {
     return {
       providerReady: false,
       providerReadiness: "missing_api_key",
@@ -194,7 +196,7 @@ function getProviderReadiness(provider: MediaProviderStatusRow | undefined): {
     };
   }
 
-  if (provider.lastTestResult && provider.lastTestResult.success === false) {
+  if (!usesCodexRunner && provider.lastTestResult && provider.lastTestResult.success === false) {
     return {
       providerReady: false,
       providerReadiness: "test_failed",
@@ -206,7 +208,9 @@ function getProviderReadiness(provider: MediaProviderStatusRow | undefined): {
   return {
     providerReady: true,
     providerReadiness: "ready",
-    providerReadinessMessage: provider.lastTestResult?.message || null,
+    providerReadinessMessage: usesCodexRunner
+      ? "Requires a ready, authenticated Codex CLI Runner in the requesting tenant."
+      : provider.lastTestResult?.message || null,
     providerDisplayName: provider.displayName,
   };
 }
@@ -1207,9 +1211,21 @@ export const mediaModelsRouter = router({
             : Promise.resolve(new Set<string>()),
         ]);
 
-        const eligibleModels = filterModelsByMcpProviderAccess(
+        const accessEligibleModels = filterModelsByMcpProviderAccess(
           filterModelsByDisabledProviders(models, providerRows),
           connectedMcpProviderKeys,
+        );
+        const codexRunnerModelsRequested = accessEligibleModels.some(
+          (model) => normalizeMediaProviderName(model.provider) === "codex_runner",
+        );
+        const codexRunnerReady = codexRunnerModelsRequested
+          ? Boolean(await getReadyCodexMediaImageRunner({
+              tenantId: String(ctx.tenantId ?? ctx.user.currentTenantId ?? ""),
+              userId: ctx.user.id,
+            }).catch(() => null))
+          : false;
+        const eligibleModels = accessEligibleModels.filter(
+          (model) => normalizeMediaProviderName(model.provider) !== "codex_runner" || codexRunnerReady,
         );
 
         const modelsWithCapabilities = eligibleModels.map((model: (typeof eligibleModels)[number]) => {
@@ -1296,11 +1312,21 @@ export const mediaModelsRouter = router({
       await getModelsByTypeAsync("image"),
       connectedMcpProviderKeys,
     );
+    const codexRunnerReady = rows.some(
+      (row) => normalizeMediaProviderName(row.provider) === "codex_runner",
+    )
+      ? Boolean(await getReadyCodexMediaImageRunner({
+          tenantId: String(ctx?.tenantId ?? ctx?.user?.currentTenantId ?? ""),
+          userId: Number(ctx?.user?.id),
+        }).catch(() => null))
+      : false;
     const byId = new Map(rows.map((row) => [row.id, row]));
     const models = recommendedIds
       .map((modelId) => {
         const row = byId.get(modelId);
-        if (!row) return null;
+        if (!row || (
+          normalizeMediaProviderName(row.provider) === "codex_runner" && !codexRunnerReady
+        )) return null;
         return {
           modelId: row.id,
           name: row.name,

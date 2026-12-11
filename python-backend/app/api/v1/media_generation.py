@@ -877,6 +877,50 @@ async def cancel_task(
     Only the task owner can cancel it.
     """
     tenant_id = _require_authenticated_media_tenant(current_user)
+    existing_task = await MediaTaskService.get_task(db, task_id, current_user.id, tenant_id)
+    if not existing_task:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Task {task_id} not found or cannot be cancelled"
+        )
+
+    if existing_task.model == "codex-cli-image-generation" and existing_task.celery_task_id:
+        from app.services.job_control_plane import JobControlPlaneClient, JobControlPlaneError
+        from app.services.media_task_worker_reconciliation import reconcile_terminal_worker_job
+
+        await reconcile_terminal_worker_job(db, existing_task)
+        await db.refresh(existing_task)
+        if existing_task.status not in (TaskStatus.PENDING.value, TaskStatus.PROCESSING.value):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Task {task_id} is already terminal"
+            )
+        control_plane = JobControlPlaneClient()
+        try:
+            job_status = control_plane.status(
+                existing_task.celery_task_id,
+                tenant_id=tenant_id,
+                requested_by_user_id=int(current_user.id),
+            )
+        except JobControlPlaneError as exc:
+            if exc.code != "JOB_NOT_FOUND":
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Media task cancellation could not reach the worker control plane",
+                ) from exc
+        else:
+            if job_status.get("status") not in {
+                "succeeded", "completed", "failed", "cancelled", "canceled", "expired"
+            }:
+                control_plane.cancel(
+                    existing_task.celery_task_id,
+                    action_id=f"media-task-cancel:{task_id}",
+                    reason="cancelled_by_user",
+                    actor_id=int(current_user.id),
+                    tenant_id=tenant_id,
+                    requested_by_user_id=int(current_user.id),
+                )
+
     task = await MediaTaskService.cancel_task(db, task_id, current_user.id, tenant_id)
     if not task:
         raise HTTPException(

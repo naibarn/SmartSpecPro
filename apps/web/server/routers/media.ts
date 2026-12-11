@@ -1013,7 +1013,7 @@ export async function reconcileTaskCredits(params: {
 
     if (!reservedCredits || reservedCredits <= 0) return noOp;
 
-    const terminalFailure = ["failed", "cancelled", "expired"].includes(
+    const terminalFailure = ["failed", "cancelled", "canceled", "expired"].includes(
       task.status,
     );
     if (terminalFailure) {
@@ -4045,7 +4045,7 @@ export const mediaRouter = router({
         });
 
         // Credit reconciliation for completed or failed async tasks (non-blocking)
-        if (task?.status === "completed" || task?.status === "failed") {
+        if (task?.status && ["completed", "failed", "cancelled", "canceled", "expired"].includes(task.status)) {
           reconcileTaskCredits({ task: task as any, userId: ctx.user.id, tenantId: tenantId ?? undefined }).catch(() => {});
         }
 
@@ -4498,6 +4498,13 @@ export const mediaRouter = router({
 
         const userToken = getUserToken(ctx);
         const task = await mediaGenerationService.cancelTask(input.taskId, userToken);
+        if (task && ["cancelled", "canceled"].includes(task.status)) {
+          await reconcileTaskCredits({
+            task: task as any,
+            userId: ctx.user.id,
+            tenantId: tenantId ?? undefined,
+          });
+        }
         return task;
       } catch (error) {
         throw new TRPCError({

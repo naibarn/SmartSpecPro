@@ -70,6 +70,7 @@ export function resolveMediaModelTransportConfig(input: {
 
 export function getMediaModelTransportLabel(config: MediaModelTransportConfig): string {
   if (config.transport === "hermes_worker") return "Hermes";
+  if (config.providerKey === "codex_runner") return "Codex Runner";
   return config.transport === "mcp" ? "MCP" : "API";
 }
 

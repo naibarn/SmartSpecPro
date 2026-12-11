@@ -150,6 +150,7 @@ impl RunnerJobCommand {
         if contains_secret_key(&self.payload) {
             return Err("RUNNER_COMMAND_SECRET_FIELD".into());
         }
+        validate_media_image_generation_payload(self)?;
         if let Some(policy) = self.payload.get("spec224Execution") {
             let object = policy
                 .as_object()
@@ -343,6 +344,91 @@ impl RunnerJobCommand {
         }
         Ok(())
     }
+}
+
+fn validate_media_image_generation_payload(command: &RunnerJobCommand) -> Result<(), String> {
+    let Some(raw) = command.payload.get("mediaImageGeneration") else {
+        return Ok(());
+    };
+    if command.execution_kind != "external_agent_task" || command.adapter_id != "codex.v1" {
+        return Err("RUNNER_MEDIA_IMAGE_ADAPTER_UNSUPPORTED".into());
+    }
+    let object = raw
+        .as_object()
+        .ok_or_else(|| "RUNNER_MEDIA_IMAGE_PAYLOAD_INVALID".to_string())?;
+    const KEYS: &[&str] = &[
+        "contractVersion",
+        "mediaTaskId",
+        "instructionText",
+        "aspectRatio",
+        "outputFormat",
+        "referenceImages",
+        "artifactUploadUrl",
+        "artifactUploadGrant",
+    ];
+    if object.keys().any(|key| !KEYS.contains(&key.as_str()))
+        || object.len() != KEYS.len()
+        || object.get("contractVersion").and_then(Value::as_str) != Some("codex-media-image-v1")
+        || object
+            .get("mediaTaskId")
+            .and_then(Value::as_str)
+            .is_none_or(|value| value.trim().is_empty() || value.len() > 128)
+        || object
+            .get("instructionText")
+            .and_then(Value::as_str)
+            .is_none_or(|value| value.trim().is_empty() || value.len() > 8_000)
+        || object
+            .get("aspectRatio")
+            .and_then(Value::as_str)
+            .is_none_or(|value| {
+                !matches!(
+                    value,
+                    "1:1" | "3:2" | "2:3" | "4:3" | "3:4" | "16:9" | "9:16"
+                )
+            })
+        || object
+            .get("outputFormat")
+            .and_then(Value::as_str)
+            .is_none_or(|value| value != "png")
+        || object
+            .get("artifactUploadUrl")
+            .and_then(Value::as_str)
+            .is_none_or(|value| value.len() > 2_048 || !value.starts_with("https://"))
+        || object
+            .get("artifactUploadGrant")
+            .and_then(Value::as_str)
+            .is_none_or(|value| value.len() < 32 || value.len() > 4_096)
+    {
+        return Err("RUNNER_MEDIA_IMAGE_PAYLOAD_INVALID".into());
+    }
+    let references = object
+        .get("referenceImages")
+        .and_then(Value::as_array)
+        .ok_or_else(|| "RUNNER_MEDIA_IMAGE_REFERENCES_INVALID".to_string())?;
+    if references.len() > 8 {
+        return Err("RUNNER_MEDIA_IMAGE_REFERENCES_INVALID".into());
+    }
+    for reference in references {
+        let fields = reference
+            .as_object()
+            .ok_or_else(|| "RUNNER_MEDIA_IMAGE_REFERENCES_INVALID".to_string())?;
+        if fields.len() != 2
+            || fields
+                .keys()
+                .any(|key| !["referenceUrl", "readGrant"].contains(&key.as_str()))
+            || fields
+                .get("referenceUrl")
+                .and_then(Value::as_str)
+                .is_none_or(|value| value.len() > 2_048 || !value.starts_with("https://"))
+            || fields
+                .get("readGrant")
+                .and_then(Value::as_str)
+                .is_none_or(|value| value.len() < 32 || value.len() > 4_096)
+        {
+            return Err("RUNNER_MEDIA_IMAGE_REFERENCES_INVALID".into());
+        }
+    }
+    Ok(())
 }
 
 fn validate_execution_session_binding(

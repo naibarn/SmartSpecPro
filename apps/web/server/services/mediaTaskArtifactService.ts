@@ -354,8 +354,13 @@ export function redactMediaTaskWithoutTenant(task: MediaTask): MediaTask {
 
 export async function downloadProviderMedia(
   sourceUrl: string,
-  mediaType: MediaType
+  mediaType: MediaType,
+  options: { maxBytes?: number; allowedMimeTypes?: readonly string[] } = {}
 ): Promise<DownloadedMedia> {
+  const maxBytes = options.maxBytes ?? MAX_BYTES[mediaType];
+  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0 || maxBytes > MAX_BYTES[mediaType]) {
+    throw new Error("Invalid provider media download size limit");
+  }
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "media-r2-"));
   const tempPath = path.join(tempDir, "source.bin");
   const controller = new AbortController();
@@ -392,7 +397,7 @@ export async function downloadProviderMedia(
       );
     }
     const declaredLength = Number(response.headers.get("content-length") || 0);
-    if (declaredLength > MAX_BYTES[mediaType]) {
+    if (declaredLength > maxBytes) {
       throw new ProviderResultError(
         "Provider result exceeds the media size limit",
         "unavailable"
@@ -404,13 +409,19 @@ export async function downloadProviderMedia(
         ?.split(";", 1)[0]
         .trim()
         .toLowerCase() || fallbackMimeType(mediaType);
+    if (options.allowedMimeTypes && !options.allowedMimeTypes.includes(mimeType)) {
+      throw new ProviderResultError(
+        "Provider result has an unsupported media content type",
+        "unavailable"
+      );
+    }
     const hash = crypto.createHash("sha256");
     const handle = await fs.open(tempPath, "w");
     let fileSize = 0;
     try {
       for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
         fileSize += chunk.byteLength;
-        if (fileSize > MAX_BYTES[mediaType]) {
+        if (fileSize > maxBytes) {
           throw new ProviderResultError(
             "Provider result exceeds the media size limit",
             "unavailable"

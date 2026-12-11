@@ -131,7 +131,7 @@ const createSchema = z.object({
       missedOccurrencePolicy: z.enum(["skip", "coalesce", "catch_up"]),
     }).optional(),
   }),
-  runtimeType: z.literal("python_job_worker").optional(),
+  runtimeType: z.enum(["python_job_worker", "node_job_worker"]).optional(),
   admissionMode: z.enum(["strict", "durable_queue"]).optional(),
 });
 

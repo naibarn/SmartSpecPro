@@ -1243,6 +1243,16 @@ def _image_request_from_task(task: MediaTask) -> dict[str, Any]:
     return _make_json_safe({"model": task.model, "prompt": task.prompt, **parameters})
 
 
+def _is_codex_runner_image_request(request_data: dict[str, Any]) -> bool:
+    if request_data.get("model") != "codex-cli-image-generation":
+        return False
+    api_config = request_data.get("api_config")
+    if not isinstance(api_config, dict):
+        api_config = request_data.get("apiConfig")
+    provider = str(api_config.get("provider") or "").strip().lower() if isinstance(api_config, dict) else ""
+    return provider == "codex_runner"
+
+
 async def _dispatch_pending_image_tasks_async(user_id: int | str) -> dict[str, Any]:
     """Publish all unclaimed image tasks to the canonical job control plane.
 
@@ -1290,16 +1300,53 @@ async def _dispatch_pending_image_tasks_async(user_id: int | str) -> dict[str, A
             tenant_id = str(tenant_id or "").strip()
             if not tenant_id:
                 raise RuntimeError("MEDIA_IMAGE_TENANT_REQUIRED")
-            dispatch_result = dispatch_python_task(
-                generate_image_task.name,
-                args=[task_id, owner_id, request_data],
-                tenant_id=tenant_id,
-                user_id=owner_id,
-                idempotency_key=f"media:image:{tenant_id}:{task_id}",
-                queue="media",
-                legacy_task=generate_image_task,
-                admission_mode="durable_queue",
-            )
+            if _is_codex_runner_image_request(request_data):
+                from app.services.job_control_plane import JobControlPlaneClient
+
+                dispatch_result = JobControlPlaneClient().create(
+                    {
+                        "jobType": "codex_media_image_generation",
+                        "contractVersion": "codex-media-image-v1",
+                        "executionClass": "long",
+                        "priority": 40,
+                        "input": {
+                            "contractVersion": "codex-media-image-v1",
+                            "mediaTaskId": str(task_id),
+                        },
+                        "retryPolicy": {
+                            "maxAttempts": 1,
+                            "baseDelayMs": 0,
+                            "maxDelayMs": 0,
+                            "jitter": "none",
+                            "deadlineMode": "fixed",
+                            "deadlineMs": 30 * 60 * 1000,
+                            "allowedErrorClasses": ["retryable", "timeout", "unavailable"],
+                        },
+                        "timeoutPolicy": {
+                            "softTimeoutMs": 25 * 60 * 1000,
+                            "hardTimeoutMs": 30 * 60 * 1000,
+                        },
+                    },
+                    tenant_id=tenant_id,
+                    actor_type="user",
+                    actor_id=int(owner_id),
+                    authorization_scope="media.codex-image.generate",
+                    correlation_id=f"media:codex-image:{task_id}",
+                    idempotency_key=f"media:codex-image:{tenant_id}:{task_id}",
+                    runtime_type="node_job_worker",
+                    admission_mode="durable_queue",
+                )
+            else:
+                dispatch_result = dispatch_python_task(
+                    generate_image_task.name,
+                    args=[task_id, owner_id, request_data],
+                    tenant_id=tenant_id,
+                    user_id=owner_id,
+                    idempotency_key=f"media:image:{tenant_id}:{task_id}",
+                    queue="media",
+                    legacy_task=generate_image_task,
+                    admission_mode="durable_queue",
+                )
             async with AsyncSessionLocal() as db:
                 published_result = await db.execute(
                     select(MediaTask).where(MediaTask.id == task_id).with_for_update()
@@ -1313,7 +1360,7 @@ async def _dispatch_pending_image_tasks_async(user_id: int | str) -> dict[str, A
                     published_task.celery_task_id = dispatch_result.id
                     await db.commit()
             logger.info(
-                "kie_image_user_task_dispatched",
+                "media_image_user_task_dispatched",
                 task_id=task_id,
                 user_id=owner_id,
                 canonical_job_id=dispatch_result.id,

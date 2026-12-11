@@ -39,6 +39,7 @@ import {
 import { registerDesktopHostRoutes } from "../routes/desktopHost";
 import { registerDesktopReleaseRoutes } from "../routes/desktopReleases";
 import { registerRunnerReleaseRoutes } from "../routes/runnerReleases";
+import { registerCodexMediaImageArtifactRoutes } from "../routes/codexMediaImageArtifacts";
 import { registerContentAutomationRoutes } from "../routers/contentAutomationRoutes";
 import { registerContentManifestImportRoutes } from "../routers/contentManifestImport";
 import { registerContentProtectionRoutes } from "../routes/contentProtection";
@@ -1012,6 +1013,7 @@ registerWorkerRuntimeReleaseRoutes(app);
 registerWorkerSeriesControlPlaneRoutes(app);
 registerJobControlPlaneRoutes(app);
 registerRunnerControlRoutes(app);
+registerCodexMediaImageArtifactRoutes(app);
 registerDesktopHostRoutes(app);
 registerDesktopReleaseRoutes(app);
 registerRunnerReleaseRoutes(app);

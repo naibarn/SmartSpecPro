@@ -3409,6 +3409,10 @@ fn send_external_receipt<T: ControlTransport>(
     {
         payload["recoveredFromRunnerSessionId"] = json!(original_session);
     }
+    if let Some(artifact) = result.and_then(|value| value.media_image_artifact.as_ref()) {
+        payload["mediaImageArtifact"] =
+            serde_json::to_value(artifact).map_err(|_| "RUNNER_MEDIA_IMAGE_RECEIPT_INVALID")?;
+    }
     let receipt = RunnerJobReceipt {
         event_id: format!("receipt:{}:{}", command.command_id, *sequence),
         event_type: event_type.clone(),

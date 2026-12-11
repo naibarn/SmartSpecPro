@@ -24,6 +24,11 @@ import type {
 import type { ChatIngressEvent } from "@shared/channelTypes";
 import { executeExternalAgentTask } from "./externalAgentTaskExecutor";
 import { executeComputerUseBrowserJob } from "./computerUseRunnerJobExecutor";
+import {
+  CODEX_MEDIA_IMAGE_CONTRACT_VERSION,
+  CODEX_MEDIA_IMAGE_JOB_TYPE,
+  executeCodexMediaImageJob,
+} from "./codexMediaImageJobExecutor";
 import { createResearchNotesSummaryExecutor } from "./researchNotesSummaryExecutor";
 import { isFeature186HardCutoverEnabled } from "./cloudflareRuntimeTarget";
 import { omitUndefinedJobPayloadProperties } from "./feature186VerticalDramaJobAdapter";
@@ -2120,4 +2125,11 @@ defaultJobExecutorRegistry.register({
     await reporter.assertActive(lease);
     return result;
   },
+});
+
+defaultJobExecutorRegistry.register({
+  jobType: CODEX_MEDIA_IMAGE_JOB_TYPE,
+  executionClass: "long",
+  contractVersions: new Set([CODEX_MEDIA_IMAGE_CONTRACT_VERSION]),
+  executor: executeCodexMediaImageJob,
 });

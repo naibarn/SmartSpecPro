@@ -593,7 +593,11 @@ export default function AdminMediaProviders() {
                       )}
                     </TableCell>
                     <TableCell>
-                      {provider.hasApiKey ? (
+                      {provider.providerName === "codex_runner" ? (
+                        <Badge variant="outline" className="text-violet-600">
+                          Codex CLI Runner
+                        </Badge>
+                      ) : provider.hasApiKey ? (
                         <Badge variant="outline" className="text-green-600">
                           <Key className="mr-1 h-3 w-3" />
                           Configured

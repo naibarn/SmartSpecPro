@@ -91,6 +91,7 @@ import {
   projectRunnerReceiptToExecutionSession,
   recordRunnerSessionInventory,
 } from "../services/runnerExecutionSessionService";
+import { verifyCodexMediaImageArtifact } from "../services/codexMediaImageArtifactService";
 
 let runnerWss: WebSocketServer | null = null;
 export const runnerSessionController = new RunnerSessionController();
@@ -1444,11 +1445,68 @@ export async function handleRunnerSocketMessage(
               }
             );
           } else {
-            await controlPlane.completeExternal(
-              receipt.jobId,
-              receipt.resultRef ?? `runner-receipt:${receipt.eventId}`,
-              operationKey
-            );
+            const externalWait = receiptJobStatus?.progress?.externalWait as
+              | Record<string, unknown>
+              | undefined;
+            const waitMetadata = externalWait?.metadata && typeof externalWait.metadata === "object"
+              ? externalWait.metadata as Record<string, unknown>
+              : {};
+            const imageBinding = waitMetadata.codexMediaImage && typeof waitMetadata.codexMediaImage === "object"
+              ? waitMetadata.codexMediaImage as Record<string, unknown>
+              : null;
+            const carriesImageArtifact = receipt.payload?.mediaImageArtifact !== undefined;
+            if (imageBinding || carriesImageArtifact) {
+              const attempt = Number(imageBinding?.attempt);
+              const imageTaskId = typeof imageBinding?.mediaTaskId === "string"
+                ? imageBinding.mediaTaskId
+                : "";
+              const userId = Number(imageBinding?.userId);
+              const expectedPrefix = imageTaskId && Number.isSafeInteger(userId) && userId > 0
+                ? `media-jobs/${auth.tenantId}/${userId}/${imageTaskId}/codex-${receipt.jobId}-${attempt}`
+                : "";
+              const bindingIsCurrent = Boolean(
+                imageBinding &&
+                imageBinding.contractVersion === "codex-media-image-v1" &&
+                imageBinding.tenantId === auth.tenantId &&
+                imageBinding.jobId === receipt.jobId &&
+                imageBinding.runnerId === receipt.runnerId &&
+                imageBinding.runnerSessionId === receipt.runnerSessionId &&
+                imageBinding.storageKeyPrefix === expectedPrefix &&
+                attempt === receipt.payload?.attempt &&
+                attempt === receiptJobStatus?.attempt &&
+                imageTaskId && expectedPrefix &&
+                operationKey === `external-agent:codex-media-image:${receipt.jobId}:${attempt}`
+              );
+              const artifact = bindingIsCurrent
+                ? await verifyCodexMediaImageArtifact({
+                    value: receipt.payload?.mediaImageArtifact,
+                    expectedStorageKeyPrefix: expectedPrefix,
+                  })
+                : null;
+              if (!artifact) {
+                await controlPlane.failExternalWait(
+                  receipt.jobId,
+                  carriesImageArtifact
+                    ? "CODEX_MEDIA_IMAGE_ARTIFACT_INVALID"
+                    : "CODEX_MEDIA_IMAGE_ARTIFACT_MISSING",
+                  false,
+                  new Date(),
+                  operationKey,
+                );
+              } else {
+                await controlPlane.completeExternal(
+                  receipt.jobId,
+                  `/api/storage/files/${artifact.storageKey}`,
+                  operationKey,
+                );
+              }
+            } else {
+              await controlPlane.completeExternal(
+                receipt.jobId,
+                receipt.resultRef ?? `runner-receipt:${receipt.eventId}`,
+                operationKey
+              );
+            }
           }
         } else if (
           durableReceiptAccepted &&

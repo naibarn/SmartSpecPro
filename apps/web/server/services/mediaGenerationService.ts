@@ -394,6 +394,8 @@ async function resolveEffectiveMediaRequestModel(input: {
   requestedApiConfig?: MediaApiConfig;
   fallbackModel: string;
   strictModelSelection?: boolean;
+  tenantId?: string | null;
+  userId?: number | null;
 }): Promise<{
   modelId: string;
   provider: string;
@@ -408,12 +410,16 @@ async function resolveEffectiveMediaRequestModel(input: {
   const requestedModel =
     input.requestedModel ??
     inferMediaModelHintFromText(input.mediaType, input.promptText);
+  const codexRunnerRequested = requestedProvider === "codex_runner" ||
+    requestedModel === "codex-cli-image-generation";
   const selection = await resolveEnabledMediaModelSelection({
     mediaType: input.mediaType,
     requestedModel,
     requestedProvider,
     requireConfiguredProvider: true,
-    allowSubstitution: !input.strictModelSelection,
+    allowSubstitution: !input.strictModelSelection && !codexRunnerRequested,
+    tenantId: input.tenantId,
+    userId: input.userId,
   });
 
   if (selection.ok) {
@@ -3399,6 +3405,8 @@ export class MediaGenerationService {
       promptText: request.prompt,
       requestedApiConfig: request.apiConfig,
       fallbackModel: DEFAULT_MODELS.video,
+      tenantId: request.auditContext?.tenantId,
+      userId: request.auditContext?.userId,
     });
     const normalizedPrompt =
       normalizeMediaPrompt(request.prompt) || request.prompt.trim();
@@ -3592,6 +3600,8 @@ export class MediaGenerationService {
       promptText: request.text,
       requestedApiConfig: request.apiConfig,
       fallbackModel: DEFAULT_MODELS.audio,
+      tenantId: request.auditContext?.tenantId,
+      userId: request.auditContext?.userId,
     });
     assertValidAudioModelRequest(modelId, request);
     const normalizedExtraParams = normalizeValidAudioModelExtraParams(
@@ -3733,6 +3743,8 @@ export class MediaGenerationService {
           requestedApiConfig: request.apiConfig,
           fallbackModel: DEFAULT_MODELS.image,
           strictModelSelection: request.strictModelSelection,
+          tenantId: request.auditContext?.tenantId,
+          userId: request.auditContext?.userId,
         });
     const normalizedPrompt =
       normalizeMediaPrompt(request.prompt) || request.prompt.trim();
@@ -3773,30 +3785,52 @@ export class MediaGenerationService {
       request.extraParams,
       defaultInputParams
     );
+    if (provider === "codex_runner") {
+      const requestedOutputFormat = String(
+        request.outputFormat ?? effectiveExtraParams?.output_format ?? defaultInputParams?.output_format ?? "png",
+      ).trim().toLowerCase();
+      if ((request.numImages ?? 1) !== 1) {
+        throw new Error("codex_runner supports one generated image per task");
+      }
+      if (requestedOutputFormat !== "png") {
+        throw new Error("codex_runner currently supports PNG output only");
+      }
+    }
     if (effectiveExtraParams) {
-      payload.extra_params = await resolveProviderExtraParamsUrls(
-        buildPythonBackendExtraParams(effectiveExtraParams, publicUrl, request.aspectRatio),
-        request,
-        userToken,
+      const pythonExtraParams = buildPythonBackendExtraParams(
+        effectiveExtraParams,
         publicUrl,
+        request.aspectRatio,
       );
+      payload.extra_params = provider === "codex_runner"
+        ? pythonExtraParams
+        : await resolveProviderExtraParamsUrls(
+            pythonExtraParams,
+            request,
+            userToken,
+            publicUrl,
+          );
     }
 
     // Add reference images if provided (1-5 images)
-    const resolvedReferenceImageUrls = await resolveProviderReferenceUrls(
-      await stageMarketplaceInlineImageReferences(
-        resolveReferenceImageUrlsForModel(
-          modelId,
-          request.referenceImageUrls,
-          publicUrl,
-          request.preserveReferenceOrder === true,
-        ),
-        request,
+    const stagedReferenceImageUrls = await stageMarketplaceInlineImageReferences(
+      resolveReferenceImageUrlsForModel(
+        modelId,
+        request.referenceImageUrls,
+        publicUrl,
+        request.preserveReferenceOrder === true,
       ),
       request,
-      userToken,
-      publicUrl,
+      provider === "codex_runner" ? "managed" : "signed",
     );
+    const resolvedReferenceImageUrls = provider === "codex_runner"
+      ? stagedReferenceImageUrls
+      : await resolveProviderReferenceUrls(
+          stagedReferenceImageUrls,
+          request,
+          userToken,
+          publicUrl,
+        );
     if (resolvedReferenceImageUrls) {
       payload.reference_image_urls = resolvedReferenceImageUrls;
     }
@@ -3812,12 +3846,14 @@ export class MediaGenerationService {
 
     // Add reference style if provided
     if (request.referenceStyleUrl) {
-      const [resolvedStyleUrl] = await resolveProviderReferenceUrls(
-        [request.referenceStyleUrl],
-        request,
-        userToken,
-        publicUrl,
-      ) ?? [];
+      const [resolvedStyleUrl] = provider === "codex_runner"
+        ? [request.referenceStyleUrl]
+        : await resolveProviderReferenceUrls(
+            [request.referenceStyleUrl],
+            request,
+            userToken,
+            publicUrl,
+          ) ?? [];
       payload.reference_style_url = resolvedStyleUrl;
     }
 
@@ -3919,6 +3955,8 @@ export class MediaGenerationService {
           promptText: request.prompt,
           requestedApiConfig: request.apiConfig,
           fallbackModel: DEFAULT_MODELS.video,
+          tenantId: request.auditContext?.tenantId,
+          userId: request.auditContext?.userId,
         });
     const normalizedPrompt =
       normalizeMediaPrompt(request.prompt) || request.prompt.trim();
@@ -4104,6 +4142,8 @@ export class MediaGenerationService {
       promptText: request.text,
       requestedApiConfig: request.apiConfig,
       fallbackModel: DEFAULT_MODELS.audio,
+      tenantId: request.auditContext?.tenantId,
+      userId: request.auditContext?.userId,
     });
     assertValidAudioModelRequest(modelId, request);
     const normalizedExtraParams = normalizeValidAudioModelExtraParams(
