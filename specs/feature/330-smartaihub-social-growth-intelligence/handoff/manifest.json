@@ -15,7 +15,8 @@
       "Social Growth is organized into six localized topic tabs; 31 focused page and locale tests passed at 0c5f3e33c89683f7dae9404c2914b90a8915661a. Browser, authenticated real-data, responsive, and screenshot acceptance remains pending for the single final round; see specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md",
       "Product-keyword and hashtag tracking per Page × Product, distinct post counts, matching post list, pause/resume, and planning context are integrated and deployed at 2172c2b44b0acff819d1c2a9f8167d598f439ae8; focused verification passed 34 tests. Authenticated browser, responsive, and screenshot acceptance remains deferred to the single final round.",
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/product-keyword-research-2026-12-11.md",
-      "Feature build and development deployment are verified at 4e2f9a7404c8fee4d603741919d61254b5447127; authenticated real-data UI/Companion, responsive and screenshot acceptance remains deferred to the requested final round."
+      "Feature build and development deployment are verified at 4e2f9a7404c8fee4d603741919d61254b5447127; authenticated real-data UI/Companion, responsive and screenshot acceptance remains deferred to the requested final round.",
+      "Copy-only keyword action and API shape fix are deployed at 5825e773f53edc1d44b740a32c887c7f85697a83; authenticated UI, browser, and screenshot acceptance remains pending."
     ],
     "required": true,
     "status": "PARTIAL"
@@ -45,11 +46,11 @@
     }
   ],
   "concurrency": {
-    "expected_canonical_sha": "4e2f9a7404c8fee4d603741919d61254b5447127",
+    "expected_canonical_sha": "5825e773f53edc1d44b740a32c887c7f85697a83",
     "expected_spec_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd"
   },
   "continuation": {
-    "next_action": "Run the single consolidated final verification round: rerun exact-source Social Growth/Companion tests at 4e2f9a7404c8fee4d603741919d61254b5447127, then authenticated real-data UI/API, responsive, and screenshot acceptance; resolve stale and validation-pending requirements only from that evidence.",
+    "next_action": "Run the single consolidated final verification round: rerun exact-source Social Growth/Companion tests at 5825e773f53edc1d44b740a32c887c7f85697a83, then authenticated real-data UI/API, responsive, and screenshot acceptance; resolve stale and validation-pending requirements only from that evidence.",
     "next_ready_workunit": "section-10-final-validation-and-acceptance",
     "reactivation_predicate": "A functioning Orca computer/browser provider is available and the user has an authorized authenticated DEV session; the final acceptance attempt has not yet reached page navigation.",
     "resume_point": "SECTION_10",
@@ -88,7 +89,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:b292b2f5285d20b4791f6ed546b10f691489dff6cf856e06e321a0a1b6cb3d12",
+    "artifact_digest": "sha256:979da3acb869278e235787687ac08e87158ec959a7a9363adcb18958e3337174",
     "environment": "legacy-debian-dev",
     "evidence": [
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-07fa95a7c16d28e6dbef108d55f29a7f0d265850-e0f981238d41-901.json",
@@ -114,10 +115,12 @@
       "Linux controller DEPLOYED_VERIFIED; web and Node worker both report 2172c2b44b0acff819d1c2a9f8167d598f439ae8; runtime health HTTP 200; anonymous diagnostics HTTP 403; release status target_matches_release=true.",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4e2f9a7404c8fee4d603741919d61254b5447127-d4687bb6f7d7-909.json",
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/product-keyword-research-2026-12-11.md",
-      "Release controller DEPLOYED_VERIFIED on legacy-debian-dev / smartaihub.app; web and Node worker source revisions match 4e2f9a7404c8fee4d603741919d61254b5447127."
+      "Release controller DEPLOYED_VERIFIED on legacy-debian-dev / smartaihub.app; web and Node worker source revisions match 4e2f9a7404c8fee4d603741919d61254b5447127.",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-5825e773f53edc1d44b740a32c887c7f85697a83-4bf4e3cd0f2e-912.json",
+      "Controller DEPLOYED_VERIFIED; smartaihub.app web and Node worker match 5825e773f53edc1d44b740a32c887c7f85697a83; health HTTP 200, anonymous diagnostics HTTP 403; release status is_current_canonical=true."
     ],
     "required": true,
-    "source_sha": "4e2f9a7404c8fee4d603741919d61254b5447127",
+    "source_sha": "5825e773f53edc1d44b740a32c887c7f85697a83",
     "status": "PASS"
   },
   "disposition": {
@@ -129,7 +132,7 @@
     "rationale": "The owner approved the Phase 0 architecture and explicitly authorized Phase 1 implementation in the attached request dated 2026-12-10.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 54,
+  "generation": 55,
   "identity": {
     "canonical_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
     "digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
@@ -159,7 +162,8 @@
       "acd79fbb8cdde48b5974d147547d002d7e0c3feb",
       "6c09fc0789a755513fae825f50561142a5df5cf9",
       "0c5f3e33c89683f7dae9404c2914b90a8915661a",
-      "4e2f9a7404c8fee4d603741919d61254b5447127"
+      "4e2f9a7404c8fee4d603741919d61254b5447127",
+      "5825e773f53edc1d44b740a32c887c7f85697a83"
     ],
     "mapping": [],
     "source_paths": [
@@ -204,9 +208,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "4e2f9a7404c8fee4d603741919d61254b5447127",
+    "canonical_sha": "5825e773f53edc1d44b740a32c887c7f85697a83",
     "integrated": true,
-    "integrated_at": "2026-12-11T10:56:45+07:00"
+    "integrated_at": "2026-12-11T11:22:04+07:00"
   },
   "lifecycle": {
     "current_state": "IMPLEMENTATION_COMPLETE",
@@ -222,7 +226,8 @@
       "Additive migration 0476 is applied and read back on the configured development database; exact application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8 is deployed healthy on legacy-debian-dev.",
       "The remaining nine requirements are final authenticated real-data/browser acceptance criteria; lifecycle implementation is complete while acceptance remains pending.",
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/product-keyword-research-2026-12-11.md",
-      "Page hashtag keyword research integrated at 4e2f9a7404c8fee4d603741919d61254b5447127; implementation complete, final exact-SHA tests and authenticated UI acceptance remain pending."
+      "Page hashtag keyword research integrated at 4e2f9a7404c8fee4d603741919d61254b5447127; implementation complete, final exact-SHA tests and authenticated UI acceptance remain pending.",
+      "Copy-only Page keyword action and productInventory.items opportunity fix integrated at 5825e773f53edc1d44b740a32c887c7f85697a83; exact-source build and deployment verified."
     ],
     "updated_at": "2026-12-11T01:28:38Z"
   },
@@ -288,7 +293,8 @@
         "Additive migration 0476 is applied and read back on the configured development database; exact application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8 is deployed healthy on legacy-debian-dev.",
         "The remaining nine requirements are final authenticated real-data/browser acceptance criteria; lifecycle implementation is complete while acceptance remains pending.",
         "specs/feature/330-smartaihub-social-growth-intelligence/implementation/product-keyword-research-2026-12-11.md",
-        "Page hashtag keyword research integrated at 4e2f9a7404c8fee4d603741919d61254b5447127; implementation complete, final exact-SHA tests and authenticated UI acceptance remain pending."
+        "Page hashtag keyword research integrated at 4e2f9a7404c8fee4d603741919d61254b5447127; implementation complete, final exact-SHA tests and authenticated UI acceptance remain pending.",
+        "Copy-only Page keyword action and productInventory.items opportunity fix integrated at 5825e773f53edc1d44b740a32c887c7f85697a83; exact-source build and deployment verified."
       ],
       "updated_at": "2026-12-11T01:28:38Z"
     },
@@ -6701,7 +6707,7 @@
     "unresolved": 81
   },
   "schema_version": 1,
-  "updated_at": "2026-12-11T04:09:37.705329Z",
+  "updated_at": "2026-12-11T04:27:29.652729Z",
   "verification": {
     "baseline_issues": [
       "Authenticated real-tenant browser acceptance and screenshots are intentionally deferred to the single final round; the earlier pre-deferral attempt stopped before navigation because the Orca computer sidecar exited with code 1 and no valid authenticated DEV session was available.",
@@ -6735,14 +6741,17 @@
       "pnpm --filter @smartspec/web run build passed at exact source SHA 4e2f9a7404c8fee4d603741919d61254b5447127",
       "Focused esbuild bundle/syntax check for socialGrowth.ts and chat.ts passed at exact source SHA 4e2f9a7404c8fee4d603741919d61254b5447127",
       "Skill publish and installed-skill sync checks passed at exact source SHA 4e2f9a7404c8fee4d603741919d61254b5447127",
-      "The exact-source unit test suite is deferred to the requested single final verification round."
+      "The exact-source unit test suite is deferred to the requested single final verification round.",
+      "pnpm --filter @smartspec/web run build passed at source SHA 5825e773f53edc1d44b740a32c887c7f85697a83.",
+      "Focused esbuild bundle check for server/routers/socialGrowth.ts passed at source SHA 5825e773f53edc1d44b740a32c887c7f85697a83.",
+      "No unit/browser acceptance was run at 5825e773f53edc1d44b740a32c887c7f85697a83; exact-source tests and authenticated browser acceptance remain in the single final round."
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "4e2f9a7404c8fee4d603741919d61254b5447127",
+    "sha": "5825e773f53edc1d44b740a32c887c7f85697a83",
     "status": "PARTIAL",
     "task_regressions": []
   }

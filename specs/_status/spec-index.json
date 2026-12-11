@@ -140663,7 +140663,7 @@
     {
       "acceptance": "PARTIAL",
       "authority": "ACTIVE_CANONICAL",
-      "canonical_sha": "4e2f9a7404c8fee4d603741919d61254b5447127",
+      "canonical_sha": "5825e773f53edc1d44b740a32c887c7f85697a83",
       "completion_eligible": false,
       "completion_reasons": [
         "reconciliation confidence is LOW or UNRESOLVED",

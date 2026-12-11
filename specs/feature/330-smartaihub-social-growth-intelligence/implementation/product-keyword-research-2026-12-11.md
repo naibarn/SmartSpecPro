@@ -30,3 +30,15 @@ Application source SHA: `4e2f9a7404c8fee4d603741919d61254b5447127`.
 ## Pending acceptance
 
 The code is integrated and deployed, but this does not establish authenticated Page rendering or end-to-end Companion behavior. Keep final acceptance pending. Run the consolidated exact-source test and authenticated real-data browser/responsive/screenshot round once the requested final validation round begins and the authorized DEV session plus browser provider are available.
+
+## Follow-up fix: copy-only keywords and product-opportunity API error
+
+Follow-up source SHA: `5825e773f53edc1d44b740a32c887c7f85697a83`.
+
+- Removed the Companion handoff action from the Page-level recommendations. Selected keys can be copied as newline-separated text only.
+- Leading `#` characters are stripped from copied keys and from their recommendation display. The same normalization is applied to the existing product-keyword copy action.
+- The screenshot's `productOpportunities` HTTP 500 came from a shape mismatch: the Social Growth read model exposes `productInventory` as an object containing `items`, while the opportunity service called `.map()` on the object. The service now maps `page.productInventory.items`.
+- `pnpm --filter @smartspec/web run build` and the focused esbuild bundle check for `socialGrowth.ts` passed. No unit tests or browser checks were run; they remain in the single final verification round.
+- Deployment `smartspec-web-5825e773f53edc1d44b740a32c887c7f85697a83-4bf4e3cd0f2e` was verified on `legacy-debian-dev` / `smartaihub.app`: web and Node worker revisions match, health HTTP 200, anonymous diagnostics HTTP 403, and release status reports `is_current_canonical=true`.
+- Artifact digest: `sha256:979da3acb869278e235787687ac08e87158ec959a7a9363adcb18958e3337174`.
+- Deployment receipt: `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-5825e773f53edc1d44b740a32c887c7f85697a83-4bf4e3cd0f2e-912.json`.
