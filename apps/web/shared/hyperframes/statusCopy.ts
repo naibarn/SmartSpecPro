@@ -261,10 +261,10 @@ export const HYPERFRAMES_BLOCKER_COPY: Record<
     copyId: "hyperframes.blocker.sequential_video_model_no_start_frame",
     label: { en: "Video model has no start-frame support", th: "โมเดลวิดีโอไม่รองรับภาพเริ่มต้น" },
     description: {
-      en: "The selected video model does not support a start frame, so it cannot be used with the 9-shot sequential full-video mode.",
-      th: "โมเดลวิดีโอที่เลือกไม่รองรับภาพเริ่มต้น (start frame) จึงใช้กับโหมดวิดีโอเต็มแบบ 9 ภาพต่อเนื่องไม่ได้ กรุณาเลือกโมเดลวิดีโออื่น",
+      en: "The selected video model does not accept image references. Auto will continue with the same model using the saved text prompt.",
+      th: "โมเดลวิดีโอที่เลือกไม่รับภาพอ้างอิง ระบบจะทำ Auto ต่อด้วยโมเดลเดิมโดยใช้ prompt ที่บันทึกไว้",
     },
-    nextAction: { en: "Choose a start-frame capable video model", th: "เลือกโมเดลวิดีโอที่รองรับภาพเริ่มต้น" },
+    nextAction: { en: "Storyboard images remain available in review.", th: "ภาพ Storyboard ยังคงแสดงให้ตรวจในหน้ารายการงาน" },
   },
 };
 

@@ -129,6 +129,7 @@ export function AutoStoryboardReviewPlanSummary({
   }, [hasSelectedMinorCharacter]);
   const copy = getMarketplaceHyperframesUiCopy(locale);
   const blockers = plan?.blockers ?? [];
+  const planNotices = [...blockers, ...(plan?.warnings ?? [])];
   const ready = Boolean(plan?.canStart && blockers.length === 0);
   const primaryActionId = plan?.primaryAction.actionId;
   const primaryUsesStart = primaryActionId === "start_auto_storyboard_review";
@@ -491,14 +492,18 @@ export function AutoStoryboardReviewPlanSummary({
         </div>
       </div>
 
-      {blockers.length > 0 ? (
+      {planNotices.length > 0 ? (
         <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/50 dark:text-amber-100">
-          <p className="font-semibold">{copy.autoBlockedStandardAvailable}</p>
+          <p className="font-semibold">
+            {blockers.length > 0
+              ? copy.autoBlockedStandardAvailable
+              : copy.autoPlanNotes}
+          </p>
           <ul className="mt-2 space-y-1">
-            {blockers.map(blocker => (
-              <li key={`${blocker.code}-${blocker.copyId}`}>
-                {blocker.safeMessage}
-                {blocker.nextAction ? ` ${blocker.nextAction}` : ""}
+            {planNotices.map(notice => (
+              <li key={`${notice.code}-${notice.copyId}`}>
+                {notice.safeMessage}
+                {notice.nextAction ? ` ${notice.nextAction}` : ""}
               </li>
             ))}
           </ul>

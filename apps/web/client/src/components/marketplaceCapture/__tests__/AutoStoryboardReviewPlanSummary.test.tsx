@@ -80,6 +80,39 @@ describe("AutoStoryboardReviewPlanSummary", () => {
     expect(onStart).not.toHaveBeenCalled();
   });
 
+  it("keeps Auto available and displays a non-blocking model compatibility note", () => {
+    const plan = readyPlan();
+    plan.warnings.push({
+      code: "sequential_video_model_no_start_frame",
+      severity: "warning",
+      copyId: "hyperframes.blocker.sequential_video_model_no_start_frame",
+      safeMessage: "Auto will use the selected video model with the saved prompt.",
+      nextAction: "Storyboard images remain available in review.",
+      userActionRequired: false,
+    });
+    const onStart = vi.fn();
+
+    render(
+      <AutoStoryboardReviewPlanSummary
+        plan={plan}
+        onStart={onStart}
+        onUseStandard={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Auto plan notes")).toBeTruthy();
+    expect(
+      screen.getByText(/Auto will use the selected video model with the saved prompt/i)
+    ).toBeTruthy();
+    const startButton = screen.getByRole("button", {
+      name: /start auto storyboard review|create auto storyboard review/i,
+    });
+    expect(startButton).not.toBeDisabled();
+
+    fireEvent.click(startButton);
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
   it("allows Resume Auto to open the active run without using Standard fallback", () => {
     const plan = readyPlan();
     const onStart = vi.fn();

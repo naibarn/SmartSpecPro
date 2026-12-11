@@ -457,26 +457,25 @@ export function buildHyperframesAutoPlanFromState(input: {
       now: input.now,
     });
   const blockers: HyperframesBlocker[] = [];
+  const warnings: HyperframesBlocker[] = [];
   if (!readiness.productAnchorReady) {
     blockers.push(buildBlocker("missing_product_anchor"));
   }
   if (input.activeRun && !activeRunIsHyperframesAuto) {
     blockers.push(buildBlocker("active_standard_run"));
   }
-  // Feature 136 section 09 (§5.2) — a REAL blocker (not a warning): unlike
-  // the sequential-disabled case above, the model is genuinely unusable for
-  // this plan, so `canStart` must become `false` (autoPlan.ts:
-  // `canStart = access.capabilities.canStartAuto && blockers.length === 0`).
+  // A model without start-frame support can still run Auto. Its video stage
+  // uses the selected model with the saved prompt and omits image inputs.
+  // Surface that capability as a warning instead of disabling Auto.
   if (
     defaults.outputMode === "full_video" &&
     defaults.frameStrategy === "sequential_shot_storyboard" &&
     input.videoModelSupportsStartFrame === false
   ) {
-    blockers.push(
-      buildBlocker("sequential_video_model_no_start_frame", "blocking")
+    warnings.push(
+      buildBlocker("sequential_video_model_no_start_frame", "warning")
     );
   }
-  const warnings: HyperframesBlocker[] = [];
   if (sequentialBlocked) {
     // Warning, NOT blocker — an entry in blockers[] would flip canStart to
     // false (autoPlan.ts canStart evidence) and the sanitized plan must stay

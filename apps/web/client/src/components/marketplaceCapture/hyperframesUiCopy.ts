@@ -82,6 +82,7 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           `สูงสุด ${rounds} รอบ/ช็อต`,
         autoBlockedStandardAvailable:
           "Auto ถูกบล็อก แต่ยังใช้ Standard Order ได้ตามปกติ",
+        autoPlanNotes: "หมายเหตุจากแผน Auto",
         advancedOverrides: "ตัวเลือก Auto ขั้นสูง",
         autoNoSetup:
           "Auto เริ่มได้โดยไม่ต้องเลือก template, engine, platform, frame strategy, shot count, audio หรือ text policy",
@@ -494,6 +495,7 @@ export function getMarketplaceHyperframesUiCopy(locale?: string | null) {
           `up to ${rounds} round${rounds === 1 ? "" : "s"}/shot`,
         autoBlockedStandardAvailable:
           "Auto is blocked, Standard Order remains available.",
+        autoPlanNotes: "Auto plan notes",
         advancedOverrides: "Advanced overrides",
         autoNoSetup:
           "Auto starts without selecting template, engine, platform, frame strategy, shot count, audio, or text policy.",

@@ -61,6 +61,7 @@ import {
   resolveMarketplaceAutoReviewSequentialVideoReferenceAttachmentForTest,
   resolveMarketplaceAutoReviewSequentialShotVideoDurationForTest,
   optimizeMarketplaceAutoReviewSequentialFinalPromptForProviderForTest,
+  sequentialVideoPromptForTextOnlyModelForTest,
   marketplaceVideoSegmentReferenceModeForTest,
   referenceImagesForVideoUnitForTest,
   buildVideoPromptForTest,
@@ -256,21 +257,14 @@ describe("Feature 136 section 09 T1 — marketplaceAutoReviewVideoModelSupportsS
 });
 
 describe("Feature 136 section 09 T1 — assertMarketplaceAutoReviewSequentialVideoModelSupportedForTest", () => {
-  it("throws PRECONDITION_FAILED with the exact Thai message for sequential + full_video + an unsupported model", () => {
+  it("allows sequential + full_video to use a known model without start-frame support", () => {
     expect(() =>
       assertMarketplaceAutoReviewSequentialVideoModelSupportedForTest({
         outputMode: "full_video",
         frameStrategy: SEQUENTIAL,
         videoModel: "sora-2",
       })
-    ).toThrow(
-      expect.objectContaining({
-        code: "PRECONDITION_FAILED",
-        message: expect.stringContaining(
-          "โมเดลวิดีโอที่เลือกไม่รองรับภาพเริ่มต้น"
-        ),
-      })
-    );
+    ).not.toThrow();
   });
 
   it("does not throw for sequential + full_video + a supported model", () => {
@@ -845,6 +839,31 @@ describe("Feature 136 section 09 T4 — resolveMarketplaceAutoReviewSequentialVi
     expect(result.referenceImageUrls).toContain(
       "https://example.com/product.png"
     );
+  });
+
+  it("uses prompt-only video generation when the selected model cannot accept start-frame references", () => {
+    const result = resolveMarketplaceAutoReviewSequentialVideoReferenceAttachmentForTest({
+      plan: buildSequentialPlanFixture(),
+      metadata: buildSequentialVideoMetadataFixture(),
+      unit: buildSequentialVideoUnitFixture(1),
+      videoModel: "sora-2",
+    });
+
+    expect(result.startFrameUrl).toBe(
+      "https://cdn.example.test/final-shot-1.png"
+    );
+    expect(result.referenceImageUrls).toEqual([]);
+    expect(result.manifest).toEqual([]);
+  });
+
+  it("removes image placeholders and states text-only input for models without image references", () => {
+    const prompt = sequentialVideoPromptForTextOnlyModelForTest(
+      "Use @Image1 as the start frame; preserve the product."
+    );
+
+    expect(prompt).not.toMatch(/@Image\d+/i);
+    expect(prompt).toContain("the written shot description");
+    expect(prompt).toContain("No image references are attached.");
   });
 
   it("throws naming sequential_start_frame_missing when the approved start frame is absent, before touching any reference resolution", () => {

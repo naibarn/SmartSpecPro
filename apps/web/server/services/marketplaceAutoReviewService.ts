@@ -24771,9 +24771,8 @@ export async function startMarketplaceAutoReviewRun(
   );
   const imageModel = normalizeMarketplaceAutoReviewImageModel(input.imageModel);
   const videoModel = normalizeMarketplaceAutoReviewVideoModel(input.videoModel);
-  // Feature 136 section 09 (§5.1) — start-frame capability gate, defense in
-  // depth beside the section-01 FORBIDDEN gate above. No-op for every
-  // combination except sequential + full_video + an unsupported model.
+  // Validate the selected model when one is configured. Start-frame
+  // capability is handled by omitting image inputs at dispatch time.
   assertMarketplaceAutoReviewSequentialVideoModelSupported({
     outputMode,
     frameStrategy,
@@ -31362,7 +31361,7 @@ export async function resolveMarketplaceAutoReviewVideoUnitPrompt(input: {
  * attach the frame). Uses `getModelById` + `resolveVerticalDramaCapabilities`
  * so the answer matches what the media service will actually do for a
  * DB-synced model. Exported directly (G4 precedent) — `hyperframesAutoPlanService.ts`
- * needs this SAME predicate for its plan-time blocker; a private function
+ * needs this SAME predicate for its plan-time warning; a private function
  * cannot be called from another module.
  */
 export function marketplaceAutoReviewVideoModelSupportsStartFrame(
@@ -31381,14 +31380,10 @@ export function marketplaceAutoReviewVideoModelSupportsStartFrameForTest(
   return marketplaceAutoReviewVideoModelSupportsStartFrame(modelId);
 }
 
-const SEQUENTIAL_VIDEO_MODEL_NO_START_FRAME_MESSAGE =
-  "โมเดลวิดีโอที่เลือกไม่รองรับภาพเริ่มต้น (start frame) จึงใช้กับโหมดวิดีโอเต็มแบบ 9 ภาพต่อเนื่องไม่ได้ กรุณาเลือกโมเดลวิดีโออื่น";
-
 /**
- * Throws `TRPCError` `PRECONDITION_FAILED` only for `outputMode: "full_video"`
- * + `frameStrategy: "sequential_shot_storyboard"` + an unsupported video
- * model. No-op for every other combination (3x3, start/stop, storyboard_images
- * output, or a supported model).
+ * Keep the configured model lookup as a preflight, but never block Auto on
+ * start-frame capability. The sequential video dispatcher switches to
+ * prompt-only generation when the selected model cannot accept image input.
  */
 export function assertMarketplaceAutoReviewSequentialVideoModelSupported(input: {
   outputMode: MarketplaceAutoReviewOutputMode;
@@ -31397,17 +31392,9 @@ export function assertMarketplaceAutoReviewSequentialVideoModelSupported(input: 
 }): void {
   if (input.outputMode !== "full_video") return;
   if (input.frameStrategy !== "sequential_shot_storyboard") return;
-  if (
-    marketplaceAutoReviewVideoModelSupportsStartFrame(
-      normalizeMarketplaceAutoReviewVideoModel(input.videoModel)
-    )
-  ) {
-    return;
-  }
-  throw new TRPCError({
-    code: "PRECONDITION_FAILED",
-    message: SEQUENTIAL_VIDEO_MODEL_NO_START_FRAME_MESSAGE,
-  });
+  marketplaceAutoReviewVideoModelSupportsStartFrame(
+    normalizeMarketplaceAutoReviewVideoModel(input.videoModel)
+  );
 }
 
 export const assertMarketplaceAutoReviewSequentialVideoModelSupportedForTest =
@@ -31613,15 +31600,16 @@ function sequentialShotGuardianNeeded(
 }
 
 /**
- * Sequential-only. The shot's approved frame is ALWAYS `referenceImageUrls[0]`
- * (`@Image1`); the remaining `modelCap - 1` budget is filled guardian
- * portrait (when this shot needs one) → primary product → product angles
+ * Sequential-only. For image-capable models, the shot's approved frame is
+ * always `referenceImageUrls[0]` (`@Image1`); the remaining `modelCap - 1`
+ * budget is filled guardian portrait (when this shot needs one) → primary
+ * product → product angles
  * (read from the ALREADY-PERSISTED `sequentialStoryboard.referenceManifest`,
  * NOT the raw input pack section-02's image resolver reads — by
  * video-generation time the manifest is frozen and must match what the
  * approved images actually show). Trims surplus angles from the END.
- * Throws when the approved start frame is missing
- * (`sequential_start_frame_missing`) or `modelCap < 1` (`PRECONDITION_FAILED`).
+ * Throws when the approved storyboard frame is missing. Models that cannot
+ * accept image input receive an empty attachment list and use text-only video.
  */
 function resolveSequentialVideoReferenceAttachment(params: {
   plan: AutoReviewPlan;
@@ -31630,14 +31618,9 @@ function resolveSequentialVideoReferenceAttachment(params: {
   videoModel: string;
   publicUrl?: string | null;
 }): SequentialVideoReferenceAttachment {
-  const modelCap = getSequentialReferenceImageModelCap(params.videoModel);
-  if (modelCap < 1) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message:
-        "โมเดลวิดีโอนี้ไม่รองรับภาพอ้างอิง จึงใช้ภาพเริ่มต้นไม่ได้ กรุณาเลือกโมเดลอื่น",
-    });
-  }
+  const supportsStartFrame = marketplaceAutoReviewVideoModelSupportsStartFrame(
+    params.videoModel
+  );
   const startFrameUrl = cleanText(
     params.metadata.storyboardFrameUrls?.[params.unit.shotOrder - 1]
   );
@@ -31645,6 +31628,26 @@ function resolveSequentialVideoReferenceAttachment(params: {
     throw new Error(
       `sequential_start_frame_missing: approved start frame not found for unit ${params.unit.unitId}`
     );
+  }
+  if (!supportsStartFrame) {
+    return {
+      modelCap: 0,
+      startFrameUrl,
+      referenceImageUrls: [],
+      manifest: [],
+      trimmed: [],
+    };
+  }
+
+  const modelCap = getSequentialReferenceImageModelCap(params.videoModel);
+  if (modelCap < 1) {
+    return {
+      modelCap: 0,
+      startFrameUrl,
+      referenceImageUrls: [],
+      manifest: [],
+      trimmed: [],
+    };
   }
 
   const manifest: SequentialVideoReferenceAttachmentManifestEntry[] = [
@@ -31778,6 +31781,17 @@ export function resolveMarketplaceAutoReviewSequentialVideoReferenceAttachmentFo
   params: Parameters<typeof resolveSequentialVideoReferenceAttachment>[0]
 ): SequentialVideoReferenceAttachment {
   return resolveSequentialVideoReferenceAttachment(params);
+}
+
+function sequentialVideoPromptForTextOnlyModel(prompt: string): string {
+  const text = cleanText(prompt).replace(/@Image\d+/gi, "the written shot description");
+  return `${text}\n\nGenerate from the written shot description and product facts only. No image references are attached.`;
+}
+
+export function sequentialVideoPromptForTextOnlyModelForTest(
+  prompt: string
+): string {
+  return sequentialVideoPromptForTextOnlyModel(prompt);
 }
 
 function sequentialVideoReferenceRoleCounts(
@@ -31995,11 +32009,15 @@ async function scheduleVideoAttempt(params: {
         params.metadata,
         unit
       );
-      prompt =
+      const resolvedPrompt =
         basePrompt +
         (unit.repairInstruction
           ? `\nTargeted repair: ${unit.repairInstruction}`
           : "");
+      prompt =
+        sequentialAttachment.modelCap === 0
+          ? sequentialVideoPromptForTextOnlyModel(resolvedPrompt)
+          : resolvedPrompt;
 
       // §5.4 — preflight, before any credit reservation or provider call.
       sequentialPreflight =
@@ -32036,6 +32054,11 @@ async function scheduleVideoAttempt(params: {
         }
       }
       const extraWarnings: string[] = [];
+      if (sequentialAttachment.modelCap === 0) {
+        extraWarnings.push(
+          "sequential_video_model_runs_without_image_references"
+        );
+      }
       if (sequentialDurationFitted) {
         extraWarnings.push("sequential_video_duration_fitted_to_model");
       }

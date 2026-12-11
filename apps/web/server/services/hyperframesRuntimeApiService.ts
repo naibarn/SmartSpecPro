@@ -1474,9 +1474,8 @@ export async function startAutoStoryboardReviewForApi(input: {
         input.workflowMode === "job_workbench",
     });
   }
-  // Feature 136 section 09 (§5.1) — start-frame capability gate, second
-  // entry point (defense in depth, section-01 precedent). No-op for every
-  // combination except sequential + full_video + an unsupported model.
+  // Validate the selected model at this second entry point as well.
+  // Image input support is handled by the video dispatch path.
   assertMarketplaceAutoReviewSequentialVideoModelSupported({
     outputMode: plan.defaults.outputMode,
     frameStrategy: plan.defaults.frameStrategy,

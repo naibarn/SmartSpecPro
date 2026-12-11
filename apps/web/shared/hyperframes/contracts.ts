@@ -92,11 +92,9 @@ export const hyperframesBlockerCodes = [
   "library_save_disabled",
   "operator_permission_required",
   "sequential_storyboard_disabled",
-  // Feature 136 section 09 (§5.2) — sequential full-video plan-surface
-  // blocker: the selected video model has no start-frame support, so the
-  // sequential 9-shot full-video mode cannot proceed. Unlike
-  // `sequential_storyboard_disabled` this is a REAL blocker (not a
-  // sanitize-and-warn case) — the plan is genuinely unusable as configured.
+  // Plan signal for full-video sequential runs when the selected model cannot
+  // accept storyboard images. It is emitted as a non-blocking warning; the
+  // dispatcher continues with the selected model and a text prompt.
   "sequential_video_model_no_start_frame",
 ] as const;
 

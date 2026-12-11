@@ -43,6 +43,7 @@ function permissiveAccess() {
 }
 
 function buildPlan(overrides: {
+  imageModelOverride?: string;
   frameStrategyOverride?: string;
   outputModeOverride?: string;
   videoModelSupportsStartFrame?: boolean;
@@ -54,6 +55,9 @@ function buildPlan(overrides: {
     activeRun: null,
     access: permissiveAccess(),
     overrides: {
+      ...(overrides.imageModelOverride
+        ? { imageModel: overrides.imageModelOverride }
+        : {}),
       ...(overrides.outputModeOverride
         ? { outputMode: overrides.outputModeOverride }
         : {}),
@@ -67,9 +71,10 @@ function buildPlan(overrides: {
   } as any);
 }
 
-describe("Feature 136 section 09 T1 — sequential_video_model_no_start_frame plan blocker", () => {
-  it("blocks (canStart: false) for sequential + full_video + an unsupported video model", () => {
+describe("Auto plan handling for video models without start-frame support", () => {
+  it("keeps Auto startable and reports a warning when Codex is selected for images", () => {
     const plan = buildPlan({
+      imageModelOverride: "codex-cli-image-generation",
       outputModeOverride: "full_video",
       frameStrategyOverride: "sequential_shot_storyboard",
       videoModelSupportsStartFrame: false,
@@ -77,13 +82,14 @@ describe("Feature 136 section 09 T1 — sequential_video_model_no_start_frame pl
 
     expect(plan.defaults.outputMode).toBe("full_video");
     expect(plan.defaults.frameStrategy).toBe("sequential_shot_storyboard");
+    expect(plan.defaults.imageModel).toBe("codex-cli-image-generation");
     expect(
       plan.blockers.some(blocker => blocker.code === BLOCKER_CODE)
-    ).toBe(true);
+    ).toBe(false);
     expect(
-      plan.blockers.find(blocker => blocker.code === BLOCKER_CODE)?.severity
-    ).toBe("blocking");
-    expect(plan.canStart).toBe(false);
+      plan.warnings.find(warning => warning.code === BLOCKER_CODE)?.severity
+    ).toBe("warning");
+    expect(plan.canStart).toBe(true);
   });
 
   it("does not block for sequential + full_video + a supported video model; canStart unchanged", () => {
