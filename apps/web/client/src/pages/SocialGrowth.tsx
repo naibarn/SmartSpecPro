@@ -41,6 +41,10 @@ const ANALYTICS_SOURCE_LABEL_KEYS: Record<string, string> = {
   social_post_analytics_snapshots: "growth.readiness.source.postSnapshots",
 };
 
+function normalizeKeywordForClipboard(keyword: string): string {
+  return keyword.replace(/^#+/u, "").trim();
+}
+
 function formatNumber(value: number | null | undefined, digits = 0): string {
   return value === null || value === undefined
     ? "—"
@@ -668,7 +672,8 @@ export default function SocialGrowth() {
   async function copySelectedPageHypotheses() {
     const selected = (pageKeywordHypothesesQuery.data ?? [])
       .filter(item => selectedPageHypothesisIds.has(item.id))
-      .map(item => item.keyword);
+      .map(item => normalizeKeywordForClipboard(item.keyword))
+      .filter(Boolean);
     if (!selected.length) return;
     try {
       await navigator.clipboard.writeText(selected.join("\n"));
@@ -680,36 +685,11 @@ export default function SocialGrowth() {
     }
   }
 
-  function sendSelectedPageHypothesesToCompanion() {
-    const selected = (pageKeywordHypothesesQuery.data ?? []).filter(item =>
-      selectedPageHypothesisIds.has(item.id)
-    );
-    if (!selected.length) return;
-    setPageKeywordActionMessage("");
-    createCompanionHandoffMutation.mutate(
-      {
-        pageId,
-        productId: null,
-        keywordEvidenceIds: selected.map(item => item.id),
-        requestId: window.crypto.randomUUID(),
-      },
-      {
-        onSuccess: () =>
-          setPageKeywordActionMessage(
-            t("growth.pageKeywordResearch.handoffSent")
-          ),
-        onError: () =>
-          setPageKeywordActionMessage(
-            t("growth.pageKeywordResearch.handoffFailed")
-          ),
-      }
-    );
-  }
-
   async function copySelectedKeywords() {
     const selected = (keywordEvidenceQuery.data ?? [])
       .filter(item => selectedKeywordIds.has(item.id))
-      .map(item => item.keyword);
+      .map(item => normalizeKeywordForClipboard(item.keyword))
+      .filter(Boolean);
     if (!selected.length) return;
     try {
       await navigator.clipboard.writeText(selected.join("\n"));
@@ -2487,6 +2467,9 @@ export default function SocialGrowth() {
                                         : "";
                                     return {
                                       ...item,
+                                      keyword: normalizeKeywordForClipboard(
+                                        item.keyword
+                                      ),
                                       kindText: t(
                                         `growth.pageKeywordResearch.kind.${kind}`
                                       ),
@@ -2569,18 +2552,6 @@ export default function SocialGrowth() {
                                   icon={<Copy />}
                                   onClick={() =>
                                     void copySelectedPageHypotheses()
-                                  }
-                                />
-                                <Button
-                                  label={t(
-                                    "growth.pageKeywordResearch.sendCompanion"
-                                  )}
-                                  variant="primary"
-                                  isLoading={
-                                    createCompanionHandoffMutation.isPending
-                                  }
-                                  onClick={
-                                    sendSelectedPageHypothesesToCompanion
                                   }
                                 />
                               </HStack>

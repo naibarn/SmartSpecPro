@@ -344,7 +344,7 @@ export async function listSocialGrowthProductOpportunities(input: {
     controlsByProduct.set(control.productId, list);
   }
   const inventoryByProduct = new Map(
-    page.productInventory.map(item => [item.productId, item])
+    page.productInventory.items.map(item => [item.productId, item])
   );
   const strategy = page.growthStrategy.strategy;
   const preferences = [
