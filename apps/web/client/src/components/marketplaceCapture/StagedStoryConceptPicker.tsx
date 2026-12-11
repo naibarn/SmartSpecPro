@@ -26,7 +26,7 @@ export function StagedStoryConceptPicker(props: {
   generatedShotCount?: number;
   generationStatus?: "idle" | "generating" | "complete" | "failed";
   disabled?: boolean;
-  canAutoContinue?: boolean;
+  hasSelectedImageModel?: boolean;
   contentMode?: MarketplaceAutoReviewContentMode;
   onApply: (option: StagedStoryConceptOption, autoContinue: boolean) => void;
 }) {
@@ -230,8 +230,8 @@ export function StagedStoryConceptPicker(props: {
                 <Text type="supporting" color="secondary">
                   การสร้างภาพอาจใช้เครดิตตามโมเดลภาพที่เลือก
                   ระบบจะยังไม่สร้างวิดีโอ
-                  {props.canAutoContinue === false
-                    ? " · กำลังโหลดโมเดลภาพ"
+                  {props.hasSelectedImageModel === false
+                    ? " · กรุณาเลือกโมเดลภาพก่อน"
                     : ""}
                 </Text>
               </VStack>
@@ -253,7 +253,7 @@ export function StagedStoryConceptPicker(props: {
                   variant="primary"
                   isDisabled={
                     props.disabled ||
-                    props.canAutoContinue === false ||
+                    props.hasSelectedImageModel === false ||
                     !pendingConcept
                   }
                   onClick={() => {

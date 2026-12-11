@@ -638,7 +638,7 @@ export function StagedCheckpointReviewSurface(props: {
     if (!requireStateDigest()) return;
     if (input.stage === "story") {
       if (input.autoContinue && !input.imageModel) {
-        setActionError("โมเดลภาพยังโหลดไม่เสร็จ กรุณารอสักครู่แล้วลองใหม่");
+        setActionError("กรุณาเลือกโมเดลภาพก่อนเริ่ม Auto Review");
         return;
       }
       redraftMutation.mutate({

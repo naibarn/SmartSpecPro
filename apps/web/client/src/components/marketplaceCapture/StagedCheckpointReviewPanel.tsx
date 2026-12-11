@@ -3057,7 +3057,7 @@ export function StagedCheckpointReviewPanel(props: {
             generatedShotCount={generatedStoryShotCount}
             generationStatus={storyGenerationStatus}
             contentMode={props.state?.storyPlan?.contentMode ?? "product_review"}
-            canAutoContinue={selectedImageModelAvailable}
+            hasSelectedImageModel={Boolean(selectedImageModel.trim())}
             disabled={!storyEditAvailable || props.pending}
             onApply={(selectedConcept, autoContinue) =>
               props.onRetry({
@@ -4028,6 +4028,13 @@ export function StagedCheckpointReviewPanel(props: {
                     disabled={props.pending || imageModelsQuery.isLoading}
                   >
                     <option value="">เลือกโมเดลภาพ</option>
+                    {selectedImageModel && !selectedImageModelAvailable ? (
+                      <option value={selectedImageModel}>
+                        {selectedImageModel === "codex-cli-image-generation"
+                          ? "Codex CLI (เลือกจากหน้าก่อน)"
+                          : selectedImageModel}
+                      </option>
+                    ) : null}
                     {imageModels.map(model => (
                       <option key={model.id} value={model.id}>
                         {model.name}{" "}
@@ -4041,8 +4048,8 @@ export function StagedCheckpointReviewPanel(props: {
                   {!selectedImageModelAvailable ? (
                     <p className="mt-1 text-xs text-rose-700" role="status">
                       {selectedImageModel
-                        ? "โมเดลภาพที่บันทึกไว้ไม่มีในรายการปัจจุบัน กรุณาเลือกโมเดลใหม่"
-                        : "เลือกโมเดลภาพก่อนส่งงาน ระบบจะไม่เลือกโมเดลอื่นแทนให้อัตโนมัติ"}
+                        ? "โมเดลภาพนี้ยังไม่อยู่ในรายการที่โหลด ระบบจะส่งค่าที่เลือกไว้กับ Auto Review"
+                        : "กรุณาเลือกโมเดลภาพก่อนส่งงาน Auto Review"}
                     </p>
                   ) : null}
                 </div>
@@ -5793,7 +5800,7 @@ export function StagedCheckpointReviewPanel(props: {
                                       "rounded-lg bg-white/90 hover:bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-lg transition flex items-center gap-1.5 cursor-pointer",
                                       {
                                         disabled:
-                                          !selectedImageModelAvailable ||
+                                          !selectedImageModel.trim() ||
                                           isImagePromptRefreshPending(shot.shotId) ||
                                           isShotPromptPipelineBusy(shot.shotId),
                                         confirmation: {

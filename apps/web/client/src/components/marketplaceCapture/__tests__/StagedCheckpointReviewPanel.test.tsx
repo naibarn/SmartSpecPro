@@ -63,11 +63,6 @@ vi.mock("@/lib/trpc", () => ({
                 provider: "kie.ai",
               },
               {
-                id: "codex-cli-image-generation",
-                name: "Codex CLI Image Generation",
-                provider: "codex-cli",
-              },
-              {
                 id: "veo3/generate-veo-3-video-lite",
                 name: "Veo 3",
                 provider: "google",
