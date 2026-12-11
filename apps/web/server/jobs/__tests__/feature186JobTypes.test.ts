@@ -78,6 +78,13 @@ describe("Feature 195 PostgreSQL node worker admission", () => {
     expect(isPostgresNodeJobType("external_agent_task")).toBe(true);
   });
 
+  it("admits Codex media image generation through its registered canonical executor", () => {
+    const jobType = "codex_media_image_generation";
+    expect(POSTGRES_NODE_JOB_TYPES.has(jobType)).toBe(true);
+    expect(isPostgresNodeJobType(jobType)).toBe(true);
+    expect(defaultJobExecutorRegistry.resolve(jobType, "codex-media-image-v1")).toBeDefined();
+  });
+
   it("admits the registered Google Drive cleanup job through the canonical worker path", () => {
     expect(POSTGRES_NODE_JOB_TYPES.has("gdrive.edit_session_cleanup")).toBe(true);
     expect(isPostgresNodeJobType("gdrive.edit_session_cleanup")).toBe(true);

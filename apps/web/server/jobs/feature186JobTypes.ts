@@ -103,6 +103,9 @@ export const POSTGRES_NODE_JOB_TYPES = new Set([
   // provider-neutral external-agent handoff. Provider selection remains in
   // the governed job manifest; it must not create a second queue or worker.
   "external_agent_task",
+  // Codex CLI image generation is admitted here and executed by the registered
+  // Codex media image executor on the canonical Node worker.
+  "codex_media_image_generation",
 ]);
 
 export function isPostgresNodeJobType(jobType: string): boolean {
