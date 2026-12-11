@@ -41,6 +41,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ConversationScopeBadge } from "./ConversationScopeBadge";
 import { ThreadOverviewSidebarPanel } from "./ThreadOverviewSidebarPanel";
+import { RunnerPairingLink } from "./RunnerPairingLink";
 
 interface ChatSidebarProps {
   selectedConversationId: number | null;
@@ -48,6 +49,7 @@ interface ChatSidebarProps {
   onSelectConversation: (id: number) => void;
   onSelectThread?: (conversationId: number, threadId: string | null) => void;
   onNewChat: () => void;
+  canManageRunnerPairing?: boolean;
   onNewPersonalChat?: () => void;
   onOpenTeamRoom?: (roomId: string) => void;
 }
@@ -58,6 +60,7 @@ export function ChatSidebar({
   onSelectConversation,
   onSelectThread,
   onNewChat,
+  canManageRunnerPairing = false,
   onNewPersonalChat,
   onOpenTeamRoom,
 }: ChatSidebarProps) {
@@ -503,6 +506,8 @@ export function ChatSidebar({
           </>
         )}
       </div>
+
+      <RunnerPairingLink canCreate={canManageRunnerPairing} />
 
       {/* Search */}
       <div className="border-b border-[var(--color-border)] p-3">

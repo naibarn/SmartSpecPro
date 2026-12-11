@@ -66,6 +66,21 @@ async function readJsonResponse<T>(response: Response): Promise<T> {
   return payload as T;
 }
 
+function approvalErrorMessage(error: unknown, isThai: boolean): string {
+  const code = error instanceof Error ? error.message : "";
+  if (code === "runner_connect_tenant_mismatch") {
+    return isThai
+      ? "ลิงก์นี้สร้างไว้สำหรับ workspace อื่น กรุณาเลือก workspace เดิมแล้วเปิดลิงก์อีกครั้ง"
+      : "This link belongs to a different workspace. Select the workspace where it was created, then reopen the link.";
+  }
+  if (code === "runner_connect_expired") {
+    return isThai
+      ? "ลิงก์อนุมัตินี้หมดอายุแล้ว กรุณาสร้างลิงก์ใหม่จาก Chat"
+      : "This approval link has expired. Create a new link from Chat.";
+  }
+  return code || (isThai ? "อนุญาต Runner ไม่สำเร็จ" : "Runner approval failed");
+}
+
 export default function RunnerConnect() {
   const { i18n } = useTranslation();
   const isThai =
@@ -133,9 +148,7 @@ export default function RunnerConnect() {
       setSession(payload.session);
       toast.success("อนุญาต Runner แล้ว กลับไปที่ Runner ได้เลย");
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "อนุญาต Runner ไม่สำเร็จ"
-      );
+      toast.error(approvalErrorMessage(error, Boolean(isThai)));
     } finally {
       setApproving(false);
     }

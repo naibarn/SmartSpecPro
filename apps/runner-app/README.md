@@ -36,6 +36,15 @@ or change account permissions. `upgrade` restores the previous binary and unit
 if reload/restart fails; `uninstall` removes only those installed files and
 preserves enrollment and workspace data.
 
+For a headless Debian Runner, an administrator can create an approval request
+from SmartAIHub Chat. Set `SAH_RUNNER_PAIRING_RELAY_KEY` in the Runner service
+and the SmartAIHub web service to the same random secret of at least 32
+characters. Set the web service's `SAH_RUNNER_PAIRING_RELAY_ID` to the Runner's
+configured `runner_id`. The Runner checks for requests while its normal service
+is running, creates the regular device-code pairing challenge, and publishes
+the resulting `/runners/connect` URL. Approval still requires an authenticated
+user to open the link and approve the displayed device.
+
 `SAH_RUNNER_PROFILE=shared_container` requires a Job/attempt/lease scope and
 cannot persist a user-device identity. The desktop app lets the user save
 either Production (`https://smartaihub.app`)

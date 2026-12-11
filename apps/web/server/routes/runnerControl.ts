@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from "express";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import { z } from "zod";
@@ -20,7 +20,7 @@ import {
 } from "../services/runnerAuthService";
 import { authorizeRequest } from "../_core/authz";
 import { getDb } from "../db";
-import { runnerNodes } from "../../drizzle/schema";
+import { runnerNodes, tenants } from "../../drizzle/schema";
 import { eq } from "drizzle-orm";
 import {
   defaultRunnerGateway,
@@ -92,6 +92,14 @@ import {
   recordRunnerSessionInventory,
 } from "../services/runnerExecutionSessionService";
 import { verifyCodexMediaImageArtifact } from "../services/codexMediaImageArtifactService";
+import {
+  claimNextRunnerPairingRelay,
+  createRunnerPairingRelay,
+  findRunnerPairingRelayByPairingCode,
+  finishRunnerPairingRelay,
+  getRunnerPairingRelay,
+  publishRunnerPairingRelay,
+} from "../services/runnerPairingRelayService";
 
 let runnerWss: WebSocketServer | null = null;
 export const runnerSessionController = new RunnerSessionController();
@@ -1855,6 +1863,103 @@ function runnerBrowserSessionPayload(session: RunnerConnectSession) {
   };
 }
 
+type RunnerPairingRelayAdmin = {
+  ok: true;
+  tenantId: string;
+  userId: number;
+} | {
+  ok: false;
+  status: 400 | 401 | 403 | 404 | 503;
+  error: string;
+};
+
+async function resolveRunnerPairingRelayAdmin(
+  req: Request,
+): Promise<RunnerPairingRelayAdmin> {
+  try {
+    const auth = await authorizeRequest(req, {
+      allowBearer: false,
+      allowSession: true,
+    });
+    if (!auth.ok || auth.mode !== "session") {
+      return { ok: false, status: 401, error: "runner_pairing_auth_required" };
+    }
+
+    const role = String(auth.user?.role ?? "").trim().toLowerCase();
+    if (role !== "admin" && role !== "domain_admin") {
+      return { ok: false, status: 403, error: "runner_pairing_admin_required" };
+    }
+    const tenantId = String(
+      auth.tenantId ??
+        auth.user?.currentTenantId ??
+        (req as Request & { tenant?: { id?: string } }).tenant?.id ??
+        "",
+    ).trim();
+    const userId = Number(auth.userId ?? auth.user?.id ?? 0);
+    if (!tenantId || !Number.isInteger(userId) || userId <= 0) {
+      return { ok: false, status: 400, error: "runner_pairing_tenant_required" };
+    }
+
+    const [tenant] = await getDb()
+      .select({ id: tenants.id, primaryDomain: tenants.primaryDomain, isActive: tenants.isActive })
+      .from(tenants)
+      .where(eq(tenants.id, tenantId))
+      .limit(1);
+    if (!tenant || !tenant.isActive) {
+      return { ok: false, status: 404, error: "runner_pairing_tenant_not_found" };
+    }
+    if (role === "domain_admin") {
+      const registeredDomain = String(auth.user?.registeredDomain ?? "").trim().toLowerCase();
+      const tenantDomain = String(tenant.primaryDomain ?? "").trim().toLowerCase();
+      if (!registeredDomain || !tenantDomain || registeredDomain !== tenantDomain) {
+        return { ok: false, status: 403, error: "runner_pairing_admin_required" };
+      }
+    }
+    return { ok: true, tenantId, userId };
+  } catch {
+    return { ok: false, status: 503, error: "temporarily_unavailable" };
+  }
+}
+
+function getRunnerPairingRelayConfiguration(): { runnerId: string; key: string } | null {
+  const runnerId = String(process.env.SAH_RUNNER_PAIRING_RELAY_ID ?? "").trim();
+  const key = String(process.env.SAH_RUNNER_PAIRING_RELAY_KEY ?? "").trim();
+  if (!runnerId || runnerId.length > 160 || key.length < 32) return null;
+  return { runnerId, key };
+}
+
+function isValidRunnerPairingRelayKey(req: Request, expected: string): boolean {
+  const supplied = String(req.get("X-SmartSIHub-Pairing-Relay-Key") ?? "");
+  const suppliedBytes = Buffer.from(supplied, "utf8");
+  const expectedBytes = Buffer.from(expected, "utf8");
+  return suppliedBytes.length === expectedBytes.length && timingSafeEqual(suppliedBytes, expectedBytes);
+}
+
+function getRunnerApprovalCodeFromUrl(
+  rawUrl: string,
+  req: Request,
+): string | null {
+  try {
+    const url = new URL(rawUrl);
+    const expected = new URL(publicBaseUrl(req));
+    const codes = url.searchParams.getAll("code");
+    const code = codes[0]?.trim().toUpperCase() ?? "";
+    if (
+      url.protocol !== "https:" ||
+      url.origin !== expected.origin ||
+      url.pathname !== "/runners/connect" ||
+      codes.length !== 1 ||
+      !/^[A-F0-9]{8,32}$/.test(code) ||
+      url.hash
+    ) {
+      return null;
+    }
+    return code;
+  } catch {
+    return null;
+  }
+}
+
 function sendError(res: Response, error: unknown): void {
   if (error instanceof Spec224RunnerInputStagingError) {
     const statusCode = /NOT_FOUND$/.test(error.code)
@@ -2197,6 +2302,148 @@ export function registerRunnerControlRoutes(
   const runnerConnectLimiter = rateLimit("runner-connect", { rpm: 60 });
 
   app.post(
+    "/api/runners/pairing-relay",
+    runnerConnectLimiter,
+    enforceJsonBodyMaxBytes(2 * 1024),
+    async (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      const auth = await resolveRunnerPairingRelayAdmin(req);
+      if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+      const config = getRunnerPairingRelayConfiguration();
+      if (!config) {
+        return res.status(503).json({ error: "runner_pairing_relay_unavailable" });
+      }
+      try {
+        const relay = await createRunnerPairingRelay({
+          tenantId: auth.tenantId,
+          userId: auth.userId,
+          runnerId: config.runnerId,
+        });
+        return res
+          .status(relay.status === "link_ready" ? 200 : 202)
+          .json(relay);
+      } catch {
+        return res.status(503).json({ error: "temporarily_unavailable" });
+      }
+    },
+  );
+
+  app.get(
+    "/api/runners/pairing-relay/poll",
+    runnerConnectLimiter,
+    async (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      const config = getRunnerPairingRelayConfiguration();
+      if (!config) {
+        return res.status(503).json({ error: "runner_pairing_relay_unavailable" });
+      }
+      if (!isValidRunnerPairingRelayKey(req, config.key)) {
+        return res.status(401).json({ error: "unauthorized" });
+      }
+      try {
+        return res.json(await claimNextRunnerPairingRelay({ runnerId: config.runnerId }));
+      } catch {
+        return res.status(503).json({ error: "temporarily_unavailable" });
+      }
+    },
+  );
+
+  app.post(
+    "/api/runners/pairing-relay/publish",
+    runnerConnectLimiter,
+    enforceJsonBodyMaxBytes(4 * 1024),
+    async (req, res) => {
+      const config = getRunnerPairingRelayConfiguration();
+      if (!config) {
+        return res.status(503).json({ error: "runner_pairing_relay_unavailable" });
+      }
+      if (!isValidRunnerPairingRelayKey(req, config.key)) {
+        return res.status(401).json({ error: "unauthorized" });
+      }
+      const relayId = String(req.body?.relayId ?? "").trim();
+      const verificationUriComplete = String(req.body?.verificationUriComplete ?? "").trim();
+      const pairingExpiresAt = new Date(String(req.body?.pairingExpiresAt ?? ""));
+      const pairingCode = getRunnerApprovalCodeFromUrl(verificationUriComplete, req);
+      if (
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(relayId) ||
+        !pairingCode ||
+        !Number.isFinite(pairingExpiresAt.getTime())
+      ) {
+        return res.status(400).json({ error: "invalid_request" });
+      }
+      try {
+        const relay = await publishRunnerPairingRelay({
+          relayId,
+          runnerId: config.runnerId,
+          verificationUriComplete,
+          pairingCode,
+          pairingExpiresAt,
+        });
+        return relay.status === "link_ready"
+          ? res.json(relay)
+          : res.status(404).json({ error: "runner_pairing_relay_not_found" });
+      } catch {
+        return res.status(503).json({ error: "temporarily_unavailable" });
+      }
+    },
+  );
+
+  app.post(
+    "/api/runners/pairing-relay/finish",
+    runnerConnectLimiter,
+    enforceJsonBodyMaxBytes(4 * 1024),
+    async (req, res) => {
+      const config = getRunnerPairingRelayConfiguration();
+      if (!config) {
+        return res.status(503).json({ error: "runner_pairing_relay_unavailable" });
+      }
+      if (!isValidRunnerPairingRelayKey(req, config.key)) {
+        return res.status(401).json({ error: "unauthorized" });
+      }
+      const relayId = String(req.body?.relayId ?? "").trim();
+      if (
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(relayId) ||
+        typeof req.body?.approved !== "boolean"
+      ) {
+        return res.status(400).json({ error: "invalid_request" });
+      }
+      try {
+        const relay = await finishRunnerPairingRelay({
+          relayId,
+          runnerId: config.runnerId,
+          approved: req.body.approved,
+        });
+        return relay.status === "denied"
+          ? res.status(404).json({ error: "runner_pairing_relay_not_found" })
+          : res.json(relay);
+      } catch {
+        return res.status(503).json({ error: "temporarily_unavailable" });
+      }
+    },
+  );
+
+  app.get(
+    "/api/runners/pairing-relay/:relayId",
+    runnerConnectLimiter,
+    async (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      const auth = await resolveRunnerPairingRelayAdmin(req);
+      if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+      const relayId = String(req.params.relayId ?? "").trim();
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(relayId)) {
+        return res.status(400).json({ error: "invalid_request" });
+      }
+      try {
+        const relay = await getRunnerPairingRelay({ relayId, tenantId: auth.tenantId });
+        if (!relay) return res.status(404).json({ error: "runner_pairing_relay_not_found" });
+        return res.json(relay);
+      } catch {
+        return res.status(503).json({ error: "temporarily_unavailable" });
+      }
+    },
+  );
+
+  app.post(
     "/api/runners/connect/start",
     runnerConnectLimiter,
     enforceJsonBodyMaxBytes(96 * 1024),
@@ -2333,6 +2580,16 @@ export function registerRunnerControlRoutes(
           return res
             .status(400)
             .json({ error: "runner_connect_tenant_required" });
+        }
+
+        const relay = await findRunnerPairingRelayByPairingCode(userCode);
+        if (relay) {
+          if (relay.tenantId !== tenantId) {
+            return res.status(403).json({ error: "runner_connect_tenant_mismatch" });
+          }
+          if (relay.status !== "link_ready" && relay.status !== "approved") {
+            return res.status(410).json({ error: "runner_connect_expired" });
+          }
         }
 
         const deviceBinding = {

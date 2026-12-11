@@ -86,6 +86,8 @@ export default function UnifiedWorkspace() {
   const isMobile = useIsMobile();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const canManageRunnerPairing =
+    user?.role === "admin" || user?.role === "domain_admin";
   const [mobileSessionsOpen, setMobileSessionsOpen] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [chatCommandIntent, setChatCommandIntent] = useState<ChatCommandIntent>("chat");
@@ -470,6 +472,7 @@ export default function UnifiedWorkspace() {
                       navigate("chat", id, thread)
                     }
                     onNewChat={() => void newChat()}
+                    canManageRunnerPairing={canManageRunnerPairing}
                   />
                 </LayoutPanel>
               ) : undefined
@@ -619,6 +622,7 @@ export default function UnifiedWorkspace() {
                       setMobileSessionsOpen(false);
                       void newChat();
                     }}
+                    canManageRunnerPairing={canManageRunnerPairing}
                   />
                 </DialogContent>
               </Dialog>

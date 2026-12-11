@@ -16297,6 +16297,52 @@ export const runnerNodes = pgTable(
 export type RunnerNode = typeof runnerNodes.$inferSelect;
 export type InsertRunnerNode = typeof runnerNodes.$inferInsert;
 
+/** Short-lived admin requests that ask the installed SmartAIHub Runner to create a real approval URL. */
+export const smartaihubRunnerPairingRelays = pgTable(
+  "smartaihub_runner_pairing_relays",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenant_id", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    requestedBy: integer("requested_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    runnerId: varchar("runner_id", { length: 160 }).notNull(),
+    status: varchar("status", { length: 16 }).notNull().default("requested"),
+    verificationUriComplete: text("verification_uri_complete"),
+    pairingCodeHash: varchar("pairing_code_hash", { length: 64 }).unique(),
+    pairingExpiresAt: timestamp("pairing_expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  table => [
+    uniqueIndex("smartaihub_runner_pairing_relays_active_unique")
+      .on(table.tenantId, table.runnerId)
+      .where(sql`${table.status} IN ('requested', 'claimed', 'link_ready')`),
+    index("smartaihub_runner_pairing_relays_queue_idx").on(
+      table.runnerId,
+      table.status,
+      table.createdAt,
+    ),
+    check(
+      "smartaihub_runner_pairing_relays_status_check",
+      sql`${table.status} IN ('requested', 'claimed', 'link_ready', 'approved', 'failed', 'expired')`,
+    ),
+    check(
+      "smartaihub_runner_pairing_relays_expiry_check",
+      sql`${table.expiresAt} > ${table.createdAt}`,
+    ),
+    check(
+      "smartaihub_runner_pairing_relays_url_state_check",
+      sql`(${table.status} IN ('link_ready', 'approved') AND ${table.verificationUriComplete} IS NOT NULL AND ${table.pairingCodeHash} IS NOT NULL AND ${table.pairingExpiresAt} IS NOT NULL) OR ${table.status} NOT IN ('link_ready', 'approved')`,
+    ),
+  ],
+);
+
+export type SmartAIHubRunnerPairingRelay = typeof smartaihubRunnerPairingRelays.$inferSelect;
+
 /** Authenticated projection of native Harness adapters reported by a Runner snapshot. */
 export const runnerHarnessInstances = pgTable(
   "runner_harness_instances",

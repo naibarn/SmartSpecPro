@@ -32,13 +32,16 @@ export function createCsrfProtection(input: {
       : getVerifiedCloudflarePublicOrigin(req);
     if (!origin) {
       // Native Runner pairing uses a device code and pairing nonce rather than
-      // browser cookies. It cannot send Origin, and Cloudflare's verified
+      // browser cookies. Relay publish/finish calls are separately authenticated
+      // by the dedicated Runner relay key. They cannot send Origin, and Cloudflare's verified
       // public origin must not make this server-to-server flow look like a
       // cookie-authenticated browser write. Keep the exception exact and do
       // not allow it when a SmartAIHub session cookie is present.
       const nativeRunnerPairingPath =
         req.path === "/runners/connect/start" ||
-        req.path === "/runners/connect/token";
+        req.path === "/runners/connect/token" ||
+        req.path === "/runners/pairing-relay/publish" ||
+        req.path === "/runners/pairing-relay/finish";
       if (nativeRunnerPairingPath && !req.cookies?.[COOKIE_NAME]) return next();
       if (bearer) return next(); // Actual bearer authentication follows downstream.
       if (edgeOrigin || (input.isProduction() && req.cookies?.[COOKIE_NAME])) {
