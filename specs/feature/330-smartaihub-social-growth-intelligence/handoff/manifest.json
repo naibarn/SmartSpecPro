@@ -16,7 +16,8 @@
       "Product-keyword and hashtag tracking per Page × Product, distinct post counts, matching post list, pause/resume, and planning context are integrated and deployed at 2172c2b44b0acff819d1c2a9f8167d598f439ae8; focused verification passed 34 tests. Authenticated browser, responsive, and screenshot acceptance remains deferred to the single final round.",
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/product-keyword-research-2026-12-11.md",
       "Feature build and development deployment are verified at 4e2f9a7404c8fee4d603741919d61254b5447127; authenticated real-data UI/Companion, responsive and screenshot acceptance remains deferred to the requested final round.",
-      "Copy-only keyword action and API shape fix are deployed at 5825e773f53edc1d44b740a32c887c7f85697a83; authenticated UI, browser, and screenshot acceptance remains pending."
+      "Copy-only keyword action and API shape fix are deployed at 5825e773f53edc1d44b740a32c887c7f85697a83; authenticated UI, browser, and screenshot acceptance remains pending.",
+      "Daily-plan transaction/retry safety, persisted per-Page automation settings UX, readable post statuses, and per-row keyword copy are implemented and deployed at f4e52f34995cf104f316a1ce8169eacf04709e17. No authenticated UI, clipboard, responsive, browser, or screenshot acceptance was run; those checks remain for the single final round. See specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-plan-settings-ux-2026-12-11.md."
     ],
     "required": true,
     "status": "PARTIAL"
@@ -46,11 +47,11 @@
     }
   ],
   "concurrency": {
-    "expected_canonical_sha": "5825e773f53edc1d44b740a32c887c7f85697a83",
+    "expected_canonical_sha": "f4e52f34995cf104f316a1ce8169eacf04709e17",
     "expected_spec_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd"
   },
   "continuation": {
-    "next_action": "Run the single consolidated final verification round: rerun exact-source Social Growth/Companion tests at 5825e773f53edc1d44b740a32c887c7f85697a83, then authenticated real-data UI/API, responsive, and screenshot acceptance; resolve stale and validation-pending requirements only from that evidence.",
+    "next_action": "Run the single final authenticated real-data acceptance round: verify daily plan generation and idempotent retry, saved automation settings after reload/page switch, per-row keyword copy without a leading #, status clarity, and responsive UI; resolve remaining validation-pending requirements only from that evidence.",
     "next_ready_workunit": "section-10-final-validation-and-acceptance",
     "reactivation_predicate": "A functioning Orca computer/browser provider is available and the user has an authorized authenticated DEV session; the final acceptance attempt has not yet reached page navigation.",
     "resume_point": "SECTION_10",
@@ -75,7 +76,7 @@
       "Exact-source non-browser verification completed at 2172c2b44b0acff819d1c2a9f8167d598f439ae8: 22 Vitest files / 111 tests plus Companion bridge 1 file / 2 tests passed.",
       "Requirement ledger after evidence refresh: 72 PASS, 9 VALIDATION_PENDING, 0 STALE_EVIDENCE, 0 FAIL. The remaining nine are reserved for the single final acceptance round and reconciliation closeout."
     ],
-    "next_action": "Run the one consolidated authenticated real-data UI/API, responsive, and screenshot acceptance round when the authorized DEV session and browser provider are available; resolve the nine validation-pending requirements and final reconciliation/lifecycle state from that evidence.",
+    "next_action": "Run the single final authenticated real-data UI/API, responsive, clipboard, and screenshot acceptance round for the daily planner, automation settings, and keyword copy; no browser or real-user validation is claimed before that round.",
     "rationale": "All 70 previously stale rows were revalidated against their cited evidence at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8; the current ledger has 72 PASS including the two product keyword requirements, 9 VALIDATION_PENDING, and no stale or failed rows. SPEC-330 remains unaccepted until the one final authenticated real-data and responsive browser round completes and reconciliation/lifecycle evidence is closed.",
     "residual_requirements": [
       "Complete one authenticated real-data UI/API, responsive layout, and screenshot acceptance round for the 9 pending requirements.",
@@ -89,7 +90,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:979da3acb869278e235787687ac08e87158ec959a7a9363adcb18958e3337174",
+    "artifact_digest": "sha256:9d9642d847baa7159d740e58ebc48d373301a62a79d24d5c55e8beb8d0c54a27",
     "environment": "legacy-debian-dev",
     "evidence": [
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-07fa95a7c16d28e6dbef108d55f29a7f0d265850-e0f981238d41-901.json",
@@ -117,10 +118,12 @@
       "specs/feature/330-smartaihub-social-growth-intelligence/implementation/product-keyword-research-2026-12-11.md",
       "Release controller DEPLOYED_VERIFIED on legacy-debian-dev / smartaihub.app; web and Node worker source revisions match 4e2f9a7404c8fee4d603741919d61254b5447127.",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-5825e773f53edc1d44b740a32c887c7f85697a83-4bf4e3cd0f2e-912.json",
-      "Controller DEPLOYED_VERIFIED; smartaihub.app web and Node worker match 5825e773f53edc1d44b740a32c887c7f85697a83; health HTTP 200, anonymous diagnostics HTTP 403; release status is_current_canonical=true."
+      "Controller DEPLOYED_VERIFIED; smartaihub.app web and Node worker match 5825e773f53edc1d44b740a32c887c7f85697a83; health HTTP 200, anonymous diagnostics HTTP 403; release status is_current_canonical=true.",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-f4e52f34995cf104f316a1ce8169eacf04709e17-d6186e35b3cf-913.json",
+      "Release f4e52f34995cf104f316a1ce8169eacf04709e17 generation 913 is DEPLOYED_VERIFIED on legacy-debian-dev / https://smartaihub.app; web and Node worker revisions match; health HTTP 200, anonymous diagnostics HTTP 403, and target_matches_release=true."
     ],
     "required": true,
-    "source_sha": "5825e773f53edc1d44b740a32c887c7f85697a83",
+    "source_sha": "f4e52f34995cf104f316a1ce8169eacf04709e17",
     "status": "PASS"
   },
   "disposition": {
@@ -132,7 +135,7 @@
     "rationale": "The owner approved the Phase 0 architecture and explicitly authorized Phase 1 implementation in the attached request dated 2026-12-10.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 55,
+  "generation": 56,
   "identity": {
     "canonical_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
     "digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
@@ -163,7 +166,8 @@
       "6c09fc0789a755513fae825f50561142a5df5cf9",
       "0c5f3e33c89683f7dae9404c2914b90a8915661a",
       "4e2f9a7404c8fee4d603741919d61254b5447127",
-      "5825e773f53edc1d44b740a32c887c7f85697a83"
+      "5825e773f53edc1d44b740a32c887c7f85697a83",
+      "f4e52f34995cf104f316a1ce8169eacf04709e17"
     ],
     "mapping": [],
     "source_paths": [
@@ -201,16 +205,17 @@
       "apps/web/server/routers/chat.ts",
       "apps/web/server/services/skillExecutor.ts",
       "apps/web/server/services/socialGrowth/pageContentKeywords.ts",
-      "apps/web/skills/social-growth-keyword-researcher/SKILL.md"
+      "apps/web/skills/social-growth-keyword-researcher/SKILL.md",
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-plan-settings-ux-2026-12-11.md"
     ],
     "started": true,
     "status": "IMPLEMENTATION_COMPLETE"
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "5825e773f53edc1d44b740a32c887c7f85697a83",
+    "canonical_sha": "f4e52f34995cf104f316a1ce8169eacf04709e17",
     "integrated": true,
-    "integrated_at": "2026-12-11T11:22:04+07:00"
+    "integrated_at": "2026-12-11T12:01:41+07:00"
   },
   "lifecycle": {
     "current_state": "IMPLEMENTATION_COMPLETE",
@@ -263,7 +268,7 @@
         "Exact-source non-browser verification completed at 2172c2b44b0acff819d1c2a9f8167d598f439ae8: 22 Vitest files / 111 tests plus Companion bridge 1 file / 2 tests passed.",
         "Requirement ledger after evidence refresh: 72 PASS, 9 VALIDATION_PENDING, 0 STALE_EVIDENCE, 0 FAIL. The remaining nine are reserved for the single final acceptance round and reconciliation closeout."
       ],
-      "next_action": "Run the one consolidated authenticated real-data UI/API, responsive, and screenshot acceptance round when the authorized DEV session and browser provider are available; resolve the nine validation-pending requirements and final reconciliation/lifecycle state from that evidence.",
+      "next_action": "Run the single final authenticated real-data UI/API, responsive, clipboard, and screenshot acceptance round for the daily planner, automation settings, and keyword copy; no browser or real-user validation is claimed before that round.",
       "rationale": "All 70 previously stale rows were revalidated against their cited evidence at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8; the current ledger has 72 PASS including the two product keyword requirements, 9 VALIDATION_PENDING, and no stale or failed rows. SPEC-330 remains unaccepted until the one final authenticated real-data and responsive browser round completes and reconciliation/lifecycle evidence is closed.",
       "residual_requirements": [
         "Complete one authenticated real-data UI/API, responsive layout, and screenshot acceptance round for the 9 pending requirements.",
@@ -6707,7 +6712,7 @@
     "unresolved": 81
   },
   "schema_version": 1,
-  "updated_at": "2026-12-11T04:27:29.652729Z",
+  "updated_at": "2026-12-11T05:02:42.180876Z",
   "verification": {
     "baseline_issues": [
       "Authenticated real-tenant browser acceptance and screenshots are intentionally deferred to the single final round; the earlier pre-deferral attempt stopped before navigation because the Orca computer sidecar exited with code 1 and no valid authenticated DEV session was available.",
@@ -6744,14 +6749,16 @@
       "The exact-source unit test suite is deferred to the requested single final verification round.",
       "pnpm --filter @smartspec/web run build passed at source SHA 5825e773f53edc1d44b740a32c887c7f85697a83.",
       "Focused esbuild bundle check for server/routers/socialGrowth.ts passed at source SHA 5825e773f53edc1d44b740a32c887c7f85697a83.",
-      "No unit/browser acceptance was run at 5825e773f53edc1d44b740a32c887c7f85697a83; exact-source tests and authenticated browser acceptance remain in the single final round."
+      "No unit/browser acceptance was run at 5825e773f53edc1d44b740a32c887c7f85697a83; exact-source tests and authenticated browser acceptance remain in the single final round.",
+      "At source SHA f4e52f34995cf104f316a1ce8169eacf04709e17: git diff --check and TypeScript syntax transpilation for SocialGrowth.tsx, automation.ts, and dailyPlanning.ts passed; Thai and English locale JSON parsed successfully.",
+      "Canonical immutable web build completed at source SHA f4e52f34995cf104f316a1ce8169eacf04709e17; automated test suite and authenticated browser/real-user acceptance were deferred to the requested single final round. See specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-plan-settings-ux-2026-12-11.md."
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "5825e773f53edc1d44b740a32c887c7f85697a83",
+    "sha": "f4e52f34995cf104f316a1ce8169eacf04709e17",
     "status": "PARTIAL",
     "task_regressions": []
   }
