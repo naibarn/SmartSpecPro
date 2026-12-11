@@ -4166,7 +4166,7 @@
       "authority": "ACTIVE_CANONICAL",
       "confidence": "LOW",
       "declared_claim_count": 11,
-      "next_action": "Revalidate the 70 older stale requirement rows against the current Spec/source, then perform the one authenticated real-data, responsive, and screenshot acceptance round. Keep the 9 browser/runtime validation requirements pending until that single final round; do not claim overall SPEC completion.",
+      "next_action": "Run the one consolidated authenticated real-data UI/API, responsive, and screenshot acceptance round when the authorized DEV session and browser provider are available; resolve the nine validation-pending requirements and final reconciliation/lifecycle state from that evidence.",
       "path": "specs/feature/330-smartaihub-social-growth-intelligence",
       "priority": "R4_STATUS_CLAIM",
       "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
@@ -5559,7 +5559,7 @@
       "decision": "VALIDATION_ONLY",
       "path": "specs/feature/330-smartaihub-social-growth-intelligence",
       "priority": "P2",
-      "rationale": "Revalidate the 70 older stale requirement rows against the current Spec/source, then perform the one authenticated real-data, responsive, and screenshot acceptance round. Keep the 9 browser/runtime validation requirements pending until that single final round; do not claim overall SPEC completion.",
+      "rationale": "Run the one consolidated authenticated real-data UI/API, responsive, and screenshot acceptance round when the authorized DEV session and browser provider are available; resolve the nine validation-pending requirements and final reconciliation/lifecycle state from that evidence.",
       "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
       "spec_id": "330"
     },
