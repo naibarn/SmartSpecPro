@@ -115,6 +115,8 @@ Use the existing scheduler and canonical worker control plane for daily planning
 - The system SHALL include source-backed Page/product fit, catalog freshness, prior production/publishing activity, and explicit unknowns in product recommendations; suitability SHALL remain independent of production-job success.
 - The system SHALL support active, paused, and excluded product controls at product-wide and Product × Page scope. Page-specific state SHALL override product-wide recommendations, while a product exclusion SHALL never be silently cleared by a manual recommendation override.
 - The system SHALL distinguish connector/captured keyword observations, user-entered terms, and generated hypotheses. Popularity/rank metrics SHALL remain null for hypotheses and SHALL include provider, capture time, locale, and evidence references when observed.
+- The system SHALL let users manage tracked product keywords and hashtags per Page × Product, distinct from Marketplace search evidence; it SHALL show distinct published-post counts and matching posts, count only tenant/user-confirmed Auto Review product links, and expose when the analyzed post history is capped.
+- Active tracked terms SHALL be included in future daily-plan and Auto Review content keyword context; paused terms SHALL be retained for history but excluded from new plan suggestions. Users SHALL be able to add terms manually or promote scoped keyword evidence, and every state change SHALL be auditable and idempotent.
 - The system SHALL make Companion handoffs tenant/user-bound, short-lived, and auditable through the existing Companion extension; copy/open-search SHALL remain available when the extension is absent.
 
 ### Phase 3 — Daily Content Planning

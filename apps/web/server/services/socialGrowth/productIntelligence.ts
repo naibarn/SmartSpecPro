@@ -5,11 +5,15 @@ import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   apiAuditEvents,
   marketplaceKeywordDiscoveries,
+  marketplaceAutoReviewRuns,
   marketplaceProducts,
   marketplaceSearchSnapshots,
   socialGrowthCompanionHandoffs,
   socialGrowthKeywordEvidence,
   socialGrowthProductControls,
+  socialGrowthTrackedProductKeywords,
+  socialPostAnalyticsSnapshots,
+  socialPosts,
 } from "../../../drizzle/schema";
 import type {
   SocialGrowthKeywordEvidenceItem,
@@ -20,6 +24,12 @@ import type {
 import { getDb } from "../../db";
 import { listSocialAnalyticsPages } from "../socialAnalyticsService";
 import { getSocialGrowthPage } from "../socialGrowthService";
+import {
+  matchTrackedProductKeywords,
+  normalizeTrackedProductKeyword,
+  type ProductContentKeywordPost,
+  type TrackedProductKeyword,
+} from "./productContentKeywords";
 
 type ProductRow = {
   id: string;
@@ -32,6 +42,35 @@ type ProductRow = {
 
 type ProductControlRow = typeof socialGrowthProductControls.$inferSelect;
 type KeywordEvidenceRow = typeof socialGrowthKeywordEvidence.$inferSelect;
+
+function jsonRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function textValue(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function timestampIso(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function safePostUrl(value: unknown): string | null {
+  const candidate = textValue(value);
+  if (!candidate) return null;
+  try {
+    const url = new URL(candidate);
+    return url.protocol === "https:" || url.protocol === "http:"
+      ? url.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 function requireDb() {
   const db = getDb();
@@ -616,6 +655,379 @@ export async function listSocialGrowthKeywordEvidence(input: {
     .orderBy(desc(socialGrowthKeywordEvidence.createdAt))
     .limit(100);
   return rows.map(keywordEvidenceReadModel);
+}
+
+export async function listSocialGrowthTrackedProductKeywords(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  productId: string;
+}) {
+  await requirePageAccess(input);
+  await requireProductAccess(input);
+  const db = requireDb();
+
+  const keywordRows = await db
+    .select()
+    .from(socialGrowthTrackedProductKeywords)
+    .where(
+      and(
+        eq(socialGrowthTrackedProductKeywords.tenantId, input.tenantId),
+        eq(socialGrowthTrackedProductKeywords.pageId, input.pageId),
+        eq(socialGrowthTrackedProductKeywords.productId, input.productId),
+      ),
+    )
+    .orderBy(desc(socialGrowthTrackedProductKeywords.updatedAt));
+  const keywords: TrackedProductKeyword[] = keywordRows.map(row => ({
+    id: row.id,
+    keyword: row.keyword,
+    normalizedKeyword: row.normalizedKeyword,
+    kind: row.kind as TrackedProductKeyword["kind"],
+    source: row.source as TrackedProductKeyword["source"],
+    status: row.status as TrackedProductKeyword["status"],
+    createdAt: row.createdAt.toISOString(),
+  }));
+
+  const publishedRows = await db
+    .select({
+      id: socialPosts.id,
+      providerPostId: socialPosts.providerPostId,
+      status: socialPosts.status,
+      contentText: socialPosts.contentText,
+      contentLink: socialPosts.contentLink,
+      publishedAt: socialPosts.publishedAt,
+      metadata: socialPosts.metadata,
+    })
+    .from(socialPosts)
+    .where(
+      and(
+        eq(socialPosts.tenantId, input.tenantId),
+        eq(socialPosts.pageId, input.pageId),
+        eq(socialPosts.status, "published"),
+      ),
+    )
+    .orderBy(desc(socialPosts.publishedAt), desc(socialPosts.id))
+    .limit(5_001);
+  const historyCapped = publishedRows.length > 5_000;
+  const boundedPosts = publishedRows
+    .slice(0, 5_000)
+    .filter(post => post.status === "published");
+  const runIds = Array.from(
+    new Set(
+      boundedPosts
+        .map(post => textValue(jsonRecord(post.metadata).autoReviewRunId))
+        .filter((runId): runId is string => Boolean(runId)),
+    ),
+  );
+  const runs = runIds.length
+    ? await db
+        .select({
+          id: marketplaceAutoReviewRuns.id,
+          productId: marketplaceAutoReviewRuns.productId,
+        })
+        .from(marketplaceAutoReviewRuns)
+        .where(
+          and(
+            eq(marketplaceAutoReviewRuns.tenantId, input.tenantId),
+            eq(marketplaceAutoReviewRuns.userId, input.userId),
+            inArray(marketplaceAutoReviewRuns.id, runIds),
+          ),
+        )
+    : [];
+  const productByRunId = new Map(runs.map(run => [run.id, run.productId]));
+  const productPosts = boundedPosts
+    .filter(post => {
+      const runId = textValue(jsonRecord(post.metadata).autoReviewRunId);
+      return (
+        Boolean(post.providerPostId) &&
+        Boolean(runId && productByRunId.get(runId) === input.productId)
+      );
+    })
+    .map(post => ({
+      ...post,
+      productId: input.productId,
+    }));
+  const providerPostIds = Array.from(
+    new Set(
+      productPosts
+        .map(post => post.providerPostId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  const snapshotRows = providerPostIds.length
+    ? await db
+        .select({
+          providerPostId: socialPostAnalyticsSnapshots.providerPostId,
+          contentText: socialPostAnalyticsSnapshots.contentText,
+          permalinkUrl: socialPostAnalyticsSnapshots.permalinkUrl,
+          views: socialPostAnalyticsSnapshots.views,
+          likes: socialPostAnalyticsSnapshots.likes,
+          snapshotDate: socialPostAnalyticsSnapshots.snapshotDate,
+          capturedAt: socialPostAnalyticsSnapshots.capturedAt,
+        })
+        .from(socialPostAnalyticsSnapshots)
+        .where(
+          and(
+            eq(socialPostAnalyticsSnapshots.tenantId, input.tenantId),
+            eq(socialPostAnalyticsSnapshots.pageId, input.pageId),
+            inArray(socialPostAnalyticsSnapshots.providerPostId, providerPostIds),
+          ),
+        )
+        .orderBy(
+          desc(socialPostAnalyticsSnapshots.snapshotDate),
+          desc(socialPostAnalyticsSnapshots.capturedAt),
+        )
+        .limit(2_000)
+    : [];
+  const snapshotByPostId = new Map<string, (typeof snapshotRows)[number]>();
+  for (const snapshot of snapshotRows) {
+    if (!snapshotByPostId.has(snapshot.providerPostId)) {
+      snapshotByPostId.set(snapshot.providerPostId, snapshot);
+    }
+  }
+  const matcherPosts: ProductContentKeywordPost[] = productPosts.map(post => {
+    const snapshot = post.providerPostId
+      ? snapshotByPostId.get(post.providerPostId)
+      : undefined;
+    return {
+      socialPostId: post.id,
+      productId: post.productId,
+      providerPostId: post.providerPostId ?? "",
+      publishedAt: timestampIso(post.publishedAt),
+      caption: post.contentText ?? snapshot?.contentText ?? null,
+      contentKeywords: [],
+      contentKeywordsVerified: false,
+      permalinkUrl:
+        safePostUrl(snapshot?.permalinkUrl) ?? safePostUrl(post.contentLink),
+      views: snapshot?.views ?? null,
+      likes: snapshot?.likes ?? null,
+    };
+  });
+  const keywordMatches = matchTrackedProductKeywords(
+    input.productId,
+    keywords,
+    matcherPosts,
+  );
+
+  return {
+    keywords: keywordMatches.map(({ posts, ...keyword }) => ({
+      ...keyword,
+      posts: posts.map(post => ({
+        socialPostId: post.socialPostId,
+        providerPostId: post.providerPostId,
+        publishedAt: post.publishedAt,
+        caption: post.caption,
+        permalinkUrl: post.permalinkUrl,
+        views: post.views,
+        likes: post.likes,
+      })),
+    })),
+    analyzedPublishedPostCount: productPosts.length,
+    historyCapped,
+    attributionNote:
+      "Counts include only published posts with a tenant- and user-verified Auto Review product link.",
+  };
+}
+
+export async function saveSocialGrowthTrackedProductKeywords(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  productId: string;
+  terms: Array<{
+    value: string;
+    kind: "keyword" | "hashtag";
+    sourceEvidenceId?: string | null;
+  }>;
+}) {
+  await requirePageAccess(input);
+  await requireProductAccess(input);
+  const db = requireDb();
+  const normalizedTerms = new Map<
+    string,
+    {
+      keyword: string;
+      normalizedKeyword: string;
+      kind: "keyword" | "hashtag";
+      sourceEvidenceId: string | null;
+      source: "user_entered" | "selected_evidence";
+    }
+  >();
+  for (const term of input.terms) {
+    const normalizedKeyword = normalizeTrackedProductKeyword(
+      term.value,
+      term.kind,
+    );
+    const keyword =
+      term.kind === "hashtag"
+        ? `#${term.value.normalize("NFKC").trim().replace(/^#+\s*/u, "")}`
+        : term.value.normalize("NFKC").trim();
+    if (
+      !normalizedKeyword ||
+      normalizedKeyword.length > 160 ||
+      keyword.length > 160
+    ) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Keyword or hashtag must contain 1–160 characters",
+      });
+    }
+    const dedupeKey = `${term.kind}:${normalizedKeyword}`;
+    if (!normalizedTerms.has(dedupeKey)) {
+      normalizedTerms.set(dedupeKey, {
+        keyword,
+        normalizedKeyword,
+        kind: term.kind,
+        sourceEvidenceId: term.sourceEvidenceId ?? null,
+        source: term.sourceEvidenceId ? "selected_evidence" : "user_entered",
+      });
+    }
+  }
+  if (!normalizedTerms.size) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "At least one keyword or hashtag is required",
+    });
+  }
+
+  const terms = [...normalizedTerms.values()];
+  const evidenceIds = Array.from(
+    new Set(
+      terms
+        .map(term => term.sourceEvidenceId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+  if (evidenceIds.length) {
+    const evidenceRows = await db
+      .select({ id: socialGrowthKeywordEvidence.id, keyword: socialGrowthKeywordEvidence.keyword })
+      .from(socialGrowthKeywordEvidence)
+      .where(
+        and(
+          eq(socialGrowthKeywordEvidence.tenantId, input.tenantId),
+          eq(socialGrowthKeywordEvidence.userId, input.userId),
+          eq(socialGrowthKeywordEvidence.pageId, input.pageId),
+          eq(socialGrowthKeywordEvidence.productId, input.productId),
+          inArray(socialGrowthKeywordEvidence.id, evidenceIds),
+        ),
+      );
+    const evidenceById = new Map(evidenceRows.map(row => [row.id, row.keyword]));
+    if (
+      evidenceIds.some(id => {
+        const evidenceKeyword = evidenceById.get(id);
+        const selected = terms.find(term => term.sourceEvidenceId === id);
+        return (
+          !evidenceKeyword ||
+          !selected ||
+          normalizeTrackedProductKeyword(evidenceKeyword, selected.kind) !==
+            selected.normalizedKeyword
+        );
+      })
+    ) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "Selected keyword evidence is unavailable in this Page and product",
+      });
+    }
+  }
+
+  const now = new Date();
+  const saved = await db.transaction(async tx => {
+    const rows = await tx
+      .insert(socialGrowthTrackedProductKeywords)
+      .values(
+        terms.map(term => ({
+          tenantId: input.tenantId,
+          userId: input.userId,
+          pageId: input.pageId,
+          productId: input.productId,
+          ...term,
+          status: "active",
+          updatedAt: now,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [
+          socialGrowthTrackedProductKeywords.tenantId,
+          socialGrowthTrackedProductKeywords.pageId,
+          socialGrowthTrackedProductKeywords.productId,
+          socialGrowthTrackedProductKeywords.kind,
+          socialGrowthTrackedProductKeywords.normalizedKeyword,
+        ],
+        set: {
+          keyword: sql`excluded."keyword"`,
+          userId: input.userId,
+          source: sql`excluded."source"`,
+          sourceEvidenceId: sql`excluded."sourceEvidenceId"`,
+          status: "active",
+          updatedAt: now,
+        },
+      })
+      .returning({ id: socialGrowthTrackedProductKeywords.id });
+    await tx.insert(apiAuditEvents).values({
+      traceId: randomUUID().replace(/-/gu, "").slice(0, 32),
+      eventType: "social_growth_keywords_saved",
+      userId: input.userId,
+      endpoint: "socialGrowth.saveTrackedProductKeywords",
+      metadata: {
+        tenantId: input.tenantId,
+        pageId: input.pageId,
+        productId: input.productId,
+        keywordCount: terms.length,
+        keywordIds: rows.map(row => row.id),
+      },
+    });
+    return rows;
+  });
+  return { savedCount: saved.length };
+}
+
+export async function setSocialGrowthTrackedProductKeywordState(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  productId: string;
+  keywordId: string;
+  status: "active" | "paused";
+}) {
+  await requirePageAccess(input);
+  await requireProductAccess(input);
+  const db = requireDb();
+  const updated = await db.transaction(async tx => {
+    const [row] = await tx
+      .update(socialGrowthTrackedProductKeywords)
+      .set({ status: input.status, updatedAt: new Date() })
+      .where(
+        and(
+          eq(socialGrowthTrackedProductKeywords.id, input.keywordId),
+          eq(socialGrowthTrackedProductKeywords.tenantId, input.tenantId),
+          eq(socialGrowthTrackedProductKeywords.pageId, input.pageId),
+          eq(socialGrowthTrackedProductKeywords.productId, input.productId),
+        ),
+      )
+      .returning({ id: socialGrowthTrackedProductKeywords.id });
+    if (!row) {
+      throw new TRPCError({
+        code: "NOT_FOUND",
+        message: "Tracked product keyword not found",
+      });
+    }
+    await tx.insert(apiAuditEvents).values({
+      traceId: randomUUID().replace(/-/gu, "").slice(0, 32),
+      eventType: "social_growth_keyword_state_changed",
+      userId: input.userId,
+      endpoint: "socialGrowth.setTrackedProductKeywordState",
+      metadata: {
+        tenantId: input.tenantId,
+        pageId: input.pageId,
+        productId: input.productId,
+        keywordId: row.id,
+        status: input.status,
+      },
+    });
+    return row;
+  });
+  return { keywordId: updated.id, status: input.status };
 }
 
 export async function setSocialGrowthProductControl(input: {

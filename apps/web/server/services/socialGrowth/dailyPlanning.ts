@@ -10,6 +10,7 @@ import {
   socialGrowthDailyActions,
   socialGrowthDailyPlans,
   socialGrowthKeywordEvidence,
+  socialGrowthTrackedProductKeywords,
   socialPosts,
   workerJobs,
 } from "../../../drizzle/schema";
@@ -451,12 +452,58 @@ async function loadKeywordEvidence(input: {
     )
     .orderBy(desc(socialGrowthKeywordEvidence.createdAt))
     .limit(500);
+  const trackedRows = await db
+    .select()
+    .from(socialGrowthTrackedProductKeywords)
+    .where(
+      and(
+        eq(socialGrowthTrackedProductKeywords.tenantId, input.tenantId),
+        eq(socialGrowthTrackedProductKeywords.pageId, input.pageId),
+        inArray(socialGrowthTrackedProductKeywords.productId, input.productIds),
+        eq(socialGrowthTrackedProductKeywords.status, "active"),
+      ),
+    )
+    .orderBy(desc(socialGrowthTrackedProductKeywords.updatedAt))
+    .limit(500);
   const keywordsByProduct: Record<string, string[]> = {};
   const evidenceByProduct: Record<string, Array<Record<string, unknown>>> = {};
+  for (const row of trackedRows) {
+    if (row.status !== "active") continue;
+    const keywords = keywordsByProduct[row.productId] ?? [];
+    if (
+      !keywords.some(
+        value =>
+          value.normalize("NFKC").trim().toLocaleLowerCase() ===
+          row.keyword.normalize("NFKC").trim().toLocaleLowerCase(),
+      )
+    ) {
+      keywords.push(row.keyword);
+    }
+    keywordsByProduct[row.productId] = keywords;
+    const items = evidenceByProduct[row.productId] ?? [];
+    items.push({
+      id: row.id,
+      keyword: row.keyword,
+      sourceKind: "tracked_user_keyword",
+      kind: row.kind,
+      status: row.status,
+      sourceEvidenceId: row.sourceEvidenceId,
+      createdAt: row.createdAt.toISOString(),
+    });
+    evidenceByProduct[row.productId] = items;
+  }
   for (const row of rows) {
     if (!row.productId) continue;
     const keywords = keywordsByProduct[row.productId] ?? [];
-    if (!keywords.includes(row.keyword)) keywords.push(row.keyword);
+    if (
+      !keywords.some(
+        value =>
+          value.normalize("NFKC").trim().toLocaleLowerCase() ===
+          row.keyword.normalize("NFKC").trim().toLocaleLowerCase(),
+      )
+    ) {
+      keywords.push(row.keyword);
+    }
     keywordsByProduct[row.productId] = keywords;
     const items = evidenceByProduct[row.productId] ?? [];
     items.push({

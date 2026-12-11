@@ -213,6 +213,16 @@ describe("Social Growth daily planning service", () => {
       observedMetricsJson: { resultCount: 12 },
       createdAt: new Date("2026-12-10T12:00:00.000Z"),
     };
+    const trackedKeyword = {
+      id: "tracked-keyword-1",
+      productId: "product-1",
+      keyword: "#กันแดด",
+      kind: "hashtag",
+      status: "active",
+      sourceEvidenceId: null,
+      createdAt: new Date("2026-12-10T13:00:00.000Z"),
+      updatedAt: new Date("2026-12-10T13:00:00.000Z"),
+    };
     const plan = {
       id: "plan-1",
       tenantId: "tenant-a",
@@ -234,7 +244,23 @@ describe("Social Growth daily planning service", () => {
     };
     const action = actionRow();
     const db = createDb(
-      [[], [evidence], [], [], [], [action]],
+      [
+        [],
+        [evidence],
+        [
+          trackedKeyword,
+          {
+            ...trackedKeyword,
+            id: "paused-keyword-1",
+            keyword: "#พักไว้",
+            status: "paused",
+          },
+        ],
+        [],
+        [],
+        [],
+        [action],
+      ],
       [[plan], [action], [], []]
     );
     mocks.getDb.mockReturnValue(db);
@@ -287,7 +313,7 @@ describe("Social Growth daily planning service", () => {
       estimatedCostAvailability: "unknown",
       recommendedContentJson: expect.objectContaining({
         contentObjective: "new_product_test",
-        contentKeywords: ["Face cream review"],
+        contentKeywords: ["#กันแดด", "Face cream review"],
         contentAngle: "problem_solution",
         contentMode: "product_inspired",
         emotionalTone: "warm",
@@ -296,7 +322,15 @@ describe("Social Growth daily planning service", () => {
         characterReferences: ["character-1"],
       }),
       evidenceJson: expect.arrayContaining([
-        expect.objectContaining({ source: "keyword_evidence" }),
+        expect.objectContaining({
+          source: "keyword_evidence",
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              sourceKind: "tracked_user_keyword",
+              keyword: "#กันแดด",
+            }),
+          ]),
+        }),
       ]),
     });
   });

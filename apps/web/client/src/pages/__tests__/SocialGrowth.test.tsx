@@ -12,11 +12,14 @@ const apiState = vi.hoisted(() => ({
   saveMutation: vi.fn(),
   productOpportunitiesQuery: vi.fn(),
   keywordEvidenceQuery: vi.fn(),
+  trackedProductKeywordsQuery: vi.fn(),
   discoveriesQuery: vi.fn(),
   setProductControlMutation: vi.fn(),
   researchKeywordsMutation: vi.fn(),
   linkDiscoveryMutation: vi.fn(),
   companionHandoffMutation: vi.fn(),
+  saveTrackedProductKeywordsMutation: vi.fn(),
+  setTrackedProductKeywordStateMutation: vi.fn(),
   dailyPlanQuery: vi.fn(),
   automationSettingsQuery: vi.fn(),
   saveAutomationSettingsMutation: vi.fn(),
@@ -47,6 +50,15 @@ vi.mock("@/lib/trpc", () => ({
       generateDailyPlan: { useMutation: apiState.generateDailyPlanMutation },
       updateDailyAction: { useMutation: apiState.updateDailyActionMutation },
       keywordEvidence: { useQuery: apiState.keywordEvidenceQuery },
+      trackedProductKeywords: {
+        useQuery: apiState.trackedProductKeywordsQuery,
+      },
+      saveTrackedProductKeywords: {
+        useMutation: apiState.saveTrackedProductKeywordsMutation,
+      },
+      setTrackedProductKeywordState: {
+        useMutation: apiState.setTrackedProductKeywordStateMutation,
+      },
       setProductControl: { useMutation: apiState.setProductControlMutation },
       researchProductKeywords: {
         useMutation: apiState.researchKeywordsMutation,
@@ -283,6 +295,20 @@ describe("Social Growth page", () => {
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
+    });
+    apiState.trackedProductKeywordsQuery.mockReturnValue({
+      data: { keywords: [], analyzedPublishedPostCount: 0, historyCapped: false },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiState.saveTrackedProductKeywordsMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    apiState.setTrackedProductKeywordStateMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
     });
     apiState.discoveriesQuery.mockReturnValue({ data: { discoveries: [] } });
     apiState.setProductControlMutation.mockReturnValue({
@@ -599,6 +625,107 @@ describe("Social Growth page", () => {
       scope: "page",
       state: "excluded",
     });
+  });
+
+  it("tracks product terms and opens the matching published-post group", () => {
+    apiState.productOpportunitiesQuery.mockReturnValue({
+      data: [
+        {
+          productId: "product-1",
+          productName: "Tea maker",
+          category: "Kitchen",
+          brand: "Demo",
+          catalogStatus: "active",
+          catalogUpdatedAt: "2026-12-09T00:00:00.000Z",
+          pageState: "new_to_page",
+          failedProductionRunCount: 0,
+          control: {
+            state: "active",
+            scope: "default",
+            reason: null,
+            snoozedUntil: null,
+          },
+          recommendation: "try_new_product",
+          suitability: "strong_match",
+          rationale: [],
+          lastActivityAt: null,
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiState.trackedProductKeywordsQuery.mockReturnValue({
+      data: {
+        analyzedPublishedPostCount: 1,
+        historyCapped: false,
+        keywords: [
+          {
+            id: "tracked-1",
+            keyword: "#teatime",
+            normalizedKeyword: "teatime",
+            kind: "hashtag",
+            source: "user_entered",
+            status: "active",
+            createdAt: "2026-12-10T00:00:00.000Z",
+            postCount: 1,
+            posts: [
+              {
+                socialPostId: 15,
+                productId: "product-1",
+                providerPostId: "fb-15",
+                publishedAt: "2026-12-10T00:00:00.000Z",
+                caption: "Tea time with the new maker #teatime",
+                contentKeywords: [],
+                contentKeywordsVerified: false,
+                permalinkUrl: "https://facebook.com/posts/fb-15",
+                views: 120,
+                likes: 4,
+              },
+            ],
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const save = vi.fn();
+    apiState.saveTrackedProductKeywordsMutation.mockReturnValue({
+      mutate: save,
+      isPending: false,
+    });
+
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.products");
+    fireEvent.click(
+      screen.getByRole("button", { name: "growth.tracked.manage" })
+    );
+
+    expect(screen.getByText("growth.tracked.title")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("growth.tracked.inputLabel"), {
+      target: { value: "#teatime, tea maker review" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "growth.tracked.add" })
+    );
+    expect(save).toHaveBeenCalledWith({
+      pageId: 10,
+      productId: "product-1",
+      terms: [
+        { value: "#teatime", kind: "hashtag" },
+        { value: "tea maker review", kind: "keyword" },
+      ],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "growth.tracked.viewPosts" }));
+    expect(
+      screen.getByText("Tea time with the new maker #teatime")
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "growth.tracked.openPost" })).toHaveAttribute(
+      "href",
+      "https://facebook.com/posts/fb-15"
+    );
   });
 
   it("shows daily actions with separate planned and ready-to-publish coverage", () => {

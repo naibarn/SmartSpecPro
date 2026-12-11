@@ -87,6 +87,25 @@ export const socialGrowthResearchKeywordsSchema = z.object({
   locale: z.enum(["th-TH", "en-US"]).default("th-TH"),
 });
 
+export const socialGrowthTrackedProductKeywordSchema = z.object({
+  value: z.string().trim().min(1).max(160),
+  kind: z.enum(["keyword", "hashtag"]),
+  sourceEvidenceId: z.string().uuid().nullable().optional(),
+});
+
+export const socialGrowthSaveTrackedProductKeywordsSchema = z.object({
+  pageId: z.number().int().positive(),
+  productId: z.string().trim().min(1).max(64),
+  terms: z.array(socialGrowthTrackedProductKeywordSchema).min(1).max(30),
+});
+
+export const socialGrowthSetTrackedProductKeywordStateSchema = z.object({
+  pageId: z.number().int().positive(),
+  productId: z.string().trim().min(1).max(64),
+  keywordId: z.string().uuid(),
+  status: z.enum(["active", "paused"]),
+});
+
 export const socialGrowthCreateCompanionHandoffSchema = z.object({
   pageId: z.number().int().positive(),
   productId: z.string().trim().min(1).max(64).nullable().optional(),

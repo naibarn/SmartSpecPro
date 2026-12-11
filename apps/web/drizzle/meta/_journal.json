@@ -3235,6 +3235,13 @@
       "when": 1796918818798,
       "tag": "0475_social_growth_automation",
       "breakpoints": true
+    },
+    {
+      "idx": 476,
+      "version": "7",
+      "when": 1796950047057,
+      "tag": "0476_social_growth_tracked_product_keywords",
+      "breakpoints": true
     }
   ]
 }

@@ -24367,6 +24367,68 @@ export const socialGrowthKeywordEvidence = pgTable(
   ],
 );
 
+/** User-managed product terms used to group and measure published Page content. */
+export const socialGrowthTrackedProductKeywords = pgTable(
+  "social_growth_tracked_product_keywords",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    userId: integer("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    productId: varchar("productId", { length: 64 })
+      .notNull()
+      .references(() => marketplaceProducts.id, { onDelete: "cascade" }),
+    keyword: varchar("keyword", { length: 160 }).notNull(),
+    normalizedKeyword: varchar("normalizedKeyword", { length: 160 }).notNull(),
+    kind: varchar("kind", { length: 16 }).notNull(),
+    source: varchar("source", { length: 24 }).notNull().default("user_entered"),
+    sourceEvidenceId: uuid("sourceEvidenceId").references(
+      () => socialGrowthKeywordEvidence.id,
+      { onDelete: "set null" },
+    ),
+    status: varchar("status", { length: 16 }).notNull().default("active"),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    uniqueIndex("social_growth_tracked_product_keywords_scope_uq").on(
+      t.tenantId,
+      t.pageId,
+      t.productId,
+      t.kind,
+      t.normalizedKeyword,
+    ),
+    index("social_growth_tracked_product_keywords_status_idx").on(
+      t.tenantId,
+      t.pageId,
+      t.productId,
+      t.status,
+    ),
+    check(
+      "social_growth_tracked_product_keywords_kind_check",
+      sql`${t.kind} IN ('keyword', 'hashtag')`,
+    ),
+    check(
+      "social_growth_tracked_product_keywords_source_check",
+      sql`${t.source} IN ('user_entered', 'selected_evidence')`,
+    ),
+    check(
+      "social_growth_tracked_product_keywords_status_check",
+      sql`${t.status} IN ('active', 'paused')`,
+    ),
+  ],
+);
+
 /** Short-lived reference used to hand selected keywords to the existing Companion. */
 export const socialGrowthCompanionHandoffs = pgTable(
   "social_growth_companion_handoffs",

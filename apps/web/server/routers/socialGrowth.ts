@@ -14,8 +14,11 @@ import {
   linkMarketplaceKeywordDiscovery,
   listSocialGrowthKeywordEvidence,
   listSocialGrowthProductOpportunities,
+  listSocialGrowthTrackedProductKeywords,
   researchSocialGrowthProductKeywords,
+  saveSocialGrowthTrackedProductKeywords,
   setSocialGrowthProductControl,
+  setSocialGrowthTrackedProductKeywordState,
 } from "../services/socialGrowth/productIntelligence";
 import {
   generateSocialGrowthDailyPlan,
@@ -34,7 +37,9 @@ import {
   socialGrowthDailyPlanRequestSchema,
   socialGrowthAutomationSettingsSchema,
   socialGrowthResearchKeywordsSchema,
+  socialGrowthSaveTrackedProductKeywordsSchema,
   socialGrowthSetProductControlSchema,
+  socialGrowthSetTrackedProductKeywordStateSchema,
   socialGrowthStrategySchema,
   socialGrowthUpdateDailyActionSchema,
 } from "../../shared/socialGrowth";
@@ -181,6 +186,38 @@ export const socialGrowthRouter = router({
         userId: ctx.user.id,
         pageId: input.pageId,
         productId: input.productId,
+      })
+    ),
+
+  trackedProductKeywords: socialGrowthProcedure
+    .input(
+      pageInput.extend({ productId: z.string().trim().min(1).max(64) })
+    )
+    .query(({ ctx, input }) =>
+      listSocialGrowthTrackedProductKeywords({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  saveTrackedProductKeywords: socialGrowthProcedure
+    .input(socialGrowthSaveTrackedProductKeywordsSchema)
+    .mutation(({ ctx, input }) =>
+      saveSocialGrowthTrackedProductKeywords({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  setTrackedProductKeywordState: socialGrowthProcedure
+    .input(socialGrowthSetTrackedProductKeywordStateSchema)
+    .mutation(({ ctx, input }) =>
+      setSocialGrowthTrackedProductKeywordState({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
       })
     ),
 

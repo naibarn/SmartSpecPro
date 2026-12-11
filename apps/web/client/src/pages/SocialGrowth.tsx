@@ -140,6 +140,8 @@ export default function SocialGrowth() {
   const [savedMessage, setSavedMessage] = useState("");
   const [controlScope, setControlScope] = useState<"page" | "product">("page");
   const [selectedProductId, setSelectedProductId] = useState("");
+  const [trackedKeywordsText, setTrackedKeywordsText] = useState("");
+  const [expandedTrackedKeywordId, setExpandedTrackedKeywordId] = useState("");
   const [selectedKeywordIds, setSelectedKeywordIds] = useState<Set<string>>(
     () => new Set()
   );
@@ -182,6 +184,8 @@ export default function SocialGrowth() {
 
   useEffect(() => {
     setSelectedProductId("");
+    setTrackedKeywordsText("");
+    setExpandedTrackedKeywordId("");
     setSelectedKeywordIds(new Set());
     setSelectedDiscoveryId("");
   }, [pageId]);
@@ -275,6 +279,31 @@ export default function SocialGrowth() {
     { pageId, productId: selectedProductId || undefined },
     { enabled: pageId > 0 && Boolean(selectedProductId) }
   );
+  const trackedProductKeywordsQuery =
+    trpc.socialGrowth.trackedProductKeywords.useQuery(
+      { pageId, productId: selectedProductId },
+      { enabled: pageId > 0 && Boolean(selectedProductId) }
+    );
+  const saveTrackedProductKeywordsMutation =
+    trpc.socialGrowth.saveTrackedProductKeywords.useMutation({
+      onSuccess: async result => {
+        setProductActionMessage(
+          t("growth.tracked.saved", { count: result.savedCount })
+        );
+        setTrackedKeywordsText("");
+        setSelectedKeywordIds(new Set());
+        await trackedProductKeywordsQuery.refetch();
+      },
+      onError: () => setProductActionMessage(t("growth.tracked.saveFailed")),
+    });
+  const setTrackedProductKeywordStateMutation =
+    trpc.socialGrowth.setTrackedProductKeywordState.useMutation({
+      onSuccess: async () => {
+        setProductActionMessage(t("growth.tracked.stateSaved"));
+        await trackedProductKeywordsQuery.refetch();
+      },
+      onError: () => setProductActionMessage(t("growth.tracked.stateFailed")),
+    });
   const marketplaceDiscoveriesQuery =
     trpc.marketplaceIntelligence.listKeywordDiscoveries.useQuery();
   const setProductControlMutation =
@@ -489,6 +518,59 @@ export default function SocialGrowth() {
       pageId,
       productId: selectedProductId,
       discoveryId: selectedDiscoveryId,
+    });
+  }
+
+  function saveTrackedKeywords(values: Array<{
+    value: string;
+    sourceEvidenceId?: string;
+  }>) {
+    if (!selectedProductId || !values.length) return;
+    saveTrackedProductKeywordsMutation.mutate({
+      pageId,
+      productId: selectedProductId,
+      terms: values.map(item => ({
+        value: item.value,
+        kind: item.value.trim().startsWith("#") ? "hashtag" : "keyword",
+        ...(item.sourceEvidenceId
+          ? { sourceEvidenceId: item.sourceEvidenceId }
+          : {}),
+      })),
+    });
+  }
+
+  function saveManualTrackedKeywords() {
+    const values = splitValues(trackedKeywordsText).map(value => ({ value }));
+    if (
+      values.length > 30 ||
+      values.some(
+        item =>
+          item.value.length > 160 ||
+          !item.value.replace(/^#+\s*/u, "").trim(),
+      )
+    ) {
+      setProductActionMessage(t("growth.tracked.inputInvalid"));
+      return;
+    }
+    saveTrackedKeywords(values);
+  }
+
+  function trackSelectedKeywordEvidence() {
+    const selected = (keywordEvidenceQuery.data ?? [])
+      .filter(item => selectedKeywordIds.has(item.id))
+      .map(item => ({ value: item.keyword, sourceEvidenceId: item.id }));
+    saveTrackedKeywords(selected);
+  }
+
+  function toggleTrackedKeyword(row: {
+    id: string;
+    status: "active" | "paused";
+  }) {
+    setTrackedProductKeywordStateMutation.mutate({
+      pageId,
+      productId: selectedProductId,
+      keywordId: row.id,
+      status: row.status === "active" ? "paused" : "active",
     });
   }
 
@@ -2168,6 +2250,20 @@ export default function SocialGrowth() {
                                 return (
                                   <VStack gap={2}>
                                     <Button
+                                      label={t("growth.tracked.manage")}
+                                      variant={
+                                        selectedProductId === item.productId
+                                          ? "primary"
+                                          : "secondary"
+                                      }
+                                      size="sm"
+                                      onClick={() => {
+                                        setSelectedProductId(item.productId);
+                                        setSelectedKeywordIds(new Set());
+                                        setExpandedTrackedKeywordId("");
+                                      }}
+                                    />
+                                    <Button
                                       label={t("growth.keyword.research")}
                                       variant="secondary"
                                       size="sm"
@@ -2245,6 +2341,217 @@ export default function SocialGrowth() {
 
                       {selectedProductId ? (
                         <VStack gap={3}>
+                          <Heading level={3}>
+                            {t("growth.tracked.title")}
+                          </Heading>
+                          <Text type="supporting">
+                            {t("growth.tracked.description")}
+                          </Text>
+                          <TextArea
+                            label={t("growth.tracked.inputLabel")}
+                            description={t("growth.tracked.inputHint")}
+                            value={trackedKeywordsText}
+                            onChange={setTrackedKeywordsText}
+                            rows={3}
+                            maxLength={4000}
+                          />
+                          <HStack gap={2} wrap="wrap">
+                            <Button
+                              label={t("growth.tracked.add")}
+                              variant="primary"
+                              isLoading={
+                                saveTrackedProductKeywordsMutation.isPending
+                              }
+                              isDisabled={!splitValues(trackedKeywordsText).length}
+                              onClick={saveManualTrackedKeywords}
+                            />
+                            <Text type="supporting">
+                              {t("growth.tracked.analyzedPosts", {
+                                count:
+                                  trackedProductKeywordsQuery.data
+                                    ?.analyzedPublishedPostCount ?? 0,
+                              })}
+                            </Text>
+                          </HStack>
+                          {trackedProductKeywordsQuery.data?.historyCapped ? (
+                            <Text type="supporting">
+                              {t("growth.tracked.historyCapped")}
+                            </Text>
+                          ) : null}
+                          {trackedProductKeywordsQuery.isError ? (
+                            <Text type="supporting">
+                              {t("growth.tracked.loadFailed")}
+                            </Text>
+                          ) : null}
+                          {trackedProductKeywordsQuery.isLoading ? (
+                            <Text type="supporting">
+                              {t("growth.tracked.loading")}
+                            </Text>
+                          ) : trackedProductKeywordsQuery.data?.keywords.length ? (
+                            <Table
+                              data={trackedProductKeywordsQuery.data.keywords.map(
+                                item => ({
+                                  ...item,
+                                  typeText: t(
+                                    `growth.tracked.kind.${item.kind}`
+                                  ),
+                                  sourceText: t(
+                                    `growth.tracked.source.${item.source}`
+                                  ),
+                                  stateText: t(
+                                    `growth.tracked.state.${item.status}`
+                                  ),
+                                })
+                              )}
+                              idKey="id"
+                              density="compact"
+                              textOverflow="truncate"
+                              columns={[
+                                {
+                                  key: "keyword",
+                                  header: t("growth.tracked.term"),
+                                  renderCell: row => (
+                                    <VStack gap={1}>
+                                      <Text>{row.keyword}</Text>
+                                      <Text type="supporting">
+                                        {row.typeText} · {row.sourceText} · {row.stateText}
+                                      </Text>
+                                    </VStack>
+                                  ),
+                                },
+                                {
+                                  key: "postCount",
+                                  header: t("growth.tracked.posts"),
+                                  renderCell: row => (
+                                    <Button
+                                      label={t("growth.tracked.viewPosts", {
+                                        count: row.postCount,
+                                      })}
+                                      variant={
+                                        expandedTrackedKeywordId === row.id
+                                          ? "primary"
+                                          : "secondary"
+                                      }
+                                      size="sm"
+                                      isDisabled={row.postCount === 0}
+                                      onClick={() =>
+                                        setExpandedTrackedKeywordId(current =>
+                                          current === row.id ? "" : row.id
+                                        )
+                                      }
+                                    />
+                                  ),
+                                },
+                                {
+                                  key: "id",
+                                  header: t("growth.tracked.actions"),
+                                  renderCell: row => (
+                                    <Button
+                                      label={t(
+                                        `growth.tracked.${row.status === "active" ? "pause" : "resume"}`
+                                      )}
+                                      variant="ghost"
+                                      size="sm"
+                                      isLoading={
+                                        setTrackedProductKeywordStateMutation.isPending
+                                      }
+                                      onClick={() =>
+                                        toggleTrackedKeyword({
+                                          id: row.id,
+                                          status: row.status,
+                                        })
+                                      }
+                                    />
+                                  ),
+                                },
+                              ]}
+                            />
+                          ) : !trackedProductKeywordsQuery.isLoading ? (
+                            <Text type="supporting">
+                              {t("growth.tracked.empty")}
+                            </Text>
+                          ) : null}
+                          {expandedTrackedKeywordId ? (() => {
+                            const selected =
+                              trackedProductKeywordsQuery.data?.keywords.find(
+                                item => item.id === expandedTrackedKeywordId
+                              );
+                            if (!selected) return null;
+                            return (
+                              <VStack gap={2}>
+                                <Heading level={4}>
+                                  {t("growth.tracked.matchingPosts", {
+                                    keyword: selected.keyword,
+                                  })}
+                                </Heading>
+                                {selected.postsCapped ? (
+                                  <Text type="supporting">
+                                    {t("growth.tracked.postsCapped", {
+                                      count: selected.postCount,
+                                    })}
+                                  </Text>
+                                ) : null}
+                                {selected.posts.length ? (
+                                  <Table
+                                    data={selected.posts.map(post => ({
+                                      ...post,
+                                      date: formatTimestamp(post.publishedAt),
+                                      metrics: t("growth.tracked.postMetrics", {
+                                        views: formatNumber(post.views),
+                                        likes: formatNumber(post.likes),
+                                      }),
+                                    }))}
+                                    idKey="socialPostId"
+                                    density="compact"
+                                    textOverflow="truncate"
+                                    columns={[
+                                      {
+                                        key: "date",
+                                        header: t("growth.tracked.published"),
+                                      },
+                                      {
+                                        key: "caption",
+                                        header: t("growth.tracked.caption"),
+                                        renderCell: row =>
+                                          row.caption ? (
+                                            <Text>{row.caption}</Text>
+                                          ) : (
+                                            <Text type="supporting">
+                                              {t("growth.tracked.captionMissing")}
+                                            </Text>
+                                          ),
+                                      },
+                                      {
+                                        key: "metrics",
+                                        header: t("growth.tracked.metrics"),
+                                      },
+                                      {
+                                        key: "permalinkUrl",
+                                        header: t("growth.tracked.postLink"),
+                                        renderCell: row =>
+                                          row.permalinkUrl ? (
+                                            <Button
+                                              label={t(
+                                                "growth.tracked.openPost"
+                                              )}
+                                              href={row.permalinkUrl}
+                                              variant="ghost"
+                                              size="sm"
+                                            />
+                                          ) : (
+                                            <Text type="supporting">—</Text>
+                                          ),
+                                      },
+                                    ]}
+                                  />
+                                ) : (
+                                  <Text type="supporting">
+                                    {t("growth.tracked.noMatchingPosts")}
+                                  </Text>
+                                )}
+                              </VStack>
+                            );
+                          })() : null}
                           <Heading level={3}>
                             {t("growth.keyword.title")}
                           </Heading>
@@ -2361,6 +2668,16 @@ export default function SocialGrowth() {
                                 variant="secondary"
                                 icon={<Copy />}
                                 onClick={() => void copySelectedKeywords()}
+                              />
+                              <Button
+                                label={t("growth.tracked.trackSelected", {
+                                  count: selectedKeywordIds.size,
+                                })}
+                                variant="secondary"
+                                isLoading={
+                                  saveTrackedProductKeywordsMutation.isPending
+                                }
+                                onClick={trackSelectedKeywordEvidence}
                               />
                               <Button
                                 label={
