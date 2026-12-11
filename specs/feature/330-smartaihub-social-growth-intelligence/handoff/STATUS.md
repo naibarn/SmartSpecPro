@@ -6,7 +6,7 @@
 - Continuation: `VALIDATION_ONLY` (HIGH)
 - Requirements: 8 pass / 73 unresolved of 81
 - Next action: Run the single final authenticated real-data UI/API, responsive, clipboard, and screenshot acceptance round for the daily planner, automation settings, and keyword copy; no browser or real-user validation is claimed before that round.
-- Manifest generation: 60
+- Manifest generation: 63
 
 ## Source-declared status and relationship claims
 

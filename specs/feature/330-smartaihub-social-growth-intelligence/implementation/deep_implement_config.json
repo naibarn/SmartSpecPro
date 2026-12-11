@@ -85,15 +85,17 @@
     },
     "section-11-relevant-daily-plan-generation": {
       "status": "checkpointed",
-      "next_action": "Top up daily product recommendations to the saved target without double-counting posts linked to active actions; focused tests pass.",
-      "checkpoint_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
-      "merged_main_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397"
+      "next_action": "Run the single final authenticated real-data browser round: verify daily count 10 yields 10 planned product actions, approve one/multiple/all eligible items for one day, confirm product-to-Auto-Review linkage and saved settings after reload, then capture responsive screenshots.",
+      "checkpoint_sha": "0f92fad46bce051f16ae83d3dd8963be76117186",
+      "merged_main_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
     },
     "section-12-approved-day-auto-review": {
       "status": "checkpointed",
-      "next_action": "Support approving one, multiple selected, or all eligible product actions for a single local date; focused tests pass.",
-      "checkpoint_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
-      "merged_main_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397"
+      "next_action": "Run the single final authenticated real-data browser round: verify daily count 10 yields 10 planned product actions, approve one/multiple/all eligible items for one day, confirm product-to-Auto-Review linkage and saved settings after reload, then capture responsive screenshots.",
+      "checkpoint_sha": "0f92fad46bce051f16ae83d3dd8963be76117186",
+      "merged_main_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
     }
   },
   "pre_commit": {
@@ -105,12 +107,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-10T08:51:55.523983+00:00",
-  "generation": 63,
-  "updated_at": "2026-12-11T09:05:26.280997+00:00",
+  "generation": 67,
+  "updated_at": "2026-12-11T09:39:15.837149+00:00",
   "progress": {
     "active_section": "section-12-approved-day-auto-review",
-    "next_action": "Support approving one, multiple selected, or all eligible product actions for a single local date; focused tests pass.",
-    "merged_main_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+    "next_action": "Run the single final authenticated real-data browser round: verify daily count 10 yields 10 planned product actions, approve one/multiple/all eligible items for one day, confirm product-to-Auto-Review linkage and saved settings after reload, then capture responsive screenshots.",
+    "merged_main_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
     "gaps": [
       "Final authenticated browser acceptance attempted once after release; Orca computer sidecar exited with code 1 and Linux accessibility/screenshots are unsupported, so no authenticated page or screenshot was captured. Wait for an authorized DEV session and functioning browser capability; do not retry an unchanged provider or alter credentials/2FA."
     ],

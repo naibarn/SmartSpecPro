@@ -25,3 +25,10 @@
 ## Acceptance boundary
 
 No browser session, authenticated real-tenant page, clipboard interaction, screenshot, content publication, or paid media job was used for this checkpoint. The single consolidated authenticated browser acceptance round remains pending for the end of SPEC-330, including saved count after reload, hashtag/product alignment, daily approval, and Auto Review linkage.
+
+## Exact-source follow-up — 2026-12-11
+
+- Follow-up source: `0f92fad46bce051f16ae83d3dd8963be76117186`, integrated into canonical `main` at `c0ce16a20bcdc822b0809dc55c5678a173088867`.
+- Two focused Social Growth selections passed against the current canonical source: 9 files, 75 tests total (5 files / 55 tests plus 4 files / 20 tests). Coverage includes daily top-up to the configured count, product fit/opportunity fields, avoiding duplicate same-day product actions, selected-item and approve-all UI behavior, tenant scope, Auto Review context, and start/reuse.
+- Release generation 919 (`smartspec-web-c0ce16a20bcdc822b0809dc55c5678a173088867-5f6a319ec23a`) is `DEPLOYED_VERIFIED` for `legacy-debian-dev` / `https://smartaihub.app`. Web and Node worker revisions match `c0ce16a20bcdc822b0809dc55c5678a173088867`; artifact digest is `sha256:5f7f61957b3bedce2b7959136d0d97fef795d1a2ecc1ee7ff92c3ff9ae70ee3c`; release status reports `target_matches_release=true` and `is_current_canonical=true`.
+- Public `/healthz` returned HTTP 200 and the deploy health check reported healthy. API smoke reached 12/12 routes with no server errors. Authenticated browser/UI acceptance remains pending for the single final round; this follow-up did not publish content or start paid media work.

@@ -49,11 +49,11 @@
     }
   ],
   "concurrency": {
-    "expected_canonical_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+    "expected_canonical_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
     "expected_spec_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd"
   },
   "continuation": {
-    "next_action": "Run the single final authenticated real-data acceptance round: verify daily plan generation and idempotent retry, saved automation settings after reload/page switch, per-row keyword copy without a leading #, status clarity, and responsive UI; resolve remaining validation-pending requirements only from that evidence.",
+    "next_action": "Run the single final authenticated real-data browser round: verify daily count 10 yields 10 planned product actions; approve one, multiple selected, or all eligible items for a date; confirm product-to-Auto-Review linkage, saved settings after reload, and responsive rendering; capture screenshots. Keep acceptance PARTIAL if authenticated browser access is still unavailable.",
     "next_ready_workunit": "section-10-final-validation-and-acceptance",
     "reactivation_predicate": "A functioning Orca computer/browser provider is available and the user has an authorized authenticated DEV session; the final acceptance attempt has not yet reached page navigation.",
     "resume_point": "SECTION_10",
@@ -92,7 +92,8 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:6db574c52ecd9146e73e2497152910bffbcded73230f779970c2f8acaab60689",
+    "artifact_digest": "sha256:5f7f61957b3bedce2b7959136d0d97fef795d1a2ecc1ee7ff92c3ff9ae70ee3c",
+    "deployed_at": "2026-12-11T09:14:29.699294+00:00",
     "environment": "legacy-debian-dev",
     "evidence": [
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-07fa95a7c16d28e6dbef108d55f29a7f0d265850-e0f981238d41-901.json",
@@ -125,10 +126,16 @@
       "Release f4e52f34995cf104f316a1ce8169eacf04709e17 generation 913 is DEPLOYED_VERIFIED on legacy-debian-dev / https://smartaihub.app; web and Node worker revisions match; health HTTP 200, anonymous diagnostics HTTP 403, and target_matches_release=true.",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-2cb9efc5a730febb7ddfb2e9923d9589eccf6397-b5bdb8519b45-918.json",
       "Release generation 918 is DEPLOYED_VERIFIED on legacy-debian-dev / https://smartaihub.app; web and Node worker revisions both match 2cb9efc5a730febb7ddfb2e9923d9589eccf6397. Runtime health HTTP 200; public /health HTTP 200; anonymous diagnostics HTTP 403; release status is_current_canonical=true and target_matches_release=true.",
-      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+      "/home/dev/production-releases/smartspec-web-c0ce16a20bcdc822b0809dc55c5678a173088867-5f6a319ec23a-g919/release-manifest.json",
+      "Release smartspec-web-c0ce16a20bcdc822b0809dc55c5678a173088867-5f6a319ec23a, generation 919, DEPLOYED_VERIFIED on legacy-debian-dev / https://smartaihub.app; web and Node worker revisions match; artifact sha256:5f7f61957b3bedce2b7959136d0d97fef795d1a2ecc1ee7ff92c3ff9ae70ee3c; public /healthz and release health check returned HTTP 200.",
+      "Deploy health check: https://smartaihub.app returned HTTP 200 with valid TLS and all checked security headers.",
+      "API smoke: 12/12 routes reachable, 0 server errors."
     ],
+    "generation": 919,
+    "release_id": "smartspec-web-c0ce16a20bcdc822b0809dc55c5678a173088867-5f6a319ec23a",
     "required": true,
-    "source_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+    "source_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
     "status": "PASS"
   },
   "disposition": {
@@ -140,7 +147,7 @@
     "rationale": "The owner approved the Phase 0 architecture and explicitly authorized Phase 1 implementation in the attached request dated 2026-12-10.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 60,
+  "generation": 63,
   "identity": {
     "canonical_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
     "digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
@@ -172,7 +179,8 @@
       "0c5f3e33c89683f7dae9404c2914b90a8915661a",
       "4e2f9a7404c8fee4d603741919d61254b5447127",
       "5825e773f53edc1d44b740a32c887c7f85697a83",
-      "f4e52f34995cf104f316a1ce8169eacf04709e17"
+      "f4e52f34995cf104f316a1ce8169eacf04709e17",
+      "0f92fad46bce051f16ae83d3dd8963be76117186"
     ],
     "mapping": [],
     "source_paths": [
@@ -218,9 +226,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+    "canonical_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
     "integrated": true,
-    "integrated_at": "2026-12-11T14:54:25+07:00"
+    "integrated_at": "2026-12-11T16:10:42+07:00"
   },
   "lifecycle": {
     "current_state": "IMPLEMENTATION_COMPLETE",
@@ -433,7 +441,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+        "evidence_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/dailyPlanning.ts",
@@ -456,7 +464,8 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
           "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
           "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+          "Exact-source focused Social Growth verification passed at c0ce16a20bcdc822b0809dc55c5678a173088867: 9 files / 75 tests across two selections (5 files / 55 tests plus 4 files / 20 tests), covering daily target top-up, product fit/opportunity, duplicate prevention, selected/all approval, tenant scope, and Auto Review context/start/reuse. Authenticated browser acceptance remains pending for the single final round."
         ],
         "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
       },
@@ -855,7 +864,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+        "evidence_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/autoReviewContext.ts",
@@ -882,7 +891,8 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
           "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
           "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+          "Exact-source focused Social Growth verification passed at c0ce16a20bcdc822b0809dc55c5678a173088867: 9 files / 75 tests across two selections (5 files / 55 tests plus 4 files / 20 tests), covering daily target top-up, product fit/opportunity, duplicate prevention, selected/all approval, tenant scope, and Auto Review context/start/reuse. Authenticated browser acceptance remains pending for the single final round."
         ],
         "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
       },
@@ -1426,7 +1436,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+        "evidence_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/productContentKeywords.ts",
@@ -1448,7 +1458,8 @@
           "Development DB receipt-based migration run succeeded: appliedHead=0476_social_growth_tracked_product_keywords; read-only schema check confirmed tracked-keyword table and unique index.",
           "Router runtime import passed at 2172c2b44b0acff819d1c2a9f8167d598f439ae8.",
           "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+          "Exact-source focused Social Growth verification passed at c0ce16a20bcdc822b0809dc55c5678a173088867: 9 files / 75 tests across two selections (5 files / 55 tests plus 4 files / 20 tests), covering daily target top-up, product fit/opportunity, duplicate prevention, selected/all approval, tenant scope, and Auto Review context/start/reuse. Authenticated browser acceptance remains pending for the single final round."
         ],
         "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
       },
@@ -1777,7 +1788,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+        "evidence_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/dailyPlanning.ts",
@@ -1803,7 +1814,8 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
           "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
           "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+          "Exact-source focused Social Growth verification passed at c0ce16a20bcdc822b0809dc55c5678a173088867: 9 files / 75 tests across two selections (5 files / 55 tests plus 4 files / 20 tests), covering daily target top-up, product fit/opportunity, duplicate prevention, selected/all approval, tenant scope, and Auto Review context/start/reuse. Authenticated browser acceptance remains pending for the single final round."
         ],
         "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
       },
@@ -2845,7 +2857,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+        "evidence_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
@@ -2871,7 +2883,8 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
           "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
           "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+          "Exact-source focused Social Growth verification passed at c0ce16a20bcdc822b0809dc55c5678a173088867: 9 files / 75 tests across two selections (5 files / 55 tests plus 4 files / 20 tests), covering daily target top-up, product fit/opportunity, duplicate prevention, selected/all approval, tenant scope, and Auto Review context/start/reuse. Authenticated browser acceptance remains pending for the single final round."
         ],
         "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
       },
@@ -4324,7 +4337,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+        "evidence_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
@@ -4347,7 +4360,8 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
           "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
           "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+          "Exact-source focused Social Growth verification passed at c0ce16a20bcdc822b0809dc55c5678a173088867: 9 files / 75 tests across two selections (5 files / 55 tests plus 4 files / 20 tests), covering daily target top-up, product fit/opportunity, duplicate prevention, selected/all approval, tenant scope, and Auto Review context/start/reuse. Authenticated browser acceptance remains pending for the single final round."
         ],
         "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
       },
@@ -5065,7 +5079,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+        "evidence_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/productIntelligence.ts",
@@ -5087,7 +5101,8 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
           "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
           "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+          "Exact-source focused Social Growth verification passed at c0ce16a20bcdc822b0809dc55c5678a173088867: 9 files / 75 tests across two selections (5 files / 55 tests plus 4 files / 20 tests), covering daily target top-up, product fit/opportunity, duplicate prevention, selected/all approval, tenant scope, and Auto Review context/start/reuse. Authenticated browser acceptance remains pending for the single final round."
         ],
         "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
       },
@@ -5650,7 +5665,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+        "evidence_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
@@ -5671,7 +5686,8 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
           "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
           "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+          "Exact-source focused Social Growth verification passed at c0ce16a20bcdc822b0809dc55c5678a173088867: 9 files / 75 tests across two selections (5 files / 55 tests plus 4 files / 20 tests), covering daily target top-up, product fit/opportunity, duplicate prevention, selected/all approval, tenant scope, and Auto Review context/start/reuse. Authenticated browser acceptance remains pending for the single final round."
         ],
         "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
       },
@@ -5744,7 +5760,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+        "evidence_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowthService.ts",
@@ -5765,7 +5781,8 @@
           "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md",
           "Revalidated at immutable application source 2172c2b44b0acff819d1c2a9f8167d598f439ae8: every test file listed in this requirement passed in the Social Growth suite (22 Vitest files / 111 tests; Companion bridge 1 file / 2 tests).",
           "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests. Run from apps/web: JWT_SECRET=<test-only value> pnpm exec vitest run shared/socialGrowth.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx --reporter=dot.",
-          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+          "Exact-source focused Social Growth verification passed at c0ce16a20bcdc822b0809dc55c5678a173088867: 9 files / 75 tests across two selections (5 files / 55 tests plus 4 files / 20 tests), covering daily target top-up, product fit/opportunity, duplicate prevention, selected/all approval, tenant scope, and Auto Review context/start/reuse. Authenticated browser acceptance remains pending for the single final round."
         ],
         "verification_method": "The focused Social Growth suite revalidates the requirement-specific Page matching, daily-plan, Auto Review, and/or tenant-scope behavior on the exact integrated source. Authenticated browser acceptance is a separate overall acceptance obligation."
       },
@@ -6735,7 +6752,7 @@
     "unresolved": 73
   },
   "schema_version": 1,
-  "updated_at": "2026-12-11T08:10:29.941546Z",
+  "updated_at": "2026-12-11T09:43:39.280867Z",
   "verification": {
     "baseline_issues": [
       "Authenticated real-tenant browser acceptance and screenshots are intentionally deferred to the single final round; the earlier pre-deferral attempt stopped before navigation because the Orca computer sidecar exited with code 1 and no valid authenticated DEV session was available.",
@@ -6778,14 +6795,15 @@
       "Focused Social Growth Vitest selection passed at 2cb9efc5a730febb7ddfb2e9923d9589eccf6397: 7 files / 57 tests (daily count/UI, hashtag matching and filtering, plan policy/service, per-day approval, Auto Review context, automation, and page rendering).",
       "Migration 0479_social_growth_preparation_limit_10 applied to development database smartspec; readback verified the 0–10 CHECK constraint and successful canonical receipt.",
       "git diff --check and task-scoped secret/conflict scan passed before integration.",
-      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md"
+      "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-daily-planning-2026-12-11.md",
+      "Exact-source focused Social Growth plan, product-fit/opportunity, and approval Vitest selections passed at canonical SHA c0ce16a20bcdc822b0809dc55c5678a173088867: 9 files, 75 tests total (5 files / 55 tests plus 4 files / 20 tests); authenticated browser acceptance remains pending for the single final round."
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "2cb9efc5a730febb7ddfb2e9923d9589eccf6397",
+    "sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
     "status": "PARTIAL",
     "task_regressions": []
   }
