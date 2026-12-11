@@ -14,11 +14,11 @@
   "sections_state": {
     "section-01-runner-image-operation": {
       "status": "checkpointed",
-      "next_action": "Runner 0.2.44-dev.5 generated a PNG through SmartAIHub; media.getTask and media.listTasks both returned completed, Media History had one artifact, and the stored bytes were readable. Follow up the queued Dashboard Runner update command and the artifact-ledger durability warning; neither blocked this generation test.",
-      "checkpoint_sha": "8c4bdb369cb35ee069e09e7f1e0312250b04beb4",
-      "merged_main_sha": "8c4bdb369cb35ee069e09e7f1e0312250b04beb4",
+      "next_action": "Auto Review now remains startable with the selected Codex CLI image model; unsupported video start-frame models fall back to prompt-only video generation. Revision c0ce16a20bcdc822b0809dc55c5678a173088867 is deployed to smartaihub.app and public /healthz returned HTTP 200. Ask the user to retest Auto with Codex CLI. Keep the existing Runner update-queue and media artifact-ledger durability gaps open.",
+      "checkpoint_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
+      "merged_main_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "session_id": "codex-cli-media-image-live-test-20261211"
+      "session_id": "codex-cli-auto-review-model-guardrail-20261211"
     },
     "section-02-canonical-job-and-media-task-bridge": {
       "checkpoint_sha": "aa0ad62c62f5bcfd959d58f3491fcc3c48606800",
@@ -42,12 +42,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-11T01:18:41.172123+00:00",
-  "generation": 10,
-  "updated_at": "2026-12-11T07:27:52.093823+00:00",
+  "generation": 11,
+  "updated_at": "2026-12-11T09:33:45.064275+00:00",
   "progress": {
     "active_section": "section-01-runner-image-operation",
-    "next_action": "Runner 0.2.44-dev.5 generated a PNG through SmartAIHub; media.getTask and media.listTasks both returned completed, Media History had one artifact, and the stored bytes were readable. Follow up the queued Dashboard Runner update command and the artifact-ledger durability warning; neither blocked this generation test.",
-    "merged_main_sha": "8c4bdb369cb35ee069e09e7f1e0312250b04beb4",
+    "next_action": "Auto Review now remains startable with the selected Codex CLI image model; unsupported video start-frame models fall back to prompt-only video generation. Revision c0ce16a20bcdc822b0809dc55c5678a173088867 is deployed to smartaihub.app and public /healthz returned HTTP 200. Ask the user to retest Auto with Codex CLI. Keep the existing Runner update-queue and media artifact-ledger durability gaps open.",
+    "merged_main_sha": "c0ce16a20bcdc822b0809dc55c5678a173088867",
     "gaps": [
       "Dashboard-created Runner update command 0c1e87a7-197a-4299-a8cd-7d17a4dc8058 stayed queued because the long-lived WSS control loop does not poll the update queue; dev.5 was installed from a verified signed artifact for the image test.",
       "The generated PNG is readable from managed storage and appears in Media History, while media_task_artifacts remains r2_status=pending without a media_asset registration; confirm whether Runner image artifacts need a separate durable asset projection."
