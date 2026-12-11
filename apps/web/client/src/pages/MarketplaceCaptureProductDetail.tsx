@@ -7366,6 +7366,7 @@ export default function MarketplaceCaptureProductDetail() {
             {conceptSelectionRunId ? (
               <StagedCheckpointReviewSurface
                 runId={conceptSelectionRunId}
+                preferredImageModel={autoStoryboardSelectedImageModel}
                 productName={firstCompactText(
                   item.productName,
                   item.title,

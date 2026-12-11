@@ -1182,6 +1182,7 @@ function StagedShotVideoPreview({
 export function StagedCheckpointReviewPanel(props: {
   runId: string;
   state: StagedReviewState | null | undefined;
+  preferredImageModel?: string;
   productDescription?: string;
   productName?: string;
   productAiCategory?: string;
@@ -1911,7 +1912,10 @@ export function StagedCheckpointReviewPanel(props: {
   const videoModels = videoModelsQuery.data?.models ?? [];
 
   const [selectedImageModel, setSelectedImageModel] = useState<string>(
-    () => loadStoredAutoStoryboardOverrides().imageModel ?? ""
+    () =>
+      props.preferredImageModel?.trim() ||
+      loadStoredAutoStoryboardOverrides().imageModel ||
+      ""
   );
   const [selectedVideoModel, setSelectedVideoModel] = useState<string>(
     () => loadStoredAutoStoryboardOverrides().videoModel ?? ""
@@ -1920,6 +1924,14 @@ export function StagedCheckpointReviewPanel(props: {
   const [lightboxType, setLightboxType] = useState<"image" | "video">("image");
 
   useEffect(() => {
+    const preferredImageModel = props.preferredImageModel?.trim();
+    if (!preferredImageModel) return;
+    setSelectedImageModel(preferredImageModel);
+    persistStoredAutoReviewImageModel(preferredImageModel);
+  }, [props.preferredImageModel]);
+
+  useEffect(() => {
+    if (props.preferredImageModel?.trim()) return;
     if (!imageModelsQuery.data) return;
     const available = new Set(imageModels.map(model => model.id));
     if (selectedImageModel && available.has(selectedImageModel)) return;
@@ -1933,7 +1945,12 @@ export function StagedCheckpointReviewPanel(props: {
     if (!nextModel) return;
     setSelectedImageModel(nextModel);
     persistStoredAutoReviewImageModel(nextModel);
-  }, [imageModelsQuery.data, selectedImageModel, imageModels]);
+  }, [
+    imageModelsQuery.data,
+    selectedImageModel,
+    imageModels,
+    props.preferredImageModel,
+  ]);
 
   useEffect(() => {
     if (!videoModelsQuery.data) return;

@@ -34,6 +34,7 @@ function uiIdempotencyKey(prefix: string, value: string) {
 export function StagedCheckpointReviewSurface(props: {
   runId?: string | null;
   enabled?: boolean;
+  preferredImageModel?: string;
   productDescription?: string;
   productName?: string;
   productAiCategory?: string;
@@ -989,6 +990,7 @@ export function StagedCheckpointReviewSurface(props: {
       <StagedCheckpointReviewPanel
         runId={runId}
         state={state}
+        preferredImageModel={props.preferredImageModel}
         productDescription={props.productDescription}
         productName={props.productName}
         productAiCategory={props.productAiCategory}

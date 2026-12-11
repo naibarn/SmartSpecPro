@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
 import { StagedCheckpointReviewPanel } from "../StagedCheckpointReviewPanel";
+import { AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY } from "@/lib/marketplaceCaptureAutoReviewPreferences";
 
 // UI/UX/a11y audit fixes (two-character-conversation feature) — the "2
 // characters added" nudge (A3) uses Sonner, same convention as the rest of
@@ -55,6 +56,16 @@ vi.mock("@/lib/trpc", () => ({
                 id: "google-banana-2",
                 name: "Google Banana 2",
                 provider: "google",
+              },
+              {
+                id: "seedream/5-5-text-to-image",
+                name: "Seedream 5.5",
+                provider: "kie.ai",
+              },
+              {
+                id: "codex-cli-image-generation",
+                name: "Codex CLI Image Generation",
+                provider: "codex-cli",
               },
               {
                 id: "veo3/generate-veo-3-video-lite",
@@ -142,6 +153,110 @@ function clickAndConfirmGeneration(button: HTMLElement) {
 }
 
 describe("StagedCheckpointReviewPanel", () => {
+  it("uses the parent-selected image model when confirming auto continuation despite stale stored settings", () => {
+    const storageBeforeTest = localStorage.getItem(
+      AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY
+    );
+    const showModalDescriptor = Object.getOwnPropertyDescriptor(
+      HTMLDialogElement.prototype,
+      "showModal"
+    );
+    const closeDescriptor = Object.getOwnPropertyDescriptor(
+      HTMLDialogElement.prototype,
+      "close"
+    );
+    localStorage.setItem(
+      AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY,
+      JSON.stringify({ imageModel: "seedream/5-5-text-to-image" })
+    );
+
+    try {
+      HTMLDialogElement.prototype.showModal = vi.fn(function (
+        this: HTMLDialogElement
+      ) {
+        this.setAttribute("open", "");
+      });
+      HTMLDialogElement.prototype.close = vi.fn(function (
+        this: HTMLDialogElement
+      ) {
+        this.removeAttribute("open");
+      });
+
+      const input = props();
+      input.state = {
+        ...input.state,
+        storyPlan: {
+          ...input.state.storyPlan,
+          planRevision: 1,
+          conceptOptions: [
+            {
+              conceptId: "idea-1",
+              title: "ใช้ระหว่างเดินทาง",
+              angle: "เล่าจากกิจวัตรจริง",
+              storySummary: "แสดงวิธีใช้สินค้าในกิจวัตรประจำวัน",
+              dialoguePreview: "พิม: หยิบใช้สะดวกดีนะ\nนัท: พกติดตัวได้ง่ายเลย",
+            },
+          ],
+        },
+        checkpoints: [
+          { ...baseCheckpoint, kind: "story_plan", state: "awaiting" },
+        ],
+      };
+
+      render(
+        <StagedCheckpointReviewPanel
+          {...input}
+          preferredImageModel="codex-cli-image-generation"
+        />
+      );
+
+      expect(screen.getByLabelText("โมเดล AI สร้างภาพ")).toHaveValue(
+        "codex-cli-image-generation"
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: /ยืนยันแนวคิดนี้และร่าง/i })
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "อัตโนมัติจนถึง Prompt วิดีโอ" })
+      );
+
+      expect(input.onRetry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          stage: "story",
+          autoContinue: true,
+          imageModel: "codex-cli-image-generation",
+        })
+      );
+    } finally {
+      if (storageBeforeTest === null) {
+        localStorage.removeItem(AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY);
+      } else {
+        localStorage.setItem(
+          AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY,
+          storageBeforeTest
+        );
+      }
+      if (showModalDescriptor) {
+        Object.defineProperty(
+          HTMLDialogElement.prototype,
+          "showModal",
+          showModalDescriptor
+        );
+      } else {
+        Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+      }
+      if (closeDescriptor) {
+        Object.defineProperty(
+          HTMLDialogElement.prototype,
+          "close",
+          closeDescriptor
+        );
+      } else {
+        Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+      }
+    }
+  });
+
   it("explains and resumes a stale automatic continuation", () => {
     const input = props();
     const onResumeAutoContinuation = vi.fn();
