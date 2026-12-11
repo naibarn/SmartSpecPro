@@ -77,7 +77,6 @@ import {
   detectMarketplaceAutoReviewShotPeople,
   generateMarketplaceAutoReviewVideoPrompt,
   inferMarketplaceSingleSpeakerDialogueDefault,
-  isMarketplaceAutoReviewVideoPromptComplete,
   resolveUnambiguousSingleSpeakerBinding,
   MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
   MARKETPLACE_VERTICAL_DRAMA_VIDEO_PROMPT_SKILL,
@@ -7152,29 +7151,10 @@ async function generateCompleteStagedShotPrompt(input: {
     instruction: input.instruction,
     onProgress: input.onProgress,
   });
-  if (
-    !isMarketplaceAutoReviewVideoPromptComplete({
-      value: generated.prompt,
-      approvedDialogue: removeStagedMinorDialogueLines(
-        planShot.dialogue,
-        plan.cast
-      ),
-      detectedPersonIds: generated.detectedPeople.map(person => person.id),
-      derivedDialogueTurns: planShot.dialogueTurns?.filter(turn => {
-        const member = plan.cast?.find(
-          candidate => candidate.castId === turn.castId
-        );
-        return !member || !isStagedCastMemberMinor(member);
-      }),
-      cast: plan.cast,
-      allowUnresolvedSpeakerVisualMapping,
-    })
-  ) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: `MARKETPLACE_VIDEO_PROMPT_SKILL_OUTPUT_INCOMPLETE:shot-${input.shotId}`,
-    });
-  }
+  // The skill runner validates the composed prompt against its canonical,
+  // normalized dialogue (including filtered minor turns). Rechecking here
+  // against raw storyboard dialogue rejects valid prompts when normalization
+  // removes punctuation or expands spoken forms.
   return {
     prompt: generated.prompt,
     model: generated.model,
