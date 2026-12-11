@@ -4163,6 +4163,21 @@
       "spec_id": "328"
     },
     {
+      "authority": "ACTIVE_CANONICAL",
+      "confidence": "LOW",
+      "declared_claim_count": 11,
+      "next_action": "Revalidate the 70 older stale requirement rows against the current Spec/source, then perform the one authenticated real-data, responsive, and screenshot acceptance round. Keep the 9 browser/runtime validation requirements pending until that single final round; do not claim overall SPEC completion.",
+      "path": "specs/feature/330-smartaihub-social-growth-intelligence",
+      "priority": "R4_STATUS_CLAIM",
+      "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
+      "reference_counts": {
+        "DOCUMENTATION_OR_CONFIG": 0,
+        "SOURCE": 0,
+        "TEST": 0
+      },
+      "spec_id": "330"
+    },
+    {
       "authority": "UNRESOLVED",
       "confidence": "UNRESOLVED",
       "declared_claim_count": 0,
@@ -5540,11 +5555,11 @@
       "spec_id": "328"
     },
     {
-      "confidence": "MEDIUM",
+      "confidence": "LOW",
       "decision": "VALIDATION_ONLY",
       "path": "specs/feature/330-smartaihub-social-growth-intelligence",
       "priority": "P2",
-      "rationale": "Keep the 9 authenticated real-data, responsive, and screenshot requirements VALIDATION_PENDING. The Social Growth overview SQL failure is fixed and deployed; complete the single final browser acceptance round when an authorized DEV session and functioning browser capability are available.",
+      "rationale": "Revalidate the 70 older stale requirement rows against the current Spec/source, then perform the one authenticated real-data, responsive, and screenshot acceptance round. Keep the 9 browser/runtime validation requirements pending until that single final round; do not claim overall SPEC completion.",
       "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
       "spec_id": "330"
     },

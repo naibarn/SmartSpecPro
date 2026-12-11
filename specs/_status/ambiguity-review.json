@@ -1,5 +1,5 @@
 {
-  "record_count": 362,
+  "record_count": 363,
   "records": [
     {
       "acceptance": "UNKNOWN",
@@ -121933,6 +121933,717 @@
       "title": "Auto Review Creative Production and Non-Blocking Quality Review",
       "true_blockers": 0,
       "verification": "PASS"
+    },
+    {
+      "acceptance": "PARTIAL",
+      "authority": "ACTIVE_CANONICAL",
+      "canonical_sha": "2172c2b44b0acff819d1c2a9f8167d598f439ae8",
+      "completion_eligible": false,
+      "completion_reasons": [
+        "reconciliation confidence is LOW or UNRESOLVED",
+        "lifecycle has not reached implementation completion",
+        "requirement REQ-F250105D821C is STALE_EVIDENCE",
+        "requirement REQ-405D9FBDFC53 is STALE_EVIDENCE",
+        "requirement REQ-AB3B0D62BBC7 is STALE_EVIDENCE",
+        "requirement REQ-854A35D7CE45 is STALE_EVIDENCE",
+        "requirement REQ-2194BE198221 is STALE_EVIDENCE",
+        "requirement REQ-4371310D500F is STALE_EVIDENCE",
+        "requirement REQ-ABB4A2404214 is STALE_EVIDENCE",
+        "requirement REQ-45CAE3091E86 is STALE_EVIDENCE",
+        "requirement REQ-D1D01FC55F8F is STALE_EVIDENCE",
+        "requirement REQ-114015F4338D is STALE_EVIDENCE",
+        "requirement REQ-4D405E338581 is STALE_EVIDENCE",
+        "requirement REQ-5AEC74EEF7C1 is STALE_EVIDENCE",
+        "requirement REQ-C5C686A315C9 is STALE_EVIDENCE",
+        "requirement REQ-7052FC9F8566 is STALE_EVIDENCE",
+        "requirement REQ-403CFD688760 is STALE_EVIDENCE",
+        "requirement REQ-6CDA35790DD2 is STALE_EVIDENCE",
+        "requirement REQ-C8D57C094922 is STALE_EVIDENCE",
+        "requirement REQ-E1E02BBF53C6 is STALE_EVIDENCE",
+        "requirement REQ-A250B0721EEF is STALE_EVIDENCE",
+        "requirement REQ-E9D75636C6A9 is STALE_EVIDENCE",
+        "requirement REQ-440AE2FEB42C is STALE_EVIDENCE",
+        "requirement REQ-522864836538 is STALE_EVIDENCE",
+        "requirement REQ-15633E274B0A is STALE_EVIDENCE",
+        "requirement REQ-043BF958B011 is STALE_EVIDENCE",
+        "requirement REQ-0C2DFDF19C9F is STALE_EVIDENCE",
+        "requirement REQ-1224281570D1 is STALE_EVIDENCE",
+        "requirement REQ-0C33796F9FE6 is STALE_EVIDENCE",
+        "requirement REQ-6164716AFA53 is STALE_EVIDENCE",
+        "requirement REQ-B0B2F107D2AB is STALE_EVIDENCE",
+        "requirement REQ-472500A23B0F is STALE_EVIDENCE",
+        "requirement REQ-C1A7F60287A6 is VALIDATION_PENDING",
+        "requirement REQ-894D374ADD35 is VALIDATION_PENDING",
+        "requirement REQ-75330D80201F is STALE_EVIDENCE",
+        "requirement REQ-CAB23F55FD82 is STALE_EVIDENCE",
+        "requirement REQ-4822C83D3FF2 is STALE_EVIDENCE",
+        "requirement REQ-19B6FDAA149C is STALE_EVIDENCE",
+        "requirement REQ-0FCCBBA3016D is STALE_EVIDENCE",
+        "requirement REQ-F7751F1F2C9A is STALE_EVIDENCE",
+        "requirement REQ-E7637C44F797 is STALE_EVIDENCE",
+        "requirement REQ-8389AC6947E7 is STALE_EVIDENCE",
+        "requirement REQ-D7153E178069 is STALE_EVIDENCE",
+        "requirement REQ-3BBEE1CAC893 is STALE_EVIDENCE",
+        "requirement REQ-AD9C54A89212 is STALE_EVIDENCE",
+        "requirement REQ-79D5C12F3ECF is STALE_EVIDENCE",
+        "requirement REQ-4919EA1A23C0 is STALE_EVIDENCE",
+        "requirement REQ-4BCF0B36C392 is STALE_EVIDENCE",
+        "requirement REQ-ABED55ECA076 is STALE_EVIDENCE",
+        "requirement REQ-8D19239D3B8D is STALE_EVIDENCE",
+        "requirement REQ-3D990577FA1B is STALE_EVIDENCE",
+        "requirement REQ-F7D13EBBA6DC is STALE_EVIDENCE",
+        "requirement REQ-F2C9D70054E4 is STALE_EVIDENCE",
+        "requirement REQ-13E674F8B996 is STALE_EVIDENCE",
+        "requirement REQ-9CF29EFBD943 is STALE_EVIDENCE",
+        "requirement REQ-307984D06DF8 is STALE_EVIDENCE",
+        "requirement REQ-404E1E0DEE01 is STALE_EVIDENCE",
+        "requirement REQ-AC62ED1BD737 is VALIDATION_PENDING",
+        "requirement REQ-1E3F05C879AF is VALIDATION_PENDING",
+        "requirement REQ-7399F9619173 is STALE_EVIDENCE",
+        "requirement REQ-635CB6E380C7 is STALE_EVIDENCE",
+        "requirement REQ-11BB42675E02 is STALE_EVIDENCE",
+        "requirement REQ-B4296E1D9E85 is STALE_EVIDENCE",
+        "requirement REQ-7F9E55A5B281 is STALE_EVIDENCE",
+        "requirement REQ-0A93183A10CF is STALE_EVIDENCE",
+        "requirement REQ-38958ED11CB8 is VALIDATION_PENDING",
+        "requirement REQ-30EEC7F4BC22 is VALIDATION_PENDING",
+        "requirement REQ-7C68C649CDA1 is VALIDATION_PENDING",
+        "requirement REQ-410E8E6907A5 is STALE_EVIDENCE",
+        "requirement REQ-8327ECB0024B is STALE_EVIDENCE",
+        "requirement REQ-66D298DD87B3 is STALE_EVIDENCE",
+        "requirement REQ-454955BC2B8A is STALE_EVIDENCE",
+        "requirement REQ-C565DB00298C is STALE_EVIDENCE",
+        "requirement REQ-940887B4A566 is STALE_EVIDENCE",
+        "requirement REQ-613798FB66D6 is STALE_EVIDENCE",
+        "requirement REQ-9662B24F9BF1 is STALE_EVIDENCE",
+        "requirement REQ-41026680CD3F is STALE_EVIDENCE",
+        "requirement REQ-57B02DE39E9E is VALIDATION_PENDING",
+        "requirement REQ-0B2F6523C722 is STALE_EVIDENCE",
+        "requirement REQ-45767D4CD228 is STALE_EVIDENCE",
+        "requirement REQ-946957D0144B is VALIDATION_PENDING",
+        "required verification evidence is missing",
+        "required acceptance evidence is missing"
+      ],
+      "confidence": "LOW",
+      "configured_root": "specs/feature",
+      "continuation": "VALIDATION_ONLY",
+      "current_reference_counts": {
+        "DOCUMENTATION_OR_CONFIG": 0,
+        "SOURCE": 0,
+        "TEST": 0
+      },
+      "declared_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-runtime-data-audit: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-runtime-data-audit",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-versioned-page-context: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-versioned-page-context",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-source-read-models-and-coverage: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-source-read-models-and-coverage",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-tenant-api-and-growth-ui: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-tenant-api-and-growth-ui",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-05-dev-migration-deploy-and-evidence: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-05-dev-migration-deploy-and-evidence",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-06-product-keyword-intelligence: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-06-product-keyword-intelligence",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-07-daily-content-planning: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-07-daily-content-planning",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-08-auto-review-context-and-preparation: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-08-auto-review-context-and-preparation",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-09-continuous-feedback-and-automation: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-09-continuous-feedback-and-automation",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-10-final-validation-and-acceptance: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-10-final-validation-and-acceptance",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "DECLARED_STATUS",
+          "confidence": "LOW",
+          "excerpt": "status: IMPLEMENTATION_COMPLETE — FINAL_AUTHENTICATED_ACCEPTANCE_PENDING",
+          "line": 7,
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+          "source_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
+          "value": "IMPLEMENTATION_COMPLETE — FINAL_AUTHENTICATED_ACCEPTANCE_PENDING"
+        }
+      ],
+      "declared_relationship_claims": [],
+      "declared_status_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "DECLARED_STATUS",
+          "confidence": "LOW",
+          "excerpt": "status: IMPLEMENTATION_COMPLETE — FINAL_AUTHENTICATED_ACCEPTANCE_PENDING",
+          "line": 7,
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+          "source_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
+          "value": "IMPLEMENTATION_COMPLETE — FINAL_AUTHENTICATED_ACCEPTANCE_PENDING"
+        }
+      ],
+      "deployment": "PASS",
+      "digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
+      "disposition": "ACTIVE_CANONICAL",
+      "evidence_freshness": "FRESH",
+      "implementation_last_touched_at": null,
+      "last_reconciled": "2026-12-11T01:10:44.902762Z",
+      "lifecycle": "VALIDATION_PENDING",
+      "next_action": "Revalidate the 70 older stale requirement rows against the current Spec/source, then perform the one authenticated real-data, responsive, and screenshot acceptance round. Keep the 9 browser/runtime validation requirements pending until that single final round; do not claim overall SPEC completion.",
+      "path": "specs/feature/330-smartaihub-social-growth-intelligence",
+      "primary_blocker": {
+        "evidence": [
+          "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
+        ],
+        "id": "SPEC330_FINAL_AUTHENTICATED_BROWSER_ACCEPTANCE",
+        "kind": "WAITING_CAPABILITY",
+        "next_action": "When a functioning authorized computer/browser provider and valid authenticated DEV session are available, run the required authenticated real-data UI/API and responsive screenshot check once. Do not change credentials or 2FA.",
+        "status": "OPEN",
+        "summary": "The single final browser attempt stopped before navigation: Orca computer sidecar exited with code 1 and accessibility/screenshots are unsupported; no authenticated DEV session or real-data screenshot was obtained."
+      },
+      "problem": null,
+      "record_key": "canonical:specs/feature/330-smartaihub-social-growth-intelligence",
+      "record_kind": "CANONICAL_SPEC",
+      "relationship_claims": [],
+      "relationships": {
+        "duplicate_ids": [],
+        "duplicate_revisions": []
+      },
+      "relevance_assessment": {
+        "active_references": [],
+        "conflict_duplication_risk": "UNASSESSED",
+        "current_architecture_fit": "UNASSESSED",
+        "current_product_relevance": "UNASSESSED",
+        "current_runtime_dependency": "NO_DIRECT_REFERENCE_FOUND",
+        "declared_claims": [
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-01-runtime-data-audit: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-01-runtime-data-audit",
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+            "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-02-versioned-page-context: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-02-versioned-page-context",
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+            "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-03-source-read-models-and-coverage: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-03-source-read-models-and-coverage",
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+            "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-04-tenant-api-and-growth-ui: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-04-tenant-api-and-growth-ui",
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+            "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-05-dev-migration-deploy-and-evidence: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-05-dev-migration-deploy-and-evidence",
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+            "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-06-product-keyword-intelligence: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-06-product-keyword-intelligence",
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+            "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-07-daily-content-planning: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-07-daily-content-planning",
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+            "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-08-auto-review-context-and-preparation: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-08-auto-review-context-and-preparation",
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+            "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-09-continuous-feedback-and-automation: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-09-continuous-feedback-and-automation",
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+            "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "SECTION_STATUS_ASSERTION",
+            "commit_hash": null,
+            "commit_hash_length": 0,
+            "confidence": "LOW",
+            "excerpt": "sections_state.section-10-final-validation-and-acceptance: checkpointed; commit_hash=missing",
+            "line": null,
+            "section": "section-10-final-validation-and-acceptance",
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+            "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "value": "checkpointed"
+          },
+          {
+            "authority": "AUTHOR_ASSERTION_CANDIDATE",
+            "claim_kind": "DECLARED_STATUS",
+            "confidence": "LOW",
+            "excerpt": "status: IMPLEMENTATION_COMPLETE — FINAL_AUTHENTICATED_ACCEPTANCE_PENDING",
+            "line": 7,
+            "source": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+            "source_digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
+            "value": "IMPLEMENTATION_COMPLETE — FINAL_AUTHENTICATED_ACCEPTANCE_PENDING"
+          }
+        ],
+        "deployment_reality": "UNVERIFIED",
+        "evidence": [
+          {
+            "digest": "b2190d8f4bc54da4876422fdf7cd78553ff5e6e3903626fa18a41f60fd2fb8bd",
+            "kind": "NORMATIVE_SPEC",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+          },
+          {
+            "digest": "6b6c773cd8332b374c10cf066d7bace673623360d8487d6d45fbfbbf5574fa40",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/claude-plan.md"
+          },
+          {
+            "digest": "0a717cb43f42deaa3bb798b90065aa1ec95eceebcf86d0a6f967f20d678dc862",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/claude-spec.md"
+          },
+          {
+            "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/.deep_implement_state.lock"
+          },
+          {
+            "digest": "dbc8b46a368f153cebe316e8ff42abd7143a9b697a87a93d18cb7c5dd272865b",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/HANDOFF.md"
+          },
+          {
+            "digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json"
+          },
+          {
+            "digest": "61f7098beb74f1ab58a9d17da873508459a12b152c250131c71274ecd569e0f6",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-acceptance-attempt-2026-12-11.md"
+          },
+          {
+            "digest": "4cd33201086d3bccc576330376a11958192eede07ab634b19f59ba5cf1c302e0",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/final-runtime-evidence-2026-12-10.md"
+          },
+          {
+            "digest": "104c9b58ee9792e906fdcb51b9279fa7902190925e39fb8387e04b42309cec91",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/growth-tabs-ui-evidence-2026-12-11.md"
+          },
+          {
+            "digest": "87af52d53265acc9f3aeb6cf6e441dfc04141baad9a8472f8971e853ef722297",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/handoff_history.jsonl"
+          },
+          {
+            "digest": "04e5b7c608f6dd090f8377f4b5c8ee4dd90df75f2bbb71315558fe1aede14b20",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/non-browser-evidence-2026-12-11.md"
+          },
+          {
+            "digest": "474976e360eb5ab33a9ca8921d3fc75c3dcc5d2f56e0363f81783c2dee2a5957",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/phase-1-runtime-evidence-2026-12-10.md"
+          },
+          {
+            "digest": "5448e842ed205b5ac24ea2c4691d4a92ed4f75f7e5296f4f44b534a7205bb3d8",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/runtime-data-coverage-2026-12-10.md"
+          },
+          {
+            "digest": "173039df9e4d3e3f87a821b8589fb1052be2f679c70be4b558e5adfe5d3fbaa7",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/social-growth-overview-loading-fix-2026-12-11.md"
+          },
+          {
+            "digest": "720000696f8d48cd68b8953d8e240f1b2833d1bfb7b757384cf6605a20c738e0",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/index.md"
+          },
+          {
+            "digest": "8d93d7d946d8c42c770f1c8e0b4e0412382a65e78f545757483b92eb6d6a53b4",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-01-runtime-data-audit.md"
+          },
+          {
+            "digest": "6eacac5944589bde7b57b214215d32f55df67d11e8245315d99a38c7770c5b5e",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-02-versioned-page-context.md"
+          },
+          {
+            "digest": "4fe4a3e03fa7bc31c695e311be2d34cc668ccdd61170025af6af4d63e3a698e7",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-03-source-read-models-and-coverage.md"
+          },
+          {
+            "digest": "a5aa417daa79a07a1a647b162e984b9b68b74ada9430c28730e8b6fade19f1f0",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-04-tenant-api-and-growth-ui.md"
+          },
+          {
+            "digest": "6f0d939c655fde235b57f7d5fda5ee39062cd46771e868f65e71839e39f7e751",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-05-dev-migration-deploy-and-evidence.md"
+          },
+          {
+            "digest": "12b2ca31e61e779d9d9ed3bf9dd01add9d16ed0b4d2502cabe2cbe86230c8a94",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-06-product-keyword-intelligence.md"
+          },
+          {
+            "digest": "d2b40ba87b44aec3025adebe87bf89850d71e7109de229e2eb31db5e9cb79e23",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-07-daily-content-planning.md"
+          },
+          {
+            "digest": "f3b240369de0a16175e09e8bff09d747502b4a6f85e57f4a99def8ec9b0d7089",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-08-auto-review-context-and-preparation.md"
+          },
+          {
+            "digest": "7ef1701007596c6120c6aa1f051882d437951ef369a446f9764d80cc1ee50c66",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-09-continuous-feedback-and-automation.md"
+          },
+          {
+            "digest": "eb0595ec15bc6a99c2510ff7f4a38b096560d2c981a49640441fd49dc987be11",
+            "kind": "SUPPORTING_ARTIFACT",
+            "path": "specs/feature/330-smartaihub-social-growth-intelligence/sections/section-10-final-validation-and-acceptance.md"
+          }
+        ],
+        "implementation_equivalence": "UNASSESSED",
+        "residual_requirements": [],
+        "security_data_compliance_obligations": "REVIEW_REQUIRED",
+        "successor_or_supersession": "UNASSESSED"
+      },
+      "requirements": {
+        "open": 79,
+        "pass": 2,
+        "total": 81
+      },
+      "review_priority": "R4_STATUS_CLAIM",
+      "revision": "1.0",
+      "root_kind": "CANONICAL",
+      "section_status_claims": [
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-01-runtime-data-audit: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-01-runtime-data-audit",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-02-versioned-page-context: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-02-versioned-page-context",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-03-source-read-models-and-coverage: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-03-source-read-models-and-coverage",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-04-tenant-api-and-growth-ui: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-04-tenant-api-and-growth-ui",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-05-dev-migration-deploy-and-evidence: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-05-dev-migration-deploy-and-evidence",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-06-product-keyword-intelligence: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-06-product-keyword-intelligence",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-07-daily-content-planning: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-07-daily-content-planning",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-08-auto-review-context-and-preparation: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-08-auto-review-context-and-preparation",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-09-continuous-feedback-and-automation: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-09-continuous-feedback-and-automation",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        },
+        {
+          "authority": "AUTHOR_ASSERTION_CANDIDATE",
+          "claim_kind": "SECTION_STATUS_ASSERTION",
+          "commit_hash": null,
+          "commit_hash_length": 0,
+          "confidence": "LOW",
+          "excerpt": "sections_state.section-10-final-validation-and-acceptance: checkpointed; commit_hash=missing",
+          "line": null,
+          "section": "section-10-final-validation-and-acceptance",
+          "source": "specs/feature/330-smartaihub-social-growth-intelligence/implementation/deep_implement_config.json",
+          "source_digest": "bff195df8006a89145839d7cd5bd823171a2e5b6d98c5c25d3b8e65cafce6c49",
+          "value": "checkpointed"
+        }
+      ],
+      "slug": "330-smartaihub-social-growth-intelligence",
+      "spec_created_at": "2026-12-10T15:53:54+07:00",
+      "spec_id": "330",
+      "spec_last_changed_at": "2026-12-10T15:53:54+07:00",
+      "spec_path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md",
+      "successors": [],
+      "title": "Social Growth Intelligence and Continuous Content Development",
+      "true_blockers": 0,
+      "verification": "PARTIAL"
     },
     {
       "acceptance": "UNKNOWN",
