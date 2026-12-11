@@ -40,9 +40,21 @@ const ANALYTICS_SOURCE_LABEL_KEYS: Record<string, string> = {
   social_page_analytics_daily: "growth.readiness.source.pageAnalytics",
   social_post_analytics_snapshots: "growth.readiness.source.postSnapshots",
 };
+const SOCIAL_POST_STATUS_LABEL_KEYS: Record<string, string> = {
+  draft: "growth.memory.statusValue.draft",
+  scheduled: "growth.memory.statusValue.scheduled",
+  publishing: "growth.memory.statusValue.publishing",
+  reconciling: "growth.memory.statusValue.reconciling",
+  needs_action: "growth.memory.statusValue.needs_action",
+  manual_handoff: "growth.memory.statusValue.manual_handoff",
+  published: "growth.memory.statusValue.published",
+  failed: "growth.memory.statusValue.failed",
+  cancelled: "growth.memory.statusValue.cancelled",
+  canceled: "growth.memory.statusValue.canceled",
+};
 
 function normalizeKeywordForClipboard(keyword: string): string {
-  return keyword.replace(/^#+/u, "").trim();
+  return keyword.trim().replace(/^#+\s*/u, "").trim();
 }
 
 function formatNumber(value: number | null | undefined, digits = 0): string {
@@ -154,9 +166,7 @@ export default function SocialGrowth() {
   const [selectedKeywordIds, setSelectedKeywordIds] = useState<Set<string>>(
     () => new Set()
   );
-  const [selectedPageHypothesisIds, setSelectedPageHypothesisIds] = useState<
-    Set<string>
-  >(() => new Set());
+  const [copiedPageHypothesisId, setCopiedPageHypothesisId] = useState("");
   const [pageKeywordResearchTask, setPageKeywordResearchTask] = useState<{
     pageId: number;
     requestId: string;
@@ -187,6 +197,9 @@ export default function SocialGrowth() {
   const [automationDailyLimit, setAutomationDailyLimit] = useState(0);
   const [automationDailyBudget, setAutomationDailyBudget] = useState(0);
   const [automationMessage, setAutomationMessage] = useState("");
+  const [automationMessageStatus, setAutomationMessageStatus] = useState<
+    "error" | "success" | "info"
+  >("info");
   const pendingPlanRequestId = useRef<string | null>(null);
   const completedPageKeywordTaskId = useRef("");
 
@@ -200,7 +213,7 @@ export default function SocialGrowth() {
     setShowAllPageKeywords(false);
     setExpandedPageKeywordId("");
     setActiveProductTab("keywords");
-    setSelectedPageHypothesisIds(new Set());
+    setCopiedPageHypothesisId("");
     setPageKeywordResearchMessage("");
     setPageKeywordResearchFailed(false);
     setPageKeywordActionMessage("");
@@ -267,22 +280,36 @@ export default function SocialGrowth() {
     { pageId },
     { enabled: pageId > 0 }
   );
+  const automationSettingsReady =
+    automationSettingsQuery.data?.pageId === pageId;
   const saveAutomationSettingsMutation =
     trpc.socialGrowth.saveAutomationSettings.useMutation({
-      onSuccess: async () => {
+      onSuccess: async settings => {
+        setAutomationEnabled(settings.enabled);
+        setAutomationPrepareContent(settings.prepareContent);
+        setAutomationDailyLimit(settings.maxPreparationsPerDay);
+        setAutomationDailyBudget(settings.maxEstimatedCreditsPerDay);
         setAutomationMessage(t("growth.automation.saved"));
+        setAutomationMessageStatus("success");
         await automationSettingsQuery.refetch();
       },
-      onError: () => setAutomationMessage(t("growth.automation.saveFailed")),
+      onError: () => {
+        setAutomationMessage(t("growth.automation.saveFailed"));
+        setAutomationMessageStatus("error");
+      },
     });
   useEffect(() => {
     const settings = automationSettingsQuery.data;
-    if (!settings) return;
+    if (!settings || settings.pageId !== pageId) return;
     setAutomationEnabled(settings.enabled);
     setAutomationPrepareContent(settings.prepareContent);
     setAutomationDailyLimit(settings.maxPreparationsPerDay);
     setAutomationDailyBudget(settings.maxEstimatedCreditsPerDay);
-  }, [automationSettingsQuery.data]);
+  }, [automationSettingsQuery.data, pageId]);
+  useEffect(() => {
+    setAutomationMessage("");
+    setAutomationMessageStatus("info");
+  }, [pageId]);
   const generateDailyPlanMutation =
     trpc.socialGrowth.generateDailyPlan.useMutation({
       onSuccess: async () => {
@@ -391,7 +418,7 @@ export default function SocialGrowth() {
             )
           );
           setPageKeywordResearchFailed(false);
-          setSelectedPageHypothesisIds(new Set());
+          setCopiedPageHypothesisId("");
         }
       },
       onError: (_error, variables) => {
@@ -408,9 +435,7 @@ export default function SocialGrowth() {
       onSuccess: async (result, variables) => {
         if (result.status !== "completed") return;
         if (variables.pageId === pageId) {
-          setSelectedPageHypothesisIds(
-            new Set(result.recommendations.map(item => item.id))
-          );
+          setCopiedPageHypothesisId("");
           setPageKeywordResearchMessage(
             t("growth.pageKeywordResearch.completed", {
               count: result.recommendations.length,
@@ -646,15 +671,6 @@ export default function SocialGrowth() {
     });
   }
 
-  function togglePageHypothesisSelection(id: string) {
-    setSelectedPageHypothesisIds(current => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else if (next.size < 12) next.add(id);
-      return next;
-    });
-  }
-
   function generatePageKeywordRecommendations() {
     const requestId = window.crypto.randomUUID();
     completedPageKeywordTaskId.current = "";
@@ -669,17 +685,13 @@ export default function SocialGrowth() {
     });
   }
 
-  async function copySelectedPageHypotheses() {
-    const selected = (pageKeywordHypothesesQuery.data ?? [])
-      .filter(item => selectedPageHypothesisIds.has(item.id))
-      .map(item => normalizeKeywordForClipboard(item.keyword))
-      .filter(Boolean);
-    if (!selected.length) return;
+  async function copyPageHypothesis(id: string, keyword: string) {
+    const normalizedKeyword = normalizeKeywordForClipboard(keyword);
+    if (!normalizedKeyword) return;
     try {
-      await navigator.clipboard.writeText(selected.join("\n"));
-      setPageKeywordActionMessage(
-        t("growth.pageKeywordResearch.copied", { count: selected.length })
-      );
+      await navigator.clipboard.writeText(normalizedKeyword);
+      setCopiedPageHypothesisId(id);
+      setPageKeywordActionMessage("");
     } catch {
       setPageKeywordActionMessage(t("growth.pageKeywordResearch.copyFailed"));
     }
@@ -782,6 +794,7 @@ export default function SocialGrowth() {
     if (!pageId) return;
     pendingPlanRequestId.current ??= window.crypto.randomUUID();
     setDailyPlanMessage("");
+    generateDailyPlanMutation.reset();
     generateDailyPlanMutation.mutate({
       pageId,
       requestId: pendingPlanRequestId.current,
@@ -789,8 +802,36 @@ export default function SocialGrowth() {
     });
   }
 
+  function reloadDailyPlanData() {
+    generateDailyPlanMutation.reset();
+    updateDailyActionMutation.reset();
+    setDailyPlanMessage("");
+    void Promise.all([
+      pageQuery.refetch(),
+      overviewQuery.refetch(),
+      dailyPlanQuery.refetch(),
+      productOpportunitiesQuery.refetch(),
+    ]);
+  }
+
+  function reloadProductData() {
+    void Promise.all([pageQuery.refetch(), productOpportunitiesQuery.refetch()]);
+  }
+
   function saveAutomationSettings() {
     setAutomationMessage("");
+    setAutomationMessageStatus("info");
+    saveAutomationSettingsMutation.reset();
+    if (
+      automationEnabled &&
+      (!automationPrepareContent ||
+        automationDailyLimit < 1 ||
+        automationDailyBudget < 1)
+    ) {
+      setAutomationMessage(t("growth.automation.enableRequirements"));
+      setAutomationMessageStatus("error");
+      return;
+    }
     saveAutomationSettingsMutation.mutate({
       pageId,
       enabled: automationEnabled,
@@ -1645,27 +1686,56 @@ export default function SocialGrowth() {
                         <Text type="supporting">
                           {t("growth.dailyPlan.description")}
                         </Text>
+                        <Text type="supporting">
+                          {t("growth.dailyPlan.howToUse")}
+                        </Text>
                         {dailyPlanQuery.isLoading ? (
                           <Text type="supporting">
                             {t("growth.dailyPlan.loading")}
                           </Text>
                         ) : null}
                         {dailyPlanQuery.isError ? (
-                          <Text type="supporting">
-                            {t("growth.dailyPlan.loadFailed")}
-                          </Text>
+                          <Banner
+                            status="error"
+                            title={t("growth.dailyPlan.loadFailed")}
+                            endContent={
+                              <Button
+                                label={t("growth.dailyPlan.retryData")}
+                                variant="secondary"
+                                onClick={reloadDailyPlanData}
+                              />
+                            }
+                          />
                         ) : null}
                         {generateDailyPlanMutation.isError ? (
-                          <Text type="supporting">
-                            {t("growth.dailyPlan.generateFailed")}
-                          </Text>
+                          <Banner
+                            status="error"
+                            title={t("growth.dailyPlan.generateFailed")}
+                            endContent={
+                              <Button
+                                label={t("growth.dailyPlan.retryData")}
+                                variant="secondary"
+                                onClick={reloadDailyPlanData}
+                              />
+                            }
+                          />
                         ) : null}
                         {updateDailyActionMutation.isError ? (
-                          <Text type="supporting">
-                            {t("growth.dailyPlan.actionUpdateFailed")}
-                          </Text>
+                          <Banner
+                            status="error"
+                            title={t("growth.dailyPlan.actionUpdateFailed")}
+                            endContent={
+                              <Button
+                                label={t("growth.dailyPlan.retryData")}
+                                variant="secondary"
+                                onClick={reloadDailyPlanData}
+                              />
+                            }
+                          />
                         ) : null}
-                        {dailyPlanMessage ? (
+                        {dailyPlanMessage &&
+                        !generateDailyPlanMutation.isError &&
+                        !updateDailyActionMutation.isError ? (
                           <Text type="supporting">{dailyPlanMessage}</Text>
                         ) : null}
                         {dailyPlan ? (
@@ -2178,16 +2248,42 @@ export default function SocialGrowth() {
                         <Text type="supporting">
                           {t("growth.automation.description")}
                         </Text>
-                        {automationSettingsQuery.isLoading ? (
+                        {!automationSettingsQuery.isError &&
+                        (automationSettingsQuery.isLoading ||
+                          !automationSettingsReady) ? (
                           <Text type="supporting">
                             {t("growth.automation.loading")}
                           </Text>
                         ) : null}
                         {automationSettingsQuery.isError ? (
-                          <Text type="supporting">
-                            {t("growth.automation.loadFailed")}
-                          </Text>
+                          <Banner
+                            status="error"
+                            title={t("growth.automation.loadFailed")}
+                            endContent={
+                              <Button
+                                label={t("growth.automation.retryLoad")}
+                                variant="secondary"
+                                onClick={() =>
+                                  void automationSettingsQuery.refetch()
+                                }
+                              />
+                            }
+                          />
                         ) : null}
+                        {automationSettingsReady ? (
+                          <>
+                            <Banner
+                              status={
+                                automationSettingsQuery.data!.configured
+                                  ? "success"
+                                  : "info"
+                              }
+                              title={t(
+                                automationSettingsQuery.data!.configured
+                                  ? "growth.automation.savedSettings"
+                                  : "growth.automation.defaultSettings"
+                              )}
+                            />
                         <CheckboxInput
                           label={t("growth.automation.enabled")}
                           value={automationEnabled}
@@ -2236,7 +2332,10 @@ export default function SocialGrowth() {
                           />
                         </HStack>
                         {automationMessage ? (
-                          <Text type="supporting">{automationMessage}</Text>
+                          <Banner
+                            status={automationMessageStatus}
+                            title={automationMessage}
+                          />
                         ) : null}
                         {automationSettingsQuery.data ? (
                           <VStack gap={1}>
@@ -2270,6 +2369,8 @@ export default function SocialGrowth() {
                               />
                             ) : null}
                           </VStack>
+                        ) : null}
+                          </>
                         ) : null}
                       </VStack>
                     </Card>
@@ -2477,6 +2578,11 @@ export default function SocialGrowth() {
                                       evidenceText: t(
                                         "growth.pageKeywordResearch.hypothesis"
                                       ),
+                                      copyLabel: t(
+                                        copiedPageHypothesisId === item.id
+                                          ? "growth.pageKeywordResearch.copiedOne"
+                                          : "growth.pageKeywordResearch.copyOne"
+                                      ),
                                     };
                                   }
                                 )}
@@ -2505,27 +2611,19 @@ export default function SocialGrowth() {
                                   {
                                     key: "id",
                                     header: t(
-                                      "growth.pageKeywordResearch.select"
+                                      "growth.pageKeywordResearch.copyOne"
                                     ),
                                     renderCell: row => (
                                       <Button
-                                        label={
-                                          selectedPageHypothesisIds.has(row.id)
-                                            ? t(
-                                                "growth.pageKeywordResearch.selected"
-                                              )
-                                            : t(
-                                                "growth.pageKeywordResearch.select"
-                                              )
-                                        }
-                                        variant={
-                                          selectedPageHypothesisIds.has(row.id)
-                                            ? "primary"
-                                            : "secondary"
-                                        }
+                                        label={row.copyLabel}
+                                        variant="secondary"
                                         size="sm"
+                                        icon={<Copy />}
                                         onClick={() =>
-                                          togglePageHypothesisSelection(row.id)
+                                          void copyPageHypothesis(
+                                            row.id,
+                                            row.keyword
+                                          )
                                         }
                                       />
                                     ),
@@ -2541,20 +2639,6 @@ export default function SocialGrowth() {
                                   "growth.pageKeywordResearch.noRecommendations"
                                 )}
                               </Text>
-                            ) : null}
-                            {selectedPageHypothesisIds.size ? (
-                              <HStack gap={2} wrap="wrap">
-                                <Button
-                                  label={t("growth.pageKeywordResearch.copy", {
-                                    count: selectedPageHypothesisIds.size,
-                                  })}
-                                  variant="secondary"
-                                  icon={<Copy />}
-                                  onClick={() =>
-                                    void copySelectedPageHypotheses()
-                                  }
-                                />
-                              </HStack>
                             ) : null}
                             {pageKeywordActionMessage ? (
                               <Text type="supporting">
@@ -2891,9 +2975,18 @@ export default function SocialGrowth() {
                         <Text type="supporting">{t("growth.loading")}</Text>
                       ) : null}
                       {productOpportunitiesQuery.isError ? (
-                        <Text type="supporting">
-                          {t("growth.product.loadFailed")}
-                        </Text>
+                        <Banner
+                          status="error"
+                          title={t("growth.product.loadFailed")}
+                          description={t("growth.product.loadFailedHelp")}
+                          endContent={
+                            <Button
+                              label={t("growth.product.retry")}
+                              variant="secondary"
+                              onClick={reloadProductData}
+                            />
+                          }
+                        />
                       ) : null}
                       {productActionMessage ? (
                         <Text type="supporting">{productActionMessage}</Text>
@@ -3497,7 +3590,9 @@ export default function SocialGrowth() {
                             date: formatDate(
                               item.publishedAt ?? item.scheduledAt
                             ),
-                            status: item.status,
+                            status: SOCIAL_POST_STATUS_LABEL_KEYS[item.status]
+                              ? t(SOCIAL_POST_STATUS_LABEL_KEYS[item.status])
+                              : item.status,
                             providerPostId:
                               item.providerPostId ?? t("growth.memory.unknown"),
                             product:

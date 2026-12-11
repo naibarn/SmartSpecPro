@@ -645,57 +645,6 @@ export async function generateSocialGrowthDailyPlan(input: {
     actions: activeActions.map(action => [action.id, action.state, action.updatedAt.toISOString()]),
     recentContent: page.contentMemory.items.slice(0, 40).map(item => [item.socialPostId, item.productId, item.contentAngle, item.contentMode, item.emotionalTone, item.reviewFormat, item.storyStructure, item.characterReferences]),
   });
-
-  const [createdPlan] = await db
-    .insert(socialGrowthDailyPlans)
-    .values({
-      tenantId: input.tenantId,
-      pageId: input.pageId,
-      requestedByUserId: input.userId,
-      startDate,
-      horizonDays: input.horizonDays,
-      timezone,
-      timezoneSource: page.page.timezoneSource,
-      sourceFreshnessJson: sourceFreshness,
-      sourceDigest,
-      requestId: input.requestId,
-    })
-    .onConflictDoNothing()
-    .returning();
-  const [plan] = createdPlan
-    ? [createdPlan]
-    : await db
-        .select()
-        .from(socialGrowthDailyPlans)
-        .where(
-          and(
-            eq(socialGrowthDailyPlans.tenantId, input.tenantId),
-            eq(socialGrowthDailyPlans.pageId, input.pageId),
-            eq(socialGrowthDailyPlans.requestedByUserId, input.userId),
-            eq(socialGrowthDailyPlans.requestId, input.requestId),
-          ),
-        )
-        .limit(1);
-  if (!plan) {
-    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Daily plan could not be saved" });
-  }
-  if (!createdPlan) {
-    return readPlan({ ...input, plan, pageName: page.page.pageName });
-  }
-
-  if (activeActions.length) {
-    await db
-      .update(socialGrowthDailyActions)
-      .set({ planId: plan.id })
-      .where(
-        and(
-          eq(socialGrowthDailyActions.tenantId, input.tenantId),
-          inArray(socialGrowthDailyActions.id, activeActions.map(action => action.id)),
-          inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
-        ),
-      );
-  }
-
   const drafts = buildSocialGrowthDailyActionDrafts({
     pageId: input.pageId,
     pageName: page.page.pageName,
@@ -710,82 +659,136 @@ export async function generateSocialGrowthDailyPlan(input: {
     analyticsFreshness: page.page.readiness?.analyticsFreshness ?? "unknown",
   });
 
-  for (const draft of drafts) {
-    const [createdAction] = await db
-      .insert(socialGrowthDailyActions)
+  const plan = await db.transaction(async tx => {
+    const [createdPlan] = await tx
+      .insert(socialGrowthDailyPlans)
       .values({
         tenantId: input.tenantId,
         pageId: input.pageId,
-        planId: plan.id,
-        localDate: draft.localDate,
-        actionKey: draft.actionKey,
-        actionType: draft.actionType,
-        state: "recommended",
-        productId: draft.productId,
-        recommendedContentJson: actionContent(draft),
-        evidenceJson: draft.evidence,
-        sourceRefsJson: draft.sourceRefs,
-        confidence: draft.confidence,
-        estimatedCost: null,
-        estimatedCostCurrency: null,
-        estimatedCostAvailability: "unknown",
+        requestedByUserId: input.userId,
+        startDate,
+        horizonDays: input.horizonDays,
+        timezone,
+        timezoneSource: page.page.timezoneSource,
+        sourceFreshnessJson: sourceFreshness,
+        sourceDigest,
+        requestId: input.requestId,
       })
       .onConflictDoNothing()
       .returning();
-    const action = createdAction ?? (await db
-      .select()
-      .from(socialGrowthDailyActions)
-      .where(
-        and(
-          eq(socialGrowthDailyActions.tenantId, input.tenantId),
-          eq(socialGrowthDailyActions.pageId, input.pageId),
-          eq(socialGrowthDailyActions.localDate, draft.localDate),
-          inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
-        ),
-      )
-      .limit(1))[0];
-    if (action && action.planId !== plan.id) {
-      await db
+    const [savedPlan] = createdPlan
+      ? [createdPlan]
+      : await tx
+          .select()
+          .from(socialGrowthDailyPlans)
+          .where(
+            and(
+              eq(socialGrowthDailyPlans.tenantId, input.tenantId),
+              eq(socialGrowthDailyPlans.pageId, input.pageId),
+              eq(socialGrowthDailyPlans.requestedByUserId, input.userId),
+              eq(socialGrowthDailyPlans.requestId, input.requestId),
+            ),
+          )
+          .limit(1);
+    if (!savedPlan) {
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Daily plan could not be saved",
+      });
+    }
+    if (!createdPlan) return savedPlan;
+
+    if (activeActions.length) {
+      await tx
         .update(socialGrowthDailyActions)
-        .set({ planId: plan.id })
+        .set({ planId: savedPlan.id })
         .where(
           and(
-            eq(socialGrowthDailyActions.id, action.id),
             eq(socialGrowthDailyActions.tenantId, input.tenantId),
+            inArray(socialGrowthDailyActions.id, activeActions.map(action => action.id)),
             inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
           ),
         );
     }
-    if (createdAction) {
-      await db.insert(socialGrowthDailyActionEvents).values({
-        tenantId: input.tenantId,
-        actionId: createdAction.id,
-        actorType: "system",
-        eventType: "recommended",
-        fromState: null,
-        toState: "recommended",
-        idempotencyKey: `plan:${plan.id}`,
-        payloadJson: { sourceDigest, actionKey: draft.actionKey },
-      }).onConflictDoNothing();
-    }
-  }
 
-  await db.insert(apiAuditEvents).values({
-    traceId: stableDigest([input.tenantId, input.userId, plan.id, "daily_plan_generated"]).slice(0, 32),
-    eventType: "social_growth_daily_plan_generated",
-    userId: input.userId,
-    endpoint: "/api/trpc/socialGrowth.generateDailyPlan",
-    statusCode: 200,
-    metadata: {
-      tenantId: input.tenantId,
-      pageId: input.pageId,
-      planId: plan.id,
-      sourceDigest,
-      horizonDays: input.horizonDays,
-      timezone,
-      proposedActions: drafts.length,
-    },
-  }).onConflictDoNothing();
+    for (const draft of drafts) {
+      const [createdAction] = await tx
+        .insert(socialGrowthDailyActions)
+        .values({
+          tenantId: input.tenantId,
+          pageId: input.pageId,
+          planId: savedPlan.id,
+          localDate: draft.localDate,
+          actionKey: draft.actionKey,
+          actionType: draft.actionType,
+          state: "recommended",
+          productId: draft.productId,
+          recommendedContentJson: actionContent(draft),
+          evidenceJson: draft.evidence,
+          sourceRefsJson: draft.sourceRefs,
+          confidence: draft.confidence,
+          estimatedCost: null,
+          estimatedCostCurrency: null,
+          estimatedCostAvailability: "unknown",
+        })
+        .onConflictDoNothing()
+        .returning();
+      const action = createdAction ?? (await tx
+        .select()
+        .from(socialGrowthDailyActions)
+        .where(
+          and(
+            eq(socialGrowthDailyActions.tenantId, input.tenantId),
+            eq(socialGrowthDailyActions.pageId, input.pageId),
+            eq(socialGrowthDailyActions.localDate, draft.localDate),
+            inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
+          ),
+        )
+        .limit(1))[0];
+      if (action && action.planId !== savedPlan.id) {
+        await tx
+          .update(socialGrowthDailyActions)
+          .set({ planId: savedPlan.id })
+          .where(
+            and(
+              eq(socialGrowthDailyActions.id, action.id),
+              eq(socialGrowthDailyActions.tenantId, input.tenantId),
+              inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
+            ),
+          );
+      }
+      if (createdAction) {
+        await tx.insert(socialGrowthDailyActionEvents).values({
+          tenantId: input.tenantId,
+          actionId: createdAction.id,
+          actorType: "system",
+          eventType: "recommended",
+          fromState: null,
+          toState: "recommended",
+          idempotencyKey: `plan:${savedPlan.id}`,
+          payloadJson: { sourceDigest, actionKey: draft.actionKey },
+        }).onConflictDoNothing();
+      }
+    }
+
+    await tx.insert(apiAuditEvents).values({
+      traceId: stableDigest([input.tenantId, input.userId, savedPlan.id, "daily_plan_generated"]).slice(0, 32),
+      eventType: "social_growth_daily_plan_generated",
+      userId: input.userId,
+      endpoint: "/api/trpc/socialGrowth.generateDailyPlan",
+      statusCode: 200,
+      metadata: {
+        tenantId: input.tenantId,
+        pageId: input.pageId,
+        planId: savedPlan.id,
+        sourceDigest,
+        horizonDays: input.horizonDays,
+        timezone,
+        proposedActions: drafts.length,
+      },
+    }).onConflictDoNothing();
+    return savedPlan;
+  });
 
   return readPlan({ ...input, plan, pageName: page.page.pageName });
 }

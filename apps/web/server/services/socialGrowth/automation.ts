@@ -69,6 +69,7 @@ export function socialGrowthLocalDate(now: Date, timezone: string): string {
 }
 
 function settingView(row: SettingRow | null, pageId: number): SocialGrowthAutomationSettings & {
+  configured: boolean;
   lastOutcome: "idle" | "queued" | "prepared" | "skipped" | "attention";
   lastOutcomeCode: string | null;
   lastOutcomeAt: string | null;
@@ -76,6 +77,7 @@ function settingView(row: SettingRow | null, pageId: number): SocialGrowthAutoma
 } {
   return {
     pageId,
+    configured: row !== null,
     enabled: row?.enabled ?? false,
     prepareContent: row?.prepareContent ?? false,
     maxPreparationsPerDay: row?.maxPreparationsPerDay ?? 0,
