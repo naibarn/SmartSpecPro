@@ -3,21 +3,21 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `11`
-- Updated (UTC): `2026-12-11T09:33:45.064275+00:00`
+- State generation: `12`
+- Updated (UTC): `2026-12-11T10:14:37.929425+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `c0ce16a20bcdc822b0809dc55c5678a173088867`
+- Latest recorded merged Main SHA: `cae72243ada237db14f28f0f57f3769602ce5144`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-01-runner-image-operation`
-- Next action: Auto Review now remains startable with the selected Codex CLI image model; unsupported video start-frame models fall back to prompt-only video generation. Revision c0ce16a20bcdc822b0809dc55c5678a173088867 is deployed to smartaihub.app and public /healthz returned HTTP 200. Ask the user to retest Auto with Codex CLI. Keep the existing Runner update-queue and media artifact-ledger durability gaps open.
+- Next action: The selected Auto Review image model now flows from MarketplaceCaptureProductDetail through the concept-selection surface into autoContinuation.imageModel; stale stored Seedream no longer overrides the parent selection. Revision cae72243ada237db14f28f0f57f3769602ce5144 is deployed to legacy-debian-dev (smartaihub.app), and public /healthz and / both returned HTTP 200. Ask the user to retest by selecting Codex CLI, choosing an idea and Auto, then confirm generated Media History entries use codex-cli-image-generation. Keep the existing Runner update-queue and media artifact-ledger durability gaps open.
 
 ## Sections
 
 | Section | Stage | Owner/session | Worktree | Local checkpoint | Merged Main | Next action |
 | --- | --- | --- | --- | --- | --- | --- |
-| section-01-runner-image-operation | checkpointed | codex-cli-auto-review-model-guardrail-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | c0ce16a20bcdc822b0809dc55c5678a173088867 | c0ce16a20bcdc822b0809dc55c5678a173088867 | Auto Review now remains startable with the selected Codex CLI image model; unsupported video start-frame models fall back to prompt-only video generation. Revision c0ce16a20bcdc822b0809dc55c5678a173088867 is deployed to smartaihub.app and public /healthz returned HTTP 200. Ask the user to retest Auto with Codex CLI. Keep the existing Runner update-queue and media artifact-ledger durability gaps open. |
+| section-01-runner-image-operation | checkpointed | codex-cli-auto-review-model-guardrail-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | cae72243ada237db14f28f0f57f3769602ce5144 | cae72243ada237db14f28f0f57f3769602ce5144 | The selected Auto Review image model now flows from MarketplaceCaptureProductDetail through the concept-selection surface into autoContinuation.imageModel; stale stored Seedream no longer overrides the parent selection. Revision cae72243ada237db14f28f0f57f3769602ce5144 is deployed to legacy-debian-dev (smartaihub.app), and public /healthz and / both returned HTTP 200. Ask the user to retest by selecting Codex CLI, choosing an idea and Auto, then confirm generated Media History entries use codex-cli-image-generation. Keep the existing Runner update-queue and media artifact-ledger durability gaps open. |
 | section-02-canonical-job-and-media-task-bridge | checkpointed | — | — | aa0ad62c62f5bcfd959d58f3491fcc3c48606800 | a7ec787514ea9dd72263a9db78ea976488a2d41e | Use the signed Runner release path to update and start an authorized server Runner, then confirm Codex authentication and the media-image contract before inviting user image-generation testing. |
 | section-03-catalog-readiness-and-selector-coverage | checkpointed | — | — | aa0ad62c62f5bcfd959d58f3491fcc3c48606800 | a7ec787514ea9dd72263a9db78ea976488a2d41e | Use the signed Runner release path to update and start an authorized server Runner, then confirm Codex authentication and the media-image contract before inviting user image-generation testing. |
 
