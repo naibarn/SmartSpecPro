@@ -36,10 +36,12 @@
       "session_id": "codex-cli-media-live-deploy-20261211"
     },
     "section-04-image-generation-stability": {
-      "status": "in_progress",
-      "next_action": "Run scoped Rust compile and syntax-only TypeScript checks; inspect the owned staged diff and fast gate; then commit and integrate to origin/main. Release the integrated web and signed Runner artifacts only through the legacy-debian-dev controllers, then verify service health and existing media task status without creating a new image.",
+      "status": "checkpointed",
+      "next_action": "Release the integrated web change and the signed Linux Runner through their canonical legacy-debian-dev controllers. Verify both serving revisions and service health, then inspect existing Codex media task statuses and Media History without creating a new image. Record release evidence and any remaining acceptance gap.",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "session_id": "codex-cli-image-stability-20261211"
+      "session_id": "codex-cli-image-stability-20261211",
+      "checkpoint_sha": "f36f1df12691ee963d4f3382c56b57bfdb0df046",
+      "merged_main_sha": "f36f1df12691ee963d4f3382c56b57bfdb0df046"
     }
   },
   "pre_commit": {
@@ -51,12 +53,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-11T01:18:41.172123+00:00",
-  "generation": 21,
-  "updated_at": "2026-12-11T14:54:19.971659+00:00",
+  "generation": 22,
+  "updated_at": "2026-12-11T14:56:38.486665+00:00",
   "progress": {
     "active_section": "section-04-image-generation-stability",
-    "next_action": "Run scoped Rust compile and syntax-only TypeScript checks; inspect the owned staged diff and fast gate; then commit and integrate to origin/main. Release the integrated web and signed Runner artifacts only through the legacy-debian-dev controllers, then verify service health and existing media task status without creating a new image.",
-    "merged_main_sha": "f78232637642bd978fcd61c3e8b7de873e00029c",
+    "next_action": "Release the integrated web change and the signed Linux Runner through their canonical legacy-debian-dev controllers. Verify both serving revisions and service health, then inspect existing Codex media task statuses and Media History without creating a new image. Record release evidence and any remaining acceptance gap.",
+    "merged_main_sha": "f36f1df12691ee963d4f3382c56b57bfdb0df046",
     "gaps": [
       "The generated PNG is readable from managed storage and appears in Media History, while media_task_artifacts remains r2_status=pending without a media_asset registration; confirm whether Runner image artifacts need a separate durable asset projection.",
       "The signed update command 0c1e87a7-197a-4299-a8cd-7d17a4dc8058 started but did not complete under smartaihub-runner.service: systemd KillMode=control-group removed the post-exit helper; the installed binary remains 0.2.44-dev.5 and temporary update artifacts remain for recovery."
