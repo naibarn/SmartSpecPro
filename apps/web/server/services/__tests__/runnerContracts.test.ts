@@ -321,6 +321,7 @@ describe("Feature 197 Runner contracts", () => {
   it("maps ready Codex wire capability to external-task availability, not authority", () => {
     const rawCodexSnapshot = {
       ...snapshot,
+      supportedMediaImageContracts: ["codex-media-image-v1", "future-unknown-contract"],
       capabilities: ["tool.execute.codex"],
       toolInventory: [{
         toolId: "codex",
@@ -371,6 +372,7 @@ describe("Feature 197 Runner contracts", () => {
     };
     const normalized = validateRunnerCapabilitySnapshot(rawCodexSnapshot);
     expect(normalized.capabilities).toContain("agent.external_task");
+    expect(normalized.supportedMediaImageContracts).toEqual(["codex-media-image-v1"]);
     expect(normalized.toolInventory?.[0].modelCatalog).toMatchObject({
       state: "discovered",
       verificationState: "unverified_catalog_only",

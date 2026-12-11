@@ -8,6 +8,7 @@ import {
 export const RUNNER_CONTRACT_VERSION = "sah-runner-v1";
 export const CONNECT_SCHEMA_REVISION = "sah-runner-connect-v2";
 export const MIN_COMPATIBLE_RUNNER_VERSION = "0.1.0";
+const SUPPORTED_MEDIA_IMAGE_CONTRACTS = ["codex-media-image-v1"] as const;
 
 export const SUPPORTED_RUNNER_CONTRACT_VERSIONS = [
   RUNNER_CONTRACT_VERSION,
@@ -353,6 +354,8 @@ export type RunnerCapabilitySnapshot = {
   capabilitySnapshotId?: string | null;
   /** Additive version identity; legacy snapshots normalize this to null. */
   runnerVersion?: string | null;
+  /** Media image execution contracts explicitly supported by this Runner. */
+  supportedMediaImageContracts?: (typeof SUPPORTED_MEDIA_IMAGE_CONTRACTS)[number][];
   /** Normalized origin of the control plane that produced this snapshot. */
   controlPlaneOrigin?: string | null;
   revision: string;
@@ -1288,6 +1291,11 @@ export function validateRunnerCapabilitySnapshot(
   const toolInventory = raw.toolInventory === undefined
     ? []
     : validateRunnerToolInventory(raw.toolInventory);
+  const supportedMediaImageContracts = raw.supportedMediaImageContracts === undefined
+    ? []
+    : stringList(raw.supportedMediaImageContracts, "snapshot.supportedMediaImageContracts")
+      .filter((contract): contract is (typeof SUPPORTED_MEDIA_IMAGE_CONTRACTS)[number] =>
+        (SUPPORTED_MEDIA_IMAGE_CONTRACTS as readonly string[]).includes(contract));
   const capabilities = stringList(raw.capabilities, "snapshot.capabilities");
   // Runner wire capabilities are adapter-scoped (tool.execute.*). Expose the
   // high-level external-task capability as availability only when the
@@ -1325,6 +1333,7 @@ export function validateRunnerCapabilitySnapshot(
     resourceClass:
       raw.resourceClass as RunnerCapabilitySnapshot["resourceClass"],
     ...(platform ? { platform } : {}),
+    ...(supportedMediaImageContracts.length > 0 ? { supportedMediaImageContracts } : {}),
     toolInventory,
     capabilityInventory:
       raw.capabilityInventory === undefined
