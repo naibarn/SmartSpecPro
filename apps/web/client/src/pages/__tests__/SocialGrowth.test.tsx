@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import SocialGrowth from "../SocialGrowth";
@@ -103,6 +103,10 @@ const strategy = {
   experimentalContentAllocationPercent: null,
   userOverrides: {},
 };
+
+function selectGrowthTab(label: string) {
+  fireEvent.click(screen.getByRole("tab", { name: label }));
+}
 
 describe("Social Growth page", () => {
   beforeEach(() => {
@@ -397,8 +401,72 @@ describe("Social Growth page", () => {
     });
   });
 
+  it("organizes Page Growth work into navigable topic tabs", () => {
+    render(<SocialGrowth />);
+
+    expect(
+      screen.getByRole("tablist", { name: "growth.tabs.label" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "growth.tabs.overview" })
+    ).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByRole("tabpanel", { name: "growth.tabs.overview" })
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("tab", { name: "growth.tabs.page" }));
+    expect(
+      screen.getByRole("tabpanel", { name: "growth.tabs.page" })
+    ).toBeVisible();
+    expect(screen.getByText("growth.dna.title")).toBeVisible();
+    expect(
+      document.getElementById("social-growth-panel-overview")
+    ).toHaveAttribute("hidden");
+    expect(screen.getByText("growth.overview.title")).not.toBeVisible();
+
+    fireEvent.click(screen.getByRole("tab", { name: "growth.tabs.products" }));
+    expect(
+      screen.getByRole("tabpanel", { name: "growth.tabs.products" })
+    ).toBeVisible();
+    expect(screen.getByText("growth.inventory.title")).toBeVisible();
+
+    selectGrowthTab("growth.tabs.plan");
+    expect(screen.getByText("growth.dailyPlan.title")).toBeVisible();
+    selectGrowthTab("growth.tabs.automation");
+    expect(screen.getByText("growth.automation.title")).toBeVisible();
+    selectGrowthTab("growth.tabs.history");
+    expect(screen.getByText("growth.memory.title")).toBeVisible();
+  });
+
+  it("offers a retry when a Page-specific tab cannot load its data", () => {
+    const refetch = vi.fn();
+    apiState.pageQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    });
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.page");
+
+    const pagePanel = screen.getByRole("tabpanel", {
+      name: "growth.tabs.page",
+    });
+    expect(
+      within(pagePanel).getByText("growth.tabs.pageDataUnavailable")
+    ).toBeVisible();
+    fireEvent.click(
+      within(pagePanel).getByRole("button", {
+        name: "growth.tabs.retryPageData",
+      })
+    );
+
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
   it("shows Page DNA from runtime data without turning unavailable metrics into zero", () => {
     render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.page");
 
     expect(screen.getAllByText("Demo Page").length).toBeGreaterThan(0);
     expect(screen.getByText("growth.dna.title")).toBeTruthy();
@@ -408,6 +476,7 @@ describe("Social Growth page", () => {
 
   it("shows which optional analytics source is unavailable and what to do next", () => {
     render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.page");
 
     expect(
       screen.getByText("growth.readiness.optionalSourcesTitle")
@@ -421,6 +490,7 @@ describe("Social Growth page", () => {
 
   it("shows Page automation as off until the user explicitly enables it", () => {
     const { container } = render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.automation");
 
     expect(container.textContent).toContain("growth.automation.outcome.idle");
     expect(
@@ -449,6 +519,7 @@ describe("Social Growth page", () => {
       refetch: vi.fn(),
     });
     const { container } = render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.automation");
 
     expect(container.textContent).toContain(
       "growth.automation.outcome.attention"
@@ -472,6 +543,7 @@ describe("Social Growth page", () => {
       isError: false,
     });
     render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.page");
 
     fireEvent.click(screen.getByRole("button", { name: "growth.dna.refresh" }));
 
@@ -512,6 +584,7 @@ describe("Social Growth page", () => {
       isPending: false,
     });
     render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.products");
 
     expect(
       screen.getByText("growth.product.recommendation.try_new_product")
@@ -530,6 +603,7 @@ describe("Social Growth page", () => {
 
   it("shows daily actions with separate planned and ready-to-publish coverage", () => {
     render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
 
     expect(screen.getByText("growth.dailyPlan.title")).toBeTruthy();
     expect(
@@ -549,6 +623,7 @@ describe("Social Growth page", () => {
       isError: false,
     });
     render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
 
     fireEvent.click(
       screen.getByRole("button", { name: "growth.dailyPlan.accept" })
@@ -571,6 +646,7 @@ describe("Social Growth page", () => {
       isPending: false,
     });
     render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
 
     fireEvent.click(
       screen.getByRole("button", { name: "growth.dailyPlan.override" })
@@ -593,6 +669,7 @@ describe("Social Growth page", () => {
   it("opens the existing Auto Review setup with the accepted action reference", () => {
     apiState.planAction.state = "accepted";
     render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
 
     fireEvent.click(
       screen.getByRole("button", { name: "growth.dailyPlan.prepareAutoReview" })
@@ -614,6 +691,7 @@ describe("Social Growth page", () => {
       { sourceType: "social_post", sourceId: "post-linked-1" },
     ];
     render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
 
     fireEvent.click(
       screen.getByRole("button", {

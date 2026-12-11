@@ -15,6 +15,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { Section } from "@astryxdesign/core/Section";
+import { Tab, TabList } from "@astryxdesign/core/TabList";
 
 import { SocialPageShell } from "@/components/social/SocialPageShell";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
@@ -26,6 +28,13 @@ import {
 } from "@shared/socialGrowth";
 
 const SOCIAL_GROWTH_HANDOFF_MESSAGE = "SMARTAIHUB_SOCIAL_GROWTH_HANDOFF";
+const PAGE_DATA_TABS = [
+  "page",
+  "products",
+  "plan",
+  "automation",
+  "history",
+] as const;
 const ANALYTICS_SOURCE_LABEL_KEYS: Record<string, string> = {
   social_page_analytics_daily: "growth.readiness.source.pageAnalytics",
   social_post_analytics_snapshots: "growth.readiness.source.postSnapshots",
@@ -115,6 +124,7 @@ export default function SocialGrowth() {
   const overviewQuery = trpc.socialGrowth.overview.useQuery();
   const pages = overviewQuery.data?.pages ?? [];
   const [selectedPageId, setSelectedPageId] = useState("");
+  const [activeGrowthTab, setActiveGrowthTab] = useState("overview");
   const pageId = pages.some(page => String(page.pageId) === selectedPageId)
     ? Number(selectedPageId)
     : (pages[0]?.pageId ?? 0);
@@ -602,37 +612,6 @@ export default function SocialGrowth() {
 
         {pages.length > 0 ? (
           <>
-            <VStack gap={3}>
-              <Heading level={2}>{t("growth.overview.title")}</Heading>
-              <Text type="supporting">
-                {t("growth.pageCount", { count: pages.length })}
-              </Text>
-              <Table
-                data={overviewRows}
-                idKey="pageId"
-                density="compact"
-                textOverflow="truncate"
-                columns={[
-                  { key: "page", header: t("growth.overview.page") },
-                  { key: "analytics", header: t("growth.overview.analytics") },
-                  { key: "freshness", header: t("growth.overview.freshness") },
-                  { key: "today", header: t("growth.overview.today") },
-                  { key: "attention", header: t("growth.overview.attention") },
-                ]}
-              />
-              {overviewQuery.data?.unattributedPublishing ? (
-                <Text type="supporting">
-                  {t("growth.unattributedPublishing", {
-                    count:
-                      overviewQuery.data.unattributedPublishing.uploadPostJobs,
-                    active:
-                      overviewQuery.data.unattributedPublishing
-                        .activeUploadWorkerJobs,
-                  })}
-                </Text>
-              ) : null}
-            </VStack>
-
             <HStack gap={3} wrap="wrap" vAlign="end">
               <Selector
                 label={t("growth.page")}
@@ -653,697 +632,782 @@ export default function SocialGrowth() {
               <Text type="supporting">{t("growth.loadFailed")}</Text>
             ) : null}
 
-            {pageData ? (
-              <VStack gap={6}>
-                <VStack gap={3}>
-                  <HStack gap={3} wrap="wrap" vAlign="center">
-                    <Heading level={2}>{t("growth.readiness.title")}</Heading>
-                    <Button
-                      label={
-                        refreshMutation.isPending
-                          ? t("growth.dna.refreshing")
-                          : t("growth.dna.refresh")
-                      }
-                      variant="primary"
-                      icon={<RefreshCw />}
-                      isLoading={refreshMutation.isPending}
-                      onClick={() => refreshMutation.mutate({ pageId })}
-                    />
-                  </HStack>
-                  <Text type="supporting">
-                    {pageData.page.readiness?.lastAnalyticsAt
-                      ? t("growth.readiness.lastAnalytics", {
-                          date: formatDate(
-                            pageData.page.readiness.lastAnalyticsAt
-                          ),
-                        })
-                      : t("growth.readiness.noAnalytics")}
-                  </Text>
-                  <Text type="supporting">
-                    {t("growth.readiness.analyticsDays", {
-                      count: pageData.page.readiness?.pageAnalyticsDays ?? 0,
-                    })}
-                    {" · "}
-                    {t("growth.readiness.postSnapshots", {
-                      count: pageData.page.readiness?.postAnalyticsPosts ?? 0,
-                    })}
-                    {" · "}
-                    {t("growth.readiness.firstData", {
-                      date: formatDate(
-                        pageData.page.readiness?.firstAnalyticsDate
-                      ),
-                    })}
-                  </Text>
-                  {missingAnalyticsSources.length ? (
-                    <Banner
-                      status="warning"
-                      title={t("growth.readiness.optionalSourcesTitle")}
-                      description={t(
-                        "growth.readiness.optionalSourcesUnavailable",
-                        { sources: missingAnalyticsSources.join(", ") }
-                      )}
-                    />
-                  ) : null}
-                  {pageData.page.missingScopes.length ? (
-                    <Text type="supporting">
-                      {t("growth.readiness.missingScopes", {
-                        scopes: pageData.page.missingScopes.join(", "),
-                      })}
-                    </Text>
-                  ) : null}
+            <TabList
+              value={activeGrowthTab}
+              onChange={setActiveGrowthTab}
+              role="tablist"
+              aria-label={t("growth.tabs.label")}
+              size="sm"
+              layout="hug"
+              hasDivider
+              overflow="auto"
+            >
+              <Tab
+                id="social-growth-tab-overview"
+                value="overview"
+                label={t("growth.tabs.overview")}
+                panelId="social-growth-panel-overview"
+              />
+              <Tab
+                id="social-growth-tab-page"
+                value="page"
+                label={t("growth.tabs.page")}
+                panelId="social-growth-panel-page"
+              />
+              <Tab
+                id="social-growth-tab-products"
+                value="products"
+                label={t("growth.tabs.products")}
+                panelId="social-growth-panel-products"
+              />
+              <Tab
+                id="social-growth-tab-plan"
+                value="plan"
+                label={t("growth.tabs.plan")}
+                panelId="social-growth-panel-plan"
+              />
+              <Tab
+                id="social-growth-tab-automation"
+                value="automation"
+                label={t("growth.tabs.automation")}
+                panelId="social-growth-panel-automation"
+              />
+              <Tab
+                id="social-growth-tab-history"
+                value="history"
+                label={t("growth.tabs.history")}
+                panelId="social-growth-panel-history"
+              />
+            </TabList>
+
+            <Section
+              id="social-growth-panel-overview"
+              role="tabpanel"
+              aria-labelledby="social-growth-tab-overview"
+              aria-label={t("growth.tabs.overview")}
+              hidden={activeGrowthTab !== "overview"}
+            >
+              <VStack gap={3}>
+                <Text type="supporting">
+                  {t("growth.tabs.overviewDescription")}
+                </Text>
+                <Heading level={2}>{t("growth.overview.title")}</Heading>
+                <Text type="supporting">
+                  {t("growth.pageCount", { count: pages.length })}
+                </Text>
+                <Table
+                  data={overviewRows}
+                  idKey="pageId"
+                  density="compact"
+                  textOverflow="truncate"
+                  columns={[
+                    { key: "page", header: t("growth.overview.page") },
+                    {
+                      key: "analytics",
+                      header: t("growth.overview.analytics"),
+                    },
+                    {
+                      key: "freshness",
+                      header: t("growth.overview.freshness"),
+                    },
+                    { key: "today", header: t("growth.overview.today") },
+                    {
+                      key: "attention",
+                      header: t("growth.overview.attention"),
+                    },
+                  ]}
+                />
+                {overviewQuery.data?.unattributedPublishing ? (
                   <Text type="supporting">
                     {t("growth.unattributedPublishing", {
-                      count: pageData.unattributedPublishing.uploadPostJobs,
+                      count:
+                        overviewQuery.data.unattributedPublishing
+                          .uploadPostJobs,
                       active:
-                        pageData.unattributedPublishing.activeUploadWorkerJobs,
-                    })}
-                  </Text>
-                </VStack>
-
-                {refreshMutation.isError ? (
-                  <Text type="supporting">{t("growth.dna.refreshFailed")}</Text>
-                ) : null}
-                {refreshMutation.data ? (
-                  <Text type="supporting">
-                    {t("growth.dna.refreshSuccess", {
-                      version: refreshMutation.data.version,
+                        overviewQuery.data.unattributedPublishing
+                          .activeUploadWorkerJobs,
                     })}
                   </Text>
                 ) : null}
+              </VStack>
+            </Section>
 
-                <VStack gap={3}>
-                  <Heading level={2}>{t("growth.dna.title")}</Heading>
-                  <HStack gap={3} wrap="wrap">
+            {pageData ? (
+              <>
+                <Section
+                  id="social-growth-panel-page"
+                  role="tabpanel"
+                  aria-labelledby="social-growth-tab-page"
+                  aria-label={t("growth.tabs.page")}
+                  hidden={activeGrowthTab !== "page"}
+                >
+                  <VStack gap={6}>
                     <Text type="supporting">
-                      {dna?.version
-                        ? t("growth.dna.version", {
-                            version: dna.version,
-                            date: formatDate(dna.generatedAt),
-                          })
-                        : t("growth.dna.notSaved")}
+                      {t("growth.tabs.pageDescription")}
                     </Text>
-                    <Text type="supporting">
-                      {t("growth.dna.confidence", {
-                        value: dna?.confidence ?? "unavailable",
-                      })}
-                    </Text>
-                    <Text type="supporting">
-                      {t("growth.dna.window", {
-                        from: formatDate(dna?.observed.window.from),
-                        to: formatDate(dna?.observed.window.to),
-                      })}
-                    </Text>
-                  </HStack>
-                  <Grid columns={{ minWidth: 190, max: 4 }} gap={3}>
-                    {[
-                      [
-                        "views",
-                        t("growth.dna.views"),
-                        dna?.observed.metrics.views,
-                      ],
-                      [
-                        "likes",
-                        t("growth.dna.likes"),
-                        dna?.observed.metrics.likes,
-                      ],
-                      [
-                        "engagements",
-                        t("growth.dna.engagements"),
-                        dna?.observed.metrics.engagements,
-                      ],
-                      [
-                        "follows",
-                        t("growth.dna.follows"),
-                        dna?.observed.metrics.follows,
-                      ],
-                      [
-                        "averageViews",
-                        t("growth.dna.averageViews"),
-                        dna?.observed.metrics.averageViewsPerPost,
-                      ],
-                      [
-                        "normalizedViews",
-                        t("growth.dna.ageNormalizedViews"),
-                        dna?.observed.metrics.ageNormalizedViewsPerPostDay,
-                      ],
-                    ].map(([key, label, value]) => (
-                      <Card key={String(key)}>
-                        <VStack gap={1}>
-                          <Text type="label">{String(label)}</Text>
-                          <Heading level={3}>
-                            {value ? formatNumber(value.value, 1) : "—"}
-                          </Heading>
-                          {value ? (
-                            <Text type="supporting">
-                              {metricLabel(value, t)}
-                            </Text>
-                          ) : null}
-                        </VStack>
-                      </Card>
-                    ))}
-                  </Grid>
-                  <Heading level={3}>
-                    {t("growth.dna.ageWindows.title")}
-                  </Heading>
-                  <Text type="supporting">
-                    {t("growth.dna.ageWindows.description")}
-                  </Text>
-                  <Table
-                    data={(dna?.observed.audiencePerformanceWindows ?? []).map(
-                      window => ({
-                        age: t("growth.dna.ageWindows.age", {
-                          days: window.targetAgeDays,
-                        }),
-                        samples: t("growth.dna.ageWindows.samples", {
-                          snapshots: window.snapshotPosts,
-                          eligible: window.eligiblePosts,
-                        }),
-                        views:
-                          window.metrics.views.value === null
-                            ? t(
-                                `growth.overview.${window.metrics.views.availability}`
-                              )
-                            : `${formatNumber(window.metrics.views.value, 1)} · ${t(`growth.overview.${window.metrics.views.availability}`)}`,
-                        likes:
-                          window.metrics.likes.value === null
-                            ? t(
-                                `growth.overview.${window.metrics.likes.availability}`
-                              )
-                            : `${formatNumber(window.metrics.likes.value, 1)} · ${t(`growth.overview.${window.metrics.likes.availability}`)}`,
-                        capturedAt: window.capturedAt.to
-                          ? formatTimestamp(window.capturedAt.to)
-                          : t("growth.dna.ageWindows.unknown"),
-                      })
-                    )}
-                    idKey="age"
-                    density="compact"
-                    textOverflow="truncate"
-                    columns={[
-                      { key: "age", header: t("growth.dna.ageWindows.window") },
-                      {
-                        key: "samples",
-                        header: t("growth.dna.ageWindows.samplesLabel"),
-                      },
-                      { key: "views", header: t("growth.dna.views") },
-                      { key: "likes", header: t("growth.dna.likes") },
-                      {
-                        key: "capturedAt",
-                        header: t("growth.dna.ageWindows.capturedAt"),
-                      },
-                    ]}
-                  />
-                  <Text type="supporting">
-                    {t("growth.dna.identity")}:{" "}
-                    {dna?.observed.pageIdentity.name ||
-                      t("growth.valueUnknown")}
-                  </Text>
-                  <Text type="supporting">
-                    {t("growth.dna.category")}:{" "}
-                    {dna?.observed.pageIdentity.category ||
-                      t("growth.valueUnknown")}
-                  </Text>
-                  <Text type="supporting">
-                    {t("growth.dna.publishedPosts", {
-                      count: dna?.observed.content.publishedPosts ?? 0,
-                    })}
-                    {" · "}
-                    {t("growth.dna.snapshotPosts", {
-                      count: dna?.observed.content.snapshotPosts ?? 0,
-                    })}
-                  </Text>
-                  <Text type="supporting">
-                    {t("growth.dna.formats")}:{" "}
-                    {Object.entries(dna?.observed.content.formatMix ?? {})
-                      .map(([format, count]) => `${format} (${count})`)
-                      .join(", ") || t("growth.valueUnknown")}
-                  </Text>
-                  <Text type="supporting">
-                    {t("growth.dna.categories")}:{" "}
-                    {dna?.observed.content.topProductCategories.join(", ") ||
-                      t("growth.valueUnknown")}
-                  </Text>
-                  <Text type="supporting">{t("growth.dna.hypotheses")}</Text>
-                </VStack>
-
-                <VStack gap={3}>
-                  <HStack gap={3} wrap="wrap" vAlign="center">
-                    <Heading level={2}>{t("growth.strategy.title")}</Heading>
-                    {!editing ? (
-                      <Button
-                        label={t("growth.strategy.edit")}
-                        variant="secondary"
-                        onClick={() => setEditing(true)}
-                      />
-                    ) : null}
-                  </HStack>
-                  {pageData.growthStrategy.version === null ? (
-                    <Text type="supporting">
-                      {t("growth.strategy.suggested")}
-                    </Text>
-                  ) : (
-                    <Text type="supporting">
-                      {t("growth.strategy.version", {
-                        version: pageData.growthStrategy.version,
-                        origin: pageData.growthStrategy.origin,
-                      })}
-                    </Text>
-                  )}
-                  {!editing ? (
-                    <Grid columns={{ minWidth: 240, max: 2 }} gap={3}>
-                      <Card>
-                        <VStack gap={2}>
-                          <Text type="label">
-                            {t("growth.strategy.positioning")}
-                          </Text>
-                          <Text>
-                            {draft.positioning || t("growth.valueNotSet")}
-                          </Text>
-                        </VStack>
-                      </Card>
-                      <Card>
-                        <VStack gap={2}>
-                          <Text type="label">
-                            {t("growth.strategy.primaryCategories")}
-                          </Text>
-                          <Text>
-                            {draft.primaryContentCategories.join(", ") ||
-                              t("growth.valueNotSet")}
-                          </Text>
-                        </VStack>
-                      </Card>
-                      <Card>
-                        <VStack gap={2}>
-                          <Text type="label">
-                            {t("growth.strategy.productCategories")}
-                          </Text>
-                          <Text>
-                            {draft.productCategoryPreferences.join(", ") ||
-                              t("growth.valueNotSet")}
-                          </Text>
-                        </VStack>
-                      </Card>
-                      <Card>
-                        <VStack gap={2}>
-                          <Text type="label">
-                            {t("growth.strategy.frequency")}
-                          </Text>
-                          <Text>
-                            {draft.publishingFrequencyPerWeek === null
-                              ? t("growth.valueNotSet")
-                              : formatNumber(
-                                  draft.publishingFrequencyPerWeek,
-                                  1
-                                )}
-                          </Text>
-                        </VStack>
-                      </Card>
-                    </Grid>
-                  ) : (
                     <VStack gap={3}>
-                      <Grid columns={{ minWidth: 260, max: 2 }} gap={3}>
-                        <TextInput
-                          label={t("growth.strategy.pageIdentity")}
-                          value={draft.pageIdentity ?? ""}
-                          onChange={value =>
-                            setDraft(current => ({
-                              ...current,
-                              pageIdentity: value || null,
-                            }))
-                          }
-                        />
-                        <TextInput
-                          label={t("growth.strategy.frequency")}
-                          value={
-                            draft.publishingFrequencyPerWeek === null
-                              ? ""
-                              : String(draft.publishingFrequencyPerWeek)
-                          }
-                          onChange={value =>
-                            setDraft(current => ({
-                              ...current,
-                              publishingFrequencyPerWeek: value.trim()
-                                ? Number(value)
-                                : null,
-                            }))
-                          }
-                        />
-                        <TextArea
-                          label={t("growth.strategy.positioning")}
-                          value={draft.positioning ?? ""}
-                          onChange={value =>
-                            setDraft(current => ({
-                              ...current,
-                              positioning: value || null,
-                            }))
-                          }
-                          rows={3}
-                          maxLength={1200}
-                        />
-                        <TextArea
-                          label={t("growth.strategy.primaryCategories")}
-                          description={t("growth.strategy.listHint")}
-                          value={listValues(draft.primaryContentCategories)}
-                          onChange={value =>
-                            setArrayField("primaryContentCategories", value)
-                          }
-                          rows={2}
-                        />
-                        <TextArea
-                          label={t("growth.strategy.expansionCategories")}
-                          description={t("growth.strategy.listHint")}
-                          value={listValues(draft.expansionCategories)}
-                          onChange={value =>
-                            setArrayField("expansionCategories", value)
-                          }
-                          rows={2}
-                        />
-                        <TextArea
-                          label={t("growth.strategy.productCategories")}
-                          description={t("growth.strategy.listHint")}
-                          value={listValues(draft.productCategoryPreferences)}
-                          onChange={value =>
-                            setArrayField("productCategoryPreferences", value)
-                          }
-                          rows={2}
-                        />
-                        <TextArea
-                          label={t("growth.strategy.mediaFormats")}
-                          description={t("growth.strategy.listHint")}
-                          value={listValues(draft.mediaFormatPreferences)}
-                          onChange={value =>
-                            setArrayField("mediaFormatPreferences", value)
-                          }
-                          rows={2}
-                        />
-                        <TextArea
-                          label={t("growth.strategy.characters")}
-                          description={t("growth.strategy.listHint")}
-                          value={listValues(draft.characterPreferences)}
-                          onChange={value =>
-                            setArrayField("characterPreferences", value)
-                          }
-                          rows={2}
-                        />
-                        <TextArea
-                          label={t("growth.strategy.series")}
-                          description={t("growth.strategy.listHint")}
-                          value={listValues(draft.seriesPreferences)}
-                          onChange={value =>
-                            setArrayField("seriesPreferences", value)
-                          }
-                          rows={2}
-                        />
-                        <TextArea
-                          label={t("growth.strategy.creativePreferences")}
-                          description={t("growth.strategy.listHint")}
-                          value={listValues(draft.creativePreferences)}
-                          onChange={value =>
-                            setArrayField("creativePreferences", value)
-                          }
-                          rows={3}
-                        />
-                        <TextInput
-                          label={t("growth.strategy.experimentalAllocation")}
-                          value={
-                            draft.experimentalContentAllocationPercent === null
-                              ? ""
-                              : String(
-                                  draft.experimentalContentAllocationPercent
-                                )
-                          }
-                          onChange={value =>
-                            setDraft(current => ({
-                              ...current,
-                              experimentalContentAllocationPercent: value.trim()
-                                ? Number(value)
-                                : null,
-                            }))
-                          }
-                        />
-                        <TextArea
-                          label={t("growth.strategy.modeDistribution")}
-                          value={modeDistributionText}
-                          onChange={setModeDistributionText}
-                          rows={4}
-                        />
-                        <TextArea
-                          label={t("growth.strategy.userOverrides")}
-                          value={userOverridesText}
-                          onChange={setUserOverridesText}
-                          rows={4}
-                        />
-                      </Grid>
-                      {formError ? (
-                        <Text type="supporting">{formError}</Text>
-                      ) : null}
-                      <HStack gap={2} wrap="wrap">
+                      <HStack gap={3} wrap="wrap" vAlign="center">
+                        <Heading level={2}>
+                          {t("growth.readiness.title")}
+                        </Heading>
                         <Button
                           label={
-                            saveMutation.isPending
-                              ? t("growth.strategy.saving")
-                              : t("growth.strategy.save")
+                            refreshMutation.isPending
+                              ? t("growth.dna.refreshing")
+                              : t("growth.dna.refresh")
                           }
                           variant="primary"
-                          isLoading={saveMutation.isPending}
-                          onClick={saveStrategy}
-                        />
-                        <Button
-                          label={t("growth.strategy.cancel")}
-                          variant="secondary"
-                          isDisabled={saveMutation.isPending}
-                          onClick={() => {
-                            setEditing(false);
-                            const current = pageData.growthStrategy.strategy;
-                            setDraft(current);
-                            setModeDistributionText(
-                              JSON.stringify(
-                                current.contentModeDistribution,
-                                null,
-                                2
-                              )
-                            );
-                            setUserOverridesText(
-                              JSON.stringify(current.userOverrides, null, 2)
-                            );
-                            setFormError("");
-                          }}
+                          icon={<RefreshCw />}
+                          isLoading={refreshMutation.isPending}
+                          onClick={() => refreshMutation.mutate({ pageId })}
                         />
                       </HStack>
+                      <Text type="supporting">
+                        {pageData.page.readiness?.lastAnalyticsAt
+                          ? t("growth.readiness.lastAnalytics", {
+                              date: formatDate(
+                                pageData.page.readiness.lastAnalyticsAt
+                              ),
+                            })
+                          : t("growth.readiness.noAnalytics")}
+                      </Text>
+                      <Text type="supporting">
+                        {t("growth.readiness.analyticsDays", {
+                          count:
+                            pageData.page.readiness?.pageAnalyticsDays ?? 0,
+                        })}
+                        {" · "}
+                        {t("growth.readiness.postSnapshots", {
+                          count:
+                            pageData.page.readiness?.postAnalyticsPosts ?? 0,
+                        })}
+                        {" · "}
+                        {t("growth.readiness.firstData", {
+                          date: formatDate(
+                            pageData.page.readiness?.firstAnalyticsDate
+                          ),
+                        })}
+                      </Text>
+                      {missingAnalyticsSources.length ? (
+                        <Banner
+                          status="warning"
+                          title={t("growth.readiness.optionalSourcesTitle")}
+                          description={t(
+                            "growth.readiness.optionalSourcesUnavailable",
+                            { sources: missingAnalyticsSources.join(", ") }
+                          )}
+                        />
+                      ) : null}
+                      {pageData.page.missingScopes.length ? (
+                        <Text type="supporting">
+                          {t("growth.readiness.missingScopes", {
+                            scopes: pageData.page.missingScopes.join(", "),
+                          })}
+                        </Text>
+                      ) : null}
+                      <Text type="supporting">
+                        {t("growth.unattributedPublishing", {
+                          count: pageData.unattributedPublishing.uploadPostJobs,
+                          active:
+                            pageData.unattributedPublishing
+                              .activeUploadWorkerJobs,
+                        })}
+                      </Text>
                     </VStack>
-                  )}
-                  {savedMessage ? (
-                    <Text type="supporting">{savedMessage}</Text>
-                  ) : null}
-                </VStack>
 
-                <VStack gap={3}>
-                  <Heading level={2}>{t("growth.coverage.title")}</Heading>
-                  <Table
-                    data={pageData.coverage.map(day => ({
-                      date: formatDate(day.date),
-                      planned: formatNumber(day.planned),
-                      production: formatNumber(day.production),
-                      scheduledVerified: formatNumber(day.scheduledVerified),
-                      scheduledUnverified: formatNumber(
-                        day.scheduledUnverified
-                      ),
-                      ready: formatNumber(day.readyToPublish),
-                      videoReady: formatNumber(day.videoReady),
-                      published: formatNumber(day.published),
-                      missing: day.missing
-                        ? t("growth.overview.missing")
-                        : day.unknown
-                          ? t("growth.coverage.unknown")
-                          : t("growth.overview.ok"),
-                    }))}
-                    idKey="date"
-                    density="compact"
-                    textOverflow="truncate"
-                    columns={[
-                      { key: "date", header: t("growth.coverage.date") },
-                      { key: "planned", header: t("growth.coverage.planned") },
-                      {
-                        key: "production",
-                        header: t("growth.coverage.production"),
-                      },
-                      {
-                        key: "scheduledVerified",
-                        header: t("growth.coverage.scheduledVerified"),
-                      },
-                      {
-                        key: "scheduledUnverified",
-                        header: t("growth.coverage.scheduledUnverified"),
-                      },
-                      { key: "ready", header: t("growth.coverage.ready") },
-                      {
-                        key: "videoReady",
-                        header: t("growth.coverage.videoReady"),
-                      },
-                      {
-                        key: "published",
-                        header: t("growth.coverage.published"),
-                      },
-                      { key: "missing", header: t("growth.coverage.gap") },
-                    ]}
-                  />
-                  <Text type="supporting">{t("growth.coverage.note")}</Text>
-                </VStack>
+                    {refreshMutation.isError ? (
+                      <Text type="supporting">
+                        {t("growth.dna.refreshFailed")}
+                      </Text>
+                    ) : null}
+                    {refreshMutation.data ? (
+                      <Text type="supporting">
+                        {t("growth.dna.refreshSuccess", {
+                          version: refreshMutation.data.version,
+                        })}
+                      </Text>
+                    ) : null}
 
-                <Card>
-                  <VStack gap={4}>
-                    <HStack gap={3} wrap="wrap" vAlign="center">
-                      <Heading level={2}>{t("growth.dailyPlan.title")}</Heading>
-                      <Button
-                        label={
-                          generateDailyPlanMutation.isPending
-                            ? t("growth.dailyPlan.generating")
-                            : t("growth.dailyPlan.generate")
-                        }
-                        variant="primary"
-                        isLoading={generateDailyPlanMutation.isPending}
-                        onClick={requestDailyPlan}
+                    <VStack gap={3}>
+                      <Heading level={2}>{t("growth.dna.title")}</Heading>
+                      <HStack gap={3} wrap="wrap">
+                        <Text type="supporting">
+                          {dna?.version
+                            ? t("growth.dna.version", {
+                                version: dna.version,
+                                date: formatDate(dna.generatedAt),
+                              })
+                            : t("growth.dna.notSaved")}
+                        </Text>
+                        <Text type="supporting">
+                          {t("growth.dna.confidence", {
+                            value: dna?.confidence ?? "unavailable",
+                          })}
+                        </Text>
+                        <Text type="supporting">
+                          {t("growth.dna.window", {
+                            from: formatDate(dna?.observed.window.from),
+                            to: formatDate(dna?.observed.window.to),
+                          })}
+                        </Text>
+                      </HStack>
+                      <Grid columns={{ minWidth: 190, max: 4 }} gap={3}>
+                        {[
+                          [
+                            "views",
+                            t("growth.dna.views"),
+                            dna?.observed.metrics.views,
+                          ],
+                          [
+                            "likes",
+                            t("growth.dna.likes"),
+                            dna?.observed.metrics.likes,
+                          ],
+                          [
+                            "engagements",
+                            t("growth.dna.engagements"),
+                            dna?.observed.metrics.engagements,
+                          ],
+                          [
+                            "follows",
+                            t("growth.dna.follows"),
+                            dna?.observed.metrics.follows,
+                          ],
+                          [
+                            "averageViews",
+                            t("growth.dna.averageViews"),
+                            dna?.observed.metrics.averageViewsPerPost,
+                          ],
+                          [
+                            "normalizedViews",
+                            t("growth.dna.ageNormalizedViews"),
+                            dna?.observed.metrics.ageNormalizedViewsPerPostDay,
+                          ],
+                        ].map(([key, label, value]) => (
+                          <Card key={String(key)}>
+                            <VStack gap={1}>
+                              <Text type="label">{String(label)}</Text>
+                              <Heading level={3}>
+                                {value ? formatNumber(value.value, 1) : "—"}
+                              </Heading>
+                              {value ? (
+                                <Text type="supporting">
+                                  {metricLabel(value, t)}
+                                </Text>
+                              ) : null}
+                            </VStack>
+                          </Card>
+                        ))}
+                      </Grid>
+                      <Heading level={3}>
+                        {t("growth.dna.ageWindows.title")}
+                      </Heading>
+                      <Text type="supporting">
+                        {t("growth.dna.ageWindows.description")}
+                      </Text>
+                      <Table
+                        data={(
+                          dna?.observed.audiencePerformanceWindows ?? []
+                        ).map(window => ({
+                          age: t("growth.dna.ageWindows.age", {
+                            days: window.targetAgeDays,
+                          }),
+                          samples: t("growth.dna.ageWindows.samples", {
+                            snapshots: window.snapshotPosts,
+                            eligible: window.eligiblePosts,
+                          }),
+                          views:
+                            window.metrics.views.value === null
+                              ? t(
+                                  `growth.overview.${window.metrics.views.availability}`
+                                )
+                              : `${formatNumber(window.metrics.views.value, 1)} · ${t(`growth.overview.${window.metrics.views.availability}`)}`,
+                          likes:
+                            window.metrics.likes.value === null
+                              ? t(
+                                  `growth.overview.${window.metrics.likes.availability}`
+                                )
+                              : `${formatNumber(window.metrics.likes.value, 1)} · ${t(`growth.overview.${window.metrics.likes.availability}`)}`,
+                          capturedAt: window.capturedAt.to
+                            ? formatTimestamp(window.capturedAt.to)
+                            : t("growth.dna.ageWindows.unknown"),
+                        }))}
+                        idKey="age"
+                        density="compact"
+                        textOverflow="truncate"
+                        columns={[
+                          {
+                            key: "age",
+                            header: t("growth.dna.ageWindows.window"),
+                          },
+                          {
+                            key: "samples",
+                            header: t("growth.dna.ageWindows.samplesLabel"),
+                          },
+                          { key: "views", header: t("growth.dna.views") },
+                          { key: "likes", header: t("growth.dna.likes") },
+                          {
+                            key: "capturedAt",
+                            header: t("growth.dna.ageWindows.capturedAt"),
+                          },
+                        ]}
                       />
-                    </HStack>
+                      <Text type="supporting">
+                        {t("growth.dna.identity")}:{" "}
+                        {dna?.observed.pageIdentity.name ||
+                          t("growth.valueUnknown")}
+                      </Text>
+                      <Text type="supporting">
+                        {t("growth.dna.category")}:{" "}
+                        {dna?.observed.pageIdentity.category ||
+                          t("growth.valueUnknown")}
+                      </Text>
+                      <Text type="supporting">
+                        {t("growth.dna.publishedPosts", {
+                          count: dna?.observed.content.publishedPosts ?? 0,
+                        })}
+                        {" · "}
+                        {t("growth.dna.snapshotPosts", {
+                          count: dna?.observed.content.snapshotPosts ?? 0,
+                        })}
+                      </Text>
+                      <Text type="supporting">
+                        {t("growth.dna.formats")}:{" "}
+                        {Object.entries(dna?.observed.content.formatMix ?? {})
+                          .map(([format, count]) => `${format} (${count})`)
+                          .join(", ") || t("growth.valueUnknown")}
+                      </Text>
+                      <Text type="supporting">
+                        {t("growth.dna.categories")}:{" "}
+                        {dna?.observed.content.topProductCategories.join(
+                          ", "
+                        ) || t("growth.valueUnknown")}
+                      </Text>
+                      <Text type="supporting">
+                        {t("growth.dna.hypotheses")}
+                      </Text>
+                    </VStack>
+
+                    <VStack gap={3}>
+                      <HStack gap={3} wrap="wrap" vAlign="center">
+                        <Heading level={2}>
+                          {t("growth.strategy.title")}
+                        </Heading>
+                        {!editing ? (
+                          <Button
+                            label={t("growth.strategy.edit")}
+                            variant="secondary"
+                            onClick={() => setEditing(true)}
+                          />
+                        ) : null}
+                      </HStack>
+                      {pageData.growthStrategy.version === null ? (
+                        <Text type="supporting">
+                          {t("growth.strategy.suggested")}
+                        </Text>
+                      ) : (
+                        <Text type="supporting">
+                          {t("growth.strategy.version", {
+                            version: pageData.growthStrategy.version,
+                            origin: pageData.growthStrategy.origin,
+                          })}
+                        </Text>
+                      )}
+                      {!editing ? (
+                        <Grid columns={{ minWidth: 240, max: 2 }} gap={3}>
+                          <Card>
+                            <VStack gap={2}>
+                              <Text type="label">
+                                {t("growth.strategy.positioning")}
+                              </Text>
+                              <Text>
+                                {draft.positioning || t("growth.valueNotSet")}
+                              </Text>
+                            </VStack>
+                          </Card>
+                          <Card>
+                            <VStack gap={2}>
+                              <Text type="label">
+                                {t("growth.strategy.primaryCategories")}
+                              </Text>
+                              <Text>
+                                {draft.primaryContentCategories.join(", ") ||
+                                  t("growth.valueNotSet")}
+                              </Text>
+                            </VStack>
+                          </Card>
+                          <Card>
+                            <VStack gap={2}>
+                              <Text type="label">
+                                {t("growth.strategy.productCategories")}
+                              </Text>
+                              <Text>
+                                {draft.productCategoryPreferences.join(", ") ||
+                                  t("growth.valueNotSet")}
+                              </Text>
+                            </VStack>
+                          </Card>
+                          <Card>
+                            <VStack gap={2}>
+                              <Text type="label">
+                                {t("growth.strategy.frequency")}
+                              </Text>
+                              <Text>
+                                {draft.publishingFrequencyPerWeek === null
+                                  ? t("growth.valueNotSet")
+                                  : formatNumber(
+                                      draft.publishingFrequencyPerWeek,
+                                      1
+                                    )}
+                              </Text>
+                            </VStack>
+                          </Card>
+                        </Grid>
+                      ) : (
+                        <VStack gap={3}>
+                          <Grid columns={{ minWidth: 260, max: 2 }} gap={3}>
+                            <TextInput
+                              label={t("growth.strategy.pageIdentity")}
+                              value={draft.pageIdentity ?? ""}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  pageIdentity: value || null,
+                                }))
+                              }
+                            />
+                            <TextInput
+                              label={t("growth.strategy.frequency")}
+                              value={
+                                draft.publishingFrequencyPerWeek === null
+                                  ? ""
+                                  : String(draft.publishingFrequencyPerWeek)
+                              }
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  publishingFrequencyPerWeek: value.trim()
+                                    ? Number(value)
+                                    : null,
+                                }))
+                              }
+                            />
+                            <TextArea
+                              label={t("growth.strategy.positioning")}
+                              value={draft.positioning ?? ""}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  positioning: value || null,
+                                }))
+                              }
+                              rows={3}
+                              maxLength={1200}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.primaryCategories")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(draft.primaryContentCategories)}
+                              onChange={value =>
+                                setArrayField("primaryContentCategories", value)
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.expansionCategories")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(draft.expansionCategories)}
+                              onChange={value =>
+                                setArrayField("expansionCategories", value)
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.productCategories")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(
+                                draft.productCategoryPreferences
+                              )}
+                              onChange={value =>
+                                setArrayField(
+                                  "productCategoryPreferences",
+                                  value
+                                )
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.mediaFormats")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(draft.mediaFormatPreferences)}
+                              onChange={value =>
+                                setArrayField("mediaFormatPreferences", value)
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.characters")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(draft.characterPreferences)}
+                              onChange={value =>
+                                setArrayField("characterPreferences", value)
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.series")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(draft.seriesPreferences)}
+                              onChange={value =>
+                                setArrayField("seriesPreferences", value)
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.creativePreferences")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(draft.creativePreferences)}
+                              onChange={value =>
+                                setArrayField("creativePreferences", value)
+                              }
+                              rows={3}
+                            />
+                            <TextInput
+                              label={t(
+                                "growth.strategy.experimentalAllocation"
+                              )}
+                              value={
+                                draft.experimentalContentAllocationPercent ===
+                                null
+                                  ? ""
+                                  : String(
+                                      draft.experimentalContentAllocationPercent
+                                    )
+                              }
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  experimentalContentAllocationPercent:
+                                    value.trim() ? Number(value) : null,
+                                }))
+                              }
+                            />
+                            <TextArea
+                              label={t("growth.strategy.modeDistribution")}
+                              value={modeDistributionText}
+                              onChange={setModeDistributionText}
+                              rows={4}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.userOverrides")}
+                              value={userOverridesText}
+                              onChange={setUserOverridesText}
+                              rows={4}
+                            />
+                          </Grid>
+                          {formError ? (
+                            <Text type="supporting">{formError}</Text>
+                          ) : null}
+                          <HStack gap={2} wrap="wrap">
+                            <Button
+                              label={
+                                saveMutation.isPending
+                                  ? t("growth.strategy.saving")
+                                  : t("growth.strategy.save")
+                              }
+                              variant="primary"
+                              isLoading={saveMutation.isPending}
+                              onClick={saveStrategy}
+                            />
+                            <Button
+                              label={t("growth.strategy.cancel")}
+                              variant="secondary"
+                              isDisabled={saveMutation.isPending}
+                              onClick={() => {
+                                setEditing(false);
+                                const current =
+                                  pageData.growthStrategy.strategy;
+                                setDraft(current);
+                                setModeDistributionText(
+                                  JSON.stringify(
+                                    current.contentModeDistribution,
+                                    null,
+                                    2
+                                  )
+                                );
+                                setUserOverridesText(
+                                  JSON.stringify(current.userOverrides, null, 2)
+                                );
+                                setFormError("");
+                              }}
+                            />
+                          </HStack>
+                        </VStack>
+                      )}
+                      {savedMessage ? (
+                        <Text type="supporting">{savedMessage}</Text>
+                      ) : null}
+                    </VStack>
+                  </VStack>
+                </Section>
+
+                <Section
+                  id="social-growth-panel-plan"
+                  role="tabpanel"
+                  aria-labelledby="social-growth-tab-plan"
+                  aria-label={t("growth.tabs.plan")}
+                  hidden={activeGrowthTab !== "plan"}
+                >
+                  <VStack gap={6}>
                     <Text type="supporting">
-                      {t("growth.dailyPlan.description")}
+                      {t("growth.tabs.planDescription")}
                     </Text>
-                    {dailyPlanQuery.isLoading ? (
-                      <Text type="supporting">
-                        {t("growth.dailyPlan.loading")}
-                      </Text>
-                    ) : null}
-                    {dailyPlanQuery.isError ? (
-                      <Text type="supporting">
-                        {t("growth.dailyPlan.loadFailed")}
-                      </Text>
-                    ) : null}
-                    {generateDailyPlanMutation.isError ? (
-                      <Text type="supporting">
-                        {t("growth.dailyPlan.generateFailed")}
-                      </Text>
-                    ) : null}
-                    {updateDailyActionMutation.isError ? (
-                      <Text type="supporting">
-                        {t("growth.dailyPlan.actionUpdateFailed")}
-                      </Text>
-                    ) : null}
-                    {dailyPlanMessage ? (
-                      <Text type="supporting">{dailyPlanMessage}</Text>
-                    ) : null}
-                    {dailyPlan ? (
-                      <>
+                    <VStack gap={3}>
+                      <Heading level={2}>{t("growth.coverage.title")}</Heading>
+                      <Table
+                        data={pageData.coverage.map(day => ({
+                          date: formatDate(day.date),
+                          planned: formatNumber(day.planned),
+                          production: formatNumber(day.production),
+                          scheduledVerified: formatNumber(
+                            day.scheduledVerified
+                          ),
+                          scheduledUnverified: formatNumber(
+                            day.scheduledUnverified
+                          ),
+                          ready: formatNumber(day.readyToPublish),
+                          videoReady: formatNumber(day.videoReady),
+                          published: formatNumber(day.published),
+                          missing: day.missing
+                            ? t("growth.overview.missing")
+                            : day.unknown
+                              ? t("growth.coverage.unknown")
+                              : t("growth.overview.ok"),
+                        }))}
+                        idKey="date"
+                        density="compact"
+                        textOverflow="truncate"
+                        columns={[
+                          { key: "date", header: t("growth.coverage.date") },
+                          {
+                            key: "planned",
+                            header: t("growth.coverage.planned"),
+                          },
+                          {
+                            key: "production",
+                            header: t("growth.coverage.production"),
+                          },
+                          {
+                            key: "scheduledVerified",
+                            header: t("growth.coverage.scheduledVerified"),
+                          },
+                          {
+                            key: "scheduledUnverified",
+                            header: t("growth.coverage.scheduledUnverified"),
+                          },
+                          { key: "ready", header: t("growth.coverage.ready") },
+                          {
+                            key: "videoReady",
+                            header: t("growth.coverage.videoReady"),
+                          },
+                          {
+                            key: "published",
+                            header: t("growth.coverage.published"),
+                          },
+                          { key: "missing", header: t("growth.coverage.gap") },
+                        ]}
+                      />
+                      <Text type="supporting">{t("growth.coverage.note")}</Text>
+                    </VStack>
+
+                    <Card>
+                      <VStack gap={4}>
+                        <HStack gap={3} wrap="wrap" vAlign="center">
+                          <Heading level={2}>
+                            {t("growth.dailyPlan.title")}
+                          </Heading>
+                          <Button
+                            label={
+                              generateDailyPlanMutation.isPending
+                                ? t("growth.dailyPlan.generating")
+                                : t("growth.dailyPlan.generate")
+                            }
+                            variant="primary"
+                            isLoading={generateDailyPlanMutation.isPending}
+                            onClick={requestDailyPlan}
+                          />
+                        </HStack>
                         <Text type="supporting">
-                          {t("growth.dailyPlan.generatedAt", {
-                            date: formatDate(dailyPlan.generatedAt),
-                            timezone: dailyPlan.timezone,
-                          })}
+                          {t("growth.dailyPlan.description")}
                         </Text>
-                        <Text type="supporting">
-                          {t("growth.dailyPlan.freshness", {
-                            analytics: t(
-                              `growth.overview.${dailyPlan.sourceFreshness.analytics}`
-                            ),
-                            catalog: t(
-                              `growth.overview.${dailyPlan.sourceFreshness.catalog}`
-                            ),
-                          })}
-                        </Text>
-                        {dailyPlan.startDate !== pageData.coverage[0]?.date ? (
+                        {dailyPlanQuery.isLoading ? (
                           <Text type="supporting">
-                            {t("growth.dailyPlan.stale")}
+                            {t("growth.dailyPlan.loading")}
                           </Text>
                         ) : null}
-                        <Table
-                          data={dailyPlan.coverage.map(day => ({
-                            date: formatDate(day.date),
-                            planned: formatNumber(day.planned),
-                            acceptedPlan: formatNumber(day.acceptedPlanActions),
-                            production: formatNumber(day.production),
-                            ready: formatNumber(day.readyToPublish),
-                            scheduled: formatNumber(
-                              day.scheduledVerified + day.scheduledUnverified
-                            ),
-                            videoReady: formatNumber(day.videoReady),
-                            missing: day.missing
-                              ? t("growth.overview.missing")
-                              : day.unknown
-                                ? t("growth.coverage.unknown")
-                                : t("growth.overview.ok"),
-                          }))}
-                          idKey="date"
-                          density="compact"
-                          textOverflow="truncate"
-                          columns={[
-                            { key: "date", header: t("growth.coverage.date") },
-                            {
-                              key: "planned",
-                              header: t("growth.coverage.planned"),
-                            },
-                            {
-                              key: "acceptedPlan",
-                              header: t("growth.dailyPlan.acceptedPlan"),
-                            },
-                            {
-                              key: "production",
-                              header: t("growth.coverage.production"),
-                            },
-                            {
-                              key: "scheduled",
-                              header: t("growth.dailyPlan.scheduled"),
-                            },
-                            {
-                              key: "videoReady",
-                              header: t("growth.coverage.videoReady"),
-                            },
-                            {
-                              key: "ready",
-                              header: t("growth.coverage.ready"),
-                            },
-                            {
-                              key: "missing",
-                              header: t("growth.coverage.gap"),
-                            },
-                          ]}
-                        />
-                        {planActions.length ? (
+                        {dailyPlanQuery.isError ? (
+                          <Text type="supporting">
+                            {t("growth.dailyPlan.loadFailed")}
+                          </Text>
+                        ) : null}
+                        {generateDailyPlanMutation.isError ? (
+                          <Text type="supporting">
+                            {t("growth.dailyPlan.generateFailed")}
+                          </Text>
+                        ) : null}
+                        {updateDailyActionMutation.isError ? (
+                          <Text type="supporting">
+                            {t("growth.dailyPlan.actionUpdateFailed")}
+                          </Text>
+                        ) : null}
+                        {dailyPlanMessage ? (
+                          <Text type="supporting">{dailyPlanMessage}</Text>
+                        ) : null}
+                        {dailyPlan ? (
                           <>
+                            <Text type="supporting">
+                              {t("growth.dailyPlan.generatedAt", {
+                                date: formatDate(dailyPlan.generatedAt),
+                                timezone: dailyPlan.timezone,
+                              })}
+                            </Text>
+                            <Text type="supporting">
+                              {t("growth.dailyPlan.freshness", {
+                                analytics: t(
+                                  `growth.overview.${dailyPlan.sourceFreshness.analytics}`
+                                ),
+                                catalog: t(
+                                  `growth.overview.${dailyPlan.sourceFreshness.catalog}`
+                                ),
+                              })}
+                            </Text>
+                            {dailyPlan.startDate !==
+                            pageData.coverage[0]?.date ? (
+                              <Text type="supporting">
+                                {t("growth.dailyPlan.stale")}
+                              </Text>
+                            ) : null}
                             <Table
-                              data={planActions.map(action => ({
-                                id: action.id,
-                                date: formatDate(action.localDate),
-                                product:
-                                  action.productName ||
-                                  t("growth.valueUnknown"),
-                                objective: t(
-                                  `growth.dailyPlan.objective.${action.contentObjective}`
+                              data={dailyPlan.coverage.map(day => ({
+                                date: formatDate(day.date),
+                                planned: formatNumber(day.planned),
+                                acceptedPlan: formatNumber(
+                                  day.acceptedPlanActions
                                 ),
-                                keywords:
-                                  action.contentKeywords.join(", ") ||
-                                  t("growth.valueUnknown"),
-                                creative:
-                                  [
-                                    action.contentMode,
-                                    action.emotionalTone,
-                                    action.storyStructure,
-                                    action.contentAngle,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ") || t("growth.valueUnknown"),
-                                state: t(
-                                  `growth.dailyPlan.actionState.${action.state}`
+                                production: formatNumber(day.production),
+                                ready: formatNumber(day.readyToPublish),
+                                scheduled: formatNumber(
+                                  day.scheduledVerified +
+                                    day.scheduledUnverified
                                 ),
-                                confidence: t(
-                                  `growth.dailyPlan.confidence.${action.confidence}`
-                                ),
-                                cost:
-                                  action.estimatedCost.availability ===
-                                    "known" &&
-                                  action.estimatedCost.amount !== null
-                                    ? `${formatNumber(action.estimatedCost.amount, 2)} ${action.estimatedCost.currency ?? ""}`
-                                    : t("growth.dailyPlan.costUnknown"),
-                                sourceCount: action.sourceRefs.length,
+                                videoReady: formatNumber(day.videoReady),
+                                missing: day.missing
+                                  ? t("growth.overview.missing")
+                                  : day.unknown
+                                    ? t("growth.coverage.unknown")
+                                    : t("growth.overview.ok"),
                               }))}
-                              idKey="id"
+                              idKey="date"
                               density="compact"
                               textOverflow="truncate"
                               columns={[
@@ -1352,971 +1416,1192 @@ export default function SocialGrowth() {
                                   header: t("growth.coverage.date"),
                                 },
                                 {
-                                  key: "product",
-                                  header: t("growth.inventory.product"),
+                                  key: "planned",
+                                  header: t("growth.coverage.planned"),
                                 },
                                 {
-                                  key: "objective",
-                                  header: t("growth.dailyPlan.objectiveLabel"),
+                                  key: "acceptedPlan",
+                                  header: t("growth.dailyPlan.acceptedPlan"),
                                 },
                                 {
-                                  key: "keywords",
-                                  header: t("growth.keyword.keyword"),
+                                  key: "production",
+                                  header: t("growth.coverage.production"),
                                 },
                                 {
-                                  key: "creative",
-                                  header: t(
-                                    "growth.dailyPlan.creativeDirection"
-                                  ),
+                                  key: "scheduled",
+                                  header: t("growth.dailyPlan.scheduled"),
                                 },
                                 {
-                                  key: "state",
-                                  header: t("growth.dailyPlan.state"),
+                                  key: "videoReady",
+                                  header: t("growth.coverage.videoReady"),
                                 },
                                 {
-                                  key: "confidence",
-                                  header: t("growth.dailyPlan.confidenceLabel"),
+                                  key: "ready",
+                                  header: t("growth.coverage.ready"),
                                 },
                                 {
-                                  key: "cost",
-                                  header: t("growth.dailyPlan.cost"),
-                                },
-                                {
-                                  key: "sourceCount",
-                                  header: t("growth.dailyPlan.linkedSources"),
+                                  key: "missing",
+                                  header: t("growth.coverage.gap"),
                                 },
                               ]}
                             />
-                            <Selector
-                              label={t("growth.dailyPlan.selectAction")}
-                              value={selectedPlanAction?.id ?? ""}
-                              options={planActions.map(action => ({
-                                value: action.id,
-                                label: `${formatDate(action.localDate)} · ${action.productName || t("growth.valueUnknown")} · ${t(`growth.dailyPlan.actionState.${action.state}`)}`,
-                              }))}
-                              onChange={setSelectedPlanActionId}
-                            />
-                            {selectedPlanAction ? (
-                              <VStack gap={3}>
-                                <Text type="supporting">
-                                  {selectedPlanAction.sourceRefs.length
-                                    ? t("growth.dailyPlan.linkedWork", {
-                                        refs: selectedPlanAction.sourceRefs
-                                          .map(
-                                            ref =>
-                                              `${ref.sourceType}:${ref.sourceId}${ref.workerJobId ? ` / ${ref.workerJobId}` : ""}`
-                                          )
-                                          .join(", "),
-                                      })
-                                    : t("growth.dailyPlan.noLinkedWork")}
-                                </Text>
-                                {(() => {
-                                  const linkedRun =
-                                    selectedPlanAction.sourceRefs.find(
-                                      ref =>
-                                        ref.sourceType === "auto_review_run"
-                                    );
-                                  if (linkedRun) {
-                                    return (
-                                      <Button
-                                        label={t(
-                                          "growth.dailyPlan.openExistingAutoReview"
-                                        )}
-                                        variant="secondary"
-                                        onClick={() =>
-                                          setLocation(
-                                            `/marketplace/auto-review/${encodeURIComponent(linkedRun.sourceId)}`
-                                          )
-                                        }
-                                      />
-                                    );
-                                  }
-                                  if (
-                                    selectedPlanAction.actionType !==
-                                      "create_content" ||
-                                    !selectedPlanAction.productId
-                                  )
-                                    return null;
-                                  const accepted = [
-                                    "accepted",
-                                    "overridden",
-                                  ].includes(selectedPlanAction.state);
-                                  return (
-                                    <VStack gap={1}>
-                                      <Button
-                                        label={t(
-                                          "growth.dailyPlan.prepareAutoReview"
-                                        )}
-                                        variant="primary"
-                                        isDisabled={!accepted}
-                                        onClick={() =>
-                                          setLocation(
-                                            `/marketplace/auto-review/new/${encodeURIComponent(selectedPlanAction.productId!)}?socialGrowthActionId=${encodeURIComponent(selectedPlanAction.id)}`
-                                          )
-                                        }
-                                      />
-                                      {!accepted ? (
-                                        <Text type="supporting">
-                                          {t(
-                                            "growth.dailyPlan.acceptBeforePrepare"
-                                          )}
-                                        </Text>
-                                      ) : null}
-                                    </VStack>
-                                  );
-                                })()}
-                                {selectedPlanAction.sourceRefs.some(
-                                  ref => ref.sourceType === "social_post"
-                                ) ? (
-                                  <Button
-                                    label={t("growth.dailyPlan.openPublishing")}
-                                    variant="secondary"
-                                    href="/social/publishing"
-                                  />
-                                ) : null}
-                                {selectedPlanAction.nextSteps.includes(
-                                  "reconcile_source_status"
-                                ) ? (
-                                  <HStack gap={2} wrap="wrap">
-                                    <Button
-                                      label={t(
-                                        "growth.dailyPlan.openAutoReviewJobs"
-                                      )}
-                                      variant="secondary"
-                                      href="/marketplace/auto-review"
-                                    />
-                                    <Button
-                                      label={t(
-                                        "growth.dailyPlan.openPublishing"
-                                      )}
-                                      variant="secondary"
-                                      href="/social/publishing"
-                                    />
-                                  </HStack>
-                                ) : null}
-                                <TextArea
-                                  label={t("growth.dailyPlan.overrideKeywords")}
-                                  value={overrideKeywordsText}
-                                  onChange={setOverrideKeywordsText}
-                                  rows={2}
-                                  maxLength={1200}
-                                />
-                                <Grid
-                                  columns={{ minWidth: 220, max: 2 }}
-                                  gap={3}
-                                >
-                                  <Selector
-                                    label={t(
-                                      "growth.dailyPlan.overrideProduct"
-                                    )}
-                                    value={overrideProductId}
-                                    options={[
-                                      {
-                                        value: "",
-                                        label: t("growth.dailyPlan.noProduct"),
-                                      },
-                                      ...(productOpportunitiesQuery.data ?? [])
-                                        .filter(
-                                          item =>
-                                            item.control.state !== "excluded"
-                                        )
-                                        .map(item => ({
-                                          value: item.productId,
-                                          label: item.productName,
-                                        })),
-                                    ]}
-                                    onChange={setOverrideProductId}
-                                  />
-                                  <Selector
-                                    label={t(
-                                      "growth.dailyPlan.overrideObjective"
-                                    )}
-                                    value={overrideObjective}
-                                    options={[
-                                      "new_product_test",
-                                      "product_angle_rotation",
-                                      "coverage_gap",
-                                      "continue_existing_work",
-                                      "reconcile_existing_work",
-                                    ].map(value => ({
-                                      value,
-                                      label: t(
-                                        `growth.dailyPlan.objective.${value}`
+                            {planActions.length ? (
+                              <>
+                                <Table
+                                  data={planActions.map(action => ({
+                                    id: action.id,
+                                    date: formatDate(action.localDate),
+                                    product:
+                                      action.productName ||
+                                      t("growth.valueUnknown"),
+                                    objective: t(
+                                      `growth.dailyPlan.objective.${action.contentObjective}`
+                                    ),
+                                    keywords:
+                                      action.contentKeywords.join(", ") ||
+                                      t("growth.valueUnknown"),
+                                    creative:
+                                      [
+                                        action.contentMode,
+                                        action.emotionalTone,
+                                        action.storyStructure,
+                                        action.contentAngle,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(" · ") ||
+                                      t("growth.valueUnknown"),
+                                    state: t(
+                                      `growth.dailyPlan.actionState.${action.state}`
+                                    ),
+                                    confidence: t(
+                                      `growth.dailyPlan.confidence.${action.confidence}`
+                                    ),
+                                    cost:
+                                      action.estimatedCost.availability ===
+                                        "known" &&
+                                      action.estimatedCost.amount !== null
+                                        ? `${formatNumber(action.estimatedCost.amount, 2)} ${action.estimatedCost.currency ?? ""}`
+                                        : t("growth.dailyPlan.costUnknown"),
+                                    sourceCount: action.sourceRefs.length,
+                                  }))}
+                                  idKey="id"
+                                  density="compact"
+                                  textOverflow="truncate"
+                                  columns={[
+                                    {
+                                      key: "date",
+                                      header: t("growth.coverage.date"),
+                                    },
+                                    {
+                                      key: "product",
+                                      header: t("growth.inventory.product"),
+                                    },
+                                    {
+                                      key: "objective",
+                                      header: t(
+                                        "growth.dailyPlan.objectiveLabel"
                                       ),
-                                    }))}
-                                    onChange={setOverrideObjective}
-                                  />
-                                  <TextInput
-                                    label={t("growth.dailyPlan.overrideAngle")}
-                                    value={overrideAngle}
-                                    onChange={setOverrideAngle}
-                                  />
-                                  <TextInput
-                                    label={t("growth.dailyPlan.overrideMode")}
-                                    value={overrideMode}
-                                    onChange={setOverrideMode}
-                                  />
-                                  <TextInput
-                                    label={t("growth.dailyPlan.overrideTone")}
-                                    value={overrideTone}
-                                    onChange={setOverrideTone}
-                                  />
-                                  <TextInput
-                                    label={t(
-                                      "growth.dailyPlan.overrideReviewFormat"
-                                    )}
-                                    value={overrideReviewFormat}
-                                    onChange={setOverrideReviewFormat}
-                                  />
-                                  <TextInput
-                                    label={t(
-                                      "growth.dailyPlan.overrideStoryStructure"
-                                    )}
-                                    value={overrideStoryStructure}
-                                    onChange={setOverrideStoryStructure}
-                                  />
-                                  <TextInput
-                                    label={t(
-                                      "growth.dailyPlan.overrideCharacterReferences"
-                                    )}
-                                    value={overrideCharacterReferencesText}
-                                    onChange={
-                                      setOverrideCharacterReferencesText
-                                    }
-                                  />
-                                </Grid>
-                                <HStack gap={2} wrap="wrap">
-                                  <Button
-                                    label={t("growth.dailyPlan.accept")}
-                                    variant="primary"
-                                    isDisabled={
-                                      selectedPlanAction.state !==
-                                        "recommended" ||
-                                      updateDailyActionMutation.isPending
-                                    }
-                                    onClick={() =>
-                                      updateDailyAction("accepted")
-                                    }
-                                  />
-                                  <Button
-                                    label={t("growth.dailyPlan.override")}
-                                    variant="secondary"
-                                    isDisabled={
-                                      ["completed", "skipped"].includes(
-                                        selectedPlanAction.state
-                                      ) || updateDailyActionMutation.isPending
-                                    }
-                                    onClick={() =>
-                                      updateDailyAction("overridden")
-                                    }
-                                  />
-                                  <Button
-                                    label={t("growth.dailyPlan.continue")}
-                                    variant="secondary"
-                                    isDisabled={
-                                      !selectedPlanAction.sourceRefs.length ||
-                                      ["completed", "skipped"].includes(
-                                        selectedPlanAction.state
-                                      ) ||
-                                      updateDailyActionMutation.isPending
-                                    }
-                                    onClick={() =>
-                                      updateDailyAction(
-                                        "continue_existing_work"
+                                    },
+                                    {
+                                      key: "keywords",
+                                      header: t("growth.keyword.keyword"),
+                                    },
+                                    {
+                                      key: "creative",
+                                      header: t(
+                                        "growth.dailyPlan.creativeDirection"
+                                      ),
+                                    },
+                                    {
+                                      key: "state",
+                                      header: t("growth.dailyPlan.state"),
+                                    },
+                                    {
+                                      key: "confidence",
+                                      header: t(
+                                        "growth.dailyPlan.confidenceLabel"
+                                      ),
+                                    },
+                                    {
+                                      key: "cost",
+                                      header: t("growth.dailyPlan.cost"),
+                                    },
+                                    {
+                                      key: "sourceCount",
+                                      header: t(
+                                        "growth.dailyPlan.linkedSources"
+                                      ),
+                                    },
+                                  ]}
+                                />
+                                <Selector
+                                  label={t("growth.dailyPlan.selectAction")}
+                                  value={selectedPlanAction?.id ?? ""}
+                                  options={planActions.map(action => ({
+                                    value: action.id,
+                                    label: `${formatDate(action.localDate)} · ${action.productName || t("growth.valueUnknown")} · ${t(`growth.dailyPlan.actionState.${action.state}`)}`,
+                                  }))}
+                                  onChange={setSelectedPlanActionId}
+                                />
+                                {selectedPlanAction ? (
+                                  <VStack gap={3}>
+                                    <Text type="supporting">
+                                      {selectedPlanAction.sourceRefs.length
+                                        ? t("growth.dailyPlan.linkedWork", {
+                                            refs: selectedPlanAction.sourceRefs
+                                              .map(
+                                                ref =>
+                                                  `${ref.sourceType}:${ref.sourceId}${ref.workerJobId ? ` / ${ref.workerJobId}` : ""}`
+                                              )
+                                              .join(", "),
+                                          })
+                                        : t("growth.dailyPlan.noLinkedWork")}
+                                    </Text>
+                                    {(() => {
+                                      const linkedRun =
+                                        selectedPlanAction.sourceRefs.find(
+                                          ref =>
+                                            ref.sourceType === "auto_review_run"
+                                        );
+                                      if (linkedRun) {
+                                        return (
+                                          <Button
+                                            label={t(
+                                              "growth.dailyPlan.openExistingAutoReview"
+                                            )}
+                                            variant="secondary"
+                                            onClick={() =>
+                                              setLocation(
+                                                `/marketplace/auto-review/${encodeURIComponent(linkedRun.sourceId)}`
+                                              )
+                                            }
+                                          />
+                                        );
+                                      }
+                                      if (
+                                        selectedPlanAction.actionType !==
+                                          "create_content" ||
+                                        !selectedPlanAction.productId
                                       )
-                                    }
-                                  />
-                                  <Button
-                                    label={t("growth.dailyPlan.snooze")}
-                                    variant="secondary"
-                                    isDisabled={
-                                      ["completed", "skipped"].includes(
-                                        selectedPlanAction.state
-                                      ) || updateDailyActionMutation.isPending
-                                    }
-                                    onClick={() => updateDailyAction("snoozed")}
-                                  />
-                                  <Button
-                                    label={t("growth.dailyPlan.skip")}
-                                    variant="secondary"
-                                    isDisabled={
-                                      ["completed", "skipped"].includes(
-                                        selectedPlanAction.state
-                                      ) || updateDailyActionMutation.isPending
-                                    }
-                                    onClick={() => updateDailyAction("skipped")}
-                                  />
-                                  <Button
-                                    label={t("growth.dailyPlan.complete")}
-                                    variant="secondary"
-                                    isDisabled={
-                                      ![
+                                        return null;
+                                      const accepted = [
                                         "accepted",
                                         "overridden",
-                                        "snoozed",
-                                        "continue_existing_work",
-                                      ].includes(selectedPlanAction.state) ||
-                                      updateDailyActionMutation.isPending
-                                    }
-                                    onClick={() =>
-                                      updateDailyAction("completed")
-                                    }
-                                  />
-                                </HStack>
-                              </VStack>
-                            ) : null}
-                          </>
-                        ) : (
-                          <Text type="supporting">
-                            {t("growth.dailyPlan.noActions")}
-                          </Text>
-                        )}
-                      </>
-                    ) : !dailyPlanQuery.isLoading ? (
-                      <Text type="supporting">
-                        {t("growth.dailyPlan.notGenerated")}
-                      </Text>
-                    ) : null}
-                  </VStack>
-                </Card>
-
-                <Card>
-                  <VStack gap={3}>
-                    <Heading level={2}>{t("growth.automation.title")}</Heading>
-                    <Text type="supporting">
-                      {t("growth.automation.description")}
-                    </Text>
-                    {automationSettingsQuery.isLoading ? (
-                      <Text type="supporting">
-                        {t("growth.automation.loading")}
-                      </Text>
-                    ) : null}
-                    {automationSettingsQuery.isError ? (
-                      <Text type="supporting">
-                        {t("growth.automation.loadFailed")}
-                      </Text>
-                    ) : null}
-                    <CheckboxInput
-                      label={t("growth.automation.enabled")}
-                      value={automationEnabled}
-                      onChange={setAutomationEnabled}
-                      description={t("growth.automation.enabledDescription")}
-                    />
-                    <CheckboxInput
-                      label={t("growth.automation.prepareContent")}
-                      value={automationPrepareContent}
-                      onChange={setAutomationPrepareContent}
-                      description={t("growth.automation.prepareDescription")}
-                    />
-                    <HStack gap={3} wrap="wrap" vAlign="end">
-                      <NumberInput
-                        label={t("growth.automation.dailyLimit")}
-                        value={automationDailyLimit}
-                        onChange={setAutomationDailyLimit}
-                        min={0}
-                        max={5}
-                        isIntegerOnly
-                        isWheelEnabled={false}
-                      />
-                      <NumberInput
-                        label={t("growth.automation.dailyBudget")}
-                        value={automationDailyBudget}
-                        onChange={setAutomationDailyBudget}
-                        min={0}
-                        max={10_000}
-                        units={t("growth.automation.credits")}
-                        isIntegerOnly
-                        isWheelEnabled={false}
-                      />
-                      <Button
-                        label={
-                          saveAutomationSettingsMutation.isPending
-                            ? t("growth.automation.saving")
-                            : t("growth.automation.save")
-                        }
-                        variant="primary"
-                        isLoading={saveAutomationSettingsMutation.isPending}
-                        onClick={saveAutomationSettings}
-                      />
-                    </HStack>
-                    {automationMessage ? (
-                      <Text type="supporting">{automationMessage}</Text>
-                    ) : null}
-                    {automationSettingsQuery.data ? (
-                      <VStack gap={1}>
-                        <Text type="supporting">
-                          {t("growth.automation.lastOutcome")}:{" "}
-                          {t(
-                            `growth.automation.outcome.${automationSettingsQuery.data.lastOutcome}`
-                          )}{" "}
-                          ·{" "}
-                          {formatDate(
-                            automationSettingsQuery.data.lastOutcomeAt
-                          )}
-                        </Text>
-                        {automationSettingsQuery.data.lastOutcomeCode ? (
-                          <Text type="supporting">
-                            {t(
-                              `growth.automation.code.${automationSettingsQuery.data.lastOutcomeCode}`
+                                      ].includes(selectedPlanAction.state);
+                                      return (
+                                        <VStack gap={1}>
+                                          <Button
+                                            label={t(
+                                              "growth.dailyPlan.prepareAutoReview"
+                                            )}
+                                            variant="primary"
+                                            isDisabled={!accepted}
+                                            onClick={() =>
+                                              setLocation(
+                                                `/marketplace/auto-review/new/${encodeURIComponent(selectedPlanAction.productId!)}?socialGrowthActionId=${encodeURIComponent(selectedPlanAction.id)}`
+                                              )
+                                            }
+                                          />
+                                          {!accepted ? (
+                                            <Text type="supporting">
+                                              {t(
+                                                "growth.dailyPlan.acceptBeforePrepare"
+                                              )}
+                                            </Text>
+                                          ) : null}
+                                        </VStack>
+                                      );
+                                    })()}
+                                    {selectedPlanAction.sourceRefs.some(
+                                      ref => ref.sourceType === "social_post"
+                                    ) ? (
+                                      <Button
+                                        label={t(
+                                          "growth.dailyPlan.openPublishing"
+                                        )}
+                                        variant="secondary"
+                                        href="/social/publishing"
+                                      />
+                                    ) : null}
+                                    {selectedPlanAction.nextSteps.includes(
+                                      "reconcile_source_status"
+                                    ) ? (
+                                      <HStack gap={2} wrap="wrap">
+                                        <Button
+                                          label={t(
+                                            "growth.dailyPlan.openAutoReviewJobs"
+                                          )}
+                                          variant="secondary"
+                                          href="/marketplace/auto-review"
+                                        />
+                                        <Button
+                                          label={t(
+                                            "growth.dailyPlan.openPublishing"
+                                          )}
+                                          variant="secondary"
+                                          href="/social/publishing"
+                                        />
+                                      </HStack>
+                                    ) : null}
+                                    <TextArea
+                                      label={t(
+                                        "growth.dailyPlan.overrideKeywords"
+                                      )}
+                                      value={overrideKeywordsText}
+                                      onChange={setOverrideKeywordsText}
+                                      rows={2}
+                                      maxLength={1200}
+                                    />
+                                    <Grid
+                                      columns={{ minWidth: 220, max: 2 }}
+                                      gap={3}
+                                    >
+                                      <Selector
+                                        label={t(
+                                          "growth.dailyPlan.overrideProduct"
+                                        )}
+                                        value={overrideProductId}
+                                        options={[
+                                          {
+                                            value: "",
+                                            label: t(
+                                              "growth.dailyPlan.noProduct"
+                                            ),
+                                          },
+                                          ...(
+                                            productOpportunitiesQuery.data ?? []
+                                          )
+                                            .filter(
+                                              item =>
+                                                item.control.state !==
+                                                "excluded"
+                                            )
+                                            .map(item => ({
+                                              value: item.productId,
+                                              label: item.productName,
+                                            })),
+                                        ]}
+                                        onChange={setOverrideProductId}
+                                      />
+                                      <Selector
+                                        label={t(
+                                          "growth.dailyPlan.overrideObjective"
+                                        )}
+                                        value={overrideObjective}
+                                        options={[
+                                          "new_product_test",
+                                          "product_angle_rotation",
+                                          "coverage_gap",
+                                          "continue_existing_work",
+                                          "reconcile_existing_work",
+                                        ].map(value => ({
+                                          value,
+                                          label: t(
+                                            `growth.dailyPlan.objective.${value}`
+                                          ),
+                                        }))}
+                                        onChange={setOverrideObjective}
+                                      />
+                                      <TextInput
+                                        label={t(
+                                          "growth.dailyPlan.overrideAngle"
+                                        )}
+                                        value={overrideAngle}
+                                        onChange={setOverrideAngle}
+                                      />
+                                      <TextInput
+                                        label={t(
+                                          "growth.dailyPlan.overrideMode"
+                                        )}
+                                        value={overrideMode}
+                                        onChange={setOverrideMode}
+                                      />
+                                      <TextInput
+                                        label={t(
+                                          "growth.dailyPlan.overrideTone"
+                                        )}
+                                        value={overrideTone}
+                                        onChange={setOverrideTone}
+                                      />
+                                      <TextInput
+                                        label={t(
+                                          "growth.dailyPlan.overrideReviewFormat"
+                                        )}
+                                        value={overrideReviewFormat}
+                                        onChange={setOverrideReviewFormat}
+                                      />
+                                      <TextInput
+                                        label={t(
+                                          "growth.dailyPlan.overrideStoryStructure"
+                                        )}
+                                        value={overrideStoryStructure}
+                                        onChange={setOverrideStoryStructure}
+                                      />
+                                      <TextInput
+                                        label={t(
+                                          "growth.dailyPlan.overrideCharacterReferences"
+                                        )}
+                                        value={overrideCharacterReferencesText}
+                                        onChange={
+                                          setOverrideCharacterReferencesText
+                                        }
+                                      />
+                                    </Grid>
+                                    <HStack gap={2} wrap="wrap">
+                                      <Button
+                                        label={t("growth.dailyPlan.accept")}
+                                        variant="primary"
+                                        isDisabled={
+                                          selectedPlanAction.state !==
+                                            "recommended" ||
+                                          updateDailyActionMutation.isPending
+                                        }
+                                        onClick={() =>
+                                          updateDailyAction("accepted")
+                                        }
+                                      />
+                                      <Button
+                                        label={t("growth.dailyPlan.override")}
+                                        variant="secondary"
+                                        isDisabled={
+                                          ["completed", "skipped"].includes(
+                                            selectedPlanAction.state
+                                          ) ||
+                                          updateDailyActionMutation.isPending
+                                        }
+                                        onClick={() =>
+                                          updateDailyAction("overridden")
+                                        }
+                                      />
+                                      <Button
+                                        label={t("growth.dailyPlan.continue")}
+                                        variant="secondary"
+                                        isDisabled={
+                                          !selectedPlanAction.sourceRefs
+                                            .length ||
+                                          ["completed", "skipped"].includes(
+                                            selectedPlanAction.state
+                                          ) ||
+                                          updateDailyActionMutation.isPending
+                                        }
+                                        onClick={() =>
+                                          updateDailyAction(
+                                            "continue_existing_work"
+                                          )
+                                        }
+                                      />
+                                      <Button
+                                        label={t("growth.dailyPlan.snooze")}
+                                        variant="secondary"
+                                        isDisabled={
+                                          ["completed", "skipped"].includes(
+                                            selectedPlanAction.state
+                                          ) ||
+                                          updateDailyActionMutation.isPending
+                                        }
+                                        onClick={() =>
+                                          updateDailyAction("snoozed")
+                                        }
+                                      />
+                                      <Button
+                                        label={t("growth.dailyPlan.skip")}
+                                        variant="secondary"
+                                        isDisabled={
+                                          ["completed", "skipped"].includes(
+                                            selectedPlanAction.state
+                                          ) ||
+                                          updateDailyActionMutation.isPending
+                                        }
+                                        onClick={() =>
+                                          updateDailyAction("skipped")
+                                        }
+                                      />
+                                      <Button
+                                        label={t("growth.dailyPlan.complete")}
+                                        variant="secondary"
+                                        isDisabled={
+                                          ![
+                                            "accepted",
+                                            "overridden",
+                                            "snoozed",
+                                            "continue_existing_work",
+                                          ].includes(
+                                            selectedPlanAction.state
+                                          ) ||
+                                          updateDailyActionMutation.isPending
+                                        }
+                                        onClick={() =>
+                                          updateDailyAction("completed")
+                                        }
+                                      />
+                                    </HStack>
+                                  </VStack>
+                                ) : null}
+                              </>
+                            ) : (
+                              <Text type="supporting">
+                                {t("growth.dailyPlan.noActions")}
+                              </Text>
                             )}
+                          </>
+                        ) : !dailyPlanQuery.isLoading ? (
+                          <Text type="supporting">
+                            {t("growth.dailyPlan.notGenerated")}
                           </Text>
-                        ) : null}
-                        {automationSettingsQuery.data.lastAutoReviewRunId ? (
-                          <Button
-                            label={t("growth.automation.openAutoReview")}
-                            variant="secondary"
-                            onClick={() =>
-                              setLocation(
-                                `/marketplace/auto-review/${encodeURIComponent(automationSettingsQuery.data!.lastAutoReviewRunId!)}`
-                              )
-                            }
-                          />
                         ) : null}
                       </VStack>
-                    ) : null}
+                    </Card>
                   </VStack>
-                </Card>
+                </Section>
 
-                <VStack gap={3}>
-                  <Heading level={2}>{t("growth.inventory.title")}</Heading>
-                  <Text type="supporting">
-                    {t("growth.inventory.summary", {
-                      linked: inventory?.summary.pageLinkedProducts ?? 0,
-                      new: inventory?.summary.newToPage ?? 0,
-                      catalog: inventory?.summary.catalogProducts ?? 0,
-                    })}
-                  </Text>
-                  <Text type="supporting">
-                    {t("growth.inventory.attribution")}
-                  </Text>
-                  {inventory?.items.length ? (
-                    <Table
-                      data={inventory.items.map(item => ({
-                        productId: item.productId,
-                        product: item.productName,
-                        category: item.category || t("growth.valueUnknown"),
-                        state: t(
-                          `growth.inventory.${item.pageState === "new_to_page" ? "new" : item.pageState === "active_production" ? "production" : item.pageState === "video_ready" ? "videoReady" : item.pageState === "ready_to_publish" ? "readyToPublish" : item.pageState === "published" ? "published" : "previous"}`
-                        ),
-                        linkedRuns: formatNumber(item.linkedRunCount),
-                        lastActivity: formatDate(item.lastActivityAt),
-                      }))}
-                      idKey="productId"
-                      density="compact"
-                      textOverflow="truncate"
-                      columns={[
-                        {
-                          key: "product",
-                          header: t("growth.inventory.product"),
-                        },
-                        {
-                          key: "category",
-                          header: t("growth.inventory.category"),
-                        },
-                        { key: "state", header: t("growth.inventory.state") },
-                        {
-                          key: "linkedRuns",
-                          header: t("growth.inventory.runs"),
-                        },
-                        {
-                          key: "lastActivity",
-                          header: t("growth.inventory.updated"),
-                        },
-                      ]}
-                    />
-                  ) : (
-                    <Text type="supporting">{t("growth.inventory.empty")}</Text>
-                  )}
-                </VStack>
-
-                <VStack gap={3}>
-                  <Heading level={2}>{t("growth.product.title")}</Heading>
-                  <Text type="supporting">
-                    {t("growth.product.description")}
-                  </Text>
-                  <Selector
-                    label={t("growth.product.controlScope")}
-                    value={controlScope}
-                    options={[
-                      { value: "page", label: t("growth.product.scopePage") },
-                      {
-                        value: "product",
-                        label: t("growth.product.scopeProduct"),
-                      },
-                    ]}
-                    onChange={value =>
-                      setControlScope(value as "page" | "product")
-                    }
-                  />
-                  {productOpportunitiesQuery.isLoading ? (
-                    <Text type="supporting">{t("growth.loading")}</Text>
-                  ) : null}
-                  {productOpportunitiesQuery.isError ? (
+                <Section
+                  id="social-growth-panel-automation"
+                  role="tabpanel"
+                  aria-labelledby="social-growth-tab-automation"
+                  aria-label={t("growth.tabs.automation")}
+                  hidden={activeGrowthTab !== "automation"}
+                >
+                  <VStack gap={3}>
                     <Text type="supporting">
-                      {t("growth.product.loadFailed")}
+                      {t("growth.tabs.automationDescription")}
                     </Text>
-                  ) : null}
-                  {productActionMessage ? (
-                    <Text type="supporting">{productActionMessage}</Text>
-                  ) : null}
-                  {productOpportunitiesQuery.data?.length ? (
-                    <Table
-                      data={productOpportunitiesQuery.data.map(item => ({
-                        ...item,
-                        source: item,
-                        suitabilityText: t(
-                          `growth.product.suitability.${item.suitability}`
-                        ),
-                        recommendationText: t(
-                          `growth.product.recommendation.${item.recommendation}`
-                        ),
-                        stateText: t(
-                          `growth.product.state.${item.control.state}`
-                        ),
-                        updatedText: item.catalogUpdatedAt
-                          ? formatDate(item.catalogUpdatedAt)
-                          : t("growth.valueUnknown"),
-                      }))}
-                      idKey="productId"
-                      density="compact"
-                      textOverflow="truncate"
-                      columns={[
-                        {
-                          key: "productName",
-                          header: t("growth.inventory.product"),
-                        },
-                        {
-                          key: "category",
-                          header: t("growth.inventory.category"),
-                        },
-                        {
-                          key: "suitabilityText",
-                          header: t("growth.product.fit"),
-                          renderCell: row => (
-                            <VStack gap={1}>
-                              <Text>{row.suitabilityText}</Text>
-                              <Text type="supporting">
-                                {t("growth.product.catalogUpdated", {
-                                  date: row.updatedText,
-                                })}
-                              </Text>
-                            </VStack>
-                          ),
-                        },
-                        {
-                          key: "pageState",
-                          header: t("growth.product.pageHistory"),
-                          renderCell: row =>
-                            t(
-                              `growth.inventory.${row.pageState === "new_to_page" ? "new" : row.pageState === "active_production" ? "production" : row.pageState === "video_ready" ? "videoReady" : row.pageState === "ready_to_publish" ? "readyToPublish" : row.pageState === "published" ? "published" : "previous"}`
-                            ),
-                        },
-                        {
-                          key: "recommendationText",
-                          header: t("growth.product.recommendationLabel"),
-                          renderCell: row => (
-                            <VStack gap={1}>
-                              <Text>{row.recommendationText}</Text>
-                              {row.source.rationale.map(reason => (
-                                <Text key={reason} type="supporting">
-                                  {t(`growth.product.rationale.${reason}`)}
-                                </Text>
-                              ))}
-                              {row.source.failedProductionRunCount > 0 ? (
-                                <Text type="supporting">
-                                  {t("growth.product.productionErrors", {
-                                    count: row.source.failedProductionRunCount,
-                                  })}
-                                </Text>
-                              ) : null}
-                              <Text type="supporting">
-                                {t("growth.product.controlSummary", {
-                                  state: row.stateText,
-                                  scope: t(
-                                    `growth.product.scope${row.source.control.scope === "product" ? "Product" : row.source.control.scope === "page" ? "Page" : "Default"}`
-                                  ),
-                                })}
-                              </Text>
-                            </VStack>
-                          ),
-                        },
-                        {
-                          key: "productId",
-                          header: t("growth.product.actions"),
-                          renderCell: row => {
-                            const item: SocialGrowthProductOpportunity =
-                              row.source;
-                            const resumeScope =
-                              item.control.scope === "product" ||
-                              item.control.scope === "page"
-                                ? item.control.scope
-                                : controlScope;
-                            return (
-                              <VStack gap={2}>
-                                <Button
-                                  label={t("growth.keyword.research")}
-                                  variant="secondary"
-                                  size="sm"
-                                  isLoading={
-                                    researchKeywordsMutation.isPending &&
-                                    selectedProductId === item.productId
-                                  }
-                                  onClick={() =>
-                                    researchProductKeywords(item.productId)
-                                  }
-                                />
-                                {item.control.state === "active" ? (
-                                  <>
-                                    <Button
-                                      label={t("growth.product.pause")}
-                                      variant="ghost"
-                                      size="sm"
-                                      isLoading={
-                                        setProductControlMutation.isPending
-                                      }
-                                      onClick={() =>
-                                        updateProductControl(
-                                          item.productId,
-                                          "paused"
-                                        )
-                                      }
-                                    />
-                                    <Button
-                                      label={t("growth.product.exclude")}
-                                      variant="ghost"
-                                      size="sm"
-                                      isLoading={
-                                        setProductControlMutation.isPending
-                                      }
-                                      onClick={() =>
-                                        updateProductControl(
-                                          item.productId,
-                                          "excluded"
-                                        )
-                                      }
-                                    />
-                                  </>
-                                ) : (
-                                  <Button
-                                    label={t("growth.product.resume", {
-                                      scope: t(
-                                        `growth.product.scope${resumeScope === "product" ? "Product" : "Page"}`
-                                      ),
-                                    })}
-                                    variant="primary"
-                                    size="sm"
-                                    isLoading={
-                                      setProductControlMutation.isPending
-                                    }
-                                    onClick={() =>
-                                      updateProductControl(
-                                        item.productId,
-                                        "active",
-                                        resumeScope
-                                      )
-                                    }
-                                  />
-                                )}
-                              </VStack>
-                            );
-                          },
-                        },
-                      ]}
-                    />
-                  ) : !productOpportunitiesQuery.isLoading ? (
-                    <Text type="supporting">{t("growth.product.empty")}</Text>
-                  ) : null}
-
-                  {selectedProductId ? (
-                    <VStack gap={3}>
-                      <Heading level={3}>{t("growth.keyword.title")}</Heading>
-                      <Text type="supporting">
-                        {t("growth.keyword.description")}
-                      </Text>
-                      <HStack gap={2} wrap="wrap" vAlign="end">
-                        <Selector
-                          label={t("growth.keyword.marketplaceDiscovery")}
-                          value={selectedDiscoveryId}
-                          options={[
-                            {
-                              value: "",
-                              label: t("growth.keyword.chooseDiscovery"),
-                            },
-                            ...(
-                              marketplaceDiscoveriesQuery.data?.discoveries ??
-                              []
-                            ).map(discovery => ({
-                              value: discovery.id,
-                              label: `${discovery.keyword} · ${formatDate(discovery.capturedAt)}`,
-                            })),
-                          ]}
-                          onChange={setSelectedDiscoveryId}
-                        />
-                        <Button
-                          label={t("growth.keyword.linkDiscovery")}
-                          variant="secondary"
-                          isDisabled={
-                            !selectedDiscoveryId ||
-                            linkDiscoveryMutation.isPending
-                          }
-                          isLoading={linkDiscoveryMutation.isPending}
-                          onClick={linkSelectedMarketplaceDiscovery}
-                        />
-                      </HStack>
-                      {keywordEvidenceQuery.isError ? (
+                    <Card>
+                      <VStack gap={3}>
+                        <Heading level={2}>
+                          {t("growth.automation.title")}
+                        </Heading>
                         <Text type="supporting">
-                          {t("growth.keyword.loadFailed")}
+                          {t("growth.automation.description")}
                         </Text>
-                      ) : null}
-                      {keywordEvidenceQuery.data?.length ? (
+                        {automationSettingsQuery.isLoading ? (
+                          <Text type="supporting">
+                            {t("growth.automation.loading")}
+                          </Text>
+                        ) : null}
+                        {automationSettingsQuery.isError ? (
+                          <Text type="supporting">
+                            {t("growth.automation.loadFailed")}
+                          </Text>
+                        ) : null}
+                        <CheckboxInput
+                          label={t("growth.automation.enabled")}
+                          value={automationEnabled}
+                          onChange={setAutomationEnabled}
+                          description={t(
+                            "growth.automation.enabledDescription"
+                          )}
+                        />
+                        <CheckboxInput
+                          label={t("growth.automation.prepareContent")}
+                          value={automationPrepareContent}
+                          onChange={setAutomationPrepareContent}
+                          description={t(
+                            "growth.automation.prepareDescription"
+                          )}
+                        />
+                        <HStack gap={3} wrap="wrap" vAlign="end">
+                          <NumberInput
+                            label={t("growth.automation.dailyLimit")}
+                            value={automationDailyLimit}
+                            onChange={setAutomationDailyLimit}
+                            min={0}
+                            max={5}
+                            isIntegerOnly
+                            isWheelEnabled={false}
+                          />
+                          <NumberInput
+                            label={t("growth.automation.dailyBudget")}
+                            value={automationDailyBudget}
+                            onChange={setAutomationDailyBudget}
+                            min={0}
+                            max={10_000}
+                            units={t("growth.automation.credits")}
+                            isIntegerOnly
+                            isWheelEnabled={false}
+                          />
+                          <Button
+                            label={
+                              saveAutomationSettingsMutation.isPending
+                                ? t("growth.automation.saving")
+                                : t("growth.automation.save")
+                            }
+                            variant="primary"
+                            isLoading={saveAutomationSettingsMutation.isPending}
+                            onClick={saveAutomationSettings}
+                          />
+                        </HStack>
+                        {automationMessage ? (
+                          <Text type="supporting">{automationMessage}</Text>
+                        ) : null}
+                        {automationSettingsQuery.data ? (
+                          <VStack gap={1}>
+                            <Text type="supporting">
+                              {t("growth.automation.lastOutcome")}:{" "}
+                              {t(
+                                `growth.automation.outcome.${automationSettingsQuery.data.lastOutcome}`
+                              )}{" "}
+                              ·{" "}
+                              {formatDate(
+                                automationSettingsQuery.data.lastOutcomeAt
+                              )}
+                            </Text>
+                            {automationSettingsQuery.data.lastOutcomeCode ? (
+                              <Text type="supporting">
+                                {t(
+                                  `growth.automation.code.${automationSettingsQuery.data.lastOutcomeCode}`
+                                )}
+                              </Text>
+                            ) : null}
+                            {automationSettingsQuery.data
+                              .lastAutoReviewRunId ? (
+                              <Button
+                                label={t("growth.automation.openAutoReview")}
+                                variant="secondary"
+                                onClick={() =>
+                                  setLocation(
+                                    `/marketplace/auto-review/${encodeURIComponent(automationSettingsQuery.data!.lastAutoReviewRunId!)}`
+                                  )
+                                }
+                              />
+                            ) : null}
+                          </VStack>
+                        ) : null}
+                      </VStack>
+                    </Card>
+                  </VStack>
+                </Section>
+
+                <Section
+                  id="social-growth-panel-products"
+                  role="tabpanel"
+                  aria-labelledby="social-growth-tab-products"
+                  aria-label={t("growth.tabs.products")}
+                  hidden={activeGrowthTab !== "products"}
+                >
+                  <VStack gap={6}>
+                    <Text type="supporting">
+                      {t("growth.tabs.productsDescription")}
+                    </Text>
+                    <VStack gap={3}>
+                      <Heading level={2}>{t("growth.inventory.title")}</Heading>
+                      <Text type="supporting">
+                        {t("growth.inventory.summary", {
+                          linked: inventory?.summary.pageLinkedProducts ?? 0,
+                          new: inventory?.summary.newToPage ?? 0,
+                          catalog: inventory?.summary.catalogProducts ?? 0,
+                        })}
+                      </Text>
+                      <Text type="supporting">
+                        {t("growth.inventory.attribution")}
+                      </Text>
+                      {inventory?.items.length ? (
                         <Table
-                          data={keywordEvidenceQuery.data.map(item => ({
-                            ...item,
-                            source: t(
-                              `growth.keyword.source.${item.sourceKind}`
+                          data={inventory.items.map(item => ({
+                            productId: item.productId,
+                            product: item.productName,
+                            category: item.category || t("growth.valueUnknown"),
+                            state: t(
+                              `growth.inventory.${item.pageState === "new_to_page" ? "new" : item.pageState === "active_production" ? "production" : item.pageState === "video_ready" ? "videoReady" : item.pageState === "ready_to_publish" ? "readyToPublish" : item.pageState === "published" ? "published" : "previous"}`
                             ),
-                            metrics:
-                              item.observedMetrics?.resultCount == null
-                                ? t("growth.keyword.noMeasuredMetric")
-                                : t("growth.keyword.resultCount", {
-                                    count: item.observedMetrics.resultCount,
-                                  }),
-                            capturedAt: item.observedMetrics?.capturedAt
-                              ? formatDate(item.observedMetrics.capturedAt)
-                              : formatDate(item.createdAt),
+                            linkedRuns: formatNumber(item.linkedRunCount),
+                            lastActivity: formatDate(item.lastActivityAt),
                           }))}
-                          idKey="id"
+                          idKey="productId"
                           density="compact"
                           textOverflow="truncate"
                           columns={[
                             {
-                              key: "keyword",
-                              header: t("growth.keyword.keyword"),
-                              renderCell: row => (
-                                <VStack gap={1}>
-                                  <Text>{row.keyword}</Text>
-                                  <Text type="supporting">
-                                    {row.source} · {row.capturedAt}
-                                  </Text>
-                                </VStack>
-                              ),
+                              key: "product",
+                              header: t("growth.inventory.product"),
                             },
                             {
-                              key: "metrics",
-                              header: t("growth.keyword.evidence"),
+                              key: "category",
+                              header: t("growth.inventory.category"),
                             },
                             {
-                              key: "id",
-                              header: t("growth.keyword.select"),
-                              renderCell: row => (
-                                <Button
-                                  label={
-                                    selectedKeywordIds.has(row.id)
-                                      ? t("growth.keyword.selected")
-                                      : t("growth.keyword.select")
-                                  }
-                                  variant={
-                                    selectedKeywordIds.has(row.id)
-                                      ? "primary"
-                                      : "secondary"
-                                  }
-                                  size="sm"
-                                  onClick={() => toggleKeywordSelection(row.id)}
-                                />
-                              ),
+                              key: "state",
+                              header: t("growth.inventory.state"),
+                            },
+                            {
+                              key: "linkedRuns",
+                              header: t("growth.inventory.runs"),
+                            },
+                            {
+                              key: "lastActivity",
+                              header: t("growth.inventory.updated"),
                             },
                           ]}
                         />
                       ) : (
                         <Text type="supporting">
-                          {t("growth.keyword.empty")}
+                          {t("growth.inventory.empty")}
                         </Text>
                       )}
-                      {selectedKeywordIds.size ? (
-                        <HStack gap={2} wrap="wrap">
-                          <Button
-                            label={t("growth.keyword.copy", {
-                              count: selectedKeywordIds.size,
-                            })}
-                            variant="secondary"
-                            icon={<Copy />}
-                            onClick={() => void copySelectedKeywords()}
-                          />
-                          <Button
-                            label={
-                              createCompanionHandoffMutation.isPending
-                                ? t("growth.keyword.sending")
-                                : t("growth.keyword.sendCompanion")
-                            }
-                            variant="primary"
-                            isLoading={createCompanionHandoffMutation.isPending}
-                            onClick={sendKeywordsToCompanion}
-                          />
-                          {(() => {
-                            const keyword = (
-                              keywordEvidenceQuery.data ?? []
-                            ).find(item =>
-                              selectedKeywordIds.has(item.id)
-                            )?.keyword;
-                            if (!keyword) return null;
-                            return (
-                              <>
-                                <Button
-                                  label={t("growth.keyword.openShopee")}
-                                  href={`https://shopee.co.th/search?keyword=${encodeURIComponent(keyword)}`}
-                                  variant="ghost"
-                                />
-                                <Button
-                                  label={t("growth.keyword.openTikTok")}
-                                  href={`https://www.tiktok.com/shop/th/search?q=${encodeURIComponent(keyword)}`}
-                                  variant="ghost"
-                                />
-                              </>
-                            );
-                          })()}
-                        </HStack>
+                    </VStack>
+
+                    <VStack gap={3}>
+                      <Heading level={2}>{t("growth.product.title")}</Heading>
+                      <Text type="supporting">
+                        {t("growth.product.description")}
+                      </Text>
+                      <Selector
+                        label={t("growth.product.controlScope")}
+                        value={controlScope}
+                        options={[
+                          {
+                            value: "page",
+                            label: t("growth.product.scopePage"),
+                          },
+                          {
+                            value: "product",
+                            label: t("growth.product.scopeProduct"),
+                          },
+                        ]}
+                        onChange={value =>
+                          setControlScope(value as "page" | "product")
+                        }
+                      />
+                      {productOpportunitiesQuery.isLoading ? (
+                        <Text type="supporting">{t("growth.loading")}</Text>
+                      ) : null}
+                      {productOpportunitiesQuery.isError ? (
+                        <Text type="supporting">
+                          {t("growth.product.loadFailed")}
+                        </Text>
+                      ) : null}
+                      {productActionMessage ? (
+                        <Text type="supporting">{productActionMessage}</Text>
+                      ) : null}
+                      {productOpportunitiesQuery.data?.length ? (
+                        <Table
+                          data={productOpportunitiesQuery.data.map(item => ({
+                            ...item,
+                            source: item,
+                            suitabilityText: t(
+                              `growth.product.suitability.${item.suitability}`
+                            ),
+                            recommendationText: t(
+                              `growth.product.recommendation.${item.recommendation}`
+                            ),
+                            stateText: t(
+                              `growth.product.state.${item.control.state}`
+                            ),
+                            updatedText: item.catalogUpdatedAt
+                              ? formatDate(item.catalogUpdatedAt)
+                              : t("growth.valueUnknown"),
+                          }))}
+                          idKey="productId"
+                          density="compact"
+                          textOverflow="truncate"
+                          columns={[
+                            {
+                              key: "productName",
+                              header: t("growth.inventory.product"),
+                            },
+                            {
+                              key: "category",
+                              header: t("growth.inventory.category"),
+                            },
+                            {
+                              key: "suitabilityText",
+                              header: t("growth.product.fit"),
+                              renderCell: row => (
+                                <VStack gap={1}>
+                                  <Text>{row.suitabilityText}</Text>
+                                  <Text type="supporting">
+                                    {t("growth.product.catalogUpdated", {
+                                      date: row.updatedText,
+                                    })}
+                                  </Text>
+                                </VStack>
+                              ),
+                            },
+                            {
+                              key: "pageState",
+                              header: t("growth.product.pageHistory"),
+                              renderCell: row =>
+                                t(
+                                  `growth.inventory.${row.pageState === "new_to_page" ? "new" : row.pageState === "active_production" ? "production" : row.pageState === "video_ready" ? "videoReady" : row.pageState === "ready_to_publish" ? "readyToPublish" : row.pageState === "published" ? "published" : "previous"}`
+                                ),
+                            },
+                            {
+                              key: "recommendationText",
+                              header: t("growth.product.recommendationLabel"),
+                              renderCell: row => (
+                                <VStack gap={1}>
+                                  <Text>{row.recommendationText}</Text>
+                                  {row.source.rationale.map(reason => (
+                                    <Text key={reason} type="supporting">
+                                      {t(`growth.product.rationale.${reason}`)}
+                                    </Text>
+                                  ))}
+                                  {row.source.failedProductionRunCount > 0 ? (
+                                    <Text type="supporting">
+                                      {t("growth.product.productionErrors", {
+                                        count:
+                                          row.source.failedProductionRunCount,
+                                      })}
+                                    </Text>
+                                  ) : null}
+                                  <Text type="supporting">
+                                    {t("growth.product.controlSummary", {
+                                      state: row.stateText,
+                                      scope: t(
+                                        `growth.product.scope${row.source.control.scope === "product" ? "Product" : row.source.control.scope === "page" ? "Page" : "Default"}`
+                                      ),
+                                    })}
+                                  </Text>
+                                </VStack>
+                              ),
+                            },
+                            {
+                              key: "productId",
+                              header: t("growth.product.actions"),
+                              renderCell: row => {
+                                const item: SocialGrowthProductOpportunity =
+                                  row.source;
+                                const resumeScope =
+                                  item.control.scope === "product" ||
+                                  item.control.scope === "page"
+                                    ? item.control.scope
+                                    : controlScope;
+                                return (
+                                  <VStack gap={2}>
+                                    <Button
+                                      label={t("growth.keyword.research")}
+                                      variant="secondary"
+                                      size="sm"
+                                      isLoading={
+                                        researchKeywordsMutation.isPending &&
+                                        selectedProductId === item.productId
+                                      }
+                                      onClick={() =>
+                                        researchProductKeywords(item.productId)
+                                      }
+                                    />
+                                    {item.control.state === "active" ? (
+                                      <>
+                                        <Button
+                                          label={t("growth.product.pause")}
+                                          variant="ghost"
+                                          size="sm"
+                                          isLoading={
+                                            setProductControlMutation.isPending
+                                          }
+                                          onClick={() =>
+                                            updateProductControl(
+                                              item.productId,
+                                              "paused"
+                                            )
+                                          }
+                                        />
+                                        <Button
+                                          label={t("growth.product.exclude")}
+                                          variant="ghost"
+                                          size="sm"
+                                          isLoading={
+                                            setProductControlMutation.isPending
+                                          }
+                                          onClick={() =>
+                                            updateProductControl(
+                                              item.productId,
+                                              "excluded"
+                                            )
+                                          }
+                                        />
+                                      </>
+                                    ) : (
+                                      <Button
+                                        label={t("growth.product.resume", {
+                                          scope: t(
+                                            `growth.product.scope${resumeScope === "product" ? "Product" : "Page"}`
+                                          ),
+                                        })}
+                                        variant="primary"
+                                        size="sm"
+                                        isLoading={
+                                          setProductControlMutation.isPending
+                                        }
+                                        onClick={() =>
+                                          updateProductControl(
+                                            item.productId,
+                                            "active",
+                                            resumeScope
+                                          )
+                                        }
+                                      />
+                                    )}
+                                  </VStack>
+                                );
+                              },
+                            },
+                          ]}
+                        />
+                      ) : !productOpportunitiesQuery.isLoading ? (
+                        <Text type="supporting">
+                          {t("growth.product.empty")}
+                        </Text>
+                      ) : null}
+
+                      {selectedProductId ? (
+                        <VStack gap={3}>
+                          <Heading level={3}>
+                            {t("growth.keyword.title")}
+                          </Heading>
+                          <Text type="supporting">
+                            {t("growth.keyword.description")}
+                          </Text>
+                          <HStack gap={2} wrap="wrap" vAlign="end">
+                            <Selector
+                              label={t("growth.keyword.marketplaceDiscovery")}
+                              value={selectedDiscoveryId}
+                              options={[
+                                {
+                                  value: "",
+                                  label: t("growth.keyword.chooseDiscovery"),
+                                },
+                                ...(
+                                  marketplaceDiscoveriesQuery.data
+                                    ?.discoveries ?? []
+                                ).map(discovery => ({
+                                  value: discovery.id,
+                                  label: `${discovery.keyword} · ${formatDate(discovery.capturedAt)}`,
+                                })),
+                              ]}
+                              onChange={setSelectedDiscoveryId}
+                            />
+                            <Button
+                              label={t("growth.keyword.linkDiscovery")}
+                              variant="secondary"
+                              isDisabled={
+                                !selectedDiscoveryId ||
+                                linkDiscoveryMutation.isPending
+                              }
+                              isLoading={linkDiscoveryMutation.isPending}
+                              onClick={linkSelectedMarketplaceDiscovery}
+                            />
+                          </HStack>
+                          {keywordEvidenceQuery.isError ? (
+                            <Text type="supporting">
+                              {t("growth.keyword.loadFailed")}
+                            </Text>
+                          ) : null}
+                          {keywordEvidenceQuery.data?.length ? (
+                            <Table
+                              data={keywordEvidenceQuery.data.map(item => ({
+                                ...item,
+                                source: t(
+                                  `growth.keyword.source.${item.sourceKind}`
+                                ),
+                                metrics:
+                                  item.observedMetrics?.resultCount == null
+                                    ? t("growth.keyword.noMeasuredMetric")
+                                    : t("growth.keyword.resultCount", {
+                                        count: item.observedMetrics.resultCount,
+                                      }),
+                                capturedAt: item.observedMetrics?.capturedAt
+                                  ? formatDate(item.observedMetrics.capturedAt)
+                                  : formatDate(item.createdAt),
+                              }))}
+                              idKey="id"
+                              density="compact"
+                              textOverflow="truncate"
+                              columns={[
+                                {
+                                  key: "keyword",
+                                  header: t("growth.keyword.keyword"),
+                                  renderCell: row => (
+                                    <VStack gap={1}>
+                                      <Text>{row.keyword}</Text>
+                                      <Text type="supporting">
+                                        {row.source} · {row.capturedAt}
+                                      </Text>
+                                    </VStack>
+                                  ),
+                                },
+                                {
+                                  key: "metrics",
+                                  header: t("growth.keyword.evidence"),
+                                },
+                                {
+                                  key: "id",
+                                  header: t("growth.keyword.select"),
+                                  renderCell: row => (
+                                    <Button
+                                      label={
+                                        selectedKeywordIds.has(row.id)
+                                          ? t("growth.keyword.selected")
+                                          : t("growth.keyword.select")
+                                      }
+                                      variant={
+                                        selectedKeywordIds.has(row.id)
+                                          ? "primary"
+                                          : "secondary"
+                                      }
+                                      size="sm"
+                                      onClick={() =>
+                                        toggleKeywordSelection(row.id)
+                                      }
+                                    />
+                                  ),
+                                },
+                              ]}
+                            />
+                          ) : (
+                            <Text type="supporting">
+                              {t("growth.keyword.empty")}
+                            </Text>
+                          )}
+                          {selectedKeywordIds.size ? (
+                            <HStack gap={2} wrap="wrap">
+                              <Button
+                                label={t("growth.keyword.copy", {
+                                  count: selectedKeywordIds.size,
+                                })}
+                                variant="secondary"
+                                icon={<Copy />}
+                                onClick={() => void copySelectedKeywords()}
+                              />
+                              <Button
+                                label={
+                                  createCompanionHandoffMutation.isPending
+                                    ? t("growth.keyword.sending")
+                                    : t("growth.keyword.sendCompanion")
+                                }
+                                variant="primary"
+                                isLoading={
+                                  createCompanionHandoffMutation.isPending
+                                }
+                                onClick={sendKeywordsToCompanion}
+                              />
+                              {(() => {
+                                const keyword = (
+                                  keywordEvidenceQuery.data ?? []
+                                ).find(item =>
+                                  selectedKeywordIds.has(item.id)
+                                )?.keyword;
+                                if (!keyword) return null;
+                                return (
+                                  <>
+                                    <Button
+                                      label={t("growth.keyword.openShopee")}
+                                      href={`https://shopee.co.th/search?keyword=${encodeURIComponent(keyword)}`}
+                                      variant="ghost"
+                                    />
+                                    <Button
+                                      label={t("growth.keyword.openTikTok")}
+                                      href={`https://www.tiktok.com/shop/th/search?q=${encodeURIComponent(keyword)}`}
+                                      variant="ghost"
+                                    />
+                                  </>
+                                );
+                              })()}
+                            </HStack>
+                          ) : null}
+                        </VStack>
                       ) : null}
                     </VStack>
-                  ) : null}
-                </VStack>
+                  </VStack>
+                </Section>
 
-                <VStack gap={3}>
-                  <Heading level={2}>{t("growth.memory.title")}</Heading>
-                  <Text type="supporting">
-                    {t("growth.memory.description")}
-                  </Text>
-                  {memory?.unknownAttributionCount ? (
+                <Section
+                  id="social-growth-panel-history"
+                  role="tabpanel"
+                  aria-labelledby="social-growth-tab-history"
+                  aria-label={t("growth.tabs.history")}
+                  hidden={activeGrowthTab !== "history"}
+                >
+                  <VStack gap={3}>
                     <Text type="supporting">
-                      {t("growth.memory.unknownAttribution", {
-                        count: memory.unknownAttributionCount,
-                      })}
+                      {t("growth.tabs.historyDescription")}
                     </Text>
-                  ) : null}
-                  {memory?.items.length ? (
-                    <Table
-                      data={memory.items.map(item => ({
-                        socialPostId: item.socialPostId,
-                        runId: item.runId,
-                        productId: item.productId,
-                        date: formatDate(item.publishedAt ?? item.scheduledAt),
-                        status: item.status,
-                        providerPostId:
-                          item.providerPostId ?? t("growth.memory.unknown"),
-                        product: item.productName ?? t("growth.memory.unknown"),
-                        topic: contentValue(
-                          item.contentTopic,
-                          item.provenance.contentTopic,
-                          t
-                        ),
-                        keywords: contentValue(
-                          item.contentKeywords.length
-                            ? item.contentKeywords.join(", ")
-                            : null,
-                          item.provenance.contentKeywords,
-                          t
-                        ),
-                        angle: contentValue(
-                          item.contentAngle,
-                          item.provenance.contentAngle,
-                          t
-                        ),
-                        mode: item.contentMode ?? t("growth.memory.unknown"),
-                        format: item.reviewFormat ?? t("growth.memory.unknown"),
-                        tone: item.emotionalTone ?? t("growth.memory.unknown"),
-                        story:
-                          item.storyStructure ?? t("growth.memory.unknown"),
-                        characters: item.characterReferences.length
-                          ? item.characterReferences.join(", ")
-                          : t("growth.memory.unknown"),
-                        performance:
-                          item.performance.snapshotDate === null
-                            ? t("growth.memory.unknown")
-                            : t("growth.memory.metrics", {
-                                views:
-                                  item.performance.views === null
-                                    ? t("growth.memory.unknown")
-                                    : formatNumber(item.performance.views),
-                                likes:
-                                  item.performance.likes === null
-                                    ? t("growth.memory.unknown")
-                                    : formatNumber(item.performance.likes),
-                                comments:
-                                  item.performance.comments === null
-                                    ? t("growth.memory.unknown")
-                                    : formatNumber(item.performance.comments),
-                                shares:
-                                  item.performance.shares === null
-                                    ? t("growth.memory.unknown")
-                                    : formatNumber(item.performance.shares),
-                                date: formatDate(item.performance.snapshotDate),
-                                age:
-                                  item.performance.ageDays === null
-                                    ? t("growth.memory.unknown")
-                                    : item.performance.ageDays,
-                              }),
-                      }))}
-                      idKey="socialPostId"
-                      density="compact"
-                      textOverflow="truncate"
-                      columns={[
-                        { key: "date", header: t("growth.memory.date") },
-                        { key: "status", header: t("growth.memory.status") },
-                        {
-                          key: "providerPostId",
-                          header: t("growth.memory.receipt"),
-                        },
-                        { key: "product", header: t("growth.memory.product") },
-                        { key: "topic", header: t("growth.memory.topic") },
-                        {
-                          key: "keywords",
-                          header: t("growth.memory.keywords"),
-                        },
-                        { key: "angle", header: t("growth.memory.angle") },
-                        { key: "mode", header: t("growth.memory.mode") },
-                        { key: "format", header: t("growth.memory.format") },
-                        { key: "tone", header: t("growth.memory.tone") },
-                        { key: "story", header: t("growth.memory.story") },
-                        {
-                          key: "characters",
-                          header: t("growth.memory.characters"),
-                        },
-                        {
-                          key: "performance",
-                          header: t("growth.memory.performance"),
-                        },
-                        {
-                          key: "runId",
-                          header: t("growth.memory.link"),
-                          renderCell: row => {
-                            if (row.runId)
-                              return (
-                                <Button
-                                  label={t("growth.memory.link")}
-                                  href={`/marketplace/auto-review/${row.runId}`}
-                                  variant="ghost"
-                                  size="sm"
-                                />
-                              );
-                            return row.productId ? (
-                              <Button
-                                label={t("growth.memory.productLink")}
-                                href={`/marketplace-capture/products/${row.productId}`}
-                                variant="ghost"
-                                size="sm"
-                              />
-                            ) : (
-                              t("growth.memory.unknown")
-                            );
-                          },
-                        },
-                      ]}
-                    />
-                  ) : (
-                    <Text type="supporting">{t("growth.memory.empty")}</Text>
-                  )}
-                </VStack>
-              </VStack>
+                    <VStack gap={3}>
+                      <Heading level={2}>{t("growth.memory.title")}</Heading>
+                      <Text type="supporting">
+                        {t("growth.memory.description")}
+                      </Text>
+                      {memory?.unknownAttributionCount ? (
+                        <Text type="supporting">
+                          {t("growth.memory.unknownAttribution", {
+                            count: memory.unknownAttributionCount,
+                          })}
+                        </Text>
+                      ) : null}
+                      {memory?.items.length ? (
+                        <Table
+                          data={memory.items.map(item => ({
+                            socialPostId: item.socialPostId,
+                            runId: item.runId,
+                            productId: item.productId,
+                            date: formatDate(
+                              item.publishedAt ?? item.scheduledAt
+                            ),
+                            status: item.status,
+                            providerPostId:
+                              item.providerPostId ?? t("growth.memory.unknown"),
+                            product:
+                              item.productName ?? t("growth.memory.unknown"),
+                            topic: contentValue(
+                              item.contentTopic,
+                              item.provenance.contentTopic,
+                              t
+                            ),
+                            keywords: contentValue(
+                              item.contentKeywords.length
+                                ? item.contentKeywords.join(", ")
+                                : null,
+                              item.provenance.contentKeywords,
+                              t
+                            ),
+                            angle: contentValue(
+                              item.contentAngle,
+                              item.provenance.contentAngle,
+                              t
+                            ),
+                            mode:
+                              item.contentMode ?? t("growth.memory.unknown"),
+                            format:
+                              item.reviewFormat ?? t("growth.memory.unknown"),
+                            tone:
+                              item.emotionalTone ?? t("growth.memory.unknown"),
+                            story:
+                              item.storyStructure ?? t("growth.memory.unknown"),
+                            characters: item.characterReferences.length
+                              ? item.characterReferences.join(", ")
+                              : t("growth.memory.unknown"),
+                            performance:
+                              item.performance.snapshotDate === null
+                                ? t("growth.memory.unknown")
+                                : t("growth.memory.metrics", {
+                                    views:
+                                      item.performance.views === null
+                                        ? t("growth.memory.unknown")
+                                        : formatNumber(item.performance.views),
+                                    likes:
+                                      item.performance.likes === null
+                                        ? t("growth.memory.unknown")
+                                        : formatNumber(item.performance.likes),
+                                    comments:
+                                      item.performance.comments === null
+                                        ? t("growth.memory.unknown")
+                                        : formatNumber(
+                                            item.performance.comments
+                                          ),
+                                    shares:
+                                      item.performance.shares === null
+                                        ? t("growth.memory.unknown")
+                                        : formatNumber(item.performance.shares),
+                                    date: formatDate(
+                                      item.performance.snapshotDate
+                                    ),
+                                    age:
+                                      item.performance.ageDays === null
+                                        ? t("growth.memory.unknown")
+                                        : item.performance.ageDays,
+                                  }),
+                          }))}
+                          idKey="socialPostId"
+                          density="compact"
+                          textOverflow="truncate"
+                          columns={[
+                            { key: "date", header: t("growth.memory.date") },
+                            {
+                              key: "status",
+                              header: t("growth.memory.status"),
+                            },
+                            {
+                              key: "providerPostId",
+                              header: t("growth.memory.receipt"),
+                            },
+                            {
+                              key: "product",
+                              header: t("growth.memory.product"),
+                            },
+                            { key: "topic", header: t("growth.memory.topic") },
+                            {
+                              key: "keywords",
+                              header: t("growth.memory.keywords"),
+                            },
+                            { key: "angle", header: t("growth.memory.angle") },
+                            { key: "mode", header: t("growth.memory.mode") },
+                            {
+                              key: "format",
+                              header: t("growth.memory.format"),
+                            },
+                            { key: "tone", header: t("growth.memory.tone") },
+                            { key: "story", header: t("growth.memory.story") },
+                            {
+                              key: "characters",
+                              header: t("growth.memory.characters"),
+                            },
+                            {
+                              key: "performance",
+                              header: t("growth.memory.performance"),
+                            },
+                            {
+                              key: "runId",
+                              header: t("growth.memory.link"),
+                              renderCell: row => {
+                                if (row.runId)
+                                  return (
+                                    <Button
+                                      label={t("growth.memory.link")}
+                                      href={`/marketplace/auto-review/${row.runId}`}
+                                      variant="ghost"
+                                      size="sm"
+                                    />
+                                  );
+                                return row.productId ? (
+                                  <Button
+                                    label={t("growth.memory.productLink")}
+                                    href={`/marketplace-capture/products/${row.productId}`}
+                                    variant="ghost"
+                                    size="sm"
+                                  />
+                                ) : (
+                                  t("growth.memory.unknown")
+                                );
+                              },
+                            },
+                          ]}
+                        />
+                      ) : (
+                        <Text type="supporting">
+                          {t("growth.memory.empty")}
+                        </Text>
+                      )}
+                    </VStack>
+                  </VStack>
+                </Section>
+              </>
             ) : null}
+
+            {!pageData
+              ? PAGE_DATA_TABS.map(tab => (
+                  <Section
+                    key={tab}
+                    id={`social-growth-panel-${tab}`}
+                    role="tabpanel"
+                    aria-labelledby={`social-growth-tab-${tab}`}
+                    hidden={activeGrowthTab !== tab}
+                  >
+                    <VStack gap={2}>
+                      <Text type="supporting">
+                        {pageQuery.isError
+                          ? t("growth.tabs.pageDataUnavailable")
+                          : t("growth.tabs.pageDataLoading")}
+                      </Text>
+                      {pageQuery.isError ? (
+                        <Button
+                          label={t("growth.tabs.retryPageData")}
+                          variant="secondary"
+                          onClick={() => void pageQuery.refetch()}
+                        />
+                      ) : null}
+                    </VStack>
+                  </Section>
+                ))
+              : null}
           </>
         ) : null}
       </VStack>
