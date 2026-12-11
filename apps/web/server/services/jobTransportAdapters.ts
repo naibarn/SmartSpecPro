@@ -41,6 +41,7 @@ const M3_PARITY_JOB_TYPES = new Set([
 
 const POSTGRES_PULL_JOB_CONTRACT_VERSIONS: ReadonlySet<string> = new Set([
   ...CANONICAL_JOB_CONTRACT_VERSIONS,
+  "codex-media-image-v1",
   RESEARCH_NOTES_SUMMARY_CONTRACT,
   DEVELOPER_FAST_LANE_CONTRACT,
   "mini-app-factory-stage-v1",

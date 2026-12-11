@@ -35,6 +35,18 @@ describe("job transport adapters", () => {
       contractVersion: "feature-187-v1",
     })).toBe(true);
   });
+  it("admits Codex media image jobs on PostgreSQL pull only", () => {
+    const postgres = new PostgresPullJobTransportAdapter();
+    const cloudflare = new CloudflareQueueHttpJobTransportAdapter("https://runtime.example", "runtime-token");
+    const input = {
+      jobType: "codex_media_image_generation",
+      executionClass: "long",
+      contractVersion: "codex-media-image-v1",
+    };
+    expect(postgres.supports(input)).toBe(true);
+    expect(cloudflare.supports(input)).toBe(false);
+    expect(postgres.supports({ ...input, contractVersion: "codex-media-image-v2" })).toBe(false);
+  });
   it("admits Auto Review affiliate comment jobs on PostgreSQL pull only", () => {
     const postgres = new PostgresPullJobTransportAdapter();
     const cloudflare = new CloudflareQueueHttpJobTransportAdapter("https://runtime.example", "runtime-token");
