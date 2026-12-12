@@ -37,7 +37,7 @@
     },
     "section-04-image-generation-stability": {
       "status": "checkpointed",
-      "next_action": "Use an authenticated SmartAIHub admin session to sync signed Runner prerelease 0.2.44-dev.8 into the internal beta catalog, request the rollback-safe update for the connected legacy-debian-dev Runner, then verify Runner 0.2.44-dev.8, control-channel recovery, one Codex image job, and its Media History entry.",
+      "next_action": "Use an authenticated SmartAIHub admin session to sync signed Runner prerelease 0.2.44-dev.8 into the internal beta catalog, request the rollback-safe update for the connected legacy-debian-dev Runner currently running 0.2.44-dev.6, then verify Runner 0.2.44-dev.8, control-channel recovery, one Codex image job, and its Media History entry.",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-cli-image-failure-20261212",
       "checkpoint_sha": "904cc3323deb97f2b65a3a5e685d0075422e640b",
@@ -53,16 +53,17 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-11T01:18:41.172123+00:00",
-  "generation": 37,
-  "updated_at": "2026-12-12T12:30:08.638645+00:00",
+  "generation": 38,
+  "updated_at": "2026-12-12T12:32:10.065181+00:00",
   "progress": {
     "active_section": "section-04-image-generation-stability",
-    "next_action": "Use an authenticated SmartAIHub admin session to sync signed Runner prerelease 0.2.44-dev.8 into the internal beta catalog, request the rollback-safe update for the connected legacy-debian-dev Runner, then verify Runner 0.2.44-dev.8, control-channel recovery, one Codex image job, and its Media History entry.",
+    "next_action": "Use an authenticated SmartAIHub admin session to sync signed Runner prerelease 0.2.44-dev.8 into the internal beta catalog, request the rollback-safe update for the connected legacy-debian-dev Runner currently running 0.2.44-dev.6, then verify Runner 0.2.44-dev.8, control-channel recovery, one Codex image job, and its Media History entry.",
     "merged_main_sha": "904cc3323deb97f2b65a3a5e685d0075422e640b",
     "gaps": [
       "The generated PNG is readable from managed storage and appears in Media History, while media_task_artifacts remains r2_status=pending without a media_asset registration; confirm whether Runner image artifacts need a separate durable asset projection.",
       "Signed Linux local_device prerelease 0.2.44-dev.8 from integrated Main 904cc3323deb97f2b65a3a5e685d0075422e640b was published by workflow 48973457814; its binary, tar package, and session-host signatures and all four checksums verify against the live Runner configured public key. Internal release catalog still exposes stable 0.2.44-dev.4 and beta/nightly have no entry. Import/sync and queuing the rollback-safe update require an authenticated SmartAIHub admin session; live Runner update is pending.",
-      "Runner user service remains active, but logs showed intermittent pairing relay errors (502/530) and a WSS reset on 2026-12-12. Verify connection recovery after the authenticated update and investigate further if these transport errors recur."
+      "Runner user service remains active, but logs showed intermittent pairing relay errors (502/530) and a WSS reset on 2026-12-12. Verify connection recovery after the authenticated update and investigate further if these transport errors recur.",
+      "Verified on 2026-12-12: smartaihub-runner.service is active, but /home/dev/.local/bin/smartaihub-runner version reports 0.2.44-dev.6. The published 0.2.44-dev.7 is not installed; the internal catalog exposes stable 0.2.44-dev.4 and beta is empty. Do not claim the duplicate-envelope fix is live until signed 0.2.44-dev.8 is imported and the rollback-safe update confirms the new version."
     ],
     "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }
