@@ -145,6 +145,8 @@ function asRecord(value: unknown): Record<string, unknown> {
 export async function resolveMarketplaceSocialPostImageModel(input: {
   modelId: string;
   aspectRatio: MarketplaceSocialPostAspectRatio;
+  tenantId?: string;
+  userId?: number;
   transparentOverlay?: boolean;
 }) {
   const selection = await resolveEnabledMediaModelSelection({
@@ -152,6 +154,8 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
     requestedModel: input.modelId,
     requireConfiguredProvider: true,
     allowSubstitution: false,
+    tenantId: input.tenantId,
+    userId: input.userId,
   });
   if (!selection.ok || selection.modelId !== input.modelId) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_UNAVAILABLE");
@@ -430,6 +434,8 @@ export async function generateMarketplaceSocialPostImage(
   const model = await resolveMarketplaceSocialPostImageModel({
     modelId: input.modelId,
     aspectRatio: input.aspectRatio,
+    tenantId: input.tenantId,
+    userId: input.userId,
     transparentOverlay: input.transparentOverlay,
   });
   const isResumingProviderTask = Boolean(

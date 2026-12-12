@@ -2978,6 +2978,8 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     await resolveMarketplaceSocialPostImageModel({
       modelId: input.modelId,
       aspectRatio: input.aspectRatio,
+      tenantId,
+      userId: input.auth.userId,
       transparentOverlay: imageSet === "video_overlay",
     });
   } else if (imageSet !== "video_overlay") {
