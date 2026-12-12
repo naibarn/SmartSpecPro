@@ -116,6 +116,7 @@ export async function attachMarketplaceAutoReviewJobPreviews<
         videoManuallyPosted: boolean;
         videoScheduledAt: Date | null;
         splitScreenVideo: string;
+        splitScreenVideoManuallyPosted: boolean;
         splitScreenVideoScheduledAt: Date | null;
         photos: { variant: string; status: string; scheduledAt: Date | null }[];
         publishedPhotoCount: number;
@@ -137,6 +138,7 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       videoManuallyPosted: false,
       videoScheduledAt: null,
       splitScreenVideo: "not_published",
+      splitScreenVideoManuallyPosted: false,
       splitScreenVideoScheduledAt: null,
       photos: ["caption_source", "character_reference", "product_reference"].map(variant => ({ variant, status: "not_published", scheduledAt: null })),
       publishedPhotoCount: 0,
@@ -179,12 +181,13 @@ export async function attachMarketplaceAutoReviewJobPreviews<
           )
         )
     : [];
-  const runManualPostById = new Map(
-    manualRunRows.map(row => [
-      row.id,
-      record(record(row.metadataJson).manualCombinedVideoPost).method === "manual",
-    ])
-  );
+  const runManualPostById = new Map(manualRunRows.map(row => {
+    const metadata = record(row.metadataJson);
+    return [row.id, {
+      combined: record(metadata.manualCombinedVideoPost).method === "manual",
+      splitScreen: record(metadata.manualSplitScreenVideoPost).method === "manual",
+    }] as const;
+  }));
   const renderJobIds = Array.from(
     new Set(
       runs.map(run => String(run.renderJobId ?? "").trim()).filter(Boolean)
@@ -522,8 +525,9 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       return typeof snapshot.compositionArtifactId === "string" &&
         snapshot.compositionMode !== "video_ad_overlay";
     });
-    const manuallyPostedCombinedVideo =
-      runManualPostById.get(String(run.id ?? "")) === true;
+    const runManualPost = runManualPostById.get(String(run.id ?? ""));
+    const manuallyPostedCombinedVideo = runManualPost?.combined === true;
+    const manuallyPostedSplitScreenVideo = runManualPost?.splitScreen === true;
     const photoVariants = ["caption_source", "character_reference", "product_reference"] as const;
     const publicationState = (
       posts: typeof videoPosts,
@@ -551,7 +555,10 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       combinedVideoPosts,
       manuallyPostedCombinedVideo
     );
-    const splitScreenVideoPublication = publicationState(splitScreenVideoPosts);
+    const splitScreenVideoPublication = publicationState(
+      splitScreenVideoPosts,
+      manuallyPostedSplitScreenVideo
+    );
     const videoStatus = combinedVideoPublication.status;
     const photoStatuses = photoVariants.map(variant => {
       const matchingPosts = facebookPosts.filter(post => {
@@ -578,6 +585,7 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       videoManuallyPosted: combinedVideoPublication.manuallyPosted,
       videoScheduledAt: combinedVideoPublication.scheduledAt,
       splitScreenVideo: splitScreenVideoPublication.status,
+      splitScreenVideoManuallyPosted: splitScreenVideoPublication.manuallyPosted,
       splitScreenVideoScheduledAt: splitScreenVideoPublication.scheduledAt,
       photos: photoStatuses,
       publishedPhotoCount,
@@ -590,7 +598,7 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       return (post.status === "published" && Boolean(post.providerPostId)) ||
         (record(metadata.manualPost).method === "manual" &&
           metadata.videoPublicationStatus === "published");
-    }) || manuallyPostedCombinedVideo;
+    }) || manuallyPostedCombinedVideo || manuallyPostedSplitScreenVideo;
     const awaitingAffiliateComment = facebookPosts.some(post => {
       if (post.status !== "published" || !post.providerPostId) return false;
       const metadata = record(post.metadata);

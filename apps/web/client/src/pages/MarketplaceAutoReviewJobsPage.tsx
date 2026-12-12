@@ -24,7 +24,7 @@ export default function MarketplaceAutoReviewJobsPage() {
   const [selectedSeriesId, setSelectedSeriesId] = useState(ALL_SERIES);
   const [scheduledOnly, setScheduledOnly] = useState(false);
   const [deletingRunId, setDeletingRunId] = useState<string | null>(null);
-  const [markingManualPostRunId, setMarkingManualPostRunId] = useState<string | null>(null);
+  const [markingManualPostKey, setMarkingManualPostKey] = useState<string | null>(null);
   const productsQuery = trpc.marketplaceCapture.listAutoReviewRunProducts.useQuery(
     undefined,
     { staleTime: 60_000 }
@@ -80,24 +80,28 @@ export default function MarketplaceAutoReviewJobsPage() {
     });
   const markManualPostMutation =
     trpc.marketplaceAutoReviewReels.markCombinedVideoManuallyPosted.useMutation({
-      onSuccess: async result => {
+      onSuccess: async (result, variables) => {
+        const videoLabel = variables.videoKind === "split_screen" ? "วิดีโอแบ่งจอ" : "วิดีโอรวม";
         toast.success(
           result.alreadyMarked
-            ? "วิดีโอรวมนี้ทำเครื่องหมายว่าโพสต์เองแล้ว"
-            : `ทำเครื่องหมายว่าวิดีโอรวมโพสต์เองแล้ว ${result.markedCount} รายการ`
+            ? `${videoLabel}นี้ทำเครื่องหมายว่าโพสต์เองแล้ว`
+            : `ทำเครื่องหมายว่า${videoLabel}โพสต์เองแล้ว ${result.markedCount} รายการ`
         );
         await jobsQuery.refetch();
       },
       onError: error => toast.error(`ทำเครื่องหมายไม่สำเร็จ: ${error.message}`),
-      onSettled: () => setMarkingManualPostRunId(null),
+      onSettled: () => setMarkingManualPostKey(null),
     });
   const handleDeleteRun = (runId: string) => {
     setDeletingRunId(runId);
     deleteRunMutation.mutate({ runId });
   };
-  const handleMarkCombinedVideoManuallyPosted = (runId: string) => {
-    setMarkingManualPostRunId(runId);
-    markManualPostMutation.mutate({ runId });
+  const handleMarkVideoManuallyPosted = (
+    runId: string,
+    videoKind: "combined" | "split_screen"
+  ) => {
+    setMarkingManualPostKey(`${runId}:${videoKind}`);
+    markManualPostMutation.mutate({ runId, videoKind });
   };
 
   return (
@@ -185,8 +189,8 @@ export default function MarketplaceAutoReviewJobsPage() {
         onMediaLoadError={() => void jobsQuery.refetch()}
         onDeleteRun={handleDeleteRun}
         deletingRunId={deletingRunId}
-        onMarkCombinedVideoManuallyPosted={handleMarkCombinedVideoManuallyPosted}
-        markingManualPostRunId={markingManualPostRunId}
+        onMarkVideoManuallyPosted={handleMarkVideoManuallyPosted}
+        markingManualPostKey={markingManualPostKey}
         onOpenRun={runId =>
           setLocation(`/marketplace/auto-review/${encodeURIComponent(runId)}`)
         }

@@ -65,10 +65,13 @@ interface MarketplaceAutoReviewJobNavigatorProps {
   onDeleteRun?: (runId: string) => void;
   /** Run id currently being deleted, for the row's spinner. */
   deletingRunId?: string | null;
-  /** Mark an unposted or scheduled combined video as manually posted. */
-  onMarkCombinedVideoManuallyPosted?: (runId: string) => void;
-  /** Run id currently being marked as manually posted. */
-  markingManualPostRunId?: string | null;
+  /** Mark an unposted or scheduled review video as manually posted. */
+  onMarkVideoManuallyPosted?: (
+    runId: string,
+    videoKind: "combined" | "split_screen"
+  ) => void;
+  /** Run/video key currently being marked as manually posted. */
+  markingManualPostKey?: string | null;
   className?: string;
 }
 
@@ -144,6 +147,18 @@ function facebookPublicationLabel(status: unknown): string {
     default: return "ยังไม่โพสต์";
   }
 }
+
+const MANUALLY_MARKABLE_VIDEO_STATES = new Set([
+  "scheduled",
+  "not_published",
+  "not_posted",
+  "draft",
+  "failed",
+  "needs_user_action",
+  "needs_connection",
+  "cancelled",
+  "canceled",
+]);
 
 function facebookPublicationTone(status: unknown, isLight: boolean): string {
   switch (String(status ?? "")) {
@@ -589,8 +604,8 @@ export function MarketplaceAutoReviewJobNavigator({
   onLoadMore,
   onDeleteRun,
   deletingRunId = null,
-  onMarkCombinedVideoManuallyPosted,
-  markingManualPostRunId = null,
+  onMarkVideoManuallyPosted,
+  markingManualPostKey = null,
   className = "",
 }: MarketplaceAutoReviewJobNavigatorProps) {
   const { i18n } = useTranslation();
@@ -634,7 +649,7 @@ export function MarketplaceAutoReviewJobNavigator({
   const [confirmingDeleteRunId, setConfirmingDeleteRunId] = useState<
     string | null
   >(null);
-  const [confirmingManualPostRunId, setConfirmingManualPostRunId] = useState<
+  const [confirmingManualPostKey, setConfirmingManualPostKey] = useState<
     string | null
   >(null);
   const [jobFilter, setJobFilter] = useState("all");
@@ -858,6 +873,27 @@ export function MarketplaceAutoReviewJobNavigator({
               : [];
             const hasVideoPreview =
               canShowVideoPreview && Boolean(videoPreviewUrl);
+            const manualPostActions = [
+              {
+                videoKind: "combined" as const,
+                label: "วิดีโอรวม",
+                status: run.facebookPublicationProgress?.video,
+                alreadyManuallyPosted:
+                  run.facebookPublicationProgress?.videoManuallyPosted === true,
+              },
+              {
+                videoKind: "split_screen" as const,
+                label: "วิดีโอแบ่งจอ",
+                status: run.facebookPublicationProgress?.splitScreenVideo,
+                alreadyManuallyPosted:
+                  run.facebookPublicationProgress?.splitScreenVideoManuallyPosted === true,
+              },
+            ].filter(action =>
+              !action.alreadyManuallyPosted &&
+              MANUALLY_MARKABLE_VIDEO_STATES.has(
+                String(action.status ?? "not_published")
+              )
+            );
             const productThumbnailClassName = `shrink-0 rounded-md border object-cover ${largeProductThumbnails ? "h-24 w-24" : "h-16 w-16"} ${isLight ? "border-slate-200 bg-slate-100" : "border-white/10 bg-white/10"}`;
             const productThumbnailFallbackClassName = `flex shrink-0 items-center justify-center rounded-md border px-1 text-center text-[9px] ${largeProductThumbnails ? "h-24 w-24" : "h-16 w-16"} ${isLight ? "border-slate-200 bg-slate-100 text-slate-500" : "border-white/10 bg-white/10 text-slate-400"}`;
             const deleteActionPosition = hasVideoPreview
@@ -1007,7 +1043,9 @@ export function MarketplaceAutoReviewJobNavigator({
                               </span>
                               <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-semibold ${facebookPublicationTone(run.facebookPublicationProgress.splitScreenVideo, isLight)}`}>
                                 <Video className="h-3.5 w-3.5" aria-hidden="true" />
-                                วิดีโอแบบแบ่งจอ: {facebookPublicationLabel(run.facebookPublicationProgress.splitScreenVideo)}
+                                {run.facebookPublicationProgress.splitScreenVideoManuallyPosted
+                                  ? "วิดีโอแบ่งจอ: โพสต์เองแล้ว"
+                                  : `วิดีโอแบบแบ่งจอ: ${facebookPublicationLabel(run.facebookPublicationProgress.splitScreenVideo)}`}
                                 {run.facebookPublicationProgress.splitScreenVideo === "scheduled" && facebookScheduleLabel(run.facebookPublicationProgress.splitScreenVideoScheduledAt)
                                   ? ` · ${facebookScheduleLabel(run.facebookPublicationProgress.splitScreenVideoScheduledAt)}`
                                   : ""}
@@ -1132,50 +1170,43 @@ export function MarketplaceAutoReviewJobNavigator({
                     />
                   ) : null}
                 </div>
-                {allProducts &&
-                hasVideoPreview &&
-                [
-                  "scheduled",
-                  "not_published",
-                  "not_posted",
-                  "draft",
-                  "failed",
-                  "needs_user_action",
-                  "needs_connection",
-                  "cancelled",
-                  "canceled",
-                ].includes(String(run.facebookPublicationProgress?.video ?? "not_published")) &&
-                onMarkCombinedVideoManuallyPosted ? (
-                  confirmingManualPostRunId === runId ? (
-                    <VStack as="section" gap={1}>
-                      <Text type="supporting" color="primary">
-                        ยืนยันว่าโพสต์วิดีโอรวมเองแล้ว ระบบจะยกเลิกคิวโพสต์อัตโนมัติถ้ามี
-                      </Text>
-                      <HStack gap={1} wrap="wrap">
+                {allProducts && hasVideoPreview && onMarkVideoManuallyPosted && manualPostActions.length > 0 ? (
+                  <VStack as="section" gap={1}>
+                    {manualPostActions.map(action => {
+                      const actionKey = `${runId}:${action.videoKind}`;
+                      return confirmingManualPostKey === actionKey ? (
+                        <VStack key={actionKey} as="section" gap={1}>
+                          <Text type="supporting" color="primary">
+                            ยืนยันว่าโพสต์{action.label}เองแล้ว ระบบจะยกเลิกคิวโพสต์อัตโนมัติถ้ามี
+                          </Text>
+                          <HStack gap={1} wrap="wrap">
+                            <Button
+                              label="ยกเลิก"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setConfirmingManualPostKey(null)}
+                            />
+                            <Button
+                              label="ยืนยันว่าโพสต์เองแล้ว"
+                              variant="primary"
+                              size="sm"
+                              isLoading={markingManualPostKey === actionKey}
+                              onClick={() => onMarkVideoManuallyPosted(runId, action.videoKind)}
+                            />
+                          </HStack>
+                        </VStack>
+                      ) : (
                         <Button
-                          label="ยกเลิก"
-                          variant="ghost"
+                          key={actionKey}
+                          label={`ทำเครื่องหมายว่า${action.label}โพสต์เองแล้ว`}
+                          variant="secondary"
                           size="sm"
-                          onClick={() => setConfirmingManualPostRunId(null)}
+                          width="100%"
+                          onClick={() => setConfirmingManualPostKey(actionKey)}
                         />
-                        <Button
-                          label="ยืนยันว่าโพสต์เองแล้ว"
-                          variant="primary"
-                          size="sm"
-                          isLoading={markingManualPostRunId === runId}
-                          onClick={() => onMarkCombinedVideoManuallyPosted(runId)}
-                        />
-                      </HStack>
-                    </VStack>
-                  ) : (
-                    <Button
-                      label="ทำเครื่องหมายว่าวิดีโอรวมโพสต์เองแล้ว"
-                      variant="secondary"
-                      size="sm"
-                      width="100%"
-                      onClick={() => setConfirmingManualPostRunId(runId)}
-                    />
-                  )
+                      );
+                    })}
+                  </VStack>
                 ) : null}
                 {/* Delete — sits OUTSIDE the card button (buttons can't nest)
                     and is absolutely positioned over its top-right corner.

@@ -125,10 +125,12 @@ export const marketplaceAutoReviewReelsRouter = router({
 
   markCombinedVideoManuallyPosted: reelsTenantProcedure.input(z.object({
     runId: z.string().trim().min(1).max(64),
+    videoKind: z.enum(["combined", "split_screen"]).default("combined"),
   }).strict()).mutation(({ ctx, input }) => markMarketplaceAutoReviewCombinedVideoManuallyPosted({
     tenantId: ctx.tenantId,
     userId: ctx.user.id,
     runId: input.runId,
+    videoKind: input.videoKind,
   })),
 
   postAffiliateComment: reelsProcedure.input(z.object({

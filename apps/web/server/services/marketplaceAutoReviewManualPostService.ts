@@ -26,6 +26,7 @@ const MANUALLY_MARKABLE_VIDEO_STATES = new Set([
   "cancelled",
   "canceled",
 ]);
+type ManualVideoKind = "combined" | "split_screen";
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -39,8 +40,14 @@ function isCombinedVideoPost(metadataValue: unknown): boolean {
     snapshot.compositionMode === "video_ad_overlay";
 }
 
+function isSplitScreenVideoPost(metadataValue: unknown): boolean {
+  const snapshot = record(record(metadataValue).snapshot);
+  return typeof snapshot.compositionArtifactId === "string" &&
+    snapshot.compositionMode !== "video_ad_overlay";
+}
+
 /**
- * Record the user's confirmation that the combined video was posted manually.
+ * Record the user's confirmation that a review video was posted manually.
  * Any still-queued automatic publish job is cancelled in the same transaction
  * so it cannot duplicate the manual post.
  */
@@ -48,6 +55,7 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
   tenantId: string;
   userId: number;
   runId: string;
+  videoKind?: ManualVideoKind;
 }): Promise<{ runId: string; markedCount: number; alreadyMarked: boolean }> {
   const db = await getDb();
   if (!db) {
@@ -59,6 +67,11 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
 
   try {
     return await db.transaction(async tx => {
+      const videoKind = input.videoKind ?? "combined";
+      const markerKey = videoKind === "combined"
+        ? "manualCombinedVideoPost"
+        : "manualSplitScreenVideoPost";
+      const videoLabel = videoKind === "combined" ? "วิดีโอรวม" : "วิดีโอแบ่งจอ";
       const [run] = await tx
         .select({
           id: marketplaceAutoReviewRuns.id,
@@ -87,20 +100,22 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
         ))
         .for("update");
 
-      const combinedPosts = posts.filter(post => isCombinedVideoPost(post.metadata));
-      const postsToMark = combinedPosts.filter(post => {
+      const targetPosts = posts.filter(post => videoKind === "combined"
+        ? isCombinedVideoPost(post.metadata)
+        : isSplitScreenVideoPost(post.metadata));
+      const postsToMark = targetPosts.filter(post => {
         const metadata = record(post.metadata);
         return MANUALLY_MARKABLE_VIDEO_STATES.has(
           String(metadata.videoPublicationStatus ?? post.status)
         );
       });
-      const alreadyMarkedPosts = combinedPosts.filter(post => {
+      const alreadyMarkedPosts = targetPosts.filter(post => {
         const manualPost = record(record(post.metadata).manualPost);
         return manualPost.method === "manual" &&
           String(record(post.metadata).videoPublicationStatus ?? post.status) === "published";
       });
       const runMetadata = record(run.metadataJson);
-      const runManualPost = record(runMetadata.manualCombinedVideoPost);
+      const runManualPost = record(runMetadata[markerKey]);
       const alreadyMarkedOnRun = runManualPost.method === "manual";
       const alreadyMarked = alreadyMarkedOnRun || alreadyMarkedPosts.length > 0;
 
@@ -111,17 +126,17 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
           alreadyMarked: true,
         };
       }
-      if (postsToMark.length === 0 && combinedPosts.length > 0) {
+      if (postsToMark.length === 0 && targetPosts.length > 0) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "ไม่พบวิดีโอรวมที่ยังไม่โพสต์หรือกำลังตั้งเวลาอยู่",
+          message: `ไม่พบ${videoLabel}ที่ยังไม่โพสต์หรือกำลังตั้งเวลาอยู่`,
         });
       }
 
-      if (combinedPosts.some(post => Boolean(post.providerPostId))) {
+      if (targetPosts.some(post => Boolean(post.providerPostId))) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "โพสต์นี้ถูกส่งไปยัง Facebook แล้ว กรุณาตรวจสอบสถานะปลายทางก่อน",
+          message: `${videoLabel}นี้ถูกส่งไปยัง Facebook แล้ว กรุณาตรวจสอบสถานะปลายทางก่อน`,
         });
       }
 
@@ -155,8 +170,8 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
         await cancelQueuedJobInTransaction({
           query: tx,
           jobId: job.id,
-          reason: `marketplace_auto_review_manually_posted:${job.postId ?? "unknown"}`,
-          actionId: `manual-post:${job.id}`,
+          reason: `marketplace_auto_review_${videoKind}_manually_posted:${job.postId ?? "unknown"}`,
+          actionId: `manual-post:${videoKind}:${job.id}`,
           actorId: input.userId,
           scope: {
             tenantId: input.tenantId,
@@ -180,7 +195,7 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
         .set({
           metadataJson: {
             ...runMetadata,
-            manualCombinedVideoPost: manualPostMarker,
+            [markerKey]: manualPostMarker,
           },
           updatedAt: markedAt,
         })
