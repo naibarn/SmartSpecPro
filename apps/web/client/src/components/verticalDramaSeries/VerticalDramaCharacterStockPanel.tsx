@@ -1428,7 +1428,7 @@ export function buildPreviewCharacterPromptInput(params: {
   selectedImageModelId?: string;
   referencePolicy?: "none" | "auto";
   referenceAssetLinkId?: string;
-  customInstruction: string;
+  customInstruction?: string;
   castingAgeRange?: string;
   portraitCandidateCount?: number;
   replacePortraitCandidateAssetLinkId?: string;
@@ -1437,7 +1437,7 @@ export function buildPreviewCharacterPromptInput(params: {
   castingPoseMode?: VdPreviewCharacterPromptInput["castingPoseMode"];
   castingCameraFraming?: VdPreviewCharacterPromptInput["castingCameraFraming"];
 }): VdPreviewCharacterPromptInput {
-  const customInstruction = params.customInstruction.trim();
+  const customInstruction = (params.customInstruction ?? "").trim();
   const referenceAssetLinkIds = Array.from(
     new Set(
       (params.castingReferenceAssetLinkIds ?? [])
@@ -4469,7 +4469,7 @@ export function VerticalDramaCharacterStockPanel({
   const startLookPromptPreviewRef = useRef<
     ((params: {
       characterId: string;
-      customInstruction: string;
+      customInstruction?: string;
       referenceAssetLinkId?: string;
     }) => void) | null
   >(null);
