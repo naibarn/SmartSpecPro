@@ -10,11 +10,14 @@ use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::{Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const CONNECTION_FILE_NAME: &str = "runner-connection.json";
 const MAX_RESPONSE_BYTES: usize = 128 * 1024;
+const PAIRING_RELAY_REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
+const PAIRING_RELAY_LIVE_POLL_INTERVAL: Duration = Duration::from_secs(2);
 // The approval challenge is valid for 30 minutes. Polling every three seconds
 // must cover that full window so headless Runner relays do not time out early.
 const MAX_PAIRING_ATTEMPTS: usize = 600;
@@ -370,7 +373,7 @@ pub fn connect_local_runner_with_progress(
     config: &RunnerConfig,
     on_pairing_started: impl FnOnce(&str),
 ) -> Result<String, String> {
-    connect_local_runner_with_options(config, on_pairing_started, true, None)
+    connect_local_runner_with_options(config, on_pairing_started, true, None, None)
 }
 
 fn connect_local_runner_with_options(
@@ -378,6 +381,7 @@ fn connect_local_runner_with_options(
     on_pairing_started: impl FnOnce(&str),
     open_approval_page: bool,
     relay: Option<(&str, &str)>,
+    stop: Option<&AtomicBool>,
 ) -> Result<String, String> {
     if config.profile != RunnerProfile::LocalDevice {
         return Err("RUNNER_CONNECT_REQUIRES_LOCAL_DEVICE".into());
@@ -403,7 +407,18 @@ fn connect_local_runner_with_options(
         supported_connect_schema_revisions: &supported_connect_schema_revisions,
     })?;
     let start_url = format!("{server_url}/api/runners/connect/start");
-    let start: StartPairingResponse = request_json("POST", &start_url, None, None, &start_body)?;
+    let start: StartPairingResponse = if relay.is_some() {
+        request_json_with_timeout(
+            "POST",
+            &start_url,
+            None,
+            None,
+            &start_body,
+            PAIRING_RELAY_REQUEST_TIMEOUT,
+        )?
+    } else {
+        request_json("POST", &start_url, None, None, &start_body)?
+    };
     validate_start_pairing_response(&start)?;
     let pairing_nonce = start
         .pairing_nonce
@@ -425,12 +440,13 @@ fn connect_local_runner_with_options(
             "pairingExpiresAt": expires_at,
         }))?;
         let publish_url = format!("{server_url}/api/runners/pairing-relay/publish");
-        let _: serde_json::Value = request_json_with_extra_header(
+        let _: serde_json::Value = request_json_with_extra_header_timeout(
             "POST",
             &publish_url,
             "X-SmartSIHub-Pairing-Relay-Key",
             relay_key,
             &publish_body,
+            PAIRING_RELAY_REQUEST_TIMEOUT,
         )?;
     }
     if open_approval_page {
@@ -446,11 +462,25 @@ fn connect_local_runner_with_options(
     let token_url = format!("{server_url}/api/runners/connect/token");
     let mut approved: Option<PollPairingResponse> = None;
     for _ in 0..MAX_PAIRING_ATTEMPTS {
+        if stop.is_some_and(|flag| flag.load(Ordering::Acquire)) {
+            return Err("RUNNER_PAIRING_RELAY_STOPPED".into());
+        }
         let body = canonical_json_bytes(&TokenRequest {
             device_code: &start.device_code,
             pairing_nonce,
         })?;
-        let response: PollPairingResponse = request_json("POST", &token_url, None, None, &body)?;
+        let response: PollPairingResponse = if relay.is_some() {
+            request_json_with_timeout(
+                "POST",
+                &token_url,
+                None,
+                None,
+                &body,
+                PAIRING_RELAY_REQUEST_TIMEOUT,
+            )?
+        } else {
+            request_json("POST", &token_url, None, None, &body)?
+        };
         if response.status == "approved" {
             approved = Some(response);
             break;
@@ -460,7 +490,9 @@ fn connect_local_runner_with_options(
                 .error_message
                 .unwrap_or_else(|| "RUNNER_CONNECT_APPROVAL_FAILED".into()));
         }
-        std::thread::sleep(interval);
+        if !wait_for_pairing_interval(interval, stop) {
+            return Err("RUNNER_PAIRING_RELAY_STOPPED".into());
+        }
     }
     let response = approved.ok_or_else(|| "RUNNER_CONNECT_APPROVAL_TIMEOUT".to_string())?;
     if response.runner_session_id.as_deref() != Some(runner_session_id) {
@@ -496,7 +528,15 @@ fn connect_local_runner_with_options(
             .tenant_id
             .or_else(|| token_tenant_id(&control_token)),
     };
-    save_connection(&config.connection_store_root(), &connection)?;
+    if relay.is_some() {
+        let _refresh_guard = CREDENTIAL_REFRESH_LOCK
+            .get_or_init(|| Mutex::new(()))
+            .lock()
+            .map_err(|_| "RUNNER_CREDENTIAL_REFRESH_LOCK_FAILED")?;
+        save_connection(&config.connection_store_root(), &connection)?;
+    } else {
+        save_connection(&config.connection_store_root(), &connection)?;
+    }
     Ok(json!({
         "state": "connected",
         "runnerId": connection.runner_id,
@@ -516,6 +556,86 @@ struct PairingRelayPollResponse {
 /// Claims and completes one admin-requested pairing relay without opening a
 /// browser. The actual approval URL is published back to the authenticated UI.
 pub fn process_pairing_relay(config: &RunnerConfig) -> Result<bool, String> {
+    process_pairing_relay_until(config, None)
+}
+
+/// Polls Runner pairing requests while the authenticated control channel is
+/// live. The pairing flow runs on its own thread so it cannot block WSS job
+/// delivery or credential refresh.
+pub struct PairingRelayPoller {
+    stop: Arc<AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl PairingRelayPoller {
+    pub fn start(config: &RunnerConfig) -> Option<Self> {
+        let relay_enabled =
+            std::env::var("SAH_RUNNER_PAIRING_RELAY_KEY").is_ok_and(|value| value.len() >= 32);
+        if !relay_enabled || config.profile != RunnerProfile::LocalDevice {
+            return None;
+        }
+
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker_stop = Arc::clone(&stop);
+        let worker_config = config.clone();
+        let thread = match std::thread::Builder::new()
+            .name("runner-pairing-relay".into())
+            .spawn(move || {
+                while !worker_stop.load(Ordering::Acquire) {
+                    match process_pairing_relay_until(&worker_config, Some(&worker_stop)) {
+                        Ok(_) => {}
+                        Err(error) if error == "RUNNER_PAIRING_RELAY_STOPPED" => break,
+                        Err(error) => eprintln!("runner pairing relay error: {error}"),
+                    }
+                    if !wait_for_pairing_interval(
+                        PAIRING_RELAY_LIVE_POLL_INTERVAL,
+                        Some(&worker_stop),
+                    ) {
+                        break;
+                    }
+                }
+            }) {
+            Ok(thread) => thread,
+            Err(error) => {
+                eprintln!("runner pairing relay worker could not start: {error}");
+                return None;
+            }
+        };
+        Some(Self {
+            stop,
+            thread: Some(thread),
+        })
+    }
+}
+
+impl Drop for PairingRelayPoller {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+fn wait_for_pairing_interval(interval: Duration, stop: Option<&AtomicBool>) -> bool {
+    let started = Instant::now();
+    while started.elapsed() < interval {
+        if stop.is_some_and(|flag| flag.load(Ordering::Acquire)) {
+            return false;
+        }
+        let remaining = interval.saturating_sub(started.elapsed());
+        std::thread::sleep(remaining.min(Duration::from_millis(100)));
+    }
+    !stop.is_some_and(|flag| flag.load(Ordering::Acquire))
+}
+
+fn process_pairing_relay_until(
+    config: &RunnerConfig,
+    stop: Option<&AtomicBool>,
+) -> Result<bool, String> {
+    if stop.is_some_and(|flag| flag.load(Ordering::Acquire)) {
+        return Err("RUNNER_PAIRING_RELAY_STOPPED".into());
+    }
     let relay_key = match std::env::var("SAH_RUNNER_PAIRING_RELAY_KEY") {
         Ok(value) if value.len() >= 32 => value,
         _ => return Ok(false),
@@ -529,12 +649,13 @@ pub fn process_pairing_relay(config: &RunnerConfig) -> Result<bool, String> {
         .ok_or("RUNNER_CONTROL_URL_REQUIRED")?;
     let server_url = server_base_url(control_url)?;
     let poll_url = format!("{server_url}/api/runners/pairing-relay/poll");
-    let poll: PairingRelayPollResponse = request_json_with_extra_header(
+    let poll: PairingRelayPollResponse = request_json_with_extra_header_timeout(
         "GET",
         &poll_url,
         "X-SmartSIHub-Pairing-Relay-Key",
         &relay_key,
         b"{}",
+        PAIRING_RELAY_REQUEST_TIMEOUT,
     )?;
     if poll.status == "idle" {
         return Ok(false);
@@ -544,33 +665,39 @@ pub fn process_pairing_relay(config: &RunnerConfig) -> Result<bool, String> {
     }
     let relay_id = poll.relay_id.ok_or("RUNNER_PAIRING_RELAY_ID_MISSING")?;
     let finish_url = format!("{server_url}/api/runners/pairing-relay/finish");
-    match connect_local_runner_with_options(config, |_| {}, false, Some((&relay_id, &relay_key))) {
+    match connect_local_runner_with_options(
+        config,
+        |_| {},
+        false,
+        Some((&relay_id, &relay_key)),
+        stop,
+    ) {
         Ok(_) => {
             let finish_body = canonical_json_bytes(
                 &serde_json::json!({ "relayId": relay_id, "approved": true }),
             )?;
-            let _: serde_json::Value = request_json_with_extra_header(
+            let _: serde_json::Value = request_json_with_extra_header_timeout(
                 "POST",
                 &finish_url,
                 "X-SmartSIHub-Pairing-Relay-Key",
                 &relay_key,
                 &finish_body,
+                PAIRING_RELAY_REQUEST_TIMEOUT,
             )?;
             Ok(true)
         }
         Err(connect_error) => {
-            // The relay control plane records failures from either `claimed`
-            // or `link_ready`. Cleanup is best-effort; never replace the real
-            // pairing error with a secondary 404 from the finish endpoint.
+            // Cleanup is best effort and must not hide the pairing failure.
             let finish_body = canonical_json_bytes(
                 &serde_json::json!({ "relayId": relay_id, "approved": false }),
             )?;
-            if let Err(cleanup_error) = request_json_with_extra_header::<serde_json::Value>(
+            if let Err(cleanup_error) = request_json_with_extra_header_timeout::<serde_json::Value>(
                 "POST",
                 &finish_url,
                 "X-SmartSIHub-Pairing-Relay-Key",
                 &relay_key,
                 &finish_body,
+                PAIRING_RELAY_REQUEST_TIMEOUT,
             ) {
                 eprintln!("runner pairing relay cleanup error: {cleanup_error}");
             }
@@ -1492,8 +1619,26 @@ fn request_json<T: for<'de> Deserialize<'de>>(
     proof: Option<&DeviceProofSigner>,
     body: &[u8],
 ) -> Result<T, String> {
+    request_json_with_timeout(
+        method,
+        endpoint,
+        token,
+        proof,
+        body,
+        Duration::from_secs(30),
+    )
+}
+
+fn request_json_with_timeout<T: for<'de> Deserialize<'de>>(
+    method: &str,
+    endpoint: &str,
+    token: Option<&str>,
+    proof: Option<&DeviceProofSigner>,
+    body: &[u8],
+    timeout: Duration,
+) -> Result<T, String> {
     let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(30)))
+        .timeout_global(Some(timeout))
         .build()
         .new_agent();
     request_json_with_agent(&agent, method, endpoint, token, proof, body)
@@ -1510,6 +1655,7 @@ fn request_json_with_agent<T: for<'de> Deserialize<'de>>(
     request_json_with_agent_and_header(agent, method, endpoint, token, proof, None, body)
 }
 
+#[allow(dead_code)]
 fn request_json_with_extra_header<T: for<'de> Deserialize<'de>>(
     method: &str,
     endpoint: &str,
@@ -1517,8 +1663,26 @@ fn request_json_with_extra_header<T: for<'de> Deserialize<'de>>(
     header_value: &str,
     body: &[u8],
 ) -> Result<T, String> {
+    request_json_with_extra_header_timeout(
+        method,
+        endpoint,
+        header_name,
+        header_value,
+        body,
+        Duration::from_secs(30),
+    )
+}
+
+fn request_json_with_extra_header_timeout<T: for<'de> Deserialize<'de>>(
+    method: &str,
+    endpoint: &str,
+    header_name: &str,
+    header_value: &str,
+    body: &[u8],
+    timeout: Duration,
+) -> Result<T, String> {
     let agent = ureq::Agent::config_builder()
-        .timeout_global(Some(std::time::Duration::from_secs(30)))
+        .timeout_global(Some(timeout))
         .build()
         .new_agent();
     request_json_with_agent_and_header(

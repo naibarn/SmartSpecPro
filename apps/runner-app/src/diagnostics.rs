@@ -36,7 +36,7 @@ use std::time::Duration;
 const DEFAULT_REFRESH_INTERVAL_SECONDS: u64 = 300;
 const MIN_REFRESH_INTERVAL_SECONDS: u64 = 15;
 const MAX_REFRESH_INTERVAL_SECONDS: u64 = 86_400;
-const PAIRING_RELAY_POLL_INTERVAL: Duration = Duration::from_secs(15);
+const PAIRING_RELAY_POLL_INTERVAL: Duration = Duration::from_secs(2);
 const CONTROL_CHANNEL_KEEPALIVE_INTERVAL: Duration = Duration::from_secs(30);
 const CAPABILITY_SNAPSHOT_TTL: Duration = Duration::from_secs(300);
 const CAPABILITY_SNAPSHOT_REFRESH_INTERVAL: Duration = Duration::from_secs(120);
@@ -2326,6 +2326,7 @@ fn run_live_control_loop_inner(
         .and_then(serde_json::Value::as_str)
         .ok_or_else(|| "RUNNER_CONTROL_PLANE_ORIGIN_REQUIRED".to_string())?
         .to_string();
+    let _pairing_relay_poller = crate::connection::PairingRelayPoller::start(config);
     rebind_capability_snapshot(config, channel, browser_grant.as_ref(), snapshot)?;
     let mut receipt_sequences = std::collections::HashMap::<String, u64>::new();
     // Raw input grants arrive over the authenticated socket and remain only in

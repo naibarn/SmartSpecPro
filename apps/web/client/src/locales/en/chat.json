@@ -310,6 +310,7 @@
   "sidebar.runnerPairingRetryLink": "Retry Runner approval link",
   "sidebar.runnerPairingCreating": "Creating approval link…",
   "sidebar.runnerPairingWaiting": "Waiting for the Runner to create the approval link…",
+  "sidebar.runnerPairingRunnerSlow": "The Runner has not responded yet. The link will appear when it resumes, or reconnect the Runner and try again.",
   "sidebar.runnerPairingTabTitle": "Waiting for Runner · SmartAIHub",
   "sidebar.runnerPairingOpenLink": "Open Runner approval link",
   "sidebar.runnerPairingApproved": "Runner connected successfully.",

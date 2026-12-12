@@ -310,6 +310,7 @@
   "sidebar.runnerPairingRetryLink": "ลองสร้างลิงก์อนุมัติอีกครั้ง",
   "sidebar.runnerPairingCreating": "กำลังสร้างลิงก์อนุมัติ…",
   "sidebar.runnerPairingWaiting": "กำลังรอ Runner สร้างลิงก์อนุมัติ…",
+  "sidebar.runnerPairingRunnerSlow": "Runner ยังไม่ตอบคำขอ ลิงก์จะปรากฏอัตโนมัติเมื่อ Runner กลับมาทำงาน หรือเชื่อมต่อ Runner แล้วลองใหม่",
   "sidebar.runnerPairingTabTitle": "กำลังรอ Runner · SmartAIHub",
   "sidebar.runnerPairingOpenLink": "เปิดลิงก์อนุมัติ Runner",
   "sidebar.runnerPairingApproved": "เชื่อมต่อ Runner สำเร็จแล้ว",

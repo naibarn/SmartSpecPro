@@ -2709,11 +2709,6 @@ export default function MarketplaceCaptureProductDetail() {
   );
   const autoReviewImageModel =
     autoReviewModelPreferences.imageModel ?? "google-banana-2";
-  const setAutoReviewImageModel = useCallback(
-    (imageModel: AutoReviewImageModel) =>
-      setAutoReviewModelPreferences(current => ({ ...current, imageModel })),
-    [setAutoReviewModelPreferences]
-  );
   // Empty string means "auto (follow quality mode)" — the historical
   // fixed mapping of fast_draft/balanced -> gpt-4o-mini, premium_strict_qa
   // -> gpt-4o. Vision-capable models change often, so users can override it.
@@ -2788,9 +2783,14 @@ export default function MarketplaceCaptureProductDetail() {
   const [showAutoStoryboardAdvanced, setShowAutoStoryboardAdvanced] =
     useState(false);
   const [autoStoryboardOverrides, setAutoStoryboardOverridesState] =
-    useState<HyperframesAutoPlanOverrideInput>(() =>
-      loadStoredAutoStoryboardOverrides()
-    );
+    useState<HyperframesAutoPlanOverrideInput>(() => {
+      const storedOverrides = loadStoredAutoStoryboardOverrides();
+      const selectedImageModel =
+        loadStoredAutoReviewModelPreferences().imageModel?.trim();
+      return selectedImageModel
+        ? { ...storedOverrides, imageModel: selectedImageModel }
+        : storedOverrides;
+    });
   const setAutoStoryboardOverrides = useCallback(
     (action: Parameters<typeof setAutoStoryboardOverridesState>[0]) => {
       setAutoStoryboardOverridesState(current => {
@@ -2800,6 +2800,13 @@ export default function MarketplaceCaptureProductDetail() {
       });
     },
     []
+  );
+  const setAutoReviewImageModel = useCallback(
+    (imageModel: AutoReviewImageModel) => {
+      setAutoReviewModelPreferences(current => ({ ...current, imageModel }));
+      setAutoStoryboardOverrides(current => ({ ...current, imageModel }));
+    },
+    [setAutoReviewModelPreferences, setAutoStoryboardOverrides]
   );
   // Marketplace two-character-conversation feature (planning/marketplace-
   // two-character-conversation/plan.md §3.6/§3.8) — STAGED pipeline's
@@ -3164,7 +3171,7 @@ export default function MarketplaceCaptureProductDetail() {
     [autoReviewVideoModelById]
   );
   const autoReviewImageModelOptions = useMemo(() => {
-    return autoReviewImageModelRecords
+    const options = autoReviewImageModelRecords
       .map(model => {
         const modelId = String(model?.modelId ?? "").trim();
         if (!modelId) return null;
@@ -3196,6 +3203,12 @@ export default function MarketplaceCaptureProductDetail() {
           providerKey: transport.providerKey ?? null,
           creditCost:
             typeof model?.creditCost === "number" ? model.creditCost : null,
+          runnerReady:
+            modelId === "codex-cli-image-generation"
+              ? typeof model?.providerReady === "boolean"
+                ? model.providerReady
+                : null
+              : null,
         };
       })
       .filter(Boolean) as Array<{
@@ -3206,8 +3219,27 @@ export default function MarketplaceCaptureProductDetail() {
       transport: "gateway_api" | "mcp";
       providerKey: string | null;
       creditCost: number | null;
+      runnerReady: boolean | null;
     }>;
-  }, [autoReviewImageModelRecords, eligibleImageMcpProviderKeys]);
+    const codexModelId = "codex-cli-image-generation";
+    if (!options.some(option => option.value === codexModelId)) {
+      options.push({
+        value: codexModelId,
+        label: "Codex CLI",
+        description:
+          "ตัวเลือกคงที่ผ่าน Runner — ระบบตรวจความพร้อมตอนเริ่มสร้างภาพและไม่เปลี่ยนโมเดลให้อัตโนมัติ",
+        provider: "codex_runner",
+        transport: "gateway_api",
+        providerKey: "codex_runner",
+        creditCost: null,
+        runnerReady: null,
+      });
+    }
+    return options;
+  }, [
+    autoReviewImageModelRecords,
+    eligibleImageMcpProviderKeys,
+  ]);
   const autoReviewVideoModelOptions = useMemo(() => {
     return autoReviewVideoModelRecords
       .map(model => {
@@ -7456,6 +7488,7 @@ export default function MarketplaceCaptureProductDetail() {
               onOpenChange={setShowAutoStoryboardAdvanced}
               value={autoStoryboardOverrides}
               onChange={setAutoStoryboardOverrides}
+              onImageModelChange={setAutoReviewImageModel}
               sequentialStrategyEnabled={sequentialStrategyEnabled}
               defaultFrameStrategy={autoStoryboardDefaultFrameStrategy}
               onResetToAuto={() => {
@@ -7466,7 +7499,7 @@ export default function MarketplaceCaptureProductDetail() {
               }}
               imageModelOptions={autoReviewImageModelOptions.map(option => ({
                 value: option.value,
-                label: `${option.label} (${option.transport === "mcp" ? "MCP" : "API"}${option.provider ? ` • ${option.provider}` : ""})`,
+                label: `${option.label} (${option.transport === "mcp" ? "MCP" : "API"}${option.provider ? ` • ${option.provider}` : ""}${option.value === "codex-cli-image-generation" && option.runnerReady !== true ? ` • ${option.runnerReady === false ? "Runner ยังไม่พร้อม" : "ตรวจสถานะ Runner"}` : ""})`,
               }))}
               videoModelOptions={autoReviewVideoModelOptions.map(option => ({
                 value: option.value,
@@ -9294,6 +9327,21 @@ export default function MarketplaceCaptureProductDetail() {
                                 <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
                                   {option.transport === "mcp" ? "MCP" : "API"}
                                 </span>
+                                {option.value === "codex-cli-image-generation" ? (
+                                  <span
+                                    className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                                      option.runnerReady === true
+                                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                        : "border-amber-200 bg-amber-50 text-amber-800"
+                                    }`}
+                                  >
+                                    {option.runnerReady === true
+                                      ? "Codex Runner พร้อม"
+                                      : option.runnerReady === false
+                                        ? "Codex Runner ยังไม่พร้อม"
+                                        : "ตรวจสถานะ Runner ตอนสร้าง"}
+                                  </span>
+                                ) : null}
                                 {option.provider ? (
                                   <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">
                                     {option.provider}
@@ -9308,6 +9356,18 @@ export default function MarketplaceCaptureProductDetail() {
                               <span className="mt-1 block text-xs leading-5 text-slate-500">
                                 {option.description}
                               </span>
+                              {option.runnerReady === false ? (
+                                <span className="mt-1 block text-xs leading-5 text-amber-800">
+                                  ค่าที่เลือกจะคงเดิม ระบบจะไม่สลับไปใช้โมเดลอื่น
+                                  และอาจสร้างภาพไม่ได้จนกว่า Runner จะพร้อม
+                                </span>
+                              ) : option.value === "codex-cli-image-generation" &&
+                                option.runnerReady === null ? (
+                                <span className="mt-1 block text-xs leading-5 text-amber-800">
+                                  สถานะ Runner ยังตรวจสอบไม่ได้ ค่าที่เลือกจะคงเดิม
+                                  และระบบจะไม่สลับไปใช้โมเดลอื่น
+                                </span>
+                              ) : null}
                             </button>
                           ))
                         )}

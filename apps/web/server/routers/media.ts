@@ -86,6 +86,7 @@ import {
   mapToApiModelId,
 } from "../services/modelRegistry";
 import { listConnectedMcpProviderKeys } from "../services/mcpConnectionService";
+import { getReadyCodexMediaImageRunner } from "../services/codexMediaImageRunnerService";
 import {
   resolveTransparentBackgroundRequest,
   type TransparentBackgroundCapability,
@@ -2473,6 +2474,15 @@ export const mediaRouter = router({
           filterModelsByConfiguredProviders(rows, configuredProviderInfo),
           connectedMcpProviderKeys,
         );
+        const codexRunnerConfigured = selectableRows.some(
+          (model) => normalizeMediaProviderName(model.provider) === "codex_runner",
+        );
+        const codexRunnerReady = codexRunnerConfigured
+          ? Boolean(await getReadyCodexMediaImageRunner({
+              tenantId: String(ctx.tenantId ?? ctx.user.currentTenantId ?? ""),
+              userId: ctx.user.id,
+            }).catch(() => null))
+          : false;
         const defaultImage = pickConfiguredDefaultModelId(
           selectableRows
             .filter((model) => model.type === "image")
@@ -2494,7 +2504,11 @@ export const mediaRouter = router({
 
         const allowStaticDefaultFallback = !configuredProviderInfo.providerRowsAvailable;
         return {
-          models: selectableRows,
+          models: selectableRows.map((model) =>
+            normalizeMediaProviderName(model.provider) === "codex_runner"
+              ? { ...model, providerReady: codexRunnerReady }
+              : model,
+          ),
           defaults: {
             image: defaultImage ?? (allowStaticDefaultFallback ? DEFAULT_MODELS.image : null),
             video: defaultVideo ?? (allowStaticDefaultFallback ? DEFAULT_MODELS.video : null),

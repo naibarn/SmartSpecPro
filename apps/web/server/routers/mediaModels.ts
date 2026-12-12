@@ -1224,9 +1224,10 @@ export const mediaModelsRouter = router({
               userId: ctx.user.id,
             }).catch(() => null))
           : false;
-        const eligibleModels = accessEligibleModels.filter(
-          (model) => normalizeMediaProviderName(model.provider) !== "codex_runner" || codexRunnerReady,
-        );
+        // Keep the Runner-backed model selectable while its Runner is offline.
+        // Readiness is presentation metadata; dispatch still validates the
+        // tenant's current authenticated Runner and never falls back silently.
+        const eligibleModels = accessEligibleModels;
 
         const modelsWithCapabilities = eligibleModels.map((model: (typeof eligibleModels)[number]) => {
           const mergedConfigJson = mergeStaticModelConfigJson(
@@ -1248,9 +1249,12 @@ export const mediaModelsRouter = router({
             sizes: model.sizes ?? undefined,
             configJson: mergedConfigJson ?? undefined,
           });
+          const usesCodexRunner =
+            normalizeMediaProviderName(model.provider) === "codex_runner";
           return {
             ...model,
             configJson: mergedConfigJson,
+            ...(usesCodexRunner ? { providerReady: codexRunnerReady } : {}),
             ...capabilities,
             resolutionOptions,
           };
@@ -1324,15 +1328,15 @@ export const mediaModelsRouter = router({
     const models = recommendedIds
       .map((modelId) => {
         const row = byId.get(modelId);
-        if (!row || (
-          normalizeMediaProviderName(row.provider) === "codex_runner" && !codexRunnerReady
-        )) return null;
+        if (!row) return null;
+        const usesCodexRunner = normalizeMediaProviderName(row.provider) === "codex_runner";
         return {
           modelId: row.id,
           name: row.name,
           provider: row.provider,
           description: row.description,
           creditCost: row.creditCost,
+          ...(usesCodexRunner ? { providerReady: codexRunnerReady } : {}),
         };
       })
       .filter((model): model is NonNullable<typeof model> => model !== null)

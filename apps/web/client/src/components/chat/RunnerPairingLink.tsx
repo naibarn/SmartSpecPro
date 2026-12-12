@@ -47,6 +47,20 @@ async function readRelayResponse(response: Response): Promise<RunnerPairingRelay
   return payload as RunnerPairingRelay;
 }
 
+async function fetchRelayResponse(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 10_000,
+): Promise<RunnerPairingRelay> {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal }).then(readRelayResponse);
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 function errorMessageKey(code: string): string {
   switch (code) {
     case "runner_pairing_relay_unavailable":
@@ -65,9 +79,21 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
   const { t } = useScopedTranslation("chat");
   const [relay, setRelay] = useState<RunnerPairingRelay | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+  const [runnerSlow, setRunnerSlow] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const approvalTab = useRef<Window | null>(null);
   const openedRelayId = useRef<string | null>(null);
+  const relayRequestedAt = useRef<number | null>(null);
+
+  const updateWaitingTab = (message: string) => {
+    const tab = approvalTab.current;
+    if (!tab || tab.closed) return;
+    try {
+      tab.document.body.textContent = message;
+    } catch {
+      // The in-app status remains available if the tab cannot be updated.
+    }
+  };
 
   const openApprovalTab = () => {
     const existing = approvalTab.current;
@@ -92,14 +118,16 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
     openApprovalTab();
     setIsCreating(true);
     setErrorKey(null);
+    setRunnerSlow(false);
+    relayRequestedAt.current = Date.now();
     try {
-      const next = await fetch("/api/runners/pairing-relay", {
+      const next = await fetchRelayResponse("/api/runners/pairing-relay", {
         method: "POST",
         credentials: "include",
         cache: "no-store",
         headers: { "content-type": "application/json" },
         body: "{}",
-      }).then(readRelayResponse);
+      });
       setRelay(next);
     } catch (error) {
       const tab = approvalTab.current;
@@ -119,14 +147,26 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
 
     const poll = async () => {
       try {
-        const updated = await fetch(
+        const updated = await fetchRelayResponse(
           `/api/runners/pairing-relay/${encodeURIComponent(relayId)}`,
           { credentials: "include", cache: "no-store" },
-        ).then(readRelayResponse);
+        );
         if (cancelled) return;
         setRelay(updated);
         if (["requested", "claimed", "link_ready"].includes(updated.status)) {
+          if (!updated.verificationUriComplete) {
+            relayRequestedAt.current ??= Date.now();
+            if (Date.now() - relayRequestedAt.current >= 20_000) {
+              setRunnerSlow(true);
+              updateWaitingTab(t("sidebar.runnerPairingRunnerSlow"));
+            }
+          } else {
+            setRunnerSlow(false);
+          }
           timer = window.setTimeout(poll, updated.status === "link_ready" ? 5000 : 1500);
+        } else {
+          setRunnerSlow(false);
+          relayRequestedAt.current = null;
         }
       } catch {
         if (!cancelled) timer = window.setTimeout(poll, 5000);
@@ -138,7 +178,7 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
       cancelled = true;
       if (timer) window.clearTimeout(timer);
     };
-  }, [relay?.relayId, relay?.status]);
+  }, [relay?.relayId, relay?.status, t]);
 
   useEffect(() => {
     const url = relay?.verificationUriComplete;
@@ -201,7 +241,9 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
             : null}
         </VStack>
       ) : statusKey ? (
-        <Text type="supporting" role="status">{t(statusKey)}</Text>
+        <Text type="supporting" role="status">
+          {t(runnerSlow ? "sidebar.runnerPairingRunnerSlow" : statusKey)}
+        </Text>
       ) : null}
       {isActive && !safeApprovalUrl && relay?.expiresAt
         ? <Text type="supporting">{t("sidebar.runnerPairingRequestExpires", { time: new Date(relay.expiresAt).toLocaleTimeString() })}</Text>

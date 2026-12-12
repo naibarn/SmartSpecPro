@@ -1934,7 +1934,10 @@ export function StagedCheckpointReviewPanel(props: {
     if (props.preferredImageModel?.trim()) return;
     if (!imageModelsQuery.data) return;
     const available = new Set(imageModels.map(model => model.id));
-    if (selectedImageModel && available.has(selectedImageModel)) return;
+    // A saved choice remains authoritative even if it is temporarily absent
+    // from the catalog (for example, while its Runner is disconnected).
+    // Never replace an explicit selection with the configured default.
+    if (selectedImageModel) return;
     const configuredDefault = String(
       (imageModelsQuery.data as any)?.defaults?.image ?? ""
     ).trim();
@@ -1975,7 +1978,10 @@ export function StagedCheckpointReviewPanel(props: {
   };
   const selectedImageModelAvailable = imageModels.some(
     model => model.id === selectedImageModel
-  );
+  ) || selectedImageModel === "codex-cli-image-generation";
+  const selectedImageModelProviderReady = imageModels.find(
+    model => model.id === selectedImageModel
+  )?.providerReady;
   const selectedVideoModelAvailable = videoModels.some(
     model => model.id === selectedVideoModel
   );
@@ -4042,14 +4048,34 @@ export function StagedCheckpointReviewPanel(props: {
                           ? `(~${model.creditCost} เครดิต)`
                           : ""}{" "}
                         [{model.provider}]
+                        {model.id === "codex-cli-image-generation" &&
+                        model.providerReady === false
+                          ? " · Runner ยังไม่พร้อม"
+                          : ""}
                       </option>
                     ))}
+                    {!imageModels.some(
+                      model => model.id === "codex-cli-image-generation"
+                    ) && selectedImageModel !== "codex-cli-image-generation" ? (
+                      <option value="codex-cli-image-generation">
+                        Codex CLI (ตรวจสถานะ Runner ตอนสร้าง)
+                      </option>
+                    ) : null}
                   </select>
                   {!selectedImageModelAvailable ? (
                     <p className="mt-1 text-xs text-rose-700" role="status">
                       {selectedImageModel
                         ? "โมเดลภาพนี้ยังไม่อยู่ในรายการที่โหลด ระบบจะส่งค่าที่เลือกไว้กับ Auto Review"
                         : "กรุณาเลือกโมเดลภาพก่อนส่งงาน Auto Review"}
+                    </p>
+                  ) : null}
+                  {selectedImageModel === "codex-cli-image-generation" &&
+                  selectedImageModelProviderReady !== true ? (
+                    <p className="mt-1 text-xs text-amber-800" role="status">
+                      {selectedImageModelProviderReady === false
+                        ? "Codex CLI ยังไม่พบ Runner ที่พร้อมใช้งาน"
+                        : "ยังตรวจสอบความพร้อมของ Codex Runner ไม่ได้"}
+                      ค่าที่เลือกยังคงอยู่และระบบจะไม่สลับโมเดลเอง
                     </p>
                   ) : null}
                 </div>
