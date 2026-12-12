@@ -1901,6 +1901,7 @@ export async function generateStagedAutoReviewSocialCaption(input: {
   sourceType: "product" | "shot";
   referenceIndex?: number;
   shotId?: number;
+  /** Accepted for compatibility with clients that still send a run digest. */
   expectedStateDigest?: string;
   expectedSourceHash?: string;
   idempotencyKey: string;
@@ -1956,12 +1957,9 @@ export async function generateStagedAutoReviewSocialCaption(input: {
   );
 
   if (!input.workerExecution) {
-    if (
-      !input.expectedStateDigest ||
-      stagedMetadataStateDigest(metadata) !== input.expectedStateDigest
-    ) {
-      throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
-    }
+    // Capture the selected source's current hash and let the worker revalidate
+    // that source. A full-run digest also changes for unrelated storyboard
+    // progress, which can otherwise reject a valid caption request.
     const existingJob =
       await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
         db,

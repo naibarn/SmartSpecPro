@@ -2317,7 +2317,9 @@ export const marketplaceCaptureRouter = router({
           sourceType: z.enum(["product", "shot"]),
           referenceIndex: z.number().int().min(1).max(100).optional(),
           shotId: z.number().int().min(1).max(30).optional(),
-          expectedStateDigest: z.string().min(1).max(256),
+          // Legacy clients may still send this; caption generation now guards
+          // the selected source with its source hash instead of the whole run.
+          expectedStateDigest: z.string().min(1).max(256).optional(),
           idempotencyKey: z.string().min(8).max(200),
         })
         .strict()

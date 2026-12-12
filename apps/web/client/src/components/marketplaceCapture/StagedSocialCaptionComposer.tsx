@@ -278,15 +278,20 @@ export function StagedSocialCaptionComposer(props: {
       },
       onError: (error: { message: string }) => {
         const message = error.message;
+        if (message === "staged_state_drift") {
+          setActionError(
+            "ภาพต้นทางเปลี่ยนระหว่างสร้าง Caption แล้ว กำลังโหลดสถานะล่าสุด"
+          );
+          void Promise.resolve(props.onRefresh()).catch(() => undefined);
+          return;
+        }
         setActionError(
-          message === "staged_state_drift"
-            ? "ข้อมูลเปลี่ยนระหว่างสร้าง Caption แล้ว กรุณารอรีเฟรชและลองใหม่"
-            : message.includes("INSUFFICIENT_CREDITS")
-              ? "เครดิตไม่เพียงพอสำหรับสร้าง Caption"
-              : message.includes("product_image_unavailable") ||
-                  message.includes("shot_image_unavailable")
-                ? "ภาพต้นทางไม่พร้อมใช้งานแล้ว กรุณาเลือกภาพใหม่"
-                : "ส่งงานสร้าง Caption ไม่สำเร็จ กรุณาลองอีกครั้ง"
+          message.includes("INSUFFICIENT_CREDITS")
+            ? "เครดิตไม่เพียงพอสำหรับสร้าง Caption"
+            : message.includes("product_image_unavailable") ||
+                message.includes("shot_image_unavailable")
+              ? "ภาพต้นทางไม่พร้อมใช้งานแล้ว กรุณาเลือกภาพใหม่"
+              : "ส่งงานสร้าง Caption ไม่สำเร็จ กรุณาลองอีกครั้ง"
         );
       },
     });
@@ -406,7 +411,6 @@ export function StagedSocialCaptionComposer(props: {
       ...(selectedOption.sourceType === "product"
         ? { referenceIndex: selectedOption.referenceIndex }
         : { shotId: selectedOption.shotId }),
-      expectedStateDigest: props.state.stateDigest,
       idempotencyKey: crypto.randomUUID(),
     });
   };
