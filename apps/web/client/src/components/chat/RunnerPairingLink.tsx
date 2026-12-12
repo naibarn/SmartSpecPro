@@ -25,6 +25,12 @@ type RunnerPairingRelay = {
   pairingExpiresAt?: string;
 };
 
+type RunnerConnectionState = {
+  state: "connected" | "reconnecting" | "offline" | "approval_required" | "not_registered";
+  runnerVersion: string | null;
+  lastSeenAt: string | null;
+};
+
 function isSafeApprovalUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -78,12 +84,56 @@ function errorMessageKey(code: string): string {
 export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
   const { t } = useScopedTranslation("chat");
   const [relay, setRelay] = useState<RunnerPairingRelay | null>(null);
+  const [runnerConnection, setRunnerConnection] = useState<RunnerConnectionState | null>(null);
+  const [runnerStatusUnavailable, setRunnerStatusUnavailable] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [runnerSlow, setRunnerSlow] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const approvalTab = useRef<Window | null>(null);
   const openedRelayId = useRef<string | null>(null);
   const relayRequestedAt = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!canCreate) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof window.setTimeout> | undefined;
+    let requestController: AbortController | null = null;
+
+    const refreshRunnerConnection = async () => {
+      requestController = new AbortController();
+      const timeout = window.setTimeout(() => requestController?.abort(), 8_000);
+      try {
+        const response = await fetch("/api/runners/pairing-relay/status", {
+          credentials: "include",
+          cache: "no-store",
+          signal: requestController.signal,
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error("runner_status_unavailable");
+        const states = ["connected", "reconnecting", "offline", "approval_required", "not_registered"];
+        if (!states.includes(payload?.state)) throw new Error("runner_status_invalid");
+        if (!cancelled) {
+          setRunnerConnection(payload as RunnerConnectionState);
+          setRunnerStatusUnavailable(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setRunnerConnection(null);
+          setRunnerStatusUnavailable(true);
+        }
+      } finally {
+        window.clearTimeout(timeout);
+        if (!cancelled) timer = window.setTimeout(refreshRunnerConnection, 15_000);
+      }
+    };
+
+    void refreshRunnerConnection();
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+      requestController?.abort();
+    };
+  }, [canCreate]);
 
   const updateWaitingTab = (message: string) => {
     const tab = approvalTab.current;
@@ -212,14 +262,35 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
       : relay?.status === "expired" || relay?.status === "failed"
         ? "sidebar.runnerPairingExpired"
         : null;
+  const connectionStatusKey = runnerStatusUnavailable
+    ? "sidebar.runnerConnectionStatusUnavailable"
+    : !runnerConnection
+      ? "sidebar.runnerConnectionStatusChecking"
+      : `sidebar.runnerConnectionStatus.${runnerConnection.state}`;
+  const runnerSlowKey = runnerConnection?.state === "connected" || runnerConnection?.state === "reconnecting"
+    ? "sidebar.runnerPairingRunnerSlowConnected"
+    : runnerConnection?.state === "offline"
+      ? "sidebar.runnerPairingRunnerSlowOffline"
+      : "sidebar.runnerPairingRunnerSlow";
 
   return (
     <VStack as="section" gap={1} padding={2} aria-label={t("sidebar.runnerPairingTitle")}>
+      <Text type="supporting" role="status">{t(connectionStatusKey)}</Text>
+      {runnerConnection?.runnerVersion ? (
+        <Text type="supporting">{t("sidebar.runnerConnectionVersion", { version: runnerConnection.runnerVersion })}</Text>
+      ) : null}
+      {runnerConnection?.lastSeenAt ? (
+        <Text type="supporting">
+          {t("sidebar.runnerConnectionLastSeen", { time: new Date(runnerConnection.lastSeenAt).toLocaleTimeString() })}
+        </Text>
+      ) : null}
       <Button
         label={isCreating
           ? t("sidebar.runnerPairingCreating")
           : relay?.status === "requested" || relay?.status === "claimed"
             ? t("sidebar.runnerPairingRetryLink")
+            : runnerConnection?.state === "connected"
+              ? t("sidebar.runnerPairingCreateLinkConnected")
             : t("sidebar.runnerPairingCreateLink")}
         icon={<Icon icon={Link2} />}
         variant="secondary"
@@ -242,7 +313,7 @@ export function RunnerPairingLink({ canCreate }: { canCreate: boolean }) {
         </VStack>
       ) : statusKey ? (
         <Text type="supporting" role="status">
-          {t(runnerSlow ? "sidebar.runnerPairingRunnerSlow" : statusKey)}
+          {t(runnerSlow ? runnerSlowKey : statusKey)}
         </Text>
       ) : null}
       {isActive && !safeApprovalUrl && relay?.expiresAt

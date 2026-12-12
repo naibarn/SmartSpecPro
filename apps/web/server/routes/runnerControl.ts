@@ -21,7 +21,7 @@ import {
 import { authorizeRequest } from "../_core/authz";
 import { getDb } from "../db";
 import { runnerNodes, tenants } from "../../drizzle/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   defaultRunnerGateway,
   RunnerGatewayError,
@@ -2478,6 +2478,66 @@ export function registerRunnerControlRoutes(
           .json(relay);
       } catch {
         return res.status(503).json({ error: "temporarily_unavailable" });
+      }
+    },
+  );
+
+  app.get(
+    "/api/runners/pairing-relay/status",
+    runnerConnectLimiter,
+    async (req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      const auth = await resolveRunnerPairingRelayAdmin(req);
+      if (!auth.ok) return res.status(auth.status).json({ error: auth.error });
+      const config = getRunnerPairingRelayConfiguration();
+      if (!config) {
+        return res.status(503).json({ error: "runner_pairing_relay_unavailable" });
+      }
+      try {
+        const [runner] = await getDb()
+          .select()
+          .from(runnerNodes)
+          .where(
+            and(
+              eq(runnerNodes.tenantId, auth.tenantId),
+              eq(runnerNodes.runnerId, config.runnerId),
+            ),
+          )
+          .limit(1);
+        if (!runner) {
+          return res.json({
+            state: "not_registered",
+            isRegistered: false,
+            isConnected: false,
+            requiresApproval: true,
+            runnerVersion: null,
+            lastSeenAt: null,
+          });
+        }
+
+        const readiness = runnerReadinessForDisplay(runner);
+        const trusted = runner.trustState === "trusted" && !runner.revokedAt;
+        const state = !trusted || readiness.status === "revoked"
+          ? "approval_required"
+          : readiness.status === "online"
+            ? "connected"
+            : readiness.status === "degraded"
+              ? "reconnecting"
+              : "offline";
+        return res.json({
+          state,
+          isRegistered: true,
+          isConnected: state === "connected" || state === "reconnecting",
+          requiresApproval: state === "approval_required",
+          runnerVersion:
+            typeof runner.currentSnapshotJson?.runnerVersion === "string"
+              ? runner.currentSnapshotJson.runnerVersion
+              : null,
+          lastSeenAt: runner.lastSeenAt?.toISOString() ?? null,
+          capabilitySnapshotCurrent: readiness.snapshotCurrent,
+        });
+      } catch {
+        return res.status(503).json({ error: "runner_status_unavailable" });
       }
     },
   );
