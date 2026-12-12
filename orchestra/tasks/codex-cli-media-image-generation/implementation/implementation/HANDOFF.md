@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `34`
-- Updated (UTC): `2026-12-12T02:27:49.990119+00:00`
+- State generation: `37`
+- Updated (UTC): `2026-12-12T12:30:08.638645+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `b7675d222e4c2badc111e6a0664504849b9e14d8`
+- Latest recorded merged Main SHA: `904cc3323deb97f2b65a3a5e685d0075422e640b`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-04-image-generation-stability`
-- Next action: Web release ebc11abec5aa5149a362dd77639634aca45d4514 is deployed to legacy-debian-dev and verified (service active; / and /chat return 200; pairing status route is present). Before asking the user to retry approval links, use an authenticated admin session at /admin/desktop-host to sync signed Runner 0.2.44-dev.7, queue its rollback-safe update for runner-smartaihub-debian-dev-20261211, and verify link delivery while WSS stays connected.
+- Next action: Use an authenticated SmartAIHub admin session to sync signed Runner prerelease 0.2.44-dev.8 into the internal beta catalog, request the rollback-safe update for the connected legacy-debian-dev Runner, then verify Runner 0.2.44-dev.8, control-channel recovery, one Codex image job, and its Media History entry.
 
 ## Sections
 
@@ -20,13 +20,13 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-01-runner-image-operation | checkpointed | codex-cli-runner-wss-interleave-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | 21897ca5d5678fc00166080ca52ea6c4aeca89fc | 21897ca5d5678fc00166080ca52ea6c4aeca89fc | Publish a signed Linux local_device Runner artifact from integrated Main 21897ca5d5678fc00166080ca52ea6c4aeca89fc, install and start it on legacy-debian-dev, then verify the control channel, Codex image execution, and Media History for existing queued tasks. |
 | section-02-canonical-job-and-media-task-bridge | checkpointed | — | — | aa0ad62c62f5bcfd959d58f3491fcc3c48606800 | a7ec787514ea9dd72263a9db78ea976488a2d41e | Use the signed Runner release path to update and start an authorized server Runner, then confirm Codex authentication and the media-image contract before inviting user image-generation testing. |
 | section-03-catalog-readiness-and-selector-coverage | checkpointed | codex-cli-media-live-deploy-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | 1a645cafe411a84eb5f717056a37ffd344b18d43 | f78232637642bd978fcd61c3e8b7de873e00029c | Catalog fix is deployed on legacy-debian-dev; the live image selector returns codex-cli-image-generation. A real Runner image completed, passed PNG validation, and is visible through Media History. Have the user refresh Auto Review and confirm the Codex option is present; track the pending media_task_artifacts asset registration separately. |
-| section-04-image-generation-stability | checkpointed | codex-cli-pairing-status-20261212 | /mnt/SmartSpecDev/projects/SmartSpecPro | b7675d222e4c2badc111e6a0664504849b9e14d8 | b7675d222e4c2badc111e6a0664504849b9e14d8 | Web release ebc11abec5aa5149a362dd77639634aca45d4514 is deployed to legacy-debian-dev and verified (service active; / and /chat return 200; pairing status route is present). Before asking the user to retry approval links, use an authenticated admin session at /admin/desktop-host to sync signed Runner 0.2.44-dev.7, queue its rollback-safe update for runner-smartaihub-debian-dev-20261211, and verify link delivery while WSS stays connected. |
+| section-04-image-generation-stability | checkpointed | codex-cli-image-failure-20261212 | /mnt/SmartSpecDev/projects/SmartSpecPro | 904cc3323deb97f2b65a3a5e685d0075422e640b | 904cc3323deb97f2b65a3a5e685d0075422e640b | Use an authenticated SmartAIHub admin session to sync signed Runner prerelease 0.2.44-dev.8 into the internal beta catalog, request the rollback-safe update for the connected legacy-debian-dev Runner, then verify Runner 0.2.44-dev.8, control-channel recovery, one Codex image job, and its Media History entry. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
 - The generated PNG is readable from managed storage and appears in Media History, while media_task_artifacts remains r2_status=pending without a media_asset registration; confirm whether Runner image artifacts need a separate durable asset projection.
-- Signed Linux local_device prerelease 0.2.44-dev.7 from be15e0f7d2e87f7575d94dd78b299f4653b3ece3 is published and all three binary/package/session-host signatures and four checksums verify against the Runner configured public key. Internal catalog still reports 0.2.44-dev.4; syncing the release and queuing its rollback-safe update require an authenticated SmartAIHub admin/owner session. The admin builds endpoint returned 401 in this workspace; Runner update is not applied.
-- Live diagnostics on 2026-12-12 ICT: the Runner user service is active and SmartAIHub web acknowledges its capability publications, but the Runner logged HTTP 502 from the pairing relay; public release catalog still lists 0.2.44-dev.4, so the signed 0.2.44-dev.7 pairing poller is not available for update yet.
+- Signed Linux local_device prerelease 0.2.44-dev.8 from integrated Main 904cc3323deb97f2b65a3a5e685d0075422e640b was published by workflow 48973457814; its binary, tar package, and session-host signatures and all four checksums verify against the live Runner configured public key. Internal release catalog still exposes stable 0.2.44-dev.4 and beta/nightly have no entry. Import/sync and queuing the rollback-safe update require an authenticated SmartAIHub admin session; live Runner update is pending.
+- Runner user service remains active, but logs showed intermittent pairing relay errors (502/530) and a WSS reset on 2026-12-12. Verify connection recovery after the authenticated update and investigate further if these transport errors recur.
 
 ## Resume
 
