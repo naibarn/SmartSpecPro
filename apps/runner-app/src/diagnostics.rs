@@ -2562,6 +2562,11 @@ fn run_live_control_loop_inner(
         )
         .map_err(|_| "RUNNER_COMMAND_INVALID".to_string())?;
         let remote_ack = channel.accept_remote(&envelope);
+        if remote_ack == AckState::Duplicate {
+            // Replayed envelopes have already consumed this sequence. Ignore
+            // them instead of turning a harmless retry into a failed job.
+            continue;
+        }
         if remote_ack != AckState::Applied {
             send_runner_receipt(
                 endpoint,
