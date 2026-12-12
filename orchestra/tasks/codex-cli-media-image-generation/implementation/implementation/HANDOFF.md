@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `33`
-- Updated (UTC): `2026-12-12T02:15:17.869818+00:00`
+- State generation: `34`
+- Updated (UTC): `2026-12-12T02:27:49.990119+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro/orchestra/tasks/codex-cli-media-image-generation/implementation`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Latest recorded merged Main SHA: `b7675d222e4c2badc111e6a0664504849b9e14d8`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-04-image-generation-stability`
-- Next action: Deploy canonical SmartAIHub web source to legacy-debian-dev and verify the pre-Connect Runner status appears. Then use an authenticated admin session at /admin/desktop-host to sync signed Runner 0.2.44-dev.7, queue the rollback-safe update for runner-smartaihub-debian-dev-20261211, and verify a new approval link is delivered while WSS remains connected.
+- Next action: Web release ebc11abec5aa5149a362dd77639634aca45d4514 is deployed to legacy-debian-dev and verified (service active; / and /chat return 200; pairing status route is present). Before asking the user to retry approval links, use an authenticated admin session at /admin/desktop-host to sync signed Runner 0.2.44-dev.7, queue its rollback-safe update for runner-smartaihub-debian-dev-20261211, and verify link delivery while WSS stays connected.
 
 ## Sections
 
@@ -20,7 +20,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-01-runner-image-operation | checkpointed | codex-cli-runner-wss-interleave-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | 21897ca5d5678fc00166080ca52ea6c4aeca89fc | 21897ca5d5678fc00166080ca52ea6c4aeca89fc | Publish a signed Linux local_device Runner artifact from integrated Main 21897ca5d5678fc00166080ca52ea6c4aeca89fc, install and start it on legacy-debian-dev, then verify the control channel, Codex image execution, and Media History for existing queued tasks. |
 | section-02-canonical-job-and-media-task-bridge | checkpointed | — | — | aa0ad62c62f5bcfd959d58f3491fcc3c48606800 | a7ec787514ea9dd72263a9db78ea976488a2d41e | Use the signed Runner release path to update and start an authorized server Runner, then confirm Codex authentication and the media-image contract before inviting user image-generation testing. |
 | section-03-catalog-readiness-and-selector-coverage | checkpointed | codex-cli-media-live-deploy-20261211 | /mnt/SmartSpecDev/projects/SmartSpecPro | 1a645cafe411a84eb5f717056a37ffd344b18d43 | f78232637642bd978fcd61c3e8b7de873e00029c | Catalog fix is deployed on legacy-debian-dev; the live image selector returns codex-cli-image-generation. A real Runner image completed, passed PNG validation, and is visible through Media History. Have the user refresh Auto Review and confirm the Codex option is present; track the pending media_task_artifacts asset registration separately. |
-| section-04-image-generation-stability | checkpointed | codex-cli-pairing-status-20261212 | /mnt/SmartSpecDev/projects/SmartSpecPro | b7675d222e4c2badc111e6a0664504849b9e14d8 | b7675d222e4c2badc111e6a0664504849b9e14d8 | Deploy canonical SmartAIHub web source to legacy-debian-dev and verify the pre-Connect Runner status appears. Then use an authenticated admin session at /admin/desktop-host to sync signed Runner 0.2.44-dev.7, queue the rollback-safe update for runner-smartaihub-debian-dev-20261211, and verify a new approval link is delivered while WSS remains connected. |
+| section-04-image-generation-stability | checkpointed | codex-cli-pairing-status-20261212 | /mnt/SmartSpecDev/projects/SmartSpecPro | b7675d222e4c2badc111e6a0664504849b9e14d8 | b7675d222e4c2badc111e6a0664504849b9e14d8 | Web release ebc11abec5aa5149a362dd77639634aca45d4514 is deployed to legacy-debian-dev and verified (service active; / and /chat return 200; pairing status route is present). Before asking the user to retry approval links, use an authenticated admin session at /admin/desktop-host to sync signed Runner 0.2.44-dev.7, queue its rollback-safe update for runner-smartaihub-debian-dev-20261211, and verify link delivery while WSS stays connected. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
