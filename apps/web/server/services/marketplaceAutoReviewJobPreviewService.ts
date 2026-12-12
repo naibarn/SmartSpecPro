@@ -164,6 +164,27 @@ export async function attachMarketplaceAutoReviewJobPreviews<
   const runIds = Array.from(
     new Set(runs.map(run => String(run.id ?? "").trim()).filter(Boolean))
   );
+  const manualRunRows = runIds.length
+    ? await db
+        .select({
+          id: marketplaceAutoReviewRuns.id,
+          metadataJson: marketplaceAutoReviewRuns.metadataJson,
+        })
+        .from(marketplaceAutoReviewRuns)
+        .where(
+          and(
+            eq(marketplaceAutoReviewRuns.userId, auth.userId),
+            eq(marketplaceAutoReviewRuns.tenantId, tenantId),
+            inArray(marketplaceAutoReviewRuns.id, runIds)
+          )
+        )
+    : [];
+  const runManualPostById = new Map(
+    manualRunRows.map(row => [
+      row.id,
+      record(record(row.metadataJson).manualCombinedVideoPost).method === "manual",
+    ])
+  );
   const renderJobIds = Array.from(
     new Set(
       runs.map(run => String(run.renderJobId ?? "").trim()).filter(Boolean)
@@ -501,11 +522,16 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       return typeof snapshot.compositionArtifactId === "string" &&
         snapshot.compositionMode !== "video_ad_overlay";
     });
+    const manuallyPostedCombinedVideo =
+      runManualPostById.get(String(run.id ?? "")) === true;
     const photoVariants = ["caption_source", "character_reference", "product_reference"] as const;
-    const publicationState = (posts: typeof videoPosts) => {
+    const publicationState = (
+      posts: typeof videoPosts,
+      runManualPost = false
+    ) => {
       const latestPost = posts[0];
       const metadata = record(latestPost?.metadata);
-      const manuallyPosted = posts.some(post => {
+      const manuallyPosted = runManualPost || posts.some(post => {
         const postMetadata = record(post.metadata);
         return record(postMetadata.manualPost).method === "manual" &&
           postMetadata.videoPublicationStatus === "published";
@@ -521,7 +547,10 @@ export async function attachMarketplaceAutoReviewJobPreviews<
         scheduledAt: latestPost?.scheduledAt instanceof Date ? latestPost.scheduledAt : null,
       };
     };
-    const combinedVideoPublication = publicationState(combinedVideoPosts);
+    const combinedVideoPublication = publicationState(
+      combinedVideoPosts,
+      manuallyPostedCombinedVideo
+    );
     const splitScreenVideoPublication = publicationState(splitScreenVideoPosts);
     const videoStatus = combinedVideoPublication.status;
     const photoStatuses = photoVariants.map(variant => {
@@ -561,7 +590,7 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       return (post.status === "published" && Boolean(post.providerPostId)) ||
         (record(metadata.manualPost).method === "manual" &&
           metadata.videoPublicationStatus === "published");
-    });
+    }) || manuallyPostedCombinedVideo;
     const awaitingAffiliateComment = facebookPosts.some(post => {
       if (post.status !== "published" || !post.providerPostId) return false;
       const metadata = record(post.metadata);

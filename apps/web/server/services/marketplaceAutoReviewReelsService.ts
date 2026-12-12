@@ -1281,6 +1281,19 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     compositionOverlayPosition: snapshot.compositionOverlayPosition,
     compositionOverlayScalePercent: snapshot.compositionOverlayScalePercent,
   });
+  const manualCombinedVideoPost = record(
+    record(pkg.run.metadataJson).manualCombinedVideoPost
+  );
+  if (
+    (!snapshot.compositionArtifactId || snapshot.compositionMode === "video_ad_overlay") &&
+    manualCombinedVideoPost.method === "manual"
+  ) {
+    fail(
+      "REEL_SOURCE_ALREADY_PUBLISHED",
+      "วิดีโอรวมนี้ถูกทำเครื่องหมายว่าโพสต์เองแล้ว จึงไม่สามารถเข้าคิวโพสต์ซ้ำได้",
+      "PRECONDITION_FAILED"
+    );
+  }
   const { listPublishingPages } = await import("./socialPublishingService");
   const selectedPageReadiness = (await listPublishingPages(input.tenantId, input.userId))
     .find(page => page.id === input.pageId);

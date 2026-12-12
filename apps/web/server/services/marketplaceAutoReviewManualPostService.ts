@@ -15,6 +15,17 @@ const TERMINAL_JOB_STATUSES = new Set([
   "cancelled",
   "canceled",
 ]);
+const MANUALLY_MARKABLE_VIDEO_STATES = new Set([
+  "scheduled",
+  "not_published",
+  "not_posted",
+  "draft",
+  "failed",
+  "needs_user_action",
+  "needs_connection",
+  "cancelled",
+  "canceled",
+]);
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -49,7 +60,10 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
   try {
     return await db.transaction(async tx => {
       const [run] = await tx
-        .select({ id: marketplaceAutoReviewRuns.id })
+        .select({
+          id: marketplaceAutoReviewRuns.id,
+          metadataJson: marketplaceAutoReviewRuns.metadataJson,
+        })
         .from(marketplaceAutoReviewRuns)
         .where(and(
           eq(marketplaceAutoReviewRuns.id, input.runId),
@@ -74,35 +88,55 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
         .for("update");
 
       const combinedPosts = posts.filter(post => isCombinedVideoPost(post.metadata));
-      const scheduledPosts = combinedPosts.filter(post => {
+      const postsToMark = combinedPosts.filter(post => {
         const metadata = record(post.metadata);
-        return String(metadata.videoPublicationStatus ?? post.status) === "scheduled";
+        return MANUALLY_MARKABLE_VIDEO_STATES.has(
+          String(metadata.videoPublicationStatus ?? post.status)
+        );
       });
-      const alreadyMarkedCount = combinedPosts.filter(post => {
+      const alreadyMarkedPosts = combinedPosts.filter(post => {
         const manualPost = record(record(post.metadata).manualPost);
         return manualPost.method === "manual" &&
           String(record(post.metadata).videoPublicationStatus ?? post.status) === "published";
-      }).length;
+      });
+      const runMetadata = record(run.metadataJson);
+      const runManualPost = record(runMetadata.manualCombinedVideoPost);
+      const alreadyMarkedOnRun = runManualPost.method === "manual";
+      const alreadyMarked = alreadyMarkedOnRun || alreadyMarkedPosts.length > 0;
 
-      if (scheduledPosts.length === 0) {
-        if (alreadyMarkedCount > 0) {
-          return { runId: input.runId, markedCount: alreadyMarkedCount, alreadyMarked: true };
-        }
+      if (postsToMark.length === 0 && alreadyMarked) {
+        return {
+          runId: input.runId,
+          markedCount: Math.max(alreadyMarkedPosts.length, 1),
+          alreadyMarked: true,
+        };
+      }
+      if (postsToMark.length === 0 && combinedPosts.length > 0) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
-          message: "ไม่พบวิดีโอรวมที่ตั้งเวลาโพสต์อยู่",
+          message: "ไม่พบวิดีโอรวมที่ยังไม่โพสต์หรือกำลังตั้งเวลาอยู่",
         });
       }
 
-      if (scheduledPosts.some(post => Boolean(post.providerPostId))) {
+      if (combinedPosts.some(post => Boolean(post.providerPostId))) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",
           message: "โพสต์นี้ถูกส่งไปยัง Facebook แล้ว กรุณาตรวจสอบสถานะปลายทางก่อน",
         });
       }
 
-      const postIds = scheduledPosts.map(post => String(post.id));
-      const publishJobs = await tx
+      if (postsToMark.some(post => {
+        const metadata = record(post.metadata);
+        return Boolean(metadata.externalVideoId || metadata.instagramContainerId || metadata.finishRequestedAt);
+      })) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "วิดีโอนี้มีเซสชันอัปโหลดค้างอยู่ กรุณาตรวจสอบสถานะก่อนทำเครื่องหมาย",
+        });
+      }
+
+      const postIds = postsToMark.map(post => String(post.id));
+      const publishJobs = postIds.length ? await tx
         .select({
           id: workerJobs.id,
           status: workerJobs.status,
@@ -114,7 +148,7 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
           eq(workerJobs.requestedByUserId, input.userId),
           eq(workerJobs.jobType, MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE),
           inArray(sql<string>`${workerJobs.inputJson}->>'postId'`, postIds),
-        ));
+        )) : [];
 
       for (const job of publishJobs) {
         if (TERMINAL_JOB_STATUSES.has(String(job.status))) continue;
@@ -134,7 +168,25 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
       }
 
       const markedAt = new Date();
-      for (const post of scheduledPosts) {
+      const manualPostMarker = alreadyMarkedOnRun
+        ? runManualPost
+        : {
+            method: "manual",
+            markedAt: markedAt.toISOString(),
+            markedByUserId: input.userId,
+          };
+      await tx
+        .update(marketplaceAutoReviewRuns)
+        .set({
+          metadataJson: {
+            ...runMetadata,
+            manualCombinedVideoPost: manualPostMarker,
+          },
+          updatedAt: markedAt,
+        })
+        .where(eq(marketplaceAutoReviewRuns.id, input.runId));
+
+      for (const post of postsToMark) {
         const metadata = record(post.metadata);
         await tx
           .update(socialPosts)
@@ -147,11 +199,7 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
               ...metadata,
               videoPublicationStatus: "published",
               scheduleDispatchMode: "MANUAL_POSTED",
-              manualPost: {
-                method: "manual",
-                markedAt: markedAt.toISOString(),
-                markedByUserId: input.userId,
-              },
+              manualPost: manualPostMarker,
             },
             updatedAt: markedAt,
           })
@@ -160,7 +208,7 @@ export async function markMarketplaceAutoReviewCombinedVideoManuallyPosted(input
 
       return {
         runId: input.runId,
-        markedCount: scheduledPosts.length + alreadyMarkedCount,
+        markedCount: Math.max(postsToMark.length + alreadyMarkedPosts.length, 1),
         alreadyMarked: false,
       };
     });

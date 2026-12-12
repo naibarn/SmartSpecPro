@@ -65,7 +65,7 @@ interface MarketplaceAutoReviewJobNavigatorProps {
   onDeleteRun?: (runId: string) => void;
   /** Run id currently being deleted, for the row's spinner. */
   deletingRunId?: string | null;
-  /** Mark a scheduled combined video as manually posted and cancel its queued publish. */
+  /** Mark an unposted or scheduled combined video as manually posted. */
   onMarkCombinedVideoManuallyPosted?: (runId: string) => void;
   /** Run id currently being marked as manually posted. */
   markingManualPostRunId?: string | null;
@@ -1133,12 +1133,23 @@ export function MarketplaceAutoReviewJobNavigator({
                   ) : null}
                 </div>
                 {allProducts &&
-                run.facebookPublicationProgress?.video === "scheduled" &&
+                hasVideoPreview &&
+                [
+                  "scheduled",
+                  "not_published",
+                  "not_posted",
+                  "draft",
+                  "failed",
+                  "needs_user_action",
+                  "needs_connection",
+                  "cancelled",
+                  "canceled",
+                ].includes(String(run.facebookPublicationProgress?.video ?? "not_published")) &&
                 onMarkCombinedVideoManuallyPosted ? (
                   confirmingManualPostRunId === runId ? (
                     <VStack as="section" gap={1}>
                       <Text type="supporting" color="primary">
-                        ยืนยันว่าโพสต์วิดีโอรวมเองแล้ว ระบบจะยกเลิกคิวโพสต์อัตโนมัติ
+                        ยืนยันว่าโพสต์วิดีโอรวมเองแล้ว ระบบจะยกเลิกคิวโพสต์อัตโนมัติถ้ามี
                       </Text>
                       <HStack gap={1} wrap="wrap">
                         <Button
