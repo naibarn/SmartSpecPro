@@ -6347,16 +6347,15 @@ export function StagedCheckpointReviewPanel(props: {
                           2 · Prompt วิดีโอ → วิดีโอรายช็อต
                         </p>
                         <p className="mt-1 text-xs leading-5 text-slate-600">
-                          สร้าง Prompt โดยตรวจจับคนจากภาพที่สร้างเสร็จและอนุมัติ
-                          อัตโนมัติแล้ว →
+                          สร้าง Prompt จากภาพของช็อต →
                           ปรับปรุงตามต้องการ →
-                          กดสร้างวิดีโอแยกต่างหากเพื่อใช้เครดิต
+                          ตรวจภาพและเลือกใช้ก่อนสั่งสร้างวิดีโอเพื่อใช้เครดิต
                         </p>
                         {!shot.imageArtifactHash ||
                         !shot.imageArtifactUrl ? (
                           <p className="mt-2 text-xs font-medium text-amber-800" role="status">
-                            ขั้นตอนถัดไป: สร้างภาพช็อตนี้ให้เสร็จ ระบบจะอนุมัติ
-                            อัตโนมัติเพื่อให้ AI ตรวจตำแหน่งคนและจับคู่กับบทพูดได้
+                            ขั้นตอนถัดไป: สร้างภาพก่อน แล้วสร้าง Prompt วิดีโอได้
+                            จากนั้นจึงเลือกใช้ภาพก่อนสั่งสร้างวิดีโอจริง
                           </p>
                         ) : null}
                         {shot.imageArtifactHash &&
@@ -6390,9 +6389,9 @@ export function StagedCheckpointReviewPanel(props: {
                                 ? "Prompt ของช็อตนี้กำลังรอหรือทำงานใน Worker"
                                 : !shot.imageArtifactHash ||
                                     !shot.imageArtifactUrl
-                                  ? "ต้องสร้างภาพช็อตนี้ให้เสร็จก่อน เพื่อให้ระบบตรวจจับคนและจับคู่ผู้พูด"
+                                  ? "ต้องสร้างภาพของช็อตนี้ก่อน เพื่อให้ระบบใช้เป็นภาพอ้างอิง"
                                   : shotHasInFlightMedia
-                                    ? "สร้าง Prompt แยกได้ทันที; ผล render เดิมจะไม่ผูกกับ Prompt ใหม่"
+                                    ? "สร้าง Prompt ได้ทันที; ผล render เดิมจะไม่ผูกกับ Prompt ใหม่"
                                     : undefined,
                             }
                           )}
@@ -6414,8 +6413,8 @@ export function StagedCheckpointReviewPanel(props: {
                                 isShotPromptPipelineBusy(shot.shotId),
                             }
                           )}
-                          {/* Video rendering consumes the approved image and saved
-                            video prompt; it remains a separate explicit action. */}
+                          {/* Video rendering consumes the user-approved image and
+                            saved video prompt; it remains a separate action. */}
                           {action(
                             `dispatch-video-${shot.shotId}`,
                             `สร้างวิดีโอช็อตที่ ${shot.shotId}`,
