@@ -519,6 +519,7 @@ export function AutoStoryboardAdvancedOverrides({
     onChange(next);
     if (key === "imageModel") onImageModelChange?.(nextValue);
   };
+  const fieldClass =
     "h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
   const labelClass = "text-xs font-semibold text-slate-500 dark:text-slate-400";
   const selectedVideoStructure = selectedValueFor("videoStructureMode");
