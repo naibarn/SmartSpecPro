@@ -182,6 +182,9 @@ export function resolveSocialPublishingPostStatus(input: {
   const source = jsonText(metadata.source);
   const isAutoReview = AUTO_REVIEW_SOURCES.includes(source as typeof AUTO_REVIEW_SOURCES[number]);
   const publicationState = jsonText(metadata.videoPublicationStatus) ?? jsonText(metadata.photoPublicationStatus);
+  const manuallyPosted = metadata.manualPost && typeof metadata.manualPost === "object" && !Array.isArray(metadata.manualPost)
+    ? jsonText((metadata.manualPost as Record<string, unknown>).method) === "manual"
+    : false;
 
   const snapshot = metadata.snapshot && typeof metadata.snapshot === "object" && !Array.isArray(metadata.snapshot)
     ? metadata.snapshot as Record<string, unknown>
@@ -192,6 +195,7 @@ export function resolveSocialPublishingPostStatus(input: {
   if (isManualHandoff) {
     return "manual_handoff";
   }
+  if (isAutoReview && manuallyPosted && publicationState === "published") return "published";
   if (isAutoReview && (publicationState === "needs_connection" || publicationState === "needs_user_action")) return "needs_action";
   if (isAutoReview && publicationState === "reconciling") return "reconciling";
   if (isAutoReview && ["queued", "preflight", "token_check", "uploading", "processing", "publish_requested"].includes(publicationState ?? "")) return "publishing";
@@ -754,7 +758,11 @@ export async function getPublishingHistorySummary(input: {
           WHEN p."metadata"->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')
             AND (
               COALESCE(p."metadata"->>'videoPublicationStatus', p."metadata"->>'photoPublicationStatus') = 'reconciling'
-              OR (p."status" = 'published' AND p."providerPostId" IS NULL)
+              OR (
+                p."status" = 'published'
+                AND p."providerPostId" IS NULL
+                AND COALESCE(p."metadata"->'manualPost'->>'method', '') <> 'manual'
+              )
             ) THEN 'reconciling'
           WHEN p."metadata"->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')
             AND COALESCE(p."metadata"->>'videoPublicationStatus', p."metadata"->>'photoPublicationStatus') IN ('queued', 'preflight', 'token_check', 'uploading', 'processing', 'publish_requested') THEN 'publishing'
@@ -1334,7 +1342,7 @@ export async function listPublishingPosts(params: {
         conditions.push(sql`${autoReviewSource} AND ${publicationState} IN ('queued', 'preflight', 'token_check', 'uploading', 'processing', 'publish_requested')`);
         break;
       case "reconciling":
-        conditions.push(sql`${autoReviewSource} AND (${publicationState} = 'reconciling' OR (${socialPosts.status} = 'published' AND ${socialPosts.providerPostId} IS NULL)) AND NOT ${manualHandoff}`);
+        conditions.push(sql`${autoReviewSource} AND (${publicationState} = 'reconciling' OR (${socialPosts.status} = 'published' AND ${socialPosts.providerPostId} IS NULL AND COALESCE(${socialPosts.metadata}->'manualPost'->>'method', '') <> 'manual')) AND NOT ${manualHandoff}`);
         break;
       case "needs_action":
         conditions.push(sql`${autoReviewSource} AND ${publicationState} IN ('needs_connection', 'needs_user_action') AND NOT ${manualHandoff}`);

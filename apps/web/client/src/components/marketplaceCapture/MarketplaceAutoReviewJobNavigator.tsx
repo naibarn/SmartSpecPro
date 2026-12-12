@@ -19,8 +19,11 @@ import {
   AuthenticatedMediaImage,
   AuthenticatedMediaVideo,
 } from "@/components/media/AuthenticatedMediaImage";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
 import { Token } from "@astryxdesign/core/Token";
 import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import {
   MARKETPLACE_AUTO_CONTINUATION_STAGES,
   marketplaceAutoContinuationStageLabel,
@@ -62,6 +65,10 @@ interface MarketplaceAutoReviewJobNavigatorProps {
   onDeleteRun?: (runId: string) => void;
   /** Run id currently being deleted, for the row's spinner. */
   deletingRunId?: string | null;
+  /** Mark a scheduled combined video as manually posted and cancel its queued publish. */
+  onMarkCombinedVideoManuallyPosted?: (runId: string) => void;
+  /** Run id currently being marked as manually posted. */
+  markingManualPostRunId?: string | null;
   className?: string;
 }
 
@@ -582,6 +589,8 @@ export function MarketplaceAutoReviewJobNavigator({
   onLoadMore,
   onDeleteRun,
   deletingRunId = null,
+  onMarkCombinedVideoManuallyPosted,
+  markingManualPostRunId = null,
   className = "",
 }: MarketplaceAutoReviewJobNavigatorProps) {
   const { i18n } = useTranslation();
@@ -623,6 +632,9 @@ export function MarketplaceAutoReviewJobNavigator({
   // Deleting a job is irreversible: the run row cascades to its stages,
   // attempts, artifacts and outbox jobs.
   const [confirmingDeleteRunId, setConfirmingDeleteRunId] = useState<
+    string | null
+  >(null);
+  const [confirmingManualPostRunId, setConfirmingManualPostRunId] = useState<
     string | null
   >(null);
   const [jobFilter, setJobFilter] = useState("all");
@@ -986,7 +998,9 @@ export function MarketplaceAutoReviewJobNavigator({
                             <span className="flex flex-wrap items-center gap-1.5">
                               <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-semibold ${facebookPublicationTone(run.facebookPublicationProgress.video, isLight)}`}>
                                 <Video className="h-3.5 w-3.5" aria-hidden="true" />
-                                วิดีโอ: {facebookPublicationLabel(run.facebookPublicationProgress.video)}
+                                {run.facebookPublicationProgress.videoManuallyPosted
+                                  ? "วิดีโอรวม: โพสต์เองแล้ว"
+                                  : `วิดีโอ: ${facebookPublicationLabel(run.facebookPublicationProgress.video)}`}
                                 {run.facebookPublicationProgress.video === "scheduled" && facebookScheduleLabel(run.facebookPublicationProgress.videoScheduledAt)
                                   ? ` · ${facebookScheduleLabel(run.facebookPublicationProgress.videoScheduledAt)}`
                                   : ""}
@@ -1118,6 +1132,40 @@ export function MarketplaceAutoReviewJobNavigator({
                     />
                   ) : null}
                 </div>
+                {allProducts &&
+                run.facebookPublicationProgress?.video === "scheduled" &&
+                onMarkCombinedVideoManuallyPosted ? (
+                  confirmingManualPostRunId === runId ? (
+                    <VStack as="section" gap={1}>
+                      <Text type="supporting" color="primary">
+                        ยืนยันว่าโพสต์วิดีโอรวมเองแล้ว ระบบจะยกเลิกคิวโพสต์อัตโนมัติ
+                      </Text>
+                      <HStack gap={1} wrap="wrap">
+                        <Button
+                          label="ยกเลิก"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setConfirmingManualPostRunId(null)}
+                        />
+                        <Button
+                          label="ยืนยันว่าโพสต์เองแล้ว"
+                          variant="primary"
+                          size="sm"
+                          isLoading={markingManualPostRunId === runId}
+                          onClick={() => onMarkCombinedVideoManuallyPosted(runId)}
+                        />
+                      </HStack>
+                    </VStack>
+                  ) : (
+                    <Button
+                      label="ทำเครื่องหมายว่าวิดีโอรวมโพสต์เองแล้ว"
+                      variant="secondary"
+                      size="sm"
+                      width="100%"
+                      onClick={() => setConfirmingManualPostRunId(runId)}
+                    />
+                  )
+                ) : null}
                 {/* Delete — sits OUTSIDE the card button (buttons can't nest)
                     and is absolutely positioned over its top-right corner.
                     Two-step confirm, since a deleted job takes its stages,

@@ -23,6 +23,7 @@ import { getDb } from "../db";
 import { postAffiliateCommentOnPublishedAutoReview } from "../services/marketplaceAutoReviewAffiliateCommentService";
 import { assertMarketplaceAutoReviewSeriesFacebookPage } from "../services/marketplaceAutoReviewFacebookPagePreferenceService";
 import { getMarketplaceAutoReviewUnpublishedDraft } from "../services/marketplaceAutoReviewDraftService";
+import { markMarketplaceAutoReviewCombinedVideoManuallyPosted } from "../services/marketplaceAutoReviewManualPostService";
 
 const reelsTenantProcedure = protectedProcedure.use(async ({ ctx, next }) => {
   const tenantId = resolveTenantIdVarchar(ctx.tenantId, ctx.user.currentTenantId);
@@ -121,6 +122,14 @@ export const marketplaceAutoReviewReelsRouter = router({
       userId: ctx.user.id,
       postId: input.postId,
     })),
+
+  markCombinedVideoManuallyPosted: reelsTenantProcedure.input(z.object({
+    runId: z.string().trim().min(1).max(64),
+  }).strict()).mutation(({ ctx, input }) => markMarketplaceAutoReviewCombinedVideoManuallyPosted({
+    tenantId: ctx.tenantId,
+    userId: ctx.user.id,
+    runId: input.runId,
+  })),
 
   postAffiliateComment: reelsProcedure.input(z.object({
     postId: z.number().int().positive(),

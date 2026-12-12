@@ -113,6 +113,7 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       awaitingAffiliateComment: boolean;
       facebookPublicationProgress: {
         video: string;
+        videoManuallyPosted: boolean;
         videoScheduledAt: Date | null;
         splitScreenVideo: string;
         splitScreenVideoScheduledAt: Date | null;
@@ -133,6 +134,7 @@ export async function attachMarketplaceAutoReviewJobPreviews<
     awaitingAffiliateComment: false,
     facebookPublicationProgress: {
       video: "not_published",
+      videoManuallyPosted: false,
       videoScheduledAt: null,
       splitScreenVideo: "not_published",
       splitScreenVideoScheduledAt: null,
@@ -503,13 +505,19 @@ export async function attachMarketplaceAutoReviewJobPreviews<
     const publicationState = (posts: typeof videoPosts) => {
       const latestPost = posts[0];
       const metadata = record(latestPost?.metadata);
+      const manuallyPosted = posts.some(post => {
+        const postMetadata = record(post.metadata);
+        return record(postMetadata.manualPost).method === "manual" &&
+          postMetadata.videoPublicationStatus === "published";
+      });
       const latestStatus = String(metadata.videoPublicationStatus ?? latestPost?.status ?? "not_published");
       return {
-        status: posts.some(post => post.status === "published" && Boolean(post.providerPostId))
+        status: manuallyPosted || posts.some(post => post.status === "published" && Boolean(post.providerPostId))
           ? "published"
           : latestStatus === "published"
             ? "reconciling"
             : latestStatus,
+        manuallyPosted,
         scheduledAt: latestPost?.scheduledAt instanceof Date ? latestPost.scheduledAt : null,
       };
     };
@@ -538,6 +546,7 @@ export async function attachMarketplaceAutoReviewJobPreviews<
     const publishedPhotoCount = photoStatuses.filter(photo => photo.status === "published").length;
     const facebookPublicationProgress = {
       video: videoStatus,
+      videoManuallyPosted: combinedVideoPublication.manuallyPosted,
       videoScheduledAt: combinedVideoPublication.scheduledAt,
       splitScreenVideo: splitScreenVideoPublication.status,
       splitScreenVideoScheduledAt: splitScreenVideoPublication.scheduledAt,
@@ -547,9 +556,12 @@ export async function attachMarketplaceAutoReviewJobPreviews<
         splitScreenVideoPublication.status === "published" &&
         publishedPhotoCount === photoVariants.length,
     };
-    const hasPublishedFacebookPost = facebookPosts.some(
-      post => post.status === "published" && Boolean(post.providerPostId)
-    );
+    const hasPublishedFacebookPost = facebookPosts.some(post => {
+      const metadata = record(post.metadata);
+      return (post.status === "published" && Boolean(post.providerPostId)) ||
+        (record(metadata.manualPost).method === "manual" &&
+          metadata.videoPublicationStatus === "published");
+    });
     const awaitingAffiliateComment = facebookPosts.some(post => {
       if (post.status !== "published" || !post.providerPostId) return false;
       const metadata = record(post.metadata);
