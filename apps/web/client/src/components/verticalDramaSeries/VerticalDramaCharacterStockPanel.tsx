@@ -8201,15 +8201,14 @@ export function VerticalDramaCharacterStockPanel({
                                           {!readOnly && (
                                             <Button
                                               type="button"
-                                              size="icon"
-                                              variant="ghost"
-                                              className="h-5 w-5 shrink-0"
+                                              size="sm"
+                                              variant="outline"
+                                              className="h-6 shrink-0 gap-1 px-1.5 text-[10px]"
                                               disabled={
                                                 mutating ||
                                                 isImageGeneratingFor(
                                                   v.characterId
-                                                ) ||
-                                                !selectedImageModelId
+                                                )
                                               }
                                               aria-label={t(
                                                 lang,
@@ -8220,8 +8219,8 @@ export function VerticalDramaCharacterStockPanel({
                                                 selectedImageModelId
                                                   ? t(
                                                       lang,
-                                                      "แก้ไข/สร้างภาพลุคใหม่",
-                                                      "Edit / regenerate look image"
+                                                      "สร้างภาพลุคนี้ซ้ำ",
+                                                      "Regenerate this look image"
                                                     )
                                                   : t(
                                                       lang,
@@ -8246,6 +8245,11 @@ export function VerticalDramaCharacterStockPanel({
                                                   aria-hidden="true"
                                                   className="h-3 w-3"
                                                 />
+                                              )}
+                                              {t(
+                                                lang,
+                                                "สร้างภาพซ้ำ",
+                                                "Regenerate image"
                                               )}
                                             </Button>
                                           )}

@@ -62,6 +62,7 @@ function characterProfileOutputContract(): string {
   return [
     "Return exactly one JSON object matching the character-prompt-profile schema; never return the legacy character_design_dna shape, a prompt-only object, a patch, markdown, or commentary.",
     "Required top-level keys: prompt_id, role, age_band, series_context, character_identity, visual_translation, face_blueprint, presentation_profile, positive_prompt, negative_prompt, hard_gate_checks, diversity_signature, safety_mode, review_status.",
+    "Keep age_band and gender_presentation at the top level only; never copy them into character_identity.",
     "Required series_context keys: title, genre, tone, story_world, visual_culture, realism_level, beauty_direction, dominant_colors, signature_motifs, prohibited_repetition.",
     "Required character_identity keys: name, narrative_role, role_tier, description, region_ethnicity; region_ethnicity must contain descriptor and explicit.",
     "Required visual_translation keys: tone_to_lighting, world_to_environment, emotional_engine_to_expression, character_to_wardrobe, prohibited_patterns.",
@@ -71,6 +72,42 @@ function characterProfileOutputContract(): string {
     "Use snake_case exactly, preserve the supplied series and character facts, use [] for empty arrays, and set review_status to generated. Return the complete object again on every repair.",
   ].join(" ");
 }
+
+/**
+ * The request supplies age_band and gender_presentation with the character
+ * facts, and some models echo those two values inside character_identity as
+ * well as at the profile root. Normalize that harmless duplication before
+ * strict validation so a misplaced echo does not fail the entire prompt run.
+ */
+function normalizeCharacterPromptProfileResponse(value: unknown): unknown {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+
+  const profile = { ...(value as Record<string, unknown>) };
+  const identityValue = profile.character_identity;
+  if (
+    !identityValue ||
+    typeof identityValue !== "object" ||
+    Array.isArray(identityValue)
+  ) {
+    return value;
+  }
+
+  const identity = { ...(identityValue as Record<string, unknown>) };
+  for (const key of ["age_band", "gender_presentation"] as const) {
+    if (!Object.prototype.hasOwnProperty.call(identity, key)) continue;
+    if (profile[key] === undefined) profile[key] = identity[key];
+    delete identity[key];
+  }
+  profile.character_identity = identity;
+  return profile;
+}
+
+const characterPromptProfileResponseSchema = {
+  safeParse: (value: unknown) =>
+    verticalDramaCharacterPromptProfileSchema.safeParse(
+      normalizeCharacterPromptProfileResponse(value),
+    ),
+};
 
 function loadSystemPrompt(): string {
   if (cachedSystemPrompt) return cachedSystemPrompt;
@@ -355,7 +392,10 @@ export async function generateCharacterPromptWithSkill(
   const userPrompt = JSON.stringify(buildRequest(params, context.value), null, 2);
   const planning = await executeJsonPlanningCallWithRetry<VerticalDramaCharacterPromptProfile>({
     model,
-    systemPrompt: loadSystemPrompt(),
+    systemPrompt: [
+      loadSystemPrompt(),
+      "Output placement: age_band and gender_presentation belong at the top level of the profile, never inside character_identity.",
+    ].join("\n\n"),
     userPrompt,
     temperature: 0.55,
     userId: params.userId,
@@ -379,7 +419,7 @@ export async function generateCharacterPromptWithSkill(
       },
     },
     schemaRetryContract: characterProfileOutputContract(),
-    schema: verticalDramaCharacterPromptProfileSchema,
+    schema: characterPromptProfileResponseSchema,
     label: `Character prompt skill (${context.value})`,
     verticalDramaContext: {
       seriesId: params.seriesId,
