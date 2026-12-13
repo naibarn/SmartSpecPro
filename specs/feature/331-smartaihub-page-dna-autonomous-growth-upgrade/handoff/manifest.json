@@ -26,11 +26,11 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "d008674ca18c963a0957b572b24786998c1d2269",
+    "expected_canonical_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496",
     "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
   },
   "continuation": {
-    "next_action": "Inspect current social analytics snapshot storage, analytics import routes, and Meta CSV formats before implementing explicit source and deduplication rules.",
+    "next_action": "Implement Section 03: Page Strategy Profile, multi-dimensional DNA, unified verified/inferred content metadata, and deterministic performance cohorts. Preserve the live Page-token and real CSV reconciliation gaps.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
     "resume_point": null,
@@ -50,10 +50,12 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
       }
     ],
-    "next_action": "Complete the remaining Page DNA, growth learning, acceptance, and DEV release requirements with exact-SHA evidence before closing this Spec.",
+    "next_action": "Implement Section 03: Page Strategy Profile, multi-dimensional DNA, unified verified/inferred content metadata, and deterministic performance cohorts. Preserve the live Page-token and real CSV reconciliation gaps.",
     "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
     "residual_requirements": [
-      "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider."
+      "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider.",
+      "Actual authorized Meta Page sync and Facebook export CSV are unavailable in this session; live metric coverage, the 95% target, and Dashboard reconciliation remain unverified.",
+      "Full Page Strategy/DNA, product opportunity, learning, UI, browser acceptance, and DEV runtime verification remain in later sections."
     ]
   },
   "dependencies": {
@@ -91,7 +93,7 @@
     "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 4,
+  "generation": 5,
   "identity": {
     "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
     "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
@@ -109,24 +111,30 @@
   },
   "implementation": {
     "checkpoint_shas": [
-      "d008674ca18c963a0957b572b24786998c1d2269"
+      "d008674ca18c963a0957b572b24786998c1d2269",
+      "48233b09d0e9b90f40ca2aeba7df01f6be1ea496"
     ],
     "mapping": [],
     "source_paths": [
-      "python-backend/app/api/meta_analytics.py",
-      "python-backend/app/services/social/meta_graph_client.py",
+      "apps/web/client/src/pages/SocialGrowth.tsx",
+      "apps/web/drizzle/schema.ts",
+      "apps/web/server/jobs/socialAnalyticsJob.ts",
+      "apps/web/server/routers/socialAnalytics.ts",
+      "apps/web/server/services/jobExecutorRegistry.ts",
+      "apps/web/server/services/socialAnalyticsCsvImport.ts",
       "apps/web/server/services/socialAnalyticsService.ts",
       "apps/web/server/services/socialGrowthService.ts",
-      "apps/web/client/src/pages/SocialGrowth.tsx"
+      "python-backend/app/api/meta_analytics.py",
+      "python-backend/app/services/social/meta_graph_client.py"
     ],
     "started": true,
     "status": "IN_PROGRESS"
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "d008674ca18c963a0957b572b24786998c1d2269",
+    "canonical_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496",
     "integrated": true,
-    "integrated_at": "2026-12-13T02:06:00Z"
+    "integrated_at": "2026-12-13T02:57:10Z"
   },
   "lifecycle": {
     "current_state": "WORKING",
@@ -179,10 +187,12 @@
           "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
         }
       ],
-      "next_action": "Complete the remaining Page DNA, growth learning, acceptance, and DEV release requirements with exact-SHA evidence before closing this Spec.",
+      "next_action": "Implement Section 03: Page Strategy Profile, multi-dimensional DNA, unified verified/inferred content metadata, and deterministic performance cohorts. Preserve the live Page-token and real CSV reconciliation gaps.",
       "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
       "residual_requirements": [
-        "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider."
+        "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider.",
+        "Actual authorized Meta Page sync and Facebook export CSV are unavailable in this session; live metric coverage, the 95% target, and Dashboard reconciliation remain unverified.",
+        "Full Page Strategy/DNA, product opportunity, learning, UI, browser acceptance, and DEV runtime verification remain in later sections."
       ]
     },
     "disposition": {
@@ -303,33 +313,43 @@
     "unresolved": 27
   },
   "schema_version": 1,
-  "updated_at": "2026-12-13T02:06:57.147783Z",
+  "updated_at": "2026-12-13T02:58:17.567879Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
       {
+        "at": "2026-12-13T02:57:10Z",
         "command": "uv run pytest --no-cov tests/unit/api/test_meta_analytics.py tests/unit/services/test_meta_graph_client.py",
         "kind": "FOCUSED_PYTHON_TESTS",
         "profile": "quick",
-        "result": "45 passed"
+        "result": "48 passed",
+        "source_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496"
       },
       {
-        "command": "pnpm --filter @smartspec/web exec vitest run server/services/__tests__/socialAnalyticsService.test.ts",
+        "at": "2026-12-13T02:57:10Z",
+        "command": "JWT_SECRET=<test fixture> pnpm exec vitest run server/jobs/socialAnalyticsJob.test.ts server/services/__tests__/socialAnalyticsService.test.ts server/services/__tests__/socialAnalyticsCsvImport.test.ts server/routers/__tests__/socialAnalytics.test.ts server/services/__tests__/socialAnalyticsAgeCheckpointRegistration.test.ts",
         "kind": "FOCUSED_WEB_TESTS",
         "profile": "quick",
-        "result": "4 passed"
+        "result": "21 passed",
+        "source_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496"
       },
       {
-        "kind": "LINT_FORMAT_DIFF",
+        "at": "2026-12-13T02:57:10Z",
+        "command": "NODE_OPTIONS='--require=dotenv/config' pnpm exec drizzle-kit check",
+        "kind": "SCHEMA_VALIDATION",
         "profile": "quick",
-        "result": "Ruff, Prettier, and git diff --cached --check passed"
+        "result": "passed",
+        "source_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496"
       },
       {
+        "at": "2026-12-13T02:57:10Z",
         "database": "smartspec",
         "kind": "DEV_MIGRATION",
-        "migration": "0481_social_metric_capability_statuses",
+        "migration": "0482_social_post_metric_observations + 0483_social_post_metric_observation_age_checkpoint_unique",
         "profile": "quick",
-        "result": "Applied; journal hash and schema postconditions verified; migration receipt records source SHA d008674ca18c963a0957b572b24786998c1d2269",
+        "receipt": "/home/dev/.local/state/smartspecpro/artifacts/migration-receipts/migration-aa6b741d-ec6e-4da1-b64c-864c1edbc85d.jsonl",
+        "result": "SUCCEEDED; applied head/hash and both schema postconditions verified",
+        "source_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496",
         "target": "legacy-debian-dev"
       }
     ],
@@ -338,7 +358,7 @@
       "quick",
       "package"
     ],
-    "sha": "d008674ca18c963a0957b572b24786998c1d2269",
+    "sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496",
     "status": "PARTIAL",
     "task_regressions": []
   }

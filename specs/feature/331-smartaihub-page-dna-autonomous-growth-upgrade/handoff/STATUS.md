@@ -5,8 +5,8 @@
 - Lifecycle: `WORKING`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 27 unresolved of 27
-- Next action: Complete the remaining Page DNA, growth learning, acceptance, and DEV release requirements with exact-SHA evidence before closing this Spec.
-- Manifest generation: 4
+- Next action: Implement Section 03: Page Strategy Profile, multi-dimensional DNA, unified verified/inferred content metadata, and deterministic performance cohorts. Preserve the live Page-token and real CSV reconciliation gaps.
+- Manifest generation: 5
 
 ## Source-declared status and relationship claims
 
