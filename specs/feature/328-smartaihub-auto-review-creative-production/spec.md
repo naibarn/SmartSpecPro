@@ -131,3 +131,45 @@ Metadata เพิ่มแบบอ่านได้กับงานเก�
 The user reported that both split-screen Reels and Photo Posts were being returned to drafts by the added `validateLegacyCommercialPublish` worker preflight, and later reported that the split-screen Reel published without its Affiliate first comment. For direct Auto Review Facebook Reel/Photo publishing and Affiliate first-comment delivery, this compliance preflight is removed: missing, unavailable, or rejected compliance assessments are advisory and must not block a user-initiated publish or comment. Keep the existing tenant/page authorization, Meta permission and token checks, private artifact integrity/type/dimension checks, duplicate protection, and provider reconciliation. Meta may still reject a request under its own platform rules; the application cannot guarantee acceptance by Facebook.
 
 ก่อนเปิด P0 ให้ยืนยันสถานะ worker dispatch ของ SPEC-327 กับ source ล่าสุด เลือก read model ของ private artifact จาก API เดิม และวัด baseline เรื่องเวลา ต้นทุน และ completion รอบนี้สิ่งส่งมอบคือเอกสาร SPEC สำหรับตรวจและใช้วางแผนการพัฒนา
+
+## Owner amendment — Entertainment-led Commerce and final-video automation (2026-12-13)
+
+### Intent
+
+ขยาย Auto Review ทั้ง `product_review` และ `tips_knowledge_commerce` จากแนวคิด Traditional Product Review ไปสู่ Entertainment-led Commerce และ Story-driven Commerce: ให้ระบบเริ่มจากคำถามว่า “จากสินค้าและตัวละครที่กำหนด เราสามารถสร้างเนื้อหาอะไรที่ผู้ชมอยากดู แม้ตอนแรกจะไม่ได้สนใจซื้อสินค้า และจะทำให้สินค้ามีบทบาทในเนื้อหานั้นอย่างเป็นธรรมชาติได้อย่างไร” แล้วใช้ความสนใจนั้นสนับสนุน Product Basket Click และ Affiliate Conversion
+
+การปรับนี้ครอบคลุม Product Review, Tips & Knowledge, Product Tie-in, Lifestyle และเนื้อหาอื่นใน pipeline เดิม Traditional Product Review ยังใช้เป็น baseline และคงเป็นตัวเลือกเชิงสร้างสรรค์ได้ แต่ไม่ใช่โครงเรื่องเริ่มต้นที่บังคับทุกคลิป ระบบต้องเปิดให้ LLM คิดเหตุการณ์และรูปแบบใหม่จากสินค้า ตัวละคร ความสัมพันธ์ สถานที่ Page DNA กลุ่มเป้าหมาย และประวัติเนื้อหาที่มี โดยไม่มี closed narrative template หรือสัดส่วนภาพ/สินค้า/บทพูดตายตัว
+
+### Story-first planning
+
+- วาง Story Opportunity และความสนใจของผู้ชมก่อนเรียบเรียงจุดขายสินค้า
+- รองรับ Entertainment Commerce, Romantic Commerce, Comedy Commerce, Knowledge Drama, Lifestyle Story, Emotional Story, Character Debate, Problem-solving Story และรูปแบบใหม่ที่ LLM สร้างขึ้น
+- ให้ Hook เริ่มจากเหตุการณ์ ความสงสัย ความขัดแย้ง อารมณ์ ความสัมพันธ์ ความตลก หรือความรู้ได้
+- ให้ LLM เลือกกลยุทธ์การผสานสินค้าและระดับการปรากฏตามเรื่อง สินค้าไม่จำเป็นต้องอยู่ทุกช็อตหรือถูกถือและพูดถึงทุกครั้ง
+- ไม่บังคับราคา โปรโมชั่น หรือ CTA เชิงซื้อ หากเนื้อหาและการตั้งค่าผู้ใช้ไม่ต้องการ
+- รักษาข้อเท็จจริงสินค้า ภาพอ้างอิง/variant การจับคู่ Basket และ Affiliate disclosure เดิม
+
+### Drama Universe presentation
+
+เมื่อเลือกหรืออนุมาน `drama_universe` จาก Page DNA และตัวละคร Vertical Drama ให้ reuse ข้อมูลและ asset เดิมของ series, character, relationship, personality, voice, occupation, wardrobe, location, scene, lighting, cinematic/dialogue style และบริบทละครก่อนหน้าเท่าที่มีและมีสิทธิ์ใช้ บทสนทนาและเหตุการณ์ละครเป็นวิธีเล่าได้โดยตรง; ไม่บังคับ infographic, presenter, B-roll, จำนวนผู้พูด หรือให้ตัวละครทุกคนพูด/ปรากฏในทุกช็อต สาระของ Tips & Knowledge ต้องยังชัด ส่วน Product Review ให้เล่าเรื่องได้โดยไม่ถูกบังคับให้จบด้วยคำแนะนำซื้อ
+
+เก็บ Content Mode, Knowledge Format, Narrative Pattern, Emotional Tone และ Presentation Style แยกจากกันเฉพาะเมื่อจำเป็นกับการไหลของข้อมูลเดิม ห้ามสร้างฐานข้อมูลตัวละครหรือ production pipeline ใหม่ และห้ามเพิ่ม mandatory creative template/field ที่ทำให้เริ่มหรือทำงานต่อไม่ได้เมื่อไม่มีข้อมูลเสริม
+
+### Auto production and final review
+
+เมื่อผู้ใช้เลือก Auto Review/auto-continuation เพื่อผลิต full video ให้ใช้แนวคิดหรือโครงเรื่องที่ระบบแนะนำตามข้อมูลที่มี แล้วทำงานผ่าน pipeline เดิมต่อไปจนได้ไฟล์วิดีโอเต็มที่ตรวจสอบได้ โดยไม่มีการยืนยันเชิงสร้างสรรค์รายขั้นระหว่าง concept, script, storyboard, ภาพ, video prompt, คลิปย่อย, audio หรือ final assembly จุดตรวจของผู้ใช้สำหรับคุณภาพงานอยู่ที่ final rendered video/private draft เท่านั้น การประเมิน creative quality, knowledge clarity, story variety, product exposure, character continuity และ Page DNA fit เป็น advisory และข้อมูลเรียนรู้ ห้ามนำคะแนนหรือรูปแบบที่แนะนำมาเป็นเหตุ block/retry จนหยุดงาน
+
+รักษาขอบเขตทางเทคนิคและสิทธิ์จริง: tenant/auth scope, credit reservation/idempotency, selected provider/model availability, product/source reference integrity, asset ownership, hash/revision consistency, minor-safety, safety policy, file existence/playability, runtime capacity และ platform-specific controls ใช้ fallback ที่มีข้อมูลครบและอยู่ในขอบเขตสิทธิ์เดิมเมื่อ skill/QA/creative output ผิดรูปแบบหรือไม่พร้อม ถ้าข้อจำกัดทางเทคนิคจริงทำให้สร้างไฟล์ไม่ได้ ให้บันทึก artifact/สถานะที่มีและแจ้ง failure เฉพาะจุดโดยไม่แต่งว่าเสร็จแล้ว การตั้ง Auto Review ไม่อนุญาตให้เผยแพร่สู่ social media อัตโนมัติโดยปริยาย
+
+### Acceptance evidence for this amendment
+
+ใช้ product, selected cast, Drama Universe และชุดอ้างอิงเดียวกันสร้างและตรวจวิดีโอจริง 6 แบบ: Traditional Product Review baseline, Romantic Commerce, Comedy Commerce, Drama Tips & Knowledge, Lifestyle Commerce และ Emotional Story ตรวจคุณค่าความบันเทิง/ความรู้ ความเป็นธรรมชาติของบทสนทนา ความต่อเนื่องของ series/character/scene/wardrobe/voice ความถูกต้องของสินค้า ความเหมาะสมของ product exposure และความพร้อมของ Basket/Affiliate metadata ผลประเมินเป็น advisory และใช้พัฒนารอบถัดไป ไม่ใช่ release gate สำหรับการผลิตแต่ละคลิป
+
+| ID | สถานการณ์ | หลักฐานที่ต้องตรวจได้ |
+| --- | --- | --- |
+| AC-11 | Product Review, Tips & Knowledge และ Visual Entertainment ใช้สินค้า, cast, Page DNA และประวัติเดียวกัน โดยให้ LLM หา story opportunity | เห็นความต่างระหว่าง story-led formats กับ Traditional Product Review; hook, เหตุการณ์, บทสนทนา, visual direction และ product exposure สอดคล้องกับเรื่อง โดยไม่มี creative score/template มาหยุดการสร้าง |
+| AC-12 | ใช้ Drama Universe เดิมกับ Romantic/Comedy/Knowledge/Lifestyle/Emotional story และ Visual Entertainment | มีหลักฐานว่า context และ reference เดิมไหลจาก planner ไปยัง image/video prompts และ rendered video; ตัวละครไม่ถูกบังคับให้พูดหรืออยู่ทุกช็อต เพลงใช้ได้เมื่อมีสิทธิ์ และไม่มีกราฟิก/ฉากใหม่ที่หลุดจากเรื่องโดยไม่มีเหตุผล |
+| AC-13 | Auto Review full-video run จากการเริ่มงานจน final render | เดินผ่าน planning, image/video generation, audio/assembly และ final render โดยไม่มี creative approval ระหว่างขั้น; ได้ private playable video ให้ตรวจเป็นจุดสุดท้าย; ป้องกันค่าใช้จ่ายซ้ำและไม่ auto-publish |
+| AC-14 | สร้างวิดีโอจริงทั้ง 6 แบบเดิม และ Visual Entertainment อีก 1 แบบด้วย product/cast/universe ชุดเดียวกัน | เก็บ run ID, prompt/plan revision, render artifact reference และผลประเมินเรื่อง, knowledge, drama continuity, product truth/integration, audio/rights, Basket/Affiliate พร้อมแยก PASS/PARTIAL/FAIL/BLOCKED/NOT TESTED ตามหลักฐานจริง; ผลประเมินไม่ block pipeline |
+
+ข้อกำหนดใน amendment นี้เป็นส่วนหนึ่งของ SPEC-328 และมีลำดับเหนือ creative advice หรือ guard เชิงรูปแบบที่ขัดกันในเอกสารก่อนหน้า การเปลี่ยนต้อง reuse pipeline/worker jobs/media/render/storage เดิม และดำเนินต่อจาก implementation ที่ค้างอยู่โดยเก็บรักษา worktree changes อื่น

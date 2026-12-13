@@ -1,10 +1,4 @@
 import { useEffect, useId, useState } from "react";
-import { Button as AstryxButton } from "@astryxdesign/core/Button";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -16,6 +10,8 @@ export type StagedStoryConceptOption = {
   angle: string;
   storySummary: string;
   dialoguePreview: string;
+  storyDraft?: string;
+  dialogueDraft?: string;
 };
 
 export function StagedStoryConceptPicker(props: {
@@ -26,7 +22,6 @@ export function StagedStoryConceptPicker(props: {
   generatedShotCount?: number;
   generationStatus?: "idle" | "generating" | "complete" | "failed";
   disabled?: boolean;
-  hasSelectedImageModel?: boolean;
   contentMode?: MarketplaceAutoReviewContentMode;
   onApply: (option: StagedStoryConceptOption, autoContinue: boolean) => void;
 }) {
@@ -38,9 +33,6 @@ export function StagedStoryConceptPicker(props: {
     ? props.selectedConceptId!
     : firstConceptId;
   const [chosenConceptId, setChosenConceptId] = useState(defaultConceptId);
-  const [confirmationOpen, setConfirmationOpen] = useState(false);
-  const [pendingConcept, setPendingConcept] =
-    useState<StagedStoryConceptOption | null>(null);
 
   useEffect(() => {
     setChosenConceptId(defaultConceptId);
@@ -64,6 +56,11 @@ export function StagedStoryConceptPicker(props: {
   const isProductInspiredContent = props.contentMode === "product_inspired";
   const isTipsKnowledgeContent =
     props.contentMode === "tips_knowledge_commerce";
+  const isVisualEntertainmentContent =
+    props.contentMode === "visual_entertainment";
+  const hasCompleteDrafts = props.options.every(
+    option => Boolean(option.storyDraft?.trim() && option.dialogueDraft?.trim())
+  );
 
   if (props.options.length === 0) return null;
 
@@ -71,12 +68,13 @@ export function StagedStoryConceptPicker(props: {
     <section className="mt-3 rounded-lg border-2 border-sky-300 bg-sky-50 p-3 shadow-sm">
       <header className="rounded-md border border-sky-200 bg-white px-3 py-2">
         <p className="text-sm font-bold text-sky-950">
-          {isTipsKnowledgeContent ? "เลือกหัวข้อความรู้" : "เลือกแนวคิด"} จาก {props.options.length} แบบ เพื่อสร้าง Storyboard
+          {isTipsKnowledgeContent ? "เลือกหัวข้อความรู้" : isVisualEntertainmentContent ? "เลือกแนวคิดภาพยนตร์สั้น" : "เลือกแนวคิด"} จาก {props.options.length} แบบ เพื่อสร้าง Storyboard
         </p>
         <p className="mt-1 text-xs leading-5 text-slate-700">
-          ระบบไฮไลต์แนวคิดแนะนำไว้ให้เป็นค่าเริ่มต้น คุณเปลี่ยนไปเลือกแนวอื่นได้
-          เมื่อกดปุ่มยืนยัน ระบบจึงจะเริ่มร่างเนื้อหา {expectedShotLabel}
-          ยังไม่สร้างภาพหรือวิดีโอในขั้นตอนนี้
+          {hasCompleteDrafts
+            ? "ตรวจร่างเรื่องและบทพูดฉบับเต็มของแต่ละแนวได้ก่อนเลือก"
+            : "ไอเดียบางรายการสร้างไว้ก่อนมีร่างเต็ม ระบบยังแสดงเรื่องย่อและบทพูดตัวอย่างเดิมให้ตรวจได้"}{" "}
+          เมื่อยืนยัน ระบบจะสร้าง Storyboard และ Prompt ภาพ/วิดีโอให้อัตโนมัติ
         </p>
       </header>
 
@@ -84,7 +82,7 @@ export function StagedStoryConceptPicker(props: {
         value={chosenConceptId}
         onValueChange={setChosenConceptId}
         aria-label={
-          isProductInspiredContent
+          isProductInspiredContent || isVisualEntertainmentContent
             ? "เลือกหนึ่งไอเดียคอนเทนต์"
             : isTipsKnowledgeContent
               ? "เลือกหนึ่งหัวข้อความรู้"
@@ -139,12 +137,20 @@ export function StagedStoryConceptPicker(props: {
                 <span className="mt-2 block text-xs leading-5 text-slate-700">
                   {option.storySummary}
                 </span>
-                <span className="mt-3 block max-h-48 overflow-y-auto rounded-md border border-slate-300 bg-slate-50 p-2.5">
+                <span className="mt-3 block max-h-56 overflow-y-auto rounded-md border border-slate-300 bg-slate-50 p-2.5">
                   <span className="block text-xs font-bold text-slate-900">
-                    ตัวอย่างบทสนทนา
+                    {option.storyDraft ? "ร่างเรื่องตั้งแต่ต้นจนจบ" : "เรื่องย่อ"}
                   </span>
                   <span className="mt-1.5 block whitespace-pre-wrap text-xs leading-5 text-slate-700">
-                    {option.dialoguePreview}
+                    {option.storyDraft || option.storySummary}
+                  </span>
+                </span>
+                <span className="mt-2 block max-h-56 overflow-y-auto rounded-md border border-slate-300 bg-white p-2.5">
+                  <span className="block text-xs font-bold text-slate-900">
+                    {option.dialogueDraft ? "บทพูดฉบับร่าง" : "ตัวอย่างบทพูด"}
+                  </span>
+                  <span className="mt-1.5 block whitespace-pre-wrap text-xs leading-5 text-slate-700">
+                    {option.dialogueDraft || option.dialoguePreview}
                   </span>
                 </span>
               </label>
@@ -178,8 +184,7 @@ export function StagedStoryConceptPicker(props: {
           role="alert"
           className="mt-3 rounded-md border-2 border-red-400 bg-red-50 px-3 py-3 text-sm font-semibold text-red-950"
         >
-          ระบบร่าง Storyboard ไม่สำเร็จ จึงยังไม่มีเนื้อหาครบทุกช็อต
-          โปรดตรวจรายละเอียดข้อผิดพลาดในคิวงานก่อนส่งใหม่
+          งานก่อนหน้าหยุดระหว่างสร้าง Storyboard แต่แนวคิดที่บันทึกไว้ยังเลือกและเริ่มต่อได้
         </p>
       ) : null}
 
@@ -189,83 +194,23 @@ export function StagedStoryConceptPicker(props: {
             type="button"
             size="sm"
             disabled={props.disabled || props.generationStatus === "generating"}
-            onClick={() => {
-              setPendingConcept(chosenConcept);
-              setConfirmationOpen(true);
-            }}
+            onClick={() => props.onApply(chosenConcept, true)}
           >
             {props.generationStatus === "generating"
-              ? "กำลังรอ Storyboard..."
-              : `ยืนยันแนวคิดนี้และร่าง${expectedShotLabel}`}
+              ? "กำลังทำ Storyboard และ Prompt..."
+              : "ยืนยันแนวคิดและทำต่ออัตโนมัติ"}
           </Button>
-          <p className="text-xs text-slate-700">
-            ต้องกดยืนยันเพื่อเริ่มงาน ระบบจะแจ้งเมื่อเนื้อหาครบแล้ว
-          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={props.disabled || props.generationStatus === "generating"}
+            onClick={() => props.onApply(chosenConcept, false)}
+          >
+            ทำ Storyboard แล้วตรวจเอง
+          </Button>
         </footer>
       ) : null}
-
-      <Dialog
-        isOpen={confirmationOpen}
-        onOpenChange={setConfirmationOpen}
-        purpose="info"
-        width={520}
-      >
-        <Layout
-          header={
-            <DialogHeader
-              title="ทำขั้นตอนที่เหลืออัตโนมัติหรือไม่?"
-              subtitle="ระบบจะเริ่มร่าง Storyboard ตามแนวคิดที่เลือก"
-              onOpenChange={setConfirmationOpen}
-            />
-          }
-          content={
-            <LayoutContent>
-              <VStack gap={3}>
-                <Text type="body">
-                  โหมดอัตโนมัติจะยืนยันเนื้อเรื่องเมื่อร่างครบ สร้าง Prompt
-                  ภาพทุกช็อต สร้างภาพทุกช็อต จับคู่ผู้พูดกับคนในภาพ แล้วสร้าง
-                  Prompt วิดีโอทุกช็อต ระบบจะหยุดเมื่อขั้นตอนไหนผิดพลาด
-                  เพื่อให้คุณทำต่อทีละขั้นได้
-                </Text>
-                <Text type="supporting" color="secondary">
-                  การสร้างภาพอาจใช้เครดิตตามโมเดลภาพที่เลือก
-                  ระบบจะยังไม่สร้างวิดีโอ
-                  {props.hasSelectedImageModel === false
-                    ? " · กรุณาเลือกโมเดลภาพก่อน"
-                    : ""}
-                </Text>
-              </VStack>
-            </LayoutContent>
-          }
-          footer={
-            <LayoutFooter>
-              <HStack gap={2} hAlign="end">
-                <AstryxButton
-                  label="ทำทีละขั้น"
-                  variant="secondary"
-                  onClick={() => {
-                    setConfirmationOpen(false);
-                    if (pendingConcept) props.onApply(pendingConcept, false);
-                  }}
-                />
-                <AstryxButton
-                  label="อัตโนมัติจนถึง Prompt วิดีโอ"
-                  variant="primary"
-                  isDisabled={
-                    props.disabled ||
-                    props.hasSelectedImageModel === false ||
-                    !pendingConcept
-                  }
-                  onClick={() => {
-                    setConfirmationOpen(false);
-                    if (pendingConcept) props.onApply(pendingConcept, true);
-                  }}
-                />
-              </HStack>
-            </LayoutFooter>
-          }
-        />
-      </Dialog>
     </section>
   );
 }

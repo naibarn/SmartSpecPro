@@ -10,11 +10,16 @@ import {
   advanceStagedMarketplaceAutoReviewRun,
   buildStagedPlanAndMetadataForInit,
   deriveStagedCastFromManifestForTest as deriveCastFromManifest,
+  initializeStagedMarketplaceAutoReviewRun,
   planAndMetadataFromRun,
   resolveStagedVideoDurationForTest,
   stagedCheckpointExpectationForTest,
   hasExplicitStagedMediaDispatchIntentForTest,
 } from "../marketplaceAutoReviewStagedPipelineService";
+import {
+  marketplaceAutoReviewRuns,
+  marketplaceAutoReviewStages,
+} from "../../../drizzle/schema";
 
 vi.mock("../callLLMStructured", () => ({
   callLLMStructured: vi.fn(),
@@ -93,6 +98,59 @@ function makeStagedPlanFixture(input: any) {
     storyPlanHash: "fixture-story-hash",
     source: "llm_story_arc" as const,
     languagePlan: input.languagePlan,
+  };
+}
+
+function makeInitializationDb(initialRun: Record<string, any>) {
+  let runRow = { ...initialRun };
+  const insertedStages: Array<Record<string, any>> = [];
+  const db = {
+    update(table: unknown) {
+      return {
+        set(patch: Record<string, any>) {
+          return {
+            where() {
+              return {
+                async returning() {
+                  if (table === marketplaceAutoReviewRuns) {
+                    runRow = { ...runRow, ...patch };
+                    return [{ ...runRow }];
+                  }
+                  return [{ id: "stage-row-1", ...patch }];
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+    select() {
+      return {
+        from() {
+          return {
+            where() {
+              return {
+                async limit() {
+                  return [];
+                },
+              };
+            },
+          };
+        },
+      };
+    },
+    insert(table: unknown) {
+      return {
+        async values(value: Record<string, any>) {
+          if (table === marketplaceAutoReviewStages) insertedStages.push(value);
+        },
+      };
+    },
+  };
+  return {
+    db: db as any,
+    getRunRow: () => runRow,
+    insertedStages,
   };
 }
 
@@ -339,6 +397,31 @@ describe("marketplace staged storyboard pipeline contracts", () => {
     expect(plan.conceptOptions).toEqual(concepts);
     expect(plan.product.description).toBe("Product brief ที่ใช้อธิบายสินค้า");
     expect(plan.product.specs).toEqual({ material: "stainless steel" });
+
+    const initializationDb = makeInitializationDb({
+      ...rawRun,
+      status: "queued",
+      currentStage: "concept_story",
+      metadataJson: metadata,
+    });
+    await expect(
+      initializeStagedMarketplaceAutoReviewRun({
+        db: initializationDb.db,
+        run: {
+          ...rawRun,
+          status: "queued",
+          currentStage: "concept_story",
+          metadataJson: metadata,
+        } as any,
+      })
+    ).resolves.toMatchObject({ status: "running", currentStage: "concept_story" });
+    expect(initializationDb.insertedStages[0]).toMatchObject({
+      stageKey: "concept_story",
+      status: "blocked_needs_user",
+      outputJson: {
+        statusDetail: { state: "awaiting_story_concept_selection" },
+      },
+    });
 
     const run = {
       ...rawRun,

@@ -26,7 +26,8 @@ describe("StagedStoryConceptPicker", () => {
     ).toBeTruthy();
   });
 
-  it("shows each natural dialogue preview before asking the user to confirm an idea", () => {
+  it("shows full story and dialogue drafts before starting automatic storyboard production", () => {
+    const onApply = vi.fn();
     render(
       <StagedStoryConceptPicker
         options={[
@@ -37,6 +38,8 @@ describe("StagedStoryConceptPicker", () => {
             storySummary:
               "เปิดด้วยปัญหาของที่พกประจำวัน แล้วติดตามการหยิบขวดไปทำงานและการใช้งานระหว่างวัน ปิดด้วยข้อมูลความจุและข้อสังเกตว่าเหมาะกับกิจวัตรแบบใด",
             dialoguePreview: "พิมพ์ชนก: เช้านี้ฉันพกขวดมาเอง\nธีร์: ใส่กระเป๋าแล้วสะดวกไหม?",
+            storyDraft: "เพื่อนสองคนกำลังรีบออกจากบ้าน คนหนึ่งพบว่าลืมน้ำไว้บนโต๊ะจึงถามอีกคนที่พกขวดมา ทั้งคู่ดูข้อมูลความจุบนสินค้าแล้วเดินทางต่อ ปิดด้วยมุกว่าคนที่บอกว่าไม่หิวน้ำกลับเป็นคนขอจิบก่อน",
+            dialogueDraft: "พิมพ์ชนก: เช้านี้ฉันพกขวดมาเอง\nธีร์: ใส่กระเป๋าแล้วสะดวกไหม?\nพิมพ์ชนก: รายละเอียดระบุไว้ 500 มิลลิลิตร\nธีร์: งั้นไปกันต่อได้เลย\nพิมพ์ชนก: เดี๋ยว คนที่บอกว่าไม่หิวน้ำเมื่อกี้ขอจิบก่อนแล้วนะ",
           },
           {
             conceptId: "idea-2",
@@ -54,11 +57,12 @@ describe("StagedStoryConceptPicker", () => {
           },
         ]}
         planRevision={1}
-        onApply={vi.fn()}
+        onApply={onApply}
       />
     );
 
     expect(screen.getByText(/เช้านี้ฉันพกขวดมาเอง/)).toBeTruthy();
+    expect(screen.getByText(/เพื่อนสองคนกำลังรีบออกจากบ้าน/)).toBeTruthy();
     expect(screen.getByText(/ความจุตามข้อมูลเท่าไรนะ/)).toBeTruthy();
     expect(screen.getByText(/ลองเปิดฝาดูได้เลย/)).toBeTruthy();
     expect(
@@ -69,9 +73,17 @@ describe("StagedStoryConceptPicker", () => {
     fireEvent.click(
       screen.getByRole("radio", { name: /เลือกแนวคิด 1:/i })
     );
-    expect(
-      screen.getByRole("button", { name: /ยืนยันแนวคิดนี้และร่าง/i })
-    ).toBeTruthy();
-    expect(screen.getByText(/ยังไม่สร้างภาพหรือวิดีโอ/)).toBeTruthy();
+    const autoContinueButton = screen.getByRole("button", {
+      name: "ยืนยันแนวคิดและทำต่ออัตโนมัติ",
+    });
+    expect(autoContinueButton).toBeTruthy();
+    fireEvent.click(autoContinueButton);
+    expect(onApply).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conceptId: "idea-1",
+        storyDraft: expect.any(String),
+      }),
+      true
+    );
   });
 });

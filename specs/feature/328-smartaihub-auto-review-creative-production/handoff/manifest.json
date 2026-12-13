@@ -17,11 +17,11 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
-    "expected_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8"
+    "expected_canonical_sha": "ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096",
+    "expected_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a"
   },
   "continuation": {
-    "next_action": "Continue remaining SPEC-328 acceptance: full video evidence/repair, publication adapter permutations, and broader tenant/disclosure proof.",
+    "next_action": "Generate and review the six-format rendered-video acceptance matrix on the deployed runtime, then continue publication-adapter and tenant/disclosure proof.",
     "next_ready_workunit": "Complete remaining SPEC-328 acceptance criteria",
     "reactivation_predicate": null,
     "resume_point": "OPEN_ACCEPTANCE",
@@ -31,10 +31,12 @@
     "confidence": "HIGH",
     "decision": "CONTINUE_REQUIRED",
     "evidence": [
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-deployment.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-topic-count-fix.md"
     ],
-    "next_action": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
-    "rationale": "The user-reported block in direct Reel/Photo publishing and the separate Affiliate-comment compliance preflight are removed. A generic catch no longer marks every comment error as missing permission; only the explicit Meta pages_manage_engagement reason receives that status. Focused Reel/Photo/Affiliate-comment tests pass and aa5c776e62 is deployed and health-verified at legacy-debian-dev. Broader SPEC-328 acceptance remains partial.",
+    "next_action": "Generate and review the six-format rendered-video acceptance matrix on the deployed runtime, then continue publication-adapter and tenant/disclosure proof.",
+    "rationale": "The story-first Auto Review update and the follow-up removal of the ineffective topic-count selector are integrated and deployed to legacy-debian-dev. The selector is absent from the public page asset, Auto Review concept generation remains fixed at three, and focused tests plus runtime health/smoke checks pass. The actual rendered-video comparison matrix and broader publication-adapter and tenant/disclosure acceptance remain unverified.",
     "residual_requirements": []
   },
   "dependencies": {
@@ -44,13 +46,16 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:6d5075ee214eaf4197276b89c2c5a2d83013c1176c06535f2e64252e5533770c",
+    "artifact_digest": "sha256:4f30faa2f4aab8bb7fd600f766a968454452396c5849cd631734e5a3c1fc8b73",
     "environment": "legacy-debian-dev",
     "evidence": [
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-deployment.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-topic-count-fix.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096-b8d260a636f0-940.json"
     ],
     "required": true,
-    "source_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
+    "source_sha": "ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096",
     "status": "PASS"
   },
   "disposition": {
@@ -62,13 +67,13 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 13,
+  "generation": 19,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
-    "digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+    "digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
     "metadata": {
       "implementation_last_touched_at": null,
-      "last_evidence_at": "2026-12-03T12:24:47.213232Z",
+      "last_evidence_at": "2026-12-13T02:17:17.784890Z",
       "last_runtime_reference_at": null,
       "spec_created_at": "2026-12-03T10:13:09+07:00",
       "spec_last_changed_at": "2026-12-03T10:13:09+07:00"
@@ -98,9 +103,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
+    "canonical_sha": "ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096",
     "integrated": true,
-    "integrated_at": "2026-12-03T19:25:02+07:00"
+    "integrated_at": "2026-12-13T14:13:18+07:00"
   },
   "lifecycle": {
     "current_state": "PARTIAL_INTEGRATED",
@@ -126,10 +131,12 @@
       "confidence": "HIGH",
       "decision": "CONTINUE_REQUIRED",
       "evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-deployment.md",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-topic-count-fix.md"
       ],
-      "next_action": "Continue unresolved SPEC-328 acceptance criteria, starting with AC-05 rendered-video claim/evidence coverage.",
-      "rationale": "The user-reported block in direct Reel/Photo publishing and the separate Affiliate-comment compliance preflight are removed. A generic catch no longer marks every comment error as missing permission; only the explicit Meta pages_manage_engagement reason receives that status. Focused Reel/Photo/Affiliate-comment tests pass and aa5c776e62 is deployed and health-verified at legacy-debian-dev. Broader SPEC-328 acceptance remains partial.",
+      "next_action": "Generate and review the six-format rendered-video acceptance matrix on the deployed runtime, then continue publication-adapter and tenant/disclosure proof.",
+      "rationale": "The story-first Auto Review update and the follow-up removal of the ineffective topic-count selector are integrated and deployed to legacy-debian-dev. The selector is absent from the public page asset, Auto Review concept generation remains fixed at three, and focused tests plus runtime health/smoke checks pass. The actual rendered-video comparison matrix and broader publication-adapter and tenant/disclosure acceptance remain unverified.",
       "residual_requirements": []
     },
     "disposition": {
@@ -473,10 +480,10 @@
       "continuation_assessment.decision"
     ],
     "mode": "AUTOMATED_CONSERVATIVE",
-    "reconciled_at": "2026-12-03T12:24:47.213232Z",
+    "reconciled_at": "2026-12-13T02:17:17.784890Z",
     "sources": [
       {
-        "digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+        "digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md"
       },
@@ -486,27 +493,27 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "bafae48cc2dc711cf89e9509858d28fd0d728abd6c741b1b91a5ee7f1e3aea55",
+        "digest": "1fad7f9f5ad012c503dc1c8f4c92892d6517a726c5be7e3df9fe8ef7d4dda610",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/HANDOFF.md"
       },
       {
-        "digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
+        "digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json"
       },
       {
-        "digest": "8b6b8e2de615a6bd8c4f1aa7bb48f481e97665f9da83ada6ce6528db88bf8378",
+        "digest": "bdd32b429f33a42e43e91be1de9fd500d06debfb2a7aa33e6e2788068f694d7f",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/handoff_history.jsonl"
       },
       {
-        "digest": "d2d4c86cfe4ef46b5899cd536f2c65e7a73bba07c05ecb8b94a8f06a918452a1",
+        "digest": "41aa5b075c698c10820cd51cffa098e91f46b13c685be0dfb3cf9ef9a3069aca",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
       },
       {
-        "digest": "7e09ae1bf19b9034321fd5ad3995abcd07bf7739654a53c835d5c6162821d311",
+        "digest": "3bbabee68dfb4e0bd4f7e5de073fa46fb265377e68d9d68dbe67fc249598b629",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/index.md"
       },
@@ -531,6 +538,11 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-04-performance-and-dev-proof.md"
       },
       {
+        "digest": "a3f2e86c48fdf3a21e14e7f3af5b99942432753d63abf0e0dfd799db0bf7a088",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-05-entertainment-led-commerce.md"
+      },
+      {
         "authority": "AUTHOR_ASSERTION_CANDIDATE",
         "claim_kind": "SECTION_STATUS_ASSERTION",
         "commit_hash": null,
@@ -541,7 +553,7 @@
         "line": null,
         "section": "section-01-production-draft-and-fallback",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
+        "source_digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
         "value": "checkpointed"
       },
       {
@@ -555,7 +567,7 @@
         "line": null,
         "section": "section-02-commercial-dispatch",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
+        "source_digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
         "value": "checkpointed"
       },
       {
@@ -569,7 +581,7 @@
         "line": null,
         "section": "section-03-fidelity-and-creative",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
+        "source_digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
         "value": "checkpointed"
       },
       {
@@ -583,8 +595,22 @@
         "line": null,
         "section": "section-04-performance-and-dev-proof",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
+        "source_digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
         "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-05-entertainment-led-commerce: in_progress; commit_hash=missing",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": null,
+        "section": "section-05-entertainment-led-commerce",
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
+        "source_digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
+        "value": "in_progress"
       },
       {
         "authority": "AUTHOR_ASSERTION_CANDIDATE",
@@ -594,7 +620,7 @@
         "kind": "AUTHOR_DECLARED_CLAIM",
         "line": 7,
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
-        "source_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+        "source_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
         "value": "IN_PROGRESS"
       }
     ],
@@ -628,7 +654,7 @@
         "line": null,
         "section": "section-01-production-draft-and-fallback",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
+        "source_digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
         "value": "checkpointed"
       },
       {
@@ -641,7 +667,7 @@
         "line": null,
         "section": "section-02-commercial-dispatch",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
+        "source_digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
         "value": "checkpointed"
       },
       {
@@ -654,7 +680,7 @@
         "line": null,
         "section": "section-03-fidelity-and-creative",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
+        "source_digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
         "value": "checkpointed"
       },
       {
@@ -667,8 +693,21 @@
         "line": null,
         "section": "section-04-performance-and-dev-proof",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
+        "source_digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
         "value": "checkpointed"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "SECTION_STATUS_ASSERTION",
+        "commit_hash": null,
+        "commit_hash_length": 0,
+        "confidence": "LOW",
+        "excerpt": "sections_state.section-05-entertainment-led-commerce: in_progress; commit_hash=missing",
+        "line": null,
+        "section": "section-05-entertainment-led-commerce",
+        "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
+        "source_digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
+        "value": "in_progress"
       },
       {
         "authority": "AUTHOR_ASSERTION_CANDIDATE",
@@ -677,14 +716,14 @@
         "excerpt": "status: IN_PROGRESS",
         "line": 7,
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
-        "source_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+        "source_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
         "value": "IN_PROGRESS"
       }
     ],
     "deployment_reality": "UNVERIFIED",
     "evidence": [
       {
-        "digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+        "digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md"
       },
@@ -694,27 +733,27 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "bafae48cc2dc711cf89e9509858d28fd0d728abd6c741b1b91a5ee7f1e3aea55",
+        "digest": "1fad7f9f5ad012c503dc1c8f4c92892d6517a726c5be7e3df9fe8ef7d4dda610",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/HANDOFF.md"
       },
       {
-        "digest": "4a129840e36e1557bcfeca6b5c769ffaa823a11cefb6426a782a17c71342ba00",
+        "digest": "dae76b6e10b57a8e6739e337310f65f15bcbeae2b665f3432a50cb90c6eed945",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json"
       },
       {
-        "digest": "8b6b8e2de615a6bd8c4f1aa7bb48f481e97665f9da83ada6ce6528db88bf8378",
+        "digest": "bdd32b429f33a42e43e91be1de9fd500d06debfb2a7aa33e6e2788068f694d7f",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/handoff_history.jsonl"
       },
       {
-        "digest": "d2d4c86cfe4ef46b5899cd536f2c65e7a73bba07c05ecb8b94a8f06a918452a1",
+        "digest": "41aa5b075c698c10820cd51cffa098e91f46b13c685be0dfb3cf9ef9a3069aca",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
       },
       {
-        "digest": "7e09ae1bf19b9034321fd5ad3995abcd07bf7739654a53c835d5c6162821d311",
+        "digest": "3bbabee68dfb4e0bd4f7e5de073fa46fb265377e68d9d68dbe67fc249598b629",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/index.md"
       },
@@ -737,6 +776,11 @@
         "digest": "7d5fde8bc9962e4a0046a58779edd3635c7e265a6f0f41cc369db3e83963c11b",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-04-performance-and-dev-proof.md"
+      },
+      {
+        "digest": "a3f2e86c48fdf3a21e14e7f3af5b99942432753d63abf0e0dfd799db0bf7a088",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/sections/section-05-entertainment-led-commerce.md"
       }
     ],
     "implementation_equivalence": "UNASSESSED",
@@ -749,22 +793,25 @@
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
-    "pass": 1,
-    "total": 11,
-    "unresolved": 10
+    "pass": 0,
+    "total": 18,
+    "unresolved": 18
   },
   "schema_version": 1,
-  "updated_at": "2026-12-03T12:29:38.818599Z",
+  "updated_at": "2026-12-13T07:19:59.039876Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-deployment.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-topic-count-fix.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096-b8d260a636f0-940.json"
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "package"
     ],
-    "sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
+    "sha": "ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096",
     "status": "PASS",
     "task_regressions": []
   }

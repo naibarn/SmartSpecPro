@@ -1,5 +1,5 @@
 {
-  "generation": 9,
+  "generation": 11,
   "historical_requirements": [
     {
       "applicability": "UNASSESSED",
@@ -341,6 +341,72 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
       ],
       "verification_method": "Focused Reel/Photo service suites (43 tests), source confirms the direct Auto Review workers no longer call the legacy compliance preflight, and deployed runtime SHA is verified."
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L170"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L170",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "4a98349e7edc393056c3a22196edf691af201dc93327469fe9f1dd51f3c08e06",
+      "requirement_id": "AC-11",
+      "requirement_text": "| AC-11 | Product Review และ Tips & Knowledge ใช้สินค้า, cast, Page DNA และประวัติเดียวกัน โดยให้ LLM หา story opportunity | เห็นความต่างระหว่าง story-led formats กับ Traditional Product Review; hook, เหตุการณ์, บทสนทนา และ product exposure สอดคล้องกับเรื่อง โดยไม่มี creative score/template มาหยุดการสร้าง |",
+      "source_spec_digest": "21de0453f6ec0bb0f9ef2fef78ca5ed25b1324c222a10b7f943e9244581d6262",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L171"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L171",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "0eb92c379b0155a2ac607dca4ffb75ac39f0ed8193e925a9db1e65b284f906e9",
+      "requirement_id": "AC-12",
+      "requirement_text": "| AC-12 | ใช้ Drama Universe เดิมกับ Romantic/Comedy/Knowledge/Lifestyle/Emotional story | มีหลักฐานว่า context และ reference เดิมไหลจาก planner ไปยัง image/video prompts และ rendered video; ตัวละครไม่ถูกบังคับให้พูดหรืออยู่ทุกช็อต และไม่มีกราฟิก/ฉากใหม่ที่หลุดจากเรื่องโดยไม่มีเหตุผล |",
+      "source_spec_digest": "21de0453f6ec0bb0f9ef2fef78ca5ed25b1324c222a10b7f943e9244581d6262",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L173"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L173",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "5498c608a5327721fbbbd5b784f92bacb6269e1bbe33a4214efb6ef610e729e7",
+      "requirement_id": "AC-14",
+      "requirement_text": "| AC-14 | สร้างวิดีโอจริงทั้ง 6 แบบด้วย product/cast/universe ชุดเดียวกัน | เก็บ run ID, prompt/plan revision, render artifact reference และผลประเมินเรื่อง, knowledge, drama continuity, product truth/integration, Basket/Affiliate พร้อมแยก PASS/PARTIAL/FAIL/BLOCKED/NOT TESTED ตามหลักฐานจริง; ผลประเมินไม่ block pipeline |",
+      "source_spec_digest": "21de0453f6ec0bb0f9ef2fef78ca5ed25b1324c222a10b7f943e9244581d6262",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
     }
   ],
   "reconciliation_version": 3,
@@ -364,7 +430,7 @@
       "requirement_digest": "517ef7cd5f59c89a339701466c718e92f5079afbc31ea718d180873227da82ed",
       "requirement_id": "AC-01",
       "requirement_text": "- AC-01 ระบบต้องรักษาเส้นทางเดิมเมื่อปิดส่วนเสริม และผลิต full video อัตโนมัติได้เมื่อผู้ใช้เลือกเปิด โดยไม่เพิ่มจุดอนุมัติ",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
@@ -388,7 +454,7 @@
       "requirement_digest": "9e085e636a5e33de789ff5b75ae02a5960bf90034cac64a470c43269bfb31d8b",
       "requirement_id": "AC-02",
       "requirement_text": "- AC-02 ผล QA ที่ timeout, malformed, ไม่ได้รับ consent หรือไม่ทราบ coverage ต้องไม่ขวางการผลิตที่ปลอดภัย; ผล compliance ที่ไม่มีหรือไม่ผ่านเป็นข้อมูล advisory สำหรับ direct Auto Review Reel/Photo และต้องไม่ขวางผู้ใช้ที่สั่งเผยแพร่",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [],
       "verification_method": "Determine from current implementation and applicable lifecycle obligations."
@@ -412,7 +478,7 @@
       "requirement_digest": "68f4d0691af917a4ea314a0613cffcc5f50e221ec165f840c8d0dceea84fa161",
       "requirement_id": "AC-03",
       "requirement_text": "- AC-03 วิดีโอที่ render และ probe ผ่านต้องเปิดเป็น private draft และตรวจซ้ำด้วย digest เดิมได้โดยไม่ render ซ้ำ; ไฟล์เสียต้องไม่แสดงว่าสำเร็จ",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
@@ -438,7 +504,7 @@
       "requirement_digest": "493cc82694754f443a244f94c26dcf3c663dc1f13be9c9ec79ab1339259575a7",
       "requirement_id": "AC-04",
       "requirement_text": "- AC-04 ระบบต้องแยก mismatch ออกจาก unknown และใช้ภาพสินค้าจริงของ variant ที่ผ่านการตรวจเมื่อ fallback",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
@@ -462,7 +528,7 @@
       "requirement_digest": "527cbf6d53f59c901633784ddd8238b3c62ed5b58284cd0a43d3fe8f01a2acc0",
       "requirement_id": "AC-05",
       "requirement_text": "- AC-05 ระบบต้องผูกผลตรวจจริงกับ shot, timestamp, claim และหลักฐานสินค้า พร้อมจำกัดการซ่อมเฉพาะส่วนที่มีหลักฐาน",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [],
       "verification_method": "Full video scan, claim-to-evidence mapping and targeted repair integration tests"
@@ -486,7 +552,7 @@
       "requirement_digest": "2930d50212b19fb726d491618d3a225926a8831d94890bf70c541f8e9fd1cb72",
       "requirement_id": "AC-06",
       "requirement_text": "- AC-06 งานที่ล้มเหลวหรือล่าช้าต้องรักษา artifact และเครดิตที่มีอยู่ โดยไม่ให้ผลเก่าทับ revision ปัจจุบัน",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
@@ -510,7 +576,7 @@
       "requirement_digest": "1f9e98312a9d41715a83532b40c596d8c4ec3031291b2b05d95a312607215bde",
       "requirement_id": "AC-07",
       "requirement_text": "- AC-07 ทุกเส้นทางเผยแพร่ต้องตรวจ payload, destination และ artifact ล่าสุดก่อนเรียก provider พร้อมป้องกันการส่งซ้ำ; compliance assessment ของ direct Auto Review Reel/Photo เป็น advisory และไม่เพิ่มจุดบล็อกก่อนส่ง",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [],
       "verification_method": "Determine from current implementation and applicable lifecycle obligations."
@@ -534,7 +600,7 @@
       "requirement_digest": "7f862a09e2bed28221909b5a904b56ec969216e15a8cfba145d015172b5a0e26",
       "requirement_id": "AC-08",
       "requirement_text": "- AC-08 creative direction ต้องเลือกได้จากข้อมูลสินค้าและ capability โดยไม่เปลี่ยน eligibility หรือเพิ่มค่า provider โดยปริยาย",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
@@ -560,7 +626,7 @@
       "requirement_digest": "2c31e7c5290138f36ceda8d61077dad42cb897a461ecc57f7a18e7351611e1ab",
       "requirement_id": "AC-09",
       "requirement_text": "- AC-09 artifact และข้อมูลผู้ใช้ต้องคง tenant scope, private preview แยกจาก publish, และแสดงสถานะที่ตรงกับหลักฐาน",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
@@ -586,7 +652,7 @@
       "requirement_digest": "1ad6ee8c9546c1ee1765f5b1347893fa301ed977f772bbbff9f087fd7d5e0dc6",
       "requirement_id": "AC-10",
       "requirement_text": "- AC-10 metrics ต้องแสดง coverage และแยกข้อมูลยืนยันจาก user evidence; การไม่มี analytics ต้องไม่หยุดการผลิต",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
@@ -601,29 +667,183 @@
       "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L131",
       "blocker": null,
       "current_relevance": "CURRENT",
-      "evidence_freshness": "FRESH",
+      "evidence_freshness": "STALE",
       "evidence_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
-      "final_state": "PASS",
+      "final_state": "STALE_EVIDENCE",
       "implementation_evidence": [
         "apps/web/server/services/marketplaceAutoReviewReelsService.ts",
         "apps/web/server/services/marketplaceAutoReviewPhotoPostService.ts",
         "apps/web/server/services/marketplaceAutoReviewAffiliateCommentService.ts"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "None for this owner decision; continue remaining SPEC-328 acceptance criteria.",
+      "next_action": "Revalidate retained evidence against the current Spec and canonical revision.",
       "requirement_digest": "44c3fc61da66d0d1f175bed80680918697b2dac2662ca9d49dfbe5e512172137",
       "requirement_id": "REQ-0CD9BB377012",
       "requirement_text": "The user reported that both split-screen Reels and Photo Posts were being returned to drafts by the added `validateLegacyCommercialPublish` worker preflight, and later reported that the split-screen Reel published without its Affiliate first comment. For direct Auto Review Facebook Reel/Photo publishing and Affiliate first-comment delivery, this compliance preflight is removed: missing, unavailable, or rejected compliance assessments are advisory and must not block a user-initiated publish or comment. Keep the existing tenant/page authorization, Meta permission and token checks, private artifact integrity/type/dimension checks, duplicate protection, and provider reconciliation. Meta may still reject a request under its own platform rules; the application cannot guarantee acceptance by Facebook.",
-      "source_spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
       "successor_mapping": [],
       "verification_evidence": [
         "apps/web/server/services/__tests__/marketplaceAutoReviewAffiliateCommentService.test.ts",
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
       ],
       "verification_method": "Four focused Reel/Photo/Affiliate-comment service suites (46 tests), deployed runtime revision verification and public health check."
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L166"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L166",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "04976fae593c2d7511d9475012fe7fe7cd8b5c59f167f87dc9d7cf0136ff1ad0",
+      "requirement_id": "REQ-43CD33A599AB",
+      "requirement_text": "ใช้ product, selected cast, Drama Universe และชุดอ้างอิงเดียวกันสร้างและตรวจวิดีโอจริง 6 แบบ: Traditional Product Review baseline, Romantic Commerce, Comedy Commerce, Drama Tips & Knowledge, Lifestyle Commerce และ Emotional Story ตรวจคุณค่าความบันเทิง/ความรู้ ความเป็นธรรมชาติของบทสนทนา ความต่อเนื่องของ series/character/scene/wardrobe/voice ความถูกต้องของสินค้า ความเหมาะสมของ product exposure และความพร้อมของ Basket/Affiliate metadata ผลประเมินเป็น advisory และใช้พัฒนารอบถัดไป ไม่ใช่ release gate สำหรับการผลิตแต่ละคลิป",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L168"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L168",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "1226e3ba1ebd3d07d98af3595636113103297b634f47c866b0a0824d7b690f5e",
+      "requirement_id": "REQ-298371757003",
+      "requirement_text": "| ID | สถานการณ์ | หลักฐานที่ต้องตรวจได้ |",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L170"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L170",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "4b5da8ac0247da1c31e54aa2ce42d66ec2a7a70e71d68b839ef3cb98aa0bb8fc",
+      "requirement_id": "AC-11",
+      "requirement_text": "| AC-11 | Product Review, Tips & Knowledge และ Visual Entertainment ใช้สินค้า, cast, Page DNA และประวัติเดียวกัน โดยให้ LLM หา story opportunity | เห็นความต่างระหว่าง story-led formats กับ Traditional Product Review; hook, เหตุการณ์, บทสนทนา, visual direction และ product exposure สอดคล้องกับเรื่อง โดยไม่มี creative score/template มาหยุดการสร้าง |",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L171"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L171",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "ef7f6611525041a9415c7e86876d353bac43e869f9283071219b1cd7024c0e62",
+      "requirement_id": "AC-12",
+      "requirement_text": "| AC-12 | ใช้ Drama Universe เดิมกับ Romantic/Comedy/Knowledge/Lifestyle/Emotional story และ Visual Entertainment | มีหลักฐานว่า context และ reference เดิมไหลจาก planner ไปยัง image/video prompts และ rendered video; ตัวละครไม่ถูกบังคับให้พูดหรืออยู่ทุกช็อต เพลงใช้ได้เมื่อมีสิทธิ์ และไม่มีกราฟิก/ฉากใหม่ที่หลุดจากเรื่องโดยไม่มีเหตุผล |",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L172"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L172",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "28ad9cc12f77deae6d6abdbb864b82373786361f8ae96ba4021e80d6ac852993",
+      "requirement_id": "AC-13",
+      "requirement_text": "| AC-13 | Auto Review full-video run จากการเริ่มงานจน final render | เดินผ่าน planning, image/video generation, audio/assembly และ final render โดยไม่มี creative approval ระหว่างขั้น; ได้ private playable video ให้ตรวจเป็นจุดสุดท้าย; ป้องกันค่าใช้จ่ายซ้ำและไม่ auto-publish |",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L173"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L173",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "d203d44e4b5e7d70d0b46b04c94b61d425e902fc7dd2801d09b58209f0709b22",
+      "requirement_id": "AC-14",
+      "requirement_text": "| AC-14 | สร้างวิดีโอจริงทั้ง 6 แบบเดิม และ Visual Entertainment อีก 1 แบบด้วย product/cast/universe ชุดเดียวกัน | เก็บ run ID, prompt/plan revision, render artifact reference และผลประเมินเรื่อง, knowledge, drama continuity, product truth/integration, audio/rights, Basket/Affiliate พร้อมแยก PASS/PARTIAL/FAIL/BLOCKED/NOT TESTED ตามหลักฐานจริง; ผลประเมินไม่ block pipeline |",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+    },
+    {
+      "applicability": "UNASSESSED",
+      "authority_refs": [
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L175"
+      ],
+      "authority_source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md#L175",
+      "blocker": null,
+      "current_relevance": "UNASSESSED",
+      "evidence_freshness": "UNKNOWN",
+      "evidence_sha": null,
+      "final_state": "OPEN",
+      "implementation_evidence": [],
+      "implementation_status": "UNVERIFIED",
+      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "requirement_digest": "30f31415dde8bb0c4dce3421e5dc3fe2b8c8e4085b555134313ebe38b70bfc8e",
+      "requirement_id": "REQ-34C2705F0D07",
+      "requirement_text": "ข้อกำหนดใน amendment นี้เป็นส่วนหนึ่งของ SPEC-328 และมีลำดับเหนือ creative advice หรือ guard เชิงรูปแบบที่ขัดกันในเอกสารก่อนหน้า การเปลี่ยนต้อง reuse pipeline/worker jobs/media/render/storage เดิม และดำเนินต่อจาก implementation ที่ค้างอยู่โดยเก็บรักษา worktree changes อื่น",
+      "source_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+      "successor_mapping": [],
+      "verification_evidence": [],
+      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
     }
   ],
   "schema_version": 1,
-  "spec_digest": "cd5a5bea82ccede23c57819fa1fb9d6bc60514a56fa1d467e93806dde9fc25a8",
+  "spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
   "spec_id": "328"
 }

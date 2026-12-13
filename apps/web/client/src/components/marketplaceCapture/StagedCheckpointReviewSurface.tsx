@@ -110,13 +110,13 @@ export function StagedCheckpointReviewSurface(props: {
       message === "staged_image_result_not_approved" ||
       message === "staged_image_artifact_missing"
     ) {
-      return 'ยังไม่มีภาพสำหรับช็อตนี้ — กรุณารอให้ระบบสร้างภาพเสร็จ แล้วค่อยสร้างวิดีโอ';
+      return 'ตรวจภาพช็อตนี้แล้วกด "ตรวจแล้ว ใช้ภาพนี้" หรือสร้างภาพใหม่ก่อนทำต่อ';
     }
     if (message.startsWith("staged_video_prompt_requires_approved_image")) {
       return "ต้องมีภาพเริ่มต้นที่สร้างเสร็จก่อนจึงจะตรวจจับคนหรือจับคู่ผู้พูดได้";
     }
     if (message === "staged_product_fidelity_review_required") {
-      return "ตรวจภาพสินค้าในช็อตนี้ หรือสร้างภาพใหม่หากสินค้าไม่ตรง ก่อนสร้างวิดีโอ";
+      return "มีคำเตือนประกอบภาพสินค้า เลือกใช้ภาพต่อหรือสร้างภาพใหม่ได้";
     }
     if (message === "staged_product_reference_selection_required") {
       return "ระบบจะใช้ภาพหลักและทำงานต่ออัตโนมัติแล้ว กรุณารอสถานะคิวงานอัปเดต";
@@ -259,10 +259,12 @@ export function StagedCheckpointReviewSurface(props: {
     resumeAutoContinuationProcedure?.useMutation
       ? resumeAutoContinuationProcedure.useMutation({
           ...mutationOptions,
-          onSuccess: () => {
+          onSuccess: result => {
             setActionError(null);
             setActionNotice(
-              "รับคำสั่งทำต่อจาก Run เดิมแล้ว ระบบจะตรวจงานที่ยังขาดและอัปเดตความคืบหน้าให้อัตโนมัติ"
+              result?.status === "awaiting_user_review"
+                ? "ภาพสร้างแล้ว กรุณาเลือกใช้หรือสร้างใหม่แยกตามช็อต ระบบจะเดินต่อเมื่อคุณเลือกครบ"
+                : "รับคำสั่งทำต่อจาก Run เดิมแล้ว ระบบจะตรวจงานที่ยังขาดและอัปเดตความคืบหน้าให้อัตโนมัติ"
             );
             props.onAutoContinuationResumed?.();
             void stateQuery.refetch();
@@ -637,10 +639,6 @@ export function StagedCheckpointReviewSurface(props: {
   const onRetry = (input: StagedCheckpointRetry) => {
     if (!requireStateDigest()) return;
     if (input.stage === "story") {
-      if (input.autoContinue && !input.imageModel) {
-        setActionError("กรุณาเลือกโมเดลภาพก่อนเริ่ม Auto Review");
-        return;
-      }
       redraftMutation.mutate({
         runId,
         expectedStateDigest: stateDigest,
@@ -648,10 +646,12 @@ export function StagedCheckpointReviewSurface(props: {
         notes: input.notes || undefined,
         model: input.model || undefined,
         selectedConcept: input.selectedConcept,
-        ...(input.autoContinue && input.imageModel
+        ...(input.autoContinue
           ? {
               autoContinuation: {
-                imageModel: input.imageModel,
+                ...(input.imageModel?.trim()
+                  ? { imageModel: input.imageModel.trim() }
+                  : {}),
                 ...(input.promptModel
                   ? { promptModel: input.promptModel }
                   : {}),

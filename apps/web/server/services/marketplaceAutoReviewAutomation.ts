@@ -18,21 +18,27 @@ import {
 import { stagedMetadataStateDigest } from "./marketplaceAutoReviewStagedCheckpointOperations";
 import { transitionStagedCheckpoint } from "./marketplaceAutoReviewStagedCheckpointService";
 import { getCachedPublicAppUrl } from "./appRuntimeConfig";
-import { getStagedDialogueSpeakerLabels, removeStagedMinorDialogueLines, type StagedCastMember } from "./marketplaceAutoReviewStoryArcPlanner";
+import { readMarketplacePrivateRenderDraft } from "./marketplaceAutoReviewPrivateRenderDraft";
+import {
+  getStagedDialogueSpeakerLabels,
+  removeStagedMinorDialogueLines,
+  type StagedCastMember,
+  type StagedStoryArcPlan,
+  type StagedStoryConceptOption,
+} from "./marketplaceAutoReviewStoryArcPlanner";
+import { findConfirmedStagedReviewConcept } from "./marketplaceAutoReviewUsedConcepts";
 import {
   approveStagedAutoReviewCheckpoint,
   buildStagedApprovalExpectation,
   detectStagedAutoReviewShotPeople,
   generateStagedAutoReviewShotPrompt,
+  redraftStagedAutoReviewPlan,
   startStagedAutoReviewBulkGeneration,
 } from "./marketplaceAutoReviewStagedCheckpointRouterService";
 import { shouldQueueMarketplaceBasicVideo } from "./marketplaceAutoReviewBasicVideo";
 import { enqueueMarketplaceAutoReviewWorkerJob, findMarketplaceAutoReviewWorkerJobByIdempotencyKey } from "./marketplaceAutoReviewWorkerJob";
 import { removeMarketplaceViewerSideLabels } from "./marketplaceAutoReviewVideoPromptSkillRunner";
-import {
-  getStagedProductFidelity,
-  isStagedProductFrameBlocked,
-} from "@shared/marketplaceAutoReview/stagedProductFidelity";
+import { getStagedProductFidelity } from "@shared/marketplaceAutoReview/stagedProductFidelity";
 
 const ACTIVE_WORKER_STATUSES = [
   "pending",
@@ -62,6 +68,7 @@ type AutoContinuationStage =
   | "images"
   | "speaker_matching"
   | "video_prompts"
+  | "video_generation"
   | "complete";
 
 type AutoContinuationStatus = "running" | "paused_error" | "completed";
@@ -113,6 +120,7 @@ function continuationFromRun(run: RunRow): AutoContinuation | null {
       "images",
       "speaker_matching",
       "video_prompts",
+      "video_generation",
       "complete",
     ].includes(String(continuation.stage))
   ) {
@@ -384,12 +392,6 @@ export async function resumeStagedAutoReviewAutomation(input: {
   if (continuation.updatedAt !== input.expectedContinuationUpdatedAt) {
     throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
   }
-  if (continuation.errorCode === "automatic_model_unavailable") {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message: "staged_auto_continuation_model_unavailable",
-    });
-  }
   if (
     !canManuallyResumeMarketplaceAutoContinuation({
       stage: continuation.stage,
@@ -440,7 +442,11 @@ export async function resumeStagedAutoReviewAutomation(input: {
   const nextAttempt = previousAttempt + 1;
   const now = new Date();
   const nowIso = now.toISOString();
+  // Resuming the automation is not approval of generated images. Each
+  // image_result checkpoint must be explicitly accepted or regenerated from
+  // its own review controls before the continuation can use it.
   const resumedWorkerJobIds = { ...record(continuation.workerJobIds) };
+  delete resumedWorkerJobIds.acceptedImageResultsByShot;
   if (
     continuation.stage === "speaker_matching" &&
     continuation.errorCode === "speaker_matching_failed"
@@ -543,6 +549,70 @@ export async function resumeStagedAutoReviewAutomation(input: {
     ? continuationFromRun(latestRun)
     : null;
   if (latestContinuation?.status === "paused_error") {
+    if (
+      latestContinuation.stage === "images" &&
+      latestContinuation.errorCode === "image_results_incomplete"
+    ) {
+      return {
+        runId: run.id,
+        status: "awaiting_user_review" as const,
+        stage: "images" as const,
+        manualResumeAttempt: nextAttempt,
+      };
+    }
+    if (
+      latestContinuation.stage === "story_draft" &&
+      [
+        "story_draft_job_missing",
+        "story_draft_failed",
+        "story_draft_incomplete",
+      ].includes(String(latestContinuation.errorCode)) &&
+      latestRun
+    ) {
+      const latestMetadata = record(latestRun.metadataJson);
+      const latestPipeline = record(latestMetadata.stagedPipeline);
+      const stagedPlan = record(latestPipeline.plan) as unknown as StagedStoryArcPlan;
+      const selectedConcept =
+        findConfirmedStagedReviewConcept(stagedPlan) ??
+        stagedPlan.conceptOptions?.find(
+          option => option.conceptId === stagedPlan.selectedConceptId
+        );
+      if (!selectedConcept) {
+        throw new TRPCError({
+          code: "PRECONDITION_FAILED",
+          message: "staged_story_concept_selection_required",
+        });
+      }
+      const latestReferenceAnchors = record(latestMetadata.referenceAnchors);
+      const retry = await redraftStagedAutoReviewPlan({
+        runId: run.id,
+        expectedStateDigest: stagedMetadataStateDigest(latestMetadata),
+        idempotencyKey: continuationKey(
+          run.id,
+          latestContinuation.planRevision,
+          "story-draft-recovery",
+          nextAttempt
+        ),
+        ...(text(latestReferenceAnchors.storyPlanningModel)
+          ? { model: text(latestReferenceAnchors.storyPlanningModel) }
+          : {}),
+        selectedConcept: selectedConcept as StagedStoryConceptOption,
+        autoContinuation: {
+          imageModel: continuation.imageModel,
+          ...(continuation.promptModel
+            ? { promptModel: continuation.promptModel }
+            : {}),
+        },
+        auth: { userId: input.userId, tenantId },
+      });
+      return {
+        runId: run.id,
+        status: "resumed" as const,
+        stage: "story_draft" as const,
+        manualResumeAttempt: nextAttempt,
+        workerJobId: retry.workerJobId,
+      };
+    }
     const diagnosticCode =
       latestContinuation.errorDiagnosticCode ??
       latestContinuation.errorCode ??
@@ -735,8 +805,7 @@ function imageResultApproved(
   return Boolean(
     text(shot.imageArtifactHash) &&
     text(shot.imageArtifactUrl) &&
-    checkpoint?.contentHash === shot.imageArtifactHash &&
-    !isStagedProductFrameBlocked(shot, true)
+    checkpoint?.contentHash === shot.imageArtifactHash
   );
 }
 
@@ -798,10 +867,9 @@ function prepareAutomaticImageResults(
     if (!contentHash || !text(shot.imageArtifactUrl) || checkpoint?.contentHash !== contentHash) {
       return null;
     }
-    // Auto continuation is intentionally allowed to move on when product
-    // fidelity QA flags a frame. Keep the QA result on the shot for review,
-    // but do not strand speaker matching and video-prompt creation here.
-    // Actual video generation remains blocked by the product-fidelity gate.
+    // Auto-continuation is the user's explicit instruction to finish the video.
+    // Approve this exact generated artifact only after its hash, URL, model,
+    // provider, safety verdict, and reference manifest all match.
     const approved = approveAutomaticResult(
       checkpoint, storyboard.referenceManifestHash, userId, approvedAt
     );
@@ -928,9 +996,8 @@ async function recoverVideoPromptsWithViewerSideLabels(input: {
   if (planRevision !== automation.planRevision) return;
   if (allPromptsReady(shots, reviewCheckpoints, "video")) {
     await saveContinuation(db, run, automation, {
-      status: "completed",
-      stage: "complete",
-      completedAt: new Date().toISOString(),
+      status: "running",
+      stage: "video_generation",
       errorCode: undefined,
       errorDiagnosticCode: undefined,
       failedAt: undefined,
@@ -1058,6 +1125,27 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   const automation = continuationFromRun(run);
   if (!automation) return;
   const persisted = record(run.metadataJson);
+  if (automation.status === "running" && automation.stage === "video_generation") {
+    const draft = readMarketplacePrivateRenderDraft(
+      persisted.privateRenderDraft,
+      text(run.renderJobId ?? persisted.renderJobId)
+    );
+    const result = record(run.resultJson);
+    if (
+      run.status === "completed" &&
+      Boolean(draft?.outputUrl || text(persisted.renderUrl) || text(result.outputUrl))
+    ) {
+      await updateContinuation(db, input, () => ({
+        status: "completed",
+        stage: "complete",
+        completedAt: new Date().toISOString(),
+        errorCode: undefined,
+        errorDiagnosticCode: undefined,
+        failedAt: undefined,
+      }));
+      return;
+    }
+  }
   const hasSubmittedMedia = Object.values(record(record(persisted.stagedPipeline).tasks))
     .some(task => ["pending", "processing", "submitted", "waiting_external"].includes(text(record(task).status)));
   if (!hasSubmittedMedia && shouldQueueMarketplaceBasicVideo({
@@ -1152,6 +1240,27 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   const checkpoints = metadata.stagedSequentialStoryboard
     .reviewCheckpoints as Array<Record<string, any>>;
 
+  if (
+    automation.status === "running" &&
+    ["speaker_matching", "video_prompts"].includes(automation.stage)
+  ) {
+    const storyboard = prepareAutomaticImageResults(
+      metadata.stagedSequentialStoryboard,
+      run.userId,
+      new Date().toISOString()
+    );
+    if (
+      storyboard &&
+      buildProductionStableHash(storyboard) !==
+        buildProductionStableHash(metadata.stagedSequentialStoryboard)
+    ) {
+      await saveContinuation(db, run, automation, {}, {
+        stagedSequentialStoryboard: storyboard,
+      });
+      return;
+    }
+  }
+
   if (pausedAtVideoPrompts) {
     await recoverVideoPromptsWithViewerSideLabels({
       db,
@@ -1194,7 +1303,9 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       );
       const approvedAt = new Date().toISOString();
       const storyboard = imageWorkInFlight ? null : prepareAutomaticImageResults(
-        currentStoryboard, run.userId, approvedAt
+        currentStoryboard,
+        run.userId,
+        approvedAt
       );
       if (storyboard) {
         let planReview = metadata.planReview;
@@ -1539,6 +1650,25 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       const missingImageShots = shots.filter(shot =>
         !text(shot.imageArtifactHash) || !text(shot.imageArtifactUrl)
       );
+      if (missingImageShots.length === 0) {
+        const storyboard = prepareAutomaticImageResults(
+          metadata.stagedSequentialStoryboard,
+          run.userId,
+          new Date().toISOString()
+        );
+        if (storyboard) {
+          await saveContinuation(db, run, automation, {
+            status: "running",
+            stage: "speaker_matching",
+            errorCode: undefined,
+            errorDiagnosticCode: undefined,
+            failedAt: undefined,
+          }, { stagedSequentialStoryboard: storyboard });
+          return;
+        }
+        await pauseContinuation(db, input, "image_result_integrity_unavailable");
+        return;
+      }
       const taskStates = imageTaskStates(rawMetadata, missingImageShots);
       const recoveryAttempt = Number(
         record(automation.workerJobIds)
@@ -1555,22 +1685,6 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       const imageJob = await getJobByKey(db, input.tenantId, key);
       if (imageJob && isActiveJob(imageJob.status)) return;
       if (
-        manualResumeAttempt === 0 &&
-        !imageJob &&
-        taskStates.some(({ task }) =>
-          ["failed", "cancelled", "canceled", "expired"].includes(
-            text(task.status)
-          )
-        )
-      ) {
-        await pauseContinuation(db, input, "image_generation_failed");
-        return;
-      }
-      if (imageJob && isFailedJob(imageJob.status)) {
-        await pauseContinuation(db, input, "image_generation_failed");
-        return;
-      }
-      if (
         taskStates.some(({ task }) =>
           TASK_IN_FLIGHT_STATUSES.has(text(task.status))
         )
@@ -1578,23 +1692,30 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         return;
       }
       if (await hasActiveAdvanceJob(db, input.tenantId, input.runId)) return;
-      if (
-        (imageJob && isSucceededJob(imageJob.status)) ||
-        (!imageJob &&
-          manualResumeAttempt === 0 &&
-          taskStates.some(({ task }) => text(task.status) === "completed"))
-      ) {
-        await pauseContinuation(db, input, "image_results_incomplete");
+      const imageRetryRequired = Boolean(
+        (imageJob && (isFailedJob(imageJob.status) || isSucceededJob(imageJob.status))) ||
+        taskStates.some(({ task }) =>
+          ["failed", "cancelled", "canceled", "expired", "completed"].includes(text(task.status))
+        )
+      );
+      const imageRetryAttempts = Number(
+        record(automation.workerJobIds).imageResultRecoveryAttempts ?? 0
+      );
+      if (imageRetryRequired && imageRetryAttempts >= 2) {
+        await pauseContinuation(db, input, "image_generation_failed");
         return;
       }
-      if (missingImageShots.length === 0) {
-        await pauseContinuation(db, input, "image_results_incomplete");
-        return;
-      }
+      const generationAttempt = imageRetryRequired ? imageRetryAttempts + 1 : 0;
+      const generationKey = continuationKey(
+        input.runId,
+        automation.planRevision,
+        generationAttempt > 0 ? `images-result-recovery-${generationAttempt}` : "images",
+        manualResumeAttempt
+      );
       const result = await startStagedAutoReviewBulkGeneration({
         runId: input.runId,
         expectedStateDigest: stagedMetadataStateDigest(metadata),
-        idempotencyKey: key,
+        idempotencyKey: generationKey,
         targets: missingImageShots.map(shot => ({
           shotId: Number(shot.shotId),
           stage: "image" as const,
@@ -1606,6 +1727,9 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         workerJobIds: {
           ...record(current.workerJobIds),
           images: result.workerJobId,
+          ...(generationAttempt > 0
+            ? { imageResultRecoveryAttempts: generationAttempt }
+            : {}),
         },
       }));
       return;
@@ -1774,11 +1898,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
 
     if (automation.stage === "video_prompts") {
       if (allPromptsReady(shots, checkpoints, "video")) {
-        await updateContinuation(db, input, () => ({
-          status: "completed",
-          stage: "complete",
-          completedAt: new Date().toISOString(),
-        }));
+        await updateContinuation(db, input, () => ({ stage: "video_generation" }));
         return;
       }
       const missingShots = missingApprovedVideoPromptShots(shots, checkpoints);
@@ -1874,6 +1994,96 @@ export async function reconcileStagedAutoReviewAutomation(input: {
           },
         }));
       }
+      return;
+    }
+
+    if (automation.stage === "video_generation") {
+      const videoModel = text(rawMetadata.videoModel);
+      if (!videoModel) {
+        await pauseContinuation(db, input, "automatic_model_unavailable");
+        return;
+      }
+      const missingVideoShots = shots.filter(
+        shot => !text(shot.videoArtifactHash) || !text(shot.videoArtifactUrl)
+      );
+      if (missingVideoShots.length === 0) {
+        // The staged advance worker owns provider reconciliation, audio, and
+        // final assembly. Keep the continuation open until it stores a
+        // playable final render artifact.
+        if (!await hasActiveAdvanceJob(db, input.tenantId, input.runId)) {
+          const advanceWindow = Math.floor(Date.now() / 120_000);
+          await enqueueMarketplaceAutoReviewWorkerJob({
+            ...input,
+            idempotencyKey: continuationKey(
+              input.runId,
+              automation.planRevision,
+              `video-ready-advance-${advanceWindow}`
+            ),
+            operation: { operation: "advance_run", runId: input.runId },
+            priority: 40,
+          });
+        }
+        await updateContinuation(db, input, current => ({
+          workerJobIds: {
+            ...record(current.workerJobIds),
+            videoArtifactsReadyAt:
+              record(current.workerJobIds).videoArtifactsReadyAt ??
+              new Date().toISOString(),
+          },
+        }));
+        return;
+      }
+      const videoTasks = record(record(rawMetadata.stagedPipeline).tasks);
+      if (missingVideoShots.some(shot =>
+        TASK_IN_FLIGHT_STATUSES.has(text(record(videoTasks[`video:${shot.shotId}`]).status))
+      )) return;
+      if (await hasActiveAdvanceJob(db, input.tenantId, input.runId)) return;
+
+      const recoveryAttempts = Number(
+        record(automation.workerJobIds).videoGenerationRecoveryAttempts ?? 0
+      );
+      const previousJobId = text(record(automation.workerJobIds).videos);
+      const previousJob = previousJobId
+        ? await getJobById(db, input.tenantId, previousJobId)
+        : null;
+      const retryRequired = Boolean(
+        previousJob && !isActiveJob(previousJob.status) ||
+        missingVideoShots.some(shot =>
+          ["failed", "cancelled", "canceled", "expired", "completed"].includes(
+            text(record(videoTasks[`video:${shot.shotId}`]).status)
+          )
+        )
+      );
+      const retryLimit = 2 + manualResumeAttempt * 2;
+      if (retryRequired && recoveryAttempts >= retryLimit) {
+        await pauseContinuation(db, input, "video_generation_failed");
+        return;
+      }
+      const attempt = retryRequired ? recoveryAttempts + 1 : 0;
+      const idempotencyKey = continuationKey(
+        input.runId,
+        automation.planRevision,
+        attempt > 0 ? `video-generation-recovery-${attempt}` : "video-generation",
+        manualResumeAttempt
+      );
+      const result = await startStagedAutoReviewBulkGeneration({
+        runId: input.runId,
+        expectedStateDigest: stagedMetadataStateDigest(metadata),
+        idempotencyKey,
+        targets: missingVideoShots.map(shot => ({
+          shotId: Number(shot.shotId),
+          stage: "video" as const,
+          model: videoModel,
+        })),
+        auth: { userId: input.userId, tenantId: input.tenantId },
+      });
+      await updateContinuation(db, input, current => ({
+        workerJobIds: {
+          ...record(current.workerJobIds),
+          videos: result.workerJobId,
+          ...(attempt > 0 ? { videoGenerationRecoveryAttempts: attempt } : {}),
+        },
+      }));
       return;
     }
   } catch (error) {

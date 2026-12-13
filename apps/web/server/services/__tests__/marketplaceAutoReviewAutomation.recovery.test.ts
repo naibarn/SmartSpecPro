@@ -131,11 +131,53 @@ function imageResultRun(status: "running" | "paused_error" | null) {
 }
 
 describe("automatic image results", () => {
+  it("continues with the exact generated image without waiting for a creative review", async () => {
+    vi.clearAllMocks();
+    const { auth, db, row } = imageResultRun("running");
+    // Older resumes recorded this map. Auto-continuation approves the exact
+    // integrity-matched artifact and ignores this stale field.
+    row.metadataJson.stagedPipeline.autoContinuation.workerJobIds = {
+      acceptedImageResultsByShot: {
+        "1": {
+          imageArtifactHash: "current-image",
+          acceptedByUserId: 7,
+        },
+      },
+    };
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      stage: "speaker_matching",
+    });
+    expect(row.metadataJson.stagedSequentialStoryboard.shots[0]).toMatchObject({
+      state: "image_result_approved",
+      imageArtifactHash: "current-image",
+    });
+    expect(row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints[0]).toMatchObject({
+      state: "approved",
+      contentHash: "current-image",
+      approvedHash: "current-image",
+      approvedByUserId: 7,
+    });
+    expect(detectStagedAutoReviewShotPeople).not.toHaveBeenCalled();
+  });
+
   it.each(["running", "paused_error"] as const)(
-    "uses the existing image and reaches video prompts from a %s continuation",
+    "uses image checkpoints and reaches video generation from a %s continuation",
     async status => {
       vi.clearAllMocks();
       const { auth, db, row } = imageResultRun(status);
+      Object.assign(
+        row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints[0],
+        {
+          state: "approved",
+          approvedHash: "current-image",
+          approvedByUserId: 7,
+          approvedAt: "2026-11-29T03:00:00.000Z",
+        }
+      );
       const tick = () => reconcileStagedAutoReviewAutomation({ ...auth, db });
       const storyboard = () => row.metadataJson.stagedSequentialStoryboard;
       const continuation = () => row.metadataJson.stagedPipeline.autoContinuation;
@@ -185,7 +227,7 @@ describe("automatic image results", () => {
       }));
 
       await tick();
-      expect(continuation()).toMatchObject({ status: "completed", stage: "complete" });
+      expect(continuation()).toMatchObject({ status: "running", stage: "video_generation" });
       expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
     }
   );
@@ -219,6 +261,15 @@ describe("automatic image results", () => {
       planRevision: 3,
       storyPlanHash: "edited-story",
     });
+    Object.assign(
+      metadata.stagedSequentialStoryboard.reviewCheckpoints[0],
+      {
+        state: "approved",
+        approvedHash: "current-image",
+        approvedByUserId: 7,
+        approvedAt: "2026-11-29T03:00:00.000Z",
+      }
+    );
     Object.assign(metadata.stagedSequentialStoryboard, {
       planRevision: 3,
       storyPlanHash: "edited-story",

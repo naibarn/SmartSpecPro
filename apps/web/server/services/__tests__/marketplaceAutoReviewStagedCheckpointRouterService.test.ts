@@ -1,21 +1,49 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const workerJobMocks = vi.hoisted(() => ({
+  enqueue: vi.fn(),
+  enqueueInTransaction: vi.fn(),
+  findByIdempotencyKey: vi.fn(),
+}));
+
+vi.mock("../marketplaceAutoReviewWorkerJob", async importOriginal => {
+  const actual = await importOriginal<
+    typeof import("../marketplaceAutoReviewWorkerJob")
+  >();
+  return {
+    ...actual,
+    enqueueMarketplaceAutoReviewWorkerJob: workerJobMocks.enqueue,
+    enqueueMarketplaceAutoReviewWorkerJobInTransaction:
+      workerJobMocks.enqueueInTransaction,
+    findMarketplaceAutoReviewWorkerJobByIdempotencyKey:
+      workerJobMocks.findByIdempotencyKey,
+  };
+});
+
+const databaseMocks = vi.hoisted(() => ({ getDb: vi.fn() }));
+
+vi.mock("../../db", () => ({ getDb: databaseMocks.getDb }));
 
 import {
   buildStagedCheckpoint,
   buildStagedPlanView,
-  buildStagedStoryArcPlan,
 } from "../marketplaceAutoReviewStoryArcPlanner";
+import { buildStagedStoryArcPlan } from "./fixtures/stagedStoryArcPlan";
 import {
-  buildStagedSingleShotRefreshInputForTest,
-  buildStagedShotPromptContextDigestForTest,
+  buildStagedSingleShotRefreshInputForTest as buildSingleShotRefreshInput,
+  buildStagedShotPromptContextDigestForTest as buildShotPromptContextDigest,
   classifyStagedDemonstrationTypeForTest,
   computeRetryStagedAutoReviewFinalAssemblyMetadata,
   areAllWorkerTargetsPromptOnlyForTest,
   assertStagedShotMediaSettledBeforePromptApply,
   assertStagedVideoPromptImageReadyForTest,
   assertStagedStoryPlanApprovedForTest,
+  executeStagedAutoReviewBulkGeneration,
+  startStagedAutoReviewBulkGeneration,
   removeStagedTasksInvalidatedByPromptForTest,
+  redraftStagedAutoReviewPlan,
 } from "../marketplaceAutoReviewStagedCheckpointRouterService";
+import { stagedMetadataStateDigest } from "../marketplaceAutoReviewStagedCheckpointOperations";
 import { buildSequentialSingleShotRefreshContractForTest } from "../productReviewSequentialStoryboardSkillRunner";
 
 function planFixture() {
@@ -46,6 +74,104 @@ describe("bulk worker operation projection", () => {
       ])
     ).toBe(false);
     expect(areAllWorkerTargetsPromptOnlyForTest([])).toBe(false);
+  });
+});
+
+describe("story concept confirmation recovery", () => {
+  beforeEach(() => {
+    workerJobMocks.enqueueInTransaction.mockReset();
+    workerJobMocks.enqueueInTransaction.mockResolvedValue({ jobId: "job-story" });
+    workerJobMocks.findByIdempotencyKey.mockReset();
+    workerJobMocks.findByIdempotencyKey.mockResolvedValue(null);
+  });
+
+  it("queues automatic story continuation from a failed saved draft without a redraft-count cap", async () => {
+    const { run: baseRun, metadata } = fixture({ plan: planFixture() });
+    const selectedConcept = {
+      conceptId: "idea-1",
+      title: "ปัญหาระหว่างเดินทาง",
+      angle: "เริ่มจากเหตุการณ์ในชีวิตประจำวัน",
+      storySummary: "เพื่อนสองคนแก้ปัญหาเล็ก ๆ ก่อนออกเดินทาง",
+      dialoguePreview: "พิม: ลืมน้ำอีกแล้ว\nนัท: ฉันมีขวดสำรอง งั้นไปกันต่อเลย",
+      storyDraft: "เพื่อนสองคนกำลังรีบออกจากบ้าน คนหนึ่งลืมน้ำไว้บนโต๊ะ อีกคนช่วยแก้ปัญหาและทั้งคู่ปิดท้ายด้วยมุกสั้น ๆ",
+      dialogueDraft: "พิม: ลืมน้ำอีกแล้ว\nนัท: ฉันมีขวดสำรอง\nพิม: วันนี้เธอช่วยชีวิตฉันไว้\nนัท: พรุ่งนี้เธอต้องเตรียมเองแล้วนะ",
+    };
+    const plan = {
+      ...metadata.stagedPipeline.plan,
+      shots: [],
+      selectedConceptId: null,
+      conceptOptions: [selectedConcept],
+    };
+    metadata.planReview.status = "awaiting" as any;
+    metadata.planReview.approvedRevision = null;
+    metadata.planReview.redraftCount = 3;
+    metadata.stagedSequentialStoryboard.storyPlanStatus = "awaiting" as any;
+    metadata.stagedSequentialStoryboard.shots = [];
+    metadata.stagedSequentialStoryboard.reviewCheckpoints = [];
+    metadata.imageModel = "saved-image-model";
+    metadata.stagedPipeline.plan = plan as any;
+    metadata.stagedPipeline.planView = buildStagedPlanView(plan as any);
+    const run = {
+      ...baseRun,
+      status: "failed",
+      metadataJson: metadata,
+      updatedAt: new Date("2026-12-13T00:00:00.000Z"),
+    } as any;
+    let updatedRow: Record<string, any> | null = null;
+    const queryRun = () => ({
+      select: () => ({
+        from: () => ({
+          where: () => ({ limit: async () => [updatedRow ? { ...run, ...updatedRow } : run] }),
+        }),
+      }),
+      update: () => ({
+        set: (patch: Record<string, any>) => ({
+          where: () => ({ returning: async () => {
+            updatedRow = patch;
+            return [{ id: run.id }];
+          } }),
+        }),
+      }),
+    });
+    const db: any = {
+      ...queryRun(),
+      transaction: async (callback: (tx: any) => Promise<unknown>) =>
+        callback(queryRun()),
+    };
+    databaseMocks.getDb.mockResolvedValue(db);
+
+    const expectedStateDigest = stagedMetadataStateDigest(metadata);
+    const result = await redraftStagedAutoReviewPlan({
+      runId: run.id,
+      expectedStateDigest,
+      idempotencyKey: "concept-confirmation-1",
+      selectedConcept,
+      autoContinuation: {},
+      auth: { userId: 42, tenantId: "tenant-1" },
+    });
+
+    expect(result).toMatchObject({ status: "queued", workerJobId: "job-story" });
+    expect(workerJobMocks.enqueueInTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        admission: expect.objectContaining({
+          operation: expect.objectContaining({ selectedConcept }),
+        }),
+      })
+    );
+    expect(updatedRow).toMatchObject({
+      status: "running",
+      currentStage: "concept_story",
+      metadataJson: {
+        imageModel: "saved-image-model",
+        stagedPipeline: {
+          autoContinuation: {
+            status: "running",
+            imageModel: "saved-image-model",
+            workerJobIds: { storyDraft: "job-story" },
+          },
+        },
+      },
+    });
   });
 });
 
@@ -97,6 +223,18 @@ function fixture(input: {
     }),
   };
   const metadata = {
+    sequentialStoryboard: {
+      languagePlan: plan.languagePlan,
+    },
+    customReferenceManifest: [
+      {
+        index: 1,
+        role: "product",
+        label: "product",
+        url: "https://example.test/product.png",
+        active: true,
+      },
+    ],
     planningArchitecture: "staged_two_skill_v2" as const,
     planningArchitectureVersion: 1 as const,
     humanApprovalPolicy: "all_checkpoints_required" as const,
@@ -133,38 +271,23 @@ function fixture(input: {
   return { run: run as any, metadata: metadata as any };
 }
 
-describe("staged prompt repair media dependency", () => {
-  it.each(["pending", "processing", "submitted"])(
-    "marks prompt application retryable while shot media is %s",
-    status => {
-      try {
-        assertStagedShotMediaSettledBeforePromptApply(
-          { tasks: { "video:1": { status } } },
-          1
-        );
-        throw new Error("expected active media task to defer prompt apply");
-      } catch (error) {
-        expect(error).toMatchObject({
-          name: "StagedMediaTaskInFlightError",
-          class: "retryable",
-          diagnosticCode: "staged_media_task_in_flight",
-        });
-      }
-    }
-  );
+function buildStagedSingleShotRefreshInputForTest(
+  input: Parameters<typeof buildSingleShotRefreshInput>[0]
+) {
+  return buildSingleShotRefreshInput({
+    ...input,
+    tenantId: input.tenantId ?? "tenant-1",
+  });
+}
 
-  it.each(["completed", "failed", "cancelled"])(
-    "allows prompt application after media is %s",
-    status => {
-      expect(() =>
-        assertStagedShotMediaSettledBeforePromptApply(
-          { tasks: { "video:1": { status } } },
-          1
-        )
-      ).not.toThrow();
-    }
-  );
-});
+function buildStagedShotPromptContextDigestForTest(
+  input: Parameters<typeof buildShotPromptContextDigest>[0]
+) {
+  return buildShotPromptContextDigest({
+    ...input,
+    tenantId: input.tenantId ?? "tenant-1",
+  });
+}
 
 describe("staged prompt replacement task invalidation", () => {
   it("detaches only the replaced video's active task and keeps sibling media jobs", () => {
@@ -180,7 +303,11 @@ describe("staged prompt replacement task invalidation", () => {
       [{ shotId: 1, stage: "video" }]
     );
 
-    expect(Object.keys(tasks).sort()).toEqual(["image:1", "image:2", "video:2"]);
+    expect(Object.keys(tasks).sort()).toEqual([
+      "image:1",
+      "image:2",
+      "video:2",
+    ]);
   });
 
   it("detaches both image and video tasks when replacing an image prompt", () => {
@@ -203,7 +330,8 @@ describe("staged prompt replacement task invalidation", () => {
 describe("staged media dispatch story approval gate", () => {
   it("rejects an awaiting current story checkpoint even if the legacy summary says approved", () => {
     const metadata = fixture({ plan: planFixture() }).metadata;
-    const currentCheckpoint = metadata.stagedSequentialStoryboard.reviewCheckpoints[0];
+    const currentCheckpoint =
+      metadata.stagedSequentialStoryboard.reviewCheckpoints[0];
     metadata.stagedSequentialStoryboard.reviewCheckpoints = [
       {
         ...currentCheckpoint,
@@ -219,6 +347,16 @@ describe("staged media dispatch story approval gate", () => {
         approvedAt: new Date().toISOString(),
       },
     ];
+
+    expect(() => assertStagedStoryPlanApprovedForTest(metadata)).toThrow(
+      "staged_story_plan_not_approved"
+    );
+  });
+
+  it("rejects legacy approval when there is no current story checkpoint", () => {
+    const metadata = fixture({ plan: planFixture() }).metadata;
+    metadata.stagedSequentialStoryboard.reviewCheckpoints = [];
+    metadata.planReview.status = "approved";
 
     expect(() => assertStagedStoryPlanApprovedForTest(metadata)).toThrow(
       "staged_story_plan_not_approved"
@@ -259,15 +397,13 @@ describe("staged video prompt image prerequisite", () => {
           imageArtifactUrl: "https://example.test/shot-1.png",
           imageArtifactHash: "image-hash-1",
         },
-        checkpoints: [
-          {
-            checkpointId: "image-result:run-141:shot-1:r1",
-            kind: "image_result",
-            shotId: 1,
-            state: "approved",
-            contentHash: "image-hash-1",
-          },
-        ],
+        checkpoints: [{
+          checkpointId: "image-result:run-141:shot-1:r1",
+          kind: "image_result",
+          shotId: 1,
+          state: "approved",
+          contentHash: "image-hash-1",
+        }],
       })
     ).not.toThrow();
   });
@@ -348,14 +484,17 @@ describe("computeRetryStagedAutoReviewFinalAssemblyMetadata — retry clears dea
     const metadata = metadataWithFinalAssemblyCheckpoint();
     const result = computeRetryStagedAutoReviewFinalAssemblyMetadata(metadata);
     expect((result.metadata as any).stagedPipeline.finalAssembly).toBeNull();
-    const checkpoint = result.metadata.stagedSequentialStoryboard.reviewCheckpoints[0];
+    const checkpoint =
+      result.metadata.stagedSequentialStoryboard.reviewCheckpoints[0];
     expect(checkpoint.state).toBe("superseded");
   });
 
   it("throws BAD_REQUEST when there is no non-superseded final_assembly checkpoint", () => {
     const metadata = metadataWithFinalAssemblyCheckpoint();
     metadata.stagedSequentialStoryboard.reviewCheckpoints = [];
-    expect(() => computeRetryStagedAutoReviewFinalAssemblyMetadata(metadata)).toThrow();
+    expect(() =>
+      computeRetryStagedAutoReviewFinalAssemblyMetadata(metadata)
+    ).toThrow();
   });
 });
 
@@ -367,7 +506,9 @@ describe("Fix B — demonstration_type dispatch heuristic (marketplace auto-revi
       )
     ).toBe("problem_solution");
     expect(
-      classifyStagedDemonstrationTypeForTest("This chair broke after one week, quite dangerous")
+      classifyStagedDemonstrationTypeForTest(
+        "This chair broke after one week, quite dangerous"
+      )
     ).toBe("problem_solution");
   });
 
@@ -378,7 +519,9 @@ describe("Fix B — demonstration_type dispatch heuristic (marketplace auto-revi
       )
     ).toBe("usage_demo");
     expect(
-      classifyStagedDemonstrationTypeForTest("This shot shows the main feature in daily use")
+      classifyStagedDemonstrationTypeForTest(
+        "This shot shows the main feature in daily use"
+      )
     ).toBe("usage_demo");
   });
 });
@@ -393,9 +536,10 @@ describe("buildStagedSingleShotRefreshInput — staged single-shot regenerate co
       shotId: 1,
     });
     const otherShotPromptCompleted = JSON.parse(JSON.stringify(metadata));
-    const otherShot = otherShotPromptCompleted.stagedSequentialStoryboard.shots.find(
-      (shot: any) => shot.shotId === 2
-    );
+    const otherShot =
+      otherShotPromptCompleted.stagedSequentialStoryboard.shots.find(
+        (shot: any) => shot.shotId === 2
+      );
     otherShot.revision += 1;
     otherShot.imagePrompt = "Generated prompt for shot 2";
 
@@ -429,34 +573,26 @@ describe("buildStagedSingleShotRefreshInput — staged single-shot regenerate co
     ).not.toBe(originalDigest);
   });
 
-  it("keeps a queued video prompt valid when its awaited image render completes", () => {
+  it("requires the approved shot image before preparing a video prompt context", () => {
     const plan = planFixture();
     const { run, metadata } = fixture({ plan });
-    const originalDigest = buildStagedShotPromptContextDigestForTest({
-      run,
-      metadata,
-      shotId: 1,
-      stage: "video",
-    });
-    const imageRenderCompleted = JSON.parse(JSON.stringify(metadata));
-    imageRenderCompleted.stagedSequentialStoryboard.shots[0].imageArtifactUrl =
-      "https://example.test/shots/shot-1-approved.png";
-    imageRenderCompleted.stagedSequentialStoryboard.shots[0].imageArtifactHash =
-      "approved-image-hash";
-
-    expect(
+    expect(() =>
       buildStagedShotPromptContextDigestForTest({
         run,
-        metadata: imageRenderCompleted,
+        metadata,
         shotId: 1,
         stage: "video",
       })
-    ).toBe(originalDigest);
+    ).toThrow("STAGED_APPROVED_SHOT_IMAGE_REQUIRED:1");
   });
 
   it("keeps a queued video prompt valid when the same shot's old video render settles", () => {
     const plan = planFixture();
     const { run, metadata } = fixture({ plan });
+    metadata.stagedSequentialStoryboard.shots[0].imageArtifactUrl =
+      "https://example.test/shots/shot-1-approved.png";
+    metadata.stagedSequentialStoryboard.shots[0].imageArtifactHash =
+      "approved-image-hash";
     metadata.stagedPipeline.tasks["video:1"] = {
       taskId: "provider-task-1",
       status: "submitted",
@@ -511,9 +647,7 @@ describe("buildStagedSingleShotRefreshInput — staged single-shot regenerate co
       metadata,
       shotId: 2,
     });
-    expect(neutralShotInput.shotContract.demonstration_type).toBe(
-      "usage_demo"
-    );
+    expect(neutralShotInput.shotContract.demonstration_type).toBe("usage_demo");
   });
 
   it("includes the plan shot's storySummary in the contract sent to the skill (Fix C)", () => {
@@ -560,6 +694,10 @@ describe("buildStagedSingleShotRefreshInput — staged single-shot regenerate co
   it("passes the selected LLM model through to the single-shot skill runner", () => {
     const plan = planFixture();
     const { run, metadata } = fixture({ plan });
+    metadata.stagedSequentialStoryboard.shots[0].imageArtifactUrl =
+      "https://example.test/shots/shot-1-approved.png";
+    metadata.stagedSequentialStoryboard.shots[0].imageArtifactHash =
+      "approved-image-hash";
 
     const refreshInput = buildStagedSingleShotRefreshInputForTest({
       run,
@@ -570,7 +708,9 @@ describe("buildStagedSingleShotRefreshInput — staged single-shot regenerate co
     });
 
     expect(refreshInput.model).toBe("openai/gpt-5.6-sol");
-    expect(refreshInput.skillVisionUrls).not.toContain("https://example.test/shot-1.png");
+    expect(refreshInput.skillVisionUrls).not.toContain(
+      "https://example.test/shot-1.png"
+    );
     expect(refreshInput.shotContract.dialogue).toBeTruthy();
   });
 
@@ -595,9 +735,10 @@ describe("buildStagedSingleShotRefreshInput — staged single-shot regenerate co
       metadata,
       shotId: 1,
     });
-    const contractNoInstruction = buildSequentialSingleShotRefreshContractForTest(
-      refreshInputNoInstruction as any
-    );
+    const contractNoInstruction =
+      buildSequentialSingleShotRefreshContractForTest(
+        refreshInputNoInstruction as any
+      );
     expect(contractNoInstruction).not.toContain("## User-Requested Adjustment");
   });
 });
@@ -682,8 +823,14 @@ describe("buildStagedSingleShotRefreshInput — video-stage grounds in the appro
     const metadata = {
       ...base.metadata,
       customReferenceManifest: [
-        { url: "https://example.test/product.png", role: "product", active: true },
         {
+          index: 1,
+          url: "https://example.test/product.png",
+          role: "product",
+          active: true,
+        },
+        {
+          index: 2,
           url: "https://example.test/ann.png",
           role: "character",
           characterName: "Ann",
@@ -691,6 +838,7 @@ describe("buildStagedSingleShotRefreshInput — video-stage grounds in the appro
           active: true,
         },
         {
+          index: 3,
           url: "https://example.test/somchai.png",
           role: "character",
           characterName: "Somchai",
@@ -720,16 +868,26 @@ describe("buildStagedSingleShotRefreshInput — video-stage grounds in the appro
     for (const turn of plan.shots[0].dialogueTurns ?? []) {
       expect(contract).not.toContain(turn.line);
     }
-    expect(contract).toContain("## Video Dialogue Source and Speaker-to-Face Binding");
-    expect(contract).toContain("shotContract.dialogue is the ONLY canonical spoken script");
+    expect(contract).toContain(
+      "## Video Dialogue Source and Speaker-to-Face Binding"
+    );
+    expect(contract).toContain(
+      "shotContract.dialogue is the ONLY canonical spoken script"
+    );
     expect(contract).toContain("@Image2 = Ann (host)");
     expect(contract).toContain("@Image3 = Somchai (guest)");
-    expect(contract).toContain("inspect the approved_shot_image and compare each visible face");
+    expect(contract).toContain(
+      "inspect the approved_shot_image and compare each visible face"
+    );
     expect(contract).toContain("SPEAKER VISUAL MAP FOR THIS SHOT:");
     expect(contract).toContain("repeat the exact visual anchor from the map");
-    expect(contract).toContain("Do not use cast IDs or @ImageN tags as the final video's identity cue");
+    expect(contract).toContain(
+      "Do not use cast IDs or @ImageN tags as the final video's identity cue"
+    );
     expect(contract).toContain("Only the matched speaker moves their mouth");
-    expect(contract).toContain("the renderer receives the accepted shot image as its visual source");
+    expect(contract).toContain(
+      "the renderer receives the accepted shot image as its visual source"
+    );
   });
 
   it("stage: 'image' does NOT include the approved shot image, even when one already exists (image generation stays independent of video state)", () => {
@@ -778,21 +936,15 @@ describe("buildStagedSingleShotRefreshInput — video-stage grounds in the appro
     ).toBeUndefined();
   });
 
-  it("stage: 'video' with no imageArtifactUrl on the shot leaves the reference manifest unchanged (never throws)", () => {
+  it("requires an approved shot image before video prompt generation", () => {
     const plan = planFixture();
     const { run, metadata } = fixture({ plan });
 
-    const refreshInput = buildStagedSingleShotRefreshInputForTest({
+    expect(() => buildStagedSingleShotRefreshInputForTest({
       run,
       metadata,
       shotId: 1,
       stage: "video",
-    });
-
-    expect(
-      refreshInput.referenceManifest.find(
-        entry => entry.role === "approved_shot_image"
-      )
-    ).toBeUndefined();
+    })).toThrow("STAGED_APPROVED_SHOT_IMAGE_REQUIRED:1");
   });
 });

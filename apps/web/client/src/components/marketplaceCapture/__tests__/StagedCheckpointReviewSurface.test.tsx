@@ -19,6 +19,8 @@ import { AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY } from "@/lib/marketplaceCaptureA
 // assertions run after a user interaction.
 const mockGeneratePromptMutate = vi.fn();
 const mockBulkGenerateMutate = vi.fn();
+const mockRedraftMutate = vi.fn();
+let mockImageModelsOverride: Record<string, unknown> | null = null;
 
 // Field incident 2026-07-29 (run mar_341efe636f0e6d11fc938a37dd4b19a1, shot
 // 8) regression coverage: lets one test simulate `stateDigest` being empty
@@ -265,7 +267,11 @@ vi.mock("@/lib/trpc", () => ({
           onSuccess?: (result: unknown, variables: unknown) => Promise<void>;
         }) => {
           capturedRedraftMutationOptions = options ?? null;
-          return genericMutation();
+          return {
+            mutate: mockRedraftMutate,
+            mutateAsync: vi.fn().mockResolvedValue({ status: "queued" }),
+            isPending: false,
+          };
         },
       },
       saveAutoReviewSequentialLanguagePlan: {
@@ -321,7 +327,7 @@ vi.mock("@/lib/trpc", () => ({
     media: {
       getModels: {
         useQuery: () => ({
-          data: {
+          data: mockImageModelsOverride ?? {
             models: [
               {
                 id: "google-banana-2",
@@ -378,6 +384,58 @@ describe("StagedCheckpointReviewSurface — concept confirmation navigation", ()
     });
 
     expect(onStoryConceptConfirmed).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps automatic continuation selected when no image model is currently loaded", async () => {
+    const storedOverrides = localStorage.getItem(
+      AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY
+    );
+    mockRedraftMutate.mockClear();
+    mockImageModelsOverride = { models: [], defaults: {} };
+    localStorage.removeItem(AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY);
+    mockStateFixtureOverride = {
+      runStatus: "failed",
+      metadataInitializationPending: false,
+      planReview: { status: "awaiting", redraftCount: 3 },
+      shots: [],
+      checkpoints: [],
+      storyPlan: {
+        title: "ไอเดียที่บันทึกไว้",
+        storySummary: "เรื่องย่อ",
+        planRevision: 1,
+        conceptOptions: [
+          {
+            conceptId: "idea-1",
+            title: "เหตุการณ์ระหว่างเดินทาง",
+            angle: "เล่าผ่านกิจวัตร",
+            storySummary: "เพื่อนสองคนแก้ปัญหาระหว่างเดินทาง",
+            dialoguePreview: "พิม: ลืมน้ำอีกแล้ว\nนัท: ฉันมีขวดสำรองอยู่",
+            storyDraft: "เพื่อนสองคนกำลังรีบออกจากบ้าน คนหนึ่งลืมน้ำไว้บนโต๊ะ อีกคนจึงช่วยแก้ปัญหาและทั้งคู่ปิดท้ายด้วยมุกสั้น ๆ",
+            dialogueDraft: "พิม: ลืมน้ำอีกแล้ว\nนัท: ฉันมีขวดสำรองอยู่\nพิม: งั้นวันนี้เธอเป็นคนช่วยชีวิต\nนัท: แค่วันนี้นะ พรุ่งนี้เธอต้องเตรียมเอง",
+          },
+        ],
+      },
+    };
+
+    render(<StagedCheckpointReviewSurface runId="run-1" />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "ยืนยันแนวคิดและทำต่ออัตโนมัติ" })
+    );
+
+    await waitFor(() => expect(mockRedraftMutate).toHaveBeenCalledTimes(1));
+    expect(mockRedraftMutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedConcept: expect.objectContaining({ conceptId: "idea-1" }),
+        autoContinuation: {},
+      })
+    );
+    mockImageModelsOverride = null;
+    mockStateFixtureOverride = null;
+    if (storedOverrides === null) {
+      localStorage.removeItem(AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY);
+    } else {
+      localStorage.setItem(AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY, storedOverrides);
+    }
   });
 });
 
@@ -843,7 +901,7 @@ describe("StagedCheckpointReviewSurface — friendly reason-code remap on the sh
 
     await waitFor(() => {
       const text = screen.getByRole("alert").textContent ?? "";
-      expect(text).toContain("ยังไม่มีภาพที่อนุมัติแล้ว");
+      expect(text).toContain('ตรวจภาพช็อตนี้แล้วกด "ตรวจแล้ว ใช้ภาพนี้"');
       expect(text).not.toContain("staged_image_result_not_approved");
     });
   });
@@ -856,7 +914,7 @@ describe("StagedCheckpointReviewSurface — friendly reason-code remap on the sh
 
     await waitFor(() =>
       expect(screen.getByRole("alert").textContent).toContain(
-        "ยังไม่มีภาพที่อนุมัติแล้ว"
+        'ตรวจภาพช็อตนี้แล้วกด "ตรวจแล้ว ใช้ภาพนี้"'
       )
     );
   });

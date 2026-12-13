@@ -36,6 +36,12 @@
       "status": "checkpointed",
       "next_action": "Continue open SPEC-328 acceptance requirements; start with rendered-video claim/evidence coverage (AC-05).",
       "merged_main_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f"
+    },
+    "section-05-entertainment-led-commerce": {
+      "status": "in_progress",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+      "next_action": "Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing.",
+      "session_id": "codex-section05-2026-12-13"
     }
   },
   "pre_commit": {
@@ -47,16 +53,19 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T03:29:55.228284+00:00",
-  "generation": 9,
-  "updated_at": "2026-12-03T12:30:07.066740+00:00",
+  "generation": 11,
+  "updated_at": "2026-12-13T02:13:53.897924+00:00",
   "progress": {
-    "active_section": "section-02-commercial-dispatch",
-    "next_action": "Complete the remaining adapter, scheduled, resume and provider acceptance matrix (AC-07).",
+    "active_section": "section-05-entertainment-led-commerce",
+    "next_action": "Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing.",
     "merged_main_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
     "gaps": [
       "AC-05 full rendered-video scan and evidence-backed repair remain unimplemented.",
       "Other AC rows remain partial; complete the publication, disclosure and end-to-end acceptance matrix.",
-      "Direct Auto Review Reel/Photo and Affiliate comment compliance preflights are removed; complete remaining provider and route acceptance."
-    ]
+      "Direct Auto Review Reel/Photo and Affiliate comment compliance preflights are removed; complete remaining provider and route acceptance.",
+      "Six real-video examples and dev runtime inspection not yet evidenced.",
+      "Seven real rendered-video samples are not yet evidenced; record NOT TESTED until an authorized product/cast run reaches a playable private render."
+    ],
+    "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }
 }

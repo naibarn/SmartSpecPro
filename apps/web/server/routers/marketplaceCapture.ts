@@ -6,11 +6,11 @@ import { z } from "zod";
 import { STORYBOARD_VIDEO_PROMPT_MAX_CHARS } from "../../shared/storyboardPromptBudget";
 import { MARKETPLACE_PRODUCT_COMPLIANCE_CATEGORIES } from "../../shared/marketplaceProductClassification";
 import { AutoReviewCreativePresetSelectionSchema } from "../../shared/hyperframes/autoReviewCreativePresets";
+import { HyperframesFinalCompositeSubtitlePresetSchema } from "../../shared/hyperframes/runtimeApiSchemas";
 import {
   formatSocialGrowthAutoReviewGuidance,
   socialGrowthAutoReviewContextSchema,
 } from "@shared/socialGrowth";
-import { HyperframesFinalCompositeSubtitlePresetSchema } from "../../shared/hyperframes/runtimeApiSchemas";
 import {
   MARKETPLACE_CHARACTER_CAST_ROLES,
   MarketplaceCharacterCastInputSchema,
@@ -2798,11 +2798,13 @@ export const marketplaceCaptureRouter = router({
             angle: z.string().trim().min(1).max(400),
             storySummary: z.string().trim().min(1).max(500),
             dialoguePreview: z.string().trim().min(40).max(6000),
+            storyDraft: z.string().trim().min(1).max(4000).optional(),
+            dialogueDraft: z.string().trim().min(1).max(8000).optional(),
           })
           .optional(),
         autoContinuation: z
           .object({
-            imageModel: z.string().trim().min(1).max(200),
+            imageModel: z.string().trim().min(1).max(200).optional(),
             promptModel: z.string().trim().min(1).max(128).optional(),
           })
           .strict()

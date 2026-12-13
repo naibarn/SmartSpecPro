@@ -158,8 +158,8 @@ describe("submitStagedRemotionFinalRender", () => {
   }
 
   function fakeDeps() {
-    const stageClip = vi.fn(async (_url: string, fallback: number | undefined) => ({
-      durationSec: fallback ?? 5,
+    const stageClip = vi.fn(async (_url: string) => ({
+      durationSec: 5,
       sha256: "a".repeat(64),
     }));
     const stageAudio = vi.fn(async () => ({ sha256: "b".repeat(64) }));
@@ -200,6 +200,29 @@ describe("submitStagedRemotionFinalRender", () => {
     expect(deps.queueJob).not.toHaveBeenCalled();
   });
 
+  it("fails when a shot has no approved clip instead of silently omitting it", async () => {
+    const deps = fakeDeps();
+    await expect(
+      submitStagedRemotionFinalRender(
+        baseInput({ videoClipUrls: ["https://cdn.example.com/clip1.mp4", null] }),
+        deps,
+      ),
+    ).rejects.toMatchObject({ code: "clip_url_missing" });
+    expect(deps.stageClip).not.toHaveBeenCalled();
+    expect(deps.queueJob).not.toHaveBeenCalled();
+  });
+
+  it("does not queue a render when clip staging fails", async () => {
+    const deps = fakeDeps();
+    deps.stageClip = vi.fn(async () => {
+      throw new Error("probe failed");
+    });
+    await expect(submitStagedRemotionFinalRender(baseInput(), deps)).rejects.toThrow(
+      "probe failed",
+    );
+    expect(deps.queueJob).not.toHaveBeenCalled();
+  });
+
   it("never dispatches Lane A in-process (Lane B worker-app claims the queued job instead)", async () => {
     const deps = fakeDeps();
     const result = await submitStagedRemotionFinalRender(baseInput(), deps);
@@ -213,11 +236,11 @@ describe("submitStagedRemotionFinalRender", () => {
     const retryDeps = fakeDeps();
 
     await submitStagedRemotionFinalRender(
-      { ...baseInput(), renderAttempt: 1 },
+      { ...baseInput(), renderAttempt: 1 } as any,
       firstDeps,
     );
     await submitStagedRemotionFinalRender(
-      { ...baseInput(), renderAttempt: 2 },
+      { ...baseInput(), renderAttempt: 2 } as any,
       retryDeps,
     );
 
@@ -246,7 +269,7 @@ describe("submitStagedRemotionFinalRender", () => {
     }
   });
 
-  it("brokers managed storage URLs before building the worker manifest", async () => {
+  it("resolves relative storage URLs before building the Remotion manifest", async () => {
     const workerUrls = [
       "https://smartaihub.app/api/mcp/downloads/ref-1/shot-1.mp4",
       "https://smartaihub.app/api/mcp/downloads/ref-2/shot-2.mp4",
@@ -259,7 +282,7 @@ describe("submitStagedRemotionFinalRender", () => {
       "/api/storage/files/marketplace/shot-1.mp4",
       "/api/storage/files/marketplace/shot-2.mp4",
     ];
-    const appUrls = videoClipUrls.map(url => `https://smartaihub.app${url}`);
+    const expectedUrls = videoClipUrls.map(url => `https://smartaihub.app${url}`);
 
     await submitStagedRemotionFinalRender(
       baseInput({
@@ -272,12 +295,11 @@ describe("submitStagedRemotionFinalRender", () => {
 
     expect(deps.stageClip).toHaveBeenNthCalledWith(
       1,
-      appUrls[0],
-      5,
+      expectedUrls[0],
       "https://smartaihub.app",
     );
     expect(resolveWorkerAssetUrls).toHaveBeenCalledWith(
-      appUrls,
+      expectedUrls,
       { userId: 42, tenantId: "tenant-1" },
       "https://smartaihub.app",
     );
@@ -294,7 +316,19 @@ describe("submitStagedRemotionFinalRender", () => {
     ).toEqual(workerUrls);
   });
 
-  it("rejects an incomplete worker asset URL resolution before queueing", async () => {
+  it("does not stage a relative clip URL when no public URL is available", async () => {
+    const deps = fakeDeps();
+    await expect(
+      submitStagedRemotionFinalRender(
+        baseInput({ videoClipUrls: ["/api/storage/files/shot-1.mp4", "/api/storage/files/shot-2.mp4"] }),
+        deps,
+      ),
+    ).rejects.toMatchObject({ code: "asset_url_invalid" });
+    expect(deps.stageClip).not.toHaveBeenCalled();
+    expect(deps.queueJob).not.toHaveBeenCalled();
+  });
+
+  it("does not queue when worker-facing asset URL resolution is incomplete", async () => {
     const deps = {
       ...fakeDeps(),
       resolveWorkerAssetUrls: vi.fn(async (urls: string[]) => urls.slice(0, 1)),
@@ -305,18 +339,6 @@ describe("submitStagedRemotionFinalRender", () => {
         deps,
       ),
     ).rejects.toMatchObject({ code: "asset_url_resolution_failed" });
-    expect(deps.queueJob).not.toHaveBeenCalled();
-  });
-
-  it("rejects relative clip URLs without a public URL before staging or queueing", async () => {
-    const deps = fakeDeps();
-    await expect(
-      submitStagedRemotionFinalRender(
-        baseInput({ videoClipUrls: ["/api/storage/files/shot-1.mp4", "https://cdn.example.com/clip2.mp4"] }),
-        deps,
-      ),
-    ).rejects.toMatchObject({ code: "asset_url_invalid" });
-    expect(deps.stageClip).not.toHaveBeenCalled();
     expect(deps.queueJob).not.toHaveBeenCalled();
   });
 
@@ -346,24 +368,25 @@ describe("submitStagedRemotionFinalRender", () => {
     );
   });
 
-  it("omits the audio layer (and manifest entry) when audio staging fails, without throwing", async () => {
+  it("does not queue a render when requested audio staging fails", async () => {
     const deps = fakeDeps();
     deps.stageAudio = vi.fn(async () => {
       throw new Error("download failed");
     });
-    const result = await submitStagedRemotionFinalRender(
+    await expect(submitStagedRemotionFinalRender(
       baseInput({ includeAudio: true, audioUrl: "https://cdn.example.com/voiceover.mp3" }),
       deps,
-    );
-    expect(result.jobId).toBe("job-1");
-    const workerInput = deps.queueJob.mock.calls[0][0];
-    const audioSources = workerInput.assetManifest.sources.filter(
-      (s: any) => s.role === "audio",
-    );
-    expect(audioSources).toHaveLength(0);
-    const audioLayers = workerInput.remotionTemplate.layers.filter(
-      (l: any) => l.type === "audio",
-    );
-    expect(audioLayers).toHaveLength(0);
+    )).rejects.toThrow("download failed");
+    expect(deps.queueJob).not.toHaveBeenCalled();
+  });
+
+  it("fails if audio is requested without an approved audio URL", async () => {
+    const deps = fakeDeps();
+    await expect(submitStagedRemotionFinalRender(
+      baseInput({ includeAudio: true, audioUrl: null }),
+      deps,
+    )).rejects.toMatchObject({ code: "audio_url_missing" });
+    expect(deps.stageAudio).not.toHaveBeenCalled();
+    expect(deps.queueJob).not.toHaveBeenCalled();
   });
 });

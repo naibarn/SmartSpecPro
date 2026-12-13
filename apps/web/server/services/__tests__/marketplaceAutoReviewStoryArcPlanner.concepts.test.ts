@@ -22,6 +22,8 @@ const concepts = [
     angle: "Start with the buyer's pain point",
     storySummary: "Show a problem, then demonstrate product evidence.",
     dialoguePreview: "พิมพ์ชนก: ขวดนี้พกไปทำงานสะดวกดีนะ\nธีร์: ฝาเปิดปิดยังไง?\nพิมพ์ชนก: หมุนตรงนี้ แล้วดูข้อมูลบนฉลากได้เลย",
+    storyDraft: "During a rushed commute, one friend realizes the drink has spilled inside her bag. The other helps clean up, shows how the bottle closes, and checks the listed material and capacity with her. They continue their walk, ending on a small joke about who forgot the drink this time.",
+    dialogueDraft: "พิมพ์ชนก: กระเป๋าเปียกอีกแล้ว ฉันนี่ลืมดูฝาทุกที\nธีร์: ลองเช็กว่าหมุนปิดสุดหรือยัง แล้วดูข้อมูลบนขวดด้วย\nพิมพ์ชนก: วัสดุเขียนว่าสเตนเลส ความจุ 500 มิลลิลิตร\nธีร์: ใช่ เล่าตามที่ระบุไว้ได้เลย\nพิมพ์ชนก: งั้นคราวหน้าฉันรับหน้าที่ถือ ส่วนเธอช่วยเตือนเรื่องฝา",
   },
   {
     conceptId: "idea-2",
@@ -29,6 +31,8 @@ const concepts = [
     angle: "Follow a real use case",
     storySummary: "Show the product in an everyday routine.",
     dialoguePreview: "พิมพ์ชนก: เช้านี้ฉันพกขวดมาเอง\nธีร์: น้ำหนักเป็นยังไงตอนใส่กระเป๋า?\nพิมพ์ชนก: เบาดี แล้วความจุก็ตรงตามที่ระบุไว้",
+    storyDraft: "Two friends prepare for a day out and compare what each packed. One has brought the bottle along and checks the product information before describing it. Their conversation follows the routine from leaving home to taking a break, ending with both realizing they packed snacks but forgot cups.",
+    dialogueDraft: "พิมพ์ชนก: วันนี้ฉันลองพกขวดมาเอง\nธีร์: ใส่กระเป๋าแล้วเป็นยังไงบ้าง\nพิมพ์ชนก: รายละเอียดระบุความจุ 500 มิลลิลิตร แล้วก็ใส่ช่องข้างกระเป๋าได้\nธีร์: ดีเลย เดี๋ยวพักตรงม้านั่งค่อยเติมน้ำ\nพิมพ์ชนก: เราเตรียมขนมมาเต็มเลย แต่ลืมแก้วทั้งคู่",
   },
   {
     conceptId: "idea-3",
@@ -36,6 +40,8 @@ const concepts = [
     angle: "Review only supported product details",
     storySummary: "Compare visible details with the product specifications.",
     dialoguePreview: "ธีร์: บนรายละเอียดเขียนว่า 500 มิลลิลิตร\nพิมพ์ชนก: ใช่ วัสดุเป็นสเตนเลสตามข้อมูลสินค้า\nธีร์: งั้นรีวิวตามข้อมูลนี้ได้เลย",
+    storyDraft: "The characters disagree about what the bottle is made from, so they pause and check the product listing together. They compare only the visible details with the stated material and capacity. The disagreement turns into a playful fact-checking game and ends with them agreeing to describe only what the listing confirms.",
+    dialogueDraft: "ธีร์: อันนี้เป็นแก้วหรือสเตนเลสนะ\nพิมพ์ชนก: อย่าเพิ่งเดา ลองดูข้อมูลสินค้าก่อน\nธีร์: เขียนว่าสเตนเลส แล้วความจุ 500 มิลลิลิตร\nพิมพ์ชนก: งั้นพูดแค่นี้ตามข้อมูลที่มี\nธีร์: ชนะหนึ่งข้อ ไว้ฉันหาข้อมูลต่อเอง",
   },
 ];
 
@@ -109,6 +115,11 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       systemPrompt: string;
     };
     expect(call.systemPrompt).toContain("skill authored natural dialogue");
+    expect(call.systemPrompt).toContain("complete short-video draft");
+    expect(plan.conceptOptions?.[0]).toMatchObject({
+      storyDraft: expect.any(String),
+      dialogueDraft: expect.any(String),
+    });
     expect(JSON.parse(call.userMessage)).toMatchObject({
       productDescription: "A leak-resistant bottle for commuting.",
       productSpecs: { volume: "500 ml", material: "stainless steel" },
@@ -171,7 +182,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     });
   });
 
-  it("creates the requested number of Tips & Knowledge topics and keeps the selected strategy in the prompt", async () => {
+  it("always creates three Tips & Knowledge topics and keeps the selected strategy in the prompt", async () => {
     const tips = [
       ["Pack a leak-proof commuter bottle", "Prepare a bottle for a bag without spills"],
       ["Clean a reusable bottle safely", "Rinse the lid and bottle parts after daily use"],
@@ -186,7 +197,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       dialoguePreview: `Host: ${summary}. Guest: That gives me a practical way to use this tip in everyday life without buying anything new.`,
     }));
     mockCallLLMStructured.mockResolvedValueOnce({
-      data: { ...planData, conceptOptions: tips, selectedConceptId: undefined, shots: undefined },
+      data: { ...planData, conceptOptions: tips.slice(0, 3), selectedConceptId: undefined, shots: undefined },
       modelId: "planning-test-model",
       providerName: "test-provider",
     } as never);
@@ -219,8 +230,9 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       zodSchema: { safeParse: (value: unknown) => { success: boolean } };
     };
     expect(plan.contentMode).toBe("tips_knowledge_commerce");
-    expect(plan.conceptOptions).toHaveLength(5);
-    expect(call.zodSchema.safeParse({ conceptOptions: tips }).success).toBe(true);
+    expect(plan.conceptOptions).toHaveLength(3);
+    expect(call.zodSchema.safeParse({ conceptOptions: tips.slice(0, 3) }).success).toBe(true);
+    expect(call.zodSchema.safeParse({ conceptOptions: tips }).success).toBe(false);
     expect(call.systemPrompt).toContain("TIPS & KNOWLEDGE COMMERCE");
     expect(call.systemPrompt).toContain("follow_for_more_tips");
     expect(call.systemPrompt).not.toContain("REVIEW IDEA VARIETY: Give all three");
@@ -228,7 +240,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       contentMode: "tips_knowledge_commerce",
       tipsKnowledge: {
         subTone: "life_hacks",
-        topicCount: 5,
+        topicCount: 3,
         ctaStrategy: "follow_for_more_tips",
       },
     });
@@ -325,7 +337,7 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     );
   });
 
-  it("gives product reviews a strong truthful hook and an affirmative fit recommendation", async () => {
+  it("lets product reviews open with a story hook and keeps recommendations optional", async () => {
     await generateStagedStoryArcPlanWithLLM({
       runId: "run-review-strong-hook",
       userId: 7,
@@ -347,20 +359,23 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       systemPrompt: string;
     };
     expect(call.systemPrompt).toContain(
-      "Open with a strong, attention-grabbing hook"
+      "Hooks may begin with a question, event, conflict, relationship, humor, emotion, curiosity, or knowledge."
     );
     expect(call.systemPrompt).toContain(
-      "resolve into a clear, affirmative recommendation for the audience it fits"
+      "Traditional feature review remains one possible approach, not a required outline."
     );
     expect(call.systemPrompt).toContain(
-      "Do not imply the product or its label is untrustworthy without evidence"
+      "recommendations and direct selling are optional"
     );
-    expect(call.systemPrompt).toMatch(
-      /natural spoken recommendations are allowed/i
+    expect(call.systemPrompt).toContain(
+      "Keep all stated product facts and references accurate."
+    );
+    expect(call.systemPrompt).toContain(
+      "recommendations and direct selling are optional unless the user explicitly selected that style."
     );
   });
 
-  it("varies concept prompts by run and asks for specific, selectable idea descriptions", async () => {
+  it("varies concepts by run and asks for complete reviewable story and dialogue drafts", async () => {
     const sharedInput = {
       userId: 7,
       tenantId: "tenant-1",
@@ -404,15 +419,11 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     );
     expect(firstInput.usedReviewConcepts).toEqual([]);
     expect(firstCall.systemPrompt).toContain("CONCEPT OPTION DETAIL");
-    expect(firstCall.systemPrompt).toContain("2-4 concrete sentences");
+    expect(firstCall.systemPrompt).toContain("complete short-video draft");
+    expect(firstCall.systemPrompt).toContain("storyDraft");
+    expect(firstCall.systemPrompt).toContain("dialogueDraft");
     expect(firstCall.systemPrompt).toContain(
-      "hook, what happens or gets demonstrated, the supported evidence or category insight"
-    );
-    expect(firstCall.systemPrompt).toContain(
-      "materially different review angles"
-    );
-    expect(firstCall.systemPrompt).toContain(
-      "Use creativeVariationSeed only as a variation cue"
+      "Use prior concepts as inspiration to explore new opportunities"
     );
   });
 

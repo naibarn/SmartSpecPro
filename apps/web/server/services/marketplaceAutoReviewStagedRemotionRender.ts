@@ -15,8 +15,8 @@
  * §P3, user policy 2026-07-30: Remotion/Chromium must never render inside
  * `smartspec-web`'s cgroup — guaranteed OOM). The queued job sits in
  * `workerJobs` awaiting a Lane B (worker-app) claim; the caller
- * (`reconcileStagedRemotionFinalRender`) falls back to the legacy renderer
- * on a queued-TTL timeout.
+ * (`reconcileStagedRemotionFinalRender`) reports a queued-TTL timeout as an
+ * error; it never switches to another renderer.
  *
  * Every text value burned into the video (subtitle text, dialogue) is a
  * FACT already approved by a human checkpoint upstream — this module never
@@ -34,12 +34,11 @@ import {
   inferDownloadExtension,
   probeDurationSeconds,
 } from "./verticalDramaEpisodeVideoAssembly";
-import { fallbackAssetSourceHash } from "./videoProjectAssetResolver";
+import { resolveExternalMediaReferenceUrls } from "./mediaGenerationService";
 import {
   queueRemotionRenderVideoJob,
   type QueueRemotionRenderVideoJobInput,
 } from "./workerSchedulerService";
-import { resolveExternalMediaReferenceUrls } from "./mediaGenerationService";
 import {
   REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
   REMOTION_RENDER_VIDEO_SILENCE_TRIM_CONTRACT_VERSION,
@@ -99,7 +98,7 @@ function roundCueSecond(value: number): number {
 
 /** Splits a single line of dialogue text into readable, chunked subtitle
  *  segments (max ~48 chars each) — same sentence-first, then word-wrap,
- *  then hard-char-wrap fallback strategy as
+ *  then hard-char-wrap strategy as
  *  `splitSubtitleTextIntoReadableChunks` in `subtitleCues.ts` (not exported
  *  there, so mirrored here rather than imported). */
 function splitIntoReadableChunks(
@@ -296,16 +295,17 @@ export type StagedOverlayAnchor = (typeof STAGED_OVERLAY_ANCHORS)[number];
  */
 export function normalizeStagedOverlayAnchor(
   value: unknown,
-  fallback: StagedOverlayAnchor
+  defaultForMissingValue: StagedOverlayAnchor
 ): StagedOverlayAnchor {
   const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return defaultForMissingValue;
   if ((STAGED_OVERLAY_ANCHORS as readonly string[]).includes(raw)) {
     return raw as StagedOverlayAnchor;
   }
   if (raw === "top") return "top_center";
   if (raw === "center") return "middle_center";
   if (raw === "bottom") return "bottom_center";
-  return fallback;
+  throw new Error(`STAGED_RENDER_OVERLAY_ANCHOR_INVALID:${raw}`);
 }
 
 export interface StagedFinalRenderSettings {
@@ -740,7 +740,9 @@ function resolveStagedFinalRenderAssetUrl(
 ): string {
   let resolved: URL;
   try {
-    resolved = publicUrl?.trim() ? new URL(value, publicUrl.trim()) : new URL(value);
+    resolved = publicUrl?.trim()
+      ? new URL(value, publicUrl.trim())
+      : new URL(value);
   } catch {
     throw new StagedRemotionRenderError(
       "asset_url_invalid",
@@ -756,9 +758,47 @@ function resolveStagedFinalRenderAssetUrl(
   return resolved.href;
 }
 
+type StagedWorkerAssetUrlResolver = NonNullable<
+  StagedRemotionRenderDeps["resolveWorkerAssetUrls"]
+>;
+
+async function resolveStagedWorkerAssetUrls(
+  urls: string[],
+  input: SubmitStagedRemotionFinalRenderInput,
+  resolver: StagedWorkerAssetUrlResolver,
+): Promise<string[]> {
+  const requestedByUserId = Number(input.requestedByUserId);
+  const viewer = Number.isSafeInteger(requestedByUserId) && requestedByUserId > 0
+    ? { userId: requestedByUserId, tenantId: input.tenantId }
+    : undefined;
+  try {
+    const resolved = await resolver(urls, viewer, input.publicUrl);
+    if (
+      !resolved ||
+      resolved.length !== urls.length ||
+      resolved.some(url => {
+        if (typeof url !== "string" || !url.trim()) return true;
+        try {
+          const parsed = new URL(url);
+          return parsed.protocol !== "https:" && parsed.protocol !== "http:";
+        } catch {
+          return true;
+        }
+      })
+    ) {
+      throw new Error("resolver returned an incomplete or invalid asset list");
+    }
+    return resolved;
+  } catch {
+    throw new StagedRemotionRenderError(
+      "asset_url_resolution_failed",
+      "Could not create worker-accessible URLs for the approved render assets",
+    );
+  }
+}
+
 async function defaultStageClip(
   url: string,
-  fallbackDurationSeconds: number | undefined,
   publicUrl: string | null | undefined,
 ): Promise<StagedClipProbeResult> {
   const workspace = mkdtempSync(path.join(os.tmpdir(), "smartspec-staged-remotion-"));
@@ -771,29 +811,19 @@ async function defaultStageClip(
         fsp.readFile(dest),
       ]);
       const sha256 = createHash("sha256").update(bytes).digest("hex");
-      if (durationSec && Number.isFinite(durationSec) && durationSec > 0) {
-        return { durationSec, sha256 };
+      if (!durationSec || !Number.isFinite(durationSec) || durationSec <= 0) {
+        throw new StagedRemotionRenderError(
+          "clip_duration_unavailable",
+          `Unable to read a valid duration for staged clip ${url}`,
+        );
       }
-      console.warn(
-        `[marketplaceAutoReviewStagedRemotionRender] ffprobe returned no duration for ${url}; ` +
-          "falling back to the shot's planned durationSeconds",
-      );
-      return {
-        durationSec:
-          fallbackDurationSeconds && fallbackDurationSeconds > 0 ? fallbackDurationSeconds : 5,
-        sha256,
-      };
+      return { durationSec, sha256 };
     } catch (error) {
-      console.warn(
-        `[marketplaceAutoReviewStagedRemotionRender] failed to download/probe clip ${url}: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
+      if (error instanceof StagedRemotionRenderError) throw error;
+      throw new StagedRemotionRenderError(
+        "clip_staging_failed",
+        `Unable to stage clip ${url}: ${error instanceof Error ? error.message : String(error)}`,
       );
-      return {
-        durationSec:
-          fallbackDurationSeconds && fallbackDurationSeconds > 0 ? fallbackDurationSeconds : 5,
-        sha256: fallbackAssetSourceHash(url),
-      };
     }
   } finally {
     await fsp.rm(workspace, { recursive: true, force: true }).catch(() => undefined);
@@ -812,10 +842,8 @@ export interface StagedImageProbeResult {
  * Stages the run's dialogue-audio mix the SAME way video clips are staged —
  * downloads it and hashes the real bytes — so the asset-manifest checksum
  * the worker's `defaultStageRemotionRenderVideoAssets` verifies matches
- * what it actually fetches. Unlike `defaultStageClip`, this THROWS on any
- * download failure (no silent `fallbackAssetSourceHash(url)` fallback) —
- * callers must treat a throw as "omit the audio layer", never as "ship a
- * manifest entry that will fail worker-side verification".
+ * what it actually fetches. It throws on any download failure so the caller
+ * cannot submit a render with an incomplete audio layer.
  */
 async function defaultStageAudio(
   url: string,
@@ -863,7 +891,9 @@ export interface SubmitStagedRemotionFinalRenderInput {
   runId: string;
   tenantId: string;
   planRevision: number;
-  /** Monotonically increasing render retry identity for this run/plan. */
+  /** Monotonically increasing attempt for this run/plan render. A failed
+   * worker job remains immutable in worker_jobs, so each deliberate retry
+   * needs its own queue idempotency identity. */
   renderAttempt?: number;
   requestedByUserId?: number | null;
   isAdminRequester?: boolean;
@@ -891,7 +921,6 @@ export interface SubmitStagedRemotionFinalRenderInput {
 export interface StagedRemotionRenderDeps {
   stageClip?: (
     url: string,
-    fallbackDurationSeconds: number | undefined,
     publicUrl: string | null | undefined,
   ) => Promise<StagedClipProbeResult>;
   queueJob?: (
@@ -912,41 +941,6 @@ export interface StagedRemotionRenderDeps {
   ) => Promise<string[] | undefined>;
 }
 
-async function resolveStagedWorkerAssetUrls(
-  urls: string[],
-  input: SubmitStagedRemotionFinalRenderInput,
-  resolver: NonNullable<StagedRemotionRenderDeps["resolveWorkerAssetUrls"]>,
-): Promise<string[]> {
-  const requestedByUserId = Number(input.requestedByUserId);
-  const viewer = Number.isSafeInteger(requestedByUserId) && requestedByUserId > 0
-    ? { userId: requestedByUserId, tenantId: input.tenantId }
-    : undefined;
-  try {
-    const resolved = await resolver(urls, viewer, input.publicUrl);
-    if (
-      !resolved ||
-      resolved.length !== urls.length ||
-      resolved.some(url => {
-        if (typeof url !== "string" || !url.trim()) return true;
-        try {
-          const parsed = new URL(url);
-          return parsed.protocol !== "https:" && parsed.protocol !== "http:";
-        } catch {
-          return true;
-        }
-      })
-    ) {
-      throw new Error("resolver returned an incomplete or invalid asset list");
-    }
-    return resolved;
-  } catch {
-    throw new StagedRemotionRenderError(
-      "asset_url_resolution_failed",
-      "Could not create worker-accessible URLs for the approved render assets",
-    );
-  }
-}
-
 export interface SubmitStagedRemotionFinalRenderResult {
   jobId: string;
   created: boolean;
@@ -955,9 +949,8 @@ export interface SubmitStagedRemotionFinalRenderResult {
 /**
  * Builds and enqueues the staged final-render `remotion_render_video`
  * worker job. Throws `StagedRemotionRenderError` (or any error the queue
- * helper throws, e.g. feature-flag-disabled) on any failure — callers MUST
- * treat every throw as "fall back to the legacy renderer", never as a
- * stuck run.
+ * helper throws, e.g. feature-flag-disabled) on any failure. The selected
+ * renderer is authoritative; failures remain visible to the caller.
  */
 export async function submitStagedRemotionFinalRender(
   input: SubmitStagedRemotionFinalRenderInput,
@@ -970,6 +963,12 @@ export async function submitStagedRemotionFinalRender(
   const resolveWorkerAssetUrls =
     deps.resolveWorkerAssetUrls ?? resolveExternalMediaReferenceUrls;
 
+  if (input.shots.length === 0) {
+    throw new StagedRemotionRenderError(
+      "no_clips",
+      "No approved video clip URLs available for the staged Remotion final render",
+    );
+  }
   const orderedClips = input.shots.map((shot, index) => {
     const assetUrl = (input.videoClipUrls[index] ?? "").toString().trim();
     if (assetUrl) {
@@ -993,16 +992,9 @@ export async function submitStagedRemotionFinalRender(
     };
   });
 
-  if (orderedClips.length === 0) {
-    throw new StagedRemotionRenderError(
-      "no_clips",
-      "No approved video clip URLs available for the staged Remotion final render",
-    );
-  }
-
   const staged = await Promise.all(
     orderedClips.map(item => item.role === "video"
-      ? stageClip(item.url, item.shot.durationSeconds, input.publicUrl)
+      ? stageClip(item.url, input.publicUrl)
       : stageImage(item.url, input.publicUrl)),
   );
   const clipDurationsSec = orderedClips.map((item, index) => {
@@ -1021,31 +1013,29 @@ export async function submitStagedRemotionFinalRender(
     (input.subtitlePresetId as StagedSubtitlePresetId) || "classic_box";
   const captionsEnabled = subtitlePresetId !== "no_subtitle_style";
 
-  // Stage the dialogue-audio mix the same way clips are staged (real
-  // bytes-sha256, not `fallbackAssetSourceHash(url)`) — see
-  // `defaultStageAudio`'s doc comment. On staging failure, the audio layer
-  // is omitted entirely rather than shipping a manifest entry the worker's
-  // checksum verification is guaranteed to reject.
   let audioSha256: string | null = null;
-  let resolvedAudioUrl: string | null = null;
-  if (input.includeAudio && input.audioUrl) {
-    try {
-      resolvedAudioUrl = resolveStagedFinalRenderAssetUrl(input.audioUrl, input.publicUrl);
-      const stagedAudio = await stageAudio(resolvedAudioUrl, input.publicUrl);
-      audioSha256 = stagedAudio.sha256;
-    } catch (error) {
-      console.warn(
-        `[marketplaceAutoReviewStagedRemotionRender] failed to stage audio ${input.audioUrl}; ` +
-          `omitting audio layer: ${error instanceof Error ? error.message : String(error)}`,
+  let stagedAudioUrl: string | null = null;
+  if (input.includeAudio) {
+    const audioAssetUrl = input.audioUrl?.trim();
+    if (!audioAssetUrl) {
+      throw new StagedRemotionRenderError(
+        "audio_url_missing",
+        "Audio is enabled but the approved dialogue-audio URL is missing",
       );
     }
+    stagedAudioUrl = resolveStagedFinalRenderAssetUrl(
+      audioAssetUrl,
+      input.publicUrl,
+    );
+    const stagedAudio = await stageAudio(stagedAudioUrl, input.publicUrl);
+    audioSha256 = stagedAudio.sha256;
   }
-  const audioIncluded = Boolean(input.includeAudio && resolvedAudioUrl && audioSha256);
+  const audioIncluded = Boolean(input.includeAudio && stagedAudioUrl && audioSha256);
 
   const workerAssetUrls = await resolveStagedWorkerAssetUrls(
     [
       ...orderedClips.map(item => item.url),
-      ...(audioIncluded ? [resolvedAudioUrl!] : []),
+      ...(audioIncluded ? [stagedAudioUrl!] : []),
     ],
     input,
     resolveWorkerAssetUrls,
@@ -1162,9 +1152,8 @@ export async function submitStagedRemotionFinalRender(
     isAdminRequester: input.isAdminRequester ?? false,
   });
 
-  // No Lane A in-process dispatch here (see this file's header doc comment)
-  // — the job just sits `queued` in `workerJobs` for a Lane B worker-app to
-  // claim. `reconcileStagedRemotionFinalRender` falls back to the legacy
-  // renderer if it isn't claimed within the queued TTL.
+  // No Lane A in-process dispatch here — the job sits `queued` in
+  // `workerJobs` for a Lane B worker-app to claim. If it is not claimed within
+  // the queued TTL, reconciliation marks it blocked; it does not switch renderers.
   return { jobId: job.id, created };
 }

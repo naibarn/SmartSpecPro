@@ -481,6 +481,32 @@ export type StagedDialogueTurn = {
   line: string;
 };
 
+export function assertStagedDialogueTurnLeadCoverage(
+  turns: readonly Pick<StagedDialogueTurn, "castId">[],
+  leadCast: readonly StagedCastMember[],
+  shotId: number
+): void {
+  const spokenCastIds = new Set(turns.map(turn => turn.castId));
+  const missingLead = leadCast.find(member => !spokenCastIds.has(member.castId));
+  if (missingLead) {
+    throw new Error(
+      `STAGED_STORY_PLAN_DIALOGUE_LEAD_MISSING:shot-${shotId}:${missingLead.castId}`
+    );
+  }
+}
+
+export function includeStagedLeadCastInShot(
+  declaredCastInShot: readonly string[] | undefined,
+  leadCast: readonly StagedCastMember[]
+): string[] {
+  return Array.from(
+    new Set([
+      ...(declaredCastInShot ?? []),
+      ...leadCast.map(member => member.castId),
+    ])
+  );
+}
+
 /**
  * What a SUPPORTING character does in one shot
  * (`planning/marketplace-four-character-cast/plan.md` §3).
@@ -1271,6 +1297,10 @@ export type StagedStoryConceptOption = {
   angle: string;
   storySummary: string;
   dialoguePreview: string;
+  /** Full idea draft shown before a concept is converted into storyboard shots. */
+  storyDraft?: string;
+  /** Full spoken-dialogue draft for the idea, when the planner provides it. */
+  dialogueDraft?: string;
 };
 
 export type StagedStoryArcPlan = {
@@ -2245,10 +2275,13 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     input.dramaUniverseContext !== undefined ||
     clean(input.reviewFormat) === "drama_tie_in" ||
     (input.cast ?? []).some(member => member.source === "vd_character");
+  const requestedConceptCount = 3;
   const tipsKnowledgeConfig = {
     ...normalizeMarketplaceAutoReviewTipsKnowledgeConfig(input.tipsKnowledgeConfig),
+    // Legacy topicCount values no longer control the idea picker. The user
+    // sees three concrete, reviewable drafts on every request.
+    topicCount: requestedConceptCount,
   };
-  const requestedConceptCount = 3;
   const pageDna = clean(input.pageDna).slice(0, 2400);
   const targetAudience = clean(input.targetAudience).slice(0, 1200);
   const environmentReferences = (input.dramaUniverseContext?.environmentReferences ?? [])
@@ -2467,8 +2500,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     : "";
   const conceptOptionDetailDirection = input.conceptsOnly
     ? isTipsKnowledgeContent
-      ? "\n\nCONCEPT OPTION DETAIL: Make each option understandable before selection: give it a concrete knowledge question or topic and show how the story or event carries the lesson. Product involvement and takeaway are optional when not useful to the idea. Let the dialogue preview demonstrate the selected characters' natural voice."
-      : "\n\nCONCEPT OPTION DETAIL: Make each option understandable before selection: give it a concrete premise, the event or story that makes it worth watching, and the product's natural role when relevant. Let the dialogue preview demonstrate the selected characters' natural voice. Keep traditional product review available as a baseline while allowing story-led alternatives."
+      ? "\n\nCONCEPT OPTION DETAIL: Before any storyboard is created, make every option reviewable as a complete short-video draft. Return storyDraft with a clear beginning, the event or explanation, the useful knowledge, and a satisfying ending; return dialogueDraft with the complete natural spoken lines for the intended clip, not just a sample exchange. Keep the knowledge useful without requiring a purchase. Product involvement is optional when it does not help the story."
+      : "\n\nCONCEPT OPTION DETAIL: Before any storyboard is created, make every option reviewable as a complete short-video draft. Return storyDraft with a clear beginning, the event or conflict, the important turn, the product's natural role when relevant, and the ending or emotional payoff; return dialogueDraft with the complete natural spoken lines for the intended clip, not just a sample exchange. Keep the story interesting without requiring a direct product pitch."
     : "";
   const additionalIdeaGuidance = clean(input.additionalIdeaGuidance).slice(0, 4000);
   const additionalIdeaGuidanceInstruction =
@@ -2624,13 +2657,21 @@ When useful, return optional creativeMetadata with free-form presentationStyle, 
     supportingBeats: z.array(ZodSupportingBeatSchema).optional(),
   });
 
-  const conceptOptionsSchema = z.array(z.object({
+  const conceptOptionSchema = z.object({
     conceptId: z.string().min(1),
     title: z.string().min(1),
     angle: z.string().min(1),
     storySummary: z.string().min(1),
     dialoguePreview: z.string().trim().min(40).max(6000),
-  })).length(requestedConceptCount);
+    // These fields improve concept review when the model returns them. Keep
+    // them optional so an incomplete creative draft never blocks storyboard
+    // production; legacy concept records also remain readable.
+    storyDraft: z.string().trim().min(1).max(4000).optional(),
+    dialogueDraft: z.string().trim().min(1).max(8000).optional(),
+  });
+  const conceptOptionsSchema = z
+    .array(conceptOptionSchema)
+    .length(requestedConceptCount);
   const ZodLLMPlanSchema = z.object({
     storySummary: z.string().optional(),
     creativeMetadata: z.object({
@@ -2686,6 +2727,12 @@ When useful, return optional creativeMetadata with free-form presentationStyle, 
         angle: clean(option.angle),
         storySummary: clean(option.storySummary),
         dialoguePreview: clean(option.dialoguePreview),
+        ...(clean(option.storyDraft)
+          ? { storyDraft: clean(option.storyDraft) }
+          : {}),
+        ...(clean(option.dialogueDraft)
+          ? { dialogueDraft: clean(option.dialogueDraft) }
+          : {}),
       }));
       const creativeMetadata = normalizeStagedCreativeMetadata(
         llmRes.data.creativeMetadata
@@ -2776,6 +2823,12 @@ When useful, return optional creativeMetadata with free-form presentationStyle, 
           angle: clean(option.angle),
           storySummary: clean(option.storySummary),
           dialoguePreview: clean(option.dialoguePreview),
+          ...(clean(option.storyDraft)
+            ? { storyDraft: clean(option.storyDraft) }
+            : {}),
+          ...(clean(option.dialogueDraft)
+            ? { dialogueDraft: clean(option.dialogueDraft) }
+            : {}),
         })
       );
       const creativeMetadata = normalizeStagedCreativeMetadata(

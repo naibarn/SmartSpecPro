@@ -3,6 +3,7 @@ import { readMarketplacePrivateRenderDraft } from "./marketplaceAutoReviewPrivat
 import { createHash } from "node:crypto";
 import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
+import { getDefaultModel } from "./modelRegistry";
 
 import {
   readStagedFinalRenderSettings,
@@ -169,6 +170,43 @@ function assertStagedRunMutable(run: StagedCheckpointRun) {
       message: "staged_run_terminal",
     });
   }
+}
+
+function isUnselectedStoryConceptDraft(metadata: unknown) {
+  const plan = record(record(metadata).stagedPipeline).plan;
+  return Boolean(
+    plan &&
+      typeof plan === "object" &&
+      Array.isArray(plan.shots) &&
+      plan.shots.length === 0 &&
+      Array.isArray(plan.conceptOptions) &&
+      plan.conceptOptions.length > 0 &&
+      !String(plan.selectedConceptId ?? "").trim()
+  );
+}
+
+function assertStoryConceptRedraftMutable(
+  run: StagedCheckpointRun,
+  metadata: unknown,
+  selectedConcept?: StagedStoryConceptOption
+) {
+  const options = record(record(record(metadata).stagedPipeline).plan)
+    .conceptOptions;
+  const selectedOptionIsSaved =
+    selectedConcept &&
+    Array.isArray(options) &&
+    options.some(
+      (option: unknown) =>
+        record(option).conceptId === selectedConcept.conceptId
+    );
+  if (
+    String(run.status) === "failed" &&
+    isUnselectedStoryConceptDraft(metadata) &&
+    selectedOptionIsSaved
+  ) {
+    return;
+  }
+  assertStagedRunMutable(run);
 }
 
 function assertTerminalVideoPromptGenerationAllowed(
@@ -4083,6 +4121,8 @@ async function mutateOwnedStagedMetadata(input: {
   queueAdvance?: boolean;
   /** Allow a signed manual shot upload to resume terminal runs. */
   allowTerminalShotMediaUpload?: boolean;
+  /** Resume only a failed run whose persisted plan still awaits concept selection. */
+  resumeFailedStoryConcept?: StagedStoryConceptOption;
   targetShotIds?: number[];
   terminalImageDispatchTargets?: StagedAutoReviewGenerationTarget[];
   terminalVideoPromptTargets?: Array<{
@@ -4154,7 +4194,11 @@ async function mutateOwnedStagedMetadata(input: {
         input.terminalVideoPromptTargets
       );
     } else if (!reopenForShotMediaUpload) {
-      assertStagedRunMutable(run);
+      assertStoryConceptRedraftMutable(
+        run,
+        existingMetadata,
+        input.resumeFailedStoryConcept
+      );
     }
     const tenantId = requireStagedTenantId(input.auth.tenantId, run.tenantId);
     const existingJob =
@@ -4214,6 +4258,9 @@ async function mutateOwnedStagedMetadata(input: {
       input.terminalImageDispatchTargets &&
         STAGED_TERMINAL_RUN_STATUSES.has(String(run.status))
     );
+    const reviveForStoryConcept = Boolean(
+      input.resumeFailedStoryConcept && String(run.status) === "failed"
+    );
     const [updated] = await tx
       .update(marketplaceAutoReviewRuns)
       .set({
@@ -4232,6 +4279,14 @@ async function mutateOwnedStagedMetadata(input: {
               currentStage: "image_generation",
               stageIndex: 5,
               completedAt: null,
+            }
+          : reviveForStoryConcept
+          ? {
+              status: "running",
+              currentStage: "concept_story",
+              stageIndex: 3,
+              completedAt: null,
+              errorMessage: null,
             }
           : {}),
         ...(input.allowTerminalShotMediaUpload
@@ -8020,7 +8075,7 @@ export async function redraftStagedAutoReviewPlan(input: {
   notes?: string;
   model?: string;
   selectedConcept?: StagedStoryConceptOption;
-  autoContinuation?: { imageModel: string; promptModel?: string };
+  autoContinuation?: { imageModel?: string; promptModel?: string };
   auth: StagedCheckpointAuth;
   /** Set only by the canonical worker executor after durable admission. */
   workerExecution?: boolean;
@@ -8033,8 +8088,9 @@ export async function redraftStagedAutoReviewPlan(input: {
     });
   }
   const run = await requireOwnedRun(db, input.runId, input.auth);
-  assertStagedRunMutable(run);
   assertStagedMetadataPersisted(run);
+  const metadata = parseStagedMetadata(run);
+  assertStoryConceptRedraftMutable(run, metadata, input.selectedConcept);
   const tenantId = requireStagedTenantId(input.auth.tenantId, run.tenantId);
   const resultIdempotencyKey = stagedResultIdempotencyKey(input.idempotencyKey);
   const existingJob = await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
@@ -8050,7 +8106,6 @@ export async function redraftStagedAutoReviewPlan(input: {
       workerJobId: existingJob.id,
     };
   }
-  const metadata = parseStagedMetadata(run);
   if (stagedMetadataStateDigest(metadata) !== input.expectedStateDigest) {
     throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
   }
@@ -8063,9 +8118,26 @@ export async function redraftStagedAutoReviewPlan(input: {
       message: "checkpoint_not_awaiting",
     });
   }
+  const selectedConcept = input.selectedConcept
+    ? current.conceptOptions?.find(
+        option => option.conceptId === input.selectedConcept?.conceptId
+      )
+    : undefined;
+  if (input.selectedConcept && !selectedConcept) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "staged_story_concept_not_found",
+    });
+  }
+  const autoContinuationImageModel = input.autoContinuation
+    ? stagedTextOrEmpty(input.autoContinuation.imageModel) ||
+      stagedTextOrEmpty((metadata as Record<string, any>).imageModel) ||
+      getDefaultModel("image")?.id ||
+      ""
+    : "";
   if (
-    (!(typeof current.selectedConceptId === "string" && current.selectedConceptId.trim()) && !input.selectedConcept) ||
-    (Array.isArray(current.shots) && current.shots.length === 0 && !input.selectedConcept)
+    (!(typeof current.selectedConceptId === "string" && current.selectedConceptId.trim()) && !selectedConcept) ||
+    (Array.isArray(current.shots) && current.shots.length === 0 && !selectedConcept)
   ) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
@@ -8079,13 +8151,6 @@ export async function redraftStagedAutoReviewPlan(input: {
       message: "staged_redraft_count_invalid",
     });
   }
-  if (redraftCount >= 3) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "staged_redraft_limit_reached",
-    });
-  }
-
   if (!input.workerExecution) {
     if (input.autoContinuation) {
       return db.transaction(async tx => {
@@ -8106,9 +8171,13 @@ export async function redraftStagedAutoReviewPlan(input: {
             message: "Auto review run not found",
           });
         }
-        assertStagedRunMutable(currentRun);
         assertStagedMetadataPersisted(currentRun);
         const currentMetadata = parseStagedMetadata(currentRun);
+        assertStoryConceptRedraftMutable(
+          currentRun,
+          currentMetadata,
+          selectedConcept
+        );
         if (
           stagedMetadataStateDigest(currentMetadata) !==
           input.expectedStateDigest
@@ -8138,7 +8207,7 @@ export async function redraftStagedAutoReviewPlan(input: {
           status: "running" as const,
           stage: "story_draft" as const,
           planRevision: currentMetadata.planReview.planRevision + 1,
-          imageModel: input.autoContinuation.imageModel.trim(),
+          imageModel: autoContinuationImageModel,
           ...(input.autoContinuation.promptModel?.trim()
             ? { promptModel: input.autoContinuation.promptModel.trim() }
             : {}),
@@ -8159,7 +8228,7 @@ export async function redraftStagedAutoReviewPlan(input: {
               requestIdempotencyKey: input.idempotencyKey,
               notes: input.notes?.trim().slice(0, 1200),
               model: input.model,
-              selectedConcept: input.selectedConcept,
+              selectedConcept,
             },
             idempotencyKey: input.idempotencyKey,
             priority: 35,
@@ -8170,6 +8239,7 @@ export async function redraftStagedAutoReviewPlan(input: {
         );
         const nextMetadata = {
           ...currentMetadata,
+          imageModel: autoContinuationImageModel,
           stagedPipeline: {
             ...currentPipeline,
             autoContinuation: {
@@ -8182,6 +8252,11 @@ export async function redraftStagedAutoReviewPlan(input: {
           .update(marketplaceAutoReviewRuns)
           .set({
             metadataJson: nextMetadata as Record<string, any>,
+            status: "running",
+            currentStage: "concept_story",
+            stageIndex: 3,
+            completedAt: null,
+            errorMessage: null,
             updatedAt: new Date(),
           })
           .where(
@@ -8218,7 +8293,7 @@ export async function redraftStagedAutoReviewPlan(input: {
         requestIdempotencyKey: input.idempotencyKey,
         notes: input.notes?.trim().slice(0, 1200),
         model: input.model,
-        selectedConcept: input.selectedConcept,
+        selectedConcept,
       },
       idempotencyKey: input.idempotencyKey,
       priority: 35,
@@ -8293,7 +8368,7 @@ export async function redraftStagedAutoReviewPlan(input: {
       ? input.notes.trim().slice(0, 500)
       : null,
     selectedConcept:
-      input.selectedConcept ??
+      selectedConcept ??
       findConfirmedStagedReviewConcept(current) ??
       (input.autoContinuation ? current.conceptOptions?.[0] : undefined),
   });
@@ -8312,6 +8387,7 @@ export async function redraftStagedAutoReviewPlan(input: {
     expectedStateDigest: input.expectedStateDigest,
     idempotencyKey: resultIdempotencyKey,
     auth: input.auth,
+    ...(selectedConcept ? { resumeFailedStoryConcept: selectedConcept } : {}),
     mutate(currentMetadata) {
       const currentPipeline = record((currentMetadata as any).stagedPipeline);
       const currentPlan = (currentPipeline.plan ?? null) as typeof current;

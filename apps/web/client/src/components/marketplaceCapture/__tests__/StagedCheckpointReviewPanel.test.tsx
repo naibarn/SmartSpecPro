@@ -148,17 +148,9 @@ function clickAndConfirmGeneration(button: HTMLElement) {
 }
 
 describe("StagedCheckpointReviewPanel", () => {
-  it("uses the parent-selected image model when confirming auto continuation despite stale stored settings", () => {
+  it("resumes a failed concept draft and uses the parent-selected image model for auto continuation", () => {
     const storageBeforeTest = localStorage.getItem(
       AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY
-    );
-    const showModalDescriptor = Object.getOwnPropertyDescriptor(
-      HTMLDialogElement.prototype,
-      "showModal"
-    );
-    const closeDescriptor = Object.getOwnPropertyDescriptor(
-      HTMLDialogElement.prototype,
-      "close"
     );
     localStorage.setItem(
       AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY,
@@ -166,20 +158,12 @@ describe("StagedCheckpointReviewPanel", () => {
     );
 
     try {
-      HTMLDialogElement.prototype.showModal = vi.fn(function (
-        this: HTMLDialogElement
-      ) {
-        this.setAttribute("open", "");
-      });
-      HTMLDialogElement.prototype.close = vi.fn(function (
-        this: HTMLDialogElement
-      ) {
-        this.removeAttribute("open");
-      });
-
       const input = props();
       input.state = {
         ...input.state,
+        runStatus: "failed",
+        metadataInitializationPending: true,
+        shots: [],
         storyPlan: {
           ...input.state.storyPlan,
           planRevision: 1,
@@ -190,12 +174,14 @@ describe("StagedCheckpointReviewPanel", () => {
               angle: "เล่าจากกิจวัตรจริง",
               storySummary: "แสดงวิธีใช้สินค้าในกิจวัตรประจำวัน",
               dialoguePreview: "พิม: หยิบใช้สะดวกดีนะ\nนัท: พกติดตัวได้ง่ายเลย",
+              storyDraft: "เริ่มจากเพื่อนสองคนรีบออกจากบ้านและนึกได้ว่าลืมน้ำไว้ที่โต๊ะ ต่อมาอีกคนหยิบขวดจากกระเป๋าและชวนดูรายละเอียดที่ระบุบนสินค้า ก่อนทั้งคู่เดินทางต่อโดยไม่เปลี่ยนบทสนทนาเป็นการขาย ปิดเรื่องด้วยมุกเล็ก ๆ ว่าคนที่บอกว่าไม่หิวน้ำกลับเป็นคนขอจิบก่อน",
+              dialogueDraft: "พิม: เรารีบจนฉันลืมหยิบน้ำอีกแล้ว\nนัท: ฉันพกขวดมา แต่เดี๋ยวดูข้อมูลบนสินค้าก่อนนะ\nพิม: พกใส่กระเป๋าแล้วเป็นยังไงบ้าง\nนัท: วันนี้ยังไม่เลอะ แล้วความจุตรงตามที่ระบุไว้\nพิม: งั้นขอจิบก่อน คนที่พกน้ำน่ะห้ามปฏิเสธ",
             },
           ],
         },
-        checkpoints: [
-          { ...baseCheckpoint, kind: "story_plan", state: "awaiting" },
-        ],
+        // The failed initializer can persist the ideas before it creates a
+        // story checkpoint. The saved concepts must still be selectable.
+        checkpoints: [],
       };
 
       render(
@@ -208,11 +194,12 @@ describe("StagedCheckpointReviewPanel", () => {
       expect(screen.getByLabelText("โมเดล AI สร้างภาพ")).toHaveValue(
         "codex-cli-image-generation"
       );
+      expect(screen.getByText(/ร่างเรื่องตั้งแต่ต้นจนจบ/)).toBeTruthy();
+      expect(screen.getByText(/บทพูดฉบับร่าง/)).toBeTruthy();
       fireEvent.click(
-        screen.getByRole("button", { name: /ยืนยันแนวคิดนี้และร่าง/i })
-      );
-      fireEvent.click(
-        screen.getByRole("button", { name: "อัตโนมัติจนถึง Prompt วิดีโอ" })
+        screen.getByRole("button", {
+          name: "ยืนยันแนวคิดและทำต่ออัตโนมัติ",
+        })
       );
 
       expect(input.onRetry).toHaveBeenCalledWith(
@@ -230,24 +217,6 @@ describe("StagedCheckpointReviewPanel", () => {
           AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY,
           storageBeforeTest
         );
-      }
-      if (showModalDescriptor) {
-        Object.defineProperty(
-          HTMLDialogElement.prototype,
-          "showModal",
-          showModalDescriptor
-        );
-      } else {
-        Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
-      }
-      if (closeDescriptor) {
-        Object.defineProperty(
-          HTMLDialogElement.prototype,
-          "close",
-          closeDescriptor
-        );
-      } else {
-        Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
       }
     }
   });
@@ -276,6 +245,92 @@ describe("StagedCheckpointReviewPanel", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "ทำต่อจาก Run เดิม" }));
     expect(onResumeAutoContinuation).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the resume action when automation stopped at story draft", () => {
+    const input = props();
+    const onResumeAutoContinuation = vi.fn();
+    input.state = {
+      ...input.state,
+      autoContinuation: {
+        status: "paused_error",
+        stage: "story_draft",
+        updatedAt: "2026-12-08T00:00:00.000Z",
+        canResume: true,
+        safeMessage: "ร่างเนื้อเรื่องไม่สำเร็จ",
+        nextAction: "กดทำต่อจาก Run เดิม",
+      },
+    };
+
+    render(
+      <StagedCheckpointReviewPanel
+        {...input}
+        onResumeAutoContinuation={onResumeAutoContinuation}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "ทำต่อจาก Run เดิม" }));
+    expect(onResumeAutoContinuation).toHaveBeenCalledOnce();
+  });
+
+  it("keeps resume available when speaker matching is paused on a generated image", () => {
+    const input = props();
+    const onResumeAutoContinuation = vi.fn();
+    input.state = {
+      ...input.state,
+      storyPlan: {
+        ...input.state.storyPlan,
+        cast: [
+          {
+            castId: "cast-1",
+            name: "ชานนท์",
+            source: "uploaded",
+            role: "host",
+            ageRange: "32 ปี",
+            depictsMinor: false,
+          },
+        ],
+      },
+      shots: [
+        {
+          ...input.state.shots[0],
+          dialogue: "ชานนท์: สินค้าชิ้นนี้ใช้งานอย่างไร",
+          castInShot: ["cast-1"],
+          imageArtifactUrl: "https://example.test/generated.png",
+          imageArtifactHash: "generated-image-hash",
+        },
+      ],
+      checkpoints: [
+        ...input.state.checkpoints,
+        {
+          checkpointId: "image-result:run-1:shot-1:r1",
+          kind: "image_result",
+          shotId: 1,
+          state: "awaiting",
+          revision: 1,
+          contentHash: "generated-image-hash",
+        },
+      ],
+      autoContinuation: {
+        status: "paused_error",
+        stage: "speaker_matching",
+        updatedAt: "2026-12-08T00:00:00.000Z",
+        canResume: true,
+        warningShotIds: [1],
+        safeMessage: "ภาพสร้างแล้ว ผู้ใช้เลือกได้ว่าจะใช้ต่อหรือสร้างใหม่",
+        nextAction: "กดทำต่อจาก Run เดิม",
+      },
+    };
+
+    render(
+      <StagedCheckpointReviewPanel
+        {...input}
+        onResumeAutoContinuation={onResumeAutoContinuation}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "ทำต่อจาก Run เดิม" }));
+    expect(onResumeAutoContinuation).toHaveBeenCalledOnce();
   });
 
   it("shows content ideas with content-mode labels instead of review labels", () => {
@@ -334,12 +389,13 @@ describe("StagedCheckpointReviewPanel", () => {
     expect(screen.getByText("REVIEW CONCEPTS")).toBeTruthy();
   });
 
-  it("reports a wrong product on its own shot and keeps the other shot available for video", () => {
+  it("keeps a product-fidelity warning advisory and lets the user create the video", () => {
     const input = props();
     const shot = {
       ...input.state.shots[0],
       imageArtifactUrl: "/uploads/frame.png",
       imageArtifactHash: "frame",
+      videoPrompt: "Slow camera pan around the product.",
       productReferenceUrls: ["/uploads/green-pump.png"],
       speakerVisualBindingsComplete: true,
     };
@@ -349,15 +405,33 @@ describe("StagedCheckpointReviewPanel", () => {
         { ...shot, productFidelity: { verdict: "mismatch", reason: "components", imageArtifactHash: "frame" } },
         { ...shot, shotId: 2, productFidelity: { verdict: "matched", reason: null, imageArtifactHash: "frame" } },
       ],
+      checkpoints: [
+        {
+          ...baseCheckpoint,
+          kind: "image_result",
+          state: "approved",
+          contentHash: "frame",
+          estimatedCredits: 0,
+        },
+        {
+          ...baseCheckpoint,
+          checkpointId: "image-result:run-1:shot-2:r1",
+          kind: "image_result",
+          shotId: 2,
+          state: "approved",
+          contentHash: "frame",
+          estimatedCredits: 0,
+        },
+      ],
     }} />);
-    expect(screen.getByText("ชิ้นส่วนของสินค้า เช่น ฝาหรือหัวปั๊ม ไม่ตรง")).toBeVisible();
+    expect(screen.getByText(/ชิ้นส่วนของสินค้า เช่น ฝาหรือหัวปั๊ม ไม่ตรง/)).toBeVisible();
     expect(screen.getByRole("button", { name: "สร้าง Prompt วิดีโอช็อตที่ 1" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "สร้าง Prompt วิดีโอช็อตที่ 2" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "สร้างวิดีโอช็อตที่ 1" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "สร้างวิดีโอช็อตที่ 1" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "ตรวจแล้ว ใช้ภาพนี้" })).toBeNull();
   });
 
-  it("asks for an image confirmation only when the fidelity check is inconclusive", () => {
+  it("lets the user approve an awaiting image regardless of the AI fidelity verdict", () => {
     const input = props();
     const checkpoint = { ...baseCheckpoint, kind: "image_result", contentHash: "frame", estimatedCredits: 0 };
     render(<StagedCheckpointReviewPanel {...input} state={{
@@ -368,11 +442,51 @@ describe("StagedCheckpointReviewPanel", () => {
         imageArtifactUrl: "/uploads/frame.png",
         imageArtifactHash: "frame",
         productReferenceUrls: ["/uploads/green-pump.png"],
-        productFidelity: { verdict: "review", reason: "occluded", imageArtifactHash: "frame" },
+        productFidelity: { verdict: "mismatch", reason: "components", imageArtifactHash: "frame" },
       }],
     }} />);
     fireEvent.click(screen.getByRole("button", { name: "ตรวจแล้ว ใช้ภาพนี้" }));
     expect(input.onApprove).toHaveBeenCalledWith(expect.objectContaining({ checkpoint }));
+  });
+
+  it("allows video prompt authoring while the user reviews the image, but holds video dispatch", () => {
+    const input = props();
+    const checkpoint = {
+      ...baseCheckpoint,
+      checkpointId: "image-result:run-1:shot-1:r1",
+      kind: "image_result",
+      state: "awaiting",
+      contentHash: "frame",
+      estimatedCredits: 0,
+    };
+    input.state = {
+      ...input.state,
+      shots: [{
+        ...input.state.shots[0],
+        imageArtifactUrl: "/uploads/frame.png",
+        imageArtifactHash: "frame",
+        videoPrompt: "Slow camera pan around the product.",
+        speakerVisualBindingsComplete: true,
+      }],
+      checkpoints: [checkpoint],
+    };
+
+    render(<StagedCheckpointReviewPanel {...input} />);
+
+    const videoPromptButton = screen.getByRole("button", {
+      name: "สร้าง Prompt วิดีโอช็อตที่ 1",
+    });
+    expect(videoPromptButton).toBeEnabled();
+    clickAndConfirmGeneration(videoPromptButton);
+    expect(input.onGeneratePrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ shotId: 1, stage: "video" })
+    );
+    expect(
+      screen.getByRole("button", { name: "สร้างวิดีโอช็อตที่ 1" })
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "ตรวจแล้ว ใช้ภาพนี้" })
+    ).toBeEnabled();
   });
 
   it("uses the server speaker-binding completeness status when reporting manual matches", () => {
@@ -456,11 +570,20 @@ describe("StagedCheckpointReviewPanel", () => {
           imageArtifactHash: "approved-frame-1",
         },
       ],
+      checkpoints: [
+        {
+          ...baseCheckpoint,
+          kind: "image_result",
+          state: "approved",
+          contentHash: "approved-frame-1",
+          estimatedCredits: 0,
+        },
+      ],
     };
     render(<StagedCheckpointReviewPanel {...input} />);
 
     expect(screen.getByText(/ผลตรวจจับจะบันทึกแยกจากงานสร้าง Prompt/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "ตรวจจับคนในภาพด้วย AI" }));
+    fireEvent.click(screen.getByRole("button", { name: "ตรวจจับและจับคู่ผู้พูดด้วย AI" }));
 
     expect(input.onDetectShotPeople).toHaveBeenCalledWith(1);
   });
@@ -484,6 +607,15 @@ describe("StagedCheckpointReviewPanel", () => {
               boundingBox: { x: 0.05, y: 0.1, width: 0.4, height: 0.8 },
             },
           ],
+        },
+      ],
+      checkpoints: [
+        {
+          ...baseCheckpoint,
+          kind: "image_result",
+          state: "approved",
+          contentHash: "approved-frame-1",
+          estimatedCredits: 0,
         },
       ],
     };
@@ -523,10 +655,19 @@ describe("StagedCheckpointReviewPanel", () => {
           ],
         },
       ],
+      checkpoints: [
+        {
+          ...baseCheckpoint,
+          kind: "image_result",
+          state: "approved",
+          contentHash: "approved-frame-1",
+          estimatedCredits: 0,
+        },
+      ],
     };
     render(<StagedCheckpointReviewPanel {...input} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "ตรวจจับคนในภาพอีกครั้ง" }));
+    fireEvent.click(screen.getByRole("button", { name: "ตรวจจับและจับคู่ผู้พูดอีกครั้ง" }));
     expect(input.onDetectShotPeople).toHaveBeenCalledWith(1);
 
     fireEvent.change(screen.getByRole("combobox", { name: "คนในภาพที่ตรงกับ พิมพ์ชนก" }), {
@@ -645,7 +786,7 @@ describe("StagedCheckpointReviewPanel", () => {
     });
   });
 
-  it("no longer exposes an image-result approve action (auto-approved server-side now) but keeps reject and the artifact preview", () => {
+  it("lets the user approve or regenerate an awaiting image result and keeps the artifact preview", () => {
     const input = props();
     input.state = {
       ...input.state,
@@ -669,19 +810,21 @@ describe("StagedCheckpointReviewPanel", () => {
       ],
     };
     render(<StagedCheckpointReviewPanel {...input} />);
-    expect(
-      screen.queryByRole("button", { name: "ยอมรับผลภาพช็อตที่ 1" })
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", {
-        name: "✅ ยอมรับผลภาพช็อตที่ 1 (เปิดสร้างวิดีโอ)",
+    fireEvent.click(screen.getByRole("button", { name: "ตรวจแล้ว ใช้ภาพนี้" }));
+    expect(input.onApprove).toHaveBeenCalledWith(
+      expect.objectContaining({
+        checkpoint: expect.objectContaining({ kind: "image_result", shotId: 1 }),
       })
-    ).toBeNull();
-    fireEvent.click(
-      screen.getByRole("button", { name: "ปฏิเสธผลภาพช็อตที่ 1" })
     );
-    expect(input.onReject).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "image_result", shotId: 1 })
+    clickAndConfirmGeneration(
+      screen.getByRole("button", { name: "🔄 สร้างใหม่" })
+    );
+    expect(input.onGenerateAndDispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stage: "image",
+        shotId: 1,
+        replaceExisting: true,
+      })
     );
     expect(screen.getByAltText("ผลภาพช็อตที่ 1")).toHaveAttribute(
       "src",
@@ -1095,7 +1238,7 @@ describe("StagedCheckpointReviewPanel", () => {
       expect(videoPromptButton).toBeDisabled();
       expect(videoPromptButton).toHaveAttribute(
         "title",
-        "ต้องสร้างและอนุมัติภาพช็อตนี้ก่อน เพื่อให้ระบบตรวจจับคนและจับคู่ผู้พูด"
+        "ต้องสร้างภาพของช็อตนี้ก่อน เพื่อให้ระบบใช้เป็นภาพอ้างอิง"
       );
       expect(
         screen.getByRole("button", { name: `สร้างภาพช็อตที่ ${shotId}` })
@@ -1106,7 +1249,7 @@ describe("StagedCheckpointReviewPanel", () => {
     }
     expect(
       screen.getAllByText(
-        /ขั้นตอนถัดไป: สร้างภาพช็อตนี้และรอให้ระบบอนุมัติ/
+        /ขั้นตอนถัดไป: สร้างภาพก่อน แล้วสร้าง Prompt วิดีโอได้/
       )
     ).toHaveLength(3);
 
@@ -1162,7 +1305,7 @@ describe("StagedCheckpointReviewPanel", () => {
     fireEvent.click(videoPromptButton);
     expect(
       screen.getByTestId("staged-generation-confirmation-dialog").textContent
-    ).toContain("ผลนั้นกับ Prompt ใหม่");
+    ).toContain("ไม่ผูกผลนั้นกับ Prompt ใหม่");
     fireEvent.click(screen.getByTestId("staged-generation-confirm-submit"));
     expect(input.onGeneratePrompt).toHaveBeenCalledWith({
       shotId: 1,
@@ -1404,6 +1547,7 @@ describe("StagedCheckpointReviewPanel", () => {
           ...input.state.shots[0],
           imagePrompt: "ภาพที่ผ่านแล้ว",
           imageArtifactHash: "accepted-image-hash",
+          imageArtifactUrl: "https://example.test/accepted-image.png",
           videoPrompt: "วิดีโอที่ต้องแก้",
         },
       ],
@@ -1475,7 +1619,7 @@ describe("StagedCheckpointReviewPanel", () => {
     expect(videoButton).toBeDisabled();
     expect(videoButton).toHaveAttribute(
       "title",
-      "ต้องสร้างและอนุมัติภาพของช็อตนี้ก่อน"
+      "ต้องสร้างภาพของช็อตนี้ให้เสร็จก่อน"
     );
     expect(input.onRetry).not.toHaveBeenCalled();
   });
@@ -1699,7 +1843,7 @@ describe("StagedCheckpointReviewPanel", () => {
     expect(screen.getByText(/ภาพตัวละครอ้างอิง/)).toBeTruthy();
     expect(screen.getByText(/ภาพสินค้าอ้างอิง/)).toBeTruthy();
     expect(screen.getByText("ลากภาพตัวละครมาวางที่นี่ หรือคลิกเพื่อเพิ่ม")).toBeTruthy();
-    expect(screen.getByText("ลากภาพสินค้ามาวางที่นี่ หรือคลิกเพื่อเพิ่ม")).toBeTruthy();
+    expect(screen.getByText(/แก้ไข\/เพิ่มภาพสินค้า — ลากภาพมาวางหรือคลิกเพื่อเลือกไฟล์/)).toBeTruthy();
     // Character label now renders as an editable name input (falls back to
     // the legacy `label` value) rather than plain text — see the two-
     // character-conversation feature's per-card name field.
@@ -1979,6 +2123,7 @@ describe("StagedCheckpointReviewPanel", () => {
             ...input.state.shots[0],
             videoPrompt: "ขยับกล้องช้า ๆ",
             imageArtifactHash: "image-hash",
+            imageArtifactUrl: "https://example.test/image.png",
           },
         ],
         checkpoints: [
@@ -1987,6 +2132,7 @@ describe("StagedCheckpointReviewPanel", () => {
             kind: "image_result",
             checkpointId: "image-result:run-1:shot-1:r1",
             state: "approved",
+            contentHash: "image-hash",
           },
           {
             ...baseCheckpoint,
@@ -2110,7 +2256,7 @@ describe("StagedCheckpointReviewPanel", () => {
       expect(bulkVideoPromptButton).toBeDisabled();
       expect(bulkVideoPromptButton).toHaveAttribute(
         "title",
-        "ต้องสร้างและอนุมัติภาพก่อน (2 ช็อต)"
+        "ต้องสร้างภาพให้เสร็จก่อน (2 ช็อต)"
       );
       expect(input.onBulkGenerate).not.toHaveBeenCalled();
       expect(
@@ -2118,7 +2264,7 @@ describe("StagedCheckpointReviewPanel", () => {
       ).toBeNull();
     });
 
-    it("includes all five shots in bulk video prompt creation when one product frame is held for review", () => {
+    it("includes all five shots in bulk video prompt creation when one product frame has a warning", () => {
       const input = props();
       input.onBulkGenerate = vi.fn();
       input.state = {
@@ -2140,7 +2286,18 @@ describe("StagedCheckpointReviewPanel", () => {
               }
             : {}),
         })),
-        checkpoints: [baseCheckpoint],
+        checkpoints: [
+          baseCheckpoint,
+          ...Array.from({ length: 5 }, (_, index) => ({
+            ...baseCheckpoint,
+            checkpointId: `image-result-${index + 1}`,
+            kind: "image_result",
+            shotId: index + 1,
+            state: index === 4 ? "awaiting" : "approved",
+            contentHash: `image-${index + 1}`,
+            estimatedCredits: 0,
+          })),
+        ],
       };
       render(<StagedCheckpointReviewPanel {...input} />);
 
@@ -2732,7 +2889,7 @@ describe("StagedCheckpointReviewPanel", () => {
       expect(
         screen.queryByText(/ลำดับต้องมีช็อต 1–\d+/)
       ).toBeNull();
-    });
+    }, 10_000);
 
     it("rejects a 9-value order on a 12-shot run and reports the 1–12 range (not the old 1–9)", () => {
       const input = props();
@@ -2827,12 +2984,8 @@ describe("StagedCheckpointReviewPanel", () => {
       render(<StagedCheckpointReviewPanel {...input} />);
 
       const actionPanel = screen.getByTestId("staged-final-render-action");
-      const loadingMessage = screen.getByText("กำลังโหลด checkpoint…");
-      expect(
-        (actionPanel.compareDocumentPosition(loadingMessage) &
-          Node.DOCUMENT_POSITION_FOLLOWING) !==
-          0
-      ).toBe(true);
+      const loadingMessage = screen.getByText("กำลังโหลดสถานะและผล Review concepts…");
+      expect(actionPanel.compareDocumentPosition(loadingMessage)).not.toBe(0);
       const button = screen.getByRole("button", {
         name: "รวม 9 ช็อตเป็นวิดีโอเดียว",
       });

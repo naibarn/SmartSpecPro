@@ -271,7 +271,7 @@ export type StagedReviewState = {
   storyPlan?: {
     title?: string;
     storySummary?: string;
-    contentMode?: "product_review" | "product_inspired" | "tips_knowledge_commerce";
+    contentMode?: "product_review" | "product_inspired" | "tips_knowledge_commerce" | "visual_entertainment";
     source?: "llm_story_arc";
     conceptOptions?: StagedStoryConceptOption[];
     selectedConceptId?: string | null;
@@ -497,11 +497,8 @@ export type StagedCheckpointRetry = {
 };
 
 // A single shot+stage that still needs a first/replacement generation pass.
-// Every non-story checkpoint kind now auto-approves at construction (see
-// buildStagedCheckpoint's autoApprove param server-side), so "needs
-// generating" is judged from the shot's own artifacts rather than from a
-// checkpoint sitting in "awaiting" — that state is essentially never
-// observed for these kinds anymore.
+// Image results intentionally stay awaiting until the user chooses to use
+// them; other checkpoint kinds may be approved when they are constructed.
 export type StagedBulkGenerateTarget = {
   shotId: number;
   stage: "image" | "video";
@@ -2069,6 +2066,20 @@ export function StagedCheckpointReviewPanel(props: {
     Boolean(props.state && isRunEditable(props.state)) &&
     props.state?.metadataInitializationPending !== true &&
     Boolean(storyCheckpoint && storyCheckpoint.state !== "superseded");
+  const recoverableConceptDraft = Boolean(
+    props.state?.runStatus === "failed" &&
+      props.state.storyPlan?.conceptOptions?.length &&
+      !props.state.storyPlan.selectedConceptId &&
+      props.state.shots.length === 0
+  );
+  const storyConceptSelectionAvailable =
+    Boolean(
+      props.state &&
+        (isRunEditable(props.state) || recoverableConceptDraft)
+    ) &&
+    (props.state?.metadataInitializationPending !== true ||
+      recoverableConceptDraft) &&
+    (!storyCheckpoint || storyCheckpoint.state !== "superseded");
   const audioCheckpoint = runCheckpoint("audio_plan");
   const finalCheckpoint = runCheckpoint("final_assembly");
   const finalRenderSettings = props.state?.finalRender?.settings ?? null;
@@ -2299,7 +2310,7 @@ export function StagedCheckpointReviewPanel(props: {
       replaceExisting: true,
     }));
   }, [props.state?.shots, props.state?.runStatus, selectedImageModel]);
-  const productFidelityHeldShots = useMemo(() => new Set(
+  const productFidelityWarningShots = useMemo(() => new Set(
     props.state?.shots.filter(shot =>
       shot.productFidelity?.verdict === "mismatch" &&
       shot.productFidelity.imageArtifactHash === shot.imageArtifactHash
@@ -2367,6 +2378,8 @@ export function StagedCheckpointReviewPanel(props: {
     props.state?.storyPlan?.contentMode === "product_inspired";
   const isTipsKnowledgeContent =
     props.state?.storyPlan?.contentMode === "tips_knowledge_commerce";
+  const isVisualEntertainmentContent =
+    props.state?.storyPlan?.contentMode === "visual_entertainment";
   const bulkVideoPromptWillSupersedeMedia = bulkVideoPromptTargets.some(
     target => {
       const shot = props.state?.shots.find(
@@ -2380,18 +2393,22 @@ export function StagedCheckpointReviewPanel(props: {
   );
   const bulkVideoGenerationTargets = useMemo<StagedBulkGenerateTarget[]>(() => {
     if (!props.state || !isRunEditable(props.state)) return [];
-    return props.state.shots.filter(shot => !productFidelityHeldShots.has(shot.shotId)).map(shot => ({
+    return props.state.shots.map(shot => ({
       shotId: shot.shotId,
       stage: "video" as const,
       model: selectedVideoModel,
       replaceExisting: true,
     }));
-  }, [props.state?.shots, props.state?.runStatus, selectedVideoModel, productFidelityHeldShots]);
+  }, [props.state?.shots, props.state?.runStatus, selectedVideoModel]);
   const videoGenerationShotsNotReady =
     props.state?.shots.filter(
-      shot => !productFidelityHeldShots.has(shot.shotId) && (
+      shot => (
         !shot.imageArtifactHash ||
         !shot.imageArtifactUrl ||
+        activeCheckpointByKey.get(`image_result:${shot.shotId}`)?.state !==
+          "approved" ||
+        activeCheckpointByKey.get(`image_result:${shot.shotId}`)?.contentHash !==
+          shot.imageArtifactHash ||
         !shot.videoPrompt?.trim() ||
         !props.state?.checkpoints.some(
           checkpoint =>
@@ -2709,7 +2726,7 @@ export function StagedCheckpointReviewPanel(props: {
   const autoContinuationDeferredSpeakerShots =
     autoContinuation?.status === "completed" ||
     (autoContinuation?.status === "running" &&
-      autoContinuation.stage === "video_prompts")
+      ["video_prompts", "video_generation"].includes(autoContinuation.stage))
       ? autoContinuationSpeakerShots.filter(shot => !isSpeakerMappingComplete(shot))
       : [];
   const autoContinuationVideoPromptsReady = autoContinuationShots.filter(
@@ -2723,7 +2740,8 @@ export function StagedCheckpointReviewPanel(props: {
       ? `จับคู่ผู้พูด ${autoContinuationSpeakersReady}/${autoContinuationSpeakerShots.length} ช็อต`
       : "ไม่มีช็อตที่ต้องจับคู่ผู้พูด",
     video_prompts: `Prompt วิดีโอ ${autoContinuationVideoPromptsReady}/${autoContinuationTotalShots} ช็อต`,
-    complete: `Prompt วิดีโอครบ ${autoContinuationVideoPromptsReady}/${autoContinuationTotalShots} ช็อต`,
+    video_generation: `คลิปวิดีโอ ${autoContinuationShots.filter(shot => shot.videoArtifactHash && shot.videoArtifactUrl).length}/${autoContinuationTotalShots} ช็อต`,
+    complete: "วิดีโอฉบับเต็มพร้อมตรวจ",
   };
   const autoContinuationMissingShotIds = autoContinuation
     ? autoContinuationShots
@@ -2744,33 +2762,13 @@ export function StagedCheckpointReviewPanel(props: {
           if (autoContinuation.stage === "video_prompts") {
             return shot.videoPromptReady !== true;
           }
+          if (autoContinuation.stage === "video_generation") {
+            return !shot.videoArtifactHash || !shot.videoArtifactUrl;
+          }
           return false;
         })
         .map(shot => shot.shotId)
     : [];
-  const autoContinuationBlockedImageShotIds =
-    autoContinuation?.status === "paused_error" &&
-    autoContinuation.stage === "speaker_matching" &&
-    autoContinuation.errorCode === "speaker_match_image_unavailable"
-      ? autoContinuationShots
-          .filter(shot => {
-            const needsSpeakerMatch =
-              (dialogueSpeakerLabels(shot.dialogue).length > 0 ||
-                Boolean(shot.speakerFallbackName?.trim())) &&
-              !isSpeakerMappingComplete(shot);
-            if (!needsSpeakerMatch) return false;
-            const imageResultCheckpoint = activeCheckpointByKey.get(
-              `image_result:${shot.shotId}`
-            );
-            return !(
-              shot.imageArtifactHash &&
-              shot.imageArtifactUrl &&
-              imageResultCheckpoint?.state === "approved" &&
-              imageResultCheckpoint.contentHash === shot.imageArtifactHash
-            );
-          })
-          .map(shot => shot.shotId)
-      : [];
   const autoContinuationOperationMatchesStage = (job: {
     operation: string;
     targetStage?: "image" | "video" | null;
@@ -2798,10 +2796,15 @@ export function StagedCheckpointReviewPanel(props: {
       return job.operation === "staged_person_detection";
     }
     return (
-      autoContinuation.stage === "video_prompts" &&
-      ((job.operation === "staged_prompt_generation" ||
+      (autoContinuation.stage === "video_prompts" ||
+        autoContinuation.stage === "video_generation") &&
+      (((job.operation === "staged_prompt_generation" ||
         job.operation === "sequential_shot_prompt_generation") &&
-        job.targetStage === "video")
+        job.targetStage === "video") ||
+        (autoContinuation.stage === "video_generation" &&
+          job.operation === "staged_bulk_generation" &&
+          job.targetStage === "video" &&
+          job.targetPromptOnly !== true))
     );
   };
   const autoContinuationWorkerOperation =
@@ -2828,8 +2831,7 @@ export function StagedCheckpointReviewPanel(props: {
   const autoContinuationStopped =
     autoContinuation?.status === "paused_error" || autoContinuationStalled;
   const canResumeAutoContinuation =
-    (autoContinuation?.canResume === true || autoContinuationStalled) &&
-    autoContinuationBlockedImageShotIds.length === 0;
+    autoContinuation?.canResume === true || autoContinuationStalled;
   const autoContinuationFailedWorkerOperation =
     autoContinuation && autoContinuation.status === "running"
       ? props.state?.workerOperations?.find(
@@ -2908,12 +2910,12 @@ export function StagedCheckpointReviewPanel(props: {
               : autoContinuationStalled
                 ? "ไม่พบงาน Worker ที่กำลังทำงาน และขั้นตอนนี้ไม่มีการอัปเดตเกิน 5 นาที ผลที่สร้างเสร็จแล้วจะยังคงอยู่"
               : autoContinuation.status === "completed"
-                ? "ระบบทำครบตั้งแต่ร่างเนื้อเรื่องจนถึง Prompt วิดีโอแล้ว"
+                ? "ระบบสร้างวิดีโอฉบับเต็มพร้อมให้ตรวจแล้ว"
                 : autoContinuationWorkerStatusLabel}
           </Text>
           <Stepper
             activeStep={autoContinuationStageIndex}
-            label="ขั้นตอนอัตโนมัติจนถึง Prompt วิดีโอ"
+            label="ขั้นตอนสร้างวิดีโอฉบับเต็มอัตโนมัติ"
             density="compact"
             horizontalOptions={{
               minimumStepWidth: 112,
@@ -2950,19 +2952,12 @@ export function StagedCheckpointReviewPanel(props: {
                   ช็อตที่ยังขาด: {autoContinuationMissingShotIds.join(", ")}
                 </Text>
               ) : null}
-              {autoContinuationBlockedImageShotIds.length > 0 ? (
-                <Text type="supporting" color="primary" role="status">
-                  ภาพที่ยังไม่ผ่าน checkpoint: ช็อต {autoContinuationBlockedImageShotIds.join(", ")}
-                  — แก้หรือสร้างภาพใหม่ แล้วตรวจจนอนุมัติก่อน ปุ่มทำต่อจึงจะใช้ได้
-                </Text>
-              ) : null}
               {autoContinuation.warningShotIds?.length ? (
                 <Text type="supporting" color="secondary">
                   คำเตือนสินค้าอยู่ที่ช็อต: {autoContinuation.warningShotIds.join(", ")} — ระบบจะใช้ภาพเดิมทำ Prompt ต่อและแสดงจุดนี้ไว้ให้ซ่อมภายหลัง
                 </Text>
               ) : null}
-              {autoContinuation.stage !== "story_draft" &&
-              autoContinuation.stage !== "complete" &&
+              {autoContinuation.stage !== "complete" &&
               canResumeAutoContinuation &&
               props.onResumeAutoContinuation ? (
                 <VStack gap={1}>
@@ -2994,9 +2989,11 @@ export function StagedCheckpointReviewPanel(props: {
           ) : null}
           {autoContinuationDeferredSpeakerShots.length > 0 ? (
             <Text type="supporting" color="primary" role="status">
-              {autoContinuation?.status === "running"
-                ? `กำลังสร้าง Prompt วิดีโอต่อ โดยยังไม่เดาการจับคู่ผู้พูดในช็อต ${autoContinuationDeferredSpeakerShots.map(shot => shot.shotId).join(", ")} — ตรวจและบันทึกคู่ก่อนสร้างวิดีโอ`
-                : `สร้าง Prompt วิดีโอครบแล้ว แต่ช็อต ${autoContinuationDeferredSpeakerShots.map(shot => shot.shotId).join(", ")} ยังจับคู่ผู้พูดกับใบหน้าไม่ชัด — ตรวจและบันทึกคู่ผู้พูดก่อนสร้างวิดีโอ ระบบจะไม่เดาแทน`}
+              {autoContinuation?.stage === "video_generation"
+                ? `กำลังสร้างวิดีโอด้วยเสียงนอกจอในช็อตที่ยังจับคู่ใบหน้าไม่ชัด (${autoContinuationDeferredSpeakerShots.map(shot => shot.shotId).join(", ")})`
+                : autoContinuation?.status === "running"
+                  ? `กำลังสร้าง Prompt วิดีโอต่อ โดยจะใช้เสียงนอกจอในช็อตที่ยังจับคู่ใบหน้าไม่ชัด (${autoContinuationDeferredSpeakerShots.map(shot => shot.shotId).join(", ")})`
+                  : `วิดีโอพร้อมตรวจแล้ว · ช็อต ${autoContinuationDeferredSpeakerShots.map(shot => shot.shotId).join(", ")} ใช้เสียงนอกจอแทนการเดาตำแหน่งใบหน้า`}
             </Text>
           ) : null}
           {autoContinuationUpdatedAtLabel ? (
@@ -3013,7 +3010,7 @@ export function StagedCheckpointReviewPanel(props: {
           aria-label={
             isTipsKnowledgeContent
               ? "Tips & Knowledge topics"
-              : isProductInspiredContent
+            : isProductInspiredContent || isVisualEntertainmentContent
                 ? "Content ideas"
                 : "Review concepts"
           }
@@ -3022,16 +3019,16 @@ export function StagedCheckpointReviewPanel(props: {
             <p className="text-xs font-semibold uppercase tracking-wide text-sky-700">
               {isTipsKnowledgeContent
                 ? "TIPS & KNOWLEDGE TOPICS"
-                : isProductInspiredContent
-                  ? "CONTENT IDEAS"
+                : isProductInspiredContent || isVisualEntertainmentContent
+                  ? isVisualEntertainmentContent ? "VISUAL ENTERTAINMENT IDEAS" : "CONTENT IDEAS"
                   : "REVIEW CONCEPTS"}
             </p>
             <h3 className="mt-1 text-base font-semibold text-slate-950">
               {props.state?.storyPlan?.title ||
                 (isTipsKnowledgeContent
                   ? "เลือกหัวข้อความรู้"
-                  : isProductInspiredContent
-                    ? "เลือกไอเดียคอนเทนต์"
+                  : isProductInspiredContent || isVisualEntertainmentContent
+                    ? isVisualEntertainmentContent ? "เลือกเรื่องสั้นภาพยนตร์" : "เลือกไอเดียคอนเทนต์"
                     : "เลือกแนวคิดรีวิว")}
             </h3>
             {props.state?.reviewTone || props.state?.storytellingStructure ? (
@@ -3063,8 +3060,7 @@ export function StagedCheckpointReviewPanel(props: {
             generatedShotCount={generatedStoryShotCount}
             generationStatus={storyGenerationStatus}
             contentMode={props.state?.storyPlan?.contentMode ?? "product_review"}
-            hasSelectedImageModel={Boolean(selectedImageModel.trim())}
-            disabled={!storyEditAvailable || props.pending}
+            disabled={!storyConceptSelectionAvailable || props.pending}
             onApply={(selectedConcept, autoContinue) =>
               props.onRetry({
                 stage: "story",
@@ -3092,7 +3088,7 @@ export function StagedCheckpointReviewPanel(props: {
           className="mt-3 rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900"
           role="status"
         >
-          {isProductInspiredContent
+          {isProductInspiredContent || isVisualEntertainmentContent
             ? "กำลังโหลดสถานะและไอเดียคอนเทนต์…"
             : "กำลังโหลดสถานะและผล Review concepts…"}
         </p>
@@ -4034,7 +4030,9 @@ export function StagedCheckpointReviewPanel(props: {
                     disabled={props.pending || imageModelsQuery.isLoading}
                   >
                     <option value="">เลือกโมเดลภาพ</option>
-                    {selectedImageModel && !selectedImageModelAvailable ? (
+                    {selectedImageModel && !imageModels.some(
+                      model => model.id === selectedImageModel
+                    ) ? (
                       <option value={selectedImageModel}>
                         {selectedImageModel === "codex-cli-image-generation"
                           ? "Codex CLI (เลือกจากหน้าก่อน)"
@@ -4974,9 +4972,9 @@ export function StagedCheckpointReviewPanel(props: {
                 <p className="mt-0.5 text-xs text-violet-800">
                   เลือกงานชุดที่จะทำกับช็อตทั้งหมด
                 </p>
-                {productFidelityHeldShots.size > 0 ? (
+                {productFidelityWarningShots.size > 0 ? (
                   <Text as="p" type="supporting">
-                    การสร้างวิดีโอจริงจะข้ามช็อตที่รอตรวจหรือแก้ภาพสินค้า ({Array.from(productFidelityHeldShots).join(", ")})
+                    มีคำเตือนสินค้าในภาพช็อต {Array.from(productFidelityWarningShots).join(", ")} — ตรวจภาพแล้วเลือกใช้หรือสร้างใหม่ได้ คำเตือนนี้ไม่บล็อกการสร้างวิดีโอ
                   </Text>
                 ) : null}
               </div>
@@ -5075,7 +5073,7 @@ export function StagedCheckpointReviewPanel(props: {
                   {bulkVideoGenerationTargets.length > 0 && props.onBulkGenerate
                     ? action(
                         "bulk-video-generation",
-                        `สร้างวิดีโอ${productFidelityHeldShots.size > 0 ? "ช็อตที่พร้อม" : "ทุกช็อต"} (${bulkVideoGenerationTargets.length})`,
+                        `สร้างวิดีโอทุกช็อต (${bulkVideoGenerationTargets.length})`,
                         () => props.onBulkGenerate!(bulkVideoGenerationTargets),
                         "rounded-lg border border-sky-800 bg-sky-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-sky-800 disabled:border-slate-400 disabled:bg-slate-200 disabled:text-slate-700 disabled:opacity-100",
                         {
@@ -5166,7 +5164,11 @@ export function StagedCheckpointReviewPanel(props: {
                 const imageResultCheckpoint = activeCheckpointByKey.get(
                   `image_result:${shot.shotId}`
                 );
-                const productFidelityHeld = productFidelityHeldShots.has(shot.shotId);
+                const imageResultApproved = Boolean(
+                  imageResultCheckpoint?.state === "approved" &&
+                  imageResultCheckpoint.contentHash === shot.imageArtifactHash
+                );
+                const productFidelityWarning = productFidelityWarningShots.has(shot.shotId);
                 const nextProductReference = shot.productReferenceUrls?.[0];
                 const reviewedProductReference = shot.generatedProductReferenceUrl ?? nextProductReference;
                 const imageCorrection = props.state.correctionRequired;
@@ -5748,22 +5750,15 @@ export function StagedCheckpointReviewPanel(props: {
                             ขนาดจริงและข้อความบนฉลากยังไม่ได้รับการยืนยันจากภาพนี้
                           </Text>
                         ) : null}
-                        {shot.productFidelity && productFidelityHeld ? (
+                        {shot.productFidelity && productFidelityWarning ? (
                           <VStack gap={2}>
                             <Text as="p" type="label" role="status">
-                              {productFidelityReasonLabels[shot.productFidelity.reason ?? "uncertain"]}
+                              {productFidelityReasonLabels[shot.productFidelity.reason ?? "uncertain"]} — คำเตือนประกอบการเลือกภาพ ไม่บล็อกการทำงานต่อ
                             </Text>
                             <HStack gap={2} wrap="wrap" vAlign="center">
                               {reviewedProductReference ? (
                                 <Button size="sm" variant="secondary" type="button" onClick={() => setLightboxUrl(reviewedProductReference)}>
                                   เปิดภาพอ้างอิงเทียบกับผล
-                                </Button>
-                              ) : null}
-                              {shot.productFidelity.verdict === "review" && imageResultCheckpoint?.state === "awaiting" ? (
-                                <Button size="sm" variant="secondary" type="button"
-                                  isDisabled={isThisActionRunning(`approve-image-result-${shot.shotId}`)}
-                                  onClick={() => props.onApprove({ checkpoint: imageResultCheckpoint, expected: expected(imageResultCheckpoint) })}>
-                                  ตรวจแล้ว ใช้ภาพนี้
                                 </Button>
                               ) : null}
                             </HStack>
@@ -5953,6 +5948,20 @@ export function StagedCheckpointReviewPanel(props: {
                           >
                             {imageMediaUploadError}
                           </p>
+                        ) : null}
+                        {imageResultCheckpoint?.state === "awaiting" ? (
+                          <HStack gap={2} wrap="wrap" vAlign="center">
+                            <Button size="sm" variant="secondary" type="button"
+                              isDisabled={isThisActionRunning(`approve-image-result-${shot.shotId}`)}
+                              onClick={() => props.onApprove({ checkpoint: imageResultCheckpoint, expected: expected(imageResultCheckpoint) })}>
+                              ตรวจแล้ว ใช้ภาพนี้
+                            </Button>
+                            {action(
+                              `reject-image-result-${shot.shotId}`,
+                              `ปฏิเสธผลภาพช็อตที่ ${shot.shotId}`,
+                              () => props.onReject(imageResultCheckpoint)
+                            )}
+                          </HStack>
                         ) : null}
                       </div>
                       <div
@@ -6290,6 +6299,7 @@ export function StagedCheckpointReviewPanel(props: {
                               disabled:
                                 !shot.imagePrompt?.trim() ||
                                 productReferenceChangePending ||
+                                shotHasInFlightMedia ||
                                 isThisActionRunning(
                                   `generate-prompt-image-${shot.shotId}`
                                 ) ||
@@ -6301,6 +6311,8 @@ export function StagedCheckpointReviewPanel(props: {
                               },
                               title: !shot.imagePrompt?.trim()
                                 ? "สร้าง Prompt ภาพก่อน"
+                                : shotHasInFlightMedia
+                                  ? "รอให้งานภาพหรือวิดีโอของช็อตนี้เสร็จก่อน"
                                 : isImagePromptRefreshPending(shot.shotId) ||
                                     isThisActionRunning(
                                       `generate-prompt-image-${shot.shotId}`
@@ -6311,7 +6323,7 @@ export function StagedCheckpointReviewPanel(props: {
                             }
                           )}
                           {props.onBulkGenerate && shot.imageArtifactUrl &&
-                            (productFidelityHeld || (!shot.imagePrompt?.trim() && nextProductReference)) ? action(
+                            (productFidelityWarning || (!shot.imagePrompt?.trim() && nextProductReference)) ? action(
                               `repair-product-image-${shot.shotId}`,
                               `สร้าง Prompt และภาพใหม่เฉพาะช็อต ${shot.shotId}`,
                               () => props.onBulkGenerate!([{
@@ -6328,8 +6340,8 @@ export function StagedCheckpointReviewPanel(props: {
                                 },
                               }
                             ) : null}
-                          {/* image_prompt now auto-approves at construction —
-                            no approve click left to trigger; reject stays. */}
+                          {/* Image prompts still need explicit approval. The
+                            generated image has its own user choice above. */}
                           {imageCheckpoint?.state === "awaiting"
                             ? action(
                                 `reject-image-${shot.shotId}`,
@@ -6385,6 +6397,10 @@ export function StagedCheckpointReviewPanel(props: {
                               isShotPromptPipelineBusy(shot.shotId) ||
                               !shot.imageArtifactHash ||
                               !shot.imageArtifactUrl,
+                            confirmation: {
+                              title: `ยืนยันสร้าง Prompt วิดีโอช็อตที่ ${shot.shotId}`,
+                              description: `ระบบจะส่งงานสร้าง Prompt วิดีโอช็อตที่ ${shot.shotId} เข้า Worker Jobs โดยใช้โมเดล ${promptModel ?? "อัตโนมัติ"}${promptReplacementWarning}`,
+                            },
                               title: isShotPromptPipelineBusy(shot.shotId)
                                 ? "Prompt ของช็อตนี้กำลังรอหรือทำงานใน Worker"
                                 : !shot.imageArtifactHash ||
@@ -6429,7 +6445,7 @@ export function StagedCheckpointReviewPanel(props: {
                             {
                               disabled:
                                 !selectedVideoModelAvailable ||
-                                productFidelityHeld ||
+                                !imageResultApproved ||
                                 !shot.videoPrompt?.trim() ||
                                 !shot.imageArtifactHash ||
                                 !shot.imageArtifactUrl ||
@@ -6446,6 +6462,8 @@ export function StagedCheckpointReviewPanel(props: {
                                   ? "เลือกโมเดลวิดีโอที่มีอยู่ก่อนส่งงาน"
                                   : !shot.imageArtifactHash || !shot.imageArtifactUrl
                                       ? "ต้องสร้างภาพของช็อตนี้ให้เสร็จก่อน"
+                                      : !imageResultApproved
+                                        ? "ตรวจภาพและเลือกใช้ก่อนสร้างวิดีโอ"
                                       : isTaskInFlight(shot.imageTaskStatus) ||
                                           isTaskInFlight(shot.videoTaskStatus)
                                         ? "รอให้งานวิดีโอของช็อตนี้เสร็จก่อน"
