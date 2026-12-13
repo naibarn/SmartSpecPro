@@ -597,6 +597,20 @@ class MetaGraphClient(SocialProviderClient):
             params={"metric": self._validate_insight_metrics(metrics)},
         )
 
+    async def get_post_details(self, post_id: str) -> dict[str, Any]:
+        safe_post_id = self._validate_post_id(post_id)
+        return await self._request(
+            "GET",
+            safe_post_id,
+            params={
+                "fields": (
+                    "id,message,created_time,permalink_url,shares,"
+                    "reactions.limit(0).summary(true),comments.limit(0).summary(true),"
+                    "attachments{media_type,target{id},media{id}}"
+                )
+            },
+        )
+
     async def get_video_insights(self, video_id: str, metrics: list[str]) -> dict[str, Any]:
         safe_video_id = self._validate_post_id(video_id)
         return await self._request(

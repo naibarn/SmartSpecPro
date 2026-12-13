@@ -167,6 +167,7 @@ import {
   shutdownUploadPostScheduledPublishJob,
 } from "../jobs/uploadPostScheduledPublish";
 import {
+  initializeSocialAnalyticsAgeCheckpointSweep,
   initializeSocialAnalyticsDailySweep,
   shutdownSocialAnalyticsDailySweep,
 } from "../jobs/socialAnalyticsJob";
@@ -2677,6 +2678,7 @@ async function main() {
 
   try {
     initializeSocialAnalyticsDailySweep();
+    initializeSocialAnalyticsAgeCheckpointSweep();
   } catch (error) {
     console.error("[Startup] Failed to initialize Social Analytics daily sync:", error);
   }

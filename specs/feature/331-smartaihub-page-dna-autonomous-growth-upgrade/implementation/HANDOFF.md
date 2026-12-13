@@ -3,22 +3,22 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `5`
-- Updated (UTC): `2026-12-13T02:06:56.496111+00:00`
+- State generation: `6`
+- Updated (UTC): `2026-12-13T02:51:45.984428+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Latest recorded merged Main SHA: `d008674ca18c963a0957b572b24786998c1d2269`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-02-snapshot-lifecycle-and-csv-import`
-- Next action: Inspect current social analytics snapshot storage, analytics import routes, and Meta CSV formats before implementing explicit source and deduplication rules.
+- Next action: Integrate the tested snapshot lifecycle, CSV reconciliation, and age-checkpoint jobs; apply and verify migrations 0482-0483 on the authorized development database.
 
 ## Sections
 
 | Section | Stage | Owner/session | Worktree | Local checkpoint | Merged Main | Next action |
 | --- | --- | --- | --- | --- | --- | --- |
 | section-01-meta-capability-and-coverage | checkpointed | — | — | d008674ca18c963a0957b572b24786998c1d2269 | d008674ca18c963a0957b572b24786998c1d2269 | Implement section 02 snapshot lifecycle and CSV import; preserve per-source provenance and verify deduplication. |
-| section-02-snapshot-lifecycle-and-csv-import | in_progress | — | — | — | — | Inspect current social analytics snapshot storage, analytics import routes, and Meta CSV formats before implementing explicit source and deduplication rules. |
+| section-02-snapshot-lifecycle-and-csv-import | in_progress | — | — | — | — | Integrate the tested snapshot lifecycle, CSV reconciliation, and age-checkpoint jobs; apply and verify migrations 0482-0483 on the authorized development database. |
 | section-03-strategy-dna-and-performance | pending | — | — | — | — | — |
 | section-04-keyword-and-product-opportunities | pending | — | — | — | — | — |
 | section-05-page-centric-planning-and-learning | pending | — | — | — | — | — |

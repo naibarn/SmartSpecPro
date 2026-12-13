@@ -1,11 +1,12 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 
 import {
   socialPageAnalyticsDaily,
   socialPages,
   socialPosts,
   socialPostAnalyticsSnapshots,
+  socialPostMetricObservations,
   socialMetricCapabilityStatuses,
   socialProviderConnections,
   workerJobs,
@@ -16,16 +17,55 @@ import {
   getAppRuntimeConfig,
   getPreferredInternalToken,
 } from "./appRuntimeConfig";
+import {
+  buildSocialCsvIdentityIndex,
+  parseSocialAnalyticsCsv,
+  reconcileSocialAnalyticsCsvRowWithIndex,
+  type SocialCsvIdentityCandidate,
+} from "./socialAnalyticsCsvImport";
 
 export const SOCIAL_ANALYTICS_SYNC_JOB_TYPE = "social.analytics.sync";
 export const SOCIAL_ANALYTICS_DAILY_SWEEP_JOB_TYPE =
   "social.analytics.daily_sweep";
+export const SOCIAL_ANALYTICS_AGE_SWEEP_JOB_TYPE =
+  "social.analytics.age_checkpoint_sweep";
+export const SOCIAL_ANALYTICS_AGE_SYNC_JOB_TYPE =
+  "social.analytics.age_checkpoint_sync";
 export const SOCIAL_ANALYTICS_REQUIRED_SCOPES = [
   "read_insights",
   "pages_read_engagement",
 ] as const;
 const MAX_ANALYTICS_DAYS = 90;
 const META_SYNC_TIMEOUT_MS = 120_000;
+
+const SOCIAL_ANALYTICS_AGE_CHECKPOINTS = [
+  { label: "1h", seconds: 60 * 60, tolerance: 30 * 60 },
+  { label: "6h", seconds: 6 * 60 * 60, tolerance: 30 * 60 },
+  { label: "24h", seconds: 24 * 60 * 60, tolerance: 60 * 60 },
+  { label: "72h", seconds: 72 * 60 * 60, tolerance: 60 * 60 },
+  { label: "7d", seconds: 7 * 24 * 60 * 60, tolerance: 60 * 60 },
+  { label: "14d", seconds: 14 * 24 * 60 * 60, tolerance: 2 * 60 * 60 },
+  { label: "30d", seconds: 30 * 24 * 60 * 60, tolerance: 2 * 60 * 60 },
+] as const;
+
+export type SocialAnalyticsCapturePost = {
+  postId: string;
+  videoId: string | null;
+  publishedAt: string | null;
+  permalinkUrl: string | null;
+  contentText: string | null;
+  mediaType: string;
+};
+
+export function resolveSocialAnalyticsAgeCheckpoint(ageSeconds: number) {
+  if (!Number.isSafeInteger(ageSeconds) || ageSeconds < 0) return null;
+  return (
+    SOCIAL_ANALYTICS_AGE_CHECKPOINTS.find(
+      checkpoint =>
+        Math.abs(ageSeconds - checkpoint.seconds) <= checkpoint.tolerance
+    )?.label ?? null
+  );
+}
 
 export type SocialAnalyticsPage = {
   id: number;
@@ -418,6 +458,7 @@ async function requestMetaAnalytics(input: {
   pageId: number;
   dateFrom: string;
   dateTo: string;
+  capturePosts?: SocialAnalyticsCapturePost[];
 }): Promise<MetaAnalyticsSyncPayload> {
   const runtime = await getAppRuntimeConfig();
   const internalToken = await getPreferredInternalToken();
@@ -436,6 +477,18 @@ async function requestMetaAnalytics(input: {
         page_id: input.pageId,
         date_from: input.dateFrom,
         date_to: input.dateTo,
+        ...(input.capturePosts
+          ? {
+              capture_posts: input.capturePosts.map(post => ({
+                post_id: post.postId,
+                video_id: post.videoId,
+                published_at: post.publishedAt,
+                permalink_url: post.permalinkUrl,
+                content_text: post.contentText,
+                media_type: post.mediaType,
+              })),
+            }
+          : {}),
       }),
       timeoutMs: META_SYNC_TIMEOUT_MS,
       retryPolicy: "transient",
@@ -478,6 +531,151 @@ async function requestMetaAnalytics(input: {
     throw new Error("META_ANALYTICS_RESPONSE_INVALID");
   }
   return payload as MetaAnalyticsSyncPayload;
+}
+
+export async function listSocialAnalyticsAgeCheckpointCandidates(
+  tenantId: string,
+  pageId: number,
+  now = new Date()
+) {
+  const db = await getDb();
+  if (!db) throw new Error("DATABASE_UNAVAILABLE");
+  const lookback = new Date(now.getTime() - 31 * 24 * 60 * 60 * 1000);
+  const [snapshots, socialPostRows, capturedRows] = await Promise.all([
+    db
+      .select({
+        providerPostId: socialPostAnalyticsSnapshots.providerPostId,
+        providerVideoId: socialPostAnalyticsSnapshots.providerVideoId,
+        publishedAt: socialPostAnalyticsSnapshots.publishedAt,
+        permalinkUrl: socialPostAnalyticsSnapshots.permalinkUrl,
+        contentText: socialPostAnalyticsSnapshots.contentText,
+        mediaType: socialPostAnalyticsSnapshots.mediaType,
+      })
+      .from(socialPostAnalyticsSnapshots)
+      .where(
+        and(
+          eq(socialPostAnalyticsSnapshots.tenantId, tenantId),
+          eq(socialPostAnalyticsSnapshots.pageId, pageId),
+          gte(socialPostAnalyticsSnapshots.publishedAt, lookback),
+          lte(socialPostAnalyticsSnapshots.publishedAt, now)
+        )
+      )
+      .orderBy(desc(socialPostAnalyticsSnapshots.capturedAt))
+      .limit(20_000),
+    db
+      .select({
+        providerPostId: socialPosts.providerPostId,
+        publishedAt: socialPosts.publishedAt,
+        contentText: socialPosts.contentText,
+        permalinkUrl: socialPosts.contentLink,
+        metadata: socialPosts.metadata,
+      })
+      .from(socialPosts)
+      .where(
+        and(
+          eq(socialPosts.tenantId, tenantId),
+          eq(socialPosts.pageId, pageId),
+          eq(socialPosts.status, "published"),
+          gte(socialPosts.publishedAt, lookback),
+          lte(socialPosts.publishedAt, now)
+        )
+      )
+      .limit(20_000),
+    db
+      .select({
+        providerPostId: socialPostMetricObservations.providerPostId,
+        ageCheckpoint: socialPostMetricObservations.ageCheckpoint,
+      })
+      .from(socialPostMetricObservations)
+      .where(
+        and(
+          eq(socialPostMetricObservations.tenantId, tenantId),
+          eq(socialPostMetricObservations.pageId, pageId),
+          eq(socialPostMetricObservations.sourceType, "meta_api"),
+          eq(socialPostMetricObservations.captureKind, "age_checkpoint")
+        )
+      )
+      .limit(20_000),
+  ]);
+
+  const posts = new Map<string, SocialAnalyticsCapturePost>();
+  const addPost = (candidate: {
+    providerPostId: string | null;
+    videoId?: string | null;
+    publishedAt: Date | string | null;
+    permalinkUrl?: string | null;
+    contentText?: string | null;
+    mediaType?: string | null;
+  }) => {
+    const postId = text(candidate.providerPostId);
+    if (!postId || !/^[0-9_]{1,255}$/.test(postId)) return;
+    const previous = posts.get(postId);
+    const publishedAt = candidate.publishedAt
+      ? new Date(candidate.publishedAt)
+      : null;
+    const normalizedPublishedAt =
+      publishedAt && !Number.isNaN(publishedAt.getTime())
+        ? publishedAt.toISOString()
+        : null;
+    posts.set(postId, {
+      postId,
+      videoId: previous?.videoId ?? text(candidate.videoId),
+      publishedAt: previous?.publishedAt ?? normalizedPublishedAt,
+      permalinkUrl: previous?.permalinkUrl ?? text(candidate.permalinkUrl),
+      contentText: previous?.contentText ?? text(candidate.contentText),
+      mediaType: previous?.mediaType ?? text(candidate.mediaType) ?? "unknown",
+    });
+  };
+
+  for (const row of snapshots) {
+    addPost({
+      providerPostId: row.providerPostId,
+      videoId: row.providerVideoId,
+      publishedAt: row.publishedAt,
+      permalinkUrl: row.permalinkUrl,
+      contentText: row.contentText,
+      mediaType: row.mediaType,
+    });
+  }
+  for (const row of socialPostRows) {
+    const metadata = record(row.metadata);
+    addPost({
+      providerPostId: row.providerPostId,
+      videoId: text(metadata.providerVideoId ?? metadata.videoId),
+      publishedAt: row.publishedAt,
+      permalinkUrl: row.permalinkUrl ?? text(metadata.permalinkUrl),
+      contentText: row.contentText,
+      mediaType: text(metadata.mediaType ?? metadata.contentType),
+    });
+  }
+
+  const captured = new Set(
+    capturedRows
+      .filter(
+        row =>
+          typeof row.providerPostId === "string" &&
+          typeof row.ageCheckpoint === "string"
+      )
+      .map(row => `${row.providerPostId}:${row.ageCheckpoint}`)
+  );
+  const candidates = new Map<string, SocialAnalyticsCapturePost[]>();
+  for (const post of posts.values()) {
+    if (!post.publishedAt) continue;
+    const ageSeconds = Math.floor(
+      (now.getTime() - Date.parse(post.publishedAt)) / 1000
+    );
+    const checkpoint = resolveSocialAnalyticsAgeCheckpoint(ageSeconds);
+    if (!checkpoint || captured.has(`${post.postId}:${checkpoint}`)) continue;
+    const group = candidates.get(checkpoint) ?? [];
+    group.push(post);
+    candidates.set(checkpoint, group);
+  }
+  return Object.fromEntries(
+    [...candidates.entries()].map(([checkpoint, group]) => [
+      checkpoint,
+      group.sort((left, right) => left.postId.localeCompare(right.postId)),
+    ])
+  ) as Record<string, SocialAnalyticsCapturePost[]>;
 }
 
 function normalizeMetricMap(value: unknown): Record<string, number> {
@@ -627,12 +825,401 @@ function normalizeMetricStatus(
   };
 }
 
+function observedPostMetricMap(
+  post: MetaPostMetric,
+  apiVersion: string | undefined
+): Record<string, Record<string, unknown>> {
+  const rawMetrics = normalizePostMetricMap(post.rawMetrics);
+  const values: Record<string, unknown> = {
+    ...rawMetrics,
+    post_media_view: post.views,
+    post_reactions_like_total: post.likes,
+    comments_count: post.comments,
+    shares_count: post.shares,
+  };
+  const statuses = record(post.metricStatuses);
+  const names = new Set([...Object.keys(values), ...Object.keys(statuses)]);
+  return Object.fromEntries(
+    [...names].map(metricName => {
+      const status = record(statuses[metricName]);
+      const value = Object.hasOwn(values, metricName)
+        ? values[metricName]
+        : null;
+      return [
+        metricName,
+        {
+          value,
+          status:
+            text(status.status) ??
+            (value === null || value === undefined ? "missing" : "available"),
+          endpoint: text(status.endpoint),
+          apiVersion: text(status.apiVersion) ?? apiVersion ?? null,
+          lastAttemptedAt: text(status.lastAttemptedAt),
+          lastSuccessfulAt: text(status.lastSuccessfulAt),
+          errorCode: text(status.errorCode),
+        },
+      ];
+    })
+  );
+}
+
+type SocialCsvResolvedRow = {
+  row: ReturnType<typeof parseSocialAnalyticsCsv>["rows"][number];
+  status: "matched" | "unmatched" | "ambiguous";
+  candidate: SocialCsvIdentityCandidate | null;
+  candidates: SocialCsvIdentityCandidate[];
+};
+
+async function reconcileSocialAnalyticsCsvInput(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  csvText: string;
+  originalTimezone?: string | null;
+  sourceFileName?: string | null;
+}) {
+  const timezone = input.originalTimezone?.trim() || null;
+  if (timezone) {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: timezone }).format(new Date(0));
+    } catch {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "CSV timezone must be a valid IANA timezone",
+      });
+    }
+  }
+
+  let parsed: ReturnType<typeof parseSocialAnalyticsCsv>;
+  try {
+    parsed = parseSocialAnalyticsCsv({
+      csvText: input.csvText,
+      originalTimezone: timezone,
+    });
+  } catch (error) {
+    const code =
+      error instanceof Error ? error.message : "SOCIAL_ANALYTICS_CSV_INVALID";
+    if (code.startsWith("SOCIAL_ANALYTICS_CSV_")) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: code });
+    }
+    throw error;
+  }
+
+  const db = await getDb();
+  if (!db) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Database not available",
+    });
+  }
+  const [ownedPage] = await db
+    .select({ id: socialPages.id })
+    .from(socialPages)
+    .innerJoin(
+      socialProviderConnections,
+      eq(socialProviderConnections.id, socialPages.connectionId)
+    )
+    .where(
+      and(
+        eq(socialPages.id, input.pageId),
+        eq(socialPages.tenantId, input.tenantId),
+        eq(socialProviderConnections.tenantId, input.tenantId),
+        eq(socialProviderConnections.userId, input.userId),
+        eq(socialProviderConnections.provider, "meta")
+      )
+    )
+    .limit(1);
+  if (!ownedPage) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: "Social Page not found",
+    });
+  }
+
+  const [snapshotRows, socialPostRows] = await Promise.all([
+    db
+      .select({
+        providerPostId: socialPostAnalyticsSnapshots.providerPostId,
+        providerVideoId: socialPostAnalyticsSnapshots.providerVideoId,
+        permalinkUrl: socialPostAnalyticsSnapshots.permalinkUrl,
+        publishedAt: socialPostAnalyticsSnapshots.publishedAt,
+      })
+      .from(socialPostAnalyticsSnapshots)
+      .where(
+        and(
+          eq(socialPostAnalyticsSnapshots.tenantId, input.tenantId),
+          eq(socialPostAnalyticsSnapshots.pageId, input.pageId)
+        )
+      )
+      .limit(20_000),
+    db
+      .select({
+        providerPostId: socialPosts.providerPostId,
+        contentLink: socialPosts.contentLink,
+        metadata: socialPosts.metadata,
+        publishedAt: socialPosts.publishedAt,
+      })
+      .from(socialPosts)
+      .where(
+        and(
+          eq(socialPosts.tenantId, input.tenantId),
+          eq(socialPosts.pageId, input.pageId)
+        )
+      )
+      .limit(20_000),
+  ]);
+
+  const candidates = new Map<string, SocialCsvIdentityCandidate>();
+  const addCandidate = (inputCandidate: {
+    providerPostId: unknown;
+    providerVideoId?: unknown;
+    permalink?: unknown;
+    publishedAt?: Date | string | null;
+  }) => {
+    const providerPostId = text(inputCandidate.providerPostId);
+    if (!providerPostId || providerPostId.length > 255) return;
+    const candidate = candidates.get(providerPostId) ?? {
+      providerPostId,
+      providerVideoIds: [],
+      permalinks: [],
+      publishedAt: null,
+    };
+    const videoId = text(inputCandidate.providerVideoId);
+    const permalink = text(inputCandidate.permalink);
+    if (videoId && videoId.length <= 255)
+      candidate.providerVideoIds.push(videoId);
+    if (permalink && permalink.length <= 2048)
+      candidate.permalinks.push(permalink);
+    if (!candidate.publishedAt && inputCandidate.publishedAt) {
+      const publishedAt = new Date(inputCandidate.publishedAt);
+      if (!Number.isNaN(publishedAt.getTime())) {
+        candidate.publishedAt = publishedAt.toISOString();
+      }
+    }
+    candidates.set(providerPostId, candidate);
+  };
+
+  for (const row of snapshotRows) {
+    addCandidate({
+      providerPostId: row.providerPostId,
+      providerVideoId: row.providerVideoId,
+      permalink: row.permalinkUrl,
+      publishedAt: row.publishedAt,
+    });
+  }
+  for (const row of socialPostRows) {
+    const metadata = record(row.metadata);
+    addCandidate({
+      providerPostId: row.providerPostId,
+      providerVideoId:
+        metadata.providerVideoId ?? metadata.videoId ?? metadata.video_id,
+      permalink:
+        row.contentLink ??
+        metadata.permalinkUrl ??
+        metadata.permalink_url ??
+        metadata.postPermalink,
+      publishedAt: row.publishedAt,
+    });
+  }
+
+  const identityIndex = buildSocialCsvIdentityIndex([...candidates.values()]);
+  const resolvedRows: SocialCsvResolvedRow[] = parsed.rows.map(row => {
+    const resolution = reconcileSocialAnalyticsCsvRowWithIndex(
+      row,
+      identityIndex
+    );
+    return {
+      row,
+      status: resolution.status,
+      candidate:
+        resolution.status === "matched"
+          ? (resolution.candidates[0] ?? null)
+          : null,
+      candidates: resolution.candidates,
+    };
+  });
+  const sourceFileName =
+    input.sourceFileName
+      ?.replace(/\\/gu, "/")
+      .split("/")
+      .pop()
+      ?.replace(/[\u0000-\u001f]/gu, "")
+      .slice(0, 255) || null;
+
+  return { db, parsed, resolvedRows, sourceFileName, timezone };
+}
+
+function socialAnalyticsCsvPreview(
+  reconciled: Awaited<ReturnType<typeof reconcileSocialAnalyticsCsvInput>>
+) {
+  const matched = reconciled.resolvedRows.filter(
+    row => row.status === "matched"
+  ).length;
+  const ambiguous = reconciled.resolvedRows.filter(
+    row => row.status === "ambiguous"
+  ).length;
+  const unmatched = reconciled.resolvedRows.filter(
+    row => row.status === "unmatched"
+  ).length;
+  const duplicateRows = reconciled.resolvedRows.filter(
+    row => row.row.duplicateOfRowNumber !== null
+  ).length;
+  const invalidMetricFields = reconciled.resolvedRows.reduce(
+    (count, row) =>
+      count +
+      row.row.invalidFields.filter(
+        field => field !== "publishedAt" && field !== "observedAt"
+      ).length,
+    0
+  );
+  return {
+    fileDigest: reconciled.parsed.fileDigest,
+    sourceFileName: reconciled.sourceFileName,
+    sourceTimezone: reconciled.timezone,
+    rowCount:
+      reconciled.resolvedRows.length + reconciled.parsed.rejectedRows.length,
+    matchedRows: matched,
+    unmatchedRows: unmatched,
+    ambiguousRows: ambiguous,
+    duplicateRows,
+    invalidMetricFields,
+    rejectedRows: reconciled.parsed.rejectedRows,
+    previewRows: reconciled.resolvedRows.slice(0, 100).map(resolved => ({
+      rowNumber: resolved.row.rowNumber,
+      duplicateOfRowNumber: resolved.row.duplicateOfRowNumber,
+      status: resolved.status,
+      providerPostId: resolved.candidate?.providerPostId ?? null,
+      candidates: resolved.candidates.slice(0, 5).map(candidate => ({
+        providerPostId: candidate.providerPostId,
+        publishedAt: candidate.publishedAt ?? null,
+      })),
+      contentType: resolved.row.contentType,
+      invalidFields: resolved.row.invalidFields,
+      metrics: Object.entries(resolved.row.metrics)
+        .slice(0, 20)
+        .map(([key, metric]) => ({
+          key,
+          rawHeader: metric.rawHeader,
+          value: metric.value,
+          rawValue: metric.rawValue.slice(0, 300),
+          unit: metric.unit,
+          period: metric.period,
+          status: metric.status,
+        })),
+    })),
+  };
+}
+
+export async function previewSocialAnalyticsCsv(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  csvText: string;
+  originalTimezone?: string | null;
+  sourceFileName?: string | null;
+}) {
+  return socialAnalyticsCsvPreview(
+    await reconcileSocialAnalyticsCsvInput(input)
+  );
+}
+
+export async function importSocialAnalyticsCsv(input: {
+  tenantId: string;
+  userId: number;
+  pageId: number;
+  csvText: string;
+  originalTimezone?: string | null;
+  sourceFileName?: string | null;
+}) {
+  const reconciled = await reconcileSocialAnalyticsCsvInput(input);
+  const importedAt = new Date();
+  let insertedRows = 0;
+  const matchedRows = reconciled.resolvedRows.filter(
+    row =>
+      row.status === "matched" &&
+      row.candidate &&
+      row.row.duplicateOfRowNumber === null
+  );
+
+  await reconciled.db.transaction(async tx => {
+    for (const resolved of matchedRows) {
+      const { row, candidate } = resolved;
+      if (!candidate) continue;
+      const metrics = Object.fromEntries(
+        Object.entries(row.metrics).map(([key, metric]) => [
+          key,
+          {
+            canonicalName: metric.canonicalName,
+            rawHeader: metric.rawHeader,
+            rawValue: metric.rawValue,
+            value: metric.value,
+            unit: metric.unit,
+            period: metric.period,
+            status: metric.status,
+          },
+        ])
+      );
+      const result = await tx
+        .insert(socialPostMetricObservations)
+        .values({
+          tenantId: input.tenantId,
+          pageId: input.pageId,
+          providerPostId: candidate.providerPostId,
+          providerVideoId: row.videoId ?? candidate.providerVideoIds[0] ?? null,
+          sourceType: "meta_csv",
+          captureKind: "import",
+          postAgeSeconds:
+            row.observedAt && row.publishedAt
+              ? Math.floor(
+                  (Date.parse(row.observedAt) - Date.parse(row.publishedAt)) /
+                    1000
+                )
+              : null,
+          capturedAt: row.observedAt ? new Date(row.observedAt) : null,
+          importedAt,
+          sourceTimezone: reconciled.timezone,
+          sourceFileDigest: reconciled.parsed.fileDigest,
+          sourceFileName: reconciled.sourceFileName,
+          sourceRowNumber: row.rowNumber,
+          sourceDefinition: {
+            format: "meta_business_suite_csv",
+            headers: reconciled.parsed.headers,
+            fileDigest: reconciled.parsed.fileDigest,
+            fileName: reconciled.sourceFileName,
+            timezone: reconciled.timezone,
+            publishedAtRaw: row.publishedAtRaw,
+            publishedAt: row.publishedAt,
+            observedAtRaw: row.observedAtRaw,
+            contentType: row.contentType,
+            permalink: row.permalink,
+          },
+          metrics,
+          rawSourceValues: row.rawValues,
+        })
+        .onConflictDoNothing()
+        .returning({ id: socialPostMetricObservations.id });
+      insertedRows += result.length;
+    }
+  });
+
+  return {
+    ...socialAnalyticsCsvPreview(reconciled),
+    importedRows: insertedRows,
+    alreadyImportedRows: matchedRows.length - insertedRows,
+    deduplicatedRows: reconciled.resolvedRows.filter(
+      row => row.row.duplicateOfRowNumber !== null
+    ).length,
+  };
+}
+
 export async function syncSocialAnalyticsPage(input: {
   tenantId: string;
   userId?: number;
   pageId: number;
   dateFrom: string;
   dateTo: string;
+  ageCheckpoint?: string;
+  capturePosts?: SocialAnalyticsCapturePost[];
 }): Promise<{
   pageId: number;
   pageDays: number;
@@ -653,12 +1240,41 @@ export async function syncSocialAnalyticsPage(input: {
       message: "Analytics sync range must be 1 to 90 days",
     });
   }
+  if (
+    input.ageCheckpoint &&
+    !SOCIAL_ANALYTICS_AGE_CHECKPOINTS.some(
+      checkpoint => checkpoint.label === input.ageCheckpoint
+    )
+  ) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Unsupported social analytics age checkpoint",
+    });
+  }
+  if (
+    input.ageCheckpoint &&
+    (!input.capturePosts ||
+      input.capturePosts.length < 1 ||
+      input.capturePosts.length > 100 ||
+      input.capturePosts.some(
+        post =>
+          !/^[0-9_]{1,255}$/.test(post.postId) ||
+          (post.videoId != null && !/^[0-9_]{1,255}$/.test(post.videoId))
+      ))
+  ) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message:
+        "Age checkpoint requires between 1 and 100 valid post identities",
+    });
+  }
   await getOwnedPage(input.tenantId, input.pageId, input.userId);
   const payload = await requestMetaAnalytics({
     tenantId: input.tenantId,
     pageId: input.pageId,
     dateFrom,
     dateTo,
+    capturePosts: input.capturePosts,
   });
   if (
     payload.pageId !== input.pageId ||
@@ -674,6 +1290,28 @@ export async function syncSocialAnalyticsPage(input: {
   if (Number.isNaN(capturedAt.getTime()))
     throw new Error("META_ANALYTICS_CAPTURE_TIME_INVALID");
   const snapshotDate = capturedAt.toISOString().slice(0, 10);
+  const capturePostsById = new Map(
+    (input.capturePosts ?? []).map(post => [post.postId, post])
+  );
+  const postMetrics = payload.posts
+    .filter(
+      post => !input.capturePosts || capturePostsById.has(post.providerPostId)
+    )
+    .map(post => {
+      const source = capturePostsById.get(post.providerPostId);
+      if (!source) return post;
+      return {
+        ...post,
+        providerVideoId: post.providerVideoId ?? source.videoId,
+        publishedAt: post.publishedAt ?? source.publishedAt,
+        contentText: post.contentText || source.contentText || "",
+        permalinkUrl: post.permalinkUrl ?? source.permalinkUrl,
+        mediaType:
+          post.mediaType && post.mediaType !== "unknown"
+            ? post.mediaType
+            : source.mediaType,
+      };
+    });
 
   await db.transaction(async tx => {
     for (const row of payload.pageMetrics) {
@@ -712,9 +1350,13 @@ export async function syncSocialAnalyticsPage(input: {
         });
     }
 
-    for (const post of payload.posts) {
+    for (const post of postMetrics) {
       if (!post.providerPostId || post.providerPostId.length > 255) continue;
       const publishedAt = post.publishedAt ? new Date(post.publishedAt) : null;
+      const safePublishedAt =
+        publishedAt && !Number.isNaN(publishedAt.getTime())
+          ? publishedAt
+          : null;
       await tx
         .insert(socialPostAnalyticsSnapshots)
         .values({
@@ -727,10 +1369,7 @@ export async function syncSocialAnalyticsPage(input: {
               ? post.providerVideoId
               : null,
           snapshotDate,
-          publishedAt:
-            publishedAt && !Number.isNaN(publishedAt.getTime())
-              ? publishedAt
-              : null,
+          publishedAt: safePublishedAt,
           contentText:
             typeof post.contentText === "string"
               ? post.contentText.slice(0, 4000)
@@ -761,10 +1400,7 @@ export async function syncSocialAnalyticsPage(input: {
             socialPostAnalyticsSnapshots.snapshotDate,
           ],
           set: {
-            publishedAt:
-              publishedAt && !Number.isNaN(publishedAt.getTime())
-                ? publishedAt
-                : null,
+            publishedAt: safePublishedAt,
             contentText:
               typeof post.contentText === "string"
                 ? post.contentText.slice(0, 4000)
@@ -794,6 +1430,47 @@ export async function syncSocialAnalyticsPage(input: {
             capturedAt,
           },
         });
+
+      const observationMetrics = observedPostMetricMap(
+        post,
+        payload.apiVersion
+      );
+      await tx
+        .insert(socialPostMetricObservations)
+        .values({
+          tenantId: input.tenantId,
+          pageId: input.pageId,
+          providerPostId: post.providerPostId,
+          providerVideoId:
+            typeof post.providerVideoId === "string" &&
+            post.providerVideoId.length <= 255
+              ? post.providerVideoId
+              : null,
+          sourceType: "meta_api",
+          captureKind: input.ageCheckpoint
+            ? "age_checkpoint"
+            : "current_lifetime",
+          ageCheckpoint: input.ageCheckpoint ?? null,
+          postAgeSeconds: safePublishedAt
+            ? Math.floor(
+                (capturedAt.getTime() - safePublishedAt.getTime()) / 1000
+              )
+            : null,
+          capturedAt,
+          importedAt: null,
+          sourceTimezone: "UTC",
+          sourceDefinition: {
+            apiVersion: payload.apiVersion ?? null,
+            dateFrom,
+            dateTo,
+            endpoint: input.capturePosts
+              ? "Targeted post and video insights"
+              : "Page feed plus post and video insights",
+          },
+          metrics: observationMetrics,
+          rawSourceValues: {},
+        })
+        .onConflictDoNothing();
     }
 
     const statusConflictTarget = [

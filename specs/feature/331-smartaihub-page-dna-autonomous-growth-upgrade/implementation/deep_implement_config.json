@@ -23,7 +23,7 @@
     },
     "section-02-snapshot-lifecycle-and-csv-import": {
       "status": "in_progress",
-      "next_action": "Inspect current social analytics snapshot storage, analytics import routes, and Meta CSV formats before implementing explicit source and deduplication rules."
+      "next_action": "Integrate the tested snapshot lifecycle, CSV reconciliation, and age-checkpoint jobs; apply and verify migrations 0482-0483 on the authorized development database."
     }
   },
   "pre_commit": {
@@ -35,11 +35,11 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-13T01:23:57.338833+00:00",
-  "generation": 5,
-  "updated_at": "2026-12-13T02:06:56.496111+00:00",
+  "generation": 6,
+  "updated_at": "2026-12-13T02:51:45.984428+00:00",
   "progress": {
     "active_section": "section-02-snapshot-lifecycle-and-csv-import",
-    "next_action": "Inspect current social analytics snapshot storage, analytics import routes, and Meta CSV formats before implementing explicit source and deduplication rules.",
+    "next_action": "Integrate the tested snapshot lifecycle, CSV reconciliation, and age-checkpoint jobs; apply and verify migrations 0482-0483 on the authorized development database.",
     "merged_main_sha": "d008674ca18c963a0957b572b24786998c1d2269",
     "gaps": [
       "Live token outcomes and actual post/video coverage, including any 95% target, remain unverified until a configured Page sync is observed."

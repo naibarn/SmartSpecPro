@@ -4,6 +4,7 @@ import {
   buildSocialCreativeAttribution,
   compareSocialMetric,
   defaultSocialAnalyticsDateRange,
+  resolveSocialAnalyticsAgeCheckpoint,
 } from "../socialAnalyticsService";
 
 describe("social analytics metric helpers", () => {
@@ -29,6 +30,16 @@ describe("social analytics metric helpers", () => {
       dateFrom: "2026-09-03",
       dateTo: "2026-12-01",
     });
+  });
+
+  it("assigns only supported age windows and honors their tolerance", () => {
+    expect(resolveSocialAnalyticsAgeCheckpoint(60 * 60)).toBe("1h");
+    expect(resolveSocialAnalyticsAgeCheckpoint(30 * 60)).toBe("1h");
+    expect(
+      resolveSocialAnalyticsAgeCheckpoint(60 * 60 + 30 * 60 + 1)
+    ).toBeNull();
+    expect(resolveSocialAnalyticsAgeCheckpoint(30 * 24 * 60 * 60)).toBe("30d");
+    expect(resolveSocialAnalyticsAgeCheckpoint(-1)).toBeNull();
   });
 
   it("keeps creative attribution source-bound and reports unavailable metrics", () => {

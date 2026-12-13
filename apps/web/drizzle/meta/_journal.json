@@ -3277,6 +3277,20 @@
       "when": 1797125759722,
       "tag": "0481_social_metric_capability_statuses",
       "breakpoints": true
+    },
+    {
+      "idx": 482,
+      "version": "7",
+      "when": 1797128030986,
+      "tag": "0482_social_post_metric_observations",
+      "breakpoints": true
+    },
+    {
+      "idx": 483,
+      "version": "7",
+      "when": 1797129794929,
+      "tag": "0483_social_post_metric_observation_age_checkpoint_unique",
+      "breakpoints": true
     }
   ]
 }

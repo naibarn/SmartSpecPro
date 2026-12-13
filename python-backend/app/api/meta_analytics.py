@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -60,11 +61,21 @@ POST_FEED_FIELDS = (
 )
 
 
+class MetaAnalyticsCapturePost(BaseModel):
+    post_id: str = Field(min_length=1, max_length=255)
+    video_id: str | None = Field(default=None, max_length=255)
+    published_at: str | None = Field(default=None, max_length=64)
+    permalink_url: str | None = Field(default=None, max_length=2000)
+    content_text: str | None = Field(default=None, max_length=4000)
+    media_type: str = Field(default="unknown", max_length=40)
+
+
 class MetaAnalyticsSyncRequest(BaseModel):
     tenant_id: str = Field(min_length=1, max_length=64)
     page_id: int = Field(ge=1)
     date_from: str
     date_to: str
+    capture_posts: list[MetaAnalyticsCapturePost] | None = Field(default=None, max_length=100)
 
 
 def _numeric(value: Any) -> int | float | None:
@@ -424,6 +435,8 @@ def normalize_post_analytics(insights: dict[str, Any], post: dict[str, Any]) -> 
         attachment_items[0] if isinstance(attachment_items, list) and attachment_items else {}
     )
     media_type = first_attachment.get("media_type") if isinstance(first_attachment, dict) else None
+    if not isinstance(media_type, str):
+        media_type = post.get("media_type")
     return {
         "providerPostId": str(post.get("id") or ""),
         "publishedAt": post.get("created_time")
@@ -463,6 +476,23 @@ async def sync_page_analytics(
     _auth: None = Depends(_verify_internal_token),
 ) -> dict[str, Any]:
     start, end = _date_range(request.date_from, request.date_to)
+    if request.capture_posts is not None:
+        post_ids = [post.post_id for post in request.capture_posts]
+        if (
+            not request.capture_posts
+            or len(post_ids) > 100
+            or any(not re.fullmatch(r"[0-9_]{1,255}", post_id) for post_id in post_ids)
+            or len(set(post_ids)) != len(post_ids)
+            or any(
+                post.video_id is not None
+                and not re.fullmatch(r"[0-9_]{1,255}", post.video_id)
+                for post in request.capture_posts
+            )
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail={"code": "META_ANALYTICS_CAPTURE_POSTS_INVALID"},
+            )
     row_result = await db.execute(
         text(
             """
@@ -515,61 +545,94 @@ async def sync_page_analytics(
     captured_at = datetime.now(UTC).isoformat()
     metric_statuses: list[dict[str, Any]] = []
     warnings: list[str] = []
+    feed_items: list[dict[str, Any]] = []
+    targeted_posts = request.capture_posts
     try:
         async with api:
-            for metric in PAGE_METRIC_FIELDS:
-                try:
-                    payload = await api.get_page_insights(
-                        [metric], period="day", since=start.isoformat(), until=end.isoformat()
-                    )
-                    page_metric_payloads[metric] = payload
-                    status = _payload_metric_status(payload, metric)
-                    metric_statuses.append(_metric_status(
-                        metric_name=metric,
-                        endpoint="/{page-id}/insights",
-                        api_version=api_version,
-                        status=status,
-                        captured_at=captured_at,
-                        succeeded=status == "available",
-                    ))
-                except TokenExpiredError:
-                    raise HTTPException(
-                        status_code=401, detail={"code": "META_ANALYTICS_TOKEN_EXPIRED"}
-                    ) from None
-                except RateLimitExceededError:
-                    raise HTTPException(
-                        status_code=429,
-                        detail={"code": "META_ANALYTICS_RATE_LIMITED", "metric": metric},
-                    ) from None
-                except MetaApiError as error:
-                    status = _error_metric_status(error)
-                    metric_statuses.append(_metric_status(
-                        metric_name=metric,
-                        endpoint="/{page-id}/insights",
-                        api_version=api_version,
-                        status=status,
-                        captured_at=captured_at,
-                        error_code=_api_error_code(error),
-                    ))
-                    warnings.append(f"metric_{status}:{metric}")
+            if targeted_posts is None:
+                for metric in PAGE_METRIC_FIELDS:
+                    try:
+                        payload = await api.get_page_insights(
+                            [metric], period="day", since=start.isoformat(), until=end.isoformat()
+                        )
+                        page_metric_payloads[metric] = payload
+                        status = _payload_metric_status(payload, metric)
+                        metric_statuses.append(_metric_status(
+                            metric_name=metric,
+                            endpoint="/{page-id}/insights",
+                            api_version=api_version,
+                            status=status,
+                            captured_at=captured_at,
+                            succeeded=status == "available",
+                        ))
+                    except TokenExpiredError:
+                        raise HTTPException(
+                            status_code=401, detail={"code": "META_ANALYTICS_TOKEN_EXPIRED"}
+                        ) from None
+                    except RateLimitExceededError:
+                        raise HTTPException(
+                            status_code=429,
+                            detail={"code": "META_ANALYTICS_RATE_LIMITED", "metric": metric},
+                        ) from None
+                    except MetaApiError as error:
+                        status = _error_metric_status(error)
+                        metric_statuses.append(_metric_status(
+                            metric_name=metric,
+                            endpoint="/{page-id}/insights",
+                            api_version=api_version,
+                            status=status,
+                            captured_at=captured_at,
+                            error_code=_api_error_code(error),
+                        ))
+                        warnings.append(f"metric_{status}:{metric}")
 
             posts: list[dict[str, Any]] = []
             try:
-                feed_items, feed_truncated = await _fetch_paginated_page_feed(
-                    api,
-                    since=start.isoformat(),
-                    until=end.isoformat(),
-                    fields=POST_FEED_FIELDS,
-                )
+                feed_truncated = False
+                if targeted_posts is None:
+                    feed_items, feed_truncated = await _fetch_paginated_page_feed(
+                        api,
+                        since=start.isoformat(),
+                        until=end.isoformat(),
+                        fields=POST_FEED_FIELDS,
+                    )
+                else:
+                    feed_items = [
+                        {
+                            "id": post.post_id,
+                            "video_id": post.video_id,
+                            "created_time": post.published_at,
+                            "permalink_url": post.permalink_url,
+                            "message": post.content_text,
+                            "media_type": post.media_type,
+                        }
+                        for post in targeted_posts
+                    ]
                 if feed_truncated:
                     warnings.append("page_feed_pagination_cap_reached")
                 semaphore = asyncio.Semaphore(5)
+                targeted_by_id = {post.post_id: post for post in targeted_posts or []}
 
                 async def read_post(post: Any) -> dict[str, Any] | None:
                     if not isinstance(post, dict) or not isinstance(post.get("id"), str):
                         return None
                     async with semaphore:
                         post_id = post["id"]
+                        post_detail_status: str | None = None
+                        post_detail_error: str | None = None
+                        source = None
+                        if targeted_posts is not None:
+                            source = targeted_by_id.get(post_id)
+                            if source is None:
+                                return None
+                            try:
+                                details = await api.get_post_details(post_id)
+                                post = {**post, **details, "id": post_id}
+                            except (TokenExpiredError, RateLimitExceededError):
+                                raise
+                            except MetaApiError as error:
+                                post_detail_status = _error_metric_status(error)
+                                post_detail_error = _api_error_code(error)
                         insights, post_metric_statuses = await _read_metric_group(
                             lambda metrics: api.get_post_insights(post_id, metrics),
                             POST_INSIGHT_METRICS,
@@ -578,6 +641,10 @@ async def sync_page_analytics(
                             captured_at=captured_at,
                         )
                         normalized = normalize_post_analytics(insights, post)
+                        if targeted_posts is not None and source is not None:
+                            normalized["providerVideoId"] = (
+                                source.video_id or normalized.get("providerVideoId")
+                            )
                         normalized["metricStatuses"] = post_metric_statuses
                         for metric_name, metric_value in (
                             ("comments_count", normalized["comments"]),
@@ -587,9 +654,14 @@ async def sync_page_analytics(
                                 metric_name=metric_name,
                                 endpoint="/{post-id}",
                                 api_version=api_version,
-                                status="available" if metric_value is not None else "missing",
+                                status=(
+                                    post_detail_status
+                                    if metric_value is None and post_detail_status
+                                    else "available" if metric_value is not None else "missing"
+                                ),
                                 captured_at=captured_at,
                                 succeeded=metric_value is not None,
+                                error_code=post_detail_error if metric_value is None else None,
                             )
                         video_id = normalized.get("providerVideoId")
                         if video_id:
@@ -641,7 +713,17 @@ async def sync_page_analytics(
                     endpoint="/{video-id}/video_insights",
                     api_version=api_version,
                     captured_at=captured_at,
-                    eligible_posts=video_eligible_posts,
+                    eligible_posts=(
+                        [
+                            post
+                            for post in feed_items
+                            if post.get("video_id")
+                            or "video" in str(post.get("media_type") or "").casefold()
+                            or "reel" in str(post.get("media_type") or "").casefold()
+                        ]
+                        if targeted_posts is not None
+                        else video_eligible_posts
+                    ),
                 ))
                 for status in metric_statuses:
                     if status["status"] in {"unsupported", "permission_denied", "failed", "partial"}:
@@ -681,7 +763,7 @@ async def sync_page_analytics(
         "metricStatuses": metric_statuses,
         "metricRegistry": metric_registry_payload(api_version),
         "collectionCoverage": {
-            "eligiblePosts": len(feed_items) if "feed_items" in locals() else None,
+            "eligiblePosts": len(feed_items),
             "collectedPosts": len(posts),
             "videoIdsMapped": sum(bool(post.get("providerVideoId")) for post in posts),
             "videoIdsMissing": sum(

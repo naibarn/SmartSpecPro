@@ -82,6 +82,31 @@ async def test_get_post_insights_reads_lifetime_media_views_and_likes() -> None:
 
 
 @pytest.mark.asyncio
+async def test_get_post_details_uses_validated_id_and_fixed_field_list() -> None:
+    client = AsyncMock()
+    client.request.return_value = make_response(200, {"id": "123_456"})
+    api = MetaGraphClient("secret-token", api_version="v27.0", client=client)
+
+    result = await api.get_post_details("123_456")
+
+    assert result == {"id": "123_456"}
+    assert client.request.await_args.args == (
+        "GET",
+        "https://graph.facebook.com/v27.0/123_456",
+    )
+    assert client.request.await_args.kwargs["params"] == {
+        "access_token": "secret-token",
+        "fields": (
+            "id,message,created_time,permalink_url,shares,"
+            "reactions.limit(0).summary(true),comments.limit(0).summary(true),"
+            "attachments{media_type,target{id},media{id}}"
+        ),
+    }
+    with pytest.raises(ValueError, match="Invalid Meta post ID"):
+        await api.get_post_details("123/../../other")
+
+
+@pytest.mark.asyncio
 async def test_get_page_feed_requests_post_metrics_summaries_and_range() -> None:
     client = AsyncMock()
     client.request.return_value = make_response(200, {"data": []})

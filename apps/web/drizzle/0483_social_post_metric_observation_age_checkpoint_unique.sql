@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "social_post_metric_observations_age_checkpoint_uq" ON "social_post_metric_observations" USING btree ("tenantId","pageId","providerPostId","ageCheckpoint") WHERE "social_post_metric_observations"."sourceType" = 'meta_api' AND "social_post_metric_observations"."captureKind" = 'age_checkpoint' AND "social_post_metric_observations"."ageCheckpoint" IS NOT NULL;

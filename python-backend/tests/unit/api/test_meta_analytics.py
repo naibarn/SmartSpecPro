@@ -200,6 +200,98 @@ async def test_paginated_feed_reports_hard_page_cap(monkeypatch: pytest.MonkeyPa
 
 
 @pytest.mark.asyncio
+async def test_targeted_capture_reads_requested_post_without_page_feed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.api import meta_analytics
+
+    class FakeResult:
+        def fetchone(self):
+            return (
+                "meta-page-1",
+                "active",
+                "encrypted-token",
+                {"providerPage": {"tasks": ["ANALYZE"]}},
+                "active",
+                ["read_insights", "pages_read_engagement"],
+                "v27.0",
+            )
+
+    class FakeDb:
+        async def execute(self, *_args, **_kwargs):
+            return FakeResult()
+
+    class FakeApi:
+        def __init__(self, *_args, **_kwargs):
+            type(self).instance = self
+            self.get_post_details = AsyncMock(return_value={
+                "message": "A targeted video",
+                "created_time": "2026-12-13T00:00:00+0000",
+                "permalink_url": "https://www.facebook.com/123/posts/456",
+                "shares": {"count": 2},
+                "comments": {"summary": {"total_count": 3}},
+                "attachments": {"data": [{"media_type": "video"}]},
+            })
+            self.get_post_insights = AsyncMock(return_value={
+                "data": [{"name": "post_media_view", "values": [{"value": 10}]}],
+            })
+            self.get_video_insights = AsyncMock(return_value={"data": []})
+            self.close = AsyncMock()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+    monkeypatch.setattr(meta_analytics, "MetaGraphClient", FakeApi)
+    monkeypatch.setattr(meta_analytics, "decrypt_smartspecweb", lambda _value: "page-token")
+    request = meta_analytics.MetaAnalyticsSyncRequest(
+        tenant_id="tenant-1",
+        page_id=1,
+        date_from="2026-12-13",
+        date_to="2026-12-13",
+        capture_posts=[{
+            "post_id": "123_456",
+            "video_id": "9001",
+            "media_type": "video",
+        }],
+    )
+
+    result = await meta_analytics.sync_page_analytics(request, FakeDb())
+
+    assert result["pageMetrics"] == []
+    assert result["collectionCoverage"]["eligiblePosts"] == 1
+    assert result["posts"][0]["providerPostId"] == "123_456"
+    assert result["posts"][0]["providerVideoId"] == "9001"
+    assert result["posts"][0]["views"] == 10
+    assert result["posts"][0]["comments"] == 3
+    assert result["posts"][0]["shares"] == 2
+    FakeApi.instance.get_post_details.assert_awaited_once_with("123_456")
+    FakeApi.instance.get_post_insights.assert_awaited_once()
+    FakeApi.instance.get_video_insights.assert_awaited_once_with(
+        "9001", meta_analytics.VIDEO_INSIGHT_METRICS,
+    )
+
+
+@pytest.mark.asyncio
+async def test_targeted_capture_rejects_malformed_provider_ids() -> None:
+    from app.api.meta_analytics import MetaAnalyticsSyncRequest, sync_page_analytics
+
+    request = MetaAnalyticsSyncRequest(
+        tenant_id="tenant-1",
+        page_id=1,
+        date_from="2026-12-13",
+        date_to="2026-12-13",
+        capture_posts=[{"post_id": "123/not-an-id", "media_type": "video"}],
+    )
+    with pytest.raises(HTTPException) as exc:
+        await sync_page_analytics(request, object())
+    assert exc.value.status_code == 400
+    assert exc.value.detail["code"] == "META_ANALYTICS_CAPTURE_POSTS_INVALID"
+
+
+@pytest.mark.asyncio
 async def test_unsupported_metric_does_not_erase_valid_zero_metric() -> None:
     async def request_metrics(metrics: list[str]) -> dict:
         if len(metrics) > 1:

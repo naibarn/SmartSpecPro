@@ -10,7 +10,9 @@ import {
   getSocialCreativePerformance,
   getSocialAnalyticsDashboard,
   getSocialAnalyticsSyncStatus,
+  importSocialAnalyticsCsv,
   listSocialAnalyticsPages,
+  previewSocialAnalyticsCsv,
   recordSocialViolationFeedback,
   SOCIAL_ANALYTICS_SYNC_JOB_TYPE,
 } from "../services/socialAnalyticsService";
@@ -46,6 +48,13 @@ const dateSchema = z.string().refine(value => {
     parsed.toISOString().slice(0, 10) === value
   );
 }, "Use a valid YYYY-MM-DD date");
+
+const csvImportInput = z.object({
+  pageId: z.number().int().positive(),
+  csvText: z.string().min(1).max(5_000_000),
+  sourceFileName: z.string().trim().min(1).max(255).optional(),
+  originalTimezone: z.string().trim().min(1).max(80).optional(),
+});
 
 function assertSyncRange(dateFrom: string, dateTo: string): void {
   const start = Date.parse(`${dateFrom}T00:00:00.000Z`);
@@ -92,6 +101,26 @@ export const socialAnalyticsRouter = router({
     )
     .query(({ ctx, input }) =>
       getSocialCreativePerformance({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  previewCsvImport: socialAnalyticsProcedure
+    .input(csvImportInput)
+    .mutation(({ ctx, input }) =>
+      previewSocialAnalyticsCsv({
+        tenantId: ctx.tenantId,
+        userId: ctx.user.id,
+        ...input,
+      })
+    ),
+
+  importCsv: socialAnalyticsProcedure
+    .input(csvImportInput)
+    .mutation(({ ctx, input }) =>
+      importSocialAnalyticsCsv({
         tenantId: ctx.tenantId,
         userId: ctx.user.id,
         ...input,

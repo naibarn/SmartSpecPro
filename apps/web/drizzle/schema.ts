@@ -24200,6 +24200,70 @@ export const socialPostAnalyticsSnapshots = pgTable(
   ],
 );
 
+/** Source-bound observations; CSV and age-window evidence never overwrite lifetime snapshots. */
+export const socialPostMetricObservations = pgTable(
+  "social_post_metric_observations",
+  {
+    id: serial("id").primaryKey(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    providerPostId: varchar("providerPostId", { length: 255 }),
+    providerVideoId: varchar("providerVideoId", { length: 255 }),
+    sourceType: varchar("sourceType", { length: 32 }).notNull(),
+    captureKind: varchar("captureKind", { length: 32 }).notNull(),
+    ageCheckpoint: varchar("ageCheckpoint", { length: 8 }),
+    postAgeSeconds: integer("postAgeSeconds"),
+    capturedAt: timestamp("capturedAt", { withTimezone: true }),
+    importedAt: timestamp("importedAt", { withTimezone: true }),
+    sourceTimezone: varchar("sourceTimezone", { length: 80 }),
+    sourceFileDigest: varchar("sourceFileDigest", { length: 64 }),
+    sourceFileName: varchar("sourceFileName", { length: 255 }),
+    sourceRowNumber: integer("sourceRowNumber"),
+    sourceDefinition: jsonb("sourceDefinition")
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    metrics: jsonb("metrics")
+      .$type<Record<string, Record<string, unknown>>>()
+      .notNull()
+      .default({}),
+    rawSourceValues: jsonb("rawSourceValues")
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  t => [
+    uniqueIndex("social_post_metric_observations_import_row_uq")
+      .on(t.tenantId, t.pageId, t.sourceFileDigest, t.sourceRowNumber)
+      .where(sql`${t.sourceFileDigest} IS NOT NULL AND ${t.sourceRowNumber} IS NOT NULL`),
+    uniqueIndex("social_post_metric_observations_age_checkpoint_uq")
+      .on(t.tenantId, t.pageId, t.providerPostId, t.ageCheckpoint)
+      .where(
+        sql`${t.sourceType} = 'meta_api' AND ${t.captureKind} = 'age_checkpoint' AND ${t.ageCheckpoint} IS NOT NULL`,
+      ),
+    index("social_post_metric_observations_tenant_page_post_capture_idx").on(
+      t.tenantId,
+      t.pageId,
+      t.providerPostId,
+      t.capturedAt,
+    ),
+    index("social_post_metric_observations_tenant_page_source_capture_idx").on(
+      t.tenantId,
+      t.pageId,
+      t.sourceType,
+      t.captureKind,
+      t.capturedAt,
+    ),
+  ],
+);
+
 /** Observed Meta metric capability per Page, API version, and endpoint. */
 export const socialMetricCapabilityStatuses = pgTable(
   "social_metric_capability_statuses",
