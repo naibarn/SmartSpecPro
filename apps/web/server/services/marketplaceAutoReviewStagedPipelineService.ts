@@ -214,14 +214,43 @@ function requireStagedModel(value: unknown, stage: "image" | "video"): string {
   return model;
 }
 
-// The review UI selects a video model but has no resolution control. Use
-// 1080p only when that exact option is declared by the model; otherwise fail
-// before dispatch instead of silently choosing another quality.
-function resolveVideoResolution(modelId: string): string {
+/**
+ * Resolve an unattended video quality from the model's own capabilities.
+ * Prefer 1080p when available; otherwise choose the closest supported option
+ * at or below 1080p to avoid increasing cost. Models without a resolution
+ * input receive no resolution override and use their provider default.
+ */
+export function resolveStagedVideoResolutionFromModel(
+  model: Parameters<typeof deriveModelResolutionOptions>[0]
+): string | undefined {
+  const options = deriveModelResolutionOptions(model);
+  if (!options?.length) return undefined;
+  if (options.some(option => option.value.toLowerCase() === "1080p")) {
+    return options.find(option => option.value.toLowerCase() === "1080p")!.value;
+  }
+
+  const rankResolution = (value: string): number | null => {
+    const normalized = value.trim().toLowerCase();
+    const tier = normalized.match(/^(\d+(?:\.\d+)?)\s*(p|k)$/);
+    if (tier) return Number(tier[1]) * (tier[2] === "k" ? 1000 : 1);
+    const dimensions = normalized.match(/^(\d{3,5})\s*x\s*(\d{3,5})$/);
+    if (dimensions) return Math.min(Number(dimensions[1]), Number(dimensions[2]));
+    return null;
+  };
+  const ranked = options
+    .map((option, index) => ({ option, index, rank: rankResolution(option.value) }))
+    .filter((entry): entry is typeof entry & { rank: number } => entry.rank !== null);
+  if (!ranked.length) return options[0].value;
+  const atOrBelowTarget = ranked.filter(entry => entry.rank <= 1080);
+  const selected = atOrBelowTarget.length
+    ? atOrBelowTarget.sort((a, b) => b.rank - a.rank || a.index - b.index)[0]
+    : ranked.sort((a, b) => a.rank - b.rank || a.index - b.index)[0];
+  return selected.option.value;
+}
+
+function resolveVideoResolution(modelId: string): string | undefined {
   const model = getModelById(modelId);
-  const options = model ? deriveModelResolutionOptions(model) : undefined;
-  if (options?.some(o => o.value === "1080p")) return "1080p";
-  throw new Error(`STAGED_VIDEO_RESOLUTION_1080P_NOT_SUPPORTED:${modelId}`);
+  return model ? resolveStagedVideoResolutionFromModel(model) : undefined;
 }
 
 function resolveStagedModelDurationOptions(
@@ -2880,6 +2909,7 @@ async function handleVideoProvider(params: {
     checkpoint,
     operationId,
   });
+  const resolution = resolveVideoResolution(model);
   const submitted = await reserveAndSubmit({
     db: params.db,
     run: params.run,
@@ -2898,7 +2928,7 @@ async function handleVideoProvider(params: {
       model,
       duration: durationResolution.duration,
       aspectRatio: "9:16",
-      resolution: resolveVideoResolution(model),
+      ...(resolution ? { resolution } : {}),
       referenceImageUrls: [shotState.imageArtifactUrl],
       publicUrl: params.runtime.publicUrl ?? undefined,
       extraParams: {

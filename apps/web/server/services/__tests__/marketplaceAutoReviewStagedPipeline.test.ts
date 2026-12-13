@@ -13,6 +13,7 @@ import {
   initializeStagedMarketplaceAutoReviewRun,
   planAndMetadataFromRun,
   resolveStagedVideoDurationForTest,
+  resolveStagedVideoResolutionFromModel,
   stagedCheckpointExpectationForTest,
   hasExplicitStagedMediaDispatchIntentForTest,
 } from "../marketplaceAutoReviewStagedPipelineService";
@@ -904,6 +905,36 @@ describe("resolveStagedVideoDuration (via resolveStagedVideoDurationForTest)", (
     expect(() =>
       resolveStagedVideoDurationForTest("no-such-model-in-registry", 12)
     ).toThrow("STAGED_VIDEO_MODEL_NOT_CONFIGURED");
+  });
+});
+
+describe("resolveStagedVideoResolutionFromModel", () => {
+  it("uses 1080p when the selected model supports it", () => {
+    expect(resolveStagedVideoResolutionFromModel({
+      creditCost: 100,
+      configJson: {
+        inputFields: [{
+          key: "resolution",
+          options: [{ value: "720p" }, { value: "1080p" }],
+        }],
+      },
+    })).toBe("1080p");
+  });
+
+  it("chooses the closest supported resolution below 1080p without blocking", () => {
+    expect(resolveStagedVideoResolutionFromModel({
+      creditCost: 100,
+      configJson: { supportedResolutions: ["480p", "720p"] },
+    })).toBe("720p");
+  });
+
+  it("omits a resolution override when the provider model has no resolution input", () => {
+    expect(resolveStagedVideoResolutionFromModel({
+      creditCost: 100,
+      configJson: {
+        inputFields: [{ key: "duration", options: [{ value: "5" }] }],
+      },
+    })).toBeUndefined();
   });
 });
 
