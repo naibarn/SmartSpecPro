@@ -4,9 +4,9 @@
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
     ],
     "pending": [
-      "Authenticated browser view of the target Page.",
-      "Import and reconcile the authorized Page CSV against Meta API observations and verified production metadata.",
-      "Keep audience-interest, external-trend, retention-to-scene, and click-to-commerce claims unknown until their source evidence is connected."
+      "The supplied full CSV was parsed and reconciled locally, but the authenticated Social Growth preview/import flow was not submitted, so 227 persisted rows and the post-import database report remain unverified.",
+      "Reconcile the persisted CSV metrics with Meta API observations and verified production metadata for the selected Page.",
+      "Keep audience interests, external trends, retention-to-scene analysis, and click-to-commerce outcomes unknown until their source evidence is connected."
     ],
     "required": true,
     "status": "PARTIAL"
@@ -33,15 +33,15 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "c4a7a86067dd47097d995f1772b1d4c6746267eb",
+    "expected_canonical_sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284",
     "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
   },
   "continuation": {
-    "next_action": "In an authenticated Social Growth session, preview the complete authorized Page CSV again, confirm verified Post ID matches and import coverage, then reconcile imported rows with Meta API observations and verified production metadata. Preserve unsupported audience, retention, and commerce dimensions as Unknown.",
+    "next_action": "In an authenticated session for the selected Page, submit the supplied CSV through Social Growth and verify saved row count/report output, then reconcile persisted metrics with Meta API observations and verified production metadata. Keep unsupported audience, retention and commerce dimensions Unknown.",
     "next_ready_workunit": "social-growth-real-data-acceptance",
-    "reactivation_predicate": "Resume when the target-Page CSV is previewed and matched-row counts are available in an authenticated browser session.",
-    "resume_point": "False Page ID rejection is fixed and deployed on legacy-debian-dev at exact SHA c4a7a86067dd47097d995f1772b1d4c6746267eb. A Page ID mismatch now accepts only rows whose Post IDs already match the selected Page records and excludes CSV-only rows. Resume with authenticated preview/import of the complete CSV and source API/production-metadata reconciliation.",
-    "waiting_predicate": "An authenticated target-Page session and the complete authorized CSV are available for preview and import."
+    "reactivation_predicate": "Resume when an authenticated session for the selected Page can submit the CSV and inspect persisted import results.",
+    "resume_point": "The e3718e8e8ff6a712393d2ad74f7e60a163c95284 release fixes the Meta Page ID mismatch path. The supplied complete export now reconciles locally from 10 matched / 94 ambiguous / 123 unmatched to 227 matched / 0 ambiguous / 0 unmatched using its single consistent CSV Page ID plus exact selected Page Name. The per-post report builder returns 227 rows. This is not database persistence; continue with authenticated import and Meta API/production-metadata reconciliation.",
+    "waiting_predicate": "An authenticated session for the selected Page is available to perform the import and verify persisted rows and report output."
   },
   "continuation_assessment": {
     "confidence": "HIGH",
@@ -57,14 +57,14 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
       }
     ],
-    "next_action": "Complete authenticated target-Page CSV/API acceptance and revalidate stale exact-SHA requirement evidence against c4a7a86067dd47097d995f1772b1d4c6746267eb; preserve unsupported audience, retention, and commerce dimensions as Unknown.",
+    "next_action": "Complete authenticated target-Page CSV import/persistence and Meta API/verified production-metadata acceptance against e3718e8e8ff6a712393d2ad74f7e60a163c95284; preserve unsupported audience, retention, and commerce dimensions as Unknown.",
     "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
     "residual_requirements": [
-      "Authenticated browser rendering and target Page API/CSV/production-metadata reconciliation, including actual import coverage and the 95% target, remain pending because no authorized Page session or CSV artifact was available in this run.",
+      "Authenticated browser rendering, persisted target-Page import coverage, and Meta API/verified production-metadata reconciliation remain pending; the supplied CSV has only been parsed and reconciled offline so far.",
       "Audience-interest and external-trend sources are not connected; those dimensions remain unknown or labeled hypotheses.",
       "Page retention is not joined to post-bound Scene Timeline observations because the required source read models are not available.",
       "Distinct click, basket, affiliate, order, commission, and revenue reconciliation and complete Drama Universe/content lineage require verified source records.",
-      "Sixteen previously passing requirements carry retained evidence from earlier SHAs and are marked STALE_EVIDENCE until their proof is rerun or rebound to the current canonical revision."
+      "Sixteen previously passing requirements carry retained evidence from earlier SHAs and remain STALE_EVIDENCE until their proof is rerun or rebound to the current canonical revision."
     ]
   },
   "dependencies": {
@@ -79,13 +79,13 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:55a5a7d9b6e80272db81aea7f24ffa30fc6fe5428a2226a1bfc0d4ecaa10c82c",
+    "artifact_digest": "sha256:0d66a8aaf74328b72b2cf80f7c3e38a96cf016b4cb453931fb7d9a98f0fdae93",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
     ],
     "required": true,
-    "source_sha": "c4a7a86067dd47097d995f1772b1d4c6746267eb",
+    "source_sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284",
     "status": "PASS"
   },
   "disposition": {
@@ -104,7 +104,7 @@
     "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 30,
+  "generation": 32,
   "identity": {
     "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
     "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
@@ -164,9 +164,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "c4a7a86067dd47097d995f1772b1d4c6746267eb",
+    "canonical_sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284",
     "integrated": true,
-    "integrated_at": "2026-12-13T19:07:17Z"
+    "integrated_at": "2026-12-13T19:45:00Z"
   },
   "lifecycle": {
     "current_state": "DEPLOYED",
@@ -219,14 +219,14 @@
           "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
         }
       ],
-      "next_action": "Complete authenticated target-Page CSV/API acceptance and revalidate stale exact-SHA requirement evidence against c4a7a86067dd47097d995f1772b1d4c6746267eb; preserve unsupported audience, retention, and commerce dimensions as Unknown.",
+      "next_action": "Complete authenticated target-Page CSV import/persistence and Meta API/verified production-metadata acceptance against e3718e8e8ff6a712393d2ad74f7e60a163c95284; preserve unsupported audience, retention, and commerce dimensions as Unknown.",
       "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
       "residual_requirements": [
-        "Authenticated browser rendering and target Page API/CSV/production-metadata reconciliation, including actual import coverage and the 95% target, remain pending because no authorized Page session or CSV artifact was available in this run.",
+        "Authenticated browser rendering, persisted target-Page import coverage, and Meta API/verified production-metadata reconciliation remain pending; the supplied CSV has only been parsed and reconciled offline so far.",
         "Audience-interest and external-trend sources are not connected; those dimensions remain unknown or labeled hypotheses.",
         "Page retention is not joined to post-bound Scene Timeline observations because the required source read models are not available.",
         "Distinct click, basket, affiliate, order, commission, and revenue reconciliation and complete Drama Universe/content lineage require verified source records.",
-        "Sixteen previously passing requirements carry retained evidence from earlier SHAs and are marked STALE_EVIDENCE until their proof is rerun or rebound to the current canonical revision."
+        "Sixteen previously passing requirements carry retained evidence from earlier SHAs and remain STALE_EVIDENCE until their proof is rerun or rebound to the current canonical revision."
       ]
     },
     "disposition": {
@@ -925,7 +925,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "c4a7a86067dd47097d995f1772b1d4c6746267eb",
+        "evidence_sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           "Section 06 is deployed to the registered legacy-debian-dev target only; the immutable controller verified the web and worker runtime revisions, target health, and anonymous diagnostics denial. No social content was published and no paid media was created.",
@@ -936,7 +936,7 @@
           "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "In an authenticated target-Page session, re-preview the complete authorized CSV, confirm verified Post ID matches and import coverage, then reconcile imported rows with Meta API observations and verified production metadata; retain unsupported dimensions as Unknown.",
+        "next_action": "In an authenticated session for the selected Page, submit the supplied CSV through Social Growth and verify saved row count/report output, then reconcile persisted metrics with Meta API observations and verified production metadata. Keep unsupported audience, retention and commerce dimensions Unknown.",
         "requirement_digest": "881761d64e9064d5f6f74288bda06b4a6d27f9acb6d08b04b3aae4d9b9d3c735",
         "requirement_id": "REQ-D438C511F617",
         "requirement_text": "- DEV acceptance SHALL reconcile source API data, available CSV exports, and verified production metadata for the target Page; implementation SHALL be tested and deployed only to the mapped `legacy-debian-dev` environment and SHALL NOT publish social content or create paid media to test.",
@@ -945,7 +945,7 @@
         "verification_evidence": [
           "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
         ],
-        "verification_method": "Exact mapped DEV release at the current canonical SHA is DEPLOYED_VERIFIED and runtime health is 200. A scoped read-only Page record query confirmed all six supplied sample Post IDs exist on the selected Page despite differing Page ID metadata. Authenticated full CSV import and Meta API/verified production-metadata reconciliation were not exercised in this shell; no social content or paid media was published."
+        "verification_method": "Exact mapped legacy-debian-dev release at e3718e8e8ff6a712393d2ad74f7e60a163c95284 is DEPLOYED_VERIFIED with web and worker runtime revisions matching and health HTTP 200. The complete user-provided CSV was exercised offline through parser, identity reconciliation and report generation, yielding 227/227 matched. The authenticated browser import, persisted database rows, and Meta API/verified production-metadata reconciliation were not exercised; no social content or paid media was published."
       },
       "REQ-E90BE2958D2A": {
         "applicability": "APPLICABLE",
@@ -956,7 +956,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "c4a7a86067dd47097d995f1772b1d4c6746267eb",
+        "evidence_sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/server/services/socialAnalyticsCsvImport.ts",
@@ -966,7 +966,7 @@
           "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "No further implementation action for this tested behavior; authenticated full-file acceptance and source reconciliation remain tracked separately.",
+        "next_action": "No further implementation action for the deterministic Meta CSV parser, guarded page identity reconciliation, deduplication, provenance and performance report. Authenticated persistence and API/production-metadata reconciliation remain tracked by REQ-D438C511F617.",
         "requirement_digest": "ab7498fe67086e8335ea2beea05f3c2e2fbc7162823fb2455f8991a686d60c45",
         "requirement_id": "REQ-E90BE2958D2A",
         "requirement_text": "- The system SHALL support import and reconciliation of Facebook Professional Dashboard or Meta Business Suite CSV exports with stable identity matching, deduplication, import provenance, metric period, and original timezone; unlike metric definitions SHALL remain separate.",
@@ -975,7 +975,7 @@
         "verification_evidence": [
           "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
         ],
-        "verification_method": "Exact-SHA tests cover Thai Meta CSV parsing, page identity matching, fail-closed handling when no selected-Page post record matches, exclusion of CSV-only rows on a Page ID mismatch, deduplication, periods/timezone, report integration, and Social Growth UI. The exact integrated source is deployed and runtime health is 200."
+        "verification_method": "On exact canonical SHA e3718e8e8ff6a712393d2ad74f7e60a163c95284, 48 focused CSV import, service and UI tests passed. The complete supplied export was parsed and reconciled locally: 227/227 matched using the guarded exact Page Name fallback for one consistent CSV Page ID; the downstream report produced 227 post rows. The source supports identity precedence, deduplication, provenance, metric periods and original timezone. This local report exercise does not claim authenticated database persistence."
       },
       "REQ-E9E7125C79A5": {
         "applicability": "APPLICABLE",
@@ -1144,7 +1144,7 @@
     "unresolved": 26
   },
   "schema_version": 1,
-  "updated_at": "2026-12-13T19:21:33.580470Z",
+  "updated_at": "2026-12-13T19:55:17.567563Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -1155,7 +1155,7 @@
       "quick",
       "package"
     ],
-    "sha": "c4a7a86067dd47097d995f1772b1d4c6746267eb",
+    "sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284",
     "status": "PASS",
     "task_regressions": []
   }
