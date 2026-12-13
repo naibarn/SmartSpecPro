@@ -5,6 +5,7 @@ import {
   buildSocialCsvImportIdentityIndex,
   normalizeSocialPermalink,
   parseSocialAnalyticsCsv,
+  reconcileSocialAnalyticsCsvPageIdentity,
   reconcileSocialAnalyticsCsvRow,
   reconcileSocialAnalyticsCsvRowWithIndex,
 } from "../socialAnalyticsCsvImport";
@@ -362,5 +363,93 @@ describe("social analytics CSV Page binding", () => {
         "100083688407011"
       )
     ).toThrow("SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH");
+  });
+
+  it("accepts only selected-Page post records when Meta Page IDs differ", () => {
+    const result = reconcileSocialAnalyticsCsvPageIdentity({
+      rows: [{ pageId: "100083688407011" }, { pageId: "100083688407011" }],
+      expectedProviderPageId: "100890042715380",
+      resolvedRows: [
+        {
+          status: "matched" as const,
+          candidate: {
+            providerPostId: "page-post",
+            providerVideoIds: [],
+            permalinks: [],
+            identityOrigin: "page_record" as const,
+          },
+          candidates: [],
+          rowNumber: 1,
+        },
+        {
+          status: "matched" as const,
+          candidate: {
+            providerPostId: "csv-only-post",
+            providerVideoIds: [],
+            permalinks: [],
+            identityOrigin: "csv_post_id" as const,
+          },
+          candidates: [],
+          rowNumber: 2,
+        },
+      ],
+    });
+
+    expect(result.mismatch).toEqual({
+      csvPageIds: ["100083688407011"],
+      selectedProviderPageId: "100890042715380",
+      verifiedRows: 1,
+    });
+    expect(result.resolvedRows.map(row => row.status)).toEqual([
+      "matched",
+      "unmatched",
+    ]);
+    expect(result.resolvedRows[1]).toMatchObject({
+      candidate: null,
+      candidates: [],
+    });
+  });
+
+  it("still rejects a mismatched Page ID when no post can be verified", () => {
+    expect(() =>
+      reconcileSocialAnalyticsCsvPageIdentity({
+        rows: [{ pageId: "another-page" }],
+        expectedProviderPageId: "selected-page",
+        resolvedRows: [
+          {
+            status: "matched" as const,
+            candidate: {
+              providerPostId: "csv-only-post",
+              providerVideoIds: [],
+              permalinks: [],
+              identityOrigin: "csv_post_id" as const,
+            },
+            candidates: [],
+          },
+        ],
+      })
+    ).toThrow("SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH");
+  });
+
+  it("preserves CSV-only reconciliation when Page IDs agree", () => {
+    const result = reconcileSocialAnalyticsCsvPageIdentity({
+      rows: [{ pageId: "selected-page" }],
+      expectedProviderPageId: "selected-page",
+      resolvedRows: [
+        {
+          status: "matched" as const,
+          candidate: {
+            providerPostId: "csv-only-post",
+            providerVideoIds: [],
+            permalinks: [],
+            identityOrigin: "csv_post_id" as const,
+          },
+          candidates: [],
+        },
+      ],
+    });
+
+    expect(result.mismatch).toBeNull();
+    expect(result.resolvedRows[0]?.status).toBe("matched");
   });
 });

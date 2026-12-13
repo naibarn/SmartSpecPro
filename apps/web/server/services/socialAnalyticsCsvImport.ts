@@ -670,14 +670,95 @@ export function assertSocialAnalyticsCsvPageIdentity(
   rows: Array<{ pageId: string | null }>,
   expectedProviderPageId: string
 ): void {
+  if (
+    getSocialAnalyticsCsvPageIdentityMismatch(rows, expectedProviderPageId)
+      .length > 0
+  ) {
+    throw new Error("SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH");
+  }
+}
+
+export function getSocialAnalyticsCsvPageIdentityMismatch(
+  rows: Array<{ pageId: string | null }>,
+  expectedProviderPageId: string
+): string[] {
   const pageIds = new Set(
     rows
       .map(row => row.pageId?.trim())
       .filter((value): value is string => Boolean(value))
   );
-  if ([...pageIds].some(pageId => pageId !== expectedProviderPageId)) {
+  return [...pageIds].filter(pageId => pageId !== expectedProviderPageId);
+}
+
+export type SocialCsvPageIdentityResolution = {
+  status: "matched" | "unmatched" | "ambiguous";
+  candidate: SocialCsvIdentityCandidate | null;
+  candidates: SocialCsvIdentityCandidate[];
+};
+
+export function reconcileSocialAnalyticsCsvPageIdentity<
+  T extends SocialCsvPageIdentityResolution,
+>(input: {
+  rows: Array<{ pageId: string | null }>;
+  expectedProviderPageId: string;
+  resolvedRows: T[];
+}): {
+  resolvedRows: Array<
+    Omit<T, "status" | "candidate" | "candidates"> &
+      SocialCsvPageIdentityResolution
+  >;
+  mismatch: {
+    csvPageIds: string[];
+    selectedProviderPageId: string;
+    verifiedRows: number;
+  } | null;
+} {
+  const mismatchedPageIds = getSocialAnalyticsCsvPageIdentityMismatch(
+    input.rows,
+    input.expectedProviderPageId
+  );
+  if (mismatchedPageIds.length === 0) {
+    return { resolvedRows: input.resolvedRows, mismatch: null };
+  }
+
+  const verifiedRows = input.resolvedRows.filter(
+    row =>
+      row.status === "matched" &&
+      row.candidate?.identityOrigin === "page_record"
+  ).length;
+  if (verifiedRows === 0) {
     throw new Error("SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH");
   }
+
+  // A Page ID mismatch can be caused by stale or alternate Meta Page identity
+  // metadata. In that case, only import rows whose post identity is already
+  // attached to the selected Page. CSV-only Post IDs are not sufficient proof.
+  const resolvedRows: Array<
+    Omit<T, "status" | "candidate" | "candidates"> &
+      SocialCsvPageIdentityResolution
+  > = input.resolvedRows.map(row => {
+    if (
+      row.status === "matched" &&
+      row.candidate?.identityOrigin !== "page_record"
+    ) {
+      return {
+        ...row,
+        status: "unmatched" as const,
+        candidate: null,
+        candidates: [],
+      };
+    }
+    return row;
+  });
+
+  return {
+    resolvedRows,
+    mismatch: {
+      csvPageIds: mismatchedPageIds,
+      selectedProviderPageId: input.expectedProviderPageId,
+      verifiedRows,
+    },
+  };
 }
 
 export function parseSocialAnalyticsCsv(input: {

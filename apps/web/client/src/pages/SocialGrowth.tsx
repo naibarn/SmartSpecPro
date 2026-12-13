@@ -3097,6 +3097,25 @@ export default function SocialGrowth() {
                                   csvPreviewMutation.data.rejectedRows.length,
                               })}
                             </Text>
+                            {csvPreviewMutation.data.pageIdentityMismatch ? (
+                              <Text type="supporting">
+                                {t(
+                                  "growth.performance.csvPageMismatchVerified",
+                                  {
+                                    csvPageIds:
+                                      csvPreviewMutation.data.pageIdentityMismatch.csvPageIds.join(
+                                        ", "
+                                      ),
+                                    selectedPageId:
+                                      csvPreviewMutation.data.pageIdentityMismatch
+                                        .selectedProviderPageId,
+                                    verified:
+                                      csvPreviewMutation.data.pageIdentityMismatch
+                                        .verifiedRows,
+                                  }
+                                )}
+                              </Text>
+                            ) : null}
                             <Text type="supporting">
                               {t("growth.performance.csvIdentityWarning")}
                             </Text>

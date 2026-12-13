@@ -18,7 +18,7 @@ import {
   getPreferredInternalToken,
 } from "./appRuntimeConfig";
 import {
-  assertSocialAnalyticsCsvPageIdentity,
+  reconcileSocialAnalyticsCsvPageIdentity,
   buildSocialCsvImportIdentityIndex,
   parseSocialAnalyticsCsv,
   reconcileSocialAnalyticsCsvRowWithIndex,
@@ -1139,18 +1139,6 @@ async function reconcileSocialAnalyticsCsvInput(input: {
       message: "Social Page not found",
     });
   }
-  try {
-    assertSocialAnalyticsCsvPageIdentity(
-      parsed.rows,
-      ownedPage.providerPageId
-    );
-  } catch {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH",
-    });
-  }
-
   const [snapshotRows, socialPostRows] = await Promise.all([
     db
       .select({
@@ -1261,6 +1249,27 @@ async function reconcileSocialAnalyticsCsvInput(input: {
       candidates: resolution.candidates,
     };
   });
+  const pageIdentity = (() => {
+    try {
+      return reconcileSocialAnalyticsCsvPageIdentity({
+        rows: parsed.rows,
+        expectedProviderPageId: ownedPage.providerPageId,
+        resolvedRows,
+      });
+    } catch (error) {
+      if (
+        !(error instanceof Error) ||
+        error.message !== "SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH"
+      ) {
+        throw error;
+      }
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH",
+      });
+    }
+  })();
+
   const sourceFileName =
     input.sourceFileName
       ?.replace(/\\/gu, "/")
@@ -1269,7 +1278,14 @@ async function reconcileSocialAnalyticsCsvInput(input: {
       ?.replace(/[\u0000-\u001f]/gu, "")
       .slice(0, 255) || null;
 
-  return { db, parsed, resolvedRows, sourceFileName, timezone };
+  return {
+    db,
+    parsed,
+    resolvedRows: pageIdentity.resolvedRows,
+    pageIdentityMismatch: pageIdentity.mismatch,
+    sourceFileName,
+    timezone,
+  };
 }
 
 function socialAnalyticsCsvPreview(
@@ -1306,6 +1322,7 @@ function socialAnalyticsCsvPreview(
     ambiguousRows: ambiguous,
     duplicateRows,
     invalidMetricFields,
+    pageIdentityMismatch: reconciled.pageIdentityMismatch,
     rejectedRows: reconciled.parsed.rejectedRows,
     previewRows: reconciled.resolvedRows.slice(0, 100).map(resolved => ({
       rowNumber: resolved.row.rowNumber,
