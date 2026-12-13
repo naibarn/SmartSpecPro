@@ -141,7 +141,6 @@ export function normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
 ): MarketplaceAutoReviewTipsKnowledgeConfig {
   const source = asRecord(value);
   const defaults = DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG;
-  const topicCount = source.topicCount;
   const ctaStrategy = source.ctaStrategy;
   return {
     subTone: MARKETPLACE_AUTO_REVIEW_TIPS_SUBTONES.includes(
@@ -149,10 +148,8 @@ export function normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
     )
       ? (source.subTone as MarketplaceAutoReviewTipsSubtone)
       : defaults.subTone,
-    topicCount:
-      topicCount === 1 || topicCount === 3 || topicCount === 5 || topicCount === 10
-        ? topicCount
-        : defaults.topicCount,
+    // Kept in the config for saved-run compatibility; Auto Review always drafts three ideas.
+    topicCount: defaults.topicCount,
     ctaStrategy:
       ctaStrategy === "no_sales_cta" ||
       ctaStrategy === "soft_product_recommendation" ||

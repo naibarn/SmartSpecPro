@@ -96,7 +96,7 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
     expect(screen.getByText(/สร้างคลิปสั้นที่ดึงดูดด้วยเหตุการณ์/)).toBeTruthy();
   });
 
-  it("offers Tips & Knowledge settings without changing the legacy content modes", () => {
+  it("offers Tips & Knowledge settings and keeps the idea count fixed at three", () => {
     const onContentModeChange = vi.fn();
     const onTipsKnowledgeConfigChange = vi.fn();
     render(
@@ -120,16 +120,16 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
     expect(mode.querySelector('option[value="product_inspired"]')).toBeTruthy();
     expect(mode.querySelector('option[value="tips_knowledge_commerce"]')).toBeTruthy();
     expect(screen.getByLabelText("แนวทางเนื้อหา (Content Sub-tone)")).toBeTruthy();
-    expect(screen.getByLabelText("จำนวนหัวข้อให้เลือก").querySelector('option[value="10"]')).toBeTruthy();
+    expect(screen.queryByLabelText("จำนวนหัวข้อให้เลือก")).toBeNull();
     expect(screen.getByLabelText("แนวทางคำชวนทำต่อ (CTA)")).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText("จำนวนหัวข้อให้เลือก"), {
-      target: { value: "5" },
+    fireEvent.change(screen.getByLabelText("แนวทางคำชวนทำต่อ (CTA)"), {
+      target: { value: "follow_for_more_tips" },
     });
     expect(onTipsKnowledgeConfigChange).toHaveBeenCalledWith({
       subTone: "auto",
-      topicCount: 5,
-      ctaStrategy: "no_sales_cta",
+      topicCount: 3,
+      ctaStrategy: "follow_for_more_tips",
     });
   });
 

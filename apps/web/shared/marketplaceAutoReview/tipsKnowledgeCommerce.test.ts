@@ -36,7 +36,7 @@ describe("Tips & Knowledge Commerce settings", () => {
     });
   });
 
-  it("preserves all supported user choices", () => {
+  it("keeps the idea count at three while preserving creative choices", () => {
     expect(
       normalizeMarketplaceAutoReviewTipsKnowledgeConfig({
         subTone: "problem_solving",
@@ -45,7 +45,7 @@ describe("Tips & Knowledge Commerce settings", () => {
       })
     ).toEqual({
       subTone: "problem_solving",
-      topicCount: 10,
+      topicCount: 3,
       ctaStrategy: "follow_for_more_tips",
     });
   });

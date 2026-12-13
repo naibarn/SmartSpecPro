@@ -69,11 +69,6 @@ const tipsCtaOptions = [
   { value: "auto", label: "ให้ AI เลือกให้เหมาะกับเรื่อง" },
 ];
 
-const tipsTopicCountOptions = [1, 3, 5, 10].map(count => ({
-  value: String(count),
-  label: String(count),
-}));
-
 const deliveryOptions = [
   { value: "auto", label: "Auto" },
   { value: "natural", label: "เป็นธรรมชาติ" },
@@ -171,17 +166,7 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
             options={tipsSubtoneOptions}
             onChange={value => onTipsKnowledgeConfigChange?.({
               subTone: value as MarketplaceAutoReviewTipsSubtone,
-              topicCount: tipsKnowledgeConfig?.topicCount ?? 3,
-              ctaStrategy: tipsKnowledgeConfig?.ctaStrategy ?? "no_sales_cta",
-            })}
-          />
-          <Selector
-            label="จำนวนหัวข้อให้เลือก"
-            value={String(tipsKnowledgeConfig?.topicCount ?? 3)}
-            options={tipsTopicCountOptions}
-            onChange={value => onTipsKnowledgeConfigChange?.({
-              subTone: tipsKnowledgeConfig?.subTone ?? "auto",
-              topicCount: Number(value) as MarketplaceAutoReviewTipsKnowledgeConfig["topicCount"],
+              topicCount: 3,
               ctaStrategy: tipsKnowledgeConfig?.ctaStrategy ?? "no_sales_cta",
             })}
           />
@@ -191,7 +176,7 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
             options={tipsCtaOptions}
             onChange={value => onTipsKnowledgeConfigChange?.({
               subTone: tipsKnowledgeConfig?.subTone ?? "auto",
-              topicCount: tipsKnowledgeConfig?.topicCount ?? 3,
+              topicCount: 3,
               ctaStrategy: value as MarketplaceAutoReviewTipsKnowledgeConfig["ctaStrategy"],
             })}
           />
