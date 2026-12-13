@@ -5,7 +5,11 @@ import {
   type HumanApprovalCheckpointV1,
   type StagedSafeReasonCode,
 } from "@shared/marketplaceAutoReview/stagedContracts";
-import { callLLMStructured } from "./callLLMStructured";
+import {
+  callLLMStructured,
+  type CallLLMStructuredParams,
+  type CallLLMStructuredResult,
+} from "./callLLMStructured";
 import { getSkillByIdAsync, syncSingleSkillIfChanged } from "./skillRegistry";
 import {
   isRepeatedReviewConcept,
@@ -49,6 +53,40 @@ import {
 
 function clean(value: string | null | undefined): string {
   return value?.trim() ?? "";
+}
+
+const STAGED_STORY_PROVIDER_CAPACITY_RETRY_BACKOFFS_MS = [15_000, 30_000];
+
+function isTransientStoryProviderCapacityError(error: unknown): boolean {
+  const message = (error instanceof Error ? error.message : String(error ?? ""))
+    .toLowerCase();
+  return (
+    message.includes("would exceed your available credits") &&
+    message.includes("in-flight requests")
+  );
+}
+
+/** Retry provider-side temporary in-flight credit capacity before failing a saved story draft. */
+export async function callStagedStoryPlannerWithCapacityRetry<T>(
+  params: CallLLMStructuredParams<T>,
+): Promise<CallLLMStructuredResult<T>> {
+  let retryIndex = 0;
+  while (true) {
+    try {
+      return await callLLMStructured(params);
+    } catch (error) {
+      const delayMs = STAGED_STORY_PROVIDER_CAPACITY_RETRY_BACKOFFS_MS[retryIndex];
+      if (!isTransientStoryProviderCapacityError(error) || delayMs === undefined) {
+        throw error;
+      }
+      retryIndex += 1;
+      console.info("[stagedStoryPlanner] retrying temporary provider capacity error", {
+        attempt: retryIndex + 1,
+        delayMs,
+      });
+      await new Promise(resolve => setTimeout(resolve, delayMs));
+    }
+  }
 }
 
 function normalizeStagedCreativeMetadata(value: unknown):
@@ -2808,7 +2846,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
   });
 
   try {
-    const llmRes = await callLLMStructured({
+    const llmRes = await callStagedStoryPlannerWithCapacityRetry({
       systemPrompt,
       userMessage,
       model: chosenModel,

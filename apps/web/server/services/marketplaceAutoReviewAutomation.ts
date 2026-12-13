@@ -165,6 +165,42 @@ function isSucceededJob(status: unknown): boolean {
   return status === "succeeded" || status === "completed";
 }
 
+export function resolveStagedStoryConceptForResume(
+  plan: Pick<StagedStoryArcPlan, "conceptOptions" | "selectedConceptId" | "shots">,
+  previousFailedSelectionId?: string | null,
+): StagedStoryConceptOption | undefined {
+  const options = Array.isArray(plan.conceptOptions) ? plan.conceptOptions : [];
+  return (
+    findConfirmedStagedReviewConcept(plan) ??
+    options.find(option => option.conceptId === plan.selectedConceptId) ??
+    options.find(option => option.conceptId === text(previousFailedSelectionId))
+  );
+}
+
+async function previousFailedStorySelectionId(
+  db: any,
+  input: { runId: string; userId: number; tenantId: string },
+): Promise<string | null> {
+  const [job] = await db
+    .select({
+      conceptId: sql<string | null>`${workerJobs.inputJson}->'selectedConcept'->>'conceptId'`,
+    })
+    .from(workerJobs)
+    .where(
+      and(
+        eq(workerJobs.tenantId, input.tenantId),
+        eq(workerJobs.requestedByUserId, input.userId),
+        eq(workerJobs.jobType, "marketplace.auto_review.execute"),
+        eq(workerJobs.status, "failed"),
+        sql`${workerJobs.inputJson}->>'runId' = ${input.runId}`,
+        sql`${workerJobs.inputJson}->>'operation' = 'staged_story_redraft'`,
+      ),
+    )
+    .orderBy(desc(workerJobs.createdAt))
+    .limit(1);
+  return text(job?.conceptId) || null;
+}
+
 export function nextAutomaticRecoveryAttempt(value: unknown): number | null {
   const previous = Number.isSafeInteger(Number(value)) ? Number(value) : 0;
   return previous < 0 ? 1 : previous < 2 ? previous + 1 : null;
@@ -572,11 +608,15 @@ export async function resumeStagedAutoReviewAutomation(input: {
       const latestMetadata = record(latestRun.metadataJson);
       const latestPipeline = record(latestMetadata.stagedPipeline);
       const stagedPlan = record(latestPipeline.plan) as unknown as StagedStoryArcPlan;
-      const selectedConcept =
-        findConfirmedStagedReviewConcept(stagedPlan) ??
-        stagedPlan.conceptOptions?.find(
-          option => option.conceptId === stagedPlan.selectedConceptId
-        );
+      const previousSelectionId = await previousFailedStorySelectionId(db, {
+        runId: run.id,
+        userId: input.userId,
+        tenantId,
+      });
+      const selectedConcept = resolveStagedStoryConceptForResume(
+        stagedPlan,
+        previousSelectionId,
+      );
       if (!selectedConcept) {
         throw new TRPCError({
           code: "PRECONDITION_FAILED",

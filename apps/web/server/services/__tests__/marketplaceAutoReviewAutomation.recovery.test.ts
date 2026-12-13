@@ -12,6 +12,7 @@ import {
   nextAutomaticRecoveryAttempt,
   getCompletedContinuationRecoveryStage,
   canRebaseCompletedContinuationPlan,
+  resolveStagedStoryConceptForResume,
   reconcileStagedAutoReviewAutomation,
 } from "../marketplaceAutoReviewAutomation";
 import { buildStagedCheckpoint } from "../marketplaceAutoReviewStoryArcPlanner";
@@ -26,8 +27,31 @@ vi.mock("../marketplaceAutoReviewStagedCheckpointRouterService", () => ({
   approveStagedAutoReviewCheckpoint: vi.fn(),
   detectStagedAutoReviewShotPeople: vi.fn(),
   generateStagedAutoReviewShotPrompt: vi.fn(),
+  redraftStagedAutoReviewPlan: vi.fn(),
   startStagedAutoReviewBulkGeneration: vi.fn(),
 }));
+
+describe("resuming a failed staged story draft", () => {
+  it("reuses the selected idea saved on the failed worker job", () => {
+    const savedIdea = {
+      conceptId: "review-commute-odor",
+      title: "กลับจากข้างนอก แล้วกลิ่นกายมาจากไหน",
+      angle: "เล่าจากกิจวัตรจริง",
+      storySummary: "ตรวจสอบปัญหาหลังเดินทางกลับบ้าน",
+      dialoguePreview: "ตัวอย่างบทสนทนา",
+    };
+    const plan = {
+      selectedConceptId: null,
+      shots: [],
+      conceptOptions: [savedIdea],
+    };
+
+    expect(
+      resolveStagedStoryConceptForResume(plan, "review-commute-odor"),
+    ).toEqual(savedIdea);
+    expect(resolveStagedStoryConceptForResume(plan, "missing-idea")).toBeUndefined();
+  });
+});
 
 function imageResultRun(status: "running" | "paused_error" | null) {
   const auth = { runId: "review-run", userId: 7, tenantId: "tenant-1" };

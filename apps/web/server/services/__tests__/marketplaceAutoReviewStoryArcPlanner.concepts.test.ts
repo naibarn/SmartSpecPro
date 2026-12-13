@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callLLMStructured } from "../callLLMStructured";
 import {
   buildStagedPlanView,
+  callStagedStoryPlannerWithCapacityRetry,
   generateStagedStoryArcPlanWithLLM,
 } from "../marketplaceAutoReviewStoryArcPlanner";
 
@@ -128,6 +129,34 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
       maxRetries: 1,
       disableProviderFallbacks: true,
     });
+  });
+
+  it("retries a temporary in-flight provider capacity response before failing the story draft", async () => {
+    vi.useFakeTimers();
+    try {
+      mockCallLLMStructured.mockRejectedValueOnce(
+        new Error(
+          "This request would exceed your available credits given your current in-flight requests",
+        ),
+      );
+      const pending = callStagedStoryPlannerWithCapacityRetry({
+        systemPrompt: "system",
+        userMessage: "{}",
+        model: "planning-test-model",
+        zodSchema: { parse: value => value } as never,
+        userId: 7,
+        tenantId: "tenant-1",
+      });
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect(pending).resolves.toMatchObject({
+        modelId: "planning-test-model",
+        providerName: "test-provider",
+      });
+      expect(mockCallLLMStructured).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("authors category-led content ideas and carries content mode into the plan view", async () => {
