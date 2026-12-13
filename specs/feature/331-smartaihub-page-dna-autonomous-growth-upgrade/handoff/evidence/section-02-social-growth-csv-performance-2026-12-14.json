@@ -132,7 +132,59 @@
         "caption_posts": 227
       },
       "command": "pnpm --filter @smartspec/web exec tsx /tmp/social-growth-csv-audit.ts",
-      "harness_note": "Temporary read-only harness invoked the repository parser, reconciliation helper and report builder against the supplied file; the exact CSV is not retained in the repository."
+      "harness_note": "Temporary read-only harness invoked the repository parser, reconciliation helper and report builder against the supplied file; the exact CSV is not retained in the repository.",
+      "metric_summary": {
+        "aggregation_note": "Arithmetic sums across post rows in the supplied export; reach/views are not unique-person counts, and totals must not be interpreted as attributed sales.",
+        "views": {
+          "rows": 227,
+          "total": 69242,
+          "average_per_post": 305.03
+        },
+        "reach": {
+          "rows": 227,
+          "total": 56146,
+          "average_per_post": 247.34
+        },
+        "impressions": {
+          "rows": 227,
+          "total": 57994,
+          "average_per_post": 255.48
+        },
+        "engagements": {
+          "rows": 227,
+          "total": 1148,
+          "average_per_post": 5.06
+        },
+        "comments": {
+          "rows": 227,
+          "total": 146,
+          "average_per_post": 0.64
+        },
+        "shares": {
+          "rows": 227,
+          "total": 8,
+          "average_per_post": 0.04
+        },
+        "saves": {
+          "rows": 227,
+          "total": 37,
+          "average_per_post": 0.16
+        },
+        "net_follows": {
+          "rows": 227,
+          "total": 199,
+          "average_per_post": 0.88
+        },
+        "watch_time_seconds": {
+          "rows": 199,
+          "total": 601674.26,
+          "average_per_post_with_data": 3023.49
+        },
+        "average_watch_time_seconds": {
+          "rows": 199,
+          "mean": 10.48
+        }
+      }
     },
     "locale_key_parity": "Thai and English locale key sets remain paired; 1396 keys each, no missing counterparts.",
     "patch_check": "git diff --check passed for the source checkpoint before commit; task-owned code files were committed at the exact source SHA.",
@@ -451,7 +503,59 @@
           "caption_posts": 227
         },
         "command": "pnpm --filter @smartspec/web exec tsx /tmp/social-growth-csv-audit.ts",
-        "harness_note": "Temporary read-only harness invoked the repository parser, reconciliation helper and report builder against the supplied file; the exact CSV is not retained in the repository."
+        "harness_note": "Temporary read-only harness invoked the repository parser, reconciliation helper and report builder against the supplied file; the exact CSV is not retained in the repository.",
+        "metric_summary": {
+          "aggregation_note": "Arithmetic sums across post rows in the supplied export; reach/views are not unique-person counts, and totals must not be interpreted as attributed sales.",
+          "views": {
+            "rows": 227,
+            "total": 69242,
+            "average_per_post": 305.03
+          },
+          "reach": {
+            "rows": 227,
+            "total": 56146,
+            "average_per_post": 247.34
+          },
+          "impressions": {
+            "rows": 227,
+            "total": 57994,
+            "average_per_post": 255.48
+          },
+          "engagements": {
+            "rows": 227,
+            "total": 1148,
+            "average_per_post": 5.06
+          },
+          "comments": {
+            "rows": 227,
+            "total": 146,
+            "average_per_post": 0.64
+          },
+          "shares": {
+            "rows": 227,
+            "total": 8,
+            "average_per_post": 0.04
+          },
+          "saves": {
+            "rows": 227,
+            "total": 37,
+            "average_per_post": 0.16
+          },
+          "net_follows": {
+            "rows": 227,
+            "total": 199,
+            "average_per_post": 0.88
+          },
+          "watch_time_seconds": {
+            "rows": 199,
+            "total": 601674.26,
+            "average_per_post_with_data": 3023.49
+          },
+          "average_watch_time_seconds": {
+            "rows": 199,
+            "mean": 10.48
+          }
+        }
       },
       "locale_key_parity": "Thai and English locale key sets remain paired; 1396 keys each, no missing counterparts.",
       "patch_check": "git diff --check passed for the source checkpoint before commit; task-owned code files were committed at the exact source SHA.",
