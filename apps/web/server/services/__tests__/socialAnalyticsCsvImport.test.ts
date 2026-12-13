@@ -176,6 +176,11 @@ describe("social analytics CSV import parser", () => {
       unit: "USD",
       status: "available",
     });
+    expect(metric("content_monetization_revenue")).toMatchObject({
+      value: 0,
+      unit: "USD",
+      status: "available",
+    });
 
     const report = buildSocialGrowthCsvPerformanceReport([
       {
@@ -202,12 +207,20 @@ describe("social analytics CSV import parser", () => {
         engagements: { value: 1, period: "lifetime" },
         follows: { value: 0, period: "lifetime" },
         average_watch_time: { value: 14.06 },
+        revenue: { value: 0, unit: "USD" },
+        content_monetization_revenue: { value: 0, unit: "USD" },
       },
     });
     expect(report.posts[0]?.permalink).toContain("facebook.com/reel/");
     expect(report.contentTypeCohorts[0]).toMatchObject({
       contentType: "reel",
       postCount: 1,
+      metrics: expect.objectContaining({
+        revenue: [expect.objectContaining({ sampleCount: 1 })],
+        content_monetization_revenue: [
+          expect.objectContaining({ sampleCount: 1 }),
+        ],
+      }),
     });
     expect(report.hashtagCohorts.map(cohort => cohort.hashtag)).toContain(
       "protex"

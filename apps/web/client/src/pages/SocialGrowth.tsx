@@ -86,6 +86,8 @@ const SOCIAL_GROWTH_DNA_FIELD_LABEL_KEYS: Record<string, string> = {
   ageCheckpoint: "growth.dna.field.ageCheckpoint",
   metrics: "growth.dna.field.metrics",
   revenue: "growth.dna.field.revenue",
+  content_monetization_revenue:
+    "growth.dna.field.content_monetization_revenue",
 };
 const SOCIAL_GROWTH_DIAGNOSTIC_DIMENSION_LABEL_KEYS: Record<string, string> = {
   contentKeyword: "growth.diagnostics.dimension.contentKeyword",
@@ -1211,6 +1213,7 @@ export default function SocialGrowth() {
     "average_watch_time",
     "follows",
     "revenue",
+    "content_monetization_revenue",
   ];
   const csvMetricSummaryRows = csvMetricKeys.flatMap(name =>
     (dna?.observed.supplementalPerformance.metrics[name] ?? []).map(
@@ -1347,6 +1350,11 @@ export default function SocialGrowth() {
       post.metrics.revenue?.value === null || !post.metrics.revenue
         ? t("growth.performance.noMetric")
         : `${formatNumber(post.metrics.revenue.value, 2)} ${post.metrics.revenue.unit}`,
+    contentMonetizationRevenue:
+      post.metrics.content_monetization_revenue?.value === null ||
+      !post.metrics.content_monetization_revenue
+        ? t("growth.performance.noMetric")
+        : `${formatNumber(post.metrics.content_monetization_revenue.value, 2)} ${post.metrics.content_monetization_revenue.unit}`,
     source: post.sourceFileName || t("growth.performance.csvSource"),
   }));
   const csvHashtagRows = (csvReport?.hashtagCohorts ?? []).map(cohort => {
@@ -3140,6 +3148,11 @@ export default function SocialGrowth() {
                                       metric("revenue")?.value,
                                       2
                                     ),
+                                    contentMonetizationRevenue: formatNumber(
+                                      metric("content_monetization_revenue")
+                                        ?.value,
+                                      2
+                                    ),
                                   };
                                 }
                               )}
@@ -3221,6 +3234,12 @@ export default function SocialGrowth() {
                                   key: "revenue",
                                   header: t(
                                     "growth.performance.metric.revenue"
+                                  ),
+                                },
+                                {
+                                  key: "contentMonetizationRevenue",
+                                  header: t(
+                                    "growth.performance.metric.content_monetization_revenue"
                                   ),
                                 },
                               ]}
@@ -3501,6 +3520,12 @@ export default function SocialGrowth() {
                               {
                                 key: "revenue",
                                 header: t("growth.performance.metric.revenue"),
+                              },
+                              {
+                                key: "contentMonetizationRevenue",
+                                header: t(
+                                  "growth.performance.metric.content_monetization_revenue"
+                                ),
                               },
                               {
                                 key: "source",

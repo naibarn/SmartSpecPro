@@ -541,6 +541,7 @@ export type SocialGrowthCsvMetricName =
   | "average_watch_time"
   | "follows"
   | "revenue"
+  | "content_monetization_revenue"
   | "duration";
 
 export type SocialGrowthCsvPostMetric = {
@@ -674,21 +675,7 @@ export type SocialPageDnaObserved = {
   performanceCohorts: SocialGrowthPerformanceCohort[];
   supplementalPerformance: {
     metrics: Partial<
-      Record<
-        | "views"
-        | "reach"
-        | "impressions"
-        | "reactions"
-        | "comments"
-        | "shares"
-        | "saves"
-        | "watch_time"
-        | "average_watch_time"
-        | "follows"
-        | "revenue"
-        | "duration",
-        SocialGrowthMetricDistribution[]
-      >
+      Record<SocialGrowthCsvMetricName, SocialGrowthMetricDistribution[]>
     >;
     clicks: SocialGrowthMetric;
     conversions: SocialGrowthMetric;

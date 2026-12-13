@@ -189,6 +189,14 @@ function createFixtureDb(strategyRows?: unknown[][]) {
         period: "lifetime",
         status: "available",
       },
+      monetizationRevenue: {
+        canonicalName: "content_monetization_revenue",
+        rawHeader: "การสร้างรายได้จากเนื้อหา (USD)",
+        value: 45,
+        unit: "USD",
+        period: "lifetime",
+        status: "available",
+      },
       watch: {
         canonicalName: "average_watch_time",
         rawHeader: "Average watch time",
@@ -448,6 +456,7 @@ describe("Social Growth Page read model service", () => {
       metrics: {
         average_watch_time: { value: 45 },
         revenue: { value: 150 },
+        content_monetization_revenue: { value: 45 },
         engagements: { value: 1 },
         views: { value: 102 },
       },
@@ -459,6 +468,13 @@ describe("Social Growth Page read model service", () => {
             mean: 1,
             period: "lifetime",
             source: "meta_csv:การโต้ตอบ",
+          }),
+        ],
+        content_monetization_revenue: [
+          expect.objectContaining({
+            mean: 45,
+            period: "lifetime",
+            source: "meta_csv:การสร้างรายได้จากเนื้อหา (USD)",
           }),
         ],
       })
@@ -523,6 +539,14 @@ describe("Social Growth Page read model service", () => {
         status: "partial",
         confidence: "low",
         coverage: { sampleCount: 1, eligibleCount: 2 },
+        evidence: [
+          expect.objectContaining({
+            fields: expect.arrayContaining([
+              "revenue",
+              "content_monetization_revenue",
+            ]),
+          }),
+        ],
       },
     });
     expect(result.growthStrategy).toMatchObject({

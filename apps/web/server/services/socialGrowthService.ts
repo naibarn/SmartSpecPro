@@ -2055,11 +2055,22 @@ function buildSocialPageDnaDimensions(input: {
   const performanceEligiblePosts = csvViewSamples
     ? (csvPerformance?.importedPosts ?? 0)
     : performanceEligible;
-  const revenueGroups =
-    input.observed.supplementalPerformance.metrics.revenue ?? [];
+  const revenueGroups = [
+    ...(input.observed.supplementalPerformance.metrics.revenue ?? []),
+    ...(input.observed.supplementalPerformance.metrics
+      .content_monetization_revenue ?? []),
+  ];
+  const revenuePosts = csvPerformance?.posts.filter(
+    post =>
+      [
+        post.metrics.revenue,
+        post.metrics.content_monetization_revenue,
+      ].some(metric => metric?.value !== null && metric?.value !== undefined)
+  ).length;
   const revenueSamples = Math.min(
     input.observed.content.publishedPosts,
-    revenueGroups.reduce((sum, group) => sum + group.sampleCount, 0)
+    revenuePosts ??
+      revenueGroups.reduce((sum, group) => sum + group.sampleCount, 0)
   );
   const latestEvidence = (source: string) =>
     input.observed.evidence.find(item => item.source === source)?.to ?? null;
@@ -2145,8 +2156,16 @@ function buildSocialPageDnaDimensions(input: {
   const commerce = makeDimension({
     sampleCount: revenueSamples,
     eligibleCount: input.observed.content.publishedPosts,
-    source: "social_post_metric_observations.meta_csv_import.revenue",
-    fields: ["revenue"],
+    source: "social_post_metric_observations.meta_csv_import",
+    fields: [
+      ...(input.observed.supplementalPerformance.metrics.revenue?.length
+        ? ["revenue"]
+        : []),
+      ...(input.observed.supplementalPerformance.metrics
+        .content_monetization_revenue?.length
+        ? ["content_monetization_revenue"]
+        : []),
+    ],
     from: latestEvidence("social_post_metric_observations"),
     to: latestEvidence("social_post_metric_observations"),
     days: input.observed.window.days,

@@ -19,6 +19,7 @@ export type CsvMetric = {
     | "average_watch_time"
     | "follows"
     | "revenue"
+    | "content_monetization_revenue"
     | "duration";
   rawHeader: string;
   rawValue: string;
@@ -357,6 +358,14 @@ const METRIC_ALIASES: Array<{
       "estimated_earnings",
       "total_revenue",
       "รายได้โดยประมาณ_usd",
+    ]),
+  },
+  {
+    metricName: "content_monetization_revenue",
+    headers: new Set([
+      "content_monetization_revenue",
+      "content_monetization",
+      "monetization_revenue",
       "การสร้างรายได้จากเนื้อหา_usd",
     ]),
   },
@@ -463,7 +472,10 @@ function inferUnit(
   metricName: CsvMetric["canonicalName"],
   normalized: string
 ): string {
-  if (metricName === "revenue") {
+  if (
+    metricName === "revenue" ||
+    metricName === "content_monetization_revenue"
+  ) {
     if (normalized.includes("usd") || normalized.includes("dollar"))
       return "USD";
     if (normalized.includes("eur") || normalized.includes("euro")) return "EUR";

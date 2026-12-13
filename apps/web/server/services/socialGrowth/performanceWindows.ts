@@ -262,6 +262,7 @@ const CSV_METRIC_NAMES = [
   "average_watch_time",
   "follows",
   "revenue",
+  "content_monetization_revenue",
   "duration",
 ] as const;
 
