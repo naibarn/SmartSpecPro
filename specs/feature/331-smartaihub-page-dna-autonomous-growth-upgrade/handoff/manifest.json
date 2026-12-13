@@ -26,11 +26,11 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": null,
+    "expected_canonical_sha": "d008674ca18c963a0957b572b24786998c1d2269",
     "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
   },
   "continuation": {
-    "next_action": null,
+    "next_action": "Inspect current social analytics snapshot storage, analytics import routes, and Meta CSV formats before implementing explicit source and deduplication rules.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
     "resume_point": null,
@@ -50,7 +50,7 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
       }
     ],
-    "next_action": "Implement section-01-meta-capability-and-coverage, run focused Python/TypeScript checks, then checkpoint its owned code paths.",
+    "next_action": "Complete the remaining Page DNA, growth learning, acceptance, and DEV release requirements with exact-SHA evidence before closing this Spec.",
     "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
     "residual_requirements": [
       "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider."
@@ -91,7 +91,7 @@
     "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 2,
+  "generation": 4,
   "identity": {
     "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
     "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
@@ -108,7 +108,9 @@
     "title": "Page DNA & Autonomous Growth Intelligence Upgrade"
   },
   "implementation": {
-    "checkpoint_shas": [],
+    "checkpoint_shas": [
+      "d008674ca18c963a0957b572b24786998c1d2269"
+    ],
     "mapping": [],
     "source_paths": [
       "python-backend/app/api/meta_analytics.py",
@@ -121,10 +123,10 @@
     "status": "IN_PROGRESS"
   },
   "integration": {
-    "canonical_ref": null,
-    "canonical_sha": null,
-    "integrated": false,
-    "integrated_at": null
+    "canonical_ref": "refs/heads/main",
+    "canonical_sha": "d008674ca18c963a0957b572b24786998c1d2269",
+    "integrated": true,
+    "integrated_at": "2026-12-13T02:06:00Z"
   },
   "lifecycle": {
     "current_state": "WORKING",
@@ -177,7 +179,7 @@
           "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
         }
       ],
-      "next_action": "Implement section-01-meta-capability-and-coverage, run focused Python/TypeScript checks, then checkpoint its owned code paths.",
+      "next_action": "Complete the remaining Page DNA, growth learning, acceptance, and DEV release requirements with exact-SHA evidence before closing this Spec.",
       "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
       "residual_requirements": [
         "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider."
@@ -301,17 +303,43 @@
     "unresolved": 27
   },
   "schema_version": 1,
-  "updated_at": "2026-12-13T01:23:41.716427Z",
+  "updated_at": "2026-12-13T02:06:57.147783Z",
   "verification": {
     "baseline_issues": [],
-    "evidence": [],
-    "freshness": "UNKNOWN",
+    "evidence": [
+      {
+        "command": "uv run pytest --no-cov tests/unit/api/test_meta_analytics.py tests/unit/services/test_meta_graph_client.py",
+        "kind": "FOCUSED_PYTHON_TESTS",
+        "profile": "quick",
+        "result": "45 passed"
+      },
+      {
+        "command": "pnpm --filter @smartspec/web exec vitest run server/services/__tests__/socialAnalyticsService.test.ts",
+        "kind": "FOCUSED_WEB_TESTS",
+        "profile": "quick",
+        "result": "4 passed"
+      },
+      {
+        "kind": "LINT_FORMAT_DIFF",
+        "profile": "quick",
+        "result": "Ruff, Prettier, and git diff --cached --check passed"
+      },
+      {
+        "database": "smartspec",
+        "kind": "DEV_MIGRATION",
+        "migration": "0481_social_metric_capability_statuses",
+        "profile": "quick",
+        "result": "Applied; journal hash and schema postconditions verified; migration receipt records source SHA d008674ca18c963a0957b572b24786998c1d2269",
+        "target": "legacy-debian-dev"
+      }
+    ],
+    "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": null,
-    "status": "UNKNOWN",
+    "sha": "d008674ca18c963a0957b572b24786998c1d2269",
+    "status": "PARTIAL",
     "task_regressions": []
   }
 }

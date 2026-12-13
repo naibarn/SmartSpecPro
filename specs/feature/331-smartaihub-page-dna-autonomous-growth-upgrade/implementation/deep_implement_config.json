@@ -16,8 +16,14 @@
   ],
   "sections_state": {
     "section-01-meta-capability-and-coverage": {
+      "status": "checkpointed",
+      "next_action": "Implement section 02 snapshot lifecycle and CSV import; preserve per-source provenance and verify deduplication.",
+      "checkpoint_sha": "d008674ca18c963a0957b572b24786998c1d2269",
+      "merged_main_sha": "d008674ca18c963a0957b572b24786998c1d2269"
+    },
+    "section-02-snapshot-lifecycle-and-csv-import": {
       "status": "in_progress",
-      "next_action": "Run the fast integration gate, commit and push section 01, then apply and verify the DEV migration 0481 before implementing section 02."
+      "next_action": "Inspect current social analytics snapshot storage, analytics import routes, and Meta CSV formats before implementing explicit source and deduplication rules."
     }
   },
   "pre_commit": {
@@ -29,10 +35,14 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-13T01:23:57.338833+00:00",
-  "generation": 3,
-  "updated_at": "2026-12-13T01:56:39.407569+00:00",
+  "generation": 5,
+  "updated_at": "2026-12-13T02:06:56.496111+00:00",
   "progress": {
-    "active_section": "section-01-meta-capability-and-coverage",
-    "next_action": "Run the fast integration gate, commit and push section 01, then apply and verify the DEV migration 0481 before implementing section 02."
+    "active_section": "section-02-snapshot-lifecycle-and-csv-import",
+    "next_action": "Inspect current social analytics snapshot storage, analytics import routes, and Meta CSV formats before implementing explicit source and deduplication rules.",
+    "merged_main_sha": "d008674ca18c963a0957b572b24786998c1d2269",
+    "gaps": [
+      "Live token outcomes and actual post/video coverage, including any 95% target, remain unverified until a configured Page sync is observed."
+    ]
   }
 }

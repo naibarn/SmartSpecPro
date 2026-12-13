@@ -5,8 +5,8 @@
 - Lifecycle: `WORKING`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 27 unresolved of 27
-- Next action: Implement section-01-meta-capability-and-coverage, run focused Python/TypeScript checks, then checkpoint its owned code paths.
-- Manifest generation: 2
+- Next action: Complete the remaining Page DNA, growth learning, acceptance, and DEV release requirements with exact-SHA evidence before closing this Spec.
+- Manifest generation: 4
 
 ## Source-declared status and relationship claims
 

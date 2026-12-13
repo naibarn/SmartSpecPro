@@ -3,22 +3,22 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `3`
-- Updated (UTC): `2026-12-13T01:56:39.407569+00:00`
+- State generation: `5`
+- Updated (UTC): `2026-12-13T02:06:56.496111+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `NOT_VERIFIED`
+- Latest recorded merged Main SHA: `d008674ca18c963a0957b572b24786998c1d2269`
 - Outcome: `NOT_ACCEPTED`
-- Active section: `section-01-meta-capability-and-coverage`
-- Next action: Run the fast integration gate, commit and push section 01, then apply and verify the DEV migration 0481 before implementing section 02.
+- Active section: `section-02-snapshot-lifecycle-and-csv-import`
+- Next action: Inspect current social analytics snapshot storage, analytics import routes, and Meta CSV formats before implementing explicit source and deduplication rules.
 
 ## Sections
 
 | Section | Stage | Owner/session | Worktree | Local checkpoint | Merged Main | Next action |
 | --- | --- | --- | --- | --- | --- | --- |
-| section-01-meta-capability-and-coverage | in_progress | — | — | — | — | Run the fast integration gate, commit and push section 01, then apply and verify the DEV migration 0481 before implementing section 02. |
-| section-02-snapshot-lifecycle-and-csv-import | pending | — | — | — | — | — |
+| section-01-meta-capability-and-coverage | checkpointed | — | — | d008674ca18c963a0957b572b24786998c1d2269 | d008674ca18c963a0957b572b24786998c1d2269 | Implement section 02 snapshot lifecycle and CSV import; preserve per-source provenance and verify deduplication. |
+| section-02-snapshot-lifecycle-and-csv-import | in_progress | — | — | — | — | Inspect current social analytics snapshot storage, analytics import routes, and Meta CSV formats before implementing explicit source and deduplication rules. |
 | section-03-strategy-dna-and-performance | pending | — | — | — | — | — |
 | section-04-keyword-and-product-opportunities | pending | — | — | — | — | — |
 | section-05-page-centric-planning-and-learning | pending | — | — | — | — | — |
@@ -26,7 +26,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 
 ## Open gaps / blockers (not automatic merge blockers)
 
-- None recorded; this does not imply final acceptance.
+- Live token outcomes and actual post/video coverage, including any 95% target, remain unverified until a configured Page sync is observed.
 
 ## Resume
 
