@@ -5,8 +5,8 @@
 - Lifecycle: `WORKING`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 27 unresolved of 27
-- Next action: Continue Section 04 by auditing reusable commerce, audience-interest, and Drama Universe evidence; integrate sourced facts with regression coverage, then move to Section 05 page-centric planning.
-- Manifest generation: 12
+- Next action: Continue Section 06 to complete existing Social Growth UI, scoped tests, mapped DEV release and acceptance; actual authenticated Meta Page/CSV evidence remains conditional on authorized data availability.
+- Manifest generation: 15
 
 ## Source-declared status and relationship claims
 

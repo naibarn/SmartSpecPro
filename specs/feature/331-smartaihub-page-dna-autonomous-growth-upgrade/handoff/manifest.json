@@ -26,14 +26,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
+    "expected_canonical_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48",
     "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
   },
   "continuation": {
-    "next_action": "Continue Section 04 by auditing reusable commerce, audience-interest, and Drama Universe evidence; integrate sourced facts with regression coverage, then move to Section 05 page-centric planning.",
+    "next_action": "Implement Section 06: finish Growth UI and focused acceptance evidence, validate legacy-debian-dev target mapping, then release only the exact integrated revision and verify runtime health; retain authenticated Page/session gaps if unavailable.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "section-04-keyword-and-product-opportunities: review product opportunity source joins and gaps after checkpoint 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1.",
+    "resume_point": "section-06-growth-ui-dev-release-and-acceptance: reconcile existing Growth UI against the Section 06 checklist, add only evidenced gaps, then perform authorized DEV release and runtime acceptance.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -50,7 +50,7 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
       }
     ],
-    "next_action": "Continue Section 04 by auditing reusable commerce, audience-interest, and Drama Universe evidence; integrate sourced facts with regression coverage, then move to Section 05 page-centric planning.",
+    "next_action": "Continue Section 06 to complete existing Social Growth UI, scoped tests, mapped DEV release and acceptance; actual authenticated Meta Page/CSV evidence remains conditional on authorized data availability.",
     "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
     "residual_requirements": [
       "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider.",
@@ -94,7 +94,7 @@
     "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 12,
+  "generation": 15,
   "identity": {
     "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
     "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
@@ -146,9 +146,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
+    "canonical_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48",
     "integrated": true,
-    "integrated_at": "2026-12-13T05:00:28Z"
+    "integrated_at": "2026-12-13T05:42:05Z"
   },
   "lifecycle": {
     "current_state": "WORKING",
@@ -201,7 +201,7 @@
           "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
         }
       ],
-      "next_action": "Continue Section 04 by auditing reusable commerce, audience-interest, and Drama Universe evidence; integrate sourced facts with regression coverage, then move to Section 05 page-centric planning.",
+      "next_action": "Continue Section 06 to complete existing Social Growth UI, scoped tests, mapped DEV release and acceptance; actual authenticated Meta Page/CSV evidence remains conditional on authorized data availability.",
       "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
       "residual_requirements": [
         "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider.",
@@ -302,6 +302,60 @@
           "quick Vitest: 52 passed across 7 files; peak process-tree RSS 1,779,380 KiB; elapsed 15.39s; exit 0; source SHA 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 (2026-12-13T04:59:07.911911Z)"
         ],
         "verification_method": "Focused product opportunity policy and service tests, including low-performing saturated-category recommendation and insufficient-sample behavior."
+      },
+      "REQ-44E0B9CB4112": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L635"
+        ],
+        "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L635",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts: deterministic Page-centric actions use declared strategy, available product evidence, creative modes, topic/style history and age-matched performance.",
+          "apps/web/client/src/pages/SocialGrowth.tsx: daily plan exposes generated recommendations and creative brief while keeping product-free actions in the normal manual workflow."
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Complete Section 06 UI and mapped DEV runtime acceptance; preserve unknown audience/trend/real-data facets until independently sourced.",
+        "requirement_digest": "072facdd2191dc583a02ebe16f4c98445a5c181cc01083dc2eaf60157c83c7e7",
+        "requirement_id": "REQ-44E0B9CB4112",
+        "requirement_text": "- Growth diagnostics SHALL distinguish observed facts, hypotheses, and recommendations and cite deterministic analytics values. Daily planning SHALL be Page-centric, support the listed drama, knowledge, entertainment, commerce, review, and generic content modes, and SHALL NOT require every recommendation to include a product.",
+        "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "quick Vitest: 74 passed across 8 files; peak process-tree RSS 1,750,868 KiB; exit 0; source SHA 2613382e5360bed12b6db46b93b09c8e8e8fdf48; observed 2026-12-13T05:46:04Z"
+        ],
+        "verification_method": "Focused planner policy/service, automation lifecycle, performance-window and Social Growth read-model/UI tests."
+      },
+      "REQ-8D1E150062FF": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L637"
+        ],
+        "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L637",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "apps/web/server/services/socialGrowth/performanceWindows.ts: analytics supports 24h, 72h, 7d and 30d age windows; daily planning cites only sufficiently sampled, age-matched 24h/72h/7d cohorts and uses 7d as weekly review.",
+          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts: experiment actions retain 24h/72h/7d checkpoints without adding blocking creative guards."
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Complete runtime acceptance and inspect weekly outcome evidence on the configured DEV Page; keep unsupported outcomes unknown.",
+        "requirement_digest": "388ec84219fe7249d80ce8f1b46ed746a2d4c27acb337643be498c9e2cc1e5df",
+        "requirement_id": "REQ-8D1E150062FF",
+        "requirement_text": "- Continuous learning SHALL evaluate supported 24-hour, 72-hour, 7-day, and weekly outcomes, use results in later plans, and preserve room for new experiments without adding blocking creative guards.",
+        "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "quick Vitest: 74 passed across 8 files; peak process-tree RSS 1,750,868 KiB; exit 0; source SHA 2613382e5360bed12b6db46b93b09c8e8e8fdf48; observed 2026-12-13T05:46:04Z"
+        ],
+        "verification_method": "Focused performance-window and daily-planning policy/service tests, including evidence coverage and missing-performance fallback."
       }
     }
   },
@@ -377,7 +431,7 @@
     "successor_or_supersession": "UNASSESSED"
   },
   "requirements_summary": {
-    "applicable": 2,
+    "applicable": 4,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
@@ -386,97 +440,21 @@
     "unresolved": 27
   },
   "schema_version": 1,
-  "updated_at": "2026-12-13T05:06:17.390107Z",
+  "updated_at": "2026-12-13T05:47:34.843866Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
       {
-        "at": "2026-12-13T02:57:10Z",
-        "command": "uv run pytest --no-cov tests/unit/api/test_meta_analytics.py tests/unit/services/test_meta_graph_client.py",
-        "kind": "FOCUSED_PYTHON_TESTS",
-        "profile": "quick",
-        "result": "48 passed",
-        "source_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496"
-      },
-      {
-        "at": "2026-12-13T02:57:10Z",
-        "command": "JWT_SECRET=<test fixture> pnpm exec vitest run server/jobs/socialAnalyticsJob.test.ts server/services/__tests__/socialAnalyticsService.test.ts server/services/__tests__/socialAnalyticsCsvImport.test.ts server/routers/__tests__/socialAnalytics.test.ts server/services/__tests__/socialAnalyticsAgeCheckpointRegistration.test.ts",
-        "kind": "FOCUSED_WEB_TESTS",
-        "profile": "quick",
-        "result": "21 passed",
-        "source_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496"
-      },
-      {
-        "at": "2026-12-13T02:57:10Z",
-        "command": "NODE_OPTIONS='--require=dotenv/config' pnpm exec drizzle-kit check",
-        "kind": "SCHEMA_VALIDATION",
-        "profile": "quick",
-        "result": "passed",
-        "source_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496"
-      },
-      {
-        "at": "2026-12-13T02:57:10Z",
-        "database": "smartspec",
-        "kind": "DEV_MIGRATION",
-        "migration": "0482_social_post_metric_observations + 0483_social_post_metric_observation_age_checkpoint_unique",
-        "profile": "quick",
-        "receipt": "/home/dev/.local/state/smartspecpro/artifacts/migration-receipts/migration-aa6b741d-ec6e-4da1-b64c-864c1edbc85d.jsonl",
-        "result": "SUCCEEDED; applied head/hash and both schema postconditions verified",
-        "source_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496",
-        "target": "legacy-debian-dev"
-      },
-      {
-        "at": "2026-12-13T03:25:47Z",
-        "command": "JWT_SECRET=<test fixture> pnpm exec vitest run server/services/socialGrowth/performanceWindows.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts server/services/__tests__/socialGrowthDnaRefresh.service.test.ts server/services/__tests__/socialGrowthStrategyPersistence.test.ts shared/socialGrowth.test.ts server/routers/__tests__/marketplaceCapture.socialGrowthContext.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx",
-        "kind": "FOCUSED_WEB_TESTS",
-        "profile": "quick",
-        "result": "35 passed across 7 files",
-        "source_sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e"
-      },
-      {
-        "at": "2026-12-13T03:47:38Z",
-        "command": "JWT_SECRET=<test fixture> pnpm exec vitest run server/services/socialGrowth/performanceWindows.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts server/services/__tests__/socialGrowthDnaRefresh.service.test.ts server/services/__tests__/socialGrowthStrategyPersistence.test.ts shared/socialGrowth.test.ts server/routers/__tests__/marketplaceCapture.socialGrowthContext.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx",
-        "kind": "FOCUSED_WEB_TESTS",
-        "profile": "quick",
-        "result": "37 passed across 7 files",
-        "source_sha": "68e3661b2740a357b95cf6720252b1cf3fc82633"
-      },
-      {
-        "at": "2026-12-13T04:13:03Z",
-        "command": "pnpm exec vitest run server/services/__tests__/socialAnalyticsService.test.ts server/jobs/socialAnalyticsJob.test.ts",
-        "kind": "FOCUSED_WEB_TESTS",
-        "profile": "quick",
-        "resource_evidence": {
-          "child_process_maxrss_kb": 340476,
-          "collector": "Python resource.RUSAGE_CHILDREN"
-        },
-        "result": "13 passed across 2 files; exit 0; no OOM, exit 137, or SIGKILL",
-        "source_sha": "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4"
-      },
-      {
-        "at": "2026-12-13T04:23:53Z",
-        "command": "pnpm exec vitest run server/services/socialGrowth/performanceWindows.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts server/services/__tests__/socialGrowthDnaRefresh.service.test.ts server/services/__tests__/socialGrowthStrategyPersistence.test.ts shared/socialGrowth.test.ts server/routers/__tests__/marketplaceCapture.socialGrowthContext.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx server/services/__tests__/socialAnalyticsService.test.ts server/jobs/socialAnalyticsJob.test.ts",
-        "kind": "FOCUSED_WEB_TESTS",
-        "profile": "quick",
-        "resource_evidence": {
-          "child_process_maxrss_kb": 736068,
-          "collector": "Python resource.RUSAGE_CHILDREN"
-        },
-        "result": "51 passed across 9 files; exit 0; no OOM, exit 137, or SIGKILL",
-        "source_sha": "1513c54de9d466b8d7e42896338ca31358a38a76"
-      },
-      {
-        "at": "2026-12-13T04:59:07.911911Z",
-        "command": "pnpm exec vitest run server/services/socialGrowth/pageContentKeywords.test.ts server/services/socialGrowth/productIntelligence.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/performanceWindows.test.ts server/services/__tests__/socialGrowthService.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx",
+        "at": "2026-12-13T05:46:04Z",
+        "command": "pnpm exec vitest run server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/automation.service.test.ts server/services/socialGrowth/performanceWindows.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts server/services/__tests__/autoReviewContext.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx",
         "kind": "FOCUSED_WEB_TESTS",
         "profile": "quick",
         "resource_evidence": {
           "collector": "Python sampler of /proc process-tree VmRSS at 100ms intervals",
-          "elapsed_seconds": 15.39,
-          "peak_process_tree_rss_kb": 1779380
+          "peak_process_tree_rss_kb": 1750868
         },
-        "result": "52 passed across 7 files; exit 0",
-        "source_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1"
+        "result": "74 passed across 8 files; exit 0",
+        "source_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48"
       }
     ],
     "freshness": "FRESH",
@@ -484,7 +462,7 @@
       "quick",
       "package"
     ],
-    "sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
+    "sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48",
     "status": "PARTIAL",
     "task_regressions": []
   }

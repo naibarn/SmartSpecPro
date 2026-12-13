@@ -1,5 +1,5 @@
 {
-  "generation": 2,
+  "generation": 3,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -499,26 +499,31 @@
       "verification_method": "Focused product opportunity policy and service tests, including low-performing saturated-category recommendation and insufficient-sample behavior."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L635"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L635",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts: deterministic Page-centric actions use declared strategy, available product evidence, creative modes, topic/style history and age-matched performance.",
+        "apps/web/client/src/pages/SocialGrowth.tsx: daily plan exposes generated recommendations and creative brief while keeping product-free actions in the normal manual workflow."
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Complete Section 06 UI and mapped DEV runtime acceptance; preserve unknown audience/trend/real-data facets until independently sourced.",
       "requirement_digest": "072facdd2191dc583a02ebe16f4c98445a5c181cc01083dc2eaf60157c83c7e7",
       "requirement_id": "REQ-44E0B9CB4112",
       "requirement_text": "- Growth diagnostics SHALL distinguish observed facts, hypotheses, and recommendations and cite deterministic analytics values. Daily planning SHALL be Page-centric, support the listed drama, knowledge, entertainment, commerce, review, and generic content modes, and SHALL NOT require every recommendation to include a product.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "quick Vitest: 74 passed across 8 files; peak process-tree RSS 1,750,868 KiB; exit 0; source SHA 2613382e5360bed12b6db46b93b09c8e8e8fdf48; observed 2026-12-13T05:46:04Z"
+      ],
+      "verification_method": "Focused planner policy/service, automation lifecycle, performance-window and Social Growth read-model/UI tests."
     },
     {
       "applicability": "UNASSESSED",
@@ -543,26 +548,31 @@
       "verification_method": "Determine from current implementation and applicable lifecycle obligations."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L637"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L637",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/performanceWindows.ts: analytics supports 24h, 72h, 7d and 30d age windows; daily planning cites only sufficiently sampled, age-matched 24h/72h/7d cohorts and uses 7d as weekly review.",
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts: experiment actions retain 24h/72h/7d checkpoints without adding blocking creative guards."
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Complete runtime acceptance and inspect weekly outcome evidence on the configured DEV Page; keep unsupported outcomes unknown.",
       "requirement_digest": "388ec84219fe7249d80ce8f1b46ed746a2d4c27acb337643be498c9e2cc1e5df",
       "requirement_id": "REQ-8D1E150062FF",
       "requirement_text": "- Continuous learning SHALL evaluate supported 24-hour, 72-hour, 7-day, and weekly outcomes, use results in later plans, and preserve room for new experiments without adding blocking creative guards.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "quick Vitest: 74 passed across 8 files; peak process-tree RSS 1,750,868 KiB; exit 0; source SHA 2613382e5360bed12b6db46b93b09c8e8e8fdf48; observed 2026-12-13T05:46:04Z"
+      ],
+      "verification_method": "Focused performance-window and daily-planning policy/service tests, including evidence coverage and missing-performance fallback."
     },
     {
       "applicability": "UNASSESSED",
