@@ -2113,7 +2113,19 @@ function buildSocialPageDnaDimensions(input: {
       ? "social_post_metric_observations.meta_csv_import"
       : "social_post_metric_observations.meta_api_age_checkpoint",
     fields: csvViewSamples
-      ? ["views", "reactions", "comments", "shares", "watch_time", "follows"]
+      ? [
+          "views",
+          "reach",
+          "impressions",
+          "engagements",
+          "reactions",
+          "comments",
+          "shares",
+          "saves",
+          "watch_time",
+          "average_watch_time",
+          "follows",
+        ]
       : ["views", "likes", "comments", "shares"],
     from: csvViewSamples
       ? (csvPerformance?.publishedAt.from ?? null)

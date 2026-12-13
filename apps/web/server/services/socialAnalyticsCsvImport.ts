@@ -10,6 +10,7 @@ export type CsvMetric = {
     | "views"
     | "impressions"
     | "reach"
+    | "engagements"
     | "reactions"
     | "comments"
     | "shares"
@@ -31,6 +32,7 @@ export type ParsedSocialAnalyticsCsvRow = {
   rowNumber: number;
   duplicateOfRowNumber: number | null;
   postId: string | null;
+  pageId: string | null;
   videoId: string | null;
   permalink: string | null;
   publishedAtRaw: string | null;
@@ -53,6 +55,7 @@ export type ParsedSocialAnalyticsCsv = {
 
 type CsvColumnKind =
   | "postId"
+  | "pageId"
   | "videoId"
   | "permalink"
   | "publishedAt"
@@ -158,11 +161,13 @@ function parseCsvRecords(csvText: string): string[][] {
 
 function normalizedHeader(header: string): string {
   return header
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/gu, "")
+    .normalize("NFC")
+    .replace(/\p{Script=Latin}+/gu, value =>
+      value.normalize("NFKD").replace(/[\u0300-\u036f]/gu, "")
+    )
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9]+/gu, "_")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "_")
     .replace(/^_+|_+$/gu, "");
 }
 
@@ -173,6 +178,15 @@ const HEADER_ALIASES: Record<Exclude<CsvColumnKind, "metric">, Set<string>> = {
     "facebook_post_id",
     "content_id",
     "content_post_id",
+    "id_โพสต์",
+    "รหัสโพสต์",
+  ]),
+  pageId: new Set([
+    "page_id",
+    "pageid",
+    "facebook_page_id",
+    "id_เพจ",
+    "รหัสเพจ",
   ]),
   videoId: new Set(["video_id", "videoid", "facebook_video_id"]),
   permalink: new Set([
@@ -182,14 +196,22 @@ const HEADER_ALIASES: Record<Exclude<CsvColumnKind, "metric">, Set<string>> = {
     "post_url",
     "post_link",
     "link",
+    "ลิงก์ถาวร",
+    "ลิงค์ถาวร",
   ]),
   publishedAt: new Set([
     "published_at",
     "publish_datetime",
     "post_publish_time",
     "creation_time",
+    "เวลาที่เผยแพร่",
   ]),
-  publishedDate: new Set(["publish_date", "published_date", "date_published"]),
+  publishedDate: new Set([
+    "publish_date",
+    "published_date",
+    "date_published",
+    "วันที่เผยแพร่",
+  ]),
   publishedTime: new Set(["publish_time", "published_time", "time_published"]),
   contentText: new Set([
     "caption",
@@ -199,6 +221,7 @@ const HEADER_ALIASES: Record<Exclude<CsvColumnKind, "metric">, Set<string>> = {
     "message",
     "description",
     "title",
+    "ชื่อ",
   ]),
   observedAt: new Set([
     "report_date",
@@ -207,8 +230,15 @@ const HEADER_ALIASES: Record<Exclude<CsvColumnKind, "metric">, Set<string>> = {
     "data_as_of",
     "period_end",
     "date",
+    "วันที่",
   ]),
-  contentType: new Set(["content_type", "post_type", "media_type", "type"]),
+  contentType: new Set([
+    "content_type",
+    "post_type",
+    "media_type",
+    "type",
+    "ประเภทโพสต์",
+  ]),
 };
 
 const METRIC_ALIASES: Array<{
@@ -221,6 +251,7 @@ const METRIC_ALIASES: Array<{
       "average_watch_time",
       "avg_watch_time",
       "avg_time_watched",
+      "จำนวนวินาทีที่รับชมโดยเฉลี่ย",
     ]),
   },
   {
@@ -230,6 +261,7 @@ const METRIC_ALIASES: Array<{
       "total_watch_time",
       "video_watch_time",
       "minutes_watched",
+      "จำนวนวินาทีที่รับชม",
     ]),
   },
   {
@@ -239,19 +271,31 @@ const METRIC_ALIASES: Array<{
       "reactions_total",
       "total_reactions",
       "likes",
+      "ถูกใจ",
     ]),
   },
   {
     metricName: "comments",
-    headers: new Set(["comments", "comments_count", "comment_count"]),
+    headers: new Set([
+      "comments",
+      "comments_count",
+      "comment_count",
+      "ความคิดเห็น",
+    ]),
   },
   {
     metricName: "shares",
-    headers: new Set(["shares", "shares_count", "share_count"]),
+    headers: new Set(["shares", "shares_count", "share_count", "การแชร์"]),
   },
   {
     metricName: "saves",
-    headers: new Set(["saves", "saves_count", "saved", "saved_count"]),
+    headers: new Set([
+      "saves",
+      "saves_count",
+      "saved",
+      "saved_count",
+      "รายการที่บันทึก",
+    ]),
   },
   {
     metricName: "reach",
@@ -261,11 +305,26 @@ const METRIC_ALIASES: Array<{
       "unique_viewers",
       "unique_reach",
       "accounts_reached",
+      "ผู้ชม",
     ]),
   },
   {
     metricName: "impressions",
-    headers: new Set(["impressions", "impression_count"]),
+    headers: new Set([
+      "impressions",
+      "impression_count",
+      "อิมเพรสชั่น",
+      "การแสดงผล",
+    ]),
+  },
+  {
+    metricName: "engagements",
+    headers: new Set([
+      "engagements",
+      "interactions",
+      "การโต้ตอบ",
+      "การมีส่วนร่วม",
+    ]),
   },
   {
     metricName: "views",
@@ -277,6 +336,7 @@ const METRIC_ALIASES: Array<{
       "video_plays",
       "plays",
       "view_count",
+      "ยอดดู",
     ]),
   },
   {
@@ -286,6 +346,7 @@ const METRIC_ALIASES: Array<{
       "follows_attributed",
       "new_follows",
       "followers_gained",
+      "จำนวนผู้ติดตามสุทธิ",
     ]),
   },
   {
@@ -295,11 +356,19 @@ const METRIC_ALIASES: Array<{
       "estimated_revenue",
       "estimated_earnings",
       "total_revenue",
+      "รายได้โดยประมาณ_usd",
+      "การสร้างรายได้จากเนื้อหา_usd",
     ]),
   },
   {
     metricName: "duration",
-    headers: new Set(["duration", "video_duration", "video_length", "length"]),
+    headers: new Set([
+      "duration",
+      "video_duration",
+      "video_length",
+      "length",
+      "ระยะเวลา_วินาที",
+    ]),
   },
 ];
 
@@ -378,7 +447,12 @@ function inferPeriod(normalized: string): string {
 function inferPeriodFromValue(value: string | null): string | null {
   if (!value) return null;
   const normalized = normalizedHeader(value);
-  if (normalized === "lifetime" || normalized === "all_time") return "lifetime";
+  if (
+    normalized === "lifetime" ||
+    normalized === "all_time" ||
+    normalized === "อายุการใช้งาน"
+  )
+    return "lifetime";
   if (normalized === "daily" || normalized === "day") return "day";
   if (normalized === "weekly" || normalized === "week") return "week";
   if (normalized === "monthly" || normalized === "month") return "month";
@@ -487,19 +561,45 @@ function parseTimestamp(
     const parsed = new Date(raw);
     return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
   }
-  const match = raw
-    .trim()
-    .match(
-      /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/iu
-    );
-  if (!match || !timeZone) return null;
+  const trimmed = raw.trim();
+  const isoMatch = trimmed.match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/iu
+  );
+  const metaUsMatch = trimmed.match(
+    /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/iu
+  );
+  if ((!isoMatch && !metaUsMatch) || !timeZone) return null;
+  const match = isoMatch ?? metaUsMatch!;
+  const isMetaUsDate = !isoMatch;
   const meridiem = match[7]?.toUpperCase();
   const hourValue = Number(match[4] ?? "0");
   if (meridiem && (hourValue < 1 || hourValue > 12)) return null;
+  const firstDatePart = Number(match[1]);
+  const secondDatePart = Number(match[2]);
+  const isDayFirst = isMetaUsDate && firstDatePart > 12 && secondDatePart <= 12;
+  const year = Number(isMetaUsDate ? match[3] : match[1]);
+  const month = isMetaUsDate
+    ? isDayFirst
+      ? secondDatePart
+      : firstDatePart
+    : Number(match[2]);
+  const day = isMetaUsDate
+    ? isDayFirst
+      ? firstDatePart
+      : secondDatePart
+    : Number(match[3]);
+  const monthIndex = month - 1;
+  const dateCheck = new Date(Date.UTC(year, monthIndex, day));
+  if (
+    dateCheck.getUTCFullYear() !== year ||
+    dateCheck.getUTCMonth() !== monthIndex ||
+    dateCheck.getUTCDate() !== day
+  )
+    return null;
   const desired = {
-    year: Number(match[1]),
-    month: Number(match[2]),
-    day: Number(match[3]),
+    year,
+    month,
+    day,
     hour: meridiem
       ? (hourValue % 12) + (meridiem === "PM" ? 12 : 0)
       : hourValue,
@@ -552,6 +652,20 @@ function normalizedContentType(raw: string | null): string | null {
   if (/link/u.test(value)) return "link";
   if (/text|status/u.test(value)) return "text";
   return value.slice(0, 40);
+}
+
+export function assertSocialAnalyticsCsvPageIdentity(
+  rows: Array<{ pageId: string | null }>,
+  expectedProviderPageId: string
+): void {
+  const pageIds = new Set(
+    rows
+      .map(row => row.pageId?.trim())
+      .filter((value): value is string => Boolean(value))
+  );
+  if ([...pageIds].some(pageId => pageId !== expectedProviderPageId)) {
+    throw new Error("SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH");
+  }
 }
 
 export function parseSocialAnalyticsCsv(input: {
@@ -656,6 +770,7 @@ export function parseSocialAnalyticsCsv(input: {
     }
 
     const postId = getColumnValue(record, indexFor("postId"));
+    const pageId = getColumnValue(record, indexFor("pageId"));
     const videoId = getColumnValue(record, indexFor("videoId"));
     const permalink = getColumnValue(record, indexFor("permalink"));
     if (!postId && !videoId && !permalink) {
@@ -666,6 +781,7 @@ export function parseSocialAnalyticsCsv(input: {
       rowNumber,
       duplicateOfRowNumber,
       postId,
+      pageId,
       videoId,
       permalink,
       publishedAtRaw,

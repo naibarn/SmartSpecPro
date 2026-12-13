@@ -402,7 +402,12 @@ export default function SocialGrowth() {
       );
       await Promise.all([pageQuery.refetch(), overviewQuery.refetch()]);
     },
-    onError: () => setCsvMessage(t("growth.performance.importFailed")),
+    onError: error =>
+      setCsvMessage(
+        error.message.includes("SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH")
+          ? t("growth.performance.csvPageMismatch")
+          : t("growth.performance.importFailed")
+      ),
   });
   const analyticsSyncMutation = trpc.socialAnalytics.requestSync.useMutation({
     onSuccess: result => {
@@ -1197,6 +1202,7 @@ export default function SocialGrowth() {
     "views",
     "reach",
     "impressions",
+    "engagements",
     "reactions",
     "comments",
     "shares",
@@ -1296,6 +1302,18 @@ export default function SocialGrowth() {
       post.metrics.views?.value === null || !post.metrics.views
         ? t("growth.performance.noMetric")
         : formatNumber(post.metrics.views.value),
+    reach:
+      post.metrics.reach?.value === null || !post.metrics.reach
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.reach.value),
+    impressions:
+      post.metrics.impressions?.value === null || !post.metrics.impressions
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.impressions.value),
+    engagements:
+      post.metrics.engagements?.value === null || !post.metrics.engagements
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.engagements.value),
     likes:
       post.metrics.reactions?.value === null || !post.metrics.reactions
         ? t("growth.performance.noMetric")
@@ -1308,10 +1326,27 @@ export default function SocialGrowth() {
       post.metrics.shares?.value === null || !post.metrics.shares
         ? t("growth.performance.noMetric")
         : formatNumber(post.metrics.shares.value),
+    saves:
+      post.metrics.saves?.value === null || !post.metrics.saves
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.saves.value),
     follows:
       post.metrics.follows?.value === null || !post.metrics.follows
         ? t("growth.performance.noMetric")
         : formatNumber(post.metrics.follows.value),
+    averageWatchTime:
+      post.metrics.average_watch_time?.value === null ||
+      !post.metrics.average_watch_time
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.average_watch_time.value, 2),
+    watchTime:
+      post.metrics.watch_time?.value === null || !post.metrics.watch_time
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.watch_time.value, 2),
+    revenue:
+      post.metrics.revenue?.value === null || !post.metrics.revenue
+        ? t("growth.performance.noMetric")
+        : `${formatNumber(post.metrics.revenue.value, 2)} ${post.metrics.revenue.unit}`,
     source: post.sourceFileName || t("growth.performance.csvSource"),
   }));
   const csvHashtagRows = (csvReport?.hashtagCohorts ?? []).map(cohort => {
@@ -3033,7 +3068,11 @@ export default function SocialGrowth() {
                         ) : null}
                         {csvPreviewMutation.isError ? (
                           <Text type="supporting">
-                            {t("growth.performance.previewFailed")}
+                            {csvPreviewMutation.error?.message.includes(
+                              "SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH"
+                            )
+                              ? t("growth.performance.csvPageMismatch")
+                              : t("growth.performance.previewFailed")}
                           </Text>
                         ) : null}
                         {csvPreviewMutation.data ? (
@@ -3072,11 +3111,34 @@ export default function SocialGrowth() {
                                       row.contentType ||
                                       t("growth.performance.unknown"),
                                     views: formatNumber(metric("views")?.value),
+                                    reach: formatNumber(metric("reach")?.value),
+                                    impressions: formatNumber(
+                                      metric("impressions")?.value
+                                    ),
+                                    engagements: formatNumber(
+                                      metric("engagements")?.value
+                                    ),
                                     likes: formatNumber(
                                       metric("reactions")?.value
                                     ),
+                                    comments: formatNumber(
+                                      metric("comments")?.value
+                                    ),
+                                    shares: formatNumber(metric("shares")?.value),
                                     follows: formatNumber(
                                       metric("follows")?.value
+                                    ),
+                                    averageWatchTime: formatNumber(
+                                      metric("average_watch_time")?.value,
+                                      2
+                                    ),
+                                    watchTime: formatNumber(
+                                      metric("watch_time")?.value,
+                                      2
+                                    ),
+                                    revenue: formatNumber(
+                                      metric("revenue")?.value,
+                                      2
                                     ),
                                   };
                                 }
@@ -3106,15 +3168,59 @@ export default function SocialGrowth() {
                                   header: t("growth.performance.metric.views"),
                                 },
                                 {
+                                  key: "reach",
+                                  header: t("growth.performance.metric.reach"),
+                                },
+                                {
+                                  key: "impressions",
+                                  header: t(
+                                    "growth.performance.metric.impressions"
+                                  ),
+                                },
+                                {
+                                  key: "engagements",
+                                  header: t(
+                                    "growth.performance.metric.engagements"
+                                  ),
+                                },
+                                {
                                   key: "likes",
                                   header: t(
                                     "growth.performance.metric.reactions"
                                   ),
                                 },
                                 {
+                                  key: "comments",
+                                  header: t(
+                                    "growth.performance.metric.comments"
+                                  ),
+                                },
+                                {
+                                  key: "shares",
+                                  header: t("growth.performance.metric.shares"),
+                                },
+                                {
                                   key: "follows",
                                   header: t(
                                     "growth.performance.metric.follows"
+                                  ),
+                                },
+                                {
+                                  key: "averageWatchTime",
+                                  header: t(
+                                    "growth.performance.metric.average_watch_time"
+                                  ),
+                                },
+                                {
+                                  key: "watchTime",
+                                  header: t(
+                                    "growth.performance.metric.watch_time"
+                                  ),
+                                },
+                                {
+                                  key: "revenue",
+                                  header: t(
+                                    "growth.performance.metric.revenue"
                                   ),
                                 },
                               ]}
@@ -3345,6 +3451,22 @@ export default function SocialGrowth() {
                                 header: t("growth.performance.metric.views"),
                               },
                               {
+                                key: "reach",
+                                header: t("growth.performance.metric.reach"),
+                              },
+                              {
+                                key: "impressions",
+                                header: t(
+                                  "growth.performance.metric.impressions"
+                                ),
+                              },
+                              {
+                                key: "engagements",
+                                header: t(
+                                  "growth.performance.metric.engagements"
+                                ),
+                              },
+                              {
                                 key: "likes",
                                 header: t(
                                   "growth.performance.metric.reactions"
@@ -3359,8 +3481,26 @@ export default function SocialGrowth() {
                                 header: t("growth.performance.metric.shares"),
                               },
                               {
+                                key: "saves",
+                                header: t("growth.performance.metric.saves"),
+                              },
+                              {
                                 key: "follows",
                                 header: t("growth.performance.metric.follows"),
+                              },
+                              {
+                                key: "averageWatchTime",
+                                header: t(
+                                  "growth.performance.metric.average_watch_time"
+                                ),
+                              },
+                              {
+                                key: "watchTime",
+                                header: t("growth.performance.metric.watch_time"),
+                              },
+                              {
+                                key: "revenue",
+                                header: t("growth.performance.metric.revenue"),
                               },
                               {
                                 key: "source",

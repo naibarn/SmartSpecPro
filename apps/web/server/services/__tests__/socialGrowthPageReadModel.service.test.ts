@@ -165,6 +165,22 @@ function createFixtureDb(strategyRows?: unknown[][]) {
       permalink: "https://www.facebook.com/page/posts/fb-post-1",
     },
     metrics: {
+      engagements: {
+        canonicalName: "engagements",
+        rawHeader: "การโต้ตอบ",
+        value: 1,
+        unit: "count",
+        period: "lifetime",
+        status: "available",
+      },
+      views: {
+        canonicalName: "views",
+        rawHeader: "ยอดดู",
+        value: 102,
+        unit: "views",
+        period: "lifetime",
+        status: "available",
+      },
       revenue: {
         canonicalName: "revenue",
         rawHeader: "Revenue THB",
@@ -432,8 +448,21 @@ describe("Social Growth Page read model service", () => {
       metrics: {
         average_watch_time: { value: 45 },
         revenue: { value: 150 },
+        engagements: { value: 1 },
+        views: { value: 102 },
       },
     });
+    expect(result.dna.observed.supplementalPerformance.metrics).toEqual(
+      expect.objectContaining({
+        engagements: [
+          expect.objectContaining({
+            mean: 1,
+            period: "lifetime",
+            source: "meta_csv:การโต้ตอบ",
+          }),
+        ],
+      })
+    );
     expect(result.dna.observed.performanceCohorts).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

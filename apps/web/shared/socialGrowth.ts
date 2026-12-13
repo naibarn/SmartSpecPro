@@ -532,6 +532,7 @@ export type SocialGrowthCsvMetricName =
   | "views"
   | "reach"
   | "impressions"
+  | "engagements"
   | "reactions"
   | "comments"
   | "shares"

@@ -253,6 +253,7 @@ const CSV_METRIC_NAMES = [
   "views",
   "reach",
   "impressions",
+  "engagements",
   "reactions",
   "comments",
   "shares",

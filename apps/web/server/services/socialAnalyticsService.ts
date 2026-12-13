@@ -18,6 +18,7 @@ import {
   getPreferredInternalToken,
 } from "./appRuntimeConfig";
 import {
+  assertSocialAnalyticsCsvPageIdentity,
   buildSocialCsvImportIdentityIndex,
   parseSocialAnalyticsCsv,
   reconcileSocialAnalyticsCsvRowWithIndex,
@@ -1113,7 +1114,10 @@ async function reconcileSocialAnalyticsCsvInput(input: {
     });
   }
   const [ownedPage] = await db
-    .select({ id: socialPages.id })
+    .select({
+      id: socialPages.id,
+      providerPageId: socialPages.providerPageId,
+    })
     .from(socialPages)
     .innerJoin(
       socialProviderConnections,
@@ -1133,6 +1137,17 @@ async function reconcileSocialAnalyticsCsvInput(input: {
     throw new TRPCError({
       code: "NOT_FOUND",
       message: "Social Page not found",
+    });
+  }
+  try {
+    assertSocialAnalyticsCsvPageIdentity(
+      parsed.rows,
+      ownedPage.providerPageId
+    );
+  } catch {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH",
     });
   }
 
@@ -1398,6 +1413,8 @@ export async function importSocialAnalyticsCsv(input: {
             fileDigest: reconciled.parsed.fileDigest,
             fileName: reconciled.sourceFileName,
             timezone: reconciled.timezone,
+            csvPageId: row.pageId,
+            selectedProviderPageId: ownedPage.providerPageId,
             publishedAtRaw: row.publishedAtRaw,
             publishedAt: row.publishedAt,
             contentText: row.contentText,

@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  assertSocialAnalyticsCsvPageIdentity,
   buildSocialCsvImportIdentityIndex,
   normalizeSocialPermalink,
   parseSocialAnalyticsCsv,
   reconcileSocialAnalyticsCsvRow,
   reconcileSocialAnalyticsCsvRowWithIndex,
 } from "../socialAnalyticsCsvImport";
+import { buildSocialGrowthCsvPerformanceReport } from "../socialGrowth/performanceWindows";
+
+function encodeCsvRow(values: string[]): string {
+  return values
+    .map(value => `"${value.replace(/"/gu, '""')}"`)
+    .join(",");
+}
 
 describe("social analytics CSV import parser", () => {
   it("preserves source definitions, true zero, missing metrics, and local timezone", () => {
@@ -75,6 +83,135 @@ describe("social analytics CSV import parser", () => {
         "Post ID,Publish Date,Publish Time,Views\npost-1,2026-12-01,12:30 PM,10",
     });
     expect(result.rows[0]?.publishedAt).toBe("2026-12-01T05:30:00.000Z");
+  });
+
+  it("parses Thai Meta Business Suite headers and feeds post metrics into the report", () => {
+    const headers = [
+      "ID โพสต์",
+      "ID เพจ",
+      "ชื่อเพจ",
+      "ชื่อ",
+      "ระยะเวลา (วินาที)",
+      "เวลาที่เผยแพร่",
+      "ลิงก์ถาวร",
+      "ประเภทโพสต์",
+      "ความคิดเห็นเกี่ยวกับข้อมูล",
+      "วันที่",
+      "ความคิดเห็น",
+      "การเผยแพร่",
+      "รายได้โดยประมาณ (USD)",
+      "การสร้างรายได้จากเนื้อหา (USD)",
+      "อิมเพรสชั่น",
+      "การโต้ตอบ",
+      "จำนวนผู้ติดตามสุทธิ",
+      "ความรู้สึก",
+      "รายการที่บันทึก",
+      "การแชร์",
+      "ผู้ชม",
+      "ยอดดู",
+      "จำนวนวินาทีที่รับชมโดยเฉลี่ย",
+      "จำนวนวินาทีที่รับชม",
+    ];
+    const values = [
+      "1149191001213836",
+      "100083688407011",
+      "เรื่องดีมาเล่า",
+      "ล้างมือให้ทั่วถึง, ดูแลผิวอย่างอ่อนโยน\n\n#Protex #ล้างมือ",
+      "50",
+      "12/13/2026 06:25",
+      "https://www.facebook.com/reel/2342374040016917/",
+      "คลิป Reels",
+      "",
+      "อายุการใช้งาน",
+      "0",
+      "+0.6x",
+      "0",
+      "0",
+      "85",
+      "1",
+      "0",
+      "1",
+      "0",
+      "1",
+      "83",
+      "102",
+      "14.06",
+      "1167.02",
+    ];
+    const result = parseSocialAnalyticsCsv({
+      originalTimezone: "Asia/Bangkok",
+      csvText: `\uFEFF${encodeCsvRow(headers)}\r\n${encodeCsvRow(values)}`,
+    });
+
+    expect(result.rows).toHaveLength(1);
+    const row = result.rows[0]!;
+    expect(row).toMatchObject({
+      postId: "1149191001213836",
+      pageId: "100083688407011",
+      permalink: "https://www.facebook.com/reel/2342374040016917/",
+      publishedAt: "2026-12-12T23:25:00.000Z",
+      contentType: "reel",
+      observedAtRaw: "อายุการใช้งาน",
+      invalidFields: [],
+    });
+    expect(row.contentText).toContain("#Protex #ล้างมือ");
+    const metrics = Object.values(row.metrics);
+    const metric = (name: string) =>
+      metrics.find(value => value.canonicalName === name);
+    expect(metric("views")).toMatchObject({ value: 102, period: "lifetime" });
+    expect(metric("reach")).toMatchObject({ value: 83, period: "lifetime" });
+    expect(metric("impressions")).toMatchObject({
+      value: 85,
+      period: "lifetime",
+    });
+    expect(metric("engagements")).toMatchObject({
+      value: 1,
+      period: "lifetime",
+    });
+    expect(metric("follows")).toMatchObject({ value: 0, status: "available" });
+    expect(metric("average_watch_time")).toMatchObject({ value: 14.06 });
+    expect(metric("watch_time")).toMatchObject({ value: 1167.02 });
+    expect(metric("revenue")).toMatchObject({
+      value: 0,
+      unit: "USD",
+      status: "available",
+    });
+
+    const report = buildSocialGrowthCsvPerformanceReport([
+      {
+        providerPostId: row.postId,
+        importedAt: "2026-12-14T00:00:00.000Z",
+        sourceFileName: "meta-insights.csv",
+        sourceFileDigest: result.fileDigest,
+        sourceDefinition: {
+          contentText: row.contentText,
+          contentType: row.contentType,
+          publishedAt: row.publishedAt,
+          permalink: row.permalink,
+        },
+        metrics: row.metrics,
+      },
+    ]);
+    expect(report.posts[0]).toMatchObject({
+      providerPostId: "1149191001213836",
+      contentType: "reel",
+      metrics: {
+        views: { value: 102, period: "lifetime" },
+        reach: { value: 83, period: "lifetime" },
+        impressions: { value: 85, period: "lifetime" },
+        engagements: { value: 1, period: "lifetime" },
+        follows: { value: 0, period: "lifetime" },
+        average_watch_time: { value: 14.06 },
+      },
+    });
+    expect(report.posts[0]?.permalink).toContain("facebook.com/reel/");
+    expect(report.contentTypeCohorts[0]).toMatchObject({
+      contentType: "reel",
+      postCount: 1,
+    });
+    expect(report.hashtagCohorts.map(cohort => cohort.hashtag)).toContain(
+      "protex"
+    );
   });
 
   it("marks exact duplicate source rows without merging different definitions", () => {
@@ -189,5 +326,28 @@ describe("social analytics CSV identity reconciliation", () => {
         candidates
       ).status
     ).toBe("unmatched");
+  });
+});
+
+describe("social analytics CSV Page binding", () => {
+  it("rejects exports whose embedded Page ID does not match the selected Page", () => {
+    expect(() =>
+      assertSocialAnalyticsCsvPageIdentity(
+        [{ pageId: "100083688407011" }, { pageId: null }],
+        "100083688407011"
+      )
+    ).not.toThrow();
+    expect(() =>
+      assertSocialAnalyticsCsvPageIdentity(
+        [{ pageId: "different-page" }],
+        "100083688407011"
+      )
+    ).toThrow("SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH");
+    expect(() =>
+      assertSocialAnalyticsCsvPageIdentity(
+        [{ pageId: "100083688407011" }, { pageId: "different-page" }],
+        "100083688407011"
+      )
+    ).toThrow("SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH");
   });
 });

@@ -707,6 +707,24 @@ describe("Social Growth page", () => {
     expect(screen.getByText("growth.memory.title")).toBeVisible();
   });
 
+  it("explains that a Meta export belongs to another selected Page", () => {
+    apiState.csvPreviewMutation.mockReturnValue({
+      mutate: vi.fn(),
+      reset: vi.fn(),
+      data: null,
+      error: { message: "SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH" },
+      isPending: false,
+      isError: true,
+    });
+
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.performance");
+
+    expect(
+      screen.getByText("growth.performance.csvPageMismatch")
+    ).toBeVisible();
+  });
+
   it("shows a visual Page signal summary and filters verified terms from hashtags", () => {
     const pageResponse = apiState.pageQuery();
     pageResponse.data.pageKeywords = {
