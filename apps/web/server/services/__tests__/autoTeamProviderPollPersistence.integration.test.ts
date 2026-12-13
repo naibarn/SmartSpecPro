@@ -292,13 +292,13 @@ describe("provider poll result persistence and cancellation fencing", () => {
       );
       expect(remainingCapacity.active_count).toBe(0);
 
-      const settledReservation = await seedWaitingProviderJob(
+      const settledTerminalJob = await seedWaitingProviderJob(
         randomUUID(),
         `r7-provider-poll-settled:${randomUUID()}`
       );
       await client.unsafe(
         `UPDATE worker_jobs SET status = 'succeeded' WHERE id = $1`,
-        [settledReservation.jobId]
+        [settledTerminalJob.jobId]
       );
       const claimedForSettledJob = await providerRepository.claimDue({
         now,
@@ -310,7 +310,7 @@ describe("provider poll result persistence and cancellation fencing", () => {
         `SELECT "reservationStatus" AS status, "pollerLeaseTokenHash" AS lease_token,
           "pollAttempt" AS poll_attempt
          FROM worker_job_provider_reservations WHERE id = $1`,
-        [settledReservation.reservationId]
+        [settledTerminalJob.reservationId]
       );
       expect(settledReservationState).toEqual({
         status: "reserved",
