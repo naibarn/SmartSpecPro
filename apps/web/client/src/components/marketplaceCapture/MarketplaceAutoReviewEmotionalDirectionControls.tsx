@@ -40,6 +40,7 @@ const contentModeOptions = [
   { value: "product_review", label: "โหมดรีวิวสินค้า (Product Review)" },
   { value: "product_inspired", label: "โหมด Content จากสินค้า (Product-Inspired)" },
   { value: "tips_knowledge_commerce", label: "เคล็ดลับและเรื่องน่ารู้พร้อมแนะนำสินค้า (Tips & Knowledge Commerce)" },
+  { value: "visual_entertainment", label: "Visual Entertainment & Cinematic Shorts" },
 ];
 
 const tipsSubtoneOptions = [
@@ -67,6 +68,11 @@ const tipsCtaOptions = [
   { value: "follow_for_more_tips", label: "ชวนติดตามเคล็ดลับเพิ่มเติม" },
   { value: "auto", label: "ให้ AI เลือกให้เหมาะกับเรื่อง" },
 ];
+
+const tipsTopicCountOptions = [1, 3, 5, 10].map(count => ({
+  value: String(count),
+  label: String(count),
+}));
 
 const deliveryOptions = [
   { value: "auto", label: "Auto" },
@@ -110,7 +116,8 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
   const selected = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === primaryValue);
   const isProductInspired = contentMode === "product_inspired";
   const isTipsKnowledge = contentMode === "tips_knowledge_commerce";
-  const visibleEmotionOptions = isProductInspired
+  const isVisualEntertainment = contentMode === "visual_entertainment";
+  const visibleEmotionOptions = isProductInspired || isVisualEntertainment
     ? emotionOptions
         .map(section => ({
           ...section,
@@ -164,7 +171,17 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
             options={tipsSubtoneOptions}
             onChange={value => onTipsKnowledgeConfigChange?.({
               subTone: value as MarketplaceAutoReviewTipsSubtone,
-              topicCount: 3,
+              topicCount: tipsKnowledgeConfig?.topicCount ?? 3,
+              ctaStrategy: tipsKnowledgeConfig?.ctaStrategy ?? "no_sales_cta",
+            })}
+          />
+          <Selector
+            label="จำนวนหัวข้อให้เลือก"
+            value={String(tipsKnowledgeConfig?.topicCount ?? 3)}
+            options={tipsTopicCountOptions}
+            onChange={value => onTipsKnowledgeConfigChange?.({
+              subTone: tipsKnowledgeConfig?.subTone ?? "auto",
+              topicCount: Number(value) as MarketplaceAutoReviewTipsKnowledgeConfig["topicCount"],
               ctaStrategy: tipsKnowledgeConfig?.ctaStrategy ?? "no_sales_cta",
             })}
           />
@@ -174,11 +191,16 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
             options={tipsCtaOptions}
             onChange={value => onTipsKnowledgeConfigChange?.({
               subTone: tipsKnowledgeConfig?.subTone ?? "auto",
-              topicCount: 3,
+              topicCount: tipsKnowledgeConfig?.topicCount ?? 3,
               ctaStrategy: value as MarketplaceAutoReviewTipsKnowledgeConfig["ctaStrategy"],
             })}
           />
         </VStack>
+      ) : null}
+      {isVisualEntertainment ? (
+        <Text type="supporting">
+          สร้างคลิปสั้นที่ดึงดูดด้วยเหตุการณ์ ภาพยนตร์ แฟชั่น อารมณ์ หรือการเปลี่ยนฉาก ให้ AI เลือกจังหวะภาพ เสียง และบทบาทสินค้าให้เข้ากับเรื่อง โดยไม่บังคับพูดขายหรือเปลี่ยนภาพทุกไม่กี่วินาที
+        </Text>
       ) : null}
       <Selector
         label="อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)"
@@ -191,9 +213,9 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
         onChange={value => onPrimaryChange(value)}
       />
       <Text type="supporting">
-        {isProductInspired
+        {isProductInspired || isVisualEntertainment
           ? selected
-            ? `ใช้โทน “${selected.label}” กับเนื้อหาและตัวละคร โดยไม่ทำให้ Content mode กลายเป็นรีวิวหรือการขายสินค้า`
+            ? `ใช้โทน “${selected.label}” กับเนื้อหาและตัวละคร โดยคงแนวทางการเล่าโดยไม่บังคับขายสินค้า`
             : "ระบบเลือกอารมณ์ให้เข้ากับเรื่อง โดยคง Content mode แยกจากโทนการพูด"
           : selected?.description ?? "ระบบจะใช้โทนเดิมหรือเลือกแนวทางตามข้อมูลสินค้าที่มี"}
         {!isProductInspired && selected ? " · ตัวอย่างแนวทาง: ‘จุดนี้น่าสนใจตรงที่ [คุณสมบัติที่ระบุไว้]’" : ""}

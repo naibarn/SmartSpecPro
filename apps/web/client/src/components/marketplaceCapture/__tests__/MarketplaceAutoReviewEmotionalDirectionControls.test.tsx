@@ -70,6 +70,7 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
     expect(screen.getByText(/โหมดเนื้อหากำหนดแนวทางการเล่า/)).toBeTruthy();
     expect(contentMode.querySelector('option[value="product_review"]')?.textContent).toContain("Product Review");
     expect(contentMode.querySelector('option[value="product_inspired"]')?.textContent).toContain("Product-Inspired");
+    expect(contentMode.querySelector('option[value="visual_entertainment"]')?.textContent).toContain("Visual Entertainment");
     fireEvent.change(contentMode, { target: { value: "product_inspired" } });
     expect(onContentModeChange).toHaveBeenCalledWith("product_inspired");
     expect(onConfigChange).not.toHaveBeenCalled();
@@ -83,6 +84,16 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
       />,
     );
     expect(screen.getByText(/โหมด Content จากสินค้า:/)).toBeTruthy();
+    rerender(
+      <MarketplaceAutoReviewEmotionalDirectionControls
+        primaryValue="auto"
+        contentMode="visual_entertainment"
+        onPrimaryChange={vi.fn()}
+        onContentModeChange={onContentModeChange}
+        onConfigChange={onConfigChange}
+      />,
+    );
+    expect(screen.getByText(/สร้างคลิปสั้นที่ดึงดูดด้วยเหตุการณ์/)).toBeTruthy();
   });
 
   it("offers Tips & Knowledge settings without changing the legacy content modes", () => {

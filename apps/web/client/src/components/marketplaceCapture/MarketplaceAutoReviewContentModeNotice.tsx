@@ -20,6 +20,10 @@ const CONTENT_MODE_COPY: Record<
     title: "โหมด Tips & Knowledge",
     description: "เน้นเคล็ดลับหรือความรู้ที่เป็นประโยชน์ แล้วเชื่อมสินค้าเมื่อเกี่ยวข้อง",
   },
+  visual_entertainment: {
+    title: "Visual Entertainment & Cinematic Shorts",
+    description: "เล่าผ่านภาพยนตร์ เหตุการณ์ ตัวละคร และการออกแบบเสียง โดยให้สินค้าเป็นส่วนหนึ่งของเรื่องตามความเหมาะสม",
+  },
 };
 
 export function MarketplaceAutoReviewContentModeNotice(props: {

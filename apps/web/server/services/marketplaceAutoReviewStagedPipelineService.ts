@@ -1,10 +1,12 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { getDb } from "../db";
 
 import {
   marketplaceAutoReviewRuns,
   marketplaceAutoReviewStages,
+  verticalDramaCharacters,
+  verticalDramaSeries,
   type MarketplaceAutoReviewRun,
 } from "../../drizzle/schema";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
@@ -33,6 +35,7 @@ import {
 import {
   assessStagedPlanAdherence,
   buildStagedCheckpoint,
+  buildStagedImagePrompt,
   buildStagedPlanView,
   generateStagedStoryArcPlanWithLLM,
   isStagedCastMemberMinor,
@@ -1235,6 +1238,195 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
   };
 }
 
+function dramaFactText(value: unknown, maxLength = 500): string {
+  if (typeof value === "string") return value.trim().slice(0, maxLength);
+  if (Array.isArray(value)) {
+    return value
+      .filter((item): item is string => typeof item === "string")
+      .map(item => item.trim())
+      .filter(Boolean)
+      .slice(0, 10)
+      .join("; ")
+      .slice(0, maxLength);
+  }
+  if (!value || typeof value !== "object") return "";
+  const source = value as Record<string, unknown>;
+  return [
+    source.emotionalBaseline,
+    source.temperament,
+    source.speechStyle,
+    source.dialogueStyle,
+    source.humorStyle,
+    source.signatureTraits,
+    source.keywords,
+    source.notes,
+  ]
+    .map(item => dramaFactText(item, 220))
+    .filter(Boolean)
+    .join("; ")
+    .slice(0, maxLength);
+}
+
+export async function resolveStagedDramaUniverseContext(input: {
+  db?: Db;
+  run: MarketplaceAutoReviewRun;
+  base: Record<string, any>;
+  cast: StagedCastMember[];
+}): Promise<{
+  cast: StagedCastMember[];
+  dramaUniverseContext?: {
+    seriesIds: string[];
+    seriesContext?: string;
+    environmentReferences: Array<{ label: string; description?: string }>;
+  };
+}> {
+  const manifest = Array.isArray(input.base.customReferenceManifest)
+    ? input.base.customReferenceManifest as Array<Record<string, unknown>>
+    : [];
+  const environmentReferences = manifest
+    .filter(item => item.role === "environment" && item.active !== false)
+    .map(item => ({
+      label: dramaFactText(item.label ?? item.locationName, 160),
+      description: dramaFactText(item.description ?? item.locationDescription, 400),
+    }))
+    .filter(item => item.label || item.description);
+  const cast = [...input.cast];
+  const selectedSeriesIds = [...new Set(cast
+    .filter(member => member.source === "vd_character")
+    .map(member => Number(member.vdSeriesId))
+    .filter(id => Number.isSafeInteger(id) && id > 0))];
+  const selectedCharacterIds = [...new Set(cast
+    .filter(member => member.source === "vd_character")
+    .map(member => Number(member.vdCharacterId))
+    .filter(id => Number.isSafeInteger(id) && id > 0))];
+  const characterRows = input.db && input.run.tenantId && input.run.userId &&
+    selectedSeriesIds.length && selectedCharacterIds.length
+    ? await input.db
+        .select({
+          id: verticalDramaCharacters.id,
+          seriesId: verticalDramaCharacters.seriesId,
+          characterKey: verticalDramaCharacters.characterKey,
+          name: verticalDramaCharacters.name,
+          occupation: verticalDramaCharacters.occupation,
+          data: verticalDramaCharacters.data,
+        })
+        .from(verticalDramaCharacters)
+        .where(and(
+          eq(verticalDramaCharacters.tenantId, input.run.tenantId),
+          eq(verticalDramaCharacters.userId, input.run.userId),
+          inArray(verticalDramaCharacters.id, selectedCharacterIds),
+          inArray(verticalDramaCharacters.seriesId, selectedSeriesIds)
+        ))
+    : [];
+  const seriesRows = input.db && input.run.tenantId && input.run.userId && selectedSeriesIds.length
+    ? await input.db
+        .select({
+          id: verticalDramaSeries.id,
+          title: verticalDramaSeries.title,
+          genre: verticalDramaSeries.genre,
+          tone: verticalDramaSeries.tone,
+          targetAudience: verticalDramaSeries.targetAudience,
+          bible: verticalDramaSeries.bible,
+        })
+        .from(verticalDramaSeries)
+        .where(and(
+          eq(verticalDramaSeries.tenantId, input.run.tenantId),
+          eq(verticalDramaSeries.userId, input.run.userId),
+          inArray(verticalDramaSeries.id, selectedSeriesIds)
+        ))
+    : [];
+  const bibleBySeriesId = new Map(seriesRows.map(row => [
+    String(row.id), record(row.bible),
+  ]));
+  const characterById = new Map(characterRows.map(row => [
+    `${row.seriesId}:${row.id}`,
+    row,
+  ]));
+  const nameByCharacterKey = new Map(characterRows.map(row => [
+    `${row.seriesId}:${row.characterKey}`,
+    row.name,
+  ]));
+  for (const member of cast) {
+    const row = characterById.get(`${member.vdSeriesId}:${member.vdCharacterId}`);
+    if (!row) continue;
+    const data = record(row.data);
+    const personality = dramaFactText(data.personality, 500);
+    const currentState = record(data.currentState);
+    const visualBible = record(data.visualBible);
+    const wardrobeRules = dramaFactText(
+      data.wardrobeRules ?? visualBible.wardrobe ?? visualBible.costumeRules,
+      500
+    );
+    const selectedKeys = new Set(characterRows
+      .filter(candidate => String(candidate.seriesId) === member.vdSeriesId &&
+        cast.some(selected => selected.vdCharacterId === String(candidate.id)))
+      .map(candidate => candidate.characterKey));
+    const bible = bibleBySeriesId.get(String(member.vdSeriesId)) ?? {};
+    const relationshipMap = Array.isArray(bible.relationshipMap)
+      ? bible.relationshipMap as Array<Record<string, unknown>>
+      : [];
+    const relationships = relationshipMap
+      .filter(relationship => {
+        const from = dramaFactText(relationship.fromCharacterId, 100);
+        const to = dramaFactText(relationship.toCharacterId, 100);
+        return (from === row.characterKey && selectedKeys.has(to)) ||
+          (to === row.characterKey && selectedKeys.has(from));
+      })
+      .map(relationship => {
+        const from = dramaFactText(relationship.fromCharacterId, 100);
+        const to = dramaFactText(relationship.toCharacterId, 100);
+        const counterpartKey = from === row.characterKey ? to : from;
+        const counterpart = nameByCharacterKey.get(
+          `${member.vdSeriesId}:${counterpartKey}`
+        ) ?? counterpartKey;
+        return `${counterpart}: ${dramaFactText(relationship.kind, 100)}${dramaFactText(relationship.notes) ? ` — ${dramaFactText(relationship.notes)}` : ""}`;
+      })
+      .slice(0, 4)
+      .join("; ");
+    member.occupation = dramaFactText(row.occupation, 160) || member.occupation;
+    member.personality = personality || member.personality;
+    member.relationshipContext = relationships || dramaFactText(currentState.relationshipNotes, 400) || member.relationshipContext;
+    member.wardrobeContext = wardrobeRules || member.wardrobeContext;
+    member.voiceProfile = dramaFactText(data.voiceProfile, 500) || member.voiceProfile;
+  }
+
+  const seriesContext = seriesRows.map(row => {
+    const bible = record(row.bible);
+    const locations = Array.isArray(bible.locations)
+      ? bible.locations.slice(0, 8).map(value => {
+          const location = record(value);
+          return `${dramaFactText(location.name, 120)}${dramaFactText(location.description, 220) ? `: ${dramaFactText(location.description, 220)}` : ""}`;
+        }).filter(Boolean).join("; ")
+      : "";
+    return [
+      row.title,
+      row.genre,
+      row.tone,
+      row.targetAudience,
+      bible.logline,
+      bible.mainPlot,
+      bible.seasonArc,
+      bible.visualStyle,
+      bible.pacingStyle,
+      bible.cameraGrammar,
+      dramaFactText(bible.continuityRules, 500),
+      locations ? `Locations: ${locations}` : "",
+    ].map(value => dramaFactText(value, 400)).filter(Boolean).join(" | ");
+  }).filter(Boolean).join("\n").slice(0, 2400);
+
+  if (!selectedSeriesIds.length && !environmentReferences.length) {
+    return { cast };
+  }
+  return {
+    cast,
+    dramaUniverseContext: {
+      seriesIds: selectedSeriesIds.map(String),
+      ...(seriesContext ? { seriesContext } : {}),
+      environmentReferences,
+    },
+  };
+}
+
 // Builds fresh run metadata from the single LLM-authored plan.
 function buildFreshStagedMetadataFromPlan(input: {
   run: MarketplaceAutoReviewRun;
@@ -1244,6 +1436,13 @@ function buildFreshStagedMetadataFromPlan(input: {
   storytellingStructure?: string;
 }) {
   const { run, base, plan, reviewTone, storytellingStructure } = input;
+  const autoContinuationRequested = Boolean(
+    base.autoContinuationRequested === true &&
+      run.outputMode === "full_video" &&
+      run.userId &&
+      run.tenantId
+  );
+  const initializedAt = new Date().toISOString();
   const storyCheckpoint = buildStagedCheckpoint({
     checkpointId: `story-plan:${run.id}:r${plan.planRevision}`,
     kind: "story_plan",
@@ -1253,6 +1452,9 @@ function buildFreshStagedMetadataFromPlan(input: {
     provider: plan.authoring.provider,
     estimatedCredits: 0,
     referenceManifestHash: plan.referenceManifestHash,
+    ...(autoContinuationRequested && run.userId
+      ? { autoApprove: { userId: run.userId, approvedAt: initializedAt } }
+      : {}),
     adherenceWarnings:
       plan.shots.length === 0
         ? []
@@ -1273,25 +1475,46 @@ function buildFreshStagedMetadataFromPlan(input: {
       tasks: {},
       audioPlan: null,
       finalAssembly: null,
+      ...(autoContinuationRequested
+        ? {
+            autoContinuation: {
+              schemaVersion: 1,
+              status: "running",
+              stage: "image_prompts",
+              planRevision: plan.planRevision,
+              imageModel: text(base.imageModel),
+              ...(text(base.promptModel)
+                ? { promptModel: text(base.promptModel) }
+                : {}),
+              workerJobIds: {},
+              startedAt: initializedAt,
+              updatedAt: initializedAt,
+            },
+          }
+        : {}),
     },
     planReview: {
       required: true as const,
-      status: "awaiting" as const,
+      status: autoContinuationRequested
+        ? ("approved" as const)
+        : ("awaiting" as const),
       planRevision: plan.planRevision,
-      approvedRevision: null,
+      approvedRevision: autoContinuationRequested ? plan.planRevision : null,
       redraftCount: 0,
       lastOperationId: null,
     },
     creativeQc: createMarketplaceDraftQcState(),
     stagedSequentialStoryboard: {
-      storyPlanStatus: "awaiting" as const,
+      storyPlanStatus: autoContinuationRequested
+        ? ("approved" as const)
+        : ("awaiting" as const),
       planRevision: plan.planRevision,
       storyPlanHash: plan.storyPlanHash,
       referenceManifestHash: plan.referenceManifestHash,
       shots: plan.shots.map(shot => ({
         shotId: shot.shotId,
         revision: plan.planRevision,
-        state: "story_awaiting",
+        state: autoContinuationRequested ? "story_approved" : "story_awaiting",
         storySummary: shot.storySummary,
         dialogue: shot.dialogue,
         imagePromptHash: null,
@@ -1375,6 +1598,12 @@ export async function buildStagedPlanAndMetadataForInit(
   const conceptHistory = options?.db
     ? await loadReviewConceptHistory(options.db, run)
     : { usedReviewConcepts: [], priorConceptSuggestions: [] };
+  const dramaContext = await resolveStagedDramaUniverseContext({
+    db: options?.db,
+    run,
+    base,
+    cast,
+  });
   const plan = await generateStagedStoryArcPlanWithLLM({
     runId: run.id,
     userId: run.userId ?? undefined,
@@ -1398,11 +1627,14 @@ export async function buildStagedPlanAndMetadataForInit(
       typeof base.additionalIdeaGuidance === "string"
         ? base.additionalIdeaGuidance
         : undefined,
-    cast,
+    cast: dramaContext.cast,
+    ...(dramaContext.dramaUniverseContext
+      ? { dramaUniverseContext: dramaContext.dramaUniverseContext }
+      : {}),
     shotDurationSeconds,
     shotCount,
     model: storyPlanningModel,
-    conceptsOnly: true,
+    conceptsOnly: base.autoContinuationRequested !== true,
     usedReviewConcepts: conceptHistory.usedReviewConcepts,
     priorConceptSuggestions: conceptHistory.priorConceptSuggestions,
   });
@@ -1671,30 +1903,61 @@ export async function initializeStagedMarketplaceAutoReviewRun(params: {
     db: params.db,
     runId: params.run.id,
     stageKey: "concept_story",
-    status: "blocked_needs_user",
+    status: automatic ? "running" : "blocked_needs_user",
     output: {
       planningArchitecture: "staged_two_skill_v2",
       storyPlan: buildStagedPlanView(plan),
       statusDetail: {
-        state: plan.shots.length > 0 ? "awaiting_story_plan_review" : "awaiting_story_concept_selection",
+        state: automatic
+          ? "automatic_story_selected"
+          : plan.shots.length > 0
+            ? "awaiting_story_plan_review"
+            : "awaiting_story_concept_selection",
         severity: "info",
         reasonCodes: [
-          plan.shots.length > 0
-            ? "story_plan_approval_required"
-            : "story_concept_selection_required",
+          ...(automatic
+            ? []
+            : [
+                plan.shots.length > 0
+                  ? "story_plan_approval_required"
+                  : "story_concept_selection_required",
+              ]),
           ...adherence.warnings,
         ],
-        safeMessage:
-          plan.shots.length > 0
+        safeMessage: automatic
+          ? "ระบบเลือกและกำลังผลิตเรื่องฉบับตรวจให้อัตโนมัติ"
+          : plan.shots.length > 0
             ? "ตรวจเนื้อเรื่องก่อน ระบบยังไม่ใช้เครดิตสร้างภาพ"
             : "เลือกแนวคิดรีวิวก่อน ระบบจึงจะร่างช็อตและบทพูด",
-        nextAction:
-          plan.shots.length > 0 ? "ตรวจและยืนยันเนื้อเรื่อง" : "เลือกแนวคิดรีวิว",
-        userActionRequired: true,
+        nextAction: automatic
+          ? "รอระบบสร้างวิดีโอฉบับตรวจ"
+          : plan.shots.length > 0
+            ? "ตรวจและยืนยันเนื้อเรื่อง"
+            : "เลือกแนวคิดรีวิว",
+        userActionRequired: !automatic,
         retryable: true,
       },
     },
   });
+  if (automatic && next.userId && next.tenantId) {
+    try {
+      const { reconcileStagedAutoReviewAutomation } = await import("./marketplaceAutoReviewAutomation");
+      await reconcileStagedAutoReviewAutomation({
+        db: params.db,
+        runId: next.id,
+        userId: next.userId,
+        tenantId: next.tenantId,
+      });
+    } catch (error) {
+      // The normal run advance/recovery worker will retry continuation enqueue.
+      // Keep initialization successful so a transient queue issue does not
+      // turn a complete plan into an interactive approval gate.
+      console.warn("[initializeStagedMarketplaceAutoReviewRun] auto-continuation enqueue deferred", {
+        runId: next.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
   return next;
 }
 
@@ -1752,6 +2015,7 @@ async function compileImagePromptCheckpoints(params: {
       "Do not include markdown, commentary, video prompts, camera beats, or other keys.",
     ].join(" ");
     let prompt = "";
+    let promptSource: "skill" | "shot_contract_fallback" = "skill";
     let lastPromptError: unknown = null;
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       try {
@@ -1792,6 +2056,35 @@ async function compileImagePromptCheckpoints(params: {
         if (attempt === 2 || !retryable) break;
       }
     }
+    const promptFailureMessage = lastPromptError instanceof Error
+      ? lastPromptError.message
+      : String(lastPromptError ?? "");
+    const promptFallbackBlocked =
+      /unsafe|moderation|policy[_ ]refusal|content[_ ]blocked|safety[_ ]blocked|unauthorized|forbidden|tenant.*(?:required|mismatch|scope)|credit|budget/i.test(promptFailureMessage);
+    if (
+      !prompt &&
+      record(record(next.stagedPipeline).autoContinuation).status === "running" &&
+      !promptFallbackBlocked
+    ) {
+      const fallback = buildStagedImagePrompt({
+        plan: params.plan,
+        shot,
+        customManifest: refreshInput.referenceManifest.map(reference => ({
+          url: reference.url,
+          role: reference.role,
+          label: reference.angleLabel,
+          active: true,
+        })),
+      });
+      if (!isCompleteStagedImagePrompt(fallback)) {
+        throw new Error(
+          `MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED:shot:${shot.shotId}`,
+          { cause: lastPromptError ?? undefined }
+        );
+      }
+      prompt = fallback;
+      promptSource = "shot_contract_fallback";
+    }
     if (!prompt) {
       throw new Error(
         `MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED:shot:${shot.shotId}`,
@@ -1830,7 +2123,7 @@ async function compileImagePromptCheckpoints(params: {
           ...record(record(next.stagedPipeline).promptGeneration),
           [`image:${shot.shotId}`]: {
             generatedAt: new Date().toISOString(),
-            source: "skill",
+            source: promptSource,
           },
         },
       },
@@ -1879,20 +2172,29 @@ async function compileImagePromptCheckpoints(params: {
     currentStage: "prompt_plan",
     stageIndex: 4,
   });
+  const autoContinuationActive =
+    record(record(next.stagedPipeline).autoContinuation).status === "running";
   await upsertStage({
     db: params.db,
     runId: params.run.id,
     stageKey: "prompt_plan",
-    status: "blocked_needs_user",
+    status: autoContinuationActive ? "running" : "blocked_needs_user",
     output: {
       statusDetail: {
-        state: "awaiting_image_prompt_review",
+        state: autoContinuationActive
+          ? "image_prompts_auto_approved"
+          : "awaiting_image_prompt_review",
         severity: "info",
-        reasonCodes: ["image_prompt_approval_required_per_shot"],
-        safeMessage:
-          "ตรวจ Prompt ของแต่ละช็อตก่อนยืนยันสร้างภาพ ระบบยังไม่ใช้เครดิตภาพ",
-        nextAction: "ตรวจ Prompt ช็อตที่ต้องการ แล้วกดยืนยันสร้างภาพ",
-        userActionRequired: true,
+        reasonCodes: autoContinuationActive
+          ? []
+          : ["image_prompt_approval_required_per_shot"],
+        safeMessage: autoContinuationActive
+          ? "Prompt พร้อมแล้ว ระบบกำลังสร้างภาพและวิดีโอฉบับตรวจ"
+          : "ตรวจ Prompt ของแต่ละช็อตก่อนยืนยันสร้างภาพ ระบบยังไม่ใช้เครดิตภาพ",
+        nextAction: autoContinuationActive
+          ? "รอระบบสร้างวิดีโอฉบับตรวจ"
+          : "ตรวจ Prompt ช็อตที่ต้องการ แล้วกดยืนยันสร้างภาพ",
+        userActionRequired: !autoContinuationActive,
         retryable: true,
       },
     },
@@ -2008,6 +2310,7 @@ async function handleImageProvider(params: {
   let referenceImageUrls: string[] = [];
   let characterItems: any[] = [];
   let productItems: any[] = [];
+  let environmentItems: any[] = [];
 
   if (customManifest.length > 0) {
     const activeItems = customManifest.filter(
@@ -2017,7 +2320,8 @@ async function handleImageProvider(params: {
         item.url.trim() &&
         item.active !== false
     );
-    productItems = activeItems.filter((item: any) => item.role !== "character");
+    productItems = activeItems.filter((item: any) => item.role === "product");
+    environmentItems = activeItems.filter((item: any) => item.role === "environment");
     const allCharacterItems = activeItems.filter(
       (item: any) => item.role === "character"
     );
@@ -2038,6 +2342,7 @@ async function handleImageProvider(params: {
       buildShotOrderedReferenceItems({
         productItems: productVisible ? productItems : [],
         characterItems: allCharacterItems,
+        environmentItems,
         castInShot: shotCastSelection.castInShot,
         castLooks: shotCastSelection.castLooks,
       });
@@ -2721,6 +3026,8 @@ async function reconcileVideoProvider(params: {
   ) {
     throw new Error("STAGED_VIDEO_RESULT_PROVIDER_MISSING");
   }
+  const autoContinuationActive =
+    record(record(next.stagedPipeline).autoContinuation).status === "running";
   await persistRun({
     db: params.db,
     run: params.run,
@@ -2733,15 +3040,23 @@ async function reconcileVideoProvider(params: {
     db: params.db,
     runId: params.run.id,
     stageKey: "video_generation",
-    status: "blocked_needs_user",
+    status: autoContinuationActive ? "running" : "blocked_needs_user",
     output: {
       shotId: params.shotId,
       statusDetail: {
         state: "awaiting_video_result_review",
-        reasonCodes: ["video_result_approval_required"],
-        safeMessage: `ตรวจผลวิดีโอช็อตที่ ${params.shotId} ก่อนทำงานเสียงหรือช็อตถัดไป`,
-        nextAction: `ตรวจผลวิดีโอช็อตที่ ${params.shotId} แล้วกดยอมรับหรือปฏิเสธ`,
-        userActionRequired: true,
+        ...(autoContinuationActive
+          ? {
+              reasonCodes: [],
+              safeMessage: `วิดีโอช็อตที่ ${params.shotId} พร้อมแล้ว ระบบกำลังทำขั้นตอนถัดไป`,
+              userActionRequired: false,
+            }
+          : {
+              reasonCodes: ["video_result_approval_required"],
+              safeMessage: `ตรวจผลวิดีโอช็อตที่ ${params.shotId} ก่อนทำงานเสียงหรือช็อตถัดไป`,
+              nextAction: `ตรวจผลวิดีโอช็อตที่ ${params.shotId} แล้วกดยอมรับหรือปฏิเสธ`,
+              userActionRequired: true,
+            }),
         retryable: true,
       },
     },
@@ -2850,23 +3165,34 @@ async function createFinalAssemblyCheckpoint(params: {
     stageIndex: 10,
   });
   const isStoryboardImages = params.run.outputMode === "storyboard_images";
+  const autoContinuationActive =
+    record(record(next.stagedPipeline).autoContinuation).status === "running";
   await upsertStage({
     db: params.db,
     runId: params.run.id,
     stageKey: "render",
-    status: isStoryboardImages ? "running" : "blocked_needs_user",
+    status: isStoryboardImages || autoContinuationActive
+      ? "running"
+      : "blocked_needs_user",
     output: {
       finalAssembly: record(next).stagedPipeline.finalAssembly,
       statusDetail: {
         state: isStoryboardImages
           ? "image_assembly_auto_approved"
-          : "awaiting_final_assembly_review",
+          : autoContinuationActive
+            ? "final_assembly_auto_approved"
+            : "awaiting_final_assembly_review",
         severity: "info",
         ...(isStoryboardImages
           ? {
               safeMessage: "ภาพสตอรีบอร์ดผ่านการอนุมัติและประกอบอัตโนมัติแล้ว",
               userActionRequired: false,
             }
+          : autoContinuationActive
+            ? {
+                safeMessage: "วิดีโอพร้อมประกอบ ระบบกำลังส่งเรนเดอร์อัตโนมัติ",
+                userActionRequired: false,
+              }
           : {
               reasonCodes: ["final_assembly_approval_required"],
               safeMessage:
@@ -3472,12 +3798,18 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
         db: params.db,
         runId: params.run.id,
         stageKey: "audio_generation",
-        status: "blocked_needs_user",
+        status: record(record(metadata.stagedPipeline).autoContinuation).status === "running"
+          ? "running"
+          : "blocked_needs_user",
         output: {
           statusDetail: {
-            state: "awaiting_audio_plan_review",
-            safeMessage: "ตรวจสอบและยืนยันเสียงก่อนใช้เครดิตเสียง",
-            userActionRequired: true,
+            state: record(record(metadata.stagedPipeline).autoContinuation).status === "running"
+              ? "audio_plan_auto_approved"
+              : "awaiting_audio_plan_review",
+            safeMessage: record(record(metadata.stagedPipeline).autoContinuation).status === "running"
+              ? "แผนเสียงพร้อมแล้ว ระบบกำลังจัดทำวิดีโอฉบับตรวจ"
+              : "ตรวจสอบและยืนยันเสียงก่อนใช้เครดิตเสียง",
+            userActionRequired: record(record(metadata.stagedPipeline).autoContinuation).status !== "running",
           },
         },
       });

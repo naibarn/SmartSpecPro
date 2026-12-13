@@ -34,6 +34,9 @@ describe("optional Auto Review emotional direction", () => {
       contentMode: "product_inspired",
     })).toBe("product_inspired");
     expect(resolveMarketplaceAutoReviewContentMode({
+      contentMode: "visual_entertainment",
+    })).toBe("visual_entertainment");
+    expect(resolveMarketplaceAutoReviewContentMode({
       legacyEmotionalDirection: { contentMode: "product_inspired" },
     })).toBe("product_inspired");
     expect(buildEmotionalDirectionStoryHintBestEffort({

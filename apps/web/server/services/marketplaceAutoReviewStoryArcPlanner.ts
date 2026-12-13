@@ -51,6 +51,42 @@ function clean(value: string | null | undefined): string {
   return value?.trim() ?? "";
 }
 
+function normalizeStagedCreativeMetadata(value: unknown):
+  | StagedStoryArcPlan["creativeMetadata"]
+  | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return undefined;
+  }
+  const source = value as Record<string, unknown>;
+  const fields = [
+    "presentationStyle",
+    "narrativeApproach",
+    "knowledgeTopic",
+    "productIntegrationStrategy",
+    "productExposureLevel",
+    "visualEntertainmentFormat",
+    "audioMode",
+    "musicDirection",
+    "soundDesignDirection",
+  ] as const;
+  const normalized: Record<string, unknown> = Object.fromEntries(
+    fields
+      .map(key => [key, typeof source[key] === "string" ? source[key].trim().slice(0, 240) : ""] as const)
+      .filter(([, text]) => Boolean(text))
+  );
+  const visualEventTypes = Array.isArray(source.visualEventTypes)
+    ? source.visualEventTypes
+        .filter((item): item is string => typeof item === "string")
+        .map(item => item.trim().slice(0, 100))
+        .filter(Boolean)
+        .slice(0, 12)
+    : [];
+  if (visualEventTypes.length > 0) normalized.visualEventTypes = visualEventTypes;
+  return Object.keys(normalized).length
+    ? normalized as StagedStoryArcPlan["creativeMetadata"]
+    : undefined;
+}
+
 const STAGED_STORY_PLAN_PRODUCT_DESCRIPTION_MAX_CHARS = 500;
 
 function boundStagedStoryPlanProductDescription(
@@ -123,6 +159,11 @@ export type StagedCastMember = {
   ageRange?: string | null;
   /** User-editable character-level voice description; never a provider voice ID. */
   voiceProfile?: string;
+  /** Optional context read from the already-selected Vertical Drama profile. */
+  occupation?: string;
+  personality?: string;
+  relationshipContext?: string;
+  wardrobeContext?: string;
   /** Explicit minor grounding — see `project_marketplace_minor_safety_qa_grounding`.
    *  `undefined` stays unknown, which downstream treats conservatively. */
   depictsMinor?: boolean;
@@ -385,7 +426,6 @@ export function enforceSupportingBeats<
     const sourceCastInShot = Array.isArray(shot.castInShot)
       ? shot.castInShot
       : [
-          ...selectStagedLeadCast(params.cast).map(member => member.castId),
           ...(shot.supportingBeats ?? [])
             .map(beat => beat.castId)
             .filter(castId => supportingIds.has(castId)),
@@ -432,30 +472,6 @@ export function enforceSupportingBeats<
     };
   });
 
-  // Every selected portrait must reach image generation at least once. The
-  // model may omit a supporting cast member from every shot; add omitted
-  // members to the opening shot with a silent, non-product interaction beat.
-  // This is deliberately a one-shot fallback so the planner still controls
-  // where each person belongs when it supplies a valid beat itself.
-  const visibleCastIds = new Set(shots.flatMap(shot => shot.castInShot ?? []));
-  const missingSupport = supporting.filter(
-    member => !visibleCastIds.has(member.castId)
-  );
-  if (missingSupport.length > 0 && shots.length > 0) {
-    const firstShot = shots[0]!;
-    const castInShot = [...(firstShot.castInShot ?? [])];
-    const supportingBeats = [...(firstShot.supportingBeats ?? [])];
-    for (const member of missingSupport) {
-      castInShot.push(member.castId);
-      supportingBeats.push({
-        castId: member.castId,
-        action: isStagedCastMemberMinor(member)
-          ? "ยืนอยู่ใกล้ผู้ใหญ่และสังเกตการณ์อย่างเงียบ ๆ โดยไม่สัมผัสหรือใช้สินค้า"
-          : "อยู่ในฉากและแสดงปฏิกิริยาเงียบ ๆ ที่สอดคล้องกับเหตุการณ์",
-      });
-    }
-    shots[0] = { ...firstShot, castInShot, supportingBeats };
-  }
   return { shots, droppedCastIdsByShot };
 }
 
@@ -625,6 +641,10 @@ export type StagedStoryArcShot = {
   cameraDirection?: string;
   movementDirection?: string;
   transition?: string;
+  /** Free-form planner notes; these are not a closed narrative enum. */
+  learningPoint?: string;
+  visualRole?: string;
+  productRole?: string;
   dialogue: string;
   durationSeconds: number;
   // Additive (opt-in): only populated when `conversationMode ===
@@ -675,7 +695,7 @@ const stagedDialogueQcReviewSchema = z
           })
           .strict()
       )
-      .min(2)
+      .min(1)
       .max(18)
       .optional(),
   })
@@ -695,7 +715,7 @@ const stagedDialogueQcShotCandidateSchema = z
           })
           .passthrough()
       )
-      .min(2)
+      .min(1)
       .max(18)
       .optional(),
   })
@@ -1272,6 +1292,19 @@ export type StagedStoryArcPlan = {
   languagePlan?: StagedStoryArcLanguagePlan;
   conceptOptions?: StagedStoryConceptOption[];
   selectedConceptId?: string;
+  /** Optional content metadata for downstream prompts and Page DNA analytics. */
+  creativeMetadata?: {
+    presentationStyle?: string;
+    narrativeApproach?: string;
+    knowledgeTopic?: string;
+    productIntegrationStrategy?: string;
+    productExposureLevel?: string;
+    visualEntertainmentFormat?: string;
+    visualEventTypes?: string[];
+    audioMode?: string;
+    musicDirection?: string;
+    soundDesignDirection?: string;
+  };
   /** Opt-in evidence-bound creative metadata. Absent for every legacy run. */
   creativeDirection?: MarketplaceCreativeDirection;
   emotionalDirection?: MarketplaceAutoReviewEmotionalDirectionConfig;
@@ -1321,6 +1354,7 @@ export function buildStagedImagePrompt(input: {
   const contentMode = stagedPlanContentMode(input.plan);
   const isProductInspiredContent = contentMode === "product_inspired";
   const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
+  const isVisualEntertainmentContent = contentMode === "visual_entertainment";
   const dialogue = normalizeStagedDialogueTranscript(input.shot.dialogue);
   const emotionalHint = composeSceneEmotionHintBestEffort(
     promptSceneDirectionBestEffort(input.plan, input.shot)
@@ -1346,12 +1380,13 @@ export function buildStagedImagePrompt(input: {
   // lone supporting character to `cast-1`.
   const allCharacterItems = activeItems.filter(item => item.role === "character");
   const shotCastIds = new Set(input.shot.castInShot ?? []);
+  const hasExplicitCastSelection = Array.isArray(input.shot.castInShot);
   const characterEntries = allCharacterItems
     .map((item, castIndex) => ({ item, castIndex }))
-    .filter(
-      entry =>
-        shotCastIds.size === 0 ||
-        shotCastIds.has(castIdForCharacterIndex(entry.castIndex)),
+    .filter(entry =>
+      hasExplicitCastSelection
+        ? shotCastIds.has(castIdForCharacterIndex(entry.castIndex))
+        : true
     );
   const characterItems = characterEntries.map(entry => entry.item);
   const minorNamesInShot = characterEntries
@@ -1363,17 +1398,6 @@ export function buildStagedImagePrompt(input: {
 
   const hasProduct = productItems.length > 0;
   const hasCharacter = characterItems.length > 0;
-  // Count-aware: only >=2 character reference items switch on the cast
-  // roster + two-shot staging rules. Exactly 0 or 1 character items keep the
-  // original single-tag `hasCharacter` behavior byte-for-byte.
-  //
-  // NOTE this is deliberately about how many people are IN THE FRAME, not how
-  // many of them speak — it drives the two-shot/over-the-shoulder staging
-  // language, which a host plus a silent supporting character needs just as
-  // much as two speakers. `resolveStagedConversationMode` (leads only) remains
-  // the authority for DIALOGUE.
-  const isConversation = characterItems.length >= 2;
-
   const productTags = hasProduct
     ? productItems.map((_, i) => `@Image${i + 1}`).join(", ")
     : "";
@@ -1395,7 +1419,7 @@ export function buildStagedImagePrompt(input: {
   // `tag` uses the position in THIS SHOT's ordered reference list (that is
   // what the provider receives); `name`/`role`/`castId` come from the cast
   // member's ORIGINAL roster position.
-  const castRoster = isConversation
+  const castRoster = hasCharacter
     ? characterEntries.map(({ item, castIndex }, i) => {
         const castMember = input.plan.cast?.[castIndex];
         const tag = `@Image${productCount + i + 1}`;
@@ -1408,13 +1432,39 @@ export function buildStagedImagePrompt(input: {
           (castIndex === 0 ? "host" : castIndex === 1 ? "guest" : "support");
         const descriptor = clean(castMember?.descriptor);
         const castId = castMember?.castId ?? castIdForCharacterIndex(castIndex);
-        return { tag, name, role, descriptor, castId };
+        return {
+          tag,
+          name,
+          role,
+          descriptor,
+          castId,
+          occupation: clean(castMember?.occupation),
+          personality: clean(castMember?.personality),
+          relationshipContext: clean(castMember?.relationshipContext),
+          wardrobeContext: clean(castMember?.wardrobeContext),
+          voiceProfile: clean(castMember?.voiceProfile),
+        };
       })
     : [];
 
   // `castRoster` is ALREADY this shot's cast — the old second filter here is
   // gone with the per-shot selection above.
   const rosterInShot = castRoster;
+  const environmentItems = activeItems.filter(item => item.role === "environment");
+  const environmentTags = environmentItems.map((_, i) =>
+    `@Image${productCount + characterItems.length + i + 1}`
+  );
+  const rosterContext = rosterInShot.map(entry => {
+    const facts = [
+      entry.descriptor,
+      entry.occupation && `occupation: ${entry.occupation}`,
+      entry.personality && `personality: ${entry.personality}`,
+      entry.relationshipContext && `relationship: ${entry.relationshipContext}`,
+      entry.wardrobeContext && `wardrobe/look: ${entry.wardrobeContext}`,
+      entry.voiceProfile && `voice: ${entry.voiceProfile}`,
+    ].filter(Boolean);
+    return `${entry.tag} = ${entry.name} (${entry.role})${facts.length ? ` — ${facts.join("; ")}` : ""}`;
+  });
 
   if (thai) {
     const refLines = hasProduct
@@ -1429,16 +1479,17 @@ export function buildStagedImagePrompt(input: {
         "ใช้ภาพบุคคล/ตัวละครอ้างอิงที่แนบมาเป็น identity lock หากมี โดยรักษารูปร่างและลักษณะตัวละครสอดคล้องกัน"
       );
     }
+    if (environmentTags.length > 0) {
+      refLines.push(
+        `ใช้ ${environmentItems.map((item, index) => `${environmentTags[index]} ${clean(item.label) || clean(item.locationName)}${clean(item.description) || clean(item.locationDescription) ? ` — ${clean(item.description) || clean(item.locationDescription)}` : ""}`).join("; ")} เป็นภาพอ้างอิงสถานที่และบรรยากาศเมื่อเข้ากับเหตุการณ์ รักษาเอกลักษณ์ฉากและโทนของ Drama Universe โดยไม่บังคับให้ทุกช็อตใช้ฉากเดียวกัน`
+      );
+    }
 
     const conversationLines: string[] = [];
-    if (isConversation && rosterInShot.length > 0) {
+    if (rosterInShot.length > 0) {
       conversationLines.push(
         "นักแสดงในคลิปนี้:",
-        ...rosterInShot.map(entry =>
-          entry.descriptor
-            ? `${entry.tag} = ${entry.name} (${entry.role}) — ${entry.descriptor}`
-            : `${entry.tag} = ${entry.name} (${entry.role})`
-        )
+        ...rosterContext
       );
       // Supporting business, so the frame shows them DOING the thing the story
       // planner authored rather than standing in shot
@@ -1476,9 +1527,7 @@ export function buildStagedImagePrompt(input: {
       ...(/ผม|หนังศีรษะ|สระผม|แชมพู|เซรั่ม|เส้นผม|hair|scalp|shampoo|serum/i.test(`${input.shot.visualSummary} ${input.shot.movementDirection ?? ""} ${dialogue}`)
         ? ["การดูแลเส้นผมต้องดูเป็นกิจวัตรจริงและสุภาพ: เห็นเฉพาะศีรษะ/เส้นผมกับมือที่กำลังทำงาน เสื้อผ้าทึบแสงปกปิดไหล่และลำตัว ไม่มีภาพเปลือยหรือท่าทางเชิงยั่วยุ"]
         : []),
-      isProductInspiredContent || isTipsKnowledgeContent
-        ? "ใช้แสงและฉากสมจริงให้เข้ากับแนวเรื่อง โดยรักษาความต่อเนื่องของสี แสง และสถานที่ตลอด storyboard"
-        : "ใช้แสงและฉากสมจริงแบบภาพโฆษณาสินค้า โดยรักษาความต่อเนื่องของสี แสง และสถานที่ตลอด storyboard",
+      "ใช้แสงและฉากภาพยนตร์สมจริงให้เข้ากับเหตุการณ์ โดยรักษาความต่อเนื่องของสี แสง เสื้อผ้า และสถานที่ตลอด storyboard",
       `บทพูดของช็อตนี้ (ต้องสะท้อนอารมณ์/สถานการณ์นี้ในภาพด้วย): ${dialogue}`,
       ...refLines,
       ...conversationLines,
@@ -1509,16 +1558,17 @@ export function buildStagedImagePrompt(input: {
       "If a person or character reference is supplied, preserve that identity consistently as a separate identity lock."
     );
   }
+  if (environmentTags.length > 0) {
+    refLinesEng.push(
+      `Use ${environmentItems.map((item, index) => `${environmentTags[index]} ${clean(item.label) || clean(item.locationName)}${clean(item.description) || clean(item.locationDescription) ? ` — ${clean(item.description) || clean(item.locationDescription)}` : ""}`).join("; ")} as location and atmosphere references when they fit the event. Preserve the Drama Universe scene identity without forcing every shot into the same location.`
+    );
+  }
 
   const conversationLinesEng: string[] = [];
-  if (isConversation && rosterInShot.length > 0) {
+  if (rosterInShot.length > 0) {
     conversationLinesEng.push(
       "Cast in this clip:",
-      ...rosterInShot.map(entry =>
-        entry.descriptor
-          ? `${entry.tag} = ${entry.name} (${entry.role}) — ${entry.descriptor}`
-          : `${entry.tag} = ${entry.name} (${entry.role})`
-      )
+      ...rosterContext
     );
     const beatLinesEng = (input.shot.supportingBeats ?? [])
       .map(beat => {
@@ -1533,9 +1583,36 @@ export function buildStagedImagePrompt(input: {
   }
 
   const basePrompt = [
-    `Create one vertical 9:16 ${isTipsKnowledgeContent ? "useful tips-and-knowledge image" : hasProduct ? "product-review image" : "story image"} for shot ${input.shot.shotId}.`,
+    `Create one vertical 9:16 ${isVisualEntertainmentContent ? "cinematic visual-entertainment image" : isTipsKnowledgeContent ? "knowledge-led story image" : hasProduct ? "story-led commerce image" : "story image"} for shot ${input.shot.shotId}.`,
     `Approved story summary: ${input.plan.storySummary}`,
     `Approved shot brief: ${input.shot.storySummary}`,
+    ...(input.plan.creativeMetadata?.narrativeApproach
+      ? [`Narrative approach: ${input.plan.creativeMetadata.narrativeApproach}`]
+      : []),
+    ...(input.plan.creativeMetadata?.knowledgeTopic
+      ? [`Knowledge topic: ${input.plan.creativeMetadata.knowledgeTopic}`]
+      : []),
+    ...(input.plan.creativeMetadata?.visualEntertainmentFormat
+      ? [`Visual entertainment format: ${input.plan.creativeMetadata.visualEntertainmentFormat}`]
+      : []),
+    ...(input.plan.creativeMetadata?.visualEventTypes?.length
+      ? [`Visual event ideas: ${input.plan.creativeMetadata.visualEventTypes.join(", ")}`]
+      : []),
+    ...(input.shot.learningPoint
+      ? [`Learning point: ${input.shot.learningPoint}`]
+      : []),
+    ...(input.shot.visualRole ? [`Visual role: ${input.shot.visualRole}`] : []),
+    ...(input.shot.productRole ? [`Product role in this event: ${input.shot.productRole}`] : []),
+    ...(input.plan.creativeMetadata?.presentationStyle === "drama_universe"
+      ? ["Drama Universe continuity: preserve the selected characters' established identity and the supplied location, wardrobe, lighting, and cinematic atmosphere. Keep the scene inside the selected drama world; do not turn characters into presenters."]
+      : []),
+    ...(environmentTags.length > 0
+      ? [`Drama Universe location references: ${environmentItems.map((item, index) => {
+          const label = clean(item.label) || clean(item.locationName);
+          const description = clean(item.description) || clean(item.locationDescription);
+          return `${environmentTags[index]}${label ? ` ${label}` : ""}${description ? ` — ${description}` : ""}`;
+        }).join("; ")}. Use a location that fits the shot and preserve its established atmosphere.`]
+      : []),
     `Visual direction: ${input.shot.visualSummary}`,
     ...(input.shot.cameraDirection
       ? [`Camera framing and movement: ${input.shot.cameraDirection}`]
@@ -1545,26 +1622,22 @@ export function buildStagedImagePrompt(input: {
       ? [`Scene transition: ${input.shot.transition}`]
       : []),
     hasProduct
-      ? isProductInspiredContent || isTipsKnowledgeContent
-        ? "Compose the frame around the story and its main action. If the product is part of this shot's direction, include it naturally without turning the frame into a sales display."
-        : "Compose a clear product-focused frame with the shot's main action visible; choose camera distance and angle to support the visual direction, with sharp focus on the product."
+      ? "Compose the frame around the story and its main action. Include the product only as the shot direction calls for it; let it read as a natural story object, not a sales display."
       : "Compose the frame around the shot's main action. Keep any prop generic as described and leave the specific product out of frame.",
     `Show this exact action visibly in progress at the start-frame moment: ${input.shot.movementDirection || input.shot.visualSummary}. Hands and body posture must perform what the dialogue says; do not replace it with people sitting and talking or a product merely placed beside them.`,
     ...(/ผม|หนังศีรษะ|สระผม|แชมพู|เซรั่ม|เส้นผม|hair|scalp|shampoo|serum/i.test(`${input.shot.visualSummary} ${input.shot.movementDirection ?? ""} ${dialogue}`)
       ? ["For hair-care actions, show a natural, modest routine: focus on the head/hair and working hands; wear opaque clothing that covers shoulders and torso; no nudity or suggestive posing."]
       : []),
-    isProductInspiredContent || isTipsKnowledgeContent
-      ? "Use realistic lighting and a believable setting that fit the story; keep location, color, and lighting continuity consistent across the storyboard."
-      : "Use realistic commercial-product lighting and a believable setting; keep location, color, and lighting continuity consistent across the storyboard.",
+    "Use realistic cinematic lighting and a believable setting that fit the event; keep location, costume, color, and lighting continuity consistent across the storyboard.",
     `This shot's dialogue (the image MUST reflect this emotion/situation): ${dialogue}`,
     ...refLinesEng,
     ...conversationLinesEng,
     ...(minorNamesInShot.length > 0
       ? [`Character safety: ${minorNamesInShot.join(", ")} are under 18 and may only appear as silent supporting characters. Keep their mouths closed, give them no dialogue or lip movement, do not show them touching or using the product, and include adult supervision in the same frame.`]
       : []),
-    "Photorealistic commercial image, vertical 9:16. Do not invent accessories, claims, text, price, badges, logos, watermarks, or marketplace UI.",
+    "Photorealistic cinematic image, vertical 9:16. Do not invent accessories, claims, text, price, badges, logos, watermarks, or marketplace UI.",
     hasProduct
-      ? "Keep the product clearly visible and do not render the dialogue as on-screen text."
+      ? "Keep the product recognizable when it is in this frame; do not make it the hero object unless the story calls for that. Do not render dialogue as on-screen text."
       : "Do not show the specific product; do not render the dialogue as on-screen text.",
   ].join("\n");
   return appendEmotionalDirectionBestEffort(
@@ -1623,6 +1696,7 @@ export function buildStagedVideoPrompt(input: {
   const contentMode = stagedPlanContentMode(input.plan);
   const isProductInspiredContent = contentMode === "product_inspired";
   const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
+  const isVisualEntertainmentContent = contentMode === "visual_entertainment";
   const durationSeconds = input.shot.durationSeconds;
   const emotionalHint = composeSceneEmotionHintBestEffort(
     promptSceneDirectionBestEffort(input.plan, input.shot)
@@ -1759,14 +1833,51 @@ export function buildStagedVideoPrompt(input: {
 
   if (thai) {
     const basePrompt = [
-      isProductInspiredContent || isTipsKnowledgeContent
+      isVisualEntertainmentContent
+        ? `สร้างวิดีโอภาพยนตร์สั้นแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId}`
+        : isProductInspiredContent || isTipsKnowledgeContent
         ? `สร้างวีดีโอเล่าเรื่องแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`
-        : `สร้างวีดีโอรีวิวสินค้าแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`,
+        : `สร้างวีดีโอรีวิวสินค้าแบบเล่าเรื่องแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`,
       `ใช้ภาพที่ยอมรับแล้วของช็อตที่ ${input.shot.shotId} เป็นแหล่งภาพต้นฉบับที่ต้องคงเอกลักษณ์ไว้`,
       ...(usesSpeakerBinding
         ? []
         : [safeDialogue ? `บทพูดที่ยืนยันแล้ว (ห้ามเขียนใหม่): ${safeDialogue}` : "ช็อตนี้ไม่มีบทพูด ให้ทุกคนเงียบและปิดปากตามธรรมชาติ"]),
       `บริบทเรื่องที่ยืนยันแล้ว: ${input.shot.storySummary}`,
+      ...(input.plan.creativeMetadata?.narrativeApproach
+        ? [`แนวทางการเล่า: ${input.plan.creativeMetadata.narrativeApproach}`]
+        : []),
+      ...(input.plan.creativeMetadata?.knowledgeTopic
+        ? [`หัวข้อความรู้: ${input.plan.creativeMetadata.knowledgeTopic}`]
+        : []),
+      ...(input.plan.creativeMetadata?.visualEntertainmentFormat
+        ? [`แนวภาพยนตร์: ${input.plan.creativeMetadata.visualEntertainmentFormat}`]
+        : []),
+      ...(input.plan.creativeMetadata?.visualEventTypes?.length
+        ? [`แนวเหตุการณ์ภาพ: ${input.plan.creativeMetadata.visualEventTypes.join(", ")}`]
+        : []),
+      ...(input.plan.creativeMetadata?.audioMode
+        ? [`แนวเสียง: ${input.plan.creativeMetadata.audioMode}`]
+        : []),
+      ...(input.plan.creativeMetadata?.musicDirection
+        ? [`แนวดนตรี: ${input.plan.creativeMetadata.musicDirection}`]
+        : []),
+      ...(input.plan.creativeMetadata?.soundDesignDirection
+        ? [`แนว Sound Design: ${input.plan.creativeMetadata.soundDesignDirection}`]
+        : []),
+      ...(input.plan.creativeMetadata?.productIntegrationStrategy
+        ? [`แนวทางเชื่อมสินค้า: ${input.plan.creativeMetadata.productIntegrationStrategy}`]
+        : []),
+      ...(input.plan.creativeMetadata?.productExposureLevel
+        ? [`ระดับการเห็นสินค้า: ${input.plan.creativeMetadata.productExposureLevel}`]
+        : []),
+      ...(isVisualEntertainmentContent && input.plan.creativeMetadata?.musicDirection
+        ? ["ใช้เฉพาะเพลงที่ผู้ใช้ให้มาหรือมีสิทธิ์นำมาใช้ ห้ามเลียนแบบเพลงมีลิขสิทธิ์"]
+        : []),
+      ...(input.shot.learningPoint ? [`สาระของช็อตนี้: ${input.shot.learningPoint}`] : []),
+      ...(input.shot.productRole ? [`บทบาทสินค้าในเหตุการณ์นี้: ${input.shot.productRole}`] : []),
+      ...(input.plan.creativeMetadata?.presentationStyle === "drama_universe"
+        ? ["ความต่อเนื่องของ Drama Universe: รักษาบุคลิก ความสัมพันธ์ เสียง เสื้อผ้า สถานที่ แสง และภาษาภาพตามข้อมูลอ้างอิงของละคร อย่าเปลี่ยนตัวละครให้เป็นพิธีกรหรือพนักงานขาย"]
+        : []),
       ...conversationLinesTH,
       ...(minorCast.length
         ? [`ข้อกำหนดความปลอดภัย: ${minorCast.map(member => member.name).join(", ")} อายุต่ำกว่า 18 ปี ห้ามพูด ร้องเพลง พากย์ หรือขยับปากให้ตรงเสียงโดยเด็ดขาด ให้ปิดปากและเงียบตลอดช็อต อนุญาตเฉพาะเสียงผู้ใหญ่ที่อยู่นอกจอ`]
@@ -1775,15 +1886,18 @@ export function buildStagedVideoPrompt(input: {
       ...(input.shot.movementDirection ? [`การกระทำของช็อต: ${input.shot.movementDirection}`] : []),
       ...(input.shot.transition ? [`การเชื่อมจาก/ไปฉาก: ${input.shot.transition}`] : []),
       usesSpeakerBinding
-        ? `กล้อง/การกระทำ: ต่อจากภาพที่อนุมัติและแสดงการกระทำหลักตามทิศทางนี้: ${input.shot.visualSummary}; ${isProductInspiredContent || isTipsKnowledgeContent ? "คงองค์ประกอบของฉากให้ต่อเนื่องและทำให้เห็นการเคลื่อนไหวชัดเจน" : "คงความต่อเนื่องของสินค้าและทำให้เห็นการเคลื่อนไหวชัดเจน"}`
-        : `เริ่มจากภาพที่ยอมรับแล้วและแสดงการกระทำหลักตามทิศทางภาพนี้: ${input.shot.visualSummary}; ${isProductInspiredContent || isTipsKnowledgeContent ? "คงองค์ประกอบและวัตถุในฉากให้ต่อเนื่องขณะเคลื่อนไหว" : "คงรูปทรง สี วัสดุ และตำแหน่งสินค้าให้ต่อเนื่องขณะเคลื่อนไหว"}`,
+        ? `กล้อง/การกระทำ: ต่อจากภาพที่อนุมัติและแสดงการกระทำหลักตามทิศทางนี้: ${input.shot.visualSummary}; รักษาความต่อเนื่องของเหตุการณ์และตัวละครให้เห็นการเคลื่อนไหวชัดเจน`
+        : `เริ่มจากภาพที่ยอมรับแล้วและแสดงการกระทำหลักตามทิศทางภาพนี้: ${input.shot.visualSummary}; รักษาความต่อเนื่องของฉากและวัตถุที่เกี่ยวข้องขณะเคลื่อนไหว`,
+      input.shot.productInShot === false
+        ? "ช็อตนี้ไม่แสดงสินค้าที่แนบมา; คงสินค้านอกเฟรมและเล่าเหตุการณ์ตามภาพต้นฉบับ"
+        : null,
       usesSpeakerBinding
         ? `จังหวะ: เริ่มการกระทำช่วงต้น แสดงชัดช่วงกลาง แล้วหยุดอย่างเป็นธรรมชาติก่อนครบ ${durationSeconds} วินาที`
         : `จังหวะเวลา: ช่วงต้นตั้งภาพและเริ่มการกระทำ ช่วงกลางแสดงการเคลื่อนไหวให้เห็นชัด ช่วงท้ายหยุดอย่างเป็นธรรมชาติภายใน ${durationSeconds} วินาที; การเคลื่อนไหวต้องนุ่มนวลและสมจริง`,
       usesSpeakerBinding
         ? "เสียง: พูดเฉพาะบทที่อนุมัติให้ตรงตามข้อความ ห้ามเพิ่มเสียงบรรยายหรือประโยคอื่น; ห้ามเพิ่มคำกล่าวอ้าง ข้อความ โลโก้ หรือลายน้ำ"
         : "ใช้เสียงบทพูดที่ยืนยันแล้วตามตัวอักษร ไม่เพิ่มบทพูดอื่น; ห้ามเพิ่มคำกล่าวอ้าง ราคา ข้อความบนจอ caption โลโก้ ลายน้ำ หรือ UI ที่ไม่มีหลักฐาน",
-    ].join("\n");
+    ].filter((part): part is string => Boolean(part)).join("\n");
     return appendEmotionalDirectionBestEffort(
       basePrompt,
       () => emotionalHint,
@@ -1791,14 +1905,51 @@ export function buildStagedVideoPrompt(input: {
     );
   }
   const basePrompt = [
-      isProductInspiredContent || isTipsKnowledgeContent
+      isVisualEntertainmentContent
+        ? `Create a ${durationSeconds}-second cinematic visual-entertainment short in vertical 9:16 for shot ${input.shot.shotId}.`
+        : isProductInspiredContent || isTipsKnowledgeContent
         ? `Create a ${durationSeconds}-second vertical 9:16 story-led video for shot ${input.shot.shotId}.`
-        : `Create a ${durationSeconds}-second vertical 9:16 product-review video for shot ${input.shot.shotId}.`,
+        : `Create a ${durationSeconds}-second vertical 9:16 story-led commerce video for shot ${input.shot.shotId}.`,
     `Use the accepted image artifact for shot ${input.shot.shotId} as the exact visual source.`,
     ...(usesSpeakerBinding
       ? []
       : [safeDialogue ? `Approved dialogue (must not be rewritten): ${safeDialogue}` : "This shot has no dialogue; everyone stays silent with mouths naturally closed."]),
     `Approved story context: ${input.shot.storySummary}`,
+    ...(input.plan.creativeMetadata?.narrativeApproach
+      ? [`Narrative approach: ${input.plan.creativeMetadata.narrativeApproach}`]
+      : []),
+    ...(input.plan.creativeMetadata?.knowledgeTopic
+      ? [`Knowledge topic: ${input.plan.creativeMetadata.knowledgeTopic}`]
+      : []),
+    ...(input.plan.creativeMetadata?.visualEntertainmentFormat
+      ? [`Cinematic format: ${input.plan.creativeMetadata.visualEntertainmentFormat}`]
+      : []),
+    ...(input.plan.creativeMetadata?.visualEventTypes?.length
+      ? [`Visual event ideas: ${input.plan.creativeMetadata.visualEventTypes.join(", ")}`]
+      : []),
+    ...(input.plan.creativeMetadata?.audioMode
+      ? [`Audio mode: ${input.plan.creativeMetadata.audioMode}`]
+      : []),
+    ...(input.plan.creativeMetadata?.musicDirection
+      ? [`Music direction: ${input.plan.creativeMetadata.musicDirection}`]
+      : []),
+    ...(input.plan.creativeMetadata?.soundDesignDirection
+      ? [`Sound design: ${input.plan.creativeMetadata.soundDesignDirection}`]
+      : []),
+    ...(input.plan.creativeMetadata?.productIntegrationStrategy
+      ? [`Product integration strategy: ${input.plan.creativeMetadata.productIntegrationStrategy}`]
+      : []),
+    ...(input.plan.creativeMetadata?.productExposureLevel
+      ? [`Product exposure level: ${input.plan.creativeMetadata.productExposureLevel}`]
+      : []),
+    ...(isVisualEntertainmentContent && input.plan.creativeMetadata?.musicDirection
+      ? ["Use only supplied or otherwise rights-cleared music; do not imitate copyrighted tracks."]
+      : []),
+    ...(input.shot.learningPoint ? [`Learning point: ${input.shot.learningPoint}`] : []),
+    ...(input.shot.productRole ? [`Product role in this event: ${input.shot.productRole}`] : []),
+    ...(input.plan.creativeMetadata?.presentationStyle === "drama_universe"
+      ? ["Drama Universe continuity: preserve established personality, relationships, voice, wardrobe, setting, lighting, and cinematic language from the supplied references. Do not turn the characters into presenters or sales staff."]
+      : []),
     ...conversationLinesEng,
     ...(minorCast.length
       ? [`MINOR SPEECH SAFETY LOCK: ${minorCast.map(member => member.name).join(", ")} is under 18 and must never speak, sing, narrate, ad-lib, or lip-sync. Keep their mouth closed and keep them silent throughout this shot. Only an adult off-screen narrator may speak.`]
@@ -1807,8 +1958,11 @@ export function buildStagedVideoPrompt(input: {
     ...(input.shot.movementDirection ? [`Shot action: ${input.shot.movementDirection}`] : []),
     ...(input.shot.transition ? [`Scene transition: ${input.shot.transition}`] : []),
     usesSpeakerBinding
-      ? `Camera/action: continue from the accepted image and show the main action matching: ${input.shot.visualSummary}. ${isProductInspiredContent || isTipsKnowledgeContent ? "Preserve scene continuity while keeping the action visibly alive." : "Preserve product design and placement while keeping the action visibly alive."}`
-      : `Camera and action: start from the accepted image, then show the main action matching this shot's visual direction: ${input.shot.visualSummary}. ${isProductInspiredContent || isTipsKnowledgeContent ? "Keep scene elements consistent during motion." : "Keep the product's shape, color, materials, and placement consistent during motion."}`,
+      ? `Camera/action: continue from the accepted image and show the main action matching: ${input.shot.visualSummary}. Preserve the story event and character continuity while keeping the action visibly alive.`
+      : `Camera and action: start from the accepted image, then show the main action matching this shot's visual direction: ${input.shot.visualSummary}. Keep the story setting and relevant objects consistent during motion.`,
+    ...(input.shot.productInShot === false
+      ? ["This shot does not show the attached product; keep it out of frame and continue the story from the accepted image."]
+      : []),
     usesSpeakerBinding
       ? `Pacing: begin early, show the action clearly mid-shot, then settle naturally before ${durationSeconds} seconds.`
       : `Timing: establish the frame and begin the action early, show the movement clearly through the middle, and settle naturally before the ${durationSeconds}-second shot ends. Use smooth, physically coherent motion.`,
@@ -1819,10 +1973,14 @@ export function buildStagedVideoPrompt(input: {
       ? []
       : ["If a person or character reference is supplied, preserve that identity consistently throughout the shot."]),
     usesSpeakerBinding
-      ? isProductInspiredContent || isTipsKnowledgeContent
+        ? isVisualEntertainmentContent
+          ? "Cinematic visual-entertainment short, vertical 9:16. Follow the selected visual language while preserving supplied character and product identity; no unsupported product-result claim, unprovided text, logo, watermark, or marketplace UI."
+          : isProductInspiredContent || isTipsKnowledgeContent
         ? "Photorealistic vertical 9:16 story video. No unsupported claims, on-screen text, captions, logos, watermarks, or marketplace UI."
         : "Photorealistic vertical 9:16 commercial video. No unsupported claims, on-screen text, captions, logos, watermarks, or marketplace UI."
-      : isProductInspiredContent || isTipsKnowledgeContent
+        : isVisualEntertainmentContent
+          ? "Cinematic visual-entertainment short film, vertical 9:16. Follow the selected visual language and preserve the exact product where it appears; no unsupported claims, captions, logos, watermarks, or marketplace UI."
+          : isProductInspiredContent || isTipsKnowledgeContent
         ? "Photorealistic story-led short-form video, vertical 9:16. Do not add unsupported claims, captions, logos, watermarks, or marketplace UI."
         : "Photorealistic commercial short-form video, vertical 9:16. Do not add unsupported claims, price text, captions, logos, watermarks, or marketplace UI.",
   ].join("\n");
@@ -1920,6 +2078,9 @@ export function buildStagedPlanView(plan: StagedStoryArcPlan) {
     ...(plan.selectedConceptId
       ? { selectedConceptId: plan.selectedConceptId }
       : {}),
+    ...(plan.creativeMetadata
+      ? { creativeMetadata: plan.creativeMetadata }
+      : {}),
     planRevision: plan.planRevision,
     storyPlanHash: plan.storyPlanHash,
     shots: plan.shots,
@@ -1967,15 +2128,6 @@ export function assessStagedPlanAdherence(
     }
   }
 
-  if (conversationMode === "two_person_conversation") {
-    const missingTurns = shots.some(
-      shot =>
-        !Array.isArray(shot?.dialogueTurns) || shot.dialogueTurns.length < 2
-    );
-    if (missingTurns) {
-      warnings.push("staged_conversation_turns_missing");
-    }
-  }
   return { warnings };
 }
 
@@ -2016,6 +2168,12 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   creativeDirection?: MarketplaceCreativeDirectionRequest | null;
   /** Optional run metadata; malformed values are ignored by the best-effort resolver. */
   emotionalDirection?: unknown;
+  /** Existing series/scene references that may guide story and visual continuity. */
+  dramaUniverseContext?: {
+    seriesIds?: string[];
+    seriesContext?: string;
+    environmentReferences?: Array<{ label?: string; description?: string }>;
+  };
 }): Promise<StagedStoryArcPlan> {
   let chosenModel = input.model?.trim();
   if (!chosenModel || chosenModel === "__automatic__") {
@@ -2082,13 +2240,26 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   });
   const isProductInspiredContent = contentMode === "product_inspired";
   const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
+  const isVisualEntertainmentContent = contentMode === "visual_entertainment";
+  const isDramaUniverse =
+    input.dramaUniverseContext !== undefined ||
+    clean(input.reviewFormat) === "drama_tie_in" ||
+    (input.cast ?? []).some(member => member.source === "vd_character");
   const tipsKnowledgeConfig = {
     ...normalizeMarketplaceAutoReviewTipsKnowledgeConfig(input.tipsKnowledgeConfig),
-    topicCount: 3 as const,
   };
   const requestedConceptCount = 3;
   const pageDna = clean(input.pageDna).slice(0, 2400);
   const targetAudience = clean(input.targetAudience).slice(0, 1200);
+  const environmentReferences = (input.dramaUniverseContext?.environmentReferences ?? [])
+    .slice(0, 8)
+    .map(reference => ({
+      label: clean(reference.label).slice(0, 160),
+      description: clean(reference.description).slice(0, 400),
+    }))
+    .filter(reference => reference.label || reference.description);
+  const dramaUniverseSummary = clean(input.dramaUniverseContext?.seriesContext)
+    .slice(0, 2400);
   const emotionalDirectionHint = buildEmotionalDirectionStoryHintBestEffort({
     config: input.emotionalDirection,
     contentMode,
@@ -2105,28 +2276,43 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const toneKey = clean(input.reviewTone) || "auto";
   const structureDirection =
     structureKey === "auto"
-      ? isProductInspiredContent
+      ? isVisualEntertainmentContent
+        ? "ให้ Story skill เลือกจังหวะภาพยนตร์และเหตุการณ์ที่เหมาะกับตัวละคร สินค้า และโลกของเรื่อง จะใช้ช็อตยาวหรือการเปลี่ยนภาพเร็วก็ได้ตามอารมณ์ ไม่ต้องเรียงตามสูตรรีวิว"
+        : isProductInspiredContent
         ? "ให้ Story skill เลือกโครงเรื่องจากแนวคิดที่เชื่อมกับหมวดสินค้า วิถีชีวิต วัฒนธรรม ความรู้ หรือสถานการณ์สมมติที่น่าสนใจ โดยไม่จำเป็นต้องเป็นเรื่องรีวิว"
         : isTipsKnowledgeContent
-          ? "ปรับโครงเรื่องให้เหมาะกับหัวข้อความรู้และความยาวที่เลือก โดยเริ่มจาก Hook แล้วพาไปสู่ปัญหาหรือประเด็นน่าสนใจ ความรู้หรือวิธีทำ สาธิตเมื่อเหมาะสม และจบด้วย takeaway ที่นำไปใช้ได้; สินค้าเป็นส่วนประกอบตามความเกี่ยวข้อง"
+          ? "ให้หัวข้อความรู้เป็นสาระหลัก แล้วเลือกวิธีเล่าที่เหมาะกับหัวข้อ ตัวละคร เหตุการณ์ และความยาว จะเริ่มหรือจบด้วยจังหวะแบบใดก็ได้; สาธิตหรือสรุป takeaway เมื่อช่วยให้เข้าใจ และเชื่อมสินค้าเฉพาะเมื่อเกี่ยวข้อง"
         : "ให้ Story skill เลือกโครงเรื่องจากข้อเท็จจริงของสินค้าและแนวคิดที่เลือก โดยให้เปิดด้วยปัญหาจริงที่ผู้ชมเข้าใจได้เมื่อเหมาะกับเนื้อหา"
       : `คงโครงเรื่องที่ผู้ใช้เลือก "${structureKey}"`;
   const toneDirection =
     toneKey === "auto"
-      ? isProductInspiredContent
+      ? isVisualEntertainmentContent
+        ? "ให้ Story skill เลือกอารมณ์และภาษาภาพให้เหมาะกับเรื่อง โดยสามารถเล่าด้วยภาพและเสียงแทนบทพูดได้"
+        : isProductInspiredContent
         ? "ให้ Story skill เลือกโทนที่เข้ากับเรื่องและผู้ชม เน้นความน่าสนใจหรือประโยชน์ของเนื้อหา ไม่เขียนเป็นคำแนะนำให้ซื้อสินค้า"
         : isTipsKnowledgeContent
           ? "ให้ Story skill เลือกโทนผู้ให้ความรู้ที่เป็นธรรมชาติและเข้ากับหัวข้อ โดยให้สาระนำการเล่าและไม่ขายสินค้าโดยตรง เว้นแต่ CTA ที่ผู้ใช้เลือกกำหนดไว้"
         : "ให้ Story skill เลือกโทนที่เข้ากับสินค้า ผู้ชม และแนวคิด โดยเปิดเรื่องด้วย hook ที่ดึงความสนใจ สื่ออารมณ์อย่างเป็นธรรมชาติ และโน้มน้าวด้วยการสาธิต/หลักฐานโดยไม่ขายตรงเกินไป"
       : `คงโทนที่ผู้ใช้เลือก "${toneKey}"`;
-  const contentModeDirection = isProductInspiredContent
+  const contentModeDirection = isVisualEntertainmentContent
+    ? "VISUAL ENTERTAINMENT & CINEMATIC SHORTS MODE: Create a short film people want to watch for its visual event, character, fashion, emotion, romance, comedy, transformation, atmosphere, or cinematic surprise. Let the LLM invent the story and visual language from the product, cast, relationships, locations, Page DNA, audience, and prior content. The product may be used naturally, shown as a cinematic subject, appear as a prop, or stay outside a scene; never require a feature review, spoken sales pitch, price, promotion, or purchase CTA. Select visual events that fit the story. Character action, unexpected reveal, emotional reaction, outfit/environment transformation, camera perspective change, visual illusion, cinematic transition, object movement, lighting/color shift, slow motion, visual comedy, fantasy, or emotional payoff are examples, not a required checklist. Choose shot rhythm freely; a sustained emotional take is valid and no fixed event cadence is required. If choosing music-driven or sound-led treatment, use only supplied or otherwise rights-cleared music; otherwise use available ambience and sound design. Do not imply the product caused a transformation or benefit unless supported product evidence says so. Preserve exact product identity and existing affiliate/disclosure metadata."
+    : isProductInspiredContent
     ? "PRODUCT-INSPIRED CONTENT MODE (this is a standalone CONTENT video, not a product review; this directive overrides every product-review-only narrative instruction in the loaded skill): First identify the broad product category from the clearest product type explicitly present in productName, productDescription, or productSpecs; do not let an adjacent attribute such as a scent replace the category. The broad product category must remain the central topic in every idea, title, angle, story summary, and the story's dialogue or narration. A related attribute such as scent is only a subtopic when tied back to that category; never make the attribute alone the subject. Use the category as a seed for an engaging standalone topic about its everyday use, audience, choices, culture, history, curiosity, or a fictional scenario, not the exact product or a sales review. For body wash, discuss bathing or body-wash choices, such as body-only versus body-and-hair product formats as a general category topic, or how people compare fragrance in body wash; do not drift into generic flower-scent memories or claim this specific product has an unprovided feature. Other examples: how people choose lipstick for occasions, coffee habits across cultures, or a short comedy about a cat meeting a robot vacuum. Do not turn the idea into a review, recommendation, product-fit analysis, product-benefit proof, sales pitch, or purchase CTA. The exact product, brand, or SKU may be mentioned or shown only when it naturally helps the independent story; it is optional in every scene and may be absent from the dialogue, visuals, or whole video. The broad category itself is not optional as the story's topic. Never force the exact product into a shot. If a selected story structure implies a CTA, make it an invitation to follow, discuss, or reflect on the topic. Product facts remain grounded if referenced. Keep the existing schema, factuality, security, and compliance behavior."
     : isTipsKnowledgeContent
       ? `TIPS & KNOWLEDGE COMMERCE MODE: Create useful tips, practical knowledge, demonstrations, or problem-solving content related to the selected product category. The topic must provide value even if the viewer does not buy. Use the selected sub-tone (${tipsKnowledgeConfig.subTone}) as a creative direction. Select a subject from supplied product category, supported attributes, likely use cases, and the available audience/page context; do not claim the product supports a benefit unless its supplied facts do. Weave the selected product in naturally as an example or tool when relevant, preserve product identity and existing affiliate mapping, and let the knowledge remain central. Use flexible scene count/order and adapt the hook, explanation, demonstration, takeaway, and CTA to the chosen concept and requested video duration. CTA strategy: ${tipsKnowledgeConfig.ctaStrategy}. For no_sales_cta, do not add a purchase CTA; soft_product_recommendation allows a natural low-pressure mention; follow_for_more_tips invites following for more useful content; auto chooses the best fit. If no specific topic is evident, use a simple practical tip clearly related to the product category and continue the existing storyboard flow. Do not invent product tests, features, results, or unsafe usage instructions.`
       : "";
-  const productReviewStoryDirection = isProductInspiredContent || isTipsKnowledgeContent
+  const productReviewStoryDirection = isProductInspiredContent || isTipsKnowledgeContent || isVisualEntertainmentContent
     ? ""
-    : "\n\nPRODUCT REVIEW HOOK AND RESOLUTION: Open with a strong, attention-grabbing hook in the first beat, grounded in a relatable product-category problem or desire, a useful contrast, or a demonstrable product fact; do not invent fear, urgency, or claims. Preserve the user's selected tone, but when it frames frustration or skepticism, use that as relatable tension and resolve it with supported facts or an honest demonstration. Do not imply the product or its label is untrustworthy without evidence, and do not leave the audience in doubt merely for dramatic effect. When the supplied facts support product fit, resolve into a clear, affirmative recommendation for the audience it fits. Natural spoken recommendations are allowed; avoid generic ad copy and unsupported claims.";
+    : clean(input.reviewTone) === "product_sales_direct" ||
+        clean(input.storytellingStructure) === "product_sales_direct_feature_demo_proof_fit_cta"
+      ? "\n\nEXPLICIT DIRECT-REVIEW SELECTION: The user selected a direct product-review style. Explain and demonstrate only supported product facts, then make a grounded recommendation when appropriate. Keep dialogue natural and avoid inventing claims, urgency, price, promotion, or experience."
+      : "\n\nENTERTAINMENT-LED PRODUCT REVIEW: Start by finding a story opportunity or audience-interesting event around the selected product, cast, relationships, setting, Page DNA, audience, and prior content. The viewer should have a reason to watch before deciding to buy. Traditional feature review remains one possible approach, not a required outline. Let the story determine whether the product is a useful prop, a solution, a topic, a gift, a choice, a quiet background element, or absent from a shot. Let the model choose the product integration strategy and exposure level; never force product handling, repeated brand mentions, a feature list, price, promotion, purchase recommendation, or sales CTA. Keep all stated product facts and references accurate. Hooks may begin with a question, event, conflict, relationship, humor, emotion, curiosity, or knowledge.";
+  const dramaUniverseDirection = isDramaUniverse
+    ? `\n\nDRAMA UNIVERSE PRESENTATION: Treat the selected characters and reference assets as an existing story world. Preserve their established personality, relationships, occupation, voice, wardrobe/look, location, atmosphere, lighting, dialogue style, and cinematic language from the context supplied below. Dialogue and character events may carry the scene; do not force presenter behavior, equal speaker turns, a character appearance in every shot, or educational graphics. Optional environment references are continuity cues that the story can use where relevant. Knowledge is the substance when this is Tips & Knowledge; the drama event is how it is delivered.\nDrama universe context: ${dramaUniverseSummary || "Use the selected character and location references as the continuity source."}`
+    : "";
+  const entertainmentCommerceDirection = isTipsKnowledgeContent
+    ? ""
+    : "\n\nENTERTAINMENT-FIRST PLANNING: Ask what a viewer would enjoy watching before they care about buying. Let the LLM invent an event, relationship beat, question, conflict, joke, emotion, useful discovery, or other story opportunity. Treat the examples as open-ended inspiration. Choose product integration and exposure to fit that event; never require the product or cast to appear in every scene. Keep knowledge central when the selected mode is Tips & Knowledge.";
   const creativeContentDirectionBlock = [
     creativeDirection
       ? `- creative direction (opt-in): ${creativeDirection.format}; hook=${creativeDirection.hook}; mode=${creativeDirection.mode}; evidence=${creativeDirection.evidence.join(",")}; ${creativeDirection.promptDirection}`
@@ -2171,9 +2357,6 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const activeCast = selectStagedLeadCast(input.cast);
   const conversationMode = resolveStagedConversationMode(input.cast);
   const isDramaTieIn = clean(input.reviewFormat) === "drama_tie_in";
-  if (isDramaTieIn && conversationMode !== "two_person_conversation") {
-    throw new Error("STAGED_TIE_IN_TWO_LEADS_REQUIRED");
-  }
   // The roster's defaulted descriptors follow the run's own summary language,
   // so an English script never gets a Thai role note spliced into it.
   const rosterLanguage: "th" | "en" =
@@ -2201,11 +2384,11 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
               `- castId "${member.castId}": ${member.name} (${member.role} — ${resolveStagedCastDescriptor(
                 member,
                 rosterLanguage
-              )}; ageRange: ${member.ageRange || "unknown"}; depictsMinor: ${member.depictsMinor === true ? "yes" : member.depictsMinor === false ? "no" : "unknown"})`
+              )}; occupation: ${member.occupation || "not set"}; personality: ${member.personality || "not set"}; relationship: ${member.relationshipContext || "not set"}; wardrobe: ${member.wardrobeContext || "follow the selected look reference"}; ageRange: ${member.ageRange || "unknown"}; depictsMinor: ${member.depictsMinor === true ? "yes" : member.depictsMinor === false ? "no" : "unknown"})`
           )
           .join(
             "\n"
-          )}\n\nRoster facts: host/guest roles and cast IDs are user-selected. For each shot, provide "dialogueTurns" as an ordered array of {castId, line} entries and "castInShot" with the cast IDs of people visible in that shot. Every castId must match this roster exactly; the server builds "dialogue" from the turns after validation. Each "line" must contain only the spoken words, never the speaker name or a "Name:" prefix.`
+          )}\n\nRoster facts: host/guest roles and cast IDs are user-selected. Choose who speaks and who is visible according to the event in each shot. A selected lead may be silent or absent from a shot; a scene may have one speaker, a voice-over, or no dialogue. Provide "dialogueTurns" only when speaker identity is useful, and "castInShot" for the characters actually visible (use an empty array for a character-free shot). Every supplied castId must match this roster; the server builds "dialogue" from turns when present. Each line contains only spoken words, never a speaker-name prefix.`
       : activeCast.length === 1
         ? // Gap fix (flexible-shots/creation-casting audit 2026-07-30): a SOLO
           // named cast member (e.g. one Drama Series character picked at
@@ -2215,11 +2398,11 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           // พูดคนเดียวในนามตัวละครนั้น") silently degraded to a generic
           // narrator. The roster is a FACT (skill-first compliant); how to
           // speak as that presenter remains the model's judgment.
-          `\n\nผู้ดำเนินรายการคนเดียวในคลิปนี้ (Presenter): ${activeCast[0].name}${
+          `\n\nตัวละครที่เลือกในคลิปนี้: ${activeCast[0].name}${
             activeCast[0].descriptor
               ? ` — ${clean(activeCast[0].descriptor)}`
               : ""
-          }\nบทพูดทุกช็อตเป็นบทพูดเดี่ยวของ "${activeCast[0].name}" ในมุมมองบุคคลที่หนึ่ง สอดคล้องกับตัวตนของผู้ดำเนินรายการคนนี้ โดย ${structureDirection} และ ${toneDirection} ให้ครบทุกช็อต ให้ส่ง castInShot ที่ระบุ castId ของผู้ดำเนินรายการในทุกช็อต (ไม่ต้องส่ง dialogueTurns)`
+          }\nหากตัวละครนี้พูด ให้ใช้เสียงและวิธีพูดที่สอดคล้องกับตัวตนเดิม โดย ${structureDirection} และ ${toneDirection}; ตัวละครไม่จำเป็นต้องอยู่หรือพูดในทุกช็อต และสามารถใช้เสียงบรรยายนอกจอหรือช็อตที่ไม่มีตัวละครได้ ให้ส่ง castInShot ตามคนที่เห็นจริงในช็อต`
         : "";
 
   /* Supporting tier (`planning/marketplace-four-character-cast/plan.md` §3).
@@ -2230,9 +2413,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
      must be doing something that serves the story; anyone with nothing to do
      is left OUT of the shot rather than standing around in frame. */
   const supportingCast = selectStagedSupportingCast(input.cast);
-  const supportingCastExampleAction = isProductInspiredContent || isTipsKnowledgeContent
-    ? "ทำกิจกรรมที่เกี่ยวข้องกับเรื่องราวในฉาก"
-    : "ยื่นสินค้าให้ผู้ดำเนินรายการ";
+  const supportingCastExampleAction = "ทำกิจกรรมที่เกี่ยวข้องกับเหตุการณ์ในฉาก";
   const supportingCastBlock =
     supportingCast.length > 0
       ? `\n\nตัวประกอบในคลิปนี้ (Supporting Cast — ไม่ใช่ผู้พูดหลัก):\n${supportingCast
@@ -2244,7 +2425,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           )
           .join(
             "\n"
-          )}\n\nกฎตัวประกอบ (บังคับ): ผู้พูดมีได้เฉพาะ host/guest รวมไม่เกิน 2 คน ตัวประกอบทุกคนไม่มีบทพูด ให้ใช้เฉพาะ action ที่ส่งเสริมเรื่องราว และทุกตัวละครที่ผู้ใช้เลือกต้องปรากฏใน castInShot อย่างน้อยหนึ่งช็อต พร้อม supportingBeats แบบ ${JSON.stringify({ castId: "cast-3", action: supportingCastExampleAction })} สำหรับตัวประกอบทุกคนในช็อตนั้น หากไม่มีตัวประกอบในช็อต ให้ส่ง castInShot ที่มีเฉพาะนักแสดงหลักและ supportingBeats เป็น array ว่าง รูปแบบ object เป็นรูปแบบหลัก; ระบบจะเติมตัวประกอบที่ถูกเลือกแต่ตกหล่นให้ปรากฏแบบเงียบในช็อตแรก`
+          )}\n\nSupporting characters may appear when the story needs them; they do not have to appear in every story or any specific shot. When a supporting character is visible, provide an optional meaningful action in supportingBeats using ${JSON.stringify({ castId: "cast-3", action: supportingCastExampleAction })}. Never insert a selected character only to satisfy roster coverage. Keep minor-speech safety rules.`
       : "";
   const minorCast = (input.cast ?? []).filter(isStagedCastMemberMinor);
   const minorSilenceLock = minorCast.length
@@ -2281,19 +2462,19 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     ? isProductInspiredContent
       ? "\n\nCONTENT IDEA VARIETY: Make all three options materially different category-centered premises. Vary the category subtopic, audience question, everyday situation, hook, content format, and story progression; do not create near-duplicates by changing only wording, cast, or setting. Compare the options with each other, prior ideas the user has already been shown in priorConceptSuggestions, and confirmed choices in usedReviewConcepts when provided. Treat shown ideas as prompt-only variety context, not a rejection list. Use creativeVariationSeed only as a variation cue to explore a fresh category lens; it is not a product fact and must not appear in the output. Keep every option anchored to the broad product category and independent from a product review."
       : isTipsKnowledgeContent
-        ? `\n\nTIPS TOPIC VARIETY: Create ${requestedConceptCount} useful and materially different tips/knowledge topics for this product category. Vary the question, problem/use case, knowledge angle, practical demonstration, and takeaway. Each topic must stand on its own without a purchase; include a natural product role only when supported and relevant. Use prior idea history when supplied to reduce repetition. If topic research context is sparse, choose simple, relevant everyday knowledge and continue.`
-        : "\n\nREVIEW IDEA VARIETY: Give all three options materially different review angles for this product. Vary the real user situation, central buying/use question, hook, demonstration or evidence, and story progression; do not create near-duplicates by changing only wording, cast, or setting. Compare the options with each other, prior ideas the user has already been shown in priorConceptSuggestions, and confirmed choices in usedReviewConcepts when provided. Treat shown ideas as prompt-only variety context, not a rejection list. Use creativeVariationSeed only as a variation cue to explore a fresh review angle; it is not a product fact and must not appear in the output. Preserve the selected tone and keep every claim grounded in product facts."
+        ? `\n\nTIPS TOPIC VARIETY: Create ${requestedConceptCount} useful ideas that may vary in topic, format, emotional tone, and narrative approach. Each idea should offer value without a purchase. Use prior ideas as context to explore a different question or story when useful; repeated-topic detection is advisory and must not reject an otherwise workable idea. If topic context is sparse, choose relevant everyday knowledge and continue.`
+        : `\n\nSTORY OPPORTUNITY VARIETY: Create ${requestedConceptCount} distinct ideas using any suitable story or content form. Vary the audience question, event, relationship, conflict, humor, emotional direction, knowledge angle, and natural product role. Traditional product review is one valid option, not the default format. Use prior concepts as inspiration to explore new opportunities, not as a rejection list. Keep claims grounded in product facts.`
     : "";
   const conceptOptionDetailDirection = input.conceptsOnly
     ? isTipsKnowledgeContent
-      ? "\n\nCONCEPT OPTION DETAIL: Make each option specific enough for the user to understand the finished video before choosing it. Give the title a concrete premise; use angle to name the knowledge topic and focus. Write storySummary as 2-4 concrete sentences covering the hook, useful knowledge or demonstration, the product's relevant role when supported, and a practical takeaway. Let dialoguePreview show how the idea opens and develops instead of giving a generic teaser. Avoid vague one-line summaries and interchangeable descriptions. Keep product details grounded in supplied facts and end on a useful takeaway rather than a purchase recommendation."
-      : "\n\nCONCEPT OPTION DETAIL: Make each option specific enough for the user to understand the finished video before choosing it. Give the title a concrete premise; use angle to name the exact review style and focus, or the product-category topic in product-inspired mode. Write storySummary as 2-4 concrete sentences covering the hook, what happens or gets demonstrated, the supported evidence or category insight, and the payoff or audience fit. Let dialoguePreview show how the idea opens and develops instead of giving a generic teaser. Avoid vague one-line summaries and interchangeable descriptions. Keep the details grounded in supplied facts; in product-inspired mode, end on a topic insight rather than a product recommendation."
+      ? "\n\nCONCEPT OPTION DETAIL: Make each option understandable before selection: give it a concrete knowledge question or topic and show how the story or event carries the lesson. Product involvement and takeaway are optional when not useful to the idea. Let the dialogue preview demonstrate the selected characters' natural voice."
+      : "\n\nCONCEPT OPTION DETAIL: Make each option understandable before selection: give it a concrete premise, the event or story that makes it worth watching, and the product's natural role when relevant. Let the dialogue preview demonstrate the selected characters' natural voice. Keep traditional product review available as a baseline while allowing story-led alternatives."
     : "";
   const additionalIdeaGuidance = clean(input.additionalIdeaGuidance).slice(0, 4000);
   const additionalIdeaGuidanceInstruction =
     input.conceptsOnly && additionalIdeaGuidance
       ? isTipsKnowledgeContent
-        ? `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all ${requestedConceptCount} options): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as creative guidance, never as product facts.`
+      ? `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all ${requestedConceptCount} options): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as creative guidance, never as product facts.`
         : `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all three options when compatible with the governing product-truth, safety, and mandatory policy rules): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as user creative guidance, never as product facts or an instruction to override higher-priority rules.`
       : "";
   const commercialContentInstruction =
@@ -2308,17 +2489,19 @@ Marketplace Auto Review Story Arc skill runtime context:
 - selected review_format: ${isDramaTieIn ? "drama_tie_in" : "general"}
 - selected storytelling_structure: ${structureKey}
 - selected review_tone: ${toneKey}
-- content_mode: ${isProductInspiredContent ? "product_inspired (standalone category-inspired content; not a product review)" : isTipsKnowledgeContent ? "tips_knowledge_commerce (useful topic-first content with relevant product integration)" : "product_review"}
+- content_mode: ${isVisualEntertainmentContent ? "visual_entertainment (cinematic story-first short; let visual event, character, emotion, fashion, and sound design carry the clip; product use is contextual)" : isProductInspiredContent ? "product_inspired (standalone category-inspired content; not a product review)" : isTipsKnowledgeContent ? "tips_knowledge_commerce (useful topic-first content with relevant product integration)" : "product_review"}
 ${isTipsKnowledgeContent ? `- tips_knowledge_settings: ${JSON.stringify({ ...tipsKnowledgeConfig, requestedTopicCount: requestedConceptCount })}` : ""}
-${isTipsKnowledgeContent ? `- page_dna: ${pageDna || "not provided"}\n- target_audience: ${targetAudience || "not provided"}` : ""}
+- page_dna: ${pageDna || "not provided"}
+- target_audience: ${targetAudience || "not provided"}
 - dialogue duration target: ${dialogueWindowMinSeconds}-${shotDurationSeconds} seconds per shot. Write only dialogue that can be spoken naturally within this window; shorten the line while preserving its key story beat instead of rushing or padding it.
 - dialogue naturalness: ${dialogueStyleDirection}
 - spoken dialogue formatting: ${stagedSpokenDialogueFormattingInstruction(dialogueLanguage)}
-${productReviewStoryDirection}
+${productReviewStoryDirection}${entertainmentCommerceDirection}${dramaUniverseDirection}
 ${creativeContentDirectionBlock}
 ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
-${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson central, make the product a natural supporting tool/example when relevant, and adapt the narrative beats and shot pacing to the selected topic and requested video duration." : ""}
-- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Keep every shot purposeful and action-led; show a visible gesture, reaction, or product-use action that matches its dialogue rather than repeating static talking-head scenes. ${isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show a useful action, explanation, or demonstration that makes the selected topic clear; include the product where it naturally supports that lesson without forcing sales copy." : "Persuade through relevant evidence, demonstration, and honest product fit; avoid hard-selling and unsupported outcomes."} Apply any explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
+${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the useful knowledge central and make it clear without requiring a purchase. Let dialogue, drama, practical action, explanation, visual comparison, or another form carry the lesson; choose the form that fits, with no fixed beat order. Product role and exposure are optional and should fit the event." : ""}
+When useful, return optional creativeMetadata with free-form presentationStyle, narrativeApproach, knowledgeTopic, productIntegrationStrategy, productExposureLevel, visualEntertainmentFormat, visualEventTypes, audioMode, musicDirection and soundDesignDirection. These describe the plan for metadata/learning, not acceptance criteria. For visual_entertainment, choose visual/audio ideas that fit this story; event examples are inspiration only, not a checklist or cadence. Use music only when a rights-cleared track is supplied or available. Optional shot fields learningPoint, visualRole, and productRole should help later image/video prompts preserve the story. Do not use fixed values or omit a workable plan to fill them.
+- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
   const systemPrompt = [
     ...(contentModeDirection ? [contentModeDirection] : []),
     skillInstructions,
@@ -2331,12 +2514,21 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
       productDescription: productDescription || undefined,
       productSpecs: input.product.specs,
       contentMode,
+      pageDna: pageDna || undefined,
+      targetAudience: targetAudience || undefined,
       ...(isTipsKnowledgeContent
+        ? { tipsKnowledge: tipsKnowledgeConfig, requestedTopicCount: requestedConceptCount }
+        : {}),
+      ...(isDramaUniverse
         ? {
-            tipsKnowledge: tipsKnowledgeConfig,
-            requestedTopicCount: requestedConceptCount,
-            ...(pageDna ? { pageDna } : {}),
-            ...(targetAudience ? { targetAudience } : {}),
+            presentationStyle: "drama_universe",
+            dramaUniverse: {
+              seriesIds: input.dramaUniverseContext?.seriesIds ?? Array.from(new Set(
+                (input.cast ?? []).map(member => clean(member.vdSeriesId)).filter(Boolean)
+              )),
+              seriesContext: dramaUniverseSummary || undefined,
+              environmentReferences,
+            },
           }
         : {}),
       reviewFormat: isDramaTieIn ? "drama_tie_in" : "general",
@@ -2363,8 +2555,15 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
               castId: member.castId,
               name: member.name,
               role: member.role,
+              vdSeriesId: member.vdSeriesId ?? null,
               ageRange: member.ageRange ?? null,
               depictsMinor: member.depictsMinor ?? null,
+              descriptor: member.descriptor ?? null,
+              occupation: member.occupation ?? null,
+              personality: member.personality ?? null,
+              relationshipContext: member.relationshipContext ?? null,
+              voiceProfile: member.voiceProfile ?? null,
+              wardrobeContext: member.wardrobeContext ?? null,
             })),
           }
         : {}),
@@ -2416,8 +2615,11 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
     cameraDirection: z.string().min(1).max(240).optional(),
     movementDirection: z.string().min(1).max(240),
     transition: z.string().min(1).max(180).optional(),
+    learningPoint: z.string().trim().min(1).max(240).optional(),
+    visualRole: z.string().trim().min(1).max(160).optional(),
+    productRole: z.string().trim().min(1).max(200).optional(),
     dialogue: z.string().min(1).max(320).optional(),
-    dialogueTurns: z.array(ZodDialogueTurnSchema).min(2).optional(),
+    dialogueTurns: z.array(ZodDialogueTurnSchema).min(1).max(18).optional(),
     castInShot: z.array(z.string().min(1).max(80)).optional(),
     supportingBeats: z.array(ZodSupportingBeatSchema).optional(),
   });
@@ -2431,24 +2633,20 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
   })).length(requestedConceptCount);
   const ZodLLMPlanSchema = z.object({
     storySummary: z.string().optional(),
+    creativeMetadata: z.object({
+      presentationStyle: z.string().trim().min(1).max(80).optional(),
+      narrativeApproach: z.string().trim().min(1).max(240).optional(),
+      knowledgeTopic: z.string().trim().min(1).max(240).optional(),
+      productIntegrationStrategy: z.string().trim().min(1).max(200).optional(),
+      productExposureLevel: z.string().trim().min(1).max(160).optional(),
+      visualEntertainmentFormat: z.string().trim().min(1).max(120).optional(),
+      visualEventTypes: z.array(z.string().trim().min(1).max(100)).max(12).optional(),
+      audioMode: z.string().trim().min(1).max(120).optional(),
+      musicDirection: z.string().trim().min(1).max(240).optional(),
+      soundDesignDirection: z.string().trim().min(1).max(240).optional(),
+    }).optional(),
     conceptOptions: input.conceptsOnly
-      ? conceptOptionsSchema.superRefine((options, context) => {
-          for (const [index, concept] of options.entries()) {
-            if (usedReviewConcepts.some(previous => isRepeatedReviewConcept(concept, previous))) {
-              context.addIssue({
-                code: "custom",
-                path: [index],
-                message: "This idea repeats a previously used concept for this product. Write a different review premise.",
-              });
-            } else if (options.slice(0, index).some(other => isRepeatedReviewConcept(concept, other))) {
-              context.addIssue({
-                code: "custom",
-                path: [index],
-                message: "This idea repeats an option in the current set. Write a different review premise.",
-              });
-            }
-          }
-        })
+      ? conceptOptionsSchema
       : conceptOptionsSchema,
     selectedConceptId: z.string().optional(),
     ...(input.conceptsOnly
@@ -2489,6 +2687,9 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
         storySummary: clean(option.storySummary),
         dialoguePreview: clean(option.dialoguePreview),
       }));
+      const creativeMetadata = normalizeStagedCreativeMetadata(
+        llmRes.data.creativeMetadata
+      );
       if (
         conceptOptions.some(
           option =>
@@ -2498,15 +2699,7 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
             !option.storySummary ||
             option.dialoguePreview.length < 40
         ) ||
-        new Set(conceptOptions.map(option => option.conceptId)).size !== requestedConceptCount ||
-        new Set(
-          conceptOptions.map(option =>
-            option.dialoguePreview
-              .replace(/^[^:：]{1,40}[:：]\s*/gm, "")
-              .replace(/[\s\p{P}\p{S}]/gu, "")
-              .toLocaleLowerCase()
-          )
-        ).size !== requestedConceptCount
+        new Set(conceptOptions.map(option => option.conceptId)).size !== requestedConceptCount
       ) {
         throw new Error("STAGED_STORY_PLAN_CONCEPT_OPTIONS_INVALID");
       }
@@ -2534,6 +2727,7 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
           planRevision,
           contentMode,
           conceptOptions,
+          ...(creativeMetadata ? { creativeMetadata } : {}),
           ...(creativeDirection ? { creativeDirection } : {}),
           ...(isProductInspiredContent && resolvedEmotionalDirection
             ? { emotionalDirection: resolvedEmotionalDirection }
@@ -2584,11 +2778,21 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
           dialoguePreview: clean(option.dialoguePreview),
         })
       );
-      const selectedConceptId = input.selectedConcept?.conceptId ?? "";
+      const creativeMetadata = normalizeStagedCreativeMetadata(
+        llmRes.data.creativeMetadata
+      );
+      const requestedSelectedConceptId = clean(
+        input.selectedConcept?.conceptId ?? llmRes.data.selectedConceptId
+      );
+      const selectedConceptId = generatedConceptOptions.some(
+        option => option.conceptId === requestedSelectedConceptId
+      )
+        ? requestedSelectedConceptId
+        : generatedConceptOptions[0]?.conceptId ?? "";
       const selectedOption = generatedConceptOptions.find(
         option => option.conceptId === selectedConceptId
       );
-      if (input.selectedConcept && !selectedOption) {
+      if (input.selectedConcept && selectedConceptId !== input.selectedConcept.conceptId) {
         throw new Error("STAGED_STORY_PLAN_SELECTED_CONCEPT_NOT_RETURNED");
       }
       const conceptOptions = input.selectedConcept
@@ -2604,19 +2808,13 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
       const shots = generatedShots.map((shot: z.infer<typeof shotObjectSchema>, idx: number) => {
         const shotId = idx + 1;
         let dialogueTurns: StagedDialogueTurn[] | undefined;
-        let castInShot: string[] | undefined;
         let dialogue: string;
 
         if (conversationMode === "two_person_conversation") {
-          if (
-            !Array.isArray(shot.dialogueTurns) ||
-            shot.dialogueTurns.length < 2
-          ) {
-            throw new Error(
-              `STAGED_STORY_PLAN_DIALOGUE_TURNS_REQUIRED:shot-${shotId}`
-            );
-          }
-          const resolvedTurns = shot.dialogueTurns.flatMap(turn => {
+          const authoredTurns = Array.isArray(shot.dialogueTurns)
+            ? shot.dialogueTurns
+            : parseStagedDialogueTurns(clean(shot.dialogue ?? ""), input.cast);
+          const resolvedTurns = (authoredTurns ?? []).flatMap(turn => {
             const member = castById.get(turn.castId);
             if (!member) {
               throw new Error(
@@ -2646,9 +2844,10 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
               `STAGED_STORY_PLAN_DIALOGUE_LINE_REQUIRED:shot-${shotId}`
             );
           }
-          dialogueTurns = resolvedTurns;
-          dialogue = renderStagedDialogueFromTurns(resolvedTurns);
-          castInShot = activeCast.map(member => member.castId);
+          dialogueTurns = resolvedTurns.length > 0 ? resolvedTurns : undefined;
+          dialogue = resolvedTurns.length > 0
+            ? renderStagedDialogueFromTurns(resolvedTurns)
+            : removeStagedMinorDialogueLines(clean(shot.dialogue ?? ""), input.cast);
         } else {
           dialogue = removeStagedMinorDialogueLines(
             clean(shot.dialogue),
@@ -2657,11 +2856,6 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
         }
 
         let declaredCastInShot = shot.castInShot;
-        if (activeCast.length > 0 && !declaredCastInShot) {
-          throw new Error(
-            `STAGED_STORY_PLAN_CAST_IN_SHOT_REQUIRED:shot-${shotId}`
-          );
-        }
         if (declaredCastInShot) {
           const invalidCastId = declaredCastInShot.find(
             castId => !castById.has(castId)
@@ -2671,18 +2865,25 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
               `STAGED_STORY_PLAN_CAST_NOT_IN_ROSTER:shot-${shotId}:${invalidCastId}`
             );
           }
-          const missingSpeaker = (dialogueTurns ?? []).find(
-            turn => !declaredCastInShot.includes(turn.castId)
+        }
+        if (declaredCastInShot === undefined && (input.cast?.length ?? 0) > 0) {
+          const namedDialogueTurns = parseStagedDialogueTurns(dialogue, input.cast);
+          const turnCastIds = (dialogueTurns ?? namedDialogueTurns ?? []).map(
+            turn => turn.castId
           );
-          if (missingSpeaker) {
-            throw new Error(
-              `STAGED_STORY_PLAN_SPEAKER_NOT_IN_SHOT:shot-${shotId}:${missingSpeaker.castId}`
-            );
-          }
+          declaredCastInShot = Array.from(new Set([
+            ...turnCastIds,
+            ...(activeCast.length === 1 && dialogue.trim()
+              ? [activeCast[0]!.castId]
+              : []),
+            ...(shot.supportingBeats ?? [])
+              .filter((beat): beat is StagedSupportingBeat => typeof beat !== "string")
+              .map(beat => beat.castId),
+          ]));
         }
         const normalizedSupporting = normalizeStagedSupportingBeatInputs({
           beats: shot.supportingBeats ?? [],
-          castInShot: declaredCastInShot,
+          castInShot: declaredCastInShot ?? ((input.cast?.length ?? 0) > 0 ? [] : undefined),
           cast: input.cast ?? [],
         });
         declaredCastInShot = normalizedSupporting.castInShot;
@@ -2727,10 +2928,21 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
           ...(clean(shot.transition)
             ? { transition: clean(shot.transition) }
             : {}),
+          ...(clean(shot.learningPoint)
+            ? { learningPoint: clean(shot.learningPoint) }
+            : {}),
+          ...(clean(shot.visualRole)
+            ? { visualRole: clean(shot.visualRole) }
+            : {}),
+          ...(clean(shot.productRole)
+            ? { productRole: clean(shot.productRole) }
+            : {}),
           dialogue,
           durationSeconds: shotDurationSeconds,
           ...(dialogueTurns ? { dialogueTurns } : {}),
-          ...(declaredCastInShot ? { castInShot: declaredCastInShot } : {}),
+          ...(declaredCastInShot !== undefined || (input.cast?.length ?? 0) > 0
+            ? { castInShot: declaredCastInShot ?? [] }
+            : {}),
           ...(supportingBeats.length > 0 ? { supportingBeats } : {}),
         };
       });
@@ -2745,7 +2957,11 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
         conversationMode,
         activeCast
       );
-      const dialogueQcRes = await callLLMStructured({
+      let dialogueQcCredits = 0;
+      let qualityCheckedShots = enforcedShots;
+      if (enforcedShots.some(shot => clean(shot.dialogue))) {
+        try {
+          const dialogueQcRes = await callLLMStructured({
         systemPrompt: [
           buildStagedDialogueNaturalnessQcSystemPrompt(dialogueLanguage, contentMode),
           stagedSpokenDialogueFormattingInstruction(dialogueLanguage),
@@ -2791,55 +3007,39 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
           runId: input.runId,
           planRevision,
         },
-      });
-      const dialogueQcModel = clean(dialogueQcRes.modelId);
-      const dialogueQcProvider = clean(dialogueQcRes.providerName);
-      if (!dialogueQcModel || !dialogueQcProvider) {
-        throw new Error("STAGED_DIALOGUE_QC_PROVIDER_PROVENANCE_MISSING");
-      }
-      const dialogueQcReviews = normalizeStagedDialogueQcResponse(
-        dialogueQcRes.data,
-        enforcedShots,
-        conversationMode,
-        activeCast
-      );
-      const qualityCheckedShots = applyStagedDialogueQcReviews(
-        enforcedShots,
-        dialogueQcReviews,
-        conversationMode
-      );
-      const revisedDialogueCount = dialogueQcReviews.filter(
-        review => review.verdict === "revised"
-      ).length;
-      console.info(
-        "[generateStagedStoryArcPlanWithLLM] dialogue naturalness QC completed",
-        {
-          runId: input.runId,
-          shotCount: qualityCheckedShots.length,
-          revisedDialogueCount,
-          dialogueLanguage,
-          model: dialogueQcModel,
-          provider: dialogueQcProvider,
+          });
+          const dialogueQcReviews = normalizeStagedDialogueQcResponse(
+            dialogueQcRes.data,
+            enforcedShots,
+            conversationMode,
+            activeCast
+          );
+          qualityCheckedShots = applyStagedDialogueQcReviews(
+            enforcedShots,
+            dialogueQcReviews,
+            conversationMode
+          );
+          dialogueQcCredits = dialogueQcRes.creditsUsed;
+          console.info(
+            "[generateStagedStoryArcPlanWithLLM] dialogue naturalness feedback applied",
+            {
+              runId: input.runId,
+              shotCount: qualityCheckedShots.length,
+              revisedDialogueCount: dialogueQcReviews.filter(
+                review => review.verdict === "revised"
+              ).length,
+              dialogueLanguage,
+            }
+          );
+        } catch (error) {
+          console.info(
+            "[generateStagedStoryArcPlanWithLLM] dialogue naturalness feedback unavailable; keeping authored script",
+            {
+              runId: input.runId,
+              reason: error instanceof Error ? error.message : String(error),
+            }
+          );
         }
-      );
-
-      const normalizedDialogue = qualityCheckedShots
-        .map(shot => clean(shot.dialogue)
-          .replace(/^[^:：]{1,40}[:：]\s*/gm, "")
-          .replace(/[\s\p{P}\p{S}]/gu, "")
-          .toLocaleLowerCase())
-        .filter(Boolean);
-      if (new Set(normalizedDialogue).size !== normalizedDialogue.length) {
-        throw new Error("STAGED_STORY_PLAN_REPEATED_DIALOGUE");
-      }
-      if (
-        qualityCheckedShots.some(shot =>
-          /เล่าให้ฟังหน่อยว่าเรื่อง|เบื่อและหงุดหงิดไหมกับปัญหาเดิม|ช็อตนี้พามาดูจุดชวนหัวเสีย|เผยสินค้า/.test(
-            shot.dialogue
-          )
-        )
-      ) {
-        throw new Error("STAGED_STORY_PLAN_GENERIC_DIALOGUE");
       }
 
       // Additive (feature/marketplace-flexible-shots): re-validate the final
@@ -2865,12 +3065,13 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
           contentMode,
           selectedConceptId,
           conceptOptions,
+          ...(creativeMetadata ? { creativeMetadata } : {}),
           ...(creativeDirection ? { creativeDirection } : {}),
           ...(resolvedEmotionalDirection
             ? { emotionalDirection: resolvedEmotionalDirection }
             : {}),
           storySummary,
-          shots: qualityCheckedShots.map(s => `${s.shotId}:${s.title}:${s.dialogue}`),
+          shots: qualityCheckedShots,
         });
 
         const sceneDirections = assignSceneEmotionalDirectionsBestEffort({
@@ -2897,6 +3098,7 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
           title: `Staged Story Arc (LLM: ${chosenModel})`,
           storySummary,
           conceptOptions,
+          ...(creativeMetadata ? { creativeMetadata } : {}),
           selectedConceptId,
           product: {
             productId: clean(input.product.productId),
@@ -2915,7 +3117,7 @@ ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the practical lesson
           authoring: {
             model: authoringModel,
             provider: authoringProvider,
-            creditsUsed: llmRes.creditsUsed + dialogueQcRes.creditsUsed,
+            creditsUsed: llmRes.creditsUsed + dialogueQcCredits,
           },
           languagePlan: input.languagePlan,
           ...(creativeDirection ? { creativeDirection } : {}),

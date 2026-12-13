@@ -41,7 +41,8 @@ export type MarketplaceAutoReviewEmotionalArc =
 export type MarketplaceAutoReviewContentMode =
   | "product_review"
   | "product_inspired"
-  | "tips_knowledge_commerce";
+  | "tips_knowledge_commerce"
+  | "visual_entertainment";
 
 export const MARKETPLACE_AUTO_REVIEW_TIPS_SUBTONES = [
   "auto",
@@ -128,7 +129,8 @@ export function normalizeMarketplaceAutoReviewContentMode(
 ): MarketplaceAutoReviewContentMode | undefined {
   return value === "product_review" ||
     value === "product_inspired" ||
-    value === "tips_knowledge_commerce"
+    value === "tips_knowledge_commerce" ||
+    value === "visual_entertainment"
     ? value
     : undefined;
 }

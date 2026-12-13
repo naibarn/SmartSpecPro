@@ -24704,7 +24704,21 @@ export async function startMarketplaceAutoReviewRun(
     });
   await cleanupMarketplaceAutoReviewOperationalRuntimeBeforeStart(db);
   const outputMode = input.outputMode;
-  const frameStrategy = resolveFrameStrategy(outputMode, input.frameStrategy);
+  const requestedContentMode = resolveMarketplaceAutoReviewContentMode({
+    contentMode: input.referenceAnchors?.contentMode,
+    legacyEmotionalDirection: input.referenceAnchors?.emotionalDirection,
+  });
+  const storyLedContentMode = requestedContentMode !== "product_review";
+  const requestedFrameStrategy = resolveFrameStrategy(
+    outputMode,
+    input.frameStrategy
+  );
+  // Story-led full videos need the staged story/prompt/render path. The 3x3
+  // product grid remains the default for the traditional review baseline.
+  const frameStrategy: MarketplaceAutoReviewFrameStrategy =
+    outputMode === "full_video" && storyLedContentMode
+      ? "sequential_shot_storyboard"
+      : requestedFrameStrategy;
   // Feature 136 (section 01, §5.7 + section 07, §3.1) — tenant flags
   // resolved ONCE per run at this start entry point. The sequential
   // FORBIDDEN gate below is unchanged; `marketplaceReviewEvidenceGuard` is
@@ -24718,7 +24732,8 @@ export async function startMarketplaceAutoReviewRun(
   );
   const stagedSequentialStoryboardV2Enabled =
     startTenantFlags.marketplaceStagedSequentialStoryboardV2 === true ||
-    input.workflowMode === "job_workbench";
+    input.workflowMode === "job_workbench" ||
+    (outputMode === "full_video" && storyLedContentMode);
   const planningArchitecture = resolveMarketplaceAutoReviewPlanningArchitecture(
     {
       frameStrategy,
@@ -25000,6 +25015,11 @@ export async function startMarketplaceAutoReviewRun(
         : {}),
       ...(isStagedArchitecture && outputMode === "full_video" && input.allowBasicVideoFallback === true
         ? { allowBasicVideoFallback: true }
+        : {}),
+      ...(isStagedArchitecture &&
+      outputMode === "full_video" &&
+      input.workflowMode !== "job_workbench"
+        ? { autoContinuationRequested: true }
         : {}),
       productId: input.productId,
       creationIntent: input.creationIntent ?? referenceAnchors.creationIntent,

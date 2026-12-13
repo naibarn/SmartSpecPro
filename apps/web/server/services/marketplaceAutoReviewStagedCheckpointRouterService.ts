@@ -41,7 +41,9 @@ import { deriveAssemblyDocumentationFromProductTruth } from "../../shared/market
 import { deriveStagedCastFromManifest } from "./marketplaceAutoReviewStagedPipelineService";
 import {
   buildStagedCheckpoint,
+  buildStagedImagePrompt,
   buildStagedPlanView,
+  buildStagedVideoPrompt,
   generateStagedStoryArcPlanWithLLM,
   isStagedCastMemberMinor,
   isStagedProductVisibleInShot,
@@ -72,6 +74,7 @@ import {
   buildStagedImagePromptContentHash,
   buildStagedVideoPromptContentHash,
   generateStagedImagePromptWithRecovery,
+  isCompleteStagedImagePrompt,
 } from "./marketplaceAutoReviewStagedPromptCompiler";
 import {
   detectMarketplaceAutoReviewShotPeople,
@@ -123,6 +126,7 @@ import {
   modelCost,
   modelProvider,
   requireStagedLanguagePlanFromMetadata,
+  resolveStagedDramaUniverseContext,
   resolveShotCastSelectionFromMetadata,
 } from "./marketplaceAutoReviewStagedPipelineService";
 import { buildShotOrderedReferenceItems } from "../../shared/marketplaceAutoReview/shotCast";
@@ -1736,6 +1740,7 @@ export async function getStagedAutoReviewCheckpointState(
       "images",
       "speaker_matching",
       "video_prompts",
+      "video_generation",
       "complete",
     ].includes(String(automation.stage))
       ? {
@@ -4550,6 +4555,7 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
       provider: string;
       estimatedCredits: number;
       skillRuns: MarketplaceVideoPromptSkillRun[];
+      source?: "skill" | "shot_contract_fallback";
       generated: boolean;
       detectedPeople?: Array<{ id: string; appearance: string }>;
     }
@@ -4933,7 +4939,9 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
           promptGeneration[`${target.stage}:${target.shotId}`] = {
             generatedAt,
             operationId,
-            source: prepared.skillRuns.map(run => run.skill).join(" + "),
+            source:
+              prepared.source ??
+              prepared.skillRuns.map(run => run.skill).join(" + "),
             model: prepared.model,
             provider: prepared.provider,
             estimatedCredits: prepared.estimatedCredits,
@@ -6543,6 +6551,10 @@ export function buildStagedSingleShotRefreshInput(input: {
       message: "staged_invalid_shot_contract",
     });
   }
+  const creativeInstruction = buildStagedCreativePromptInstruction(plan);
+  const userInstruction = [input.instruction?.trim(), creativeInstruction]
+    .filter(Boolean)
+    .join("\n\n") || null;
   const customManifest = requireStagedReferenceManifest(
     input.metadata as Record<string, any>
   );
@@ -6563,10 +6575,13 @@ export function buildStagedSingleShotRefreshInput(input: {
   );
   const shotOrderedManifestItems = buildShotOrderedReferenceItems({
     productItems: productVisible
-      ? activeManifestItems.filter((item: any) => item.role !== "character")
+      ? activeManifestItems.filter((item: any) => item.role === "product")
       : [],
     characterItems: activeManifestItems.filter(
       (item: any) => item.role === "character"
+    ),
+    environmentItems: activeManifestItems.filter(
+      (item: any) => item.role === "environment"
     ),
     castInShot: shotCastSelection.castInShot,
     castLooks: shotCastSelection.castLooks,
@@ -6683,7 +6698,6 @@ export function buildStagedSingleShotRefreshInput(input: {
       });
   const demonstrationEvidenceDirective =
     buildStagedDemonstrationEvidenceDirective({ assemblyDocumented });
-  const userInstruction = (input.instruction ?? "").trim() || null;
   return {
     tenantId: requireStagedTenantId(input.tenantId, input.run.tenantId),
     userId: input.run.userId,
@@ -6747,6 +6761,30 @@ export function buildStagedSingleShotRefreshInput(input: {
       languagePlan.dialogueLanguage as SequentialStoryboardLanguage,
     promptLanguage: languagePlan.promptLanguage as SequentialStoryboardLanguage,
   };
+}
+
+function buildStagedCreativePromptInstruction(
+  plan: StagedStoryArcPlan
+): string | null {
+  if (plan.contentMode !== "visual_entertainment") return null;
+  const metadata = record(plan.creativeMetadata);
+  const thai = plan.languagePlan?.promptLanguage === "th";
+  const details = [
+    metadata.visualEntertainmentFormat
+      ? `format: ${String(metadata.visualEntertainmentFormat)}`
+      : "",
+    Array.isArray(metadata.visualEventTypes)
+      ? `visual events: ${metadata.visualEventTypes.map(String).join(", ")}`
+      : "",
+    metadata.audioMode ? `audio mode: ${String(metadata.audioMode)}` : "",
+    metadata.musicDirection ? `music direction: ${String(metadata.musicDirection)}` : "",
+    metadata.soundDesignDirection
+      ? `sound design: ${String(metadata.soundDesignDirection)}`
+      : "",
+  ].filter(Boolean).join("; ");
+  return thai
+    ? `โหมด Visual Entertainment & Cinematic Shorts: ให้ภาพยนตร์สั้นและเหตุการณ์ของตัวละครเป็นสิ่งดึงดูด ใช้รูปแบบ/เหตุการณ์/แนวเสียงตามข้อมูลที่เลือกเมื่อเหมาะสม ตัวอย่างเป็นแรงบันดาลใจ ไม่ใช่เช็กลิสต์หรือจังหวะบังคับ ช็อตยาวที่มีอารมณ์ต่อเนื่องทำได้ สินค้าอาจปรากฏเมื่อเข้ากับเรื่องและต้องคงรูปลักษณ์จริง ห้ามอ้างว่าสินค้าทำให้เกิดการเปลี่ยนแปลงหรือผลลัพธ์โดยไม่มีข้อมูลรองรับ ใช้เฉพาะเพลงที่มีสิทธิ์นำมาใช้ ${details ? `ทิศทางจากแผน: ${details}` : ""}`
+    : `Visual Entertainment & Cinematic Shorts mode: make the cinematic short and character event the viewer's reason to watch. Use the selected format, visual events, and audio direction when they fit. Examples are inspiration, not a checklist or forced cadence; a sustained emotional take is valid. Show the product only when it fits the story and preserve its exact reference appearance. Never imply the product caused a transformation or result without supporting evidence. Use only rights-cleared music. ${details ? `Selected direction: ${details}` : ""}`;
 }
 
 function buildStagedShotPromptContextDigest(input: {
@@ -6895,6 +6933,7 @@ async function generateCompleteStagedShotPrompt(input: {
   provider: string;
   estimatedCredits: number;
   skillRuns: MarketplaceVideoPromptSkillRun[];
+  source?: "skill" | "shot_contract_fallback";
   detectedPeople?: Array<{
     id: string;
     appearance: string;
@@ -6957,62 +6996,100 @@ async function generateCompleteStagedShotPrompt(input: {
       stage: "image",
       requestIdempotencyKey: input.requestIdempotencyKey,
     });
-    const skillVisionUrls = await stageMarketplaceInlineImageReferences(
-      refreshInput.skillVisionUrls,
-      {
-        auditContext: {
-          source: "marketplace_auto_review_staged",
-          tenantId,
-          userId: input.run.userId,
-        },
+    let prompt: string;
+    let model: string;
+    let provider: string;
+    let estimatedCredits: number;
+    let skillRuns: MarketplaceVideoPromptSkillRun[];
+    let source: "skill" | "shot_contract_fallback" = "skill";
+    let generation: Awaited<ReturnType<typeof generateStagedImagePromptWithRecovery>> | null = null;
+    try {
+      const skillVisionUrls = await stageMarketplaceInlineImageReferences(
+        refreshInput.skillVisionUrls,
+        {
+          auditContext: {
+            source: "marketplace_auto_review_staged",
+            tenantId,
+            userId: input.run.userId,
+          },
+        }
+      ) ?? [];
+      generation = await generateStagedImagePromptWithRecovery({
+        requestIdempotencyKey: input.requestIdempotencyKey,
+        generate: attempt =>
+          refreshSequentialShotPromptWithSkillDirect({
+            ...refreshInput,
+            skillVisionUrls,
+            requestIdempotencyKey: attempt.requestIdempotencyKey,
+            ...(attempt.recoveryInstruction
+              ? { recoveryInstruction: attempt.recoveryInstruction }
+              : {}),
+          }),
+      });
+      const refresh =
+        generation.attemptResults[generation.attemptResults.length - 1]!;
+      if (generation.validationIssues.length > 0) {
+        throw new Error(
+          `MARKETPLACE_IMAGE_PROMPT_SKILL_OUTPUT_INCOMPLETE:${generation.validationIssues.join(",")}`
+        );
       }
-    ) ?? [];
-    const generation = await generateStagedImagePromptWithRecovery({
-      requestIdempotencyKey: input.requestIdempotencyKey,
-      generate: attempt =>
-        refreshSequentialShotPromptWithSkillDirect({
-          ...refreshInput,
-          skillVisionUrls,
-          requestIdempotencyKey: attempt.requestIdempotencyKey,
-          ...(attempt.recoveryInstruction
-            ? { recoveryInstruction: attempt.recoveryInstruction }
-            : {}),
-        }),
-    });
-    const refresh =
-      generation.attemptResults[generation.attemptResults.length - 1]!;
-    const prompt = refresh.startFrameImagePrompt.trim();
-    const estimatedCredits = generation.attemptResults.reduce(
-      (total, attempt) => total + attempt.estimatedCredits,
-      0
-    );
-    if (generation.providerRecovery === "empty_response") {
-      console.info(
-        "[marketplaceAutoReview] image prompt recovered after empty provider response",
-        {
-          runId: input.run.id,
-          shotId: input.shotId,
-          attempts: 2,
-          estimatedCredits,
-        }
+      prompt = refresh.startFrameImagePrompt.trim();
+      model = refresh.model;
+      provider = refresh.provider;
+      estimatedCredits = generation.attemptResults.reduce(
+        (total, attempt) => total + attempt.estimatedCredits,
+        0
       );
-    }
-    if (generation.validationIssues.length > 0) {
-      console.error(
-        "[marketplaceAutoReview] image prompt failed validation after bounded recovery",
-        {
-          runId: input.run.id,
-          shotId: input.shotId,
-          attempts: generation.attemptResults.length,
-          validationIssues: generation.validationIssues,
+      skillRuns = generation.attemptResults.map(attempt => ({
+        skill: "product-review-sequential-storyboard",
+        model: attempt.model,
+        provider: attempt.provider,
+        estimatedCredits: attempt.estimatedCredits,
+      }));
+    } catch (error) {
+      const diagnostic = error instanceof Error ? error.message : String(error);
+      const safetyOrAccessFailure =
+        /unsafe|moderation|policy[_ ]refusal|content[_ ]blocked|safety[_ ]blocked|unauthorized|forbidden|tenant.*(?:required|mismatch|scope)|credit|budget/i.test(diagnostic);
+      if (
+        record(record(metadataRecord.stagedPipeline).autoContinuation).status !== "running" ||
+        safetyOrAccessFailure
+      ) {
+        if (generation?.validationIssues.length) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: `MARKETPLACE_IMAGE_PROMPT_SKILL_OUTPUT_INCOMPLETE:shot-${input.shotId}:attempts-${generation.attemptResults.length}:requirements-${generation.validationIssues.join(",")}`,
+          });
         }
-      );
-      throw new TRPCError({
-        code: "PRECONDITION_FAILED",
-        message: `MARKETPLACE_IMAGE_PROMPT_SKILL_OUTPUT_INCOMPLETE:shot-${input.shotId}:attempts-${generation.attemptResults.length}:requirements-${generation.validationIssues.join(",")}`,
+        throw error;
+      }
+      prompt = buildStagedImagePrompt({
+        plan,
+        shot: planShot,
+        customManifest: refreshInput.referenceManifest.map(reference => ({
+          url: reference.url,
+          role: reference.role,
+          label: reference.angleLabel,
+          active: true,
+        })),
+      });
+      model = "smartaihub/staged-story-plan-v1";
+      provider = "smartaihub";
+      estimatedCredits = 0;
+      skillRuns = [];
+      source = "shot_contract_fallback";
+      if (!isCompleteStagedImagePrompt(prompt)) {
+        throw new Error(
+          `MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED:shot:${input.shotId}`,
+          { cause: error }
+        );
+      }
+      console.warn("[MarketplaceAutoReview] using complete shot-derived image prompt after optional prompt service failure", {
+        runId: input.run.id,
+        shotId: input.shotId,
+        diagnosticCode: diagnostic.slice(0, 120),
       });
     }
-    if (generation.recoveryIssues.length > 0) {
+    if (generation?.providerRecovery === "empty_response") {
       console.info(
         "[marketplaceAutoReview] image prompt recovered after validation retry",
         {
@@ -7026,17 +7103,11 @@ async function generateCompleteStagedShotPrompt(input: {
     }
     return {
       prompt,
-      model: refresh.model,
-      provider: refresh.provider,
+      model,
+      provider,
       estimatedCredits,
-      skillRuns: [
-        {
-          skill: "product-review-sequential-storyboard",
-          model: refresh.model,
-          provider: refresh.provider,
-          estimatedCredits,
-        },
-      ],
+      skillRuns,
+      source,
     };
   }
 
@@ -7106,34 +7177,58 @@ async function generateCompleteStagedShotPrompt(input: {
       message: "MARKETPLACE_VIDEO_PROMPT_TENANT_REQUIRED",
     });
   }
-  const generated = await generateMarketplaceAutoReviewVideoPrompt({
-    userId: input.run.userId,
-    tenantId,
-    publicUrl: input.publicUrl,
-    runId: input.run.id,
-    shotId: input.shotId,
-    approvedImageUrl,
-    promptModel: input.model,
-    requestIdempotencyKey: input.requestIdempotencyKey,
-    shot: stagedShot?.approvedShotAction
-      ? { ...planShot, approvedShotAction: stagedShot.approvedShotAction }
-      : planShot,
-    speakerVisualBindings: savedBindings,
-    allowUnresolvedSpeakerVisualMapping,
-    ...(savedDetection
-      ? {
-          detectedPeople: savedDetection.detectedPeople,
-          detectedPeopleSkillRun: savedDetection.detectionSkillRun,
-        }
-      : {}),
-    cast: castWithVoiceProfiles,
-    productName: plan.product.productName,
-    productFacts,
-    promptLanguage: plan.languagePlan?.promptLanguage ?? "en",
-    referenceManifest: refreshInput.referenceManifest,
-    instruction: input.instruction,
-    onProgress: input.onProgress,
-  });
+  let generated: Awaited<ReturnType<typeof generateMarketplaceAutoReviewVideoPrompt>>;
+  try {
+    generated = await generateMarketplaceAutoReviewVideoPrompt({
+      userId: input.run.userId,
+      tenantId,
+      publicUrl: input.publicUrl,
+      runId: input.run.id,
+      shotId: input.shotId,
+      approvedImageUrl,
+      promptModel: input.model,
+      requestIdempotencyKey: input.requestIdempotencyKey,
+      shot: stagedShot?.approvedShotAction
+        ? { ...planShot, approvedShotAction: stagedShot.approvedShotAction }
+        : planShot,
+      speakerVisualBindings: savedBindings,
+      allowUnresolvedSpeakerVisualMapping,
+      ...(savedDetection
+        ? {
+            detectedPeople: savedDetection.detectedPeople,
+            detectedPeopleSkillRun: savedDetection.detectionSkillRun,
+          }
+        : {}),
+      cast: castWithVoiceProfiles,
+      productName: plan.product.productName,
+      productFacts,
+      promptLanguage: plan.languagePlan?.promptLanguage ?? "en",
+      referenceManifest: refreshInput.referenceManifest,
+      instruction: refreshInput.userInstruction,
+      onProgress: input.onProgress,
+    });
+  } catch (error) {
+    const diagnostic = error instanceof Error ? error.message : String(error);
+    if (/unsafe|moderation|policy[_ ]refusal|content[_ ]blocked|safety[_ ]blocked/i.test(diagnostic)) {
+      throw error;
+    }
+    const continuation = record(record(metadataRecord.stagedPipeline).autoContinuation);
+    if (continuation.status !== "running") throw error;
+    console.warn("[MarketplaceAutoReview] using complete story-derived video prompt after prompt service failure", {
+      runId: input.run.id,
+      shotId: input.shotId,
+      diagnosticCode: diagnostic.slice(0, 120),
+    });
+    return {
+      prompt: buildStagedVideoPrompt({ plan, shot: planShot }),
+      model: "smartaihub/staged-story-plan-v1",
+      provider: "smartaihub",
+      estimatedCredits: 0,
+      skillRuns: [],
+      source: "shot_contract_fallback",
+      ...(savedDetection ? { detectedPeople: savedDetection.detectedPeople } : {}),
+    };
+  }
   // The skill runner validates the composed prompt against its canonical,
   // normalized dialogue (including filtered minor turns). Rechecking here
   // against raw storyboard dialogue rejects valid prompts when normalization
@@ -7144,6 +7239,7 @@ async function generateCompleteStagedShotPrompt(input: {
     provider: generated.provider,
     estimatedCredits: generated.estimatedCredits,
     skillRuns: generated.skillRuns,
+    source: "skill",
     detectedPeople: generated.detectedPeople,
   };
 }
@@ -8150,6 +8246,12 @@ export async function redraftStagedAutoReviewPlan(input: {
       ? anchors.shotDurationSeconds
       : undefined;
   const cast = deriveStagedCastFromManifest(base.customReferenceManifest);
+  const dramaContext = await resolveStagedDramaUniverseContext({
+    db,
+    run,
+    base,
+    cast,
+  });
   const storyPlanningModel =
     typeof anchors.storyPlanningModel === "string"
       ? anchors.storyPlanningModel
@@ -8179,7 +8281,10 @@ export async function redraftStagedAutoReviewPlan(input: {
       typeof anchors.targetAudience === "string"
         ? anchors.targetAudience
         : undefined,
-    cast,
+    cast: dramaContext.cast,
+    ...(dramaContext.dramaUniverseContext
+      ? { dramaUniverseContext: dramaContext.dramaUniverseContext }
+      : {}),
     shotCount,
     shotDurationSeconds,
     model: input.model ?? storyPlanningModel,
@@ -8187,7 +8292,10 @@ export async function redraftStagedAutoReviewPlan(input: {
     previousStorySummary: input.notes?.trim()
       ? input.notes.trim().slice(0, 500)
       : null,
-    selectedConcept: input.selectedConcept ?? findConfirmedStagedReviewConcept(current),
+    selectedConcept:
+      input.selectedConcept ??
+      findConfirmedStagedReviewConcept(current) ??
+      (input.autoContinuation ? current.conceptOptions?.[0] : undefined),
   });
   const storyCheckpoint = buildStagedCheckpoint({
     checkpointId: `story-plan:${input.runId}:r${nextPlan.planRevision}:redraft`,
