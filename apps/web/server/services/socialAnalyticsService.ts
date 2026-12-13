@@ -1283,6 +1283,7 @@ async function reconcileSocialAnalyticsCsvInput(input: {
   return {
     db,
     parsed,
+    selectedProviderPageId: ownedPage.providerPageId,
     resolvedRows: pageIdentity.resolvedRows,
     pageIdentityMismatch: pageIdentity.mismatch,
     sourceFileName,
@@ -1433,7 +1434,7 @@ export async function importSocialAnalyticsCsv(input: {
             fileName: reconciled.sourceFileName,
             timezone: reconciled.timezone,
             csvPageId: row.pageId,
-            selectedProviderPageId: ownedPage.providerPageId,
+            selectedProviderPageId: reconciled.selectedProviderPageId,
             publishedAtRaw: row.publishedAtRaw,
             publishedAt: row.publishedAt,
             contentText: row.contentText,
