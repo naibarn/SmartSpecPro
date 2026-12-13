@@ -669,6 +669,15 @@ describe("Social Growth page", () => {
     ).toHaveAttribute("hidden");
     expect(screen.getByText("growth.overview.title")).not.toBeVisible();
 
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "growth.dna.viewPostPerformance",
+      })
+    );
+    expect(
+      screen.getByRole("tabpanel", { name: "growth.tabs.performance" })
+    ).toBeVisible();
+
     selectGrowthTab("growth.tabs.performance");
     expect(
       screen.getByRole("tabpanel", { name: "growth.tabs.performance" })

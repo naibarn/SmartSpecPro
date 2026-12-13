@@ -970,6 +970,8 @@
   "growth.automation.code.auto_review_user_action_required": "Auto Review ต้องให้คุณตรวจงาน เปิดงานที่เชื่อมไว้ ทำขั้นตอนตรวจสอบให้เสร็จ แล้วกลับมาหน้านี้ โดยคุณยังเป็นผู้ควบคุมการสร้างวิดีโอ",
   "growth.automation.code.automation_paused": "ระบบถูกพักก่อนเริ่มงานนี้ หากต้องการให้เตรียมงานรอบถัดไป ให้เปิดระบบอีกครั้ง",
   "growth.dna.title": "Page DNA",
+  "growth.dna.csvPerformanceSummary": "โพสต์ที่นำเข้าจาก CSV: {{count}}",
+  "growth.dna.viewPostPerformance": "ดูผลรายโพสต์ / นำเข้า CSV",
   "growth.dna.refresh": "อัปเดต Page DNA",
   "growth.dna.refreshing": "กำลังอัปเดต…",
   "growth.dna.refreshFailed": "อัปเดต Page DNA ไม่สำเร็จ",

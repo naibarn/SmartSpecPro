@@ -1993,7 +1993,19 @@ export default function SocialGrowth() {
                     ) : null}
 
                     <VStack gap={3}>
-                      <Heading level={2}>{t("growth.dna.title")}</Heading>
+                      <HStack gap={3} wrap="wrap" vAlign="center">
+                        <Heading level={2}>{t("growth.dna.title")}</Heading>
+                        <Text type="supporting">
+                          {t("growth.dna.csvPerformanceSummary", {
+                            count: csvReport?.importedPosts ?? 0,
+                          })}
+                        </Text>
+                        <Button
+                          label={t("growth.dna.viewPostPerformance")}
+                          variant="secondary"
+                          onClick={() => setActiveGrowthTab("performance")}
+                        />
+                      </HStack>
                       <HStack gap={3} wrap="wrap">
                         <Text type="supporting">
                           {dna?.version

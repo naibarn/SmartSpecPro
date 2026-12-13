@@ -970,6 +970,8 @@
   "growth.automation.code.auto_review_user_action_required": "Auto Review needs your review. Open the linked job, complete its review step, then return here; video creation stays under your control.",
   "growth.automation.code.automation_paused": "Automation was paused before this task started. Re-enable it only if you want the next scheduled preparation.",
   "growth.dna.title": "Page DNA",
+  "growth.dna.csvPerformanceSummary": "CSV posts imported: {{count}}",
+  "growth.dna.viewPostPerformance": "View post results / import CSV",
   "growth.dna.refresh": "Refresh Page DNA",
   "growth.dna.refreshing": "Refreshing…",
   "growth.dna.refreshFailed": "Page DNA could not be refreshed.",
