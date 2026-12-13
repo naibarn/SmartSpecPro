@@ -15,6 +15,11 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@astryxdesign/core/SegmentedControl";
 import { Section } from "@astryxdesign/core/Section";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 
@@ -27,6 +32,12 @@ import {
   type SocialGrowthProductOpportunity,
   type SocialGrowthStrategy,
 } from "@shared/socialGrowth";
+
+type PageKeywordFilter =
+  | "all"
+  | "content_topic"
+  | "publishing_hashtag"
+  | "knowledge_topic";
 
 const SOCIAL_GROWTH_HANDOFF_MESSAGE = "SMARTAIHUB_SOCIAL_GROWTH_HANDOFF";
 const PAGE_KEYWORD_RESEARCH_SKILL_ID = "social-growth-keyword-researcher";
@@ -216,6 +227,8 @@ export default function SocialGrowth() {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<SocialGrowthStrategy>(emptyStrategy());
   const [activeProductTab, setActiveProductTab] = useState("keywords");
+  const [pageKeywordFilter, setPageKeywordFilter] =
+    useState<PageKeywordFilter>("all");
   const [pageKeywordSearch, setPageKeywordSearch] = useState("");
   const [showAllPageKeywords, setShowAllPageKeywords] = useState(false);
   const [expandedPageKeywordId, setExpandedPageKeywordId] = useState("");
@@ -277,6 +290,7 @@ export default function SocialGrowth() {
 
   useEffect(() => {
     setPageKeywordSearch("");
+    setPageKeywordFilter("all");
     setShowAllPageKeywords(false);
     setExpandedPageKeywordId("");
     setActiveProductTab("keywords");
@@ -1004,7 +1018,27 @@ export default function SocialGrowth() {
   const dna = pageData?.dna;
   const inventory = pageData?.productInventory;
   const pageKeywords = pageData?.pageKeywords;
+  const pageKeywordTerms = pageKeywords?.terms ?? [];
   const topPageHashtags = pageKeywords?.topHashtags ?? [];
+  const pageKeywordTypeCounts: Record<
+    Exclude<PageKeywordFilter, "all">,
+    number
+  > = {
+    content_topic: pageKeywordTerms.filter(
+      term => term.termType === "content_topic"
+    ).length,
+    publishing_hashtag: pageKeywordTerms.filter(
+      term => term.termType === "publishing_hashtag"
+    ).length,
+    knowledge_topic: pageKeywordTerms.filter(
+      term => term.termType === "knowledge_topic"
+    ).length,
+  };
+  const analyzedPostCount = pageKeywords?.analyzedPublishedPostCount ?? 0;
+  const analyzedCaptionPostCount = pageKeywords?.analyzedCaptionPostCount ?? 0;
+  const captionCoveragePercent = analyzedPostCount > 0
+    ? Math.round((analyzedCaptionPostCount / analyzedPostCount) * 100)
+    : null;
   const verifiedPageTopics = (pageKeywords?.terms ?? []).filter(
     item =>
       item.termType === "content_topic" &&
@@ -1060,11 +1094,13 @@ export default function SocialGrowth() {
     .normalize("NFKC")
     .trim()
     .toLowerCase();
-  const matchingPageKeywords = (pageKeywords?.terms ?? []).filter(item =>
-    item.keyword
-      .normalize("NFKC")
-      .toLowerCase()
-      .includes(normalizedPageKeywordSearch)
+  const matchingPageKeywords = pageKeywordTerms.filter(
+    item =>
+      item.keyword
+        .normalize("NFKC")
+        .toLowerCase()
+        .includes(normalizedPageKeywordSearch) &&
+      (pageKeywordFilter === "all" || item.termType === pageKeywordFilter)
   );
   const visiblePageKeywords =
     normalizedPageKeywordSearch || showAllPageKeywords
@@ -3188,6 +3224,111 @@ export default function SocialGrowth() {
                       hidden={activeProductTab !== "keywords"}
                     >
                       <VStack gap={3}>
+                        <Heading level={2}>
+                          {t("growth.pageKeywords.title")}
+                        </Heading>
+                        <Text type="supporting">
+                          {t("growth.pageKeywords.description")}
+                        </Text>
+                        <Card variant="blue" elevation="low" padding={4}>
+                          <VStack gap={4}>
+                            <HStack gap={4} wrap="wrap" vAlign="center">
+                              <VStack gap={1}>
+                                <Heading level={3}>
+                                  {t("growth.pageKeywords.snapshotTitle")}
+                                </Heading>
+                                <Text type="supporting">
+                                  {t("growth.pageKeywords.snapshotDescription")}
+                                </Text>
+                              </VStack>
+                              <Text type="supporting">
+                                {t("growth.pageKeywords.termCountContext", {
+                                  count: pageKeywords?.terms.length ?? 0,
+                                  total: pageKeywords?.availableTermCount ?? 0,
+                                })}
+                              </Text>
+                            </HStack>
+                            <Grid
+                              columns={{ minWidth: 220, max: 4 }}
+                              gap={4}
+                              align="stretch"
+                            >
+                              <VStack gap={2}>
+                                <Text type="supporting">
+                                  {t("growth.pageKeywords.captionCoverageMetric")}
+                                </Text>
+                                <Heading level={2}>
+                                  {pageKeywords
+                                    ? `${formatNumber(analyzedCaptionPostCount)} / ${formatNumber(analyzedPostCount)}`
+                                    : t("growth.valueUnknown")}
+                                </Heading>
+                                {captionCoveragePercent === null ? (
+                                  <Text type="supporting">
+                                    {t("growth.pageKeywords.coverageUnknown")}
+                                  </Text>
+                                ) : (
+                                  <ProgressBar
+                                    label={t("growth.pageKeywords.captionCoverageMetric")}
+                                    value={captionCoveragePercent}
+                                    max={100}
+                                    hasValueLabel
+                                    isLabelHidden
+                                    variant={
+                                      captionCoveragePercent >= 80
+                                        ? "success"
+                                        : "warning"
+                                    }
+                                  />
+                                )}
+                              </VStack>
+                              <VStack gap={2}>
+                                <Text type="supporting">
+                                  {t("growth.pageKeywords.termType.content_topic")}
+                                </Text>
+                                <Heading level={2}>
+                                  {formatNumber(
+                                    pageKeywords
+                                      ? pageKeywordTypeCounts.content_topic
+                                      : null
+                                  )}
+                                </Heading>
+                                <Text type="supporting">
+                                  {t("growth.pageKeywords.verifiedTopicMetric")}
+                                </Text>
+                              </VStack>
+                              <VStack gap={2}>
+                                <Text type="supporting">
+                                  {t("growth.pageKeywords.termType.publishing_hashtag")}
+                                </Text>
+                                <Heading level={2}>
+                                  {formatNumber(
+                                    pageKeywords
+                                      ? pageKeywordTypeCounts.publishing_hashtag
+                                      : null
+                                  )}
+                                </Heading>
+                                <Text type="supporting">
+                                  {t("growth.pageKeywords.productionOnlyMetric")}
+                                </Text>
+                              </VStack>
+                              <VStack gap={2}>
+                                <Text type="supporting">
+                                  {t("growth.pageKeywords.termType.knowledge_topic")}
+                                </Text>
+                                <Heading level={2}>
+                                  {formatNumber(
+                                    pageKeywords
+                                      ? pageKeywordTypeCounts.knowledge_topic
+                                      : null
+                                  )}
+                                </Heading>
+                                <Text type="supporting">
+                                  {t("growth.pageKeywords.hypothesisMetric")}
+                                </Text>
+                              </VStack>
+                            </Grid>
+                          </VStack>
+                        </Card>
                         <Card>
                           <VStack gap={3}>
                             <Heading level={3}>
@@ -3414,12 +3555,6 @@ export default function SocialGrowth() {
                             ) : null}
                           </VStack>
                         </Card>
-                        <Heading level={2}>
-                          {t("growth.pageKeywords.title")}
-                        </Heading>
-                        <Text type="supporting">
-                          {t("growth.pageKeywords.description")}
-                        </Text>
                         <Text type="supporting">
                           {t("growth.pageKeywords.analyzedPosts", {
                             count:
@@ -3472,14 +3607,57 @@ export default function SocialGrowth() {
                             })}
                           </Text>
                         ) : null}
-                        <TextInput
-                          label={t("growth.pageKeywords.search")}
-                          value={pageKeywordSearch}
-                          onChange={value => {
-                            setPageKeywordSearch(value);
-                            setShowAllPageKeywords(false);
-                          }}
-                        />
+                        <Grid
+                          columns={{ minWidth: 280, max: 2 }}
+                          gap={3}
+                          align="end"
+                        >
+                          <TextInput
+                            label={t("growth.pageKeywords.search")}
+                            value={pageKeywordSearch}
+                            onChange={value => {
+                              setPageKeywordSearch(value);
+                              setShowAllPageKeywords(false);
+                            }}
+                          />
+                          <SegmentedControl
+                            label={t("growth.pageKeywords.filter.label")}
+                            value={pageKeywordFilter}
+                            onChange={value => {
+                              setPageKeywordFilter(value as PageKeywordFilter);
+                              setShowAllPageKeywords(false);
+                            }}
+                            size="sm"
+                            layout="fill"
+                          >
+                            <SegmentedControlItem
+                              value="all"
+                              label={t("growth.pageKeywords.filter.all", {
+                                count: pageKeywordTerms.length,
+                              })}
+                            />
+                            <SegmentedControlItem
+                              value="content_topic"
+                              label={t(
+                                "growth.pageKeywords.filter.contentTopics",
+                                { count: pageKeywordTypeCounts.content_topic }
+                              )}
+                            />
+                            <SegmentedControlItem
+                              value="publishing_hashtag"
+                              label={t("growth.pageKeywords.filter.hashtags", {
+                                count: pageKeywordTypeCounts.publishing_hashtag,
+                              })}
+                            />
+                            <SegmentedControlItem
+                              value="knowledge_topic"
+                              label={t(
+                                "growth.pageKeywords.filter.knowledge",
+                                { count: pageKeywordTypeCounts.knowledge_topic }
+                              )}
+                            />
+                          </SegmentedControl>
+                        </Grid>
                         {visiblePageKeywords.length ? (
                           <Table
                             data={visiblePageKeywords.map(item => ({
@@ -3594,13 +3772,13 @@ export default function SocialGrowth() {
                           </Text>
                         )}
                         {!normalizedPageKeywordSearch &&
-                        (pageKeywords?.terms.length ?? 0) > 30 ? (
+                        matchingPageKeywords.length > 30 ? (
                           <Button
                             label={t(
                               showAllPageKeywords
                                 ? "growth.pageKeywords.showTop"
                                 : "growth.pageKeywords.showAll",
-                              { count: pageKeywords?.terms.length ?? 0 }
+                              { count: matchingPageKeywords.length }
                             )}
                             variant="secondary"
                             size="sm"

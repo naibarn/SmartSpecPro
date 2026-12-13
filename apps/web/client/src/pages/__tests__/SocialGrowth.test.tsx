@@ -661,6 +661,96 @@ describe("Social Growth page", () => {
     expect(screen.getByText("growth.memory.title")).toBeVisible();
   });
 
+  it("shows a visual Page signal summary and filters verified terms from hashtags", () => {
+    const pageResponse = apiState.pageQuery();
+    pageResponse.data.pageKeywords = {
+      analyzedPublishedPostCount: 10,
+      analyzedCaptionPostCount: 8,
+      postsWithoutCaptionCount: 2,
+      historyCapped: false,
+      termsCapped: false,
+      availableTermCount: 3,
+      topHashtags: [
+        {
+          id: "publishing_hashtag:homedecor",
+          keyword: "#homedecor",
+          postCount: 4,
+        },
+      ],
+      terms: [
+        {
+          id: "content_topic:family-recipes",
+          keyword: "family recipes",
+          normalizedKeyword: "family recipes",
+          kind: "keyword",
+          termType: "content_topic",
+          source: "verified_content_keyword",
+          postCount: 3,
+          products: [],
+          posts: [],
+          postsCapped: false,
+          agePerformance: [],
+          agePerformanceByContentType: [],
+        },
+        {
+          id: "publishing_hashtag:homedecor",
+          keyword: "#homedecor",
+          normalizedKeyword: "homedecor",
+          kind: "hashtag",
+          termType: "publishing_hashtag",
+          source: "caption_hashtag",
+          postCount: 4,
+          products: [],
+          posts: [],
+          postsCapped: false,
+          agePerformance: [],
+          agePerformanceByContentType: [],
+        },
+        {
+          id: "knowledge_topic:budget-meals",
+          keyword: "budget meals",
+          normalizedKeyword: "budget meals",
+          kind: "keyword",
+          termType: "knowledge_topic",
+          source: "hypothesis_knowledge_topic",
+          postCount: 1,
+          products: [],
+          posts: [],
+          postsCapped: false,
+          agePerformance: [],
+          agePerformanceByContentType: [],
+        },
+      ],
+    };
+
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.products");
+
+    expect(
+      screen.getByText("growth.pageKeywords.snapshotTitle")
+    ).toBeVisible();
+    expect(screen.getByText("8 / 10")).toBeVisible();
+    expect(
+      screen.getByRole("progressbar", {
+        name: "growth.pageKeywords.captionCoverageMetric",
+      })
+    ).toBeVisible();
+
+    fireEvent.click(
+      screen.getByRole("radio", {
+        name: "growth.pageKeywords.filter.hashtags",
+      })
+    );
+    const termTable = screen.getAllByRole("table").at(-1)!;
+    expect(within(termTable).getByText("#homedecor")).toBeVisible();
+    expect(
+      within(termTable).queryByText("family recipes")
+    ).not.toBeInTheDocument();
+    expect(
+      within(termTable).queryByText("budget meals")
+    ).not.toBeInTheDocument();
+  });
+
   it("offers a retry when a Page-specific tab cannot load its data", () => {
     const refetch = vi.fn();
     apiState.pageQuery.mockReturnValue({
