@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-13T06:24:04Z",
+  "source_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+  "target": "legacy-debian-dev",
+  "status": "PARTIAL",
+  "performed": [
+    "Confirmed /login, /healthz, and the /social/growth SPA route return HTTP 200 after deployment.",
+    "Confirmed deployment health and matching web/worker runtime revisions through the release controller."
+  ],
+  "not_tested": [
+    "Authenticated Social Growth UI and Page API data reconciliation.",
+    "Reconciliation against an available Facebook Professional Dashboard or Meta Business Suite CSV export.",
+    "Reconciliation against verified production publishing metadata."
+  ],
+  "reason": "This session did not include an authenticated target Page session, source API result, CSV export, or verified production metadata artifact to reconcile.",
+  "side_effects": {
+    "social_content_published": false,
+    "paid_media_created": false
+  },
+  "next_action": "Run the three-way source/API, available CSV, and verified production metadata reconciliation in an authorized target Page session; preserve unavailable facts as unknown."
+}

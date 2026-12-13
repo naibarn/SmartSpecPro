@@ -4,9 +4,9 @@
 - Disposition: `ACTIVE_CANONICAL` (HIGH)
 - Lifecycle: `WORKING`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
-- Requirements: 0 pass / 27 unresolved of 27
-- Next action: Continue Section 06 to complete existing Social Growth UI, scoped tests, mapped DEV release and acceptance; actual authenticated Meta Page/CSV evidence remains conditional on authorized data availability.
-- Manifest generation: 15
+- Requirements: 1 pass / 26 unresolved of 27
+- Next action: Continue Section 06 with mapped legacy-debian-dev release and runtime verification; preserve real Page, CSV, and authenticated-session gaps if unavailable.
+- Manifest generation: 19
 
 ## Source-declared status and relationship claims
 

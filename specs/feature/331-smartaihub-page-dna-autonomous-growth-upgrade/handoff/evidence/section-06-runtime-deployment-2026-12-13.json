@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-13T06:20:28.764624Z",
+  "source_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+  "canonical_ref": "refs/heads/main",
+  "target": {
+    "id": "legacy-debian-dev",
+    "domain": "smartaihub.app",
+    "logical_environment": "development",
+    "application": "legacy-smartspec",
+    "runtime": "debian-systemd",
+    "service": "smartspec-web.service",
+    "companion_worker": "smartspec-node-worker.service",
+    "port": 3000,
+    "database": "smartspec",
+    "controller": "linux-fullstack-immutable"
+  },
+  "command": "pnpm run release:web:linux -- --target legacy-debian-dev --required-integrated-revision 89e700504f0d5beae73c0834761dfc0f829ae63d",
+  "build": {
+    "status": "BUILD_PASSED",
+    "scope": "canonical web production bundle and immutable Linux backend packaging",
+    "database_migrations_run": false
+  },
+  "promotion": {
+    "status": "DEPLOYED_VERIFIED",
+    "release_id": "smartspec-web-89e700504f0d5beae73c0834761dfc0f829ae63d-3c43cb24c22a",
+    "generation": 938,
+    "artifact_digest": "sha256:c7629584ab4b740fd2d000fe4e3cc946f1166c859b32a662db88bee44fa29b21"
+  },
+  "runtime_verification": {
+    "status": "HEALTHY",
+    "web_service": "smartspec-web.service",
+    "web_runtime_revision": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+    "worker_service": "smartspec-node-worker.service",
+    "worker_runtime_revision": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+    "health_http": 200,
+    "anonymous_diagnostics_http": 403
+  },
+  "release_status_after_promotion": {
+    "canonical_revision": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+    "backend_runtime_revision": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+    "target_matches_release": true,
+    "is_current_canonical": true
+  },
+  "public_probes": {
+    "observed_at": "2026-12-13T06:24:04Z",
+    "login_http": 200,
+    "health_http": 200,
+    "social_growth_route": "/social/growth",
+    "social_growth_route_http": 200,
+    "note": "HTTP route checks only; they do not exercise an authenticated Social Growth session."
+  }
+}
