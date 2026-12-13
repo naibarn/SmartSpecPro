@@ -3390,7 +3390,13 @@ async def _generate_video_async(task_id: str, user_id: str, request_data: dict):
                 task.completed_at = datetime.utcnow()
                 await db.commit()
                 logger.info("generate_video_task_completed_immediate", task_id=task_id, external_task_id=external_task_id)
-                return {"status": "completed", "task_id": task_id, "external_task_id": external_task_id, "result_url": task.result_url}
+                return {
+                    "status": "completed",
+                    "task_id": task_id,
+                    "external_task_id": external_task_id,
+                    "provider": response.provider,
+                    "result_url": task.result_url,
+                }
 
             await db.commit()
             if response.provider == "wavespeed_ai":
@@ -3398,7 +3404,12 @@ async def _generate_video_async(task_id: str, user_id: str, request_data: dict):
             if response.provider == "magnific":
                 _enqueue_magnific_poll(task_id, _get_magnific_poll_policy(request.model)["initial"])
             logger.info("generate_video_task_submitted", task_id=task_id, external_task_id=external_task_id)
-            return {"status": "submitted", "task_id": task_id, "external_task_id": external_task_id}
+            return {
+                "status": "submitted",
+                "task_id": task_id,
+                "external_task_id": external_task_id,
+                "provider": response.provider,
+            }
 
         except Exception as e:
             logger.error("generate_video_task_failed", task_id=task_id, error=str(e))

@@ -1,4 +1,4 @@
-import { getCachedPreferredInternalToken, getCachedPythonBackendUrl } from "./appRuntimeConfig";
+import { getCachedPythonBackendUrl, getCachedPythonProviderPollToken } from "./appRuntimeConfig";
 import type { ProviderPollClient, ProviderPollObservation } from "./providerPollerService";
 
 /**
@@ -16,7 +16,7 @@ export function createPythonProviderPollClient(provider: string): ProviderPollCl
           method: "POST",
           headers: {
             "content-type": "application/json",
-            "x-proxy-token": getCachedPreferredInternalToken(),
+            "x-proxy-token": getCachedPythonProviderPollToken(),
           },
           body: JSON.stringify({
             provider,
@@ -25,7 +25,22 @@ export function createPythonProviderPollClient(provider: string): ProviderPollCl
           }),
           signal: controller.signal,
         });
-        if (!response.ok) throw new Error(`PYTHON_PROVIDER_POLL_HTTP_${response.status}`);
+        if (!response.ok) {
+          const retryAfterHeader = Number(response.headers.get("retry-after"));
+          const retryAfterMs = Number.isFinite(retryAfterHeader) && retryAfterHeader > 0
+            ? Math.min(15 * 60_000, retryAfterHeader * 1_000)
+            : response.status === 429
+              ? 60_000
+              : 30_000;
+          if (response.status === 401 || response.status === 403 || response.status === 429 || response.status >= 500) {
+            return {
+              status: "pending",
+              providerStatus: `poll_http_${response.status}`,
+              retryAfterMs,
+            };
+          }
+          throw new Error(`PYTHON_PROVIDER_POLL_HTTP_${response.status}`);
+        }
         const body = await response.json() as Record<string, unknown>;
         const status = body.status;
         if (status === "pending") {
@@ -48,6 +63,11 @@ export function createPythonProviderPollClient(provider: string): ProviderPollCl
           status: "unknown",
           reason: typeof body.reason === "string" ? body.reason.slice(0, 500) : "provider_poll_invalid_response",
         };
+      } catch (error) {
+        if (error instanceof Error && (error.name === "AbortError" || /fetch failed|network|connection/i.test(error.message))) {
+          return { status: "pending", providerStatus: "poll_transport_retry", retryAfterMs: 30_000 };
+        }
+        throw error;
       } finally {
         clearTimeout(timeout);
       }

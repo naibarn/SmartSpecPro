@@ -110,6 +110,7 @@ async def test_generate_video_async_persists_sanitized_wavespeed_submission_and_
         "status": "submitted",
         "task_id": task.id,
         "external_task_id": "ws-pred-123",
+        "provider": "wavespeed_ai",
     }
     assert task.task_id == "ws-pred-123"
     assert task.result_data["submission"]["provider"] == "wavespeed_ai"

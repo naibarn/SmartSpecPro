@@ -187,6 +187,11 @@ export function getCachedPreferredInternalToken(): string {
   );
 }
 
+/** Token required by Python's private provider-poll endpoint. */
+export function getCachedPythonProviderPollToken(): string {
+  return process.env.SMARTSPEC_PROXY_TOKEN || runtimeConfigCache.proxyToken || "";
+}
+
 export function getCachedMcpServerToken(): string {
   return (
     runtimeConfigCache.mcpServerToken
