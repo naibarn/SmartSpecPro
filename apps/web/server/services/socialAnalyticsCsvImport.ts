@@ -35,6 +35,7 @@ export type ParsedSocialAnalyticsCsvRow = {
   permalink: string | null;
   publishedAtRaw: string | null;
   publishedAt: string | null;
+  contentText: string | null;
   observedAtRaw: string | null;
   observedAt: string | null;
   contentType: string | null;
@@ -57,6 +58,7 @@ type CsvColumnKind =
   | "publishedAt"
   | "publishedDate"
   | "publishedTime"
+  | "contentText"
   | "observedAt"
   | "contentType"
   | "metric";
@@ -189,6 +191,15 @@ const HEADER_ALIASES: Record<Exclude<CsvColumnKind, "metric">, Set<string>> = {
   ]),
   publishedDate: new Set(["publish_date", "published_date", "date_published"]),
   publishedTime: new Set(["publish_time", "published_time", "time_published"]),
+  contentText: new Set([
+    "caption",
+    "post_caption",
+    "post_text",
+    "post_message",
+    "message",
+    "description",
+    "title",
+  ]),
   observedAt: new Set([
     "report_date",
     "reporting_date",
@@ -609,6 +620,7 @@ export function parseSocialAnalyticsCsv(input: {
         ? [publishDate, publishTime].filter(Boolean).join(" ")
         : null);
     const observedAtRaw = getColumnValue(record, indexFor("observedAt"));
+    const contentText = getColumnValue(record, indexFor("contentText"));
     const publishedAt = parseTimestamp(publishedAtRaw, input.originalTimezone);
     const observedAt = parseTimestamp(observedAtRaw, input.originalTimezone);
     const rowLevelPeriod = inferPeriodFromValue(observedAtRaw);
@@ -658,6 +670,7 @@ export function parseSocialAnalyticsCsv(input: {
       permalink,
       publishedAtRaw,
       publishedAt,
+      contentText,
       observedAtRaw,
       observedAt,
       contentType: normalizedContentType(
@@ -719,6 +732,7 @@ export type SocialCsvIdentityCandidate = {
   providerVideoIds: string[];
   permalinks: string[];
   publishedAt?: string | null;
+  identityOrigin?: "page_record" | "csv_post_id";
 };
 
 export type SocialCsvIdentityIndex = {
@@ -763,6 +777,11 @@ export function buildSocialCsvIdentityIndex(
             ...new Set([...existing.permalinks, ...candidate.permalinks]),
           ],
           publishedAt: existing.publishedAt ?? candidate.publishedAt,
+          identityOrigin:
+            existing.identityOrigin === "page_record" ||
+            candidate.identityOrigin === "page_record"
+              ? "page_record"
+              : (existing.identityOrigin ?? candidate.identityOrigin),
         }
       : {
           ...candidate,
@@ -789,6 +808,31 @@ export function buildSocialCsvIdentityIndex(
     }
   }
   return index;
+}
+
+export function buildSocialCsvImportIdentityIndex(
+  pageCandidates: SocialCsvIdentityCandidate[],
+  csvRows: Array<
+    Pick<
+      ParsedSocialAnalyticsCsvRow,
+      "postId" | "videoId" | "permalink" | "publishedAt"
+    >
+  >
+): SocialCsvIdentityIndex {
+  const csvCandidates = csvRows.flatMap(row =>
+    row.postId && row.postId.length <= 255
+      ? [
+          {
+            providerPostId: row.postId,
+            providerVideoIds: row.videoId ? [row.videoId] : [],
+            permalinks: row.permalink ? [row.permalink] : [],
+            publishedAt: row.publishedAt,
+            identityOrigin: "csv_post_id" as const,
+          },
+        ]
+      : []
+  );
+  return buildSocialCsvIdentityIndex([...pageCandidates, ...csvCandidates]);
 }
 
 export function reconcileSocialAnalyticsCsvRowWithIndex(

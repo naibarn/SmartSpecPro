@@ -149,6 +149,48 @@ function createFixtureDb(strategyRows?: unknown[][]) {
     firstDate: "2026-12-10",
     lastCapturedAt: now,
   };
+  const csvObservation = {
+    providerPostId: "fb-post-1",
+    sourceType: "meta_csv",
+    captureKind: "import",
+    ageCheckpoint: null,
+    capturedAt: new Date("2026-12-10T09:00:00.000Z"),
+    importedAt: new Date("2026-12-10T09:00:00.000Z"),
+    sourceFileDigest: "tea-export-digest",
+    sourceFileName: "tea-export.csv",
+    sourceDefinition: {
+      contentText: "How I make tea",
+      contentType: "reel",
+      publishedAt: publishedAt.toISOString(),
+      permalink: "https://www.facebook.com/page/posts/fb-post-1",
+    },
+    metrics: {
+      revenue: {
+        canonicalName: "revenue",
+        rawHeader: "Revenue THB",
+        value: 150,
+        unit: "THB",
+        period: "lifetime",
+        status: "available",
+      },
+      watch: {
+        canonicalName: "average_watch_time",
+        rawHeader: "Average watch time",
+        value: 45,
+        unit: "seconds_or_source_unit",
+        period: "lifetime",
+        status: "available",
+      },
+      duration: {
+        canonicalName: "duration",
+        rawHeader: "Video duration",
+        value: 30,
+        unit: "seconds_or_source_unit",
+        period: "unspecified",
+        status: "available",
+      },
+    },
+  };
   const run = {
     id: "run-1",
     productId: "product-1",
@@ -262,41 +304,9 @@ function createFixtureDb(strategyRows?: unknown[][]) {
               shares_count: { value: 2, status: "available" },
             },
           },
-          {
-            providerPostId: "fb-post-1",
-            sourceType: "meta_csv",
-            captureKind: "import",
-            ageCheckpoint: null,
-            capturedAt: new Date("2026-12-10T09:00:00.000Z"),
-            importedAt: new Date("2026-12-10T09:00:00.000Z"),
-            metrics: {
-              revenue: {
-                canonicalName: "revenue",
-                rawHeader: "Revenue THB",
-                value: 150,
-                unit: "THB",
-                period: "lifetime",
-                status: "available",
-              },
-              watch: {
-                canonicalName: "average_watch_time",
-                rawHeader: "Average watch time",
-                value: 45,
-                unit: "seconds_or_source_unit",
-                period: "lifetime",
-                status: "available",
-              },
-              duration: {
-                canonicalName: "duration",
-                rawHeader: "Video duration",
-                value: 30,
-                unit: "seconds_or_source_unit",
-                period: "unspecified",
-                status: "available",
-              },
-            },
-          },
+          csvObservation,
         ],
+        [csvObservation],
       ],
     ],
     [tables.marketplaceAutoReviewRuns, [[run], [run]]],
@@ -407,6 +417,22 @@ describe("Social Growth Page read model service", () => {
     expect(result.dna.observed.supplementalPerformance).toMatchObject({
       watchTimeToDurationRatio: { value: 1.5 },
       nonFollowerShare: { value: null, availability: "unavailable" },
+    });
+    const csvPerformance = result.dna.observed.csvPerformance;
+    expect(csvPerformance?.importedPosts).toBe(1);
+    expect(csvPerformance?.sourceFiles).toHaveLength(1);
+    expect(csvPerformance?.sourceFiles[0]).toMatchObject({
+      name: "tea-export.csv",
+      rows: 1,
+    });
+    expect(csvPerformance?.posts).toHaveLength(1);
+    expect(csvPerformance?.posts[0]).toMatchObject({
+      providerPostId: "fb-post-1",
+      title: "How I make tea",
+      metrics: {
+        average_watch_time: { value: 45 },
+        revenue: { value: 150 },
+      },
     });
     expect(result.dna.observed.performanceCohorts).toEqual(
       expect.arrayContaining([

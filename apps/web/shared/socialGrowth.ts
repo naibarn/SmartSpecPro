@@ -37,11 +37,18 @@ export const socialGrowthStrategySchema = z.object({
   contentMixPreferences: z
     .record(z.string().trim().min(1).max(80), z.number().min(0).max(1))
     .default({}),
-  naturalProductIntegration: z.string().trim().max(1200).nullable().default(null),
-  growthCommerceWeighting: z.object({
-    growth: z.number().min(0).max(100).default(70),
-    commerce: z.number().min(0).max(100).default(30),
-  }).default({ growth: 70, commerce: 30 }),
+  naturalProductIntegration: z
+    .string()
+    .trim()
+    .max(1200)
+    .nullable()
+    .default(null),
+  growthCommerceWeighting: z
+    .object({
+      growth: z.number().min(0).max(100).default(70),
+      commerce: z.number().min(0).max(100).default(30),
+    })
+    .default({ growth: 70, commerce: 30 }),
   ownerInstructions: z.string().trim().max(2000).nullable().default(null),
   positioning: z.string().trim().max(1200).nullable().default(null),
   primaryContentCategories: z
@@ -214,27 +221,34 @@ export const socialGrowthDailyPlanRequestSchema = z.object({
   horizonDays: z.number().int().min(1).max(3).default(3),
 });
 
-export const socialGrowthApproveDailyPlanDaySchema = z.object({
-  pageId: z.number().int().positive(),
-  planId: z.string().uuid(),
-  localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
-  actionIds: z.array(z.string().uuid()).min(1).max(10).optional(),
-  requestId: z.string().uuid(),
-}).superRefine((input, ctx) => {
-  if (input.actionIds && new Set(input.actionIds).size !== input.actionIds.length) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["actionIds"],
-      message: "Selected action IDs must be unique",
-    });
-  }
-});
+export const socialGrowthApproveDailyPlanDaySchema = z
+  .object({
+    pageId: z.number().int().positive(),
+    planId: z.string().uuid(),
+    localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+    actionIds: z.array(z.string().uuid()).min(1).max(10).optional(),
+    requestId: z.string().uuid(),
+  })
+  .superRefine((input, ctx) => {
+    if (
+      input.actionIds &&
+      new Set(input.actionIds).size !== input.actionIds.length
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["actionIds"],
+        message: "Selected action IDs must be unique",
+      });
+    }
+  });
 
 export const socialGrowthDailyPlanDayApprovalResultSchema = z.object({
   localDate: z.string(),
   submitted: z.number().int().nonnegative(),
   reused: z.number().int().nonnegative(),
-  blocked: z.array(z.object({ productName: z.string().nullable(), reason: z.string() })),
+  blocked: z.array(
+    z.object({ productName: z.string().nullable(), reason: z.string() })
+  ),
 });
 
 export const socialGrowthAutomationSettingsSchema = z
@@ -281,8 +295,14 @@ export const socialGrowthCreativeDirectionSchema = z.object({
     .array(z.string().trim().min(1).max(160))
     .max(30)
     .default([]),
-  seriesPreferences: z.array(z.string().trim().min(1).max(160)).max(30).default([]),
-  characterPreferences: z.array(z.string().trim().min(1).max(160)).max(30).default([]),
+  seriesPreferences: z
+    .array(z.string().trim().min(1).max(160))
+    .max(30)
+    .default([]),
+  characterPreferences: z
+    .array(z.string().trim().min(1).max(160))
+    .max(30)
+    .default([]),
 });
 
 export const socialGrowthAutoReviewContextSchema = z.object({
@@ -508,6 +528,74 @@ export type SocialGrowthMetricDistribution = {
   source: string;
 };
 
+export type SocialGrowthCsvMetricName =
+  | "views"
+  | "reach"
+  | "impressions"
+  | "reactions"
+  | "comments"
+  | "shares"
+  | "saves"
+  | "watch_time"
+  | "average_watch_time"
+  | "follows"
+  | "revenue"
+  | "duration";
+
+export type SocialGrowthCsvPostMetric = {
+  value: number | null;
+  unit: string;
+  period: string;
+  rawHeader: string;
+  status: "available" | "missing" | "invalid";
+};
+
+export type SocialGrowthCsvPostPerformance = {
+  providerPostId: string;
+  title: string | null;
+  permalink: string | null;
+  publishedAt: string | null;
+  contentType: string | null;
+  importedAt: string | null;
+  sourceFileName: string | null;
+  metrics: Partial<
+    Record<SocialGrowthCsvMetricName, SocialGrowthCsvPostMetric>
+  >;
+};
+
+export type SocialGrowthCsvPerformanceCohort = {
+  contentType: string;
+  postCount: number;
+  metrics: Partial<
+    Record<SocialGrowthCsvMetricName, SocialGrowthMetricDistribution[]>
+  >;
+};
+
+export type SocialGrowthCsvHashtagCohort = {
+  hashtag: string;
+  postCount: number;
+  followsPer1000Views: SocialGrowthMetricDistribution[];
+  contentTypeCohorts: SocialGrowthCsvPerformanceCohort[];
+  metrics: Partial<
+    Record<SocialGrowthCsvMetricName, SocialGrowthMetricDistribution[]>
+  >;
+};
+
+export type SocialGrowthCsvPerformanceReport = {
+  importedPosts: number;
+  sourceFiles: Array<{
+    name: string | null;
+    importedAt: string | null;
+    digest: string | null;
+    rows: number;
+  }>;
+  publishedAt: { from: string | null; to: string | null };
+  captionPosts: number;
+  posts: SocialGrowthCsvPostPerformance[];
+  contentTypeCohorts: SocialGrowthCsvPerformanceCohort[];
+  hashtagCohorts: SocialGrowthCsvHashtagCohort[];
+};
+
 export type SocialPageDnaDimension = {
   status: "available" | "partial" | "unknown" | "unavailable";
   confidence: "high" | "medium" | "low" | "unavailable";
@@ -542,7 +630,10 @@ export type SocialGrowthPerformanceCohort = {
   eligiblePosts: number;
   snapshotPosts: number;
   coverage: number | null;
-  metrics: Record<"views" | "likes" | "comments" | "shares", SocialGrowthMetric>;
+  metrics: Record<
+    "views" | "likes" | "comments" | "shares",
+    SocialGrowthMetric
+  >;
 };
 
 export type SocialGrowthAgeWindowPerformance = {
@@ -604,6 +695,7 @@ export type SocialPageDnaObserved = {
     followsPer1000Views: SocialGrowthMetric;
     nonFollowerShare: SocialGrowthMetric;
   };
+  csvPerformance?: SocialGrowthCsvPerformanceReport;
   content: {
     publishedPosts: number;
     snapshotPosts: number;
@@ -618,7 +710,12 @@ export type SocialPageDnaObserved = {
     unknownAttributionPosts: number;
     metadataCoverage: Record<
       string,
-      { verified: number; hypothesis: number; unknown: number; eligible: number }
+      {
+        verified: number;
+        hypothesis: number;
+        unknown: number;
+        eligible: number;
+      }
     >;
   };
   evidence: Array<{

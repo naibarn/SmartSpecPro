@@ -27,10 +27,7 @@ import { socialGrowthPageKeywordResearchResultSchema } from "../../../shared/soc
 import { getDb } from "../../db";
 import { listSocialAnalyticsPages } from "../socialAnalyticsService";
 import { getSocialGrowthPage } from "../socialGrowthService";
-import {
-  getSkillByIdAsync,
-  syncSingleSkillIfChanged,
-} from "../skillRegistry";
+import { getSkillByIdAsync, syncSingleSkillIfChanged } from "../skillRegistry";
 import { startSkillTask } from "../skillExecutor";
 import {
   matchTrackedProductKeywords,
@@ -286,15 +283,27 @@ function isCategoryMatch(
 }
 
 const PAGE_TERM_ALIASES: Record<string, string[]> = {
-  "ตกแต่งบ้าน": ["ของแต่งบ้าน", "home decor", "home decoration", "decoration", "decor"],
-  "ของแต่งบ้าน": ["ตกแต่งบ้าน", "home decor", "home decoration", "decoration", "decor"],
+  ตกแต่งบ้าน: [
+    "ของแต่งบ้าน",
+    "home decor",
+    "home decoration",
+    "decoration",
+    "decor",
+  ],
+  ของแต่งบ้าน: [
+    "ตกแต่งบ้าน",
+    "home decor",
+    "home decoration",
+    "decoration",
+    "decor",
+  ],
   "home decoration": ["ตกแต่งบ้าน", "ของแต่งบ้าน", "home decor"],
   "christmas decor": ["คริสต์มาส", "christmas", "home decor", "decoration"],
-  "คริสต์มาส": ["christmas"],
-  "ไฟคริสต์มาส": ["christmas lights", "christmas lighting"],
-  "ต้นคริสต์มาส": ["christmas tree"],
-  "ไฟโซล่า": ["solar light", "solar garden"],
-  "ไฟประดับ": ["string light", "decorative light"],
+  คริสต์มาส: ["christmas"],
+  ไฟคริสต์มาส: ["christmas lights", "christmas lighting"],
+  ต้นคริสต์มาส: ["christmas tree"],
+  ไฟโซล่า: ["solar light", "solar garden"],
+  ไฟประดับ: ["string light", "decorative light"],
 };
 
 function normalizeMatchText(value: string) {
@@ -318,7 +327,9 @@ function termMatchesProduct(term: string, productText: string) {
     const normalizedAlias = normalizeMatchText(alias);
     if (normalizedProduct.includes(normalizedAlias)) return true;
     const words = normalizedAlias.split(" ").filter(word => word.length > 2);
-    return words.length > 1 && words.every(word => normalizedProduct.includes(word));
+    return (
+      words.length > 1 && words.every(word => normalizedProduct.includes(word))
+    );
   });
 }
 
@@ -327,17 +338,27 @@ function pageTermMatchesProduct(input: {
   product: ProductRow;
   trackedKeywords: string[];
 }) {
-  const productText = [input.product.productName, input.product.brand ?? "", input.product.productCategory ?? ""].join(" ");
+  const productText = [
+    input.product.productName,
+    input.product.brand ?? "",
+    input.product.productCategory ?? "",
+  ].join(" ");
   const matched = new Map<string, string>();
   for (const term of input.terms) {
     if (termMatchesProduct(term, productText)) {
       matched.set(normalizeMatchText(term), term.replace(/^#+/u, "").trim());
     }
   }
-  const normalizedTracked = new Set(input.trackedKeywords.map(normalizeMatchText));
+  const normalizedTracked = new Set(
+    input.trackedKeywords.map(normalizeMatchText)
+  );
   for (const term of input.terms) {
     const aliases = PAGE_TERM_ALIASES[normalizeMatchText(term)] ?? [];
-    if ([term, ...aliases].some(alias => normalizedTracked.has(normalizeMatchText(alias)))) {
+    if (
+      [term, ...aliases].some(alias =>
+        normalizedTracked.has(normalizeMatchText(alias))
+      )
+    ) {
       matched.set(normalizeMatchText(term), term.replace(/^#+/u, "").trim());
     }
   }
@@ -376,7 +397,10 @@ export function classifySocialGrowthProductOpportunity(input: {
   } else if (input.categorySaturation?.status === "saturated") {
     recommendation = "reduce_category_output";
     rationale.push("category_overproduced_low_performance");
-  } else if (input.inventoryState === "new_to_page" && input.suitability === "strong_match") {
+  } else if (
+    input.inventoryState === "new_to_page" &&
+    input.suitability === "strong_match"
+  ) {
     recommendation = "try_new_product";
     rationale.push("no_linked_page_history");
   } else if (input.suitability !== "strong_match") {
@@ -387,7 +411,11 @@ export function classifySocialGrowthProductOpportunity(input: {
     rationale.push("reuse_with_new_angle");
   }
   if (input.suitability === "strong_match") {
-    rationale.push(input.matchingPageTerms?.length ? "matches_page_keywords" : "category_matches_strategy");
+    rationale.push(
+      input.matchingPageTerms?.length
+        ? "matches_page_keywords"
+        : "category_matches_strategy"
+    );
   } else if (input.suitability === "possible_match") {
     rationale.push("category_limited_evidence");
   } else {
@@ -506,13 +534,18 @@ export async function listSocialGrowthProductOpportunities(input: {
   );
   const trackedRows = products.length
     ? await db
-        .select({ productId: socialGrowthTrackedProductKeywords.productId, keyword: socialGrowthTrackedProductKeywords.keyword })
+        .select({
+          productId: socialGrowthTrackedProductKeywords.productId,
+          keyword: socialGrowthTrackedProductKeywords.keyword,
+        })
         .from(socialGrowthTrackedProductKeywords)
-        .where(and(
-          eq(socialGrowthTrackedProductKeywords.tenantId, input.tenantId),
-          eq(socialGrowthTrackedProductKeywords.pageId, input.pageId),
-          eq(socialGrowthTrackedProductKeywords.status, "active"),
-        ))
+        .where(
+          and(
+            eq(socialGrowthTrackedProductKeywords.tenantId, input.tenantId),
+            eq(socialGrowthTrackedProductKeywords.pageId, input.pageId),
+            eq(socialGrowthTrackedProductKeywords.status, "active")
+          )
+        )
     : [];
   const trackedByProduct = new Map<string, string[]>();
   for (const row of trackedRows) {
@@ -531,7 +564,8 @@ export async function listSocialGrowthProductOpportunities(input: {
     });
     const matchingTermRows = pageTerms.filter(term =>
       matchingPageTerms.some(
-        matched => normalizeMatchText(matched) === normalizeMatchText(term.keyword)
+        matched =>
+          normalizeMatchText(matched) === normalizeMatchText(term.keyword)
       )
     );
     const categorySuitability = isCategoryMatch(
@@ -539,7 +573,9 @@ export async function listSocialGrowthProductOpportunities(input: {
       preferences,
       []
     );
-    const suitability = matchingPageTerms.length ? "strong_match" : categorySuitability;
+    const suitability = matchingPageTerms.length
+      ? "strong_match"
+      : categorySuitability;
     const categoryCohorts = page.dna.observed.performanceCohorts.filter(
       (cohort: SocialGrowthPerformanceCohort) =>
         cohort.dimension === "productCategory" &&
@@ -584,8 +620,7 @@ export async function listSocialGrowthProductOpportunities(input: {
     )
       ? agePerformanceCohorts.some(
           cohort =>
-            cohort.coverage !== 1 &&
-            cohort.metrics.views.sampleCount > 0
+            cohort.coverage !== 1 && cohort.metrics.views.sampleCount > 0
         )
         ? "partial"
         : "available"
@@ -827,10 +862,11 @@ export async function startSocialGrowthPageKeywordResearch(input: {
     .map(term => ({ topic: term.keyword, postCount: term.postCount }));
   const strategy = page.growthStrategy.strategy;
   const performanceEvidence = page.pageKeywords.terms
-    .filter(term =>
-      term.termType === "publishing_hashtag" ||
-      (term.termType === "content_topic" &&
-        term.source === "verified_content_keyword")
+    .filter(
+      term =>
+        term.termType === "publishing_hashtag" ||
+        (term.termType === "content_topic" &&
+          term.source === "verified_content_keyword")
     )
     .flatMap(term => [
       ...term.agePerformance.map(cohort => ({
@@ -857,6 +893,49 @@ export async function startSocialGrowthPageKeywordResearch(input: {
       })),
     ])
     .slice(0, 50);
+  const csvHashtagPerformance = page.pageKeywords.terms
+    .flatMap(term => {
+      const csv = term.csvPerformance;
+      if (!csv) return [];
+      return [
+        ...(csv.metrics.views ?? []).map(views => ({
+          termType: term.termType,
+          term: term.keyword,
+          contentType: null,
+          source: "meta_csv",
+          metric: "median_views_per_post",
+          period: views.period,
+          median: views.median,
+          sampleCount: views.sampleCount,
+          eligibleCount: views.eligibleCount,
+        })),
+        ...csv.contentTypeCohorts.flatMap(cohort =>
+          (cohort.metrics.views ?? []).map(views => ({
+            termType: term.termType,
+            term: term.keyword,
+            contentType: cohort.contentType,
+            source: "meta_csv",
+            metric: "median_views_per_post",
+            period: views.period,
+            median: views.median,
+            sampleCount: views.sampleCount,
+            eligibleCount: views.eligibleCount,
+          }))
+        ),
+        ...csv.followsPer1000Views.map(rate => ({
+          termType: term.termType,
+          term: term.keyword,
+          contentType: null,
+          source: "meta_csv",
+          metric: "median_follows_per_1000_views",
+          period: rate.period,
+          median: rate.median,
+          sampleCount: rate.sampleCount,
+          eligibleCount: rate.eligibleCount,
+        })),
+      ];
+    })
+    .slice(0, 80);
 
   const syncResult = await syncSingleSkillIfChanged(
     PAGE_KEYWORD_RESEARCH_SKILL_ID
@@ -897,8 +976,9 @@ export async function startSocialGrowthPageKeywordResearch(input: {
       verifiedContentTopics: seedContentTopics,
       publishingHashtagFrequency: seedHashtags,
       ageMatchedPerformance: performanceEvidence,
+      csvHashtagPerformance,
     })}`,
-    "Use age-matched performance only with its age window and sample/eligible counts. Do not infer audience interest, demand, external trends, search volume, sales, popularity, or performance from hashtag frequency or from this LLM task. All recommendations are hypotheses.",
+    "Use age-matched performance only with its age window and sample/eligible counts. Use CSV performance only with its source, metric period, sample/eligible counts, and compatible post type. Never pool mismatched periods or label lifetime totals as historical age snapshots. Treat performance as an observed association, not a cause or proof of audience demand. Do not infer audience interest, demand, external trends, search volume, sales, or popularity from hashtag frequency or from this LLM task. All recommendations are hypotheses.",
     "Do not require an existing product. Do not repeat any seed hashtag or verified content topic. Return at most 12 useful, distinct product-search keywords or publishing hashtags. Hashtags must be a single token beginning with #; keywords may contain spaces.",
     'Return only one JSON object with this exact shape: {"recommendations":[{"term":"...","kind":"keyword|hashtag","rationale":"..."}]}',
   ].join("\n");
@@ -917,6 +997,7 @@ export async function startSocialGrowthPageKeywordResearch(input: {
         topHashtags: seedHashtags,
         seedContentTopics,
         ageMatchedPerformance: performanceEvidence,
+        csvHashtagPerformance,
         analyzedPublishedPostCount:
           page.pageKeywords.analyzedPublishedPostCount,
         historyCapped: page.pageKeywords.historyCapped,
@@ -1347,8 +1428,8 @@ export async function listSocialGrowthTrackedProductKeywords(input: {
       and(
         eq(socialGrowthTrackedProductKeywords.tenantId, input.tenantId),
         eq(socialGrowthTrackedProductKeywords.pageId, input.pageId),
-        eq(socialGrowthTrackedProductKeywords.productId, input.productId),
-      ),
+        eq(socialGrowthTrackedProductKeywords.productId, input.productId)
+      )
     )
     .orderBy(desc(socialGrowthTrackedProductKeywords.updatedAt));
   const keywords: TrackedProductKeyword[] = keywordRows.map(row => ({
@@ -1376,8 +1457,8 @@ export async function listSocialGrowthTrackedProductKeywords(input: {
       and(
         eq(socialPosts.tenantId, input.tenantId),
         eq(socialPosts.pageId, input.pageId),
-        eq(socialPosts.status, "published"),
-      ),
+        eq(socialPosts.status, "published")
+      )
     )
     .orderBy(desc(socialPosts.publishedAt), desc(socialPosts.id))
     .limit(5_001);
@@ -1389,8 +1470,8 @@ export async function listSocialGrowthTrackedProductKeywords(input: {
     new Set(
       boundedPosts
         .map(post => textValue(jsonRecord(post.metadata).autoReviewRunId))
-        .filter((runId): runId is string => Boolean(runId)),
-    ),
+        .filter((runId): runId is string => Boolean(runId))
+    )
   );
   const runs = runIds.length
     ? await db
@@ -1403,8 +1484,8 @@ export async function listSocialGrowthTrackedProductKeywords(input: {
           and(
             eq(marketplaceAutoReviewRuns.tenantId, input.tenantId),
             eq(marketplaceAutoReviewRuns.userId, input.userId),
-            inArray(marketplaceAutoReviewRuns.id, runIds),
-          ),
+            inArray(marketplaceAutoReviewRuns.id, runIds)
+          )
         )
     : [];
   const productByRunId = new Map(runs.map(run => [run.id, run.productId]));
@@ -1424,8 +1505,8 @@ export async function listSocialGrowthTrackedProductKeywords(input: {
     new Set(
       productPosts
         .map(post => post.providerPostId)
-        .filter((id): id is string => Boolean(id)),
-    ),
+        .filter((id): id is string => Boolean(id))
+    )
   );
   const snapshotRows = providerPostIds.length
     ? await db
@@ -1443,12 +1524,15 @@ export async function listSocialGrowthTrackedProductKeywords(input: {
           and(
             eq(socialPostAnalyticsSnapshots.tenantId, input.tenantId),
             eq(socialPostAnalyticsSnapshots.pageId, input.pageId),
-            inArray(socialPostAnalyticsSnapshots.providerPostId, providerPostIds),
-          ),
+            inArray(
+              socialPostAnalyticsSnapshots.providerPostId,
+              providerPostIds
+            )
+          )
         )
         .orderBy(
           desc(socialPostAnalyticsSnapshots.snapshotDate),
-          desc(socialPostAnalyticsSnapshots.capturedAt),
+          desc(socialPostAnalyticsSnapshots.capturedAt)
         )
         .limit(2_000)
     : [];
@@ -1479,7 +1563,7 @@ export async function listSocialGrowthTrackedProductKeywords(input: {
   const keywordMatches = matchTrackedProductKeywords(
     input.productId,
     keywords,
-    matcherPosts,
+    matcherPosts
   );
 
   return {
@@ -1529,11 +1613,14 @@ export async function saveSocialGrowthTrackedProductKeywords(input: {
   for (const term of input.terms) {
     const normalizedKeyword = normalizeTrackedProductKeyword(
       term.value,
-      term.kind,
+      term.kind
     );
     const keyword =
       term.kind === "hashtag"
-        ? `#${term.value.normalize("NFKC").trim().replace(/^#+\s*/u, "")}`
+        ? `#${term.value
+            .normalize("NFKC")
+            .trim()
+            .replace(/^#+\s*/u, "")}`
         : term.value.normalize("NFKC").trim();
     if (
       !normalizedKeyword ||
@@ -1568,12 +1655,15 @@ export async function saveSocialGrowthTrackedProductKeywords(input: {
     new Set(
       terms
         .map(term => term.sourceEvidenceId)
-        .filter((id): id is string => Boolean(id)),
-    ),
+        .filter((id): id is string => Boolean(id))
+    )
   );
   if (evidenceIds.length) {
     const evidenceRows = await db
-      .select({ id: socialGrowthKeywordEvidence.id, keyword: socialGrowthKeywordEvidence.keyword })
+      .select({
+        id: socialGrowthKeywordEvidence.id,
+        keyword: socialGrowthKeywordEvidence.keyword,
+      })
       .from(socialGrowthKeywordEvidence)
       .where(
         and(
@@ -1581,10 +1671,12 @@ export async function saveSocialGrowthTrackedProductKeywords(input: {
           eq(socialGrowthKeywordEvidence.userId, input.userId),
           eq(socialGrowthKeywordEvidence.pageId, input.pageId),
           eq(socialGrowthKeywordEvidence.productId, input.productId),
-          inArray(socialGrowthKeywordEvidence.id, evidenceIds),
-        ),
+          inArray(socialGrowthKeywordEvidence.id, evidenceIds)
+        )
       );
-    const evidenceById = new Map(evidenceRows.map(row => [row.id, row.keyword]));
+    const evidenceById = new Map(
+      evidenceRows.map(row => [row.id, row.keyword])
+    );
     if (
       evidenceIds.some(id => {
         const evidenceKeyword = evidenceById.get(id);
@@ -1599,7 +1691,8 @@ export async function saveSocialGrowthTrackedProductKeywords(input: {
     ) {
       throw new TRPCError({
         code: "NOT_FOUND",
-        message: "Selected keyword evidence is unavailable in this Page and product",
+        message:
+          "Selected keyword evidence is unavailable in this Page and product",
       });
     }
   }
@@ -1617,7 +1710,7 @@ export async function saveSocialGrowthTrackedProductKeywords(input: {
           ...term,
           status: "active",
           updatedAt: now,
-        })),
+        }))
       )
       .onConflictDoUpdate({
         target: [
@@ -1675,8 +1768,8 @@ export async function setSocialGrowthTrackedProductKeywordState(input: {
           eq(socialGrowthTrackedProductKeywords.id, input.keywordId),
           eq(socialGrowthTrackedProductKeywords.tenantId, input.tenantId),
           eq(socialGrowthTrackedProductKeywords.pageId, input.pageId),
-          eq(socialGrowthTrackedProductKeywords.productId, input.productId),
-        ),
+          eq(socialGrowthTrackedProductKeywords.productId, input.productId)
+        )
       )
       .returning({ id: socialGrowthTrackedProductKeywords.id });
     if (!row) {

@@ -18,7 +18,7 @@ import {
   getPreferredInternalToken,
 } from "./appRuntimeConfig";
 import {
-  buildSocialCsvIdentityIndex,
+  buildSocialCsvImportIdentityIndex,
   parseSocialAnalyticsCsv,
   reconcileSocialAnalyticsCsvRowWithIndex,
   type SocialCsvIdentityCandidate,
@@ -432,7 +432,9 @@ export function buildSocialCreativeAttribution(
     ...(Array.isArray(creativeAttribution.visualEvents)
       ? {
           visualEvents: creativeAttribution.visualEvents
-            .filter((value: unknown): value is string => typeof value === "string")
+            .filter(
+              (value: unknown): value is string => typeof value === "string"
+            )
             .map(value => value.trim())
             .filter(Boolean),
         }
@@ -440,7 +442,9 @@ export function buildSocialCreativeAttribution(
     ...(Array.isArray(creativeAttribution.characterIds)
       ? {
           characterIds: creativeAttribution.characterIds
-            .filter((value: unknown): value is string => typeof value === "string")
+            .filter(
+              (value: unknown): value is string => typeof value === "string"
+            )
             .map(value => value.trim())
             .filter(Boolean),
         }
@@ -1171,6 +1175,7 @@ async function reconcileSocialAnalyticsCsvInput(input: {
     providerVideoId?: unknown;
     permalink?: unknown;
     publishedAt?: Date | string | null;
+    identityOrigin?: SocialCsvIdentityCandidate["identityOrigin"];
   }) => {
     const providerPostId = text(inputCandidate.providerPostId);
     if (!providerPostId || providerPostId.length > 255) return;
@@ -1179,6 +1184,7 @@ async function reconcileSocialAnalyticsCsvInput(input: {
       providerVideoIds: [],
       permalinks: [],
       publishedAt: null,
+      identityOrigin: inputCandidate.identityOrigin,
     };
     const videoId = text(inputCandidate.providerVideoId);
     const permalink = text(inputCandidate.permalink);
@@ -1201,6 +1207,7 @@ async function reconcileSocialAnalyticsCsvInput(input: {
       providerVideoId: row.providerVideoId,
       permalink: row.permalinkUrl,
       publishedAt: row.publishedAt,
+      identityOrigin: "page_record",
     });
   }
   for (const row of socialPostRows) {
@@ -1215,10 +1222,15 @@ async function reconcileSocialAnalyticsCsvInput(input: {
         metadata.permalink_url ??
         metadata.postPermalink,
       publishedAt: row.publishedAt,
+      identityOrigin: "page_record",
     });
   }
 
-  const identityIndex = buildSocialCsvIdentityIndex([...candidates.values()]);
+  // Page-scoped CSV Post IDs remain importable before the first Meta sync.
+  const identityIndex = buildSocialCsvImportIdentityIndex(
+    [...candidates.values()],
+    parsed.rows
+  );
   const resolvedRows: SocialCsvResolvedRow[] = parsed.rows.map(row => {
     const resolution = reconcileSocialAnalyticsCsvRowWithIndex(
       row,
@@ -1288,13 +1300,16 @@ function socialAnalyticsCsvPreview(
       candidates: resolved.candidates.slice(0, 5).map(candidate => ({
         providerPostId: candidate.providerPostId,
         publishedAt: candidate.publishedAt ?? null,
+        identityOrigin: candidate.identityOrigin ?? "page_record",
       })),
       contentType: resolved.row.contentType,
+      contentText: resolved.row.contentText,
       invalidFields: resolved.row.invalidFields,
       metrics: Object.entries(resolved.row.metrics)
         .slice(0, 20)
         .map(([key, metric]) => ({
           key,
+          canonicalName: metric.canonicalName,
           rawHeader: metric.rawHeader,
           value: metric.value,
           rawValue: metric.rawValue.slice(0, 300),
@@ -1385,9 +1400,11 @@ export async function importSocialAnalyticsCsv(input: {
             timezone: reconciled.timezone,
             publishedAtRaw: row.publishedAtRaw,
             publishedAt: row.publishedAt,
+            contentText: row.contentText,
             observedAtRaw: row.observedAtRaw,
             contentType: row.contentType,
             permalink: row.permalink,
+            identityOrigin: candidate.identityOrigin ?? "page_record",
           },
           metrics,
           rawSourceValues: row.rawValues,

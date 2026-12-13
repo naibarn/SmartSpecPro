@@ -295,35 +295,37 @@ describe("Social Growth product intelligence service", () => {
       pageId: 7,
     });
 
-    expect(result).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        productId: "christmas-lights",
-        suitability: "strong_match",
-        matchingPageTerms: ["คริสต์มาส"],
-        productionSignal: {
-          matchedTermPostOccurrences: 2,
-          terms: [{ term: "คริสต์มาส", postCount: 2 }],
-        },
-        audienceInterest: { status: "unknown", source: null },
-        audiencePerformance: {
-          status: "available",
-          cohorts: [christmasPerformance],
-        },
-      }),
-      expect.objectContaining({
-        productId: "tracked-decor",
-        suitability: "unknown",
-        matchingPageTerms: [],
-      }),
-      expect.objectContaining({
-        productId: "coffee-maker",
-        suitability: "strong_match",
-        matchingPageTerms: [],
-      }),
-    ]));
+    expect(result).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          productId: "christmas-lights",
+          suitability: "strong_match",
+          matchingPageTerms: ["คริสต์มาส"],
+          productionSignal: {
+            matchedTermPostOccurrences: 2,
+            terms: [{ term: "คริสต์มาส", postCount: 2 }],
+          },
+          audienceInterest: { status: "unknown", source: null },
+          audiencePerformance: {
+            status: "available",
+            cohorts: [christmasPerformance],
+          },
+        }),
+        expect.objectContaining({
+          productId: "tracked-decor",
+          suitability: "unknown",
+          matchingPageTerms: [],
+        }),
+        expect.objectContaining({
+          productId: "coffee-maker",
+          suitability: "strong_match",
+          matchingPageTerms: [],
+        }),
+      ])
+    );
   });
 
-  it("starts Page keyword research without hashtags and uses verified topics plus declared strategy", async () => {
+  it("uses CSV hashtag performance in Page keyword research with declared strategy", async () => {
     const researchPage = {
       ...page,
       growthStrategy: {
@@ -336,8 +338,56 @@ describe("Social Growth product intelligence service", () => {
         },
       },
       pageKeywords: {
-        topHashtags: [],
+        topHashtags: [
+          { id: "publishing_hashtag:ละคร", keyword: "#ละคร", postCount: 2 },
+        ],
         terms: [
+          {
+            id: "publishing_hashtag:ละคร",
+            keyword: "#ละคร",
+            normalizedKeyword: "ละคร",
+            kind: "hashtag",
+            termType: "publishing_hashtag",
+            source: "caption_hashtag",
+            postCount: 2,
+            agePerformance: [],
+            agePerformanceByContentType: [],
+            csvPerformance: {
+              hashtag: "ละคร",
+              postCount: 2,
+              metrics: {
+                views: [
+                  {
+                    mean: 584,
+                    median: 584,
+                    minimum: 251,
+                    maximum: 917,
+                    sampleCount: 2,
+                    eligibleCount: 2,
+                    coverage: 1,
+                    unit: "views",
+                    period: "lifetime",
+                    source: "meta_csv:Lifetime views",
+                  },
+                ],
+              },
+              followsPer1000Views: [
+                {
+                  mean: 1.09,
+                  median: 1.09,
+                  minimum: 1.09,
+                  maximum: 1.09,
+                  sampleCount: 1,
+                  eligibleCount: 2,
+                  coverage: 0.5,
+                  unit: "follows/1,000 views",
+                  period: "lifetime",
+                  source: "meta_csv:follows/views; matching period",
+                },
+              ],
+              contentTypeCohorts: [],
+            },
+          },
           {
             id: "content_topic:sensitive-skin",
             keyword: "ผิวแพ้ง่าย",
@@ -363,10 +413,8 @@ describe("Social Growth product intelligence service", () => {
                 extraParams: {
                   pageId: 7,
                   requestId: "request-1",
-                  topHashtags: [],
-                  seedContentTopics: [
-                    { topic: "ผิวแพ้ง่าย", postCount: 2 },
-                  ],
+                  topHashtags: [{ hashtag: "#ละคร", postCount: 2 }],
+                  seedContentTopics: [{ topic: "ผิวแพ้ง่าย", postCount: 2 }],
                 },
               },
             },
@@ -389,12 +437,36 @@ describe("Social Growth product intelligence service", () => {
       extraParams: Record<string, unknown>;
     };
     expect(taskInput.prompt).toContain("ผิวแพ้ง่าย");
-    expect(taskInput.prompt).toContain("Practical skin care for sensitive skin");
+    expect(taskInput.prompt).toContain(
+      "Practical skin care for sensitive skin"
+    );
     expect(taskInput.prompt).toContain("never as audience demand");
-    expect(taskInput.extraParams.topHashtags).toEqual([]);
+    expect(taskInput.prompt).toContain("median_follows_per_1000_views");
+    expect(taskInput.extraParams.topHashtags).toEqual([
+      { hashtag: "#ละคร", postCount: 2 },
+    ]);
+    expect(taskInput.extraParams.csvHashtagPerformance).toEqual([
+      expect.objectContaining({
+        term: "#ละคร",
+        source: "meta_csv",
+        metric: "median_views_per_post",
+        period: "lifetime",
+        median: 584,
+        sampleCount: 2,
+        eligibleCount: 2,
+      }),
+      expect.objectContaining({
+        term: "#ละคร",
+        metric: "median_follows_per_1000_views",
+        period: "lifetime",
+        median: 1.09,
+        sampleCount: 1,
+        eligibleCount: 2,
+      }),
+    ]);
     expect(result).toMatchObject({
       taskId: "job-1",
-      seedHashtags: [],
+      seedHashtags: [{ hashtag: "#ละคร", postCount: 2 }],
       seedContentTopics: [{ topic: "ผิวแพ้ง่าย", postCount: 2 }],
     });
   });
@@ -594,22 +666,20 @@ describe("Social Growth product intelligence service", () => {
         },
       },
     });
-    const db = createDb(
+    const db = createDb([
       [
-        [
-          {
-            id: "product-1",
-            productName: "Face cream",
-            productCategory: "Beauty",
-            brand: null,
-            status: "active",
-            updatedAt: new Date("2026-12-10T10:00:00.000Z"),
-          },
-        ],
-        [],
-        [],
-      ]
-    );
+        {
+          id: "product-1",
+          productName: "Face cream",
+          productCategory: "Beauty",
+          brand: null,
+          status: "active",
+          updatedAt: new Date("2026-12-10T10:00:00.000Z"),
+        },
+      ],
+      [],
+      [],
+    ]);
     mocks.getDb.mockReturnValue(db);
 
     const result = await listSocialGrowthProductOpportunities({

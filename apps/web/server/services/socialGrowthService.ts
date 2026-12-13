@@ -49,6 +49,7 @@ import { resolveSocialPublishingPostStatus } from "./socialPublishingService";
 import {
   buildSocialGrowthDiagnostics,
   buildSocialGrowthAgeWindowPerformance,
+  buildSocialGrowthCsvPerformanceReport,
   summarizeSocialGrowthCsvPerformance,
   buildSocialGrowthPerformanceCohorts,
   type SocialGrowthCohortPost,
@@ -1199,6 +1200,34 @@ async function loadPageSourceRows(
         sourceName: "social_post_metric_observations",
         sourceStatus: "available" as const,
       };
+  const csvObservationSource = await readOptionalSocialGrowthSource(
+    "social_post_metric_observations",
+    () =>
+      db
+        .select({
+          providerPostId: socialPostMetricObservations.providerPostId,
+          sourceFileDigest: socialPostMetricObservations.sourceFileDigest,
+          sourceFileName: socialPostMetricObservations.sourceFileName,
+          importedAt: socialPostMetricObservations.importedAt,
+          sourceDefinition: socialPostMetricObservations.sourceDefinition,
+          metrics: socialPostMetricObservations.metrics,
+        })
+        .from(socialPostMetricObservations)
+        .where(
+          and(
+            eq(socialPostMetricObservations.tenantId, tenantId),
+            eq(socialPostMetricObservations.pageId, pageId),
+            eq(socialPostMetricObservations.sourceType, "meta_csv"),
+            eq(socialPostMetricObservations.captureKind, "import")
+          )
+        )
+        .orderBy(
+          desc(socialPostMetricObservations.importedAt),
+          desc(socialPostMetricObservations.createdAt)
+        )
+        .limit(PAGE_POST_LIMIT * 4)
+  );
+  const csvObservationRows = csvObservationSource.rows;
   const publishedAtByPost = new Map(
     publishedRows
       .filter(post => post.providerPostId)
@@ -1221,12 +1250,10 @@ async function loadPageSourceRows(
     }));
   const latestCsvObservationByPost = new Map<
     string,
-    (typeof observationSource.rows)[number]
+    (typeof csvObservationRows)[number]
   >();
-  for (const row of observationSource.rows) {
-    if (row.sourceType !== "meta_csv" || row.captureKind !== "import" || !row.providerPostId) {
-      continue;
-    }
+  for (const row of csvObservationRows) {
+    if (!row.providerPostId) continue;
     const existing = latestCsvObservationByPost.get(row.providerPostId);
     const importedAt = row.importedAt?.getTime() ?? 0;
     const existingImportedAt = existing?.importedAt?.getTime() ?? 0;
@@ -1235,7 +1262,8 @@ async function loadPageSourceRows(
     if (
       !existing ||
       importedAt > existingImportedAt ||
-      (importedAt === existingImportedAt && nextMetrics.localeCompare(existingMetrics) > 0)
+      (importedAt === existingImportedAt &&
+        nextMetrics.localeCompare(existingMetrics) > 0)
     ) {
       latestCsvObservationByPost.set(row.providerPostId, row);
     }
@@ -1269,19 +1297,24 @@ async function loadPageSourceRows(
     new Date()
   );
   const supplementalPerformance = summarizeSocialGrowthCsvPerformance(
-    observationSource.rows
-      .filter(
-        row =>
-          row.sourceType === "meta_csv" &&
-          row.captureKind === "import" &&
-          row.providerPostId
-      )
+    csvObservationRows
+      .filter(row => row.providerPostId)
       .map(row => ({
         providerPostId: row.providerPostId,
         importedAt: row.importedAt,
         metrics: record(row.metrics),
       })),
-    publishedRows.length
+    latestCsvObservationByPost.size
+  );
+  const csvPerformance = buildSocialGrowthCsvPerformanceReport(
+    csvObservationRows.map(row => ({
+      providerPostId: row.providerPostId,
+      importedAt: row.importedAt,
+      sourceFileName: row.sourceFileName,
+      sourceFileDigest: row.sourceFileDigest,
+      sourceDefinition: record(row.sourceDefinition),
+      metrics: record(row.metrics),
+    }))
   );
   const runIds = Array.from(
     new Set(
@@ -1506,7 +1539,9 @@ async function loadPageSourceRows(
     }
     const importedDurationSeconds =
       durationSecondsByPost.get(post.providerPostId ?? "") ?? null;
-    const actualDurationSeconds = readFiniteNumber(details.actualDurationSeconds);
+    const actualDurationSeconds = readFiniteNumber(
+      details.actualDurationSeconds
+    );
     const durationSeconds =
       importedDurationSeconds ??
       actualDurationSeconds ??
@@ -1526,7 +1561,7 @@ async function loadPageSourceRows(
         "durationBucket",
         durationBucket,
         importedDurationSeconds !== null ||
-        (run && actualDurationSeconds !== null)
+          (run && actualDurationSeconds !== null)
           ? "source_fact"
           : "hypothesis"
       );
@@ -1578,7 +1613,9 @@ async function loadPageSourceRows(
       const verifiedPosts = new Set<string>();
       const hypothesisPosts = new Set<string>();
       for (const [index, post] of cohortPosts.entries()) {
-        const entries = post.dimensions.filter(item => item.dimension === dimension);
+        const entries = post.dimensions.filter(
+          item => item.dimension === dimension
+        );
         if (entries.some(item => item.provenance !== "hypothesis")) {
           verifiedPosts.add(post.providerPostId ?? `post:${index}`);
         } else if (entries.length) {
@@ -1694,6 +1731,24 @@ async function loadPageSourceRows(
       fields: ["sourceType", "captureKind", "ageCheckpoint", "metrics"],
       sourceStatus: observationSource.sourceStatus,
     },
+    {
+      source: "social_post_metric_observations.meta_csv_import",
+      sampleCount: csvPerformance.importedPosts,
+      from: csvPerformance.publishedAt.from,
+      to: csvPerformance.publishedAt.to,
+      fields: [
+        "providerPostId",
+        "contentType",
+        "views",
+        "reactions",
+        "comments",
+        "shares",
+        "watch_time",
+        "follows",
+        "sourceFileName",
+      ],
+      sourceStatus: csvObservationSource.sourceStatus,
+    },
   ];
   const rawMetrics = {
     dailyRows: dailyRows.map(row => ({
@@ -1718,6 +1773,7 @@ async function loadPageSourceRows(
     audiencePerformanceWindows,
     performanceCohorts,
     supplementalPerformance,
+    csvPerformance,
     metadataCoverage,
   };
   const latestViews = Array.from(snapshotsByPost.values()).map(row =>
@@ -1760,6 +1816,7 @@ async function loadPageSourceRows(
     audiencePerformanceWindows,
     performanceCohorts,
     supplementalPerformance,
+    csvPerformance,
     metadataCoverage,
   });
   const observed: SocialPageDnaObserved = {
@@ -1820,6 +1877,7 @@ async function loadPageSourceRows(
     audiencePerformanceWindows,
     performanceCohorts,
     supplementalPerformance,
+    csvPerformance,
     evidence,
   };
   const knownEvidence =
@@ -1901,8 +1959,8 @@ function buildSocialPageDnaDimensions(input: {
     const parsed = new Date(lastObservedAt);
     if (Number.isNaN(parsed.getTime())) return "unknown" as const;
     return asOf.getTime() - parsed.getTime() <= 7 * 86_400_000
-      ? "fresh" as const
-      : "stale" as const;
+      ? ("fresh" as const)
+      : ("stale" as const);
   };
   const makeDimension = (args: {
     sampleCount: number;
@@ -1982,10 +2040,21 @@ function buildSocialPageDnaDimensions(input: {
     (sum, window) => sum + window.eligiblePosts,
     0
   );
-  const performanceSamples = input.observed.audiencePerformanceWindows.reduce(
+  const ageCheckpointSamples = input.observed.audiencePerformanceWindows.reduce(
     (sum, window) => sum + window.snapshotPosts,
     0
   );
+  const csvPerformance = input.observed.csvPerformance;
+  const csvViewSamples =
+    csvPerformance?.posts.filter(
+      post =>
+        post.metrics.views?.value !== null &&
+        post.metrics.views?.value !== undefined
+    ).length ?? 0;
+  const performanceSamples = csvViewSamples || ageCheckpointSamples;
+  const performanceEligiblePosts = csvViewSamples
+    ? (csvPerformance?.importedPosts ?? 0)
+    : performanceEligible;
   const revenueGroups =
     input.observed.supplementalPerformance.metrics.revenue ?? [];
   const revenueSamples = Math.min(
@@ -2028,29 +2097,38 @@ function buildSocialPageDnaDimensions(input: {
     days: input.observed.window.days,
   });
   const audience = makeDimension({
-    sampleCount: input.observed.metrics.views.sampleCount,
-    eligibleCount: input.observed.window.days,
-    source: "social_page_analytics_daily",
-    fields: ["views", "likes", "engagements", "follows"],
-    from: latestEvidence("social_page_analytics_daily"),
-    to: latestEvidence("social_page_analytics_daily"),
-    days: input.observed.window.days,
+    sampleCount: 0,
+    eligibleCount: 0,
+    source: "social_page_audience_insights",
+    fields: ["age", "gender", "location", "audienceSegments"],
+    from: null,
+    to: null,
+    days: null,
+    forceUnknown: true,
   });
   const performance = makeDimension({
     sampleCount: performanceSamples,
-    eligibleCount: performanceEligible,
-    source: "social_post_metric_observations.meta_api_age_checkpoint",
-    fields: ["views", "likes", "comments", "shares"],
-    from: input.observed.audiencePerformanceWindows
-      .map(window => window.capturedAt.from)
-      .filter((value): value is string => Boolean(value))
-      .sort()[0] ?? null,
-    to: input.observed.audiencePerformanceWindows
-      .map(window => window.capturedAt.to)
-      .filter((value): value is string => Boolean(value))
-      .sort()
-      .at(-1) ?? null,
-    days: input.observed.window.days,
+    eligibleCount: performanceEligiblePosts,
+    source: csvViewSamples
+      ? "social_post_metric_observations.meta_csv_import"
+      : "social_post_metric_observations.meta_api_age_checkpoint",
+    fields: csvViewSamples
+      ? ["views", "reactions", "comments", "shares", "watch_time", "follows"]
+      : ["views", "likes", "comments", "shares"],
+    from: csvViewSamples
+      ? (csvPerformance?.publishedAt.from ?? null)
+      : (input.observed.audiencePerformanceWindows
+          .map(window => window.capturedAt.from)
+          .filter((value): value is string => Boolean(value))
+          .sort()[0] ?? null),
+    to: csvViewSamples
+      ? (csvPerformance?.publishedAt.to ?? null)
+      : (input.observed.audiencePerformanceWindows
+          .map(window => window.capturedAt.to)
+          .filter((value): value is string => Boolean(value))
+          .sort()
+          .at(-1) ?? null),
+    days: csvViewSamples ? null : input.observed.window.days,
   });
   const commerce = makeDimension({
     sampleCount: revenueSamples,
@@ -2383,6 +2461,20 @@ export async function getSocialGrowthPage(input: {
       product: null,
     });
   }
+  for (const csvPost of observed.csvPerformance?.posts ?? []) {
+    if (!csvPost.providerPostId) continue;
+    const previous = keywordPostsByProviderId.get(csvPost.providerPostId);
+    if (previous?.contentText?.trim()) continue;
+    keywordPostsByProviderId.set(csvPost.providerPostId, {
+      socialPostId: previous?.socialPostId ?? 0,
+      providerPostId: csvPost.providerPostId,
+      publishedAt: csvPost.publishedAt ?? previous?.publishedAt ?? null,
+      contentText: csvPost.title,
+      permalinkUrl: previous?.permalinkUrl ?? csvPost.permalink,
+      keywords: previous?.keywords ?? [],
+      product: previous?.product ?? null,
+    });
+  }
   for (const post of reconciliation.posts) {
     if (post.status !== "published" || !post.providerPostId) continue;
     const previous = keywordPostsByProviderId.get(post.providerPostId);
@@ -2404,7 +2496,9 @@ export async function getSocialGrowthPage(input: {
       publishedAt: toIso(post.publishedAt) ?? previous?.publishedAt ?? null,
       contentText: previous?.contentText?.trim()
         ? previous.contentText
-        : (post.contentText?.trim() ? post.contentText : null),
+        : post.contentText?.trim()
+          ? post.contentText
+          : null,
       permalinkUrl: previous?.permalinkUrl ?? null,
       keywords: [
         ...readTextArray(details.contentKeywords).map(value => ({
@@ -2453,6 +2547,7 @@ export async function getSocialGrowthPage(input: {
           publishedPagePostCount > PAGE_POST_LIMIT ||
           orderedKeywordPosts.length > PAGE_POST_LIMIT,
         performanceCohorts: observed.performanceCohorts,
+        csvHashtagCohorts: observed.csvPerformance?.hashtagCohorts ?? [],
       }
     ),
     sourceStatus: pageKeywordSnapshotSource.sourceStatus,
@@ -2472,7 +2567,9 @@ export async function getSocialGrowthPage(input: {
     const importedDurationSeconds = post.providerPostId
       ? (durationSecondsByPost.get(post.providerPostId) ?? null)
       : null;
-    const actualDurationSeconds = readFiniteNumber(details.actualDurationSeconds);
+    const actualDurationSeconds = readFiniteNumber(
+      details.actualDurationSeconds
+    );
     const durationSeconds =
       importedDurationSeconds ??
       actualDurationSeconds ??
@@ -2599,19 +2696,20 @@ export async function getSocialGrowthPage(input: {
         )
           ? "hypothesis"
           : "unknown",
-        visualEventTypes: readTextArray(creativeMetadata.visualEventTypes).length
+        visualEventTypes: readTextArray(creativeMetadata.visualEventTypes)
+          .length
           ? "hypothesis"
           : "unknown",
-        durationSeconds: durationSeconds !== null
-          ? importedDurationSeconds !== null ||
-            (hasRun && actualDurationSeconds !== null)
-            ? "source_fact"
-            : "hypothesis"
-          : "unknown",
+        durationSeconds:
+          durationSeconds !== null
+            ? importedDurationSeconds !== null ||
+              (hasRun && actualDurationSeconds !== null)
+              ? "source_fact"
+              : "hypothesis"
+            : "unknown",
         publishHourLocal: publishHour !== null ? "source_fact" : "unknown",
-        videoModel: readText(details.videoModel) && hasRun
-          ? "source_fact"
-          : "unknown",
+        videoModel:
+          readText(details.videoModel) && hasRun ? "source_fact" : "unknown",
         seriesIds: seriesIds.length && hasRun ? "source_fact" : "unknown",
       },
     };

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildSocialGrowthDiagnostics,
   buildSocialGrowthAgeWindowPerformance,
+  buildSocialGrowthCsvPerformanceReport,
   buildSocialGrowthPerformanceCohorts,
   summarizeSocialGrowthCsvPerformance,
 } from "./performanceWindows";
@@ -284,13 +285,15 @@ describe("Social Growth audience performance windows", () => {
     const asOf = new Date("2026-12-10T12:00:00.000Z");
     const windows = buildSocialGrowthAgeWindowPerformance(
       [{ providerPostId: "post-72h", publishedAt: "2026-12-07T12:00:00.000Z" }],
-      [{
-        providerPostId: "post-72h",
-        publishedAt: "2026-12-07T12:00:00.000Z",
-        capturedAt: "2026-12-10T12:00:00.000Z",
-        ageCheckpoint: "72h",
-        metrics: { post_media_view: { value: 75, status: "available" } },
-      }],
+      [
+        {
+          providerPostId: "post-72h",
+          publishedAt: "2026-12-07T12:00:00.000Z",
+          capturedAt: "2026-12-10T12:00:00.000Z",
+          ageCheckpoint: "72h",
+          metrics: { post_media_view: { value: 75, status: "available" } },
+        },
+      ],
       asOf
     );
 
@@ -434,5 +437,118 @@ describe("Social Growth audience performance windows", () => {
       value: null,
       availability: "unavailable",
     });
+  });
+
+  it("builds a per-post CSV report and format cohorts with source coverage", () => {
+    const report = buildSocialGrowthCsvPerformanceReport([
+      {
+        providerPostId: "post-story",
+        importedAt: "2026-12-10T00:00:00.000Z",
+        sourceFileName: "page.csv",
+        sourceFileDigest: "digest-1",
+        sourceDefinition: {
+          contentText: "Episode 47 #ละคร #ละคร #น่ารัก",
+          contentType: "reel",
+          publishedAt: "2026-12-01T00:00:00.000Z",
+          permalink: "https://www.facebook.com/page/posts/post-story",
+        },
+        metrics: {
+          lifetimeViews: {
+            canonicalName: "views",
+            rawHeader: "Lifetime Views",
+            value: 917,
+            unit: "views",
+            period: "lifetime",
+            status: "available",
+          },
+          follows: {
+            canonicalName: "follows",
+            rawHeader: "New Follows",
+            value: 1,
+            unit: "count",
+            period: "lifetime",
+            status: "available",
+          },
+        },
+      },
+      {
+        providerPostId: "post-product",
+        importedAt: "2026-12-10T00:00:00.000Z",
+        sourceFileName: "page.csv",
+        sourceFileDigest: "digest-1",
+        sourceDefinition: {
+          contentText: "Head to toe cleanser #ละคร",
+          contentType: "reel",
+          publishedAt: "2026-12-02T00:00:00.000Z",
+        },
+        metrics: {
+          lifetimeViews: {
+            canonicalName: "views",
+            rawHeader: "Lifetime Views",
+            value: 251,
+            unit: "views",
+            period: "lifetime",
+            status: "available",
+          },
+          follows: {
+            canonicalName: "follows",
+            rawHeader: "New Follows",
+            value: 0,
+            unit: "count",
+            period: "7d",
+            status: "available",
+          },
+        },
+      },
+    ]);
+
+    expect(report.importedPosts).toBe(2);
+    expect(report.posts[0]).toMatchObject({
+      providerPostId: "post-story",
+      title: "Episode 47 #ละคร #ละคร #น่ารัก",
+      permalink: "https://www.facebook.com/page/posts/post-story",
+      metrics: { views: { value: 917, period: "lifetime" } },
+    });
+    expect(report.contentTypeCohorts).toHaveLength(1);
+    expect(report.contentTypeCohorts[0]).toMatchObject({
+      contentType: "reel",
+      postCount: 2,
+      metrics: { views: [{ median: 584, sampleCount: 2, eligibleCount: 2 }] },
+    });
+    expect(report.captionPosts).toBe(2);
+    expect(report.hashtagCohorts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          hashtag: "ละคร",
+          postCount: 2,
+          followsPer1000Views: [
+            expect.objectContaining({
+              median: expect.closeTo(1000 / 917),
+              sampleCount: 1,
+              eligibleCount: 2,
+              unit: "follows/1,000 views",
+              period: "lifetime",
+            }),
+          ],
+          metrics: expect.objectContaining({
+            views: expect.arrayContaining([
+              expect.objectContaining({ median: 584, sampleCount: 2 }),
+            ]),
+          }),
+        }),
+      ])
+    );
+    expect(report.hashtagCohorts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ hashtag: "น่ารัก", postCount: 1 }),
+      ])
+    );
+    expect(report.sourceFiles).toEqual([
+      expect.objectContaining({
+        name: "page.csv",
+        rows: 2,
+        digest: "digest-1",
+      }),
+    ]);
   });
 });

@@ -1,4 +1,7 @@
-import type { SocialGrowthPerformanceCohort } from "../../../shared/socialGrowth";
+import type {
+  SocialGrowthCsvHashtagCohort,
+  SocialGrowthPerformanceCohort,
+} from "../../../shared/socialGrowth";
 
 export type PageContentKeywordPost = {
   socialPostId: number;
@@ -15,9 +18,7 @@ export type PageContentKeywordPost = {
 };
 
 export type PageContentKeywordTermType =
-  | "publishing_hashtag"
-  | "content_topic"
-  | "knowledge_topic";
+  "publishing_hashtag" | "content_topic" | "knowledge_topic";
 
 export type PageContentKeyword = {
   id: string;
@@ -43,6 +44,7 @@ export type PageContentKeyword = {
   }>;
   postsCapped: boolean;
   agePerformance: SocialGrowthPerformanceCohort[];
+  csvPerformance?: SocialGrowthCsvHashtagCohort;
   agePerformanceByContentType: Array<
     SocialGrowthPerformanceCohort & { contentType: string }
   >;
@@ -60,6 +62,7 @@ export function aggregatePageContentKeywords(
   options: {
     historyCapped?: boolean;
     performanceCohorts?: SocialGrowthPerformanceCohort[];
+    csvHashtagCohorts?: SocialGrowthCsvHashtagCohort[];
   } = {}
 ) {
   const terms = new Map<
@@ -123,7 +126,10 @@ export function aggregatePageContentKeywords(
       const verified =
         keyword.provenance === "source_fact" ||
         keyword.provenance === "user_override";
-      if (!verified && !(termType === "knowledge_topic" && keyword.provenance === "hypothesis")) {
+      if (
+        !verified &&
+        !(termType === "knowledge_topic" && keyword.provenance === "hypothesis")
+      ) {
         continue;
       }
       const value = keyword.value.normalize("NFKC").trim();
@@ -176,64 +182,73 @@ export function aggregatePageContentKeywords(
   }
 
   const sortedTerms = Array.from(terms.values())
-    .map(term => ({
-      id: `${term.termType}:${term.normalizedKeyword}`,
-      keyword: term.keyword,
-      normalizedKeyword: term.normalizedKeyword,
-      kind: term.kind,
-      termType: term.termType,
-      source: term.source,
-      agePerformance: (options.performanceCohorts ?? []).filter(cohort => {
-        const dimension =
-          term.termType === "publishing_hashtag"
-            ? "publishingHashtag"
-            : term.termType === "content_topic"
-              ? "contentKeyword"
-              : "knowledgeTopic";
-        return (
-          cohort.dimension === dimension &&
-          normalizeTerm(cohort.value) === term.normalizedKeyword
-        );
-      }),
-      agePerformanceByContentType:
+    .map(term => {
+      const csvPerformance =
         term.termType === "publishing_hashtag"
-          ? (options.performanceCohorts ?? []).flatMap(cohort => {
-              if (cohort.dimension !== "publishingHashtagFormat") return [];
-              try {
-                const value: unknown = JSON.parse(cohort.value);
-                if (
-                  !Array.isArray(value) ||
-                  typeof value[0] !== "string" ||
-                  typeof value[1] !== "string" ||
-                  normalizeTerm(value[0]) !== term.normalizedKeyword
-                ) {
+          ? options.csvHashtagCohorts?.find(
+              cohort => normalizeTerm(cohort.hashtag) === term.normalizedKeyword
+            )
+          : undefined;
+      return {
+        id: `${term.termType}:${term.normalizedKeyword}`,
+        keyword: term.keyword,
+        normalizedKeyword: term.normalizedKeyword,
+        kind: term.kind,
+        termType: term.termType,
+        source: term.source,
+        agePerformance: (options.performanceCohorts ?? []).filter(cohort => {
+          const dimension =
+            term.termType === "publishing_hashtag"
+              ? "publishingHashtag"
+              : term.termType === "content_topic"
+                ? "contentKeyword"
+                : "knowledgeTopic";
+          return (
+            cohort.dimension === dimension &&
+            normalizeTerm(cohort.value) === term.normalizedKeyword
+          );
+        }),
+        ...(csvPerformance ? { csvPerformance } : {}),
+        agePerformanceByContentType:
+          term.termType === "publishing_hashtag"
+            ? (options.performanceCohorts ?? []).flatMap(cohort => {
+                if (cohort.dimension !== "publishingHashtagFormat") return [];
+                try {
+                  const value: unknown = JSON.parse(cohort.value);
+                  if (
+                    !Array.isArray(value) ||
+                    typeof value[0] !== "string" ||
+                    typeof value[1] !== "string" ||
+                    normalizeTerm(value[0]) !== term.normalizedKeyword
+                  ) {
+                    return [];
+                  }
+                  return [{ ...cohort, contentType: value[1] }];
+                } catch {
                   return [];
                 }
-                return [{ ...cohort, contentType: value[1] }];
-              } catch {
-                return [];
-              }
-            })
-          : [],
-      postCount: term.postIds.size,
-      posts: Array.from(term.posts.values())
-        .sort((left, right) =>
-          (right.publishedAt ?? "").localeCompare(left.publishedAt ?? "")
-        )
-        .slice(0, MAX_POST_EXAMPLES_PER_TERM),
-      postsCapped: term.postIds.size > MAX_POST_EXAMPLES_PER_TERM,
-      products: Array.from(term.products.entries())
-        .map(([productId, product]) => ({
-          productId,
-          productName: product.productName,
-          postCount: product.postIds.size,
-        }))
-        .sort(
-          (left, right) =>
-            right.postCount - left.postCount ||
-            left.productName.localeCompare(right.productName)
-        ),
-    }))
+              })
+            : [],
+        postCount: term.postIds.size,
+        posts: Array.from(term.posts.values())
+          .sort((left, right) =>
+            (right.publishedAt ?? "").localeCompare(left.publishedAt ?? "")
+          )
+          .slice(0, MAX_POST_EXAMPLES_PER_TERM),
+        postsCapped: term.postIds.size > MAX_POST_EXAMPLES_PER_TERM,
+        products: Array.from(term.products.entries())
+          .map(([productId, product]) => ({
+            productId,
+            productName: product.productName,
+            postCount: product.postIds.size,
+          }))
+          .sort(
+            (left, right) =>
+              right.postCount - left.postCount ||
+              left.productName.localeCompare(right.productName)
+          ),
+      };
+    })
     .sort(
       (left, right) =>
         right.postCount - left.postCount ||

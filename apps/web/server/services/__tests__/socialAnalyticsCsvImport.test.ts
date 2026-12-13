@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildSocialCsvImportIdentityIndex,
   normalizeSocialPermalink,
   parseSocialAnalyticsCsv,
   reconcileSocialAnalyticsCsvRow,
+  reconcileSocialAnalyticsCsvRowWithIndex,
 } from "../socialAnalyticsCsvImport";
 
 describe("social analytics CSV import parser", () => {
@@ -21,6 +23,7 @@ describe("social analytics CSV import parser", () => {
     expect(row.publishedAt).toBe("2026-12-01T05:30:00.000Z");
     expect(row.observedAt).toBe("2026-12-01T17:00:00.000Z");
     expect(row.contentType).toBe("reel");
+    expect(row.contentText).toBe("A caption, with a comma");
     expect(row.rawValues.caption_14).toBe("A caption, with a comma");
     const metrics = Object.values(row.metrics);
     expect(
@@ -143,6 +146,34 @@ describe("social analytics CSV identity reconciliation", () => {
         candidates
       ).status
     ).toBe("matched");
+  });
+
+  it("allows a CSV Post ID to establish page-scoped identity before Meta sync", () => {
+    const index = buildSocialCsvImportIdentityIndex(
+      [],
+      [
+        {
+          postId: "csv-only-post",
+          videoId: "csv-only-video",
+          permalink: "https://www.facebook.com/page/posts/csv-only-post",
+          publishedAt: "2026-12-01T00:00:00.000Z",
+        },
+      ]
+    );
+    const result = reconcileSocialAnalyticsCsvRowWithIndex(
+      {
+        postId: "csv-only-post",
+        videoId: "csv-only-video",
+        permalink: "https://www.facebook.com/page/posts/csv-only-post",
+      },
+      index
+    );
+
+    expect(result.status).toBe("matched");
+    expect(result.candidates[0]).toMatchObject({
+      providerPostId: "csv-only-post",
+      identityOrigin: "csv_post_id",
+    });
   });
 
   it("leaves conflicting identities ambiguous and unknown identities unmatched", () => {

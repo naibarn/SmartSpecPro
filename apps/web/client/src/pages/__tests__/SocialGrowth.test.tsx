@@ -30,6 +30,10 @@ const apiState = vi.hoisted(() => ({
   updateDailyActionMutation: vi.fn(),
   approveDailyPlanDayMutation: vi.fn(),
   skillTaskResultQuery: vi.fn(),
+  csvPreviewMutation: vi.fn(),
+  csvImportMutation: vi.fn(),
+  analyticsSyncMutation: vi.fn(),
+  analyticsSyncStatusQuery: vi.fn(),
   planAction: {} as any,
   setLocation: vi.fn(),
 }));
@@ -61,7 +65,9 @@ vi.mock("@/lib/trpc", () => ({
       },
       generateDailyPlan: { useMutation: apiState.generateDailyPlanMutation },
       updateDailyAction: { useMutation: apiState.updateDailyActionMutation },
-      approveDailyPlanDay: { useMutation: apiState.approveDailyPlanDayMutation },
+      approveDailyPlanDay: {
+        useMutation: apiState.approveDailyPlanDayMutation,
+      },
       keywordEvidence: { useQuery: apiState.keywordEvidenceQuery },
       trackedProductKeywords: {
         useQuery: apiState.trackedProductKeywordsQuery,
@@ -82,6 +88,12 @@ vi.mock("@/lib/trpc", () => ({
       createCompanionHandoff: {
         useMutation: apiState.companionHandoffMutation,
       },
+    },
+    socialAnalytics: {
+      previewCsvImport: { useMutation: apiState.csvPreviewMutation },
+      importCsv: { useMutation: apiState.csvImportMutation },
+      requestSync: { useMutation: apiState.analyticsSyncMutation },
+      syncStatus: { useQuery: apiState.analyticsSyncStatusQuery },
     },
     marketplaceIntelligence: {
       listKeywordDiscoveries: { useQuery: apiState.discoveriesQuery },
@@ -434,6 +446,23 @@ describe("Social Growth page", () => {
       isError: false,
       refetch: vi.fn(),
     });
+    apiState.csvPreviewMutation.mockReturnValue({
+      mutate: vi.fn(),
+      reset: vi.fn(),
+      data: null,
+      isPending: false,
+      isError: false,
+    });
+    apiState.csvImportMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+      isError: false,
+    });
+    apiState.analyticsSyncMutation.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    apiState.analyticsSyncStatusQuery.mockReturnValue({ data: null });
     apiState.pageKeywordHypothesesQuery.mockReturnValue({
       data: [],
       isLoading: false,
@@ -640,6 +669,14 @@ describe("Social Growth page", () => {
     ).toHaveAttribute("hidden");
     expect(screen.getByText("growth.overview.title")).not.toBeVisible();
 
+    selectGrowthTab("growth.tabs.performance");
+    expect(
+      screen.getByRole("tabpanel", { name: "growth.tabs.performance" })
+    ).toBeVisible();
+    expect(screen.getByText("growth.performance.csvTitle")).toBeVisible();
+    expect(screen.getByText("growth.performance.csvFile")).toBeVisible();
+    expect(screen.getByText("growth.performance.metaSyncTitle")).toBeVisible();
+
     fireEvent.click(screen.getByRole("tab", { name: "growth.tabs.products" }));
     expect(
       screen.getByRole("tabpanel", { name: "growth.tabs.products" })
@@ -726,9 +763,7 @@ describe("Social Growth page", () => {
     render(<SocialGrowth />);
     selectGrowthTab("growth.tabs.products");
 
-    expect(
-      screen.getByText("growth.pageKeywords.snapshotTitle")
-    ).toBeVisible();
+    expect(screen.getByText("growth.pageKeywords.snapshotTitle")).toBeVisible();
     expect(screen.getByText("8 / 10")).toBeVisible();
     expect(
       screen.getByRole("progressbar", {
@@ -827,9 +862,7 @@ describe("Social Growth page", () => {
       screen.getAllByText("growth.diagnostics.performanceFact").length
     ).toBeGreaterThan(0);
     expect(screen.getByText("growth.diagnostics.hypothesisFact")).toBeTruthy();
-    expect(
-      screen.getByText("growth.diagnostics.compareCohorts")
-    ).toBeTruthy();
+    expect(screen.getByText("growth.diagnostics.compareCohorts")).toBeTruthy();
     expect(
       screen.getAllByText(/growth\.dna\.source\.performanceObservations/u)
         .length
@@ -846,7 +879,9 @@ describe("Social Growth page", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "growth.diagnostics.openPlan" })
     );
-    expect(screen.getByRole("tabpanel", { name: "growth.tabs.plan" })).toBeVisible();
+    expect(
+      screen.getByRole("tabpanel", { name: "growth.tabs.plan" })
+    ).toBeVisible();
   });
 
   it("shows Page automation as off until the user explicitly enables it", () => {
@@ -880,10 +915,12 @@ describe("Social Growth page", () => {
       screen.getByRole("button", { name: "growth.automation.save" })
     );
 
-    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({
-      pageId: 10,
-      maxPreparationsPerDay: 10,
-    }));
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pageId: 10,
+        maxPreparationsPerDay: 10,
+      })
+    );
   });
 
   it("shows an actionable instruction when automated preparation fails", () => {
@@ -1097,7 +1134,13 @@ describe("Social Growth page", () => {
         ...pageQuery.data,
         pageKeywords: {
           analyzedPublishedPostCount: 3,
+          analyzedCaptionPostCount: 3,
+          availableTermCount: 2,
+          postsWithoutCaptionCount: 0,
           historyCapped: false,
+          topHashtags: [
+            { id: "hashtag:ครีมกันแดด", keyword: "#ครีมกันแดด", postCount: 2 },
+          ],
           terms: [
             {
               id: "hashtag:ครีมกันแดด",
@@ -1116,6 +1159,30 @@ describe("Social Growth page", () => {
                 },
               ],
               postsCapped: false,
+              agePerformance: [],
+              agePerformanceByContentType: [],
+              csvPerformance: {
+                hashtag: "ครีมกันแดด",
+                postCount: 2,
+                metrics: {
+                  views: [
+                    {
+                      mean: 160,
+                      median: 120,
+                      minimum: 80,
+                      maximum: 240,
+                      sampleCount: 2,
+                      eligibleCount: 2,
+                      coverage: 1,
+                      unit: "views",
+                      period: "lifetime",
+                      source: "meta_csv:Views",
+                    },
+                  ],
+                },
+                followsPer1000Views: [],
+                contentTypeCohorts: [],
+              },
             },
             {
               id: "keyword:ผิวแพ้ง่าย",
@@ -1143,8 +1210,11 @@ describe("Social Growth page", () => {
     selectGrowthTab("growth.tabs.products");
 
     expect(screen.getByText("growth.pageKeywords.title")).toBeVisible();
-    expect(screen.getByText("#ครีมกันแดด")).toBeVisible();
-    expect(screen.getByText("growth.pageKeywords.posts")).toBeVisible();
+    expect(screen.getAllByText("#ครีมกันแดด").length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("growth.pageKeywords.csvPerformancePoint").length
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText("growth.pageKeywords.posts").length).toBeGreaterThan(0);
     expect(screen.getByText("ผิวแพ้ง่าย")).toBeVisible();
     expect(screen.getByText(/Sunscreen · 1/)).toBeVisible();
     fireEvent.click(
@@ -1181,16 +1251,18 @@ describe("Social Growth page", () => {
       isError: false,
     });
     apiState.productOpportunitiesQuery.mockReturnValue({
-      data: [{
-        productId: "product-1",
-        productName: "Decor lights",
-        pageState: "new_to_page",
-        recommendation: "try_new_product",
-        suitability: "strong_match",
-        matchingPageTerms: ["ตกแต่งบ้าน"],
-        rationale: ["matches_page_keywords"],
-        control: { state: "active" },
-      }],
+      data: [
+        {
+          productId: "product-1",
+          productName: "Decor lights",
+          pageState: "new_to_page",
+          recommendation: "try_new_product",
+          suitability: "strong_match",
+          matchingPageTerms: ["ตกแต่งบ้าน"],
+          rationale: ["matches_page_keywords"],
+          control: { state: "active" },
+        },
+      ],
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
@@ -1198,14 +1270,20 @@ describe("Social Growth page", () => {
 
     render(<SocialGrowth />);
     selectGrowthTab("growth.tabs.plan");
-    fireEvent.click(screen.getByRole("button", { name: /growth.dailyPlan.approveAllEligible/u }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /growth.dailyPlan.approveAllEligible/u,
+      })
+    );
 
-    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({
-      pageId: 10,
-      planId: "plan-1",
-      localDate: "2026-12-10",
-      requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
-    }));
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pageId: 10,
+        planId: "plan-1",
+        localDate: "2026-12-10",
+        requestId: expect.stringMatching(/^[0-9a-f-]{36}$/i),
+      })
+    );
     expect(mutate.mock.calls[0]?.[0]).not.toHaveProperty("actionIds");
   });
 
@@ -1247,7 +1325,11 @@ describe("Social Growth page", () => {
         timezone: "Asia/Bangkok",
         timezoneSource: "default",
         generatedAt: "2026-12-10T05:00:00.000Z",
-        sourceFreshness: { analytics: "fresh", catalog: "unknown", capturedAt: "2026-12-10T05:00:00.000Z" },
+        sourceFreshness: {
+          analytics: "fresh",
+          catalog: "unknown",
+          capturedAt: "2026-12-10T05:00:00.000Z",
+        },
         coverage: [],
         actions: [apiState.planAction, secondAction],
       },
@@ -1262,22 +1344,32 @@ describe("Social Growth page", () => {
       name: "growth.dailyPlan.selectForApproval",
     });
     fireEvent.click(checkboxes[0]!);
-    fireEvent.click(screen.getByRole("button", { name: /growth.dailyPlan.approveSelected/u }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /growth.dailyPlan.approveSelected/u })
+    );
     fireEvent.click(checkboxes[1]!);
-    fireEvent.click(screen.getByRole("button", { name: /growth.dailyPlan.approveSelected/u }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /growth.dailyPlan.approveSelected/u })
+    );
 
-    expect(mutate).toHaveBeenNthCalledWith(1, expect.objectContaining({
-      actionIds: ["00000000-0000-4000-8000-000000000001"],
-    }));
-    expect(mutate).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      pageId: 10,
-      planId: "plan-1",
-      localDate: "2026-12-10",
-      actionIds: [
-        "00000000-0000-4000-8000-000000000001",
-        "00000000-0000-4000-8000-000000000002",
-      ],
-    }));
+    expect(mutate).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        actionIds: ["00000000-0000-4000-8000-000000000001"],
+      })
+    );
+    expect(mutate).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        pageId: 10,
+        planId: "plan-1",
+        localDate: "2026-12-10",
+        actionIds: [
+          "00000000-0000-4000-8000-000000000001",
+          "00000000-0000-4000-8000-000000000002",
+        ],
+      })
+    );
   });
 
   it("records acceptance with the current action version", () => {

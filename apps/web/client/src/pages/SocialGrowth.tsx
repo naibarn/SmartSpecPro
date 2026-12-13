@@ -6,6 +6,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { FileInput } from "@astryxdesign/core/FileInput";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack, VStack } from "@astryxdesign/core/Layout";
@@ -28,21 +29,20 @@ import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { trpc } from "@/lib/trpc";
 import {
   socialGrowthStrategySchema,
+  type SocialGrowthCsvMetricName,
   type SocialGrowthDiagnosticEvidence,
   type SocialGrowthProductOpportunity,
   type SocialGrowthStrategy,
 } from "@shared/socialGrowth";
 
 type PageKeywordFilter =
-  | "all"
-  | "content_topic"
-  | "publishing_hashtag"
-  | "knowledge_topic";
+  "all" | "content_topic" | "publishing_hashtag" | "knowledge_topic";
 
 const SOCIAL_GROWTH_HANDOFF_MESSAGE = "SMARTAIHUB_SOCIAL_GROWTH_HANDOFF";
 const PAGE_KEYWORD_RESEARCH_SKILL_ID = "social-growth-keyword-researcher";
 const PAGE_DATA_TABS = [
   "page",
+  "performance",
   "products",
   "plan",
   "automation",
@@ -56,16 +56,16 @@ const SOCIAL_GROWTH_DNA_SOURCE_LABEL_KEYS: Record<string, string> = {
   social_page_analytics_daily: "growth.dna.source.pageAnalytics",
   social_post_analytics_snapshots: "growth.dna.source.postSnapshots",
   social_posts: "growth.dna.source.publishedPosts",
-  social_post_metric_observations:
-    "growth.dna.source.performanceObservations",
-  "owner_declared_social_page_growth_strategy":
-    "growth.dna.source.pageStrategy",
+  social_post_metric_observations: "growth.dna.source.performanceObservations",
+  owner_declared_social_page_growth_strategy: "growth.dna.source.pageStrategy",
   "social_posts.metadata_and_post_analytics_media_type":
     "growth.dna.source.postMetadata",
   "social_post_metric_observations.meta_api_age_checkpoint":
     "growth.dna.source.ageCheckpoints",
   "social_post_metric_observations.meta_csv_import.revenue":
     "growth.dna.source.csvCommerce",
+  "social_post_metric_observations.meta_csv_import":
+    "growth.performance.csvSource",
 };
 const SOCIAL_GROWTH_DNA_FIELD_LABEL_KEYS: Record<string, string> = {
   views: "growth.dna.field.views",
@@ -129,7 +129,10 @@ const SOCIAL_POST_STATUS_LABEL_KEYS: Record<string, string> = {
 };
 
 function normalizeKeywordForClipboard(keyword: string): string {
-  return keyword.trim().replace(/^#+\s*/u, "").trim();
+  return keyword
+    .trim()
+    .replace(/^#+\s*/u, "")
+    .trim();
 }
 
 function formatNumber(value: number | null | undefined, digits = 0): string {
@@ -157,6 +160,20 @@ function formatTimestamp(value: string | null | undefined): string {
         dateStyle: "short",
         timeStyle: "short",
       }).format(date);
+}
+
+function localDateString(date: Date): string {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+function shiftLocalDate(date: Date, offsetDays: number): string {
+  const shifted = new Date(date);
+  shifted.setDate(shifted.getDate() + offsetDays);
+  return localDateString(shifted);
 }
 
 function splitValues(value: string): string[] {
@@ -194,6 +211,19 @@ function metricLabel(
 function emptyStrategy(): SocialGrowthStrategy {
   return {
     pageIdentity: null,
+    channelConcept: null,
+    primaryAudience: null,
+    contentObjectives: [],
+    growthObjectives: [],
+    commerceObjectives: [],
+    brandVoice: [],
+    dramaUniverse: null,
+    preferredPresentationStyles: [],
+    preferredContentTypes: [],
+    contentMixPreferences: {},
+    naturalProductIntegration: null,
+    growthCommerceWeighting: { growth: 70, commerce: 30 },
+    ownerInstructions: null,
     positioning: null,
     primaryContentCategories: [],
     expansionCategories: [],
@@ -233,9 +263,17 @@ export default function SocialGrowth() {
   const [showAllPageKeywords, setShowAllPageKeywords] = useState(false);
   const [expandedPageKeywordId, setExpandedPageKeywordId] = useState("");
   const [modeDistributionText, setModeDistributionText] = useState("{}");
+  const [contentMixText, setContentMixText] = useState("{}");
   const [userOverridesText, setUserOverridesText] = useState("{}");
   const [formError, setFormError] = useState("");
   const [savedMessage, setSavedMessage] = useState("");
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvText, setCsvText] = useState("");
+  const [csvTimezone, setCsvTimezone] = useState("Asia/Bangkok");
+  const [csvMessage, setCsvMessage] = useState("");
+  const [analyticsDays, setAnalyticsDays] = useState("90");
+  const [activeAnalyticsJobId, setActiveAnalyticsJobId] = useState("");
+  const [analyticsSyncMessage, setAnalyticsSyncMessage] = useState("");
   const [controlScope, setControlScope] = useState<"page" | "product">("page");
   const [selectedProductId, setSelectedProductId] = useState("");
   const [trackedKeywordsText, setTrackedKeywordsText] = useState("");
@@ -268,9 +306,9 @@ export default function SocialGrowth() {
   const [overrideCharacterReferencesText, setOverrideCharacterReferencesText] =
     useState("");
   const [dailyPlanMessage, setDailyPlanMessage] = useState("");
-  const [selectedDailyPlanActionIds, setSelectedDailyPlanActionIds] = useState<Set<string>>(
-    () => new Set()
-  );
+  const [selectedDailyPlanActionIds, setSelectedDailyPlanActionIds] = useState<
+    Set<string>
+  >(() => new Set());
   const [automationEnabled, setAutomationEnabled] = useState(false);
   const [automationPrepareContent, setAutomationPrepareContent] =
     useState(false);
@@ -306,6 +344,9 @@ export default function SocialGrowth() {
     setDraft(strategy);
     setModeDistributionText(
       JSON.stringify(strategy.contentModeDistribution, null, 2)
+    );
+    setContentMixText(
+      JSON.stringify(strategy.contentMixPreferences ?? {}, null, 2)
     );
     setUserOverridesText(JSON.stringify(strategy.userOverrides, null, 2));
   }, [pageQuery.data?.growthStrategy]);
@@ -348,6 +389,53 @@ export default function SocialGrowth() {
           : t("growth.strategy.saveFailed")
       ),
   });
+
+  const csvPreviewMutation =
+    trpc.socialAnalytics.previewCsvImport.useMutation();
+  const csvImportMutation = trpc.socialAnalytics.importCsv.useMutation({
+    onSuccess: async result => {
+      setCsvMessage(
+        t("growth.performance.importSuccess", {
+          imported: result.importedRows,
+          alreadyImported: result.alreadyImportedRows,
+        })
+      );
+      await Promise.all([pageQuery.refetch(), overviewQuery.refetch()]);
+    },
+    onError: () => setCsvMessage(t("growth.performance.importFailed")),
+  });
+  const analyticsSyncMutation = trpc.socialAnalytics.requestSync.useMutation({
+    onSuccess: result => {
+      setActiveAnalyticsJobId(result.jobId);
+      setAnalyticsSyncMessage(t("growth.performance.syncStarted"));
+    },
+    onError: () => setAnalyticsSyncMessage(t("growth.performance.syncFailed")),
+  });
+  const analyticsSyncStatusQuery = trpc.socialAnalytics.syncStatus.useQuery(
+    { jobId: activeAnalyticsJobId },
+    { enabled: Boolean(activeAnalyticsJobId), refetchInterval: 3000 }
+  );
+
+  useEffect(() => {
+    if (!activeAnalyticsJobId) return;
+    const status = analyticsSyncStatusQuery.data?.status;
+    if (status === "completed" || status === "succeeded") {
+      setActiveAnalyticsJobId("");
+      setAnalyticsSyncMessage(t("growth.performance.syncComplete"));
+      void (async () => {
+        await Promise.all([pageQuery.refetch(), overviewQuery.refetch()]);
+        refreshMutation.mutate({ pageId });
+      })();
+    } else if (
+      status === "failed" ||
+      status === "cancelled" ||
+      status === "canceled" ||
+      status === "expired"
+    ) {
+      setActiveAnalyticsJobId("");
+      setAnalyticsSyncMessage(t("growth.performance.syncFailed"));
+    }
+  }, [activeAnalyticsJobId, analyticsSyncStatusQuery.data?.status, pageId]);
 
   const productOpportunitiesQuery =
     trpc.socialGrowth.productOpportunities.useQuery(
@@ -423,7 +511,10 @@ export default function SocialGrowth() {
       onSuccess: async result => {
         setSelectedDailyPlanActionIds(new Set());
         const reasonSummary = result.blocked
-          .map(item => `${item.productName ?? t("growth.dailyPlan.noMatchingProduct")}: ${t(`growth.dailyPlan.blockReason.${item.reason}`)}`)
+          .map(
+            item =>
+              `${item.productName ?? t("growth.dailyPlan.noMatchingProduct")}: ${t(`growth.dailyPlan.blockReason.${item.reason}`)}`
+          )
           .join(" · ");
         setDailyPlanMessage(
           t("growth.dailyPlan.dayApprovalResult", {
@@ -594,14 +685,19 @@ export default function SocialGrowth() {
 
   const dailyPlan = dailyPlanQuery.data;
   const planActions = dailyPlan?.actions ?? [];
-  const isDailyPlanActionApprovable = (action: (typeof planActions)[number]) => {
+  const isDailyPlanActionApprovable = (
+    action: (typeof planActions)[number]
+  ) => {
     if (
       action.actionType !== "create_content" ||
       !action.productId ||
       action.contentObjective === "coverage_gap" ||
-      action.sourceRefs.some(source => source.sourceType === "auto_review_run") ||
+      action.sourceRefs.some(
+        source => source.sourceType === "auto_review_run"
+      ) ||
       !["recommended", "accepted", "overridden"].includes(action.state)
-    ) return false;
+    )
+      return false;
     const product = productOpportunitiesQuery.data?.find(
       item => item.productId === action.productId
     );
@@ -609,8 +705,12 @@ export default function SocialGrowth() {
       product?.control.state === "active" &&
       product.suitability === "strong_match" &&
       (product.matchingPageTerms?.length ?? 0) > 0 &&
-      ["try_new_product", "rotate_content_angle"].includes(product.recommendation) &&
-      !["active_production", "video_ready", "ready_to_publish"].includes(product.pageState)
+      ["try_new_product", "rotate_content_angle"].includes(
+        product.recommendation
+      ) &&
+      !["active_production", "video_ready", "ready_to_publish"].includes(
+        product.pageState
+      )
     );
   };
 
@@ -729,7 +829,13 @@ export default function SocialGrowth() {
       | "mediaFormatPreferences"
       | "characterPreferences"
       | "seriesPreferences"
-      | "creativePreferences",
+      | "creativePreferences"
+      | "contentObjectives"
+      | "growthObjectives"
+      | "commerceObjectives"
+      | "brandVoice"
+      | "preferredPresentationStyles"
+      | "preferredContentTypes",
     value: string
   ) => setDraft(current => ({ ...current, [key]: splitValues(value) }));
 
@@ -737,12 +843,16 @@ export default function SocialGrowth() {
     if (!pageData) return;
     setFormError("");
     let contentModeDistribution: Record<string, number>;
+    let contentMixPreferences: Record<string, number>;
     let userOverrides: Record<string, unknown>;
     try {
       const modes: unknown = JSON.parse(modeDistributionText || "{}");
+      const mix: unknown = JSON.parse(contentMixText || "{}");
       const overrides: unknown = JSON.parse(userOverridesText || "{}");
       if (!modes || Array.isArray(modes) || typeof modes !== "object")
         throw new Error("Content mode distribution must be a JSON object");
+      if (!mix || Array.isArray(mix) || typeof mix !== "object")
+        throw new Error("Content mix preferences must be a JSON object");
       if (
         !overrides ||
         Array.isArray(overrides) ||
@@ -750,6 +860,7 @@ export default function SocialGrowth() {
       )
         throw new Error("User overrides must be a JSON object");
       contentModeDistribution = modes as Record<string, number>;
+      contentMixPreferences = mix as Record<string, number>;
       userOverrides = overrides as Record<string, unknown>;
     } catch {
       setFormError("Check the JSON fields and try again.");
@@ -758,6 +869,7 @@ export default function SocialGrowth() {
     const parsed = socialGrowthStrategySchema.safeParse({
       ...draft,
       contentModeDistribution,
+      contentMixPreferences,
       userOverrides,
     });
     if (!parsed.success) {
@@ -769,6 +881,63 @@ export default function SocialGrowth() {
       expectedVersion: pageData.growthStrategy.version,
       strategy: parsed.data,
     });
+  }
+
+  function handleCsvFileChange(value: File | File[] | null) {
+    const nextFile = Array.isArray(value) ? (value[0] ?? null) : value;
+    setCsvFile(nextFile);
+    setCsvText("");
+    setCsvMessage("");
+    csvPreviewMutation.reset();
+    if (!nextFile) return;
+    if (nextFile.size > 5 * 1024 * 1024) {
+      setCsvMessage(t("growth.performance.fileTooLarge"));
+      return;
+    }
+    void nextFile
+      .text()
+      .then(setCsvText)
+      .catch(() => setCsvMessage(t("growth.performance.fileReadFailed")));
+  }
+
+  function previewCsv() {
+    if (!csvFile || !csvText || !pageId) return;
+    setCsvMessage("");
+    csvPreviewMutation.mutate({
+      pageId,
+      csvText,
+      sourceFileName: csvFile.name,
+      originalTimezone: csvTimezone,
+    });
+  }
+
+  function importCsv() {
+    if (
+      !csvFile ||
+      !csvText ||
+      !pageId ||
+      !csvPreviewMutation.data?.matchedRows
+    )
+      return;
+    setCsvMessage("");
+    csvImportMutation.mutate({
+      pageId,
+      csvText,
+      sourceFileName: csvFile.name,
+      originalTimezone: csvTimezone,
+    });
+  }
+
+  function syncPageAnalytics() {
+    if (!pageId || analyticsSyncMutation.isPending || activeAnalyticsJobId)
+      return;
+    const dateTo = localDateString(new Date());
+    const dateFrom = shiftLocalDate(
+      new Date(`${dateTo}T12:00:00`),
+      1 - Number(analyticsDays)
+    );
+    setAnalyticsSyncMessage("");
+    analyticsSyncMutation.mutate({ pageId, dateFrom, dateTo });
   }
 
   function updateProductControl(
@@ -862,10 +1031,12 @@ export default function SocialGrowth() {
     });
   }
 
-  function saveTrackedKeywords(values: Array<{
+  function saveTrackedKeywords(
+    values: Array<{
     value: string;
     sourceEvidenceId?: string;
-  }>) {
+    }>
+  ) {
     if (!selectedProductId || !values.length) return;
     saveTrackedProductKeywordsMutation.mutate({
       pageId,
@@ -886,8 +1057,7 @@ export default function SocialGrowth() {
       values.length > 30 ||
       values.some(
         item =>
-          item.value.length > 160 ||
-          !item.value.replace(/^#+\s*/u, "").trim(),
+          item.value.length > 160 || !item.value.replace(/^#+\s*/u, "").trim()
       )
     ) {
       setProductActionMessage(t("growth.tracked.inputInvalid"));
@@ -940,7 +1110,10 @@ export default function SocialGrowth() {
   }
 
   function reloadProductData() {
-    void Promise.all([pageQuery.refetch(), productOpportunitiesQuery.refetch()]);
+    void Promise.all([
+      pageQuery.refetch(),
+      productOpportunitiesQuery.refetch(),
+    ]);
   }
 
   function saveAutomationSettings() {
@@ -1016,6 +1189,163 @@ export default function SocialGrowth() {
   const title = t("growth.title");
   const selectedPageLabel = selectedPage?.pageName ?? "";
   const dna = pageData?.dna;
+  const csvReport = dna?.observed.csvPerformance;
+  const importedCsvPosts = csvReport?.posts ?? [];
+  const csvFollowRate =
+    dna?.observed.supplementalPerformance.followsPer1000Views;
+  const csvMetricKeys: SocialGrowthCsvMetricName[] = [
+    "views",
+    "reach",
+    "impressions",
+    "reactions",
+    "comments",
+    "shares",
+    "saves",
+    "watch_time",
+    "average_watch_time",
+    "follows",
+    "revenue",
+  ];
+  const csvMetricSummaryRows = csvMetricKeys.flatMap(name =>
+    (dna?.observed.supplementalPerformance.metrics[name] ?? []).map(
+      (distribution, index) => ({
+        id: `${name}:${distribution.source}:${distribution.period}:${index}`,
+        metric: t(`growth.performance.metric.${name}`),
+        mean: formatNumber(distribution.mean, 1),
+        median: formatNumber(distribution.median, 1),
+        coverage: t("growth.performance.metricCoverage", {
+          samples: distribution.sampleCount,
+          eligible: distribution.eligibleCount,
+        }),
+        scope: [distribution.period, distribution.unit, distribution.source]
+          .filter(Boolean)
+          .join(" · "),
+      })
+    )
+  );
+  const csvCohortRows = (csvReport?.contentTypeCohorts ?? []).map(cohort => {
+    const describe = (name: SocialGrowthCsvMetricName) => {
+      const groups = cohort.metrics[name] ?? [];
+      return groups.length
+        ? groups
+            .map(
+              group =>
+                `${formatNumber(group.median, 1)} · ${group.period} · ${group.sampleCount}/${group.eligibleCount}`
+            )
+            .join(" / ")
+        : t("growth.performance.noMetric");
+    };
+    return {
+      contentType: cohort.contentType,
+      posts: formatNumber(cohort.postCount),
+      views: describe("views"),
+      follows: describe("follows"),
+      watchTime: describe("average_watch_time"),
+    };
+  });
+  const recentCsvDays = (() => {
+    const groups = new Map<
+      string,
+      { posts: number; views: number[]; follows: number[] }
+    >();
+    for (const post of importedCsvPosts) {
+      if (!post.publishedAt) continue;
+      const date = post.publishedAt.slice(0, 10);
+      const group = groups.get(date) ?? { posts: 0, views: [], follows: [] };
+      group.posts += 1;
+      const views = post.metrics.views;
+      const follows = post.metrics.follows;
+      if (views?.status === "available" && views.value !== null)
+        group.views.push(views.value);
+      if (follows?.status === "available" && follows.value !== null)
+        group.follows.push(follows.value);
+      groups.set(date, group);
+    }
+    return [...groups.entries()]
+      .sort(([left], [right]) => right.localeCompare(left))
+      .slice(0, 14)
+      .map(([date, group]) => ({
+        date: formatDate(date),
+        posts: formatNumber(group.posts),
+        views: group.views.length
+          ? formatNumber(group.views.reduce((sum, value) => sum + value, 0))
+          : t("growth.performance.noMetric"),
+        viewSamples: t("growth.performance.metricCoverage", {
+          samples: group.views.length,
+          eligible: group.posts,
+        }),
+        medianViews: group.views.length
+          ? formatNumber(
+              [...group.views].sort((left, right) => left - right)[
+                Math.floor((group.views.length - 1) / 2)
+              ],
+              1
+            )
+          : t("growth.performance.noMetric"),
+        follows: group.follows.length
+          ? formatNumber(group.follows.reduce((sum, value) => sum + value, 0))
+          : t("growth.performance.noMetric"),
+      }));
+  })();
+  const csvTopPostRows = importedCsvPosts.slice(0, 30).map(post => ({
+    postId: post.providerPostId,
+    title: post.title || post.permalink || post.providerPostId,
+    contentType: post.contentType || t("growth.performance.unknown"),
+    published: formatDate(post.publishedAt),
+    views:
+      post.metrics.views?.value === null || !post.metrics.views
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.views.value),
+    likes:
+      post.metrics.reactions?.value === null || !post.metrics.reactions
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.reactions.value),
+    comments:
+      post.metrics.comments?.value === null || !post.metrics.comments
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.comments.value),
+    shares:
+      post.metrics.shares?.value === null || !post.metrics.shares
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.shares.value),
+    follows:
+      post.metrics.follows?.value === null || !post.metrics.follows
+        ? t("growth.performance.noMetric")
+        : formatNumber(post.metrics.follows.value),
+    source: post.sourceFileName || t("growth.performance.csvSource"),
+  }));
+  const csvHashtagRows = (csvReport?.hashtagCohorts ?? []).map(cohort => {
+    const describe = (
+      groups: Array<{
+        median: number | null;
+        period: string;
+        sampleCount: number;
+        eligibleCount: number;
+      }>
+    ) =>
+      groups.length
+        ? groups
+            .map(
+              group =>
+                `${formatNumber(group.median, 1)} · ${group.period} · ${group.sampleCount}/${group.eligibleCount}`
+            )
+            .join(" / ")
+        : t("growth.performance.noMetric");
+    return {
+      hashtag: `#${cohort.hashtag}`,
+      posts: formatNumber(cohort.postCount),
+      views: describe(cohort.metrics.views ?? []),
+      follows: describe(cohort.metrics.follows ?? []),
+      followRate: describe(cohort.followsPer1000Views),
+      contentTypes:
+        cohort.contentTypeCohorts
+          .map(
+            contentType =>
+              `${contentType.contentType} · ${describe(contentType.metrics.views ?? [])}`
+          )
+          .join(" / ") || t("growth.performance.noMetric"),
+    };
+  });
   const inventory = pageData?.productInventory;
   const pageKeywords = pageData?.pageKeywords;
   const pageKeywordTerms = pageKeywords?.terms ?? [];
@@ -1036,7 +1366,8 @@ export default function SocialGrowth() {
   };
   const analyzedPostCount = pageKeywords?.analyzedPublishedPostCount ?? 0;
   const analyzedCaptionPostCount = pageKeywords?.analyzedCaptionPostCount ?? 0;
-  const captionCoveragePercent = analyzedPostCount > 0
+  const captionCoveragePercent =
+    analyzedPostCount > 0
     ? Math.round((analyzedCaptionPostCount / analyzedPostCount) * 100)
     : null;
   const verifiedPageTopics = (pageKeywords?.terms ?? []).filter(
@@ -1045,13 +1376,22 @@ export default function SocialGrowth() {
       item.source === "verified_content_keyword"
   );
   const pageKeywordResearchSeeds = [
-    ...topPageHashtags.map(item => ({
+    ...topPageHashtags.map(item => {
+      const term = pageKeywords?.terms.find(
+        candidate => candidate.id === item.id
+      );
+      return {
       ...item,
       termType: "publishing_hashtag" as const,
-      agePerformance: pageKeywords?.terms.find(term => term.id === item.id)
-        ?.agePerformance ?? [],
+        agePerformance: term?.agePerformance ?? [],
+        agePerformanceByContentType: term?.agePerformanceByContentType ?? [],
+        csvPerformance: term?.csvPerformance ?? null,
+      };
+    }),
+    ...verifiedPageTopics.slice(0, 10).map(term => ({
+      ...term,
+      csvPerformance: null,
     })),
-    ...verifiedPageTopics.slice(0, 10),
   ].map(item => ({
     ...item,
     termTypeText: t(`growth.pageKeywords.termType.${item.termType}`),
@@ -1085,6 +1425,50 @@ export default function SocialGrowth() {
                   : formatNumber(views.median),
               sample: views.sampleCount,
               eligible: cohort.eligiblePosts,
+            }),
+          ];
+        }),
+        ...(item.csvPerformance?.metrics.views ?? []).flatMap(views => {
+          if (views.sampleCount <= 0) return [];
+          return [
+            t("growth.pageKeywords.csvPerformancePoint", {
+              median:
+                views.median == null
+                  ? t("growth.valueUnknown")
+                  : formatNumber(views.median),
+              period: views.period,
+              sample: views.sampleCount,
+              eligible: views.eligibleCount,
+            }),
+          ];
+        }),
+        ...(item.csvPerformance?.contentTypeCohorts ?? []).flatMap(cohort =>
+          (cohort.metrics.views ?? [])
+            .filter(views => views.sampleCount > 0)
+            .map(views =>
+              t("growth.pageKeywords.csvPerformanceByContentTypePoint", {
+                contentType: cohort.contentType,
+                median:
+                  views.median == null
+                    ? t("growth.valueUnknown")
+                    : formatNumber(views.median),
+                period: views.period,
+                sample: views.sampleCount,
+                eligible: views.eligibleCount,
+              })
+            )
+        ),
+        ...(item.csvPerformance?.followsPer1000Views ?? []).flatMap(rate => {
+          if (rate.sampleCount <= 0) return [];
+          return [
+            t("growth.pageKeywords.csvFollowConversionPoint", {
+              median:
+                rate.median == null
+                  ? t("growth.valueUnknown")
+                  : formatNumber(rate.median, 2),
+              period: rate.period,
+              sample: rate.sampleCount,
+              eligible: rate.eligibleCount,
             }),
           ];
         }),
@@ -1165,8 +1549,7 @@ export default function SocialGrowth() {
       freshness: t(
         `growth.dna.dimensionFreshness.${dimension?.freshness ?? "unknown"}`
       ),
-      sources:
-        dimension?.evidence.length
+      sources: dimension?.evidence.length
           ? dimension.evidence
               .map(item => {
                 const fields = item.fields
@@ -1263,8 +1646,7 @@ export default function SocialGrowth() {
       return {
         id: hypothesis.id,
         kind: t("growth.diagnostics.hypothesis"),
-        finding:
-          evidence?.dimension
+        finding: evidence?.dimension
             ? t("growth.diagnostics.hypothesisFact", {
                 dimension: diagnosticDimensionLabel(evidence.dimension),
                 value: evidence.cohortValue
@@ -1429,6 +1811,12 @@ export default function SocialGrowth() {
                 value="page"
                 label={t("growth.tabs.page")}
                 panelId="social-growth-panel-page"
+              />
+              <Tab
+                id="social-growth-tab-performance"
+                value="performance"
+                label={t("growth.tabs.performance")}
+                panelId="social-growth-panel-performance"
               />
               <Tab
                 id="social-growth-tab-products"
@@ -1893,6 +2281,28 @@ export default function SocialGrowth() {
                             <Card>
                               <VStack gap={2}>
                                 <Text type="label">
+                                  {t("growth.strategy.channelConcept")}
+                                </Text>
+                                <Text>
+                                  {draft.channelConcept ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.primaryAudience")}
+                                </Text>
+                                <Text>
+                                  {draft.primaryAudience ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
                                   {t("growth.strategy.positioning")}
                                 </Text>
                                 <Text>
@@ -1917,8 +2327,9 @@ export default function SocialGrowth() {
                                   {t("growth.strategy.productCategories")}
                                 </Text>
                                 <Text>
-                                  {draft.productCategoryPreferences.join(", ") ||
-                                    t("growth.valueNotSet")}
+                                  {draft.productCategoryPreferences.join(
+                                    ", "
+                                  ) || t("growth.valueNotSet")}
                                 </Text>
                               </VStack>
                             </Card>
@@ -1937,11 +2348,83 @@ export default function SocialGrowth() {
                                 </Text>
                               </VStack>
                             </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.contentObjectives")}
+                                </Text>
+                                <Text>
+                                  {draft.contentObjectives?.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.growthObjectives")}
+                                </Text>
+                                <Text>
+                                  {draft.growthObjectives?.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.commerceObjectives")}
+                                </Text>
+                                <Text>
+                                  {draft.commerceObjectives?.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.brandVoice")}
+                                </Text>
+                                <Text>
+                                  {draft.brandVoice?.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.growthCommerceWeighting")}
+                                </Text>
+                                <Text>
+                                  {t("growth.strategy.weightingValue", {
+                                    growth:
+                                      draft.growthCommerceWeighting?.growth ??
+                                      70,
+                                    commerce:
+                                      draft.growthCommerceWeighting?.commerce ??
+                                      30,
+                                  })}
+                                </Text>
+                              </VStack>
+                            </Card>
                           </Grid>
                           <Heading level={3}>
                             {t("growth.strategy.dramaTitle")}
                           </Heading>
                           <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.dramaUniverse")}
+                                </Text>
+                                <Text>
+                                  {draft.dramaUniverse ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
                             <Card>
                               <VStack gap={2}>
                                 <Text type="label">
@@ -1975,7 +2458,24 @@ export default function SocialGrowth() {
                                 </Text>
                               </VStack>
                             </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t(
+                                    "growth.strategy.naturalProductIntegration"
+                                  )}
+                                </Text>
+                                <Text>
+                                  {draft.naturalProductIntegration ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
                           </Grid>
+                          <Text type="supporting">
+                            {t("growth.strategy.ownerInstructions")}:{" "}
+                            {draft.ownerInstructions || t("growth.valueNotSet")}
+                          </Text>
                           <Heading level={3}>
                             {t("growth.strategy.experimentsTitle")}
                           </Heading>
@@ -2053,6 +2553,100 @@ export default function SocialGrowth() {
                                   publishingFrequencyPerWeek: value.trim()
                                     ? Number(value)
                                     : null,
+                                }))
+                              }
+                            />
+                            <TextArea
+                              label={t("growth.strategy.channelConcept")}
+                              value={draft.channelConcept ?? ""}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  channelConcept: value || null,
+                                }))
+                              }
+                              rows={3}
+                              maxLength={1200}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.primaryAudience")}
+                              value={draft.primaryAudience ?? ""}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  primaryAudience: value || null,
+                                }))
+                              }
+                              rows={3}
+                              maxLength={800}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.contentObjectives")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(draft.contentObjectives ?? [])}
+                              onChange={value =>
+                                setArrayField("contentObjectives", value)
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.growthObjectives")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(draft.growthObjectives ?? [])}
+                              onChange={value =>
+                                setArrayField("growthObjectives", value)
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.commerceObjectives")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(draft.commerceObjectives ?? [])}
+                              onChange={value =>
+                                setArrayField("commerceObjectives", value)
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.brandVoice")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(draft.brandVoice ?? [])}
+                              onChange={value =>
+                                setArrayField("brandVoice", value)
+                              }
+                              rows={2}
+                            />
+                            <TextInput
+                              label={t("growth.strategy.growthWeight")}
+                              value={String(
+                                draft.growthCommerceWeighting?.growth ?? 70
+                              )}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  growthCommerceWeighting: {
+                                    growth: value.trim() ? Number(value) : 70,
+                                    commerce:
+                                      current.growthCommerceWeighting
+                                        ?.commerce ?? 30,
+                                  },
+                                }))
+                              }
+                            />
+                            <TextInput
+                              label={t("growth.strategy.commerceWeight")}
+                              value={String(
+                                draft.growthCommerceWeighting?.commerce ?? 30
+                              )}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  growthCommerceWeighting: {
+                                    growth:
+                                      current.growthCommerceWeighting?.growth ??
+                                      70,
+                                    commerce: value.trim() ? Number(value) : 30,
+                                  },
                                 }))
                               }
                             />
@@ -2136,6 +2730,75 @@ export default function SocialGrowth() {
                               }
                               rows={3}
                             />
+                            <TextArea
+                              label={t("growth.strategy.dramaUniverse")}
+                              value={draft.dramaUniverse ?? ""}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  dramaUniverse: value || null,
+                                }))
+                              }
+                              rows={3}
+                              maxLength={1200}
+                            />
+                            <TextArea
+                              label={t(
+                                "growth.strategy.preferredPresentationStyles"
+                              )}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(
+                                draft.preferredPresentationStyles ?? []
+                              )}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  preferredPresentationStyles:
+                                    splitValues(value),
+                                }))
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.preferredContentTypes")}
+                              description={t("growth.strategy.listHint")}
+                              value={listValues(
+                                draft.preferredContentTypes ?? []
+                              )}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  preferredContentTypes: splitValues(value),
+                                }))
+                              }
+                              rows={2}
+                            />
+                            <TextArea
+                              label={t(
+                                "growth.strategy.naturalProductIntegration"
+                              )}
+                              value={draft.naturalProductIntegration ?? ""}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  naturalProductIntegration: value || null,
+                                }))
+                              }
+                              rows={3}
+                              maxLength={1200}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.ownerInstructions")}
+                              value={draft.ownerInstructions ?? ""}
+                              onChange={value =>
+                                setDraft(current => ({
+                                  ...current,
+                                  ownerInstructions: value || null,
+                                }))
+                              }
+                              rows={4}
+                              maxLength={2000}
+                            />
                             <TextInput
                               label={t(
                                 "growth.strategy.experimentalAllocation"
@@ -2160,6 +2823,15 @@ export default function SocialGrowth() {
                               label={t("growth.strategy.modeDistribution")}
                               value={modeDistributionText}
                               onChange={setModeDistributionText}
+                              rows={4}
+                            />
+                            <TextArea
+                              label={t("growth.strategy.contentMixPreferences")}
+                              description={t(
+                                "growth.strategy.modeDistributionHint"
+                              )}
+                              value={contentMixText}
+                              onChange={setContentMixText}
                               rows={4}
                             />
                             <TextArea
@@ -2199,6 +2871,13 @@ export default function SocialGrowth() {
                                     2
                                   )
                                 );
+                                setContentMixText(
+                                  JSON.stringify(
+                                    current.contentMixPreferences ?? {},
+                                    null,
+                                    2
+                                  )
+                                );
                                 setUserOverridesText(
                                   JSON.stringify(current.userOverrides, null, 2)
                                 );
@@ -2211,6 +2890,478 @@ export default function SocialGrowth() {
                       {savedMessage ? (
                         <Text type="supporting">{savedMessage}</Text>
                       ) : null}
+                    </VStack>
+                  </VStack>
+                </Section>
+
+                <Section
+                  id="social-growth-panel-performance"
+                  role="tabpanel"
+                  aria-labelledby="social-growth-tab-performance"
+                  aria-label={t("growth.tabs.performance")}
+                  hidden={activeGrowthTab !== "performance"}
+                >
+                  <VStack gap={6}>
+                    <VStack gap={2}>
+                      <Heading level={2}>
+                        {t("growth.performance.title")}
+                      </Heading>
+                      <Text type="supporting">
+                        {t("growth.performance.description")}
+                      </Text>
+                    </VStack>
+
+                    <Card>
+                      <VStack gap={3}>
+                        <Heading level={3}>
+                          {t("growth.performance.metaSyncTitle")}
+                        </Heading>
+                        <Text type="supporting">
+                          {t("growth.performance.metaSyncDescription")}
+                        </Text>
+                        <HStack gap={3} wrap="wrap" vAlign="end">
+                          <Selector
+                            label={t("growth.performance.syncRange")}
+                            value={analyticsDays}
+                            options={[30, 60, 90].map(days => ({
+                              value: String(days),
+                              label: t("growth.performance.days", { days }),
+                            }))}
+                            onChange={setAnalyticsDays}
+                          />
+                          <Button
+                            label={
+                              activeAnalyticsJobId ||
+                              analyticsSyncMutation.isPending
+                                ? t("growth.performance.syncWorking")
+                                : t("growth.performance.syncNow")
+                            }
+                            variant="primary"
+                            isLoading={
+                              Boolean(activeAnalyticsJobId) ||
+                              analyticsSyncMutation.isPending
+                            }
+                            onClick={syncPageAnalytics}
+                          />
+                          <Button
+                            label={t("growth.dna.refresh")}
+                            variant="secondary"
+                            isLoading={refreshMutation.isPending}
+                            onClick={() => refreshMutation.mutate({ pageId })}
+                          />
+                        </HStack>
+                        {analyticsSyncMessage ? (
+                          <Text type="supporting">{analyticsSyncMessage}</Text>
+                        ) : null}
+                      </VStack>
+                    </Card>
+
+                    <Card>
+                      <VStack gap={3}>
+                        <Heading level={3}>
+                          {t("growth.performance.csvTitle")}
+                        </Heading>
+                        <Text type="supporting">
+                          {t("growth.performance.csvDescription")}
+                        </Text>
+                        <FileInput
+                          label={t("growth.performance.csvFile")}
+                          description={t(
+                            "growth.performance.csvFileDescription"
+                          )}
+                          value={csvFile}
+                          onChange={handleCsvFileChange}
+                          accept=".csv,text/csv"
+                          maxSize={5 * 1024 * 1024}
+                          mode="dropzone"
+                          status={
+                            csvMessage && !csvPreviewMutation.data
+                              ? {
+                                  type: csvImportMutation.isError
+                                    ? "error"
+                                    : "warning",
+                                  message: csvMessage,
+                                }
+                              : undefined
+                          }
+                          statusVariant="detached"
+                        />
+                        <HStack gap={3} wrap="wrap" vAlign="end">
+                          <TextInput
+                            label={t("growth.performance.timezone")}
+                            value={csvTimezone}
+                            onChange={setCsvTimezone}
+                          />
+                          <Button
+                            label={
+                              csvPreviewMutation.isPending
+                                ? t("growth.performance.previewWorking")
+                                : t("growth.performance.preview")
+                            }
+                            variant="secondary"
+                            isLoading={csvPreviewMutation.isPending}
+                            isDisabled={!csvFile || !csvText}
+                            onClick={previewCsv}
+                          />
+                          {csvPreviewMutation.data?.matchedRows ? (
+                            <Button
+                              label={
+                                csvImportMutation.isPending
+                                  ? t("growth.performance.importWorking")
+                                  : t("growth.performance.import")
+                              }
+                              variant="primary"
+                              isLoading={csvImportMutation.isPending}
+                              onClick={importCsv}
+                            />
+                          ) : null}
+                        </HStack>
+                        {csvMessage && csvPreviewMutation.data ? (
+                          <Text type="supporting">{csvMessage}</Text>
+                        ) : null}
+                        {csvPreviewMutation.isError ? (
+                          <Text type="supporting">
+                            {t("growth.performance.previewFailed")}
+                          </Text>
+                        ) : null}
+                        {csvPreviewMutation.data ? (
+                          <VStack gap={3}>
+                            <Text type="supporting">
+                              {t("growth.performance.previewSummary", {
+                                rows: csvPreviewMutation.data.rowCount,
+                                matched: csvPreviewMutation.data.matchedRows,
+                                unmatched:
+                                  csvPreviewMutation.data.unmatchedRows,
+                                ambiguous:
+                                  csvPreviewMutation.data.ambiguousRows,
+                                rejected:
+                                  csvPreviewMutation.data.rejectedRows.length,
+                              })}
+                            </Text>
+                            <Text type="supporting">
+                              {t("growth.performance.csvIdentityWarning")}
+                            </Text>
+                            <Table
+                              data={csvPreviewMutation.data.previewRows.map(
+                                row => {
+                                  const metric = (name: string) =>
+                                    row.metrics.find(
+                                      item =>
+                                        item.canonicalName === name &&
+                                        item.status === "available"
+                                    );
+                                  return {
+                                    row: formatNumber(row.rowNumber),
+                                    status: t(
+                                      `growth.performance.rowStatus.${row.status}`
+                                    ),
+                                    postId: row.providerPostId || "—",
+                                    contentType:
+                                      row.contentType ||
+                                      t("growth.performance.unknown"),
+                                    views: formatNumber(metric("views")?.value),
+                                    likes: formatNumber(
+                                      metric("reactions")?.value
+                                    ),
+                                    follows: formatNumber(
+                                      metric("follows")?.value
+                                    ),
+                                  };
+                                }
+                              )}
+                              idKey="row"
+                              density="compact"
+                              textOverflow="truncate"
+                              columns={[
+                                {
+                                  key: "row",
+                                  header: t("growth.performance.csvRow"),
+                                },
+                                {
+                                  key: "status",
+                                  header: t("growth.performance.csvStatus"),
+                                },
+                                {
+                                  key: "postId",
+                                  header: t("growth.performance.postId"),
+                                },
+                                {
+                                  key: "contentType",
+                                  header: t("growth.performance.contentType"),
+                                },
+                                {
+                                  key: "views",
+                                  header: t("growth.performance.metric.views"),
+                                },
+                                {
+                                  key: "likes",
+                                  header: t(
+                                    "growth.performance.metric.reactions"
+                                  ),
+                                },
+                                {
+                                  key: "follows",
+                                  header: t(
+                                    "growth.performance.metric.follows"
+                                  ),
+                                },
+                              ]}
+                            />
+                          </VStack>
+                        ) : null}
+                      </VStack>
+                    </Card>
+
+                    <VStack gap={3}>
+                      <HStack gap={3} wrap="wrap" vAlign="center">
+                        <Heading level={3}>
+                          {t("growth.performance.importedTitle")}
+                        </Heading>
+                        <Text type="supporting">
+                          {t("growth.performance.importedCount", {
+                            count: csvReport?.importedPosts ?? 0,
+                          })}
+                        </Text>
+                      </HStack>
+                      {csvReport?.importedPosts ? (
+                        <>
+                          <Text type="supporting">
+                            {t("growth.performance.importedRange", {
+                              from: formatDate(csvReport.publishedAt.from),
+                              to: formatDate(csvReport.publishedAt.to),
+                            })}
+                          </Text>
+                          <Text type="supporting">
+                            {t("growth.performance.sourceFiles", {
+                              files: csvReport.sourceFiles
+                                .map(
+                                  file =>
+                                    `${file.name || t("growth.performance.csvSource")} · ${formatNumber(file.rows)} · ${formatTimestamp(file.importedAt)}`
+                                )
+                                .join("; "),
+                            })}
+                          </Text>
+                          <Grid columns={{ minWidth: 230, max: 3 }} gap={3}>
+                            {csvMetricSummaryRows.map(row => (
+                              <Card key={row.id}>
+                                <VStack gap={1}>
+                                  <Text type="label">{row.metric}</Text>
+                                  <Heading level={3}>{row.median}</Heading>
+                                  <Text type="supporting">
+                                    {t("growth.performance.metricSummary", {
+                                      mean: row.mean,
+                                      coverage: row.coverage,
+                                    })}
+                                  </Text>
+                                  <Text type="supporting">{row.scope}</Text>
+                                </VStack>
+                              </Card>
+                            ))}
+                            <Card>
+                              <VStack gap={1}>
+                                <Text type="label">
+                                  {t("growth.performance.followsPer1000Views")}
+                                </Text>
+                                <Heading level={3}>
+                                  {formatNumber(csvFollowRate?.value, 2)}
+                                </Heading>
+                                <Text type="supporting">
+                                  {t("growth.performance.metricCoverage", {
+                                    samples: csvFollowRate?.sampleCount ?? 0,
+                                    eligible: csvReport.importedPosts,
+                                  })}
+                                </Text>
+                                <Text type="supporting">
+                                  {t("growth.performance.rateDefinition")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                          </Grid>
+                          <Heading level={3}>
+                            {t("growth.performance.byFormatTitle")}
+                          </Heading>
+                          <Text type="supporting">
+                            {t("growth.performance.cohortDescription")}
+                          </Text>
+                          <Table
+                            data={csvCohortRows}
+                            idKey="contentType"
+                            density="compact"
+                            textOverflow="truncate"
+                            columns={[
+                              {
+                                key: "contentType",
+                                header: t("growth.performance.contentType"),
+                              },
+                              {
+                                key: "posts",
+                                header: t("growth.performance.posts"),
+                              },
+                              {
+                                key: "views",
+                                header: t("growth.performance.metric.views"),
+                              },
+                              {
+                                key: "follows",
+                                header: t("growth.performance.metric.follows"),
+                              },
+                              {
+                                key: "watchTime",
+                                header: t(
+                                  "growth.performance.metric.average_watch_time"
+                                ),
+                              },
+                            ]}
+                          />
+                          <Heading level={3}>
+                            {t("growth.performance.hashtagTitle")}
+                          </Heading>
+                          <Text type="supporting">
+                            {t("growth.performance.hashtagDescription", {
+                              captions: csvReport.captionPosts,
+                              posts: csvReport.importedPosts,
+                            })}
+                          </Text>
+                          {csvHashtagRows.length ? (
+                            <Table
+                              data={csvHashtagRows}
+                              idKey="hashtag"
+                              density="compact"
+                              textOverflow="truncate"
+                              columns={[
+                                {
+                                  key: "hashtag",
+                                  header: t("growth.pageKeywords.hashtag"),
+                                },
+                                {
+                                  key: "posts",
+                                  header: t("growth.performance.posts"),
+                                },
+                                {
+                                  key: "contentTypes",
+                                  header: t("growth.performance.contentType"),
+                                },
+                                {
+                                  key: "views",
+                                  header: t("growth.performance.metric.views"),
+                                },
+                                {
+                                  key: "follows",
+                                  header: t(
+                                    "growth.performance.metric.follows"
+                                  ),
+                                },
+                                {
+                                  key: "followRate",
+                                  header: t(
+                                    "growth.performance.followsPer1000Views"
+                                  ),
+                                },
+                              ]}
+                            />
+                          ) : (
+                            <Text type="supporting">
+                              {t("growth.performance.noHashtagData")}
+                            </Text>
+                          )}
+                          <Heading level={3}>
+                            {t("growth.performance.dailyTitle")}
+                          </Heading>
+                          <Table
+                            data={recentCsvDays}
+                            idKey="date"
+                            density="compact"
+                            textOverflow="truncate"
+                            columns={[
+                              {
+                                key: "date",
+                                header: t("growth.performance.published"),
+                              },
+                              {
+                                key: "posts",
+                                header: t("growth.performance.posts"),
+                              },
+                              {
+                                key: "views",
+                                header: t("growth.performance.totalViews"),
+                              },
+                              {
+                                key: "viewSamples",
+                                header: t(
+                                  "growth.performance.metricCoverageLabel"
+                                ),
+                              },
+                              {
+                                key: "medianViews",
+                                header: t("growth.performance.medianViews"),
+                              },
+                              {
+                                key: "follows",
+                                header: t("growth.performance.metric.follows"),
+                              },
+                            ]}
+                          />
+                          <Heading level={3}>
+                            {t("growth.performance.topPostsTitle")}
+                          </Heading>
+                          <Text type="supporting">
+                            {t("growth.performance.topPostsDescription", {
+                              shown: csvTopPostRows.length,
+                              total: csvReport.importedPosts,
+                            })}
+                          </Text>
+                          <Table
+                            data={csvTopPostRows}
+                            idKey="postId"
+                            density="compact"
+                            textOverflow="truncate"
+                            columns={[
+                              {
+                                key: "title",
+                                header: t("growth.performance.post"),
+                              },
+                              {
+                                key: "published",
+                                header: t("growth.performance.published"),
+                              },
+                              {
+                                key: "contentType",
+                                header: t("growth.performance.contentType"),
+                              },
+                              {
+                                key: "views",
+                                header: t("growth.performance.metric.views"),
+                              },
+                              {
+                                key: "likes",
+                                header: t(
+                                  "growth.performance.metric.reactions"
+                                ),
+                              },
+                              {
+                                key: "comments",
+                                header: t("growth.performance.metric.comments"),
+                              },
+                              {
+                                key: "shares",
+                                header: t("growth.performance.metric.shares"),
+                              },
+                              {
+                                key: "follows",
+                                header: t("growth.performance.metric.follows"),
+                              },
+                              {
+                                key: "source",
+                                header: t("growth.performance.csvSource"),
+                              },
+                            ]}
+                          />
+                        </>
+                      ) : (
+                        <Text type="supporting">
+                          {t("growth.performance.noImportedData")}
+                        </Text>
+                      )}
                     </VStack>
                   </VStack>
                 </Section>
@@ -2354,9 +3505,14 @@ export default function SocialGrowth() {
                         {approveDailyPlanDayMutation.isError ? (
                           <Banner
                             status="error"
-                            title={approveDailyPlanDayMutation.error.data?.code === "PRECONDITION_FAILED"
-                              ? t("growth.dailyPlan.dayApprovalBudgetRequired")
-                              : t("growth.dailyPlan.dayApprovalFailed")}
+                            title={
+                              approveDailyPlanDayMutation.error.data?.code ===
+                              "PRECONDITION_FAILED"
+                                ? t(
+                                    "growth.dailyPlan.dayApprovalBudgetRequired"
+                                  )
+                                : t("growth.dailyPlan.dayApprovalFailed")
+                            }
                             endContent={
                               <Button
                                 label={t("growth.dailyPlan.retryData")}
@@ -2460,45 +3616,96 @@ export default function SocialGrowth() {
                                   data={Array.from(
                                     new Set(
                                       planActions
-                                        .filter(action => action.actionType === "create_content")
+                                        .filter(
+                                          action =>
+                                            action.actionType ===
+                                            "create_content"
+                                        )
                                         .map(action => action.localDate)
                                     )
                                   ).map(localDate => {
                                     const dayActions = planActions.filter(
-                                      action => action.localDate === localDate && action.actionType === "create_content"
+                                      action =>
+                                        action.localDate === localDate &&
+                                        action.actionType === "create_content"
                                     );
                                     const linked = dayActions.filter(action =>
-                                      action.sourceRefs.some(source => source.sourceType === "auto_review_run")
+                                      action.sourceRefs.some(
+                                        source =>
+                                          source.sourceType ===
+                                          "auto_review_run"
+                                      )
                                     ).length;
                                     const approvableActionIds = dayActions
                                       .filter(isDailyPlanActionApprovable)
                                       .map(action => action.id);
-                                    const selectedActionIds = approvableActionIds.filter(
-                                      id => selectedDailyPlanActionIds.has(id)
+                                    const selectedActionIds =
+                                      approvableActionIds.filter(id =>
+                                        selectedDailyPlanActionIds.has(id)
                                     );
                                     const ready = approvableActionIds.length;
-                                    const needsReview = dayActions.filter(action =>
-                                      (action.productId || action.contentObjective === "product_free_growth_content") &&
-                                      action.contentObjective !== "coverage_gap" &&
-                                      !action.sourceRefs.some(source => source.sourceType === "auto_review_run") &&
-                                      !["skipped", "completed"].includes(action.state)
+                                    const needsReview =
+                                      dayActions.filter(
+                                        action =>
+                                          (action.productId ||
+                                            action.contentObjective ===
+                                              "product_free_growth_content") &&
+                                          action.contentObjective !==
+                                            "coverage_gap" &&
+                                          !action.sourceRefs.some(
+                                            source =>
+                                              source.sourceType ===
+                                              "auto_review_run"
+                                          ) &&
+                                          !["skipped", "completed"].includes(
+                                            action.state
+                                          )
                                     ).length - ready;
                                     const gap = dayActions
-                                      .filter(action => action.contentObjective === "coverage_gap")
+                                      .filter(
+                                        action =>
+                                          action.contentObjective ===
+                                          "coverage_gap"
+                                      )
                                       .reduce((total, action) => {
-                                        const evidence = action.evidence.find(item => item.source === "page_keyword_coverage_gap");
-                                        const missingPosts = evidence?.missingPosts;
-                                        return total + (typeof missingPosts === "number" ? missingPosts : 1);
+                                        const evidence = action.evidence.find(
+                                          item =>
+                                            item.source ===
+                                            "page_keyword_coverage_gap"
+                                        );
+                                        const missingPosts =
+                                          evidence?.missingPosts;
+                                        return (
+                                          total +
+                                          (typeof missingPosts === "number"
+                                            ? missingPosts
+                                            : 1)
+                                        );
                                       }, 0);
                                     return {
                                       localDate,
-                                      products: dayActions
+                                      products:
+                                        dayActions
                                         .filter(action => action.productId)
-                                        .map(action => action.productName ?? t("growth.valueUnknown"))
-                                        .join(", ") || (dayActions.some(action => action.contentObjective === "product_free_growth_content")
+                                          .map(
+                                            action =>
+                                              action.productName ??
+                                              t("growth.valueUnknown")
+                                          )
+                                          .join(", ") ||
+                                        (dayActions.some(
+                                          action =>
+                                            action.contentObjective ===
+                                            "product_free_growth_content"
+                                        )
                                           ? t("growth.dailyPlan.productFree")
-                                          : t("growth.dailyPlan.noMatchingProduct")),
-                                      coverage: t("growth.dailyPlan.dayApprovalCounts", { ready, linked, gap, needsReview }),
+                                          : t(
+                                              "growth.dailyPlan.noMatchingProduct"
+                                            )),
+                                      coverage: t(
+                                        "growth.dailyPlan.dayApprovalCounts",
+                                        { ready, linked, gap, needsReview }
+                                      ),
                                       readyCount: ready,
                                       canApprove: ready > 0,
                                       alreadySubmitted: linked > 0,
@@ -2512,7 +3719,8 @@ export default function SocialGrowth() {
                                     {
                                       key: "localDate",
                                       header: t("growth.coverage.date"),
-                                      renderCell: row => formatDate(row.localDate),
+                                      renderCell: row =>
+                                        formatDate(row.localDate),
                                     },
                                     {
                                       key: "products",
@@ -2520,7 +3728,9 @@ export default function SocialGrowth() {
                                     },
                                     {
                                       key: "coverage",
-                                      header: t("growth.dailyPlan.dayApprovalStatus"),
+                                      header: t(
+                                        "growth.dailyPlan.dayApprovalStatus"
+                                      ),
                                     },
                                     {
                                       key: "approve",
@@ -2528,33 +3738,74 @@ export default function SocialGrowth() {
                                       renderCell: row => (
                                         <HStack gap={2} wrap="wrap">
                                           <Button
-                                            label={t("growth.dailyPlan.approveSelected", { count: row.selectedActionIds.length })}
+                                            label={t(
+                                              "growth.dailyPlan.approveSelected",
+                                              {
+                                                count:
+                                                  row.selectedActionIds.length,
+                                              }
+                                            )}
                                             variant="secondary"
-                                            isLoading={approveDailyPlanDayMutation.isPending}
-                                            isDisabled={row.selectedActionIds.length === 0 || approveDailyPlanDayMutation.isPending}
-                                            onClick={() => approveDailyPlanDayMutation.mutate({
+                                            isLoading={
+                                              approveDailyPlanDayMutation.isPending
+                                            }
+                                            isDisabled={
+                                              row.selectedActionIds.length ===
+                                                0 ||
+                                              approveDailyPlanDayMutation.isPending
+                                            }
+                                            onClick={() =>
+                                              approveDailyPlanDayMutation.mutate(
+                                                {
                                               pageId,
                                               planId: dailyPlan.id,
                                               localDate: row.localDate,
-                                              actionIds: row.selectedActionIds,
-                                              requestId: window.crypto.randomUUID(),
-                                            })}
+                                                  actionIds:
+                                                    row.selectedActionIds,
+                                                  requestId:
+                                                    window.crypto.randomUUID(),
+                                                }
+                                              )
+                                            }
                                           />
                                           <Button
-                                            label={row.canApprove
-                                              ? t("growth.dailyPlan.approveAllEligible", { count: row.readyCount })
+                                            label={
+                                              row.canApprove
+                                                ? t(
+                                                    "growth.dailyPlan.approveAllEligible",
+                                                    { count: row.readyCount }
+                                                  )
                                               : row.alreadySubmitted
-                                                ? t("growth.dailyPlan.dayApprovalDone")
-                                                : t("growth.dailyPlan.noMatchingProduct")}
-                                            variant={row.canApprove ? "primary" : "secondary"}
-                                            isLoading={approveDailyPlanDayMutation.isPending}
-                                            isDisabled={!row.canApprove || approveDailyPlanDayMutation.isPending}
-                                            onClick={() => approveDailyPlanDayMutation.mutate({
+                                                  ? t(
+                                                      "growth.dailyPlan.dayApprovalDone"
+                                                    )
+                                                  : t(
+                                                      "growth.dailyPlan.noMatchingProduct"
+                                                    )
+                                            }
+                                            variant={
+                                              row.canApprove
+                                                ? "primary"
+                                                : "secondary"
+                                            }
+                                            isLoading={
+                                              approveDailyPlanDayMutation.isPending
+                                            }
+                                            isDisabled={
+                                              !row.canApprove ||
+                                              approveDailyPlanDayMutation.isPending
+                                            }
+                                            onClick={() =>
+                                              approveDailyPlanDayMutation.mutate(
+                                                {
                                               pageId,
                                               planId: dailyPlan.id,
                                               localDate: row.localDate,
-                                              requestId: window.crypto.randomUUID(),
-                                            })}
+                                                  requestId:
+                                                    window.crypto.randomUUID(),
+                                                }
+                                              )
+                                            }
                                           />
                                         </HStack>
                                       ),
@@ -2564,19 +3815,34 @@ export default function SocialGrowth() {
                                 <Table
                                   data={planActions.map(action => ({
                                     id: action.id,
-                                    selectable: isDailyPlanActionApprovable(action),
-                                    selected: selectedDailyPlanActionIds.has(action.id),
-                                    selectionLabel: t("growth.dailyPlan.selectForApproval", {
-                                      product: action.productName ?? t("growth.valueUnknown"),
-                                    }),
+                                    selectable:
+                                      isDailyPlanActionApprovable(action),
+                                    selected: selectedDailyPlanActionIds.has(
+                                      action.id
+                                    ),
+                                    selectionLabel: t(
+                                      "growth.dailyPlan.selectForApproval",
+                                      {
+                                        product:
+                                          action.productName ??
+                                          t("growth.valueUnknown"),
+                                      }
+                                    ),
                                     date: formatDate(action.localDate),
                                     product:
                                       action.productName ||
-                                      (action.contentObjective === "product_free_growth_content"
+                                      (action.contentObjective ===
+                                      "product_free_growth_content"
                                         ? t("growth.dailyPlan.productFree")
-                                        : action.contentObjective === "coverage_gap"
-                                          ? t("growth.dailyPlan.noMatchingProduct")
-                                        : action.contentObjective === "continue_existing_work" || action.contentObjective === "reconcile_existing_work"
+                                        : action.contentObjective ===
+                                            "coverage_gap"
+                                          ? t(
+                                              "growth.dailyPlan.noMatchingProduct"
+                                            )
+                                          : action.contentObjective ===
+                                                "continue_existing_work" ||
+                                              action.contentObjective ===
+                                                "reconcile_existing_work"
                                           ? t("growth.dailyPlan.existingWork")
                                           : t("growth.valueUnknown")),
                                     objective: t(
@@ -2597,14 +3863,18 @@ export default function SocialGrowth() {
                                         action.creativePlan?.narrativeApproach,
                                         action.creativePlan?.hook,
                                         action.creativePlan?.dramaUniverse,
-                                        action.creativePlan?.durationSeconds == null
+                                        action.creativePlan?.durationSeconds ==
+                                        null
                                           ? null
                                           : `${action.creativePlan.durationSeconds}s`,
-                                        action.creativePlan?.publishHourLocal == null
+                                        action.creativePlan?.publishHourLocal ==
+                                        null
                                           ? null
                                           : `${String(action.creativePlan.publishHourLocal).padStart(2, "0")}:00`,
                                         action.creativePlan?.experiment
-                                          ? t("growth.dailyPlan.experimentSummary", {
+                                          ? t(
+                                              "growth.dailyPlan.experimentSummary",
+                                              {
                                               allocation:
                                                 action.creativePlan.experiment
                                                   .allocationPercent,
@@ -2612,11 +3882,32 @@ export default function SocialGrowth() {
                                                 action.creativePlan.experiment.checkpoints.join(
                                                   " / "
                                                 ),
-                                            })
+                                              }
+                                            )
                                           : null,
-                                        ...(action.seriesPreferences ?? []).map(series => t("growth.dailyPlan.seriesPreference", { series })),
-                                        ...(action.characterPreferences ?? []).map(character => t("growth.dailyPlan.characterPreference", { character })),
-                                        ...(action.characterReferences ?? []).map(character => t("growth.dailyPlan.characterReference", { character })),
+                                        ...(action.seriesPreferences ?? []).map(
+                                          series =>
+                                            t(
+                                              "growth.dailyPlan.seriesPreference",
+                                              { series }
+                                            )
+                                        ),
+                                        ...(
+                                          action.characterPreferences ?? []
+                                        ).map(character =>
+                                          t(
+                                            "growth.dailyPlan.characterPreference",
+                                            { character }
+                                          )
+                                        ),
+                                        ...(
+                                          action.characterReferences ?? []
+                                        ).map(character =>
+                                          t(
+                                            "growth.dailyPlan.characterReference",
+                                            { character }
+                                          )
+                                        ),
                                       ]
                                         .filter(Boolean)
                                         .join(" · ") ||
@@ -2642,19 +3933,26 @@ export default function SocialGrowth() {
                                     {
                                       key: "selection",
                                       header: t("growth.dailyPlan.selectItems"),
-                                      renderCell: row => row.selectable ? (
+                                      renderCell: row =>
+                                        row.selectable ? (
                                         <CheckboxInput
                                           label={row.selectionLabel}
                                           isLabelHidden
                                           size="sm"
                                           value={row.selected}
-                                          isDisabled={approveDailyPlanDayMutation.isPending}
-                                          onChange={checked => setSelectedDailyPlanActionIds(current => {
+                                            isDisabled={
+                                              approveDailyPlanDayMutation.isPending
+                                            }
+                                            onChange={checked =>
+                                              setSelectedDailyPlanActionIds(
+                                                current => {
                                             const next = new Set(current);
                                             if (checked) next.add(row.id);
                                             else next.delete(row.id);
                                             return next;
-                                          })}
+                                                }
+                                              )
+                                            }
                                         />
                                       ) : null,
                                     },
@@ -2843,10 +4141,17 @@ export default function SocialGrowth() {
                                           )
                                             .filter(
                                               item =>
-                                                item.control.state === "active" &&
-                                                item.suitability === "strong_match" &&
-                                                (item.matchingPageTerms?.length ?? 0) > 0 &&
-                                                !["active_production", "video_ready", "ready_to_publish"].includes(item.pageState)
+                                                item.control.state ===
+                                                  "active" &&
+                                                item.suitability ===
+                                                  "strong_match" &&
+                                                (item.matchingPageTerms
+                                                  ?.length ?? 0) > 0 &&
+                                                ![
+                                                  "active_production",
+                                                  "video_ready",
+                                                  "ready_to_publish",
+                                                ].includes(item.pageState)
                                             )
                                             .map(item => ({
                                               value: item.productId,
@@ -3125,7 +4430,9 @@ export default function SocialGrowth() {
                                 : t("growth.automation.save")
                             }
                             variant="primary"
-                            isLoading={saveAutomationSettingsMutation.isPending}
+                                isLoading={
+                                  saveAutomationSettingsMutation.isPending
+                                }
                             onClick={saveAutomationSettings}
                           />
                         </HStack>
@@ -3147,7 +4454,8 @@ export default function SocialGrowth() {
                                 automationSettingsQuery.data.lastOutcomeAt
                               )}
                             </Text>
-                            {automationSettingsQuery.data.lastOutcomeCode ? (
+                                {automationSettingsQuery.data
+                                  .lastOutcomeCode ? (
                               <Text type="supporting">
                                 {t(
                                   `growth.automation.code.${automationSettingsQuery.data.lastOutcomeCode}`
@@ -3157,7 +4465,9 @@ export default function SocialGrowth() {
                             {automationSettingsQuery.data
                               .lastAutoReviewRunId ? (
                               <Button
-                                label={t("growth.automation.openAutoReview")}
+                                    label={t(
+                                      "growth.automation.openAutoReview"
+                                    )}
                                 variant="secondary"
                                 onClick={() =>
                                   setLocation(
@@ -3255,7 +4565,9 @@ export default function SocialGrowth() {
                             >
                               <VStack gap={2}>
                                 <Text type="supporting">
-                                  {t("growth.pageKeywords.captionCoverageMetric")}
+                                  {t(
+                                    "growth.pageKeywords.captionCoverageMetric"
+                                  )}
                                 </Text>
                                 <Heading level={2}>
                                   {pageKeywords
@@ -3268,7 +4580,9 @@ export default function SocialGrowth() {
                                   </Text>
                                 ) : (
                                   <ProgressBar
-                                    label={t("growth.pageKeywords.captionCoverageMetric")}
+                                    label={t(
+                                      "growth.pageKeywords.captionCoverageMetric"
+                                    )}
                                     value={captionCoveragePercent}
                                     max={100}
                                     hasValueLabel
@@ -3283,7 +4597,9 @@ export default function SocialGrowth() {
                               </VStack>
                               <VStack gap={2}>
                                 <Text type="supporting">
-                                  {t("growth.pageKeywords.termType.content_topic")}
+                                  {t(
+                                    "growth.pageKeywords.termType.content_topic"
+                                  )}
                                 </Text>
                                 <Heading level={2}>
                                   {formatNumber(
@@ -3298,7 +4614,9 @@ export default function SocialGrowth() {
                               </VStack>
                               <VStack gap={2}>
                                 <Text type="supporting">
-                                  {t("growth.pageKeywords.termType.publishing_hashtag")}
+                                  {t(
+                                    "growth.pageKeywords.termType.publishing_hashtag"
+                                  )}
                                 </Text>
                                 <Heading level={2}>
                                   {formatNumber(
@@ -3308,12 +4626,16 @@ export default function SocialGrowth() {
                                   )}
                                 </Heading>
                                 <Text type="supporting">
-                                  {t("growth.pageKeywords.productionOnlyMetric")}
+                                  {t(
+                                    "growth.pageKeywords.productionOnlyMetric"
+                                  )}
                                 </Text>
                               </VStack>
                               <VStack gap={2}>
                                 <Text type="supporting">
-                                  {t("growth.pageKeywords.termType.knowledge_topic")}
+                                  {t(
+                                    "growth.pageKeywords.termType.knowledge_topic"
+                                  )}
                                 </Text>
                                 <Heading level={2}>
                                   {formatNumber(
@@ -3366,7 +4688,9 @@ export default function SocialGrowth() {
                                   },
                                   {
                                     key: "performanceText",
-                                    header: t("growth.pageKeywords.performance"),
+                                    header: t(
+                                      "growth.pageKeywords.performance"
+                                    ),
                                   },
                                 ]}
                               />
@@ -3538,8 +4862,7 @@ export default function SocialGrowth() {
                                   },
                                 ]}
                               />
-                            ) :
-                            !pageKeywordHypothesesQuery.isLoading &&
+                            ) : !pageKeywordHypothesesQuery.isLoading &&
                               !pageKeywordResearchFailed &&
                               pageKeywordResearchTask?.pageId !== pageId ? (
                               <Text type="supporting">
@@ -3573,8 +4896,7 @@ export default function SocialGrowth() {
                                 count:
                                   pageKeywords?.analyzedCaptionPostCount ?? 0,
                                 total:
-                                  pageKeywords?.analyzedPublishedPostCount ??
-                                  0,
+                                  pageKeywords?.analyzedPublishedPostCount ?? 0,
                               }
                             )}
                           />
@@ -3595,9 +4917,7 @@ export default function SocialGrowth() {
                           <Banner
                             status="warning"
                             title={t("growth.pageKeywords.historyCappedTitle")}
-                            description={t(
-                              "growth.pageKeywords.historyCapped"
-                            )}
+                            description={t("growth.pageKeywords.historyCapped")}
                           />
                         ) : null}
                         {pageKeywords?.termsCapped ? (
@@ -3651,10 +4971,9 @@ export default function SocialGrowth() {
                             />
                             <SegmentedControlItem
                               value="knowledge_topic"
-                              label={t(
-                                "growth.pageKeywords.filter.knowledge",
-                                { count: pageKeywordTypeCounts.knowledge_topic }
-                              )}
+                              label={t("growth.pageKeywords.filter.knowledge", {
+                                count: pageKeywordTypeCounts.knowledge_topic,
+                              })}
                             />
                           </SegmentedControl>
                         </Grid>
@@ -3670,11 +4989,14 @@ export default function SocialGrowth() {
                               ),
                               performanceText:
                                 [
-                                  ...(item.agePerformance ?? []).flatMap(cohort => {
+                                  ...(item.agePerformance ?? []).flatMap(
+                                    cohort => {
                                     const views = cohort.metrics.views;
                                     if (views.sampleCount <= 0) return [];
                                     return [
-                                      t("growth.pageKeywords.performancePoint", {
+                                        t(
+                                          "growth.pageKeywords.performancePoint",
+                                          {
                                         age: cohort.targetAgeDays,
                                         median:
                                           views.median == null
@@ -3682,14 +5004,20 @@ export default function SocialGrowth() {
                                             : formatNumber(views.median),
                                         sample: views.sampleCount,
                                         eligible: cohort.eligiblePosts,
-                                      }),
+                                          }
+                                        ),
                                     ];
-                                  }),
-                                  ...(item.agePerformanceByContentType ?? []).flatMap(cohort => {
+                                    }
+                                  ),
+                                  ...(
+                                    item.agePerformanceByContentType ?? []
+                                  ).flatMap(cohort => {
                                     const views = cohort.metrics.views;
                                     if (views.sampleCount <= 0) return [];
                                     return [
-                                      t("growth.pageKeywords.performanceByContentTypePoint", {
+                                      t(
+                                        "growth.pageKeywords.performanceByContentTypePoint",
+                                        {
                                         contentType: cohort.contentType,
                                         age: cohort.targetAgeDays,
                                         median:
@@ -3698,7 +5026,69 @@ export default function SocialGrowth() {
                                             : formatNumber(views.median),
                                         sample: views.sampleCount,
                                         eligible: cohort.eligiblePosts,
+                                        }
+                                      ),
+                                    ];
+                                  }),
+                                  ...(
+                                    item.csvPerformance?.metrics.views ?? []
+                                  ).flatMap(views => {
+                                    if (views.sampleCount <= 0) return [];
+                                    return [
+                                      t(
+                                        "growth.pageKeywords.csvPerformancePoint",
+                                        {
+                                          median:
+                                            views.median == null
+                                              ? t("growth.valueUnknown")
+                                              : formatNumber(views.median),
+                                          period: views.period,
+                                          sample: views.sampleCount,
+                                          eligible: views.eligibleCount,
+                                        }
+                                      ),
+                                    ];
                                       }),
+                                  ...(
+                                    item.csvPerformance?.contentTypeCohorts ??
+                                    []
+                                  ).flatMap(cohort =>
+                                    (cohort.metrics.views ?? [])
+                                      .filter(views => views.sampleCount > 0)
+                                      .map(views =>
+                                        t(
+                                          "growth.pageKeywords.csvPerformanceByContentTypePoint",
+                                          {
+                                            contentType: cohort.contentType,
+                                            median:
+                                              views.median == null
+                                                ? t("growth.valueUnknown")
+                                                : formatNumber(views.median),
+                                            period: views.period,
+                                            sample: views.sampleCount,
+                                            eligible: views.eligibleCount,
+                                          }
+                                        )
+                                      )
+                                  ),
+                                  ...(
+                                    item.csvPerformance?.followsPer1000Views ??
+                                    []
+                                  ).flatMap(rate => {
+                                    if (rate.sampleCount <= 0) return [];
+                                    return [
+                                      t(
+                                        "growth.pageKeywords.csvFollowConversionPoint",
+                                        {
+                                          median:
+                                            rate.median == null
+                                              ? t("growth.valueUnknown")
+                                              : formatNumber(rate.median, 2),
+                                          period: rate.period,
+                                          sample: rate.sampleCount,
+                                          eligible: rate.eligibleCount,
+                                        }
+                                      ),
                                     ];
                                   }),
                                 ].join(" · ") ||
@@ -3733,10 +5123,9 @@ export default function SocialGrowth() {
                                 header: t("growth.pageKeywords.posts"),
                                 renderCell: row => (
                                   <Button
-                                    label={t(
-                                      "growth.pageKeywords.viewPosts",
-                                      { count: row.postCount }
-                                    )}
+                                    label={t("growth.pageKeywords.viewPosts", {
+                                      count: row.postCount,
+                                    })}
                                     variant={
                                       expandedPageKeywordId === row.id
                                         ? "primary"
@@ -3813,9 +5202,7 @@ export default function SocialGrowth() {
                                 columns={[
                                   {
                                     key: "date",
-                                    header: t(
-                                      "growth.pageKeywords.published"
-                                    ),
+                                    header: t("growth.pageKeywords.published"),
                                   },
                                   {
                                     key: "caption",
@@ -3833,9 +5220,7 @@ export default function SocialGrowth() {
                                   },
                                   {
                                     key: "permalinkUrl",
-                                    header: t(
-                                      "growth.pageKeywords.postLink"
-                                    ),
+                                    header: t("growth.pageKeywords.postLink"),
                                     renderCell: row =>
                                       row.permalinkUrl ? (
                                         <Button
@@ -3994,7 +5379,8 @@ export default function SocialGrowth() {
                               : t("growth.valueUnknown"),
                             productionText:
                               (item.productionSignal?.terms ?? [])
-                                .map(term =>
+                                .map(
+                                  term =>
                                   `${term.term} · ${t("growth.product.productionPostCount", { count: term.postCount })}`
                                 )
                                 .join(" · ") ||
@@ -4028,23 +5414,34 @@ export default function SocialGrowth() {
                               "growth.product.saturationEvidence",
                               {
                                 posts:
-                                  item.categorySaturation?.productionPostCount ?? 0,
+                                  item.categorySaturation
+                                    ?.productionPostCount ?? 0,
                                 share:
-                                  item.categorySaturation?.productionShare == null
+                                  item.categorySaturation?.productionShare ==
+                                  null
                                     ? t("growth.valueUnknown")
                                     : `${formatNumber(item.categorySaturation.productionShare * 100)}%`,
                                 categoryMedian:
-                                  item.categorySaturation?.categoryMedianViews == null
+                                  item.categorySaturation
+                                    ?.categoryMedianViews == null
                                     ? t("growth.valueUnknown")
-                                    : formatNumber(item.categorySaturation.categoryMedianViews),
+                                    : formatNumber(
+                                        item.categorySaturation
+                                          .categoryMedianViews
+                                      ),
                                 pageMedian:
-                                  item.categorySaturation?.pageMedianViews == null
+                                  item.categorySaturation?.pageMedianViews ==
+                                  null
                                     ? t("growth.valueUnknown")
-                                    : formatNumber(item.categorySaturation.pageMedianViews),
+                                    : formatNumber(
+                                        item.categorySaturation.pageMedianViews
+                                      ),
                                 categorySample:
-                                  item.categorySaturation?.categoryViewSampleCount ?? 0,
+                                  item.categorySaturation
+                                    ?.categoryViewSampleCount ?? 0,
                                 pageSample:
-                                  item.categorySaturation?.pageViewSampleCount ?? 0,
+                                  item.categorySaturation
+                                    ?.pageViewSampleCount ?? 0,
                               }
                             ),
                             additionalRecommendationText:
@@ -4075,7 +5472,10 @@ export default function SocialGrowth() {
                                   {row.source.matchingPageTerms?.length ? (
                                     <Text type="supporting">
                                       {t("growth.product.verifiedTopics", {
-                                        terms: row.source.matchingPageTerms.join(" · "),
+                                        terms:
+                                          row.source.matchingPageTerms.join(
+                                            " · "
+                                          ),
                                       })}
                                     </Text>
                                   ) : (
@@ -4279,7 +5679,9 @@ export default function SocialGrowth() {
                               isLoading={
                                 saveTrackedProductKeywordsMutation.isPending
                               }
-                              isDisabled={!splitValues(trackedKeywordsText).length}
+                              isDisabled={
+                                !splitValues(trackedKeywordsText).length
+                              }
                               onClick={saveManualTrackedKeywords}
                             />
                             <Text type="supporting">
@@ -4304,7 +5706,8 @@ export default function SocialGrowth() {
                             <Text type="supporting">
                               {t("growth.tracked.loading")}
                             </Text>
-                          ) : trackedProductKeywordsQuery.data?.keywords.length ? (
+                          ) : trackedProductKeywordsQuery.data?.keywords
+                              .length ? (
                             <Table
                               data={trackedProductKeywordsQuery.data.keywords.map(
                                 item => ({
@@ -4331,7 +5734,8 @@ export default function SocialGrowth() {
                                     <VStack gap={1}>
                                       <Text>{row.keyword}</Text>
                                       <Text type="supporting">
-                                        {row.typeText} · {row.sourceText} · {row.stateText}
+                                        {row.typeText} · {row.sourceText} ·{" "}
+                                        {row.stateText}
                                       </Text>
                                     </VStack>
                                   ),
@@ -4388,7 +5792,8 @@ export default function SocialGrowth() {
                               {t("growth.tracked.empty")}
                             </Text>
                           ) : null}
-                          {expandedTrackedKeywordId ? (() => {
+                          {expandedTrackedKeywordId
+                            ? (() => {
                             const selected =
                               trackedProductKeywordsQuery.data?.keywords.find(
                                 item => item.id === expandedTrackedKeywordId
@@ -4412,11 +5817,16 @@ export default function SocialGrowth() {
                                   <Table
                                     data={selected.posts.map(post => ({
                                       ...post,
-                                      date: formatTimestamp(post.publishedAt),
-                                      metrics: t("growth.tracked.postMetrics", {
+                                          date: formatTimestamp(
+                                            post.publishedAt
+                                          ),
+                                          metrics: t(
+                                            "growth.tracked.postMetrics",
+                                            {
                                         views: formatNumber(post.views),
                                         likes: formatNumber(post.likes),
-                                      }),
+                                            }
+                                          ),
                                     }))}
                                     idKey="socialPostId"
                                     density="compact"
@@ -4424,7 +5834,9 @@ export default function SocialGrowth() {
                                     columns={[
                                       {
                                         key: "date",
-                                        header: t("growth.tracked.published"),
+                                            header: t(
+                                              "growth.tracked.published"
+                                            ),
                                       },
                                       {
                                         key: "caption",
@@ -4434,7 +5846,9 @@ export default function SocialGrowth() {
                                             <Text>{row.caption}</Text>
                                           ) : (
                                             <Text type="supporting">
-                                              {t("growth.tracked.captionMissing")}
+                                                  {t(
+                                                    "growth.tracked.captionMissing"
+                                                  )}
                                             </Text>
                                           ),
                                       },
@@ -4444,7 +5858,9 @@ export default function SocialGrowth() {
                                       },
                                       {
                                         key: "permalinkUrl",
-                                        header: t("growth.tracked.postLink"),
+                                            header: t(
+                                              "growth.tracked.postLink"
+                                            ),
                                         renderCell: row =>
                                           row.permalinkUrl ? (
                                             <Button
@@ -4468,7 +5884,8 @@ export default function SocialGrowth() {
                                 )}
                               </VStack>
                             );
-                          })() : null}
+                              })()
+                            : null}
                           <Heading level={3}>
                             {t("growth.keyword.title")}
                           </Heading>

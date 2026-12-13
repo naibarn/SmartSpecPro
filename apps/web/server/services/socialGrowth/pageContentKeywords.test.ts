@@ -163,6 +163,28 @@ describe("page content keyword aggregation", () => {
         },
       },
     };
+    const csvHashtagPerformance = {
+      hashtag: "ครีมกันแดด",
+      postCount: 1,
+      metrics: {
+        views: [
+          {
+            mean: 120,
+            median: 120,
+            minimum: 120,
+            maximum: 120,
+            sampleCount: 1,
+            eligibleCount: 1,
+            coverage: 1,
+            unit: "views",
+            period: "lifetime",
+            source: "meta_csv:Views",
+          },
+        ],
+      },
+      followsPer1000Views: [],
+      contentTypeCohorts: [],
+    };
     const summary = aggregatePageContentKeywords(
       [
         {
@@ -181,31 +203,35 @@ describe("page content keyword aggregation", () => {
           product: null,
         },
       ],
-      { performanceCohorts: [hashtagPerformance, hashtagFormatPerformance] }
+      {
+        performanceCohorts: [hashtagPerformance, hashtagFormatPerformance],
+        csvHashtagCohorts: [csvHashtagPerformance],
+      }
     );
 
     expect(summary.terms).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-        id: "publishing_hashtag:ครีมกันแดด",
-        termType: "publishing_hashtag",
-        postCount: 1,
-        agePerformance: [hashtagPerformance],
-        agePerformanceByContentType: [
-          { ...hashtagFormatPerformance, contentType: "video" },
-        ],
+          id: "publishing_hashtag:ครีมกันแดด",
+          termType: "publishing_hashtag",
+          postCount: 1,
+          agePerformance: [hashtagPerformance],
+          agePerformanceByContentType: [
+            { ...hashtagFormatPerformance, contentType: "video" },
+          ],
+          csvPerformance: csvHashtagPerformance,
         }),
         expect.objectContaining({
-        id: "content_topic:ผิวแพ้ง่าย",
-        termType: "content_topic",
-        source: "verified_content_keyword",
-        agePerformance: [],
+          id: "content_topic:ผิวแพ้ง่าย",
+          termType: "content_topic",
+          source: "verified_content_keyword",
+          agePerformance: [],
         }),
         expect.objectContaining({
-        id: "knowledge_topic:กันแดดอย่างปลอดภัย",
-        termType: "knowledge_topic",
-        source: "hypothesis_knowledge_topic",
-        agePerformance: [],
+          id: "knowledge_topic:กันแดดอย่างปลอดภัย",
+          termType: "knowledge_topic",
+          source: "hypothesis_knowledge_topic",
+          agePerformance: [],
         }),
       ])
     );

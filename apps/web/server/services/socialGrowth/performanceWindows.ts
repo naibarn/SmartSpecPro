@@ -1,5 +1,10 @@
 import type {
   SocialGrowthAgeWindowPerformance,
+  SocialGrowthCsvHashtagCohort,
+  SocialGrowthCsvMetricName,
+  SocialGrowthCsvPerformanceCohort,
+  SocialGrowthCsvPerformanceReport,
+  SocialGrowthCsvPostPerformance,
   SocialGrowthDiagnostics,
   SocialGrowthMetric,
   SocialGrowthMetricDistribution,
@@ -18,6 +23,15 @@ export type SocialGrowthAgeCheckpointObservation = {
 export type SocialGrowthCsvMetricObservation = {
   providerPostId: string | null;
   importedAt: Date | string | null;
+  metrics: Record<string, unknown>;
+};
+
+export type SocialGrowthCsvReportObservation = {
+  providerPostId: string | null;
+  importedAt: Date | string | null;
+  sourceFileName: string | null;
+  sourceFileDigest: string | null;
+  sourceDefinition: Record<string, unknown>;
   metrics: Record<string, unknown>;
 };
 
@@ -153,20 +167,18 @@ export function buildSocialGrowthDiagnostics(
     });
   }
 
-  const viewCohorts = observed.performanceCohorts.filter(
-    cohort => {
-      const metricCoverage = cohort.eligiblePosts
-        ? cohort.metrics.views.sampleCount / cohort.eligiblePosts
-        : null;
-      return (
-        cohort.metrics.views.median !== null &&
-        cohort.metrics.views.median !== undefined &&
-        cohort.metrics.views.sampleCount >= 3 &&
-        metricCoverage !== null &&
-        metricCoverage >= 0.6
-      );
-    }
-  );
+  const viewCohorts = observed.performanceCohorts.filter(cohort => {
+    const metricCoverage = cohort.eligiblePosts
+      ? cohort.metrics.views.sampleCount / cohort.eligiblePosts
+      : null;
+    return (
+      cohort.metrics.views.median !== null &&
+      cohort.metrics.views.median !== undefined &&
+      cohort.metrics.views.sampleCount >= 3 &&
+      metricCoverage !== null &&
+      metricCoverage >= 0.6
+    );
+  });
   const cohortsByDimensionAndAge = new Map<
     string,
     SocialGrowthPerformanceCohort[]
@@ -668,5 +680,349 @@ export function summarizeSocialGrowthCsvPerformance(
       source:
         "unavailable: no matched follower/non-follower breakdown in imported observations",
     } satisfies SocialGrowthMetric,
+  };
+}
+
+export function buildSocialGrowthCsvPerformanceReport(
+  observations: SocialGrowthCsvReportObservation[]
+): SocialGrowthCsvPerformanceReport {
+  const latestByPost = new Map<string, SocialGrowthCsvReportObservation>();
+  for (const observation of observations) {
+    if (!observation.providerPostId) continue;
+    const existing = latestByPost.get(observation.providerPostId);
+    if (
+      !existing ||
+      (parseDate(observation.importedAt)?.getTime() ?? 0) >=
+        (parseDate(existing.importedAt)?.getTime() ?? 0)
+    ) {
+      latestByPost.set(observation.providerPostId, observation);
+    }
+  }
+
+  const posts: SocialGrowthCsvPostPerformance[] = Array.from(
+    latestByPost.entries(),
+    ([providerPostId, observation]) => {
+      const definition = record(observation.sourceDefinition);
+      const metrics: SocialGrowthCsvPostPerformance["metrics"] = {};
+      for (const entry of metricEntries(observation.metrics)) {
+        const current = metrics[entry.canonicalName];
+        if (current?.status === "available" || current?.status === "missing")
+          continue;
+        const rawMetric = record(observation.metrics[entry.key]);
+        metrics[entry.canonicalName] = {
+          value: entry.value,
+          unit: entry.unit,
+          period: entry.period,
+          rawHeader: entry.rawHeader,
+          status:
+            rawMetric.status === "missing" || rawMetric.status === "invalid"
+              ? rawMetric.status
+              : entry.value === null
+                ? "missing"
+                : "available",
+        };
+      }
+      const publishedAt = parseDate(
+        typeof definition.publishedAt === "string"
+          ? definition.publishedAt
+          : null
+      );
+      let permalink: string | null = null;
+      if (typeof definition.permalink === "string") {
+        try {
+          const url = new URL(definition.permalink);
+          if (
+            url.protocol === "https:" &&
+            (url.hostname === "facebook.com" ||
+              url.hostname.endsWith(".facebook.com") ||
+              url.hostname === "fb.watch")
+          ) {
+            permalink = url.toString();
+          }
+        } catch {
+          permalink = null;
+        }
+      }
+      return {
+        providerPostId,
+        title:
+          typeof definition.contentText === "string"
+            ? definition.contentText.slice(0, 1000)
+            : null,
+        permalink,
+        publishedAt: publishedAt?.toISOString() ?? null,
+        contentType:
+          typeof definition.contentType === "string" &&
+          definition.contentType.trim()
+            ? definition.contentType.trim()
+            : null,
+        importedAt: parseDate(observation.importedAt)?.toISOString() ?? null,
+        sourceFileName: observation.sourceFileName,
+        metrics,
+      };
+    }
+  );
+
+  const fileRows = new Map<
+    string,
+    SocialGrowthCsvPerformanceReport["sourceFiles"][number]
+  >();
+  for (const observation of observations) {
+    const digest = observation.sourceFileDigest;
+    const key =
+      digest ??
+      `${observation.sourceFileName ?? "unknown"}:${observation.importedAt ?? ""}`;
+    const existing = fileRows.get(key);
+    if (existing) existing.rows += 1;
+    else {
+      fileRows.set(key, {
+        name: observation.sourceFileName,
+        importedAt: parseDate(observation.importedAt)?.toISOString() ?? null,
+        digest,
+        rows: 1,
+      });
+    }
+  }
+
+  const cohorts = new Map<
+    string,
+    SocialGrowthCsvPerformanceReport["contentTypeCohorts"][number]
+  >();
+  const valuesByCohort = new Map<
+    string,
+    Map<
+      string,
+      { values: number[]; unit: string; period: string; source: string }
+    >
+  >();
+  for (const post of posts) {
+    const contentType = post.contentType ?? "unknown";
+    const cohort = cohorts.get(contentType) ?? {
+      contentType,
+      postCount: 0,
+      metrics: {},
+    };
+    cohort.postCount += 1;
+    cohorts.set(contentType, cohort);
+    const groups = valuesByCohort.get(contentType) ?? new Map();
+    for (const [name, metric] of Object.entries(post.metrics) as Array<
+      [
+        SocialGrowthCsvMetricName,
+        NonNullable<
+          SocialGrowthCsvPostPerformance["metrics"][SocialGrowthCsvMetricName]
+        >,
+      ]
+    >) {
+      if (metric.status !== "available" || metric.value === null) continue;
+      const key = [name, metric.rawHeader, metric.unit, metric.period].join(
+        "|"
+      );
+      const group = groups.get(key) ?? {
+        values: [],
+        unit: metric.unit,
+        period: metric.period,
+        source: `meta_csv:${metric.rawHeader}`,
+      };
+      group.values.push(metric.value);
+      groups.set(key, group);
+    }
+    valuesByCohort.set(contentType, groups);
+  }
+  for (const [contentType, groups] of valuesByCohort) {
+    const cohort = cohorts.get(contentType)!;
+    for (const [key, group] of groups) {
+      const metricName = key.split("|")[0] as SocialGrowthCsvMetricName;
+      cohort.metrics[metricName] ??= [];
+      cohort.metrics[metricName]!.push(
+        distribution(
+          group.values,
+          cohort.postCount,
+          group.unit,
+          group.period,
+          group.source
+        )
+      );
+    }
+  }
+
+  const hashtagCohorts = new Map<
+    string,
+    {
+      postCount: number;
+      followsPer1000Views: Map<string, number[]>;
+      metrics: Map<
+        string,
+        { values: number[]; unit: string; period: string; source: string }
+      >;
+      contentTypes: Map<
+        string,
+        {
+          postCount: number;
+          metrics: Map<
+            string,
+            { values: number[]; unit: string; period: string; source: string }
+          >;
+        }
+      >;
+    }
+  >();
+  for (const post of posts) {
+    const hashtags = new Set(
+      (post.title?.match(/#[\p{L}\p{M}\p{N}_]+/gu) ?? [])
+        .map(value =>
+          value.slice(1).normalize("NFKC").toLowerCase().slice(0, 80)
+        )
+        .filter(Boolean)
+    );
+    for (const hashtag of hashtags) {
+      const cohort = hashtagCohorts.get(hashtag) ?? {
+        postCount: 0,
+        followsPer1000Views: new Map(),
+        metrics: new Map(),
+        contentTypes: new Map(),
+      };
+      cohort.postCount += 1;
+      const contentType = post.contentType ?? "unknown";
+      const contentTypeCohort = cohort.contentTypes.get(contentType) ?? {
+        postCount: 0,
+        metrics: new Map(),
+      };
+      contentTypeCohort.postCount += 1;
+      const views = post.metrics.views;
+      const follows = post.metrics.follows;
+      if (
+        views?.status === "available" &&
+        views.value !== null &&
+        views.value > 0 &&
+        follows?.status === "available" &&
+        follows.value !== null &&
+        follows.period === views.period &&
+        views.period !== "unspecified"
+      ) {
+        const rates = cohort.followsPer1000Views.get(views.period) ?? [];
+        rates.push((follows.value / views.value) * 1_000);
+        cohort.followsPer1000Views.set(views.period, rates);
+      }
+      for (const [name, metric] of Object.entries(post.metrics) as Array<
+        [
+          SocialGrowthCsvMetricName,
+          NonNullable<
+            SocialGrowthCsvPostPerformance["metrics"][SocialGrowthCsvMetricName]
+          >,
+        ]
+      >) {
+        if (metric.status !== "available" || metric.value === null) continue;
+        const key = [name, metric.rawHeader, metric.unit, metric.period].join(
+          "|"
+        );
+        const group = cohort.metrics.get(key) ?? {
+          values: [],
+          unit: metric.unit,
+          period: metric.period,
+          source: `meta_csv:${metric.rawHeader}`,
+        };
+        group.values.push(metric.value);
+        cohort.metrics.set(key, group);
+        const contentTypeGroup = contentTypeCohort.metrics.get(key) ?? {
+          values: [],
+          unit: metric.unit,
+          period: metric.period,
+          source: `meta_csv:${metric.rawHeader}`,
+        };
+        contentTypeGroup.values.push(metric.value);
+        contentTypeCohort.metrics.set(key, contentTypeGroup);
+      }
+      cohort.contentTypes.set(contentType, contentTypeCohort);
+      hashtagCohorts.set(hashtag, cohort);
+    }
+  }
+  const hashtagReport: SocialGrowthCsvPerformanceReport["hashtagCohorts"] = [
+    ...hashtagCohorts.entries(),
+  ]
+    .map(([hashtag, cohort]) => {
+      const metrics: SocialGrowthCsvHashtagCohort["metrics"] = {};
+      const contentTypeCohorts: SocialGrowthCsvHashtagCohort["contentTypeCohorts"] =
+        [...cohort.contentTypes.entries()]
+          .map(([contentType, contentTypeCohort]) => {
+            const metrics: SocialGrowthCsvPerformanceCohort["metrics"] = {};
+            for (const [key, group] of contentTypeCohort.metrics) {
+              const metricName = key.split("|")[0] as SocialGrowthCsvMetricName;
+              metrics[metricName] ??= [];
+              metrics[metricName]!.push(
+                distribution(
+                  group.values,
+                  contentTypeCohort.postCount,
+                  group.unit,
+                  group.period,
+                  group.source
+                )
+              );
+            }
+            return {
+              contentType,
+              postCount: contentTypeCohort.postCount,
+              metrics,
+            };
+          })
+          .sort((left, right) => right.postCount - left.postCount);
+      for (const [key, group] of cohort.metrics) {
+        const metricName = key.split("|")[0] as SocialGrowthCsvMetricName;
+        metrics[metricName] ??= [];
+        metrics[metricName]!.push(
+          distribution(
+            group.values,
+            cohort.postCount,
+            group.unit,
+            group.period,
+            group.source
+          )
+        );
+      }
+      return {
+        hashtag,
+        postCount: cohort.postCount,
+        followsPer1000Views: [...cohort.followsPer1000Views].map(
+          ([period, values]) =>
+            distribution(
+              values,
+              cohort.postCount,
+              "follows/1,000 views",
+              period,
+              "meta_csv:follows/views; matching period"
+            )
+        ),
+        contentTypeCohorts,
+        metrics,
+      };
+    })
+    .sort(
+      (left, right) =>
+        right.postCount - left.postCount ||
+        left.hashtag.localeCompare(right.hashtag)
+    )
+    .slice(0, 50);
+
+  const dates = posts
+    .map(post => post.publishedAt)
+    .filter((value): value is string => Boolean(value))
+    .sort();
+  const viewMetric = (post: SocialGrowthCsvPostPerformance) =>
+    post.metrics.views?.value ?? null;
+  return {
+    importedPosts: posts.length,
+    sourceFiles: [...fileRows.values()].sort((left, right) =>
+      (right.importedAt ?? "").localeCompare(left.importedAt ?? "")
+    ),
+    publishedAt: { from: dates[0] ?? null, to: dates.at(-1) ?? null },
+    captionPosts: posts.filter(post => Boolean(post.title?.trim())).length,
+    posts: posts.sort(
+      (left, right) =>
+        (viewMetric(right) ?? -1) - (viewMetric(left) ?? -1) ||
+        (right.publishedAt ?? "").localeCompare(left.publishedAt ?? "")
+    ),
+    contentTypeCohorts: [...cohorts.values()].sort(
+      (left, right) => right.postCount - left.postCount
+    ),
+    hashtagCohorts: hashtagReport,
   };
 }
