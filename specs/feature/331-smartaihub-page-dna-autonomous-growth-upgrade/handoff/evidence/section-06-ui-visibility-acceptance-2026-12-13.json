@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-13T07:25:22Z",
+  "source_sha": "705339389b87a5fecbc92368907f0890d73192e1",
+  "target": "legacy-debian-dev",
+  "status": "PARTIAL",
+  "performed": [
+    "Focused Social Growth UI tests passed 21 cases at this source SHA.",
+    "Confirmed the deployed /social/growth route returns HTTP 200 and the newly built UI asset is served with the new summary text.",
+    "Release controller confirmed healthy web and worker runtimes on the exact source SHA."
+  ],
+  "not_tested": [
+    "Authenticated browser rendering of the Social Growth page.",
+    "Authenticated target Page API reconciliation, available CSV reconciliation, and verified production metadata reconciliation."
+  ],
+  "reason": "This shell session had no authenticated browser context or target Page/API, CSV, and verified production metadata artifacts.",
+  "side_effects": {
+    "social_content_published": false,
+    "paid_media_created": false
+  },
+  "next_action": "Hard-reload the authenticated Social Growth page to inspect the visible dashboard summary and filters; complete source/API, available CSV, and verified production metadata reconciliation in an authorized target Page session."
+}

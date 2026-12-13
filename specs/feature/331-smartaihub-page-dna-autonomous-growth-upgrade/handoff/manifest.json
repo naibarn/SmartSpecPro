@@ -1,7 +1,8 @@
 {
   "acceptance": {
     "evidence": [
-      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-feature-acceptance-2026-12-13.json"
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-feature-acceptance-2026-12-13.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-ui-visibility-acceptance-2026-12-13.json"
     ],
     "required": true,
     "status": "PARTIAL"
@@ -28,14 +29,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+    "expected_canonical_sha": "705339389b87a5fecbc92368907f0890d73192e1",
     "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
   },
   "continuation": {
-    "next_action": "Obtain an authorized target Page session plus available source API data, CSV export, and verified production metadata; reconcile them without publishing social content or creating paid media, preserve unknown facts, then update the affected requirement rows and re-evaluate remaining open SPEC requirements.",
+    "next_action": "Open https://smartaihub.app/social/growth, hard-reload, and confirm the Page signal summary and term filters are visible; then run authenticated source/API, available CSV, and verified production metadata reconciliation for the configured DEV Page, preserving unknowns and confirming no publishing or paid media side effects.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": "section-06-growth-ui-dev-release-and-acceptance: UI and exact-SHA legacy-debian-dev release are complete; resume with authorized target Page/API/CSV/production-metadata reconciliation and remaining open requirement evidence.",
+    "resume_point": "section-06-growth-ui-dev-release-and-acceptance: the visible Page signal summary and term filters are deployed at exact SHA 705339389b87a5fecbc92368907f0890d73192e1; resume with authenticated visual inspection and real Page/API/CSV/production-metadata reconciliation, then re-evaluate remaining open SPEC requirements.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -73,13 +74,14 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:c7629584ab4b740fd2d000fe4e3cc946f1166c859b32a662db88bee44fa29b21",
+    "artifact_digest": "sha256:91104380297b082281de737d23931549d6c42774e80e0ba6969ef22ca8fe0611",
     "environment": "legacy-debian-dev",
     "evidence": [
-      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-runtime-deployment-2026-12-13.json"
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-runtime-deployment-2026-12-13.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-ui-visibility-runtime-2026-12-13.json"
     ],
     "required": true,
-    "source_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+    "source_sha": "705339389b87a5fecbc92368907f0890d73192e1",
     "status": "PASS"
   },
   "disposition": {
@@ -98,7 +100,7 @@
     "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 19,
+  "generation": 21,
   "identity": {
     "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
     "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
@@ -150,9 +152,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+    "canonical_sha": "705339389b87a5fecbc92368907f0890d73192e1",
     "integrated": true,
-    "integrated_at": "2026-12-13T06:11:53Z"
+    "integrated_at": "2026-12-13T07:18:58Z"
   },
   "lifecycle": {
     "current_state": "WORKING",
@@ -260,23 +262,26 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+        "evidence_sha": "705339389b87a5fecbc92368907f0890d73192e1",
         "final_state": "PASS",
         "implementation_evidence": [
           "apps/web/client/src/pages/SocialGrowth.tsx: Strategy & DNA now shows independent status, confidence, evidence windows, coverage, freshness, mapped source/field labels, and separately typed observed facts, hypotheses, and recommendations; strategy view exposes drama/character preferences and experiment allocation.",
           "apps/web/client/src/locales/en/social.json and apps/web/client/src/locales/th/social.json: navigation, health, diagnostics, and product-free daily plan guidance are localized in English and Thai; internal source names and linked record IDs are not exposed."
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Complete mapped DEV runtime release and record the separate source-data acceptance result; do not claim full SPEC completion from the UI pass.",
+        "next_action": "Inspect the new summary and signal filters in an authenticated browser; record target Page source-data reconciliation separately under REQ-D438C511F617.",
         "requirement_digest": "5acbed10de71f4e6b507996462ee99d96700f94310759663859652ee2f9b4014",
         "requirement_id": "REQ-1D26F453393E",
         "requirement_text": "- The existing `/social/growth` UI SHALL surface performance, data health, evidence gaps, opportunity rationale, strategy, and actionable daily plans in Thai and English using existing infrastructure.",
         "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
         "successor_mapping": [],
         "verification_evidence": [
-          "quick Vitest: 20 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,385,784 KiB; exit 0; source SHA 89e700504f0d5beae73c0834761dfc0f829ae63d; observed 2026-12-13T06:12:30Z"
+          "quick Vitest: 20 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,385,784 KiB; exit 0; source SHA 89e700504f0d5beae73c0834761dfc0f829ae63d; observed 2026-12-13T06:12:30Z",
+          "quick Vitest: 21 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,362,852 KiB; elapsed 18.62s; exit 0; source SHA 705339389b87a5fecbc92368907f0890d73192e1; observed 2026-12-13T07:16:59Z",
+          "Exact-SHA DEV release is DEPLOYED_VERIFIED on legacy-debian-dev; web and worker runtimes report SHA 705339389b87a5fecbc92368907f0890d73192e1 and are healthy.",
+          "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live."
         ],
-        "verification_method": "Focused Social Growth UI tests for Page DNA dimension health, diagnostic labels/provenance, recommendation navigation, existing data/plan flows; locale JSON and key parity checks."
+        "verification_method": "Focused Social Growth UI tests cover the Page DNA and keyword signal summary, type filters, diagnostic evidence and recommendation navigation; locale parity and exact-SHA DEV bundle/runtime are checked."
       },
       "REQ-26537CE846D9": {
         "applicability": "APPLICABLE",
@@ -287,7 +292,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
+        "evidence_sha": "705339389b87a5fecbc92368907f0890d73192e1",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/pageContentKeywords.ts: typed publishing hashtags, verified content topics, knowledge-topic hypotheses, and age-matched performance by content format.",
@@ -295,14 +300,16 @@
           "apps/web/client/src/pages/SocialGrowth.tsx: term type, production frequency, age-matched performance, and unknown audience interest are shown separately."
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Connect real external-trend and audience-interest sources; keep audience interest unknown and trend claims absent until those sources provide evidence.",
+        "next_action": "Connect independently verified audience-interest and external-trend sources; keep those signals unknown until source evidence is available and validated.",
         "requirement_digest": "ddb4574ad8dbac6062b5ce17930975c6ce5d54b83ceb810522ecf8036c2180dc",
         "requirement_id": "REQ-26537CE846D9",
         "requirement_text": "- Keyword intelligence SHALL separate product-search terms, content topics, knowledge topics, publishing hashtags, audience interests, commerce opportunities, and externally evidenced trends. Hashtag frequency SHALL NOT stand in for audience demand.",
         "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
         "successor_mapping": [],
         "verification_evidence": [
-          "quick Vitest: 52 passed across 7 files; peak process-tree RSS 1,779,380 KiB; elapsed 15.39s; exit 0; source SHA 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 (2026-12-13T04:59:07.911911Z)"
+          "quick Vitest: 52 passed across 7 files; peak process-tree RSS 1,779,380 KiB; elapsed 15.39s; exit 0; source SHA 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 (2026-12-13T04:59:07.911911Z)",
+          "quick Vitest: 21 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,362,852 KiB; elapsed 18.62s; exit 0; source SHA 705339389b87a5fecbc92368907f0890d73192e1; observed 2026-12-13T07:16:59Z",
+          "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live."
         ],
         "verification_method": "Focused tests for term taxonomy, same-age performance linkage, hashtag-by-format cohorts, no-hashtag research, and evidence labeling."
       },
@@ -343,7 +350,7 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+        "evidence_sha": "705339389b87a5fecbc92368907f0890d73192e1",
         "final_state": "PARTIAL",
         "implementation_evidence": [
           "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts: deterministic Page-centric actions use declared strategy, available product evidence, creative modes, topic/style history and age-matched performance.",
@@ -359,9 +366,11 @@
         "verification_evidence": [
           "quick Vitest: 74 passed across 8 files; peak process-tree RSS 1,750,868 KiB; exit 0; source SHA 2613382e5360bed12b6db46b93b09c8e8e8fdf48; observed 2026-12-13T05:46:04Z",
           "quick Vitest: 20 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,385,784 KiB; exit 0; source SHA 89e700504f0d5beae73c0834761dfc0f829ae63d; observed 2026-12-13T06:12:30Z",
-          "Exact-SHA DEV release to legacy-debian-dev is DEPLOYED_VERIFIED; web and worker report source SHA 89e700504f0d5beae73c0834761dfc0f829ae63d; runtime and public route checks are recorded in handoff/evidence/section-06-runtime-deployment-2026-12-13.json."
+          "quick Vitest: 21 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,362,852 KiB; elapsed 18.62s; exit 0; source SHA 705339389b87a5fecbc92368907f0890d73192e1; observed 2026-12-13T07:16:59Z",
+          "Exact-SHA DEV release is DEPLOYED_VERIFIED on legacy-debian-dev; web and worker runtimes report SHA 705339389b87a5fecbc92368907f0890d73192e1 and are healthy.",
+          "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live."
         ],
-        "verification_method": "Focused planner policy/service, automation lifecycle, performance-window, Social Growth read-model and UI tests; mapped DEV runtime release for the exact integrated source."
+        "verification_method": "Focused planner policy/service, automation lifecycle, performance-window, Social Growth read-model and UI tests; exact-SHA mapped DEV runtime release."
       },
       "REQ-8D1E150062FF": {
         "applicability": "APPLICABLE",
@@ -399,23 +408,23 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+        "evidence_sha": "705339389b87a5fecbc92368907f0890d73192e1",
         "final_state": "PARTIAL",
         "implementation_evidence": [
-          "Section 06 was released to the registered legacy-debian-dev target only; the immutable controller verified the web and worker runtime revisions, target health, and anonymous diagnostics denial. No social content was published and no paid media was created.",
-          "The release and post-deployment status checks are recorded in specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-runtime-deployment-2026-12-13.json."
+          "Section 06 is deployed to the registered legacy-debian-dev target only; the immutable controller verified the web and worker runtime revisions, target health, and anonymous diagnostics denial. No social content was published and no paid media was created.",
+          "The latest UI visibility release and its runtime checks are recorded in specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-ui-visibility-runtime-2026-12-13.json."
         ],
         "implementation_status": "PARTIAL",
-        "next_action": "Run authenticated source/API, available CSV, and verified production metadata reconciliation for the configured DEV Page; preserve unknowns, verify no publishing or paid media side effects, then update this row with the observed result.",
+        "next_action": "Inspect the updated UI after a hard reload in an authenticated browser; then reconcile source/API data, available CSV, and verified production metadata for the configured DEV Page, preserve unknowns, and update this row with the observed result.",
         "requirement_digest": "881761d64e9064d5f6f74288bda06b4a6d27f9acb6d08b04b3aae4d9b9d3c735",
         "requirement_id": "REQ-D438C511F617",
         "requirement_text": "- DEV acceptance SHALL reconcile source API data, available CSV exports, and verified production metadata for the target Page; implementation SHALL be tested and deployed only to the mapped `legacy-debian-dev` environment and SHALL NOT publish social content or create paid media to test.",
         "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
         "successor_mapping": [],
         "verification_evidence": [
-          "Exact-SHA release result: DEPLOYED_VERIFIED for 89e700504f0d5beae73c0834761dfc0f829ae63d on legacy-debian-dev; post-release status matches the canonical revision and artifact.",
-          "Public /login, /healthz, and /social/growth routes returned HTTP 200. These anonymous HTTP probes do not exercise authenticated Page data.",
-          "Authenticated target Page/API, CSV, and verified production metadata reconciliation was NOT TESTED because those session/data artifacts were not available in this session; no social content or paid media was created. See specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-feature-acceptance-2026-12-13.json."
+          "Exact-SHA DEV release is DEPLOYED_VERIFIED on legacy-debian-dev; web and worker runtimes report SHA 705339389b87a5fecbc92368907f0890d73192e1 and are healthy.",
+          "Public /login, /healthz, and /social/growth routes returned HTTP 200; the new UI JavaScript asset was served with its Page signal summary marker.",
+          "Authenticated browser rendering and target Page/API, available CSV, and verified production metadata reconciliation were NOT TESTED because no authenticated browser context or target Page data artifacts were available in this shell session. No social content or paid media was created. See specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-ui-visibility-acceptance-2026-12-13.json."
         ],
         "verification_method": "Verify exact-SHA legacy-debian-dev deployment and runtime, then reconcile target Page source API observations with available Facebook Professional Dashboard or Meta Business Suite CSV exports and verified production publishing metadata; confirm no social publishing or paid media side effects."
       }
@@ -502,7 +511,7 @@
     "unresolved": 26
   },
   "schema_version": 1,
-  "updated_at": "2026-12-13T06:26:41.297069Z",
+  "updated_at": "2026-12-13T07:27:50.683083Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -550,6 +559,39 @@
         },
         "result": "BUILD_PASSED for exact integrated SHA; immutable Linux artifact promoted as DEPLOYED_VERIFIED",
         "source_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d"
+      },
+      {
+        "at": "2026-12-13T07:16:59Z",
+        "command": "pnpm exec vitest run client/src/pages/__tests__/SocialGrowth.test.tsx",
+        "kind": "FOCUSED_WEB_TESTS",
+        "profile": "quick",
+        "resource_evidence": {
+          "collector": "Python sampler of /proc process-tree VmRSS at 100ms intervals",
+          "elapsed_seconds": 18.62,
+          "peak_process_tree_rss_kb": 1362852
+        },
+        "result": "21 passed across 1 file; exit 0",
+        "source_sha": "705339389b87a5fecbc92368907f0890d73192e1"
+      },
+      {
+        "at": "2026-12-13T07:23:04Z",
+        "command": "pnpm run release:web:linux -- --target legacy-debian-dev --required-integrated-revision 705339389b87a5fecbc92368907f0890d73192e1",
+        "kind": "CANONICAL_PACKAGE_BUILD",
+        "profile": "package",
+        "resource_evidence": {
+          "collector": "canonical build resource preflight",
+          "host_available_kb": 25987208,
+          "memory_psi_some_avg10": 0.3,
+          "swap_current_bytes": 4884062208,
+          "swap_max_bytes": 6442450944,
+          "user_slice_effective_available_bytes": 3695481672,
+          "user_slice_high_bytes": 19327352832,
+          "user_slice_max_bytes": 21474836480,
+          "user_slice_memory_current_bytes": 18700894208,
+          "user_slice_reclaimable_bytes": 15005412536
+        },
+        "result": "BUILD_PASSED for exact integrated SHA; immutable Linux artifact promoted as DEPLOYED_VERIFIED",
+        "source_sha": "705339389b87a5fecbc92368907f0890d73192e1"
       }
     ],
     "freshness": "FRESH",
@@ -557,7 +599,7 @@
       "quick",
       "package"
     ],
-    "sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+    "sha": "705339389b87a5fecbc92368907f0890d73192e1",
     "status": "PARTIAL",
     "task_regressions": []
   }

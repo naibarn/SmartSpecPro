@@ -50,9 +50,9 @@
     "section-06-growth-ui-dev-release-and-acceptance": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "next_action": "Run authenticated source/API, available CSV, and verified production metadata reconciliation for the configured DEV Page; preserve unknowns and confirm no publishing or paid media side effects, then update the requirement ledger and re-evaluate remaining open SPEC requirements.",
-      "checkpoint_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
-      "merged_main_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d"
+      "next_action": "Inspect the visible Page signal summary and filters after hard-reloading the authenticated Social Growth page; then reconcile Page API, available CSV, and verified production metadata in an authorized session, preserving unknowns and confirming no social publishing or paid media side effects.",
+      "checkpoint_sha": "705339389b87a5fecbc92368907f0890d73192e1",
+      "merged_main_sha": "705339389b87a5fecbc92368907f0890d73192e1"
     }
   },
   "pre_commit": {
@@ -64,12 +64,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-13T01:23:57.338833+00:00",
-  "generation": 23,
-  "updated_at": "2026-12-13T06:27:02.201585+00:00",
+  "generation": 24,
+  "updated_at": "2026-12-13T07:27:50.742477+00:00",
   "progress": {
     "active_section": "section-06-growth-ui-dev-release-and-acceptance",
-    "next_action": "Run authenticated source/API, available CSV, and verified production metadata reconciliation for the configured DEV Page; preserve unknowns and confirm no publishing or paid media side effects, then update the requirement ledger and re-evaluate remaining open SPEC requirements.",
-    "merged_main_sha": "89e700504f0d5beae73c0834761dfc0f829ae63d",
+    "next_action": "Inspect the visible Page signal summary and filters after hard-reloading the authenticated Social Growth page; then reconcile Page API, available CSV, and verified production metadata in an authorized session, preserving unknowns and confirming no social publishing or paid media side effects.",
+    "merged_main_sha": "705339389b87a5fecbc92368907f0890d73192e1",
     "gaps": [
       "Live token outcomes and actual post/video coverage, including any 95% target, remain unverified until a configured Page sync is observed.",
       "Actual authorized Meta Page sync and Facebook export CSV are not available in this session; live coverage, 95% target, and Dashboard reconciliation remain unverified.",

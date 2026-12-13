@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-13T07:23:04.969407Z",
+  "source_sha": "705339389b87a5fecbc92368907f0890d73192e1",
+  "canonical_ref": "refs/heads/main",
+  "target": {
+    "id": "legacy-debian-dev",
+    "domain": "smartaihub.app",
+    "logical_environment": "development",
+    "application": "legacy-smartspec",
+    "runtime": "debian-systemd",
+    "service": "smartspec-web.service",
+    "companion_worker": "smartspec-node-worker.service",
+    "port": 3000,
+    "database": "smartspec",
+    "controller": "linux-fullstack-immutable"
+  },
+  "command": "pnpm run release:web:linux -- --target legacy-debian-dev --required-integrated-revision 705339389b87a5fecbc92368907f0890d73192e1",
+  "build": {
+    "status": "BUILD_PASSED",
+    "scope": "canonical web production bundle and immutable Linux backend packaging",
+    "resource_profile": "package",
+    "resource_preflight": {
+      "host_available_kb": 25987208,
+      "memory_psi_some_avg10": 0.3,
+      "user_slice_memory_current_bytes": 18700894208,
+      "user_slice_reclaimable_bytes": 15005412536,
+      "user_slice_effective_available_bytes": 3695481672,
+      "user_slice_high_bytes": 19327352832,
+      "user_slice_max_bytes": 21474836480,
+      "swap_current_bytes": 4884062208,
+      "swap_max_bytes": 6442450944
+    },
+    "database_migrations_run": false
+  },
+  "promotion": {
+    "status": "DEPLOYED_VERIFIED",
+    "generation": 941,
+    "release_id": "smartspec-web-705339389b87a5fecbc92368907f0890d73192e1-e9ed30170420",
+    "artifact_digest": "sha256:91104380297b082281de737d23931549d6c42774e80e0ba6969ef22ca8fe0611"
+  },
+  "runtime_verification": {
+    "status": "HEALTHY",
+    "web_service": "smartspec-web.service",
+    "web_runtime_revision": "705339389b87a5fecbc92368907f0890d73192e1",
+    "worker_service": "smartspec-node-worker.service",
+    "worker_runtime_revision": "705339389b87a5fecbc92368907f0890d73192e1",
+    "health_http": 200,
+    "anonymous_diagnostics_http": 403
+  },
+  "release_status_after_promotion": {
+    "canonical_revision": "705339389b87a5fecbc92368907f0890d73192e1",
+    "backend_runtime_revision": "705339389b87a5fecbc92368907f0890d73192e1",
+    "target_matches_release": true,
+    "is_current_canonical": true
+  },
+  "public_probes": {
+    "observed_at": "2026-12-13T07:25:22Z",
+    "login_http": 200,
+    "health_http": 200,
+    "social_growth_route": "/social/growth",
+    "social_growth_route_http": 200,
+    "served_ui_asset": "/assets/social-CN-gHgis.js",
+    "served_asset_http": 200,
+    "served_asset_marker": "Your Page signals at a glance",
+    "marker_present": true
+  }
+}
