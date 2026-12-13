@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `18`
-- Updated (UTC): `2026-12-13T13:37:51.272447+00:00`
+- State generation: `19`
+- Updated (UTC): `2026-12-13T14:22:49.614472+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/328-smartaihub-auto-review-creative-production/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `0bad290c3c9b90567ccd814b8b26e78b7b57d9c1`
+- Latest recorded merged Main SHA: `00069aec91b2317aa7e860f5527feeb7bcc63cf4`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-06-surreal-character-attraction`
-- Next action: Have an authenticated user verify the selected creation tone appears inside the Auto Review workbench content summary; then produce and inspect the remaining real rendered-video acceptance samples.
+- Next action: Have an authenticated user verify no-affiliate Reel/Photo publishing and the selected tone in the workbench; then produce and inspect the remaining real rendered-video acceptance samples.
 
 ## Sections
 
@@ -22,7 +22,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-03-fidelity-and-creative | checkpointed | — | — | 7a59a7149 | aa5c776e629c431919a565e0348fbc58a1fdad7f | Implement remaining SKU, scale, label and full-video claim/evidence scan cases. |
 | section-04-performance-and-dev-proof | checkpointed | — | — | dcbe2ade3a | aa5c776e629c431919a565e0348fbc58a1fdad7f | Continue open SPEC-328 acceptance requirements; start with rendered-video claim/evidence coverage (AC-05). |
 | section-05-entertainment-led-commerce | in_progress | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | — | — | Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing. |
-| section-06-surreal-character-attraction | checkpointed | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | 0bad290c3c9b90567ccd814b8b26e78b7b57d9c1 | 0bad290c3c9b90567ccd814b8b26e78b7b57d9c1 | Have an authenticated user verify the selected creation tone appears inside the Auto Review workbench content summary; then produce and inspect the remaining real rendered-video acceptance samples. |
+| section-06-surreal-character-attraction | checkpointed | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | 00069aec91b2317aa7e860f5527feeb7bcc63cf4 | 00069aec91b2317aa7e860f5527feeb7bcc63cf4 | Have an authenticated user verify no-affiliate Reel/Photo publishing and the selected tone in the workbench; then produce and inspect the remaining real rendered-video acceptance samples. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
@@ -76,3 +76,11 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Focused verification: the new `StagedSocialCaptionComposer` selected-tone test passed. A full run of that file had 13 passing and 2 failing unrelated assertions for existing caption-required copy and per-image retry button count; these were not changed by this work.
 - Integrated revision and deployed runtime: `0bad290c3c9b90567ccd814b8b26e78b7b57d9c1`; release `smartspec-web-0bad290c3c9b90567ccd814b8b26e78b7b57d9c1-d61362a6a6be`; receipt `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-0bad290c3c9b90567ccd814b8b26e78b7b57d9c1-d61362a6a6be-950.json`.
 - Controller reported `DEPLOYED_VERIFIED`; web and Node worker both run the deployed revision and health is HTTP 200. Public Auto Review and Workbench assets return HTTP 200; `StagedCheckpointReviewSurface-B39MJP9M.js` contains the tone label. Authenticated user visual confirmation remains pending.
+
+
+## 2026-12-13 — allow publishing without an affiliate URL
+
+- Selecting “เผยแพร่โดยไม่ใส่ Affiliate link” now directly permits Reel and Photo Post publishing; the duplicate confirmation checkbox and matching API block were removed. Choosing an affiliate placement still requires its stored URL.
+- Focused no-affiliate UI tests passed (2/2); both Reel and Photo Post service suites passed. The wider three-file run had 82 passing tests and two pre-existing UI overlay-composition expectation failures unrelated to affiliate publishing. `git diff --check` passed.
+- Integrated source: `00069aec91b2317aa7e860f5527feeb7bcc63cf4`. Deployed to `legacy-debian-dev` as release `smartspec-web-00069aec91b2317aa7e860f5527feeb7bcc63cf4-ad85f72c8e11`; receipt `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-00069aec91b2317aa7e860f5527feeb7bcc63cf4-ad85f72c8e11-951.json`. Controller reported `DEPLOYED_VERIFIED`; web and Node worker run the integrated revision and health is HTTP 200. Public Auto Review route and delivered JS bundle returned HTTP 200 and contain the no-affiliate selector and copy.
+- Authenticated end-to-end publish verification is pending; refresh the workbench before trying the deployed UI.
