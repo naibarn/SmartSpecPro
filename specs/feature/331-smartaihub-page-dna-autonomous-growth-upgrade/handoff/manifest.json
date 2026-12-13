@@ -26,11 +26,11 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "68e3661b2740a357b95cf6720252b1cf3fc82633",
+    "expected_canonical_sha": "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4",
     "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
   },
   "continuation": {
-    "next_action": "Continue Section 03 by completing the remaining evidence lineage and deterministic growth diagnostics; then implement typed keyword and product opportunity intelligence in Section 04.",
+    "next_action": "Finish Section 03 remaining content metadata lineage and deterministic growth diagnostics; then implement Section 04 typed keyword/product evidence while keeping hashtag frequency separate from audience demand.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
     "resume_point": null,
@@ -50,7 +50,7 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
       }
     ],
-    "next_action": "Continue Section 03 by completing the remaining evidence lineage and deterministic growth diagnostics; then implement typed keyword and product opportunity intelligence in Section 04.",
+    "next_action": "Finish Section 03 remaining content metadata lineage and deterministic growth diagnostics; then implement Section 04 typed keyword/product evidence while keeping hashtag frequency separate from audience demand.",
     "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
     "residual_requirements": [
       "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider.",
@@ -94,7 +94,7 @@
     "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 7,
+  "generation": 8,
   "identity": {
     "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
     "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
@@ -115,7 +115,8 @@
       "d008674ca18c963a0957b572b24786998c1d2269",
       "48233b09d0e9b90f40ca2aeba7df01f6be1ea496",
       "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e",
-      "68e3661b2740a357b95cf6720252b1cf3fc82633"
+      "68e3661b2740a357b95cf6720252b1cf3fc82633",
+      "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4"
     ],
     "mapping": [],
     "source_paths": [
@@ -135,14 +136,15 @@
       "apps/web/server/services/socialGrowth/performanceWindows.test.ts",
       "apps/web/server/services/socialGrowth/autoReviewContext.ts",
       "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
-      "apps/web/client/src/pages/__tests__/SocialGrowth.test.tsx"
+      "apps/web/client/src/pages/__tests__/SocialGrowth.test.tsx",
+      "apps/web/server/services/__tests__/socialAnalyticsService.test.ts"
     ],
     "started": true,
     "status": "IN_PROGRESS"
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "68e3661b2740a357b95cf6720252b1cf3fc82633",
+    "canonical_sha": "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4",
     "integrated": true,
     "integrated_at": "2026-12-13T03:49:33Z"
   },
@@ -197,7 +199,7 @@
           "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
         }
       ],
-      "next_action": "Continue Section 03 by completing the remaining evidence lineage and deterministic growth diagnostics; then implement typed keyword and product opportunity intelligence in Section 04.",
+      "next_action": "Finish Section 03 remaining content metadata lineage and deterministic growth diagnostics; then implement Section 04 typed keyword/product evidence while keeping hashtag frequency separate from audience demand.",
       "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
       "residual_requirements": [
         "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider.",
@@ -324,7 +326,7 @@
     "unresolved": 27
   },
   "schema_version": 1,
-  "updated_at": "2026-12-13T03:50:10.378737Z",
+  "updated_at": "2026-12-13T04:14:26.818392Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -378,6 +380,18 @@
         "profile": "quick",
         "result": "37 passed across 7 files",
         "source_sha": "68e3661b2740a357b95cf6720252b1cf3fc82633"
+      },
+      {
+        "at": "2026-12-13T04:13:03Z",
+        "command": "pnpm exec vitest run server/services/__tests__/socialAnalyticsService.test.ts server/jobs/socialAnalyticsJob.test.ts",
+        "kind": "FOCUSED_WEB_TESTS",
+        "profile": "quick",
+        "resource_evidence": {
+          "child_process_maxrss_kb": 340476,
+          "collector": "Python resource.RUSAGE_CHILDREN"
+        },
+        "result": "13 passed across 2 files; exit 0; no OOM, exit 137, or SIGKILL",
+        "source_sha": "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4"
       }
     ],
     "freshness": "FRESH",
@@ -385,7 +399,7 @@
       "quick",
       "package"
     ],
-    "sha": "68e3661b2740a357b95cf6720252b1cf3fc82633",
+    "sha": "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4",
     "status": "PARTIAL",
     "task_regressions": []
   }

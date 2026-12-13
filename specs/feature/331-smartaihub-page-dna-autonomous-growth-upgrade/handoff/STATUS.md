@@ -5,8 +5,8 @@
 - Lifecycle: `WORKING`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 27 unresolved of 27
-- Next action: Continue Section 03 by completing the remaining evidence lineage and deterministic growth diagnostics; then implement typed keyword and product opportunity intelligence in Section 04.
-- Manifest generation: 7
+- Next action: Finish Section 03 remaining content metadata lineage and deterministic growth diagnostics; then implement Section 04 typed keyword/product evidence while keeping hashtag frequency separate from audience demand.
+- Manifest generation: 8
 
 ## Source-declared status and relationship claims
 
