@@ -6463,10 +6463,10 @@ function normalizeSequentialProductAngleImages(
 function resolveMarketplaceAutoReviewReferenceAnchors(params: {
   referenceAnchors?: MarketplaceAutoReviewReferenceAnchorsInput | null;
   productTruth: Pick<ProductTruth, "imageUrls">;
-  productless?: boolean;
   hasCharacterCastReference?: boolean;
-  const productless = params.productless === true;
+  productless?: boolean;
 }): ResolvedMarketplaceAutoReviewReferenceAnchors {
+  const productless = params.productless === true;
   const imageUrls = params.productTruth.imageUrls.map(url => cleanText(url));
   let productImageUrl =
     cleanText(params.referenceAnchors?.productImageUrl) || null;
@@ -6737,8 +6737,8 @@ function approvedProductReferenceUrls(
   metadata: RunMetadata,
   plan: AutoReviewPlan,
   max = 5
-  if (isProductlessAutoReview(metadata)) return [];
 ): string[] {
+  if (isProductlessAutoReview(metadata)) return [];
   const pack = asRecord(metadata.productReferenceAssetPack);
   if (pack.status !== "ready" || pack.providerUsePolicy !== "allowed") {
     throw new Error(
@@ -7086,17 +7086,17 @@ function environmentReferenceAllowsVisualGeneration(
 function marketplaceAutoReviewReferenceRoleRequired(
   metadata: RunMetadata,
   role: "product" | "character" | "environment"
-  if (isProductlessAutoReview(metadata) && role === "product") return false;
 ): boolean {
+  if (isProductlessAutoReview(metadata) && role === "product") return false;
   const referenceAnchors = asRecord(metadata.referenceAnchors);
   const requiredRoles = Array.isArray(referenceAnchors.requiredRoles)
     ? referenceAnchors.requiredRoles
         .map(item => cleanText(item))
         .filter(Boolean)
+    : [];
   if (isProductlessAutoReview(metadata)) {
     return role !== "product" && requiredRoles.includes(role);
   }
-    : [];
   if (requiredRoles.length === 0) return true;
   return requiredRoles.includes(role);
 }
@@ -7403,8 +7403,8 @@ function collectMarketplaceAutoReviewGovernanceBlockers(
   ) {
     blockers.push("product reference asset pack is not ready for provider use");
   }
-    !productless &&
   if (
+    !productless &&
     productPack.status === "ready" &&
     productPack.providerUsePolicy === "allowed"
   ) {
@@ -8095,8 +8095,8 @@ function collectPaidStageAuthorityFreshness(params: {
   ) {
     blockers.push("current product access does not match run product");
   }
-    !isProductlessAutoReview(params.metadata) &&
   if (
+    !isProductlessAutoReview(params.metadata) &&
     cleanText(asRecord(params.metadata.productEvidenceLock).productId) &&
     cleanText(asRecord(params.metadata.productEvidenceLock).productId) !==
       params.run.productId
@@ -17154,8 +17154,8 @@ function buildProductEvidenceManifest(
 ): Record<string, unknown> {
   const productReferenceUrls = metadata
     ? approvedProductReferenceUrls(metadata, plan, 1)
-  const productless = Boolean(metadata && isProductlessAutoReview(metadata));
     : plan.productTruth.imageUrls.slice(0, 1);
+  const productless = Boolean(metadata && isProductlessAutoReview(metadata));
   const claimEvidence = buildClaimEvidenceMapping(plan, metadata);
   return {
     manifestId: `marketplace-auto-review:${plan.productTruth.productId}`,
@@ -21521,8 +21521,8 @@ function serializeRun(
     return {
       ...serializedRun,
       resultJson: summarizeMarketplaceAutoReviewResultForUi(run.resultJson),
-        productContextMode: metadata.productContextMode ?? "linked_product",
       metadataJson: {
+        productContextMode: metadata.productContextMode ?? "linked_product",
         planningArchitecture: metadata.planningArchitecture ?? null,
         planningArchitectureVersion:
           metadata.planningArchitectureVersion ?? null,
@@ -24650,8 +24650,8 @@ async function buildSeededStagedCharacterCastManifest(params: {
       role: "product",
       label: i === 0 ? "ภาพสินค้าหลัก" : `มุมมองสินค้าที่ ${i + 1}`,
       active: i === 0,
-    };
-  });
+    }))
+    .filter(entry => entry.url);
   if (productEntries.length === 0 && params.allowNoProduct !== true) {
     throw new Error("MARKETPLACE_PRODUCT_REFERENCE_REQUIRED");
   }
@@ -25107,8 +25107,8 @@ export async function startMarketplaceAutoReviewRun(
     referenceAnchors,
     noveltyMemory,
     externalOperationalRecoveryEvidence:
-    productless,
       runtime.externalOperationalRecoveryEvidence,
+    productless,
   });
   const initialProductPreflightEvidence = Array.isArray(
     preflightMetadata.stageCompletionEvidence
@@ -25167,8 +25167,8 @@ export async function startMarketplaceAutoReviewRun(
       outputMode === "full_video" &&
       input.workflowMode !== "job_workbench"
         ? { autoContinuationRequested: true }
-      productContextMode: productless ? "none" : "linked_product",
         : {}),
+      productContextMode: productless ? "none" : "linked_product",
       productId: input.productId,
       creationIntent: input.creationIntent ?? referenceAnchors.creationIntent,
       outputMode,
@@ -25878,7 +25878,7 @@ export async function initializeMarketplaceAutoReviewRun(
   const initializationInput = asRecord(initializationControl.input);
   if (
     Number(initializationControl.schemaVersion) !== 1 ||
-    cleanText(initializationInput.productId) !== run.productId ||
+    cleanText(initializationInput.productId) !== initializationProductId ||
     !cleanText(initializationInput.outputMode)
   ) {
     throw new TRPCError({
@@ -26303,8 +26303,8 @@ export async function requestMarketplaceAutoReviewPlanRedraft(
     referenceAnchors,
     noveltyMemory,
     externalOperationalRecoveryEvidence:
-    productless: isProductlessAutoReview(metadata),
       runtime.externalOperationalRecoveryEvidence,
+    productless: isProductlessAutoReview(metadata),
   });
 
   let creativePlan = await buildGatewayCreativeAutoReviewPlan({
@@ -26369,8 +26369,8 @@ export async function requestMarketplaceAutoReviewPlanRedraft(
     referenceAnchors,
     noveltyMemory: asRecord(creativePlan.metadata.noveltyMemory),
     externalOperationalRecoveryEvidence:
-    productless: isProductlessAutoReview(metadata),
       runtime.externalOperationalRecoveryEvidence,
+    productless: isProductlessAutoReview(metadata),
   });
 
   const redraftCount = (toNumber(planReview.redraftCount) || 0) + 1;
@@ -40012,8 +40012,8 @@ function resolveSequentialReferenceAttachmentPlan(
   plan: AutoReviewPlan,
   modelCap: number,
   publicUrl?: string | null
-  const productless = isProductlessAutoReview(metadata);
 ): SequentialReferenceAttachmentPlan {
+  const productless = isProductlessAutoReview(metadata);
   // Step 1 — primary. Reuses ALL of `approvedProductReferenceUrls`'s existing
   // integrity checks unchanged; primary failure keeps failing closed exactly
   // as today (this call is never wrapped in try/catch).
