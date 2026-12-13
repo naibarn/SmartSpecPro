@@ -411,6 +411,52 @@ export function buildSocialCreativeAttribution(
       text(metadata.publicationFormat) ??
       text(snapshot.publicationFormat),
     hook: text(creativeAttribution.hook),
+    ...(text(creativeAttribution.creativeFormat)
+      ? { creativeFormat: text(creativeAttribution.creativeFormat) }
+      : {}),
+    ...(text(creativeAttribution.narrativePattern)
+      ? { narrativePattern: text(creativeAttribution.narrativePattern) }
+      : {}),
+    ...(text(creativeAttribution.hookType)
+      ? { hookType: text(creativeAttribution.hookType) }
+      : {}),
+    ...(text(creativeAttribution.comedyStyle)
+      ? { comedyStyle: text(creativeAttribution.comedyStyle) }
+      : {}),
+    ...(text(creativeAttribution.narrationMode)
+      ? { narrationMode: text(creativeAttribution.narrationMode) }
+      : {}),
+    ...(text(creativeAttribution.plotStructure)
+      ? { plotStructure: text(creativeAttribution.plotStructure) }
+      : {}),
+    ...(Array.isArray(creativeAttribution.visualEvents)
+      ? {
+          visualEvents: creativeAttribution.visualEvents
+            .filter((value: unknown): value is string => typeof value === "string")
+            .map(value => value.trim())
+            .filter(Boolean),
+        }
+      : {}),
+    ...(Array.isArray(creativeAttribution.characterIds)
+      ? {
+          characterIds: creativeAttribution.characterIds
+            .filter((value: unknown): value is string => typeof value === "string")
+            .map(value => value.trim())
+            .filter(Boolean),
+        }
+      : {}),
+    ...(asNumber(creativeAttribution.durationSeconds) !== null
+      ? { durationSeconds: asNumber(creativeAttribution.durationSeconds) }
+      : {}),
+    ...(asNumber(creativeAttribution.productionCost) !== null
+      ? { productionCost: asNumber(creativeAttribution.productionCost) }
+      : {}),
+    ...(text(creativeAttribution.experimentId)
+      ? { experimentId: text(creativeAttribution.experimentId) }
+      : {}),
+    ...(text(creativeAttribution.pageDnaSnapshotId)
+      ? { pageDnaSnapshotId: text(creativeAttribution.pageDnaSnapshotId) }
+      : {}),
     metrics,
     metricCoverage: {
       available,

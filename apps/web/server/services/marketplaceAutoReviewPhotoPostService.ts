@@ -23,6 +23,7 @@ import { createControlPlaneJob } from "./jobControlPlaneGateway";
 import { buildMarketplaceAutoReviewPublishJobKeys, parseMarketplaceAutoReviewScheduledAt } from "./marketplaceAutoReviewPublishJobKeys";
 import { publishFacebookPagePhoto, readFacebookPagePhoto } from "./facebookPhotoPublishGateway";
 import { queueMarketplaceAutoReviewAffiliateCommentAfterPublish } from "./marketplaceAutoReviewAffiliateCommentJob";
+import { buildMarketplaceAutoReviewCreativeAttribution } from "./marketplaceAutoReviewCreativeAttribution";
 import {
   saveMarketplaceAutoReviewUnpublishedDraft,
 } from "./marketplaceAutoReviewDraftService";
@@ -564,15 +565,7 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
     intentHash,
     publishAttempt,
     snapshot: canonical,
-    creativeAttribution: (() => {
-      const direction = record(record(pkg.runMetadata).creativeDirection);
-      return {
-        ...(typeof direction.format === "string" ? { format: direction.format } : {}),
-        ...(typeof direction.hook === "string" ? { hook: direction.hook } : {}),
-        ...(typeof direction.mode === "string" ? { mode: direction.mode } : {}),
-        basis: "persisted_run_direction_request",
-      };
-    })(),
+    creativeAttribution: buildMarketplaceAutoReviewCreativeAttribution(pkg.runMetadata),
     selectedPhotoVariant: snapshot.variant,
     imageStorageKey: image.storageKey,
     imageChecksum: inspected.checksum,

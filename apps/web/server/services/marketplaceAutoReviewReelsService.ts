@@ -40,6 +40,7 @@ import {
   uploadInstagramReelBinary,
 } from "./instagramReelsPublishGateway";
 import { queueMarketplaceAutoReviewAffiliateCommentAfterPublish } from "./marketplaceAutoReviewAffiliateCommentJob";
+import { buildMarketplaceAutoReviewCreativeAttribution } from "./marketplaceAutoReviewCreativeAttribution";
 import { assertR2StorageActive, storagePutFromPath, storageStreamFile } from "../storage";
 import { resolveExternalMediaReferenceUrls } from "./mediaGenerationService";
 import { queueRemotionRenderVideoJob } from "./workerSchedulerService";
@@ -1456,15 +1457,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     intentHash,
     publishAttempt,
     snapshot: canonical,
-    creativeAttribution: (() => {
-      const direction = record(record(pkg.run.metadataJson).creativeDirection);
-      return {
-        ...(typeof direction.format === "string" ? { format: direction.format } : {}),
-        ...(typeof direction.hook === "string" ? { hook: direction.hook } : {}),
-        ...(typeof direction.mode === "string" ? { mode: direction.mode } : {}),
-        basis: "persisted_run_direction_request",
-      };
-    })(),
+    creativeAttribution: buildMarketplaceAutoReviewCreativeAttribution(pkg.run.metadataJson),
     ...(existingMetadata.failureCode === "COMMERCIAL_PUBLISH_REVIEW_REQUIRED" && !existingMetadata.finishRequestedAt
       ? { externalVideoId: existingMetadata.externalVideoId, uploadUrl: existingMetadata.uploadUrl }
       : {}),

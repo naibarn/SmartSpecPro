@@ -173,3 +173,57 @@ The user reported that both split-screen Reels and Photo Posts were being return
 | AC-14 | สร้างวิดีโอจริงทั้ง 6 แบบเดิม และ Visual Entertainment อีก 1 แบบด้วย product/cast/universe ชุดเดียวกัน | เก็บ run ID, prompt/plan revision, render artifact reference และผลประเมินเรื่อง, knowledge, drama continuity, product truth/integration, audio/rights, Basket/Affiliate พร้อมแยก PASS/PARTIAL/FAIL/BLOCKED/NOT TESTED ตามหลักฐานจริง; ผลประเมินไม่ block pipeline |
 
 ข้อกำหนดใน amendment นี้เป็นส่วนหนึ่งของ SPEC-328 และมีลำดับเหนือ creative advice หรือ guard เชิงรูปแบบที่ขัดกันในเอกสารก่อนหน้า การเปลี่ยนต้อง reuse pipeline/worker jobs/media/render/storage เดิม และดำเนินต่อจาก implementation ที่ค้างอยู่โดยเก็บรักษา worktree changes อื่น
+
+## Owner amendment — Surreal Comedy & Character-driven Attraction Content (2026-12-13)
+
+### Objective
+
+เพิ่มความหลากหลายของวิดีโอใน Auto Review และทางผลิต Attraction Content ที่เชื่อมกับ Page DNA/Drama Universe เพื่อดึงผู้ชมด้วยความสนุก ความประหลาดใจ ตัวละคร และเรื่องราว โดยให้ Audience Growth, Watch Time, Shareability และ Character Recognition เป็นเป้าหมายของเนื้อหากลุ่มนี้ ไม่จำเป็นต้องขายสินค้าทุกคลิป
+
+### Open creative formats and narrative dynamics
+
+ให้ LLM คิดรูปแบบและเหตุการณ์ได้อย่างอิสระ Creative Format ต่อไปนี้เป็นแนวทาง ไม่ใช่ closed enum, รายการที่ต้องเลือกครบ หรือ mandatory template:
+
+- Surreal Comedy, Absurd Storytelling, Sci-fi Comedy, Fantasy Adventure, Everyday Fantasy, Culture Clash, Character Contrast Comedy, Unexpected Ending, Wholesome Comedy, Recurring Character Series, Narrator-driven Comedy และ Custom AI-generated Format
+- Narrative dynamics ที่เลือกใช้ได้ ได้แก่ Unexpected Hook, Curiosity Gap, Character Contrast, Incongruity Comedy, Escalating Events, Running Gag, Unexpected Reveal, Plot Reversal, Emotional Shift, Narrative Surprise, Visual/Comic Payoff, Optional Cliffhanger และ Series Continuation
+- ให้เรื่องเปลี่ยนทิศทางหรือมีหลายเหตุการณ์ได้ตามประโยชน์ของเรื่อง ห้าม hard-code จำนวนเหตุการณ์, จำนวน plot twist, cadence หรือการเปลี่ยนภาพทุกช่วงเวลา
+
+LLM เลือกได้ว่าจะจบในตอนหรือสร้างตอนต่อเนื่อง, ใช้ตัวละครเดิมหรือตัวละครใหม่ และปรับ comedy/emotional style ตาม Page DNA, ผู้ชม, ความสัมพันธ์, สถานที่, ประวัติ content และ creative experiments ที่มีข้อมูลจริง
+
+### Character, narration and visual storytelling
+
+Reuse Character Management และ Drama Universe เดิม รองรับ lead/supporting/fantasy characters, robots, aliens, talking animals และตัวละครที่ LLM คิดขึ้นใหม่ โดยเก็บ character identity, personality, relationships, visual identity และ voice ข้ามตอนเมื่อมีข้อมูลอ้างอิง ให้เนื้อหาจบในตอนและซีรีส์ต่อเนื่องได้โดยไม่สร้าง character registry หรือ production pipeline ใหม่
+
+รองรับ Character Dialogue, Third-person Narrator, Comic Narrator, Deadpan Narration, First-person Narration, Hybrid Narration และ Visual-only Storytelling ให้ planner เลือกให้เข้ากับเรื่อง Reuse voice, TTS, audio composition, subtitle และ video assembly ที่มี รองรับบทพูดน้อยหรือไม่มีบทพูดและไม่บังคับ lip-sync
+
+Scene/shot planning ส่งต่อทิศทาง Cinematic Realism, Photorealistic Fantasy, Visual Effects, Surreal Environments, Character Reaction, Object Interaction, Cinematic Action, Visual Comedy, Environmental Transformation, Emotional Close-up และ Cinematic Montage ได้ตามความเหมาะสม ให้ภาพและการกระทำเล่าเหตุการณ์เองได้ ไม่เป็นเพียงภาพประกอบ dialogue และรักษา identity/wardrobe/voice/location continuity เมื่อใช้ Drama Universe
+
+### Optional product context and adaptive duration
+
+สินค้าเป็น context ทางเลือก ระบบผลิต Pure Entertainment ได้โดยไม่มีสินค้า โดยห้ามสร้างหรือผูก dummy marketplace product เพื่ออ้อมข้อกำหนด schema หากไม่มีสินค้าให้ใช้ story/character/Page DNA ตาม pipeline ที่เหมาะสม; หากมีสินค้าให้ LLM เลือก Natural Product Integration, Lifestyle Integration, Story Integration, Cinematic Product Placement หรือไม่ใส่สินค้าในเรื่องเลยตามบริบท รักษา product truth, reference identity, affiliate disclosure และ platform policy เมื่อมี commerce context ใช้ Evergreen Commerce เป็นค่าเริ่มต้นของ organic content; ห้ามอ้างผลเหนือจริงหรือผลลัพธ์สินค้าเกินหลักฐาน
+
+รองรับ duration ที่ผู้ใช้ตั้งและความยาวที่เหมาะกับเรื่อง เช่น Visual Comedy 10–30 วินาที, Micro Story 30–60 วินาที, Adventure Comedy 60–180 วินาที และ longer-form episode เมื่อ pipeline/provider ปัจจุบันรองรับ ให้ planner เลือกความยาวและ shot structure แบบยืดหยุ่นตาม user intent/capability จริง ไม่เพิ่มเพดานเชิงความคิดสร้างสรรค์หรือ hard-coded duration gate ที่ไม่จำเป็น ข้อจำกัดสูงสุดที่ provider, renderer หรือปลายทางบังคับเป็นข้อเทคนิคจริงและต้องแสดงตรงตาม capability
+
+### Creative format extension and Page DNA learning
+
+ตรวจ Skill Registry, Content Mode, Review Tone และ Creative Planning ก่อนต่อยอด โดยลงทะเบียนแนวทางใหม่ผ่าน Skill/Extension mechanism หรือ planner ที่ใช้อยู่ และให้ LLM สร้าง custom format ที่ไม่ได้อยู่ในตัวอย่างได้ ไม่สร้าง production pipeline แยกต่อ format และไม่เปลี่ยน architecture หลักเมื่อเพิ่ม creative style ใหม่ Metadata ของแผน/งานควรรองรับ creativeFormat, narrativePattern, hookType, comedyStyle, characterIds, narrationMode, visualEvents, plotStructure, duration, productionCost และ experimentId แบบ optional/อ่านย้อนหลังได้ ผ่าน metadata contract ที่มีอยู่เมื่อทำได้
+
+เชื่อม Page DNA เพื่อแนะนำ attraction content ที่เข้ากับ channel identity และเชื่อมผลเผยแพร่จริงกับ metadata/experiment เท่าที่ provider ส่งให้ วิเคราะห์ Views, Watch Time, Shares, Replays, Followers และ Commerce Metrics เมื่อมีข้อมูลและ coverage จริงเท่านั้น แยก missing/unavailable metrics จากค่าศูนย์ และห้ามประกาศว่า format สำเร็จจาก prompt, draft หรือข้อมูลที่ไม่มีหลักฐานหลังเผยแพร่
+
+### Production and review behavior
+
+ใช้ production pipeline, worker jobs, credits, voices, assets, audio และ renderer เดิมให้มากที่สุด Creative QA, format preference, score, Page DNA suggestion, missing optional character/context, unavailable metrics หรือรูปแบบ LLM ที่ไม่ตรง metadata schema เป็น advisory/fallback และต้องไม่เพิ่ม approval step หรือหยุด auto production ก่อน private final video ผู้ใช้ตรวจงานที่ final private rendered video ตามพฤติกรรม Auto Review เดิม รักษา hard constraints เฉพาะ auth/tenant, สิทธิ์ provider, การจองเครดิต/idempotency, source/asset integrity, safety, file existence/playability และ platform/publishing requirements ที่ใช้จริง
+
+### Acceptance evidence for this amendment
+
+สร้างวิดีโอตัวอย่างจริงอย่างน้อย 3 แบบ: (1) Surreal Comedy ด้วยตัวละคร/Drama Universe เดิม (2) Fantasy หรือ Sci-fi Adventure ใช้ Narrator และ (3) Absurd Comedy ที่เชื่อมสินค้าอย่างเป็นธรรมชาติ พร้อมทดสอบ pure entertainment ที่ไม่มีสินค้าเป็น context ด้วย ตรวจความต่างของ narrative structure, character identity, visual events, comedy timing, audio/narration, duration และความน่าสนใจของเรื่อง โดยเก็บ run/revision/artifact และผลจริง หาก provider, account, asset หรือเครดิตทำให้ render ไม่ได้ ให้บันทึก NOT TESTED พร้อมเหตุผลและทำส่วนอื่นต่อ ห้ามบันทึก PASS หากยังไม่มีไฟล์เล่นได้และหลักฐานตรวจชิ้นงาน
+
+| ID | สถานการณ์ | หลักฐานที่ต้องตรวจได้ |
+| --- | --- | --- |
+| AC-15 | Surreal Comedy ใช้ตัวละครและ Drama Universe ที่เลือก | เรื่องและเหตุการณ์ต่างจากรีวิวสินค้าอย่างเห็นได้ชัด พร้อม continuity ของ identity/personality/voice/visual references |
+| AC-16 | Fantasy/Sci-fi Adventure ใช้ narrator หรือ visual-only storytelling | ได้ narration/audio/subtitles ตามแผน หรือเล่าได้ด้วยภาพโดยไม่มี lip-sync บังคับ |
+| AC-17 | Absurd Comedy ผสานสินค้าตามบริบทและมี Pure Entertainment แบบไม่มีสินค้า | มีและไม่มี product context ได้โดยไม่สร้าง dummy SKU; การแสดงสินค้าเป็นธรรมชาติและ claim ตรงหลักฐาน |
+| AC-18 | Duration, format และ metadata แตกต่างกัน | สร้าง short/micro-story และความยาวอื่นเมื่อ provider รองรับ บันทึก metadata โดยไม่มี closed creative-format enum หรือ checklist gate |
+| AC-19 | Page DNA/metrics แนะนำและเรียนรู้ creative experiments | metadata เชื่อม run กับ post/experiment ได้เมื่อมี integration; analytics ใช้เฉพาะ metrics ที่ได้รับจริงและแสดง coverage/missing state |
+
+ข้อกำหนดนี้ขยายแนวทาง Attraction Content ของ SPEC-328 โดยไม่ลดทอน requirement เดิมด้านการผลิตวิดีโอเต็มอัตโนมัติ, private preview และ final review และไม่เปลี่ยน creative suggestion ให้เป็น blocking guard.

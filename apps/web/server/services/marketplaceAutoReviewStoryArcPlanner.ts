@@ -60,11 +60,17 @@ function normalizeStagedCreativeMetadata(value: unknown):
   const source = value as Record<string, unknown>;
   const fields = [
     "presentationStyle",
+    "creativeFormat",
     "narrativeApproach",
+    "narrativePattern",
+    "hookType",
+    "comedyStyle",
     "knowledgeTopic",
     "productIntegrationStrategy",
     "productExposureLevel",
     "visualEntertainmentFormat",
+    "narrationMode",
+    "plotStructure",
     "audioMode",
     "musicDirection",
     "soundDesignDirection",
@@ -82,9 +88,80 @@ function normalizeStagedCreativeMetadata(value: unknown):
         .slice(0, 12)
     : [];
   if (visualEventTypes.length > 0) normalized.visualEventTypes = visualEventTypes;
+  const visualEvents = Array.isArray(source.visualEvents)
+    ? source.visualEvents
+        .filter((item): item is string => typeof item === "string")
+        .map(item => item.trim().slice(0, 160))
+        .filter(Boolean)
+        .slice(0, 24)
+    : [];
+  if (visualEvents.length > 0) normalized.visualEvents = visualEvents;
   return Object.keys(normalized).length
     ? normalized as StagedStoryArcPlan["creativeMetadata"]
     : undefined;
+}
+
+function attachTrustedCreativeContext(input: {
+  metadata: StagedStoryArcPlan["creativeMetadata"] | undefined;
+  cast?: StagedCastMember[];
+  durationSeconds?: number;
+  pageDnaSnapshotId?: string;
+  experimentId?: string;
+}): StagedStoryArcPlan["creativeMetadata"] | undefined {
+  const characterIds = Array.from(new Set(
+    (input.cast ?? []).map(member => clean(member.castId)).filter(Boolean)
+  )).slice(0, 30);
+  const context = {
+    ...(characterIds.length ? { characterIds } : {}),
+    ...(Number.isFinite(input.durationSeconds) && Number(input.durationSeconds) > 0
+      ? { durationSeconds: Math.round(Number(input.durationSeconds)) }
+      : {}),
+    ...(clean(input.pageDnaSnapshotId)
+      ? { pageDnaSnapshotId: clean(input.pageDnaSnapshotId).slice(0, 120) }
+      : {}),
+    ...(clean(input.experimentId)
+      ? { experimentId: clean(input.experimentId).slice(0, 120) }
+      : {}),
+  };
+  if (!input.metadata && Object.keys(context).length === 0) return undefined;
+  return { ...(input.metadata ?? {}), ...context };
+}
+
+function isVisualOnlyNarration(value: unknown): boolean {
+  return typeof value === "string" &&
+    /visual[\s_-]*only|dialogue[\s_-]*free|silent|ไม่มีบทพูด|เล่าผ่านภาพ/i.test(value);
+}
+
+function stagedCreativePromptLines(
+  metadata: StagedStoryArcPlan["creativeMetadata"],
+  language: "th" | "en",
+): string[] {
+  if (!metadata) return [];
+  const thai = language === "th";
+  const textFields: Array<[string | undefined, string, string]> = [
+    [metadata.creativeFormat, "Creative format", "รูปแบบครีเอทีฟ"],
+    [metadata.narrativePattern, "Narrative pattern", "โครงสร้างการเล่า"],
+    [metadata.hookType, "Hook approach", "รูปแบบ Hook"],
+    [metadata.comedyStyle, "Comedy style", "สไตล์ตลก"],
+    [metadata.narrationMode, "Narration mode", "วิธีเล่า/บรรยาย"],
+    [metadata.plotStructure, "Plot structure", "โครงพล็อต"],
+  ];
+  const lines = textFields.flatMap(([value, englishLabel, thaiLabel]) => {
+    const normalized = clean(value);
+    if (!normalized) return [];
+    const label = thai ? thaiLabel : englishLabel;
+    return [`${label}: ${normalized}`];
+  });
+  const visualEvents = (metadata.visualEvents ?? []).map(clean).filter(Boolean);
+  if (visualEvents.length) {
+    lines.push(`${thai ? "เหตุการณ์ภาพ" : "Visual events"}: ${visualEvents.join(", ")}`);
+  }
+  if (isVisualOnlyNarration(metadata.narrationMode)) {
+    lines.push(thai
+      ? "เล่าด้วยภาพเท่านั้น: ไม่มีบทพูดหรือเสียงบรรยาย ไม่ต้องขยับปาก ให้การกระทำ องค์ประกอบภาพ และบรรยากาศเล่าเรื่อง"
+      : "Visual-only story: no dialogue or narration and no lip-sync. Let action, composition, and atmosphere carry the story.");
+  }
+  return lines;
 }
 
 const STAGED_STORY_PLAN_PRODUCT_DESCRIPTION_MAX_CHARS = 500;
@@ -1325,15 +1402,26 @@ export type StagedStoryArcPlan = {
   /** Optional content metadata for downstream prompts and Page DNA analytics. */
   creativeMetadata?: {
     presentationStyle?: string;
+    creativeFormat?: string;
     narrativeApproach?: string;
+    narrativePattern?: string;
+    hookType?: string;
+    comedyStyle?: string;
     knowledgeTopic?: string;
     productIntegrationStrategy?: string;
     productExposureLevel?: string;
     visualEntertainmentFormat?: string;
     visualEventTypes?: string[];
+    visualEvents?: string[];
+    narrationMode?: string;
+    plotStructure?: string;
     audioMode?: string;
     musicDirection?: string;
     soundDesignDirection?: string;
+    characterIds?: string[];
+    durationSeconds?: number;
+    pageDnaSnapshotId?: string;
+    experimentId?: string;
   };
   /** Opt-in evidence-bound creative metadata. Absent for every legacy run. */
   creativeDirection?: MarketplaceCreativeDirection;
@@ -1616,6 +1704,7 @@ export function buildStagedImagePrompt(input: {
     `Create one vertical 9:16 ${isVisualEntertainmentContent ? "cinematic visual-entertainment image" : isTipsKnowledgeContent ? "knowledge-led story image" : hasProduct ? "story-led commerce image" : "story image"} for shot ${input.shot.shotId}.`,
     `Approved story summary: ${input.plan.storySummary}`,
     `Approved shot brief: ${input.shot.storySummary}`,
+    ...stagedCreativePromptLines(input.plan.creativeMetadata, "en"),
     ...(input.plan.creativeMetadata?.narrativeApproach
       ? [`Narrative approach: ${input.plan.creativeMetadata.narrativeApproach}`]
       : []),
@@ -1873,6 +1962,7 @@ export function buildStagedVideoPrompt(input: {
         ? []
         : [safeDialogue ? `บทพูดที่ยืนยันแล้ว (ห้ามเขียนใหม่): ${safeDialogue}` : "ช็อตนี้ไม่มีบทพูด ให้ทุกคนเงียบและปิดปากตามธรรมชาติ"]),
       `บริบทเรื่องที่ยืนยันแล้ว: ${input.shot.storySummary}`,
+      ...stagedCreativePromptLines(input.plan.creativeMetadata, "th"),
       ...(input.plan.creativeMetadata?.narrativeApproach
         ? [`แนวทางการเล่า: ${input.plan.creativeMetadata.narrativeApproach}`]
         : []),
@@ -1945,6 +2035,7 @@ export function buildStagedVideoPrompt(input: {
       ? []
       : [safeDialogue ? `Approved dialogue (must not be rewritten): ${safeDialogue}` : "This shot has no dialogue; everyone stays silent with mouths naturally closed."]),
     `Approved story context: ${input.shot.storySummary}`,
+    ...stagedCreativePromptLines(input.plan.creativeMetadata, "en"),
     ...(input.plan.creativeMetadata?.narrativeApproach
       ? [`Narrative approach: ${input.plan.creativeMetadata.narrativeApproach}`]
       : []),
@@ -2176,6 +2267,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   contentMode?: MarketplaceAutoReviewContentMode | null;
   tipsKnowledgeConfig?: unknown;
   pageDna?: string | null;
+  pageDnaSnapshotId?: string | null;
+  experimentId?: string | null;
   targetAudience?: string | null;
   excludePromotionalContent?: boolean;
   /** User guidance for the three generated review ideas; separate from product facts. */
@@ -2340,6 +2433,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
         clean(input.storytellingStructure) === "product_sales_direct_feature_demo_proof_fit_cta"
       ? "\n\nEXPLICIT DIRECT-REVIEW SELECTION: The user selected a direct product-review style. Explain and demonstrate only supported product facts, then make a grounded recommendation when appropriate. Keep dialogue natural and avoid inventing claims, urgency, price, promotion, or experience."
       : "\n\nENTERTAINMENT-LED PRODUCT REVIEW: Start by finding a story opportunity or audience-interesting event around the selected product, cast, relationships, setting, Page DNA, audience, and prior content. The viewer should have a reason to watch before deciding to buy. Traditional feature review remains one possible approach, not a required outline. Let the story determine whether the product is a useful prop, a solution, a topic, a gift, a choice, a quiet background element, or absent from a shot. Let the model choose the product integration strategy and exposure level; never force product handling, repeated brand mentions, a feature list, price, promotion, purchase recommendation, or sales CTA. Keep all stated product facts and references accurate. Hooks may begin with a question, event, conflict, relationship, humor, emotion, curiosity, or knowledge.";
+  const attractionNarrativeDirection = isVisualEntertainmentContent
+    ? "\n\nOPEN ATTRACTION STORY GUIDANCE: Invent a specific, watchable event that fits the selected characters and channel. Surreal Comedy, Absurd Storytelling, Sci-fi Comedy, Fantasy Adventure, Everyday Fantasy, Culture Clash, Character Contrast Comedy, Unexpected Ending, Wholesome Comedy, Recurring Character Series and narrator-led stories are examples, not a closed menu. Use narrative devices such as an unexpected hook, curiosity, incongruity, escalating events, running gag, reveal, reversal, emotional shift, visual/comic payoff, optional cliffhanger or continuation only when they help this story. You may invent a different form. Do not target a fixed number of twists/events or a fixed visual cadence. Choose Character Dialogue, narrator, hybrid or visual-only storytelling as the story needs; visual-only means no spoken dialogue or lip-sync. The selected characters' identity and the story's visual action should carry the scene."
+    : "";
   const dramaUniverseDirection = isDramaUniverse
     ? `\n\nDRAMA UNIVERSE PRESENTATION: Treat the selected characters and reference assets as an existing story world. Preserve their established personality, relationships, occupation, voice, wardrobe/look, location, atmosphere, lighting, dialogue style, and cinematic language from the context supplied below. Dialogue and character events may carry the scene; do not force presenter behavior, equal speaker turns, a character appearance in every shot, or educational graphics. Optional environment references are continuity cues that the story can use where relevant. Knowledge is the substance when this is Tips & Knowledge; the drama event is how it is delivered.\nDrama universe context: ${dramaUniverseSummary || "Use the selected character and location references as the continuity source."}`
     : "";
@@ -2492,14 +2588,18 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     }
   })();
   const noveltyInstruction = input.conceptsOnly
-    ? isProductInspiredContent
+    ? isVisualEntertainmentContent
+      ? "\n\nATTRACTION IDEA VARIETY: Make the three concepts materially different in premise and viewing appeal. Explore different open-ended formats, character contrasts, fantasy/surreal events, narrative patterns, hook types, narration choices or emotional/comic payoffs. These are creative prompts, not a required checklist; invent other approaches freely. Avoid near-duplicates that only change wording or location. Do not require a product, product appearance, dialogue, plot twist or a fixed event count for a concept to work."
+      : isProductInspiredContent
       ? "\n\nCONTENT IDEA VARIETY: Make all three options materially different category-centered premises. Vary the category subtopic, audience question, everyday situation, hook, content format, and story progression; do not create near-duplicates by changing only wording, cast, or setting. Compare the options with each other, prior ideas the user has already been shown in priorConceptSuggestions, and confirmed choices in usedReviewConcepts when provided. Treat shown ideas as prompt-only variety context, not a rejection list. Use creativeVariationSeed only as a variation cue to explore a fresh category lens; it is not a product fact and must not appear in the output. Keep every option anchored to the broad product category and independent from a product review."
       : isTipsKnowledgeContent
         ? `\n\nTIPS TOPIC VARIETY: Create ${requestedConceptCount} useful ideas that may vary in topic, format, emotional tone, and narrative approach. Each idea should offer value without a purchase. Use prior ideas as context to explore a different question or story when useful; repeated-topic detection is advisory and must not reject an otherwise workable idea. If topic context is sparse, choose relevant everyday knowledge and continue.`
         : `\n\nSTORY OPPORTUNITY VARIETY: Create ${requestedConceptCount} distinct ideas using any suitable story or content form. Vary the audience question, event, relationship, conflict, humor, emotional direction, knowledge angle, and natural product role. Traditional product review is one valid option, not the default format. Use prior concepts as inspiration to explore new opportunities, not as a rejection list. Keep claims grounded in product facts.`
     : "";
   const conceptOptionDetailDirection = input.conceptsOnly
-    ? isTipsKnowledgeContent
+    ? isVisualEntertainmentContent
+      ? "\n\nCONCEPT OPTION DETAIL: Make each option reviewable as a complete short-film draft before storyboard creation. Return storyDraft with the full sequence of story events and ending/payoff. Return dialogueDraft with the complete dialogue or narration when spoken audio helps; for visual-only stories, describe that no spoken dialogue is used and summarize the visual/sound progression instead. The dialogue/narration is optional to the story and no lip-sync is required."
+      : isTipsKnowledgeContent
       ? "\n\nCONCEPT OPTION DETAIL: Before any storyboard is created, make every option reviewable as a complete short-video draft. Return storyDraft with a clear beginning, the event or explanation, the useful knowledge, and a satisfying ending; return dialogueDraft with the complete natural spoken lines for the intended clip, not just a sample exchange. Keep the knowledge useful without requiring a purchase. Product involvement is optional when it does not help the story."
       : "\n\nCONCEPT OPTION DETAIL: Before any storyboard is created, make every option reviewable as a complete short-video draft. Return storyDraft with a clear beginning, the event or conflict, the important turn, the product's natural role when relevant, and the ending or emotional payoff; return dialogueDraft with the complete natural spoken lines for the intended clip, not just a sample exchange. Keep the story interesting without requiring a direct product pitch."
     : "";
@@ -2533,10 +2633,11 @@ ${productReviewStoryDirection}${entertainmentCommerceDirection}${dramaUniverseDi
 ${creativeContentDirectionBlock}
 ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
 ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the useful knowledge central and make it clear without requiring a purchase. Let dialogue, drama, practical action, explanation, visual comparison, or another form carry the lesson; choose the form that fits, with no fixed beat order. Product role and exposure are optional and should fit the event." : ""}
-When useful, return optional creativeMetadata with free-form presentationStyle, narrativeApproach, knowledgeTopic, productIntegrationStrategy, productExposureLevel, visualEntertainmentFormat, visualEventTypes, audioMode, musicDirection and soundDesignDirection. These describe the plan for metadata/learning, not acceptance criteria. For visual_entertainment, choose visual/audio ideas that fit this story; event examples are inspiration only, not a checklist or cadence. Use music only when a rights-cleared track is supplied or available. Optional shot fields learningPoint, visualRole, and productRole should help later image/video prompts preserve the story. Do not use fixed values or omit a workable plan to fill them.
+When useful, return optional creativeMetadata with open/free-form creativeFormat, presentationStyle, narrativeApproach, narrativePattern, hookType, comedyStyle, knowledgeTopic, productIntegrationStrategy, productExposureLevel, visualEntertainmentFormat, visualEventTypes, visualEvents, narrationMode, plotStructure, audioMode, musicDirection and soundDesignDirection. Treat all format, pattern, hook, comedy and narration labels as free text; examples are not a closed list. These describe the story and learning, not acceptance criteria. For visual_entertainment, choose visual/audio/narrative ideas that fit this story. Event examples are inspiration only, not a checklist, event count or cadence. Visual-only means no spoken dialogue or lip-sync. Use music only when a rights-cleared track is supplied or available. Optional shot fields learningPoint, visualRole, and productRole should help later image/video prompts preserve the story. Do not use fixed values or omit a workable plan to fill them.
 - The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
   const systemPrompt = [
     ...(contentModeDirection ? [contentModeDirection] : []),
+    ...(attractionNarrativeDirection ? [attractionNarrativeDirection] : []),
     skillInstructions,
     runtimeInstructions,
   ].join("\n\n");
@@ -2676,12 +2777,19 @@ When useful, return optional creativeMetadata with free-form presentationStyle, 
     storySummary: z.string().optional(),
     creativeMetadata: z.object({
       presentationStyle: z.string().trim().min(1).max(80).optional(),
+      creativeFormat: z.string().trim().min(1).max(160).optional(),
       narrativeApproach: z.string().trim().min(1).max(240).optional(),
+      narrativePattern: z.string().trim().min(1).max(160).optional(),
+      hookType: z.string().trim().min(1).max(120).optional(),
+      comedyStyle: z.string().trim().min(1).max(120).optional(),
       knowledgeTopic: z.string().trim().min(1).max(240).optional(),
       productIntegrationStrategy: z.string().trim().min(1).max(200).optional(),
       productExposureLevel: z.string().trim().min(1).max(160).optional(),
       visualEntertainmentFormat: z.string().trim().min(1).max(120).optional(),
+      narrationMode: z.string().trim().min(1).max(120).optional(),
+      plotStructure: z.string().trim().min(1).max(240).optional(),
       visualEventTypes: z.array(z.string().trim().min(1).max(100)).max(12).optional(),
+      visualEvents: z.array(z.string().trim().min(1).max(160)).max(24).optional(),
       audioMode: z.string().trim().min(1).max(120).optional(),
       musicDirection: z.string().trim().min(1).max(240).optional(),
       soundDesignDirection: z.string().trim().min(1).max(240).optional(),
@@ -2734,9 +2842,12 @@ When useful, return optional creativeMetadata with free-form presentationStyle, 
           ? { dialogueDraft: clean(option.dialogueDraft) }
           : {}),
       }));
-      const creativeMetadata = normalizeStagedCreativeMetadata(
-        llmRes.data.creativeMetadata
-      );
+      const creativeMetadata = attachTrustedCreativeContext({
+        metadata: normalizeStagedCreativeMetadata(llmRes.data.creativeMetadata),
+        cast: input.cast,
+        pageDnaSnapshotId: input.pageDnaSnapshotId ?? undefined,
+        experimentId: input.experimentId ?? undefined,
+      });
       if (
         conceptOptions.some(
           option =>
@@ -2831,9 +2942,13 @@ When useful, return optional creativeMetadata with free-form presentationStyle, 
             : {}),
         })
       );
-      const creativeMetadata = normalizeStagedCreativeMetadata(
-        llmRes.data.creativeMetadata
-      );
+      const creativeMetadata = attachTrustedCreativeContext({
+        metadata: normalizeStagedCreativeMetadata(llmRes.data.creativeMetadata),
+        cast: input.cast,
+        durationSeconds: shotDurationSeconds * generatedShots.length,
+        pageDnaSnapshotId: input.pageDnaSnapshotId ?? undefined,
+        experimentId: input.experimentId ?? undefined,
+      });
       const requestedSelectedConceptId = clean(
         input.selectedConcept?.conceptId ?? llmRes.data.selectedConceptId
       );
@@ -2863,7 +2978,9 @@ When useful, return optional creativeMetadata with free-form presentationStyle, 
         let dialogueTurns: StagedDialogueTurn[] | undefined;
         let dialogue: string;
 
-        if (conversationMode === "two_person_conversation") {
+        if (isVisualOnlyNarration(creativeMetadata?.narrationMode)) {
+          dialogue = "";
+        } else if (conversationMode === "two_person_conversation") {
           const authoredTurns = Array.isArray(shot.dialogueTurns)
             ? shot.dialogueTurns
             : parseStagedDialogueTurns(clean(shot.dialogue ?? ""), input.cast);

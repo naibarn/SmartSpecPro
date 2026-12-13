@@ -1,0 +1,5 @@
+# Planning Brief — Surreal Comedy and Attraction Content
+
+Implement the SPEC-328 owner amendment using the current staged Auto Review planner, prompt generation, post attribution and Page DNA/analytics interfaces. Creative formats, narrative patterns, comedy styles and narration modes are open-ended metadata and prompt guidance, never closed enums or production gates. Support silent/visual-only story direction without forcing lip-sync where the existing downstream contract supports it. Preserve the product/cast workflow and use no dummy products.
+
+The user expects Surreal Comedy with existing characters, narrator-led Fantasy/Sci-fi, absurd comedy with natural product integration, and eventual productless Pure Entertainment. Source audit shows the Marketplace Auto Review run schema has required `productId` plus a cascading product FK; the current service and planner depend on product truth. Therefore this section implements safe creative variety and attribution on the existing run path, while preserving the productless gap for a correct follow-up through the current worker/render infrastructure rather than fabricating a SKU.

@@ -72,7 +72,9 @@ export function StagedStoryConceptPicker(props: {
         </p>
         <p className="mt-1 text-xs leading-5 text-slate-700">
           {hasCompleteDrafts
-            ? "ตรวจร่างเรื่องและบทพูดฉบับเต็มของแต่ละแนวได้ก่อนเลือก"
+            ? isVisualEntertainmentContent
+              ? "ตรวจร่างเรื่องและวิธีเล่าของแต่ละแนวได้ก่อนเลือก"
+              : "ตรวจร่างเรื่องและบทพูดฉบับเต็มของแต่ละแนวได้ก่อนเลือก"
             : "ไอเดียบางรายการสร้างไว้ก่อนมีร่างเต็ม ระบบยังแสดงเรื่องย่อและบทพูดตัวอย่างเดิมให้ตรวจได้"}{" "}
           เมื่อยืนยัน ระบบจะสร้าง Storyboard และ Prompt ภาพ/วิดีโอให้อัตโนมัติ
         </p>
@@ -147,7 +149,9 @@ export function StagedStoryConceptPicker(props: {
                 </span>
                 <span className="mt-2 block max-h-56 overflow-y-auto rounded-md border border-slate-300 bg-white p-2.5">
                   <span className="block text-xs font-bold text-slate-900">
-                    {option.dialogueDraft ? "บทพูดฉบับร่าง" : "ตัวอย่างบทพูด"}
+                    {isVisualEntertainmentContent
+                      ? option.dialogueDraft ? "บทพูด/เสียงบรรยาย หรือแนวทางเล่าด้วยภาพ" : "ตัวอย่างบทพูด/แนวทางการเล่า"
+                      : option.dialogueDraft ? "บทพูดฉบับร่าง" : "ตัวอย่างบทพูด"}
                   </span>
                   <span className="mt-1.5 block whitespace-pre-wrap text-xs leading-5 text-slate-700">
                     {option.dialogueDraft || option.dialoguePreview}

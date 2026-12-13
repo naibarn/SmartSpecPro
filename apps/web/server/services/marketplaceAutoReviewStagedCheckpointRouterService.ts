@@ -8321,6 +8321,8 @@ export async function redraftStagedAutoReviewPlan(input: {
       ? anchors.shotDurationSeconds
       : undefined;
   const cast = deriveStagedCastFromManifest(base.customReferenceManifest);
+  const socialGrowthContext = record(anchors.socialGrowthContext);
+  const socialExperiment = record(record(socialGrowthContext.creativePlan).experiment);
   const dramaContext = await resolveStagedDramaUniverseContext({
     db,
     run,
@@ -8352,6 +8354,14 @@ export async function redraftStagedAutoReviewPlan(input: {
       current.tipsKnowledge ?? anchors.tipsKnowledge
     ),
     pageDna: typeof anchors.pageDna === "string" ? anchors.pageDna : undefined,
+    pageDnaSnapshotId:
+      stagedTextOrEmpty(anchors.pageDnaSnapshotId) ||
+      stagedTextOrEmpty(socialGrowthContext.pageDnaSnapshotId) ||
+      undefined,
+    experimentId:
+      stagedTextOrEmpty(anchors.experimentId) ||
+      stagedTextOrEmpty(socialExperiment.id) ||
+      undefined,
     targetAudience:
       typeof anchors.targetAudience === "string"
         ? anchors.targetAudience

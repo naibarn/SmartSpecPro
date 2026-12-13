@@ -18,7 +18,7 @@
   "blockers": [],
   "concurrency": {
     "expected_canonical_sha": "ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096",
-    "expected_spec_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a"
+    "expected_spec_digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea"
   },
   "continuation": {
     "next_action": "Generate and review the six-format rendered-video acceptance matrix on the deployed runtime, then continue publication-adapter and tenant/disclosure proof.",
@@ -67,13 +67,13 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 19,
+  "generation": 20,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
-    "digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+    "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
     "metadata": {
       "implementation_last_touched_at": null,
-      "last_evidence_at": "2026-12-13T02:17:17.784890Z",
+      "last_evidence_at": "2026-12-13T09:33:32.014521Z",
       "last_runtime_reference_at": null,
       "spec_created_at": "2026-12-03T10:13:09+07:00",
       "spec_last_changed_at": "2026-12-03T10:13:09+07:00"
@@ -480,10 +480,10 @@
       "continuation_assessment.decision"
     ],
     "mode": "AUTOMATED_CONSERVATIVE",
-    "reconciled_at": "2026-12-13T02:17:17.784890Z",
+    "reconciled_at": "2026-12-13T09:33:32.014521Z",
     "sources": [
       {
-        "digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+        "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md"
       },
@@ -493,7 +493,7 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "1fad7f9f5ad012c503dc1c8f4c92892d6517a726c5be7e3df9fe8ef7d4dda610",
+        "digest": "5109871511ce31eb74560471ff95a3be6cff6db2e639095227587a2755fd3d52",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/HANDOFF.md"
       },
@@ -511,6 +511,16 @@
         "digest": "41aa5b075c698c10820cd51cffa098e91f46b13c685be0dfb3cf9ef9a3069aca",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      },
+      {
+        "digest": "8e5a833a2d06a7263c7761c8d1220d027e64c6c35e3b540f090dcf9c5260ae36",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-deployment.md"
+      },
+      {
+        "digest": "2b0978d85ddb09af071c6e403270af789bf5377f9dbb9f7c4b9623a50c719220",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-topic-count-fix.md"
       },
       {
         "digest": "3bbabee68dfb4e0bd4f7e5de073fa46fb265377e68d9d68dbe67fc249598b629",
@@ -620,7 +630,7 @@
         "kind": "AUTHOR_DECLARED_CLAIM",
         "line": 7,
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
-        "source_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+        "source_digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
         "value": "IN_PROGRESS"
       }
     ],
@@ -716,14 +726,14 @@
         "excerpt": "status: IN_PROGRESS",
         "line": 7,
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
-        "source_digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+        "source_digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
         "value": "IN_PROGRESS"
       }
     ],
     "deployment_reality": "UNVERIFIED",
     "evidence": [
       {
-        "digest": "00ebf8227ed26e19ec4ef571528f0a25ad4e7c0cc6e6f4f3a59016689a73135a",
+        "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
         "kind": "NORMATIVE_SPEC",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md"
       },
@@ -733,7 +743,7 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "1fad7f9f5ad012c503dc1c8f4c92892d6517a726c5be7e3df9fe8ef7d4dda610",
+        "digest": "5109871511ce31eb74560471ff95a3be6cff6db2e639095227587a2755fd3d52",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/HANDOFF.md"
       },
@@ -751,6 +761,16 @@
         "digest": "41aa5b075c698c10820cd51cffa098e91f46b13c685be0dfb3cf9ef9a3069aca",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
+      },
+      {
+        "digest": "8e5a833a2d06a7263c7761c8d1220d027e64c6c35e3b540f090dcf9c5260ae36",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-deployment.md"
+      },
+      {
+        "digest": "2b0978d85ddb09af071c6e403270af789bf5377f9dbb9f7c4b9623a50c719220",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-topic-count-fix.md"
       },
       {
         "digest": "3bbabee68dfb4e0bd4f7e5de073fa46fb265377e68d9d68dbe67fc249598b629",
@@ -794,11 +814,11 @@
     "fail": 0,
     "not_applicable": 0,
     "pass": 0,
-    "total": 18,
-    "unresolved": 18
+    "total": 25,
+    "unresolved": 25
   },
   "schema_version": 1,
-  "updated_at": "2026-12-13T07:19:59.039876Z",
+  "updated_at": "2026-12-13T09:33:32.014521Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [

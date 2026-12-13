@@ -4,9 +4,9 @@
 - Disposition: `ACTIVE_CANONICAL` (HIGH)
 - Lifecycle: `PARTIAL_INTEGRATED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
-- Requirements: 0 pass / 18 unresolved of 18
+- Requirements: 0 pass / 25 unresolved of 25
 - Next action: Generate and review the six-format rendered-video acceptance matrix on the deployed runtime, then continue publication-adapter and tenant/disclosure proof.
-- Manifest generation: 19
+- Manifest generation: 20
 
 ## Source-declared status and relationship claims
 

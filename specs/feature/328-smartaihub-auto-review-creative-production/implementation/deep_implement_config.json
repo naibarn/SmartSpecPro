@@ -42,6 +42,12 @@
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "next_action": "Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing.",
       "session_id": "codex-section05-2026-12-13"
+    },
+    "section-06-surreal-character-attraction": {
+      "status": "in_progress",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+      "session_id": "codex-section05-2026-12-13",
+      "next_action": "Implement open attraction metadata and narration prompts in the current story planner; add source-bound attribution tests."
     }
   },
   "pre_commit": {
@@ -53,18 +59,20 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T03:29:55.228284+00:00",
-  "generation": 11,
-  "updated_at": "2026-12-13T02:13:53.897924+00:00",
+  "generation": 12,
+  "updated_at": "2026-12-13T09:38:54.650310+00:00",
   "progress": {
-    "active_section": "section-05-entertainment-led-commerce",
-    "next_action": "Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing.",
+    "active_section": "section-06-surreal-character-attraction",
+    "next_action": "Implement open attraction metadata and narration prompts in the current story planner; add source-bound attribution tests.",
     "merged_main_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
     "gaps": [
       "AC-05 full rendered-video scan and evidence-backed repair remain unimplemented.",
       "Other AC rows remain partial; complete the publication, disclosure and end-to-end acceptance matrix.",
       "Direct Auto Review Reel/Photo and Affiliate comment compliance preflights are removed; complete remaining provider and route acceptance.",
       "Six real-video examples and dev runtime inspection not yet evidenced.",
-      "Seven real rendered-video samples are not yet evidenced; record NOT TESTED until an authorized product/cast run reaches a playable private render."
+      "Seven real rendered-video samples are not yet evidenced; record NOT TESTED until an authorized product/cast run reaches a playable private render.",
+      "Pure productless Auto Review is not supported by the required marketplace_auto_review_runs.productId FK and requires an owned schema/service integration path; do not create a dummy product.",
+      "Real provider-generated Surreal Comedy, narrator-led Fantasy/Sci-fi and natural-product Absurd Comedy renders have not been produced or inspected."
     ],
     "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }

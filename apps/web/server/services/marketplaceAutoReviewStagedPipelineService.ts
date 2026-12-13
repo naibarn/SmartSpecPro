@@ -1197,6 +1197,8 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
   const excludePromotionalContent =
     anchors.excludePromotionalContent !== false;
   const cast = deriveStagedCastFromManifest(base.customReferenceManifest);
+  const socialGrowthContext = record(anchors.socialGrowthContext);
+  const socialExperiment = record(record(socialGrowthContext.creativePlan).experiment);
   return {
     reviewFormat,
     reviewTone,
@@ -1205,6 +1207,18 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     contentMode,
     tipsKnowledgeConfig,
     pageDna: typeof anchors.pageDna === "string" ? anchors.pageDna : undefined,
+    pageDnaSnapshotId:
+      typeof anchors.pageDnaSnapshotId === "string"
+        ? anchors.pageDnaSnapshotId
+        : typeof socialGrowthContext.pageDnaSnapshotId === "string"
+          ? socialGrowthContext.pageDnaSnapshotId
+          : undefined,
+    experimentId:
+      typeof anchors.experimentId === "string"
+        ? anchors.experimentId
+        : typeof socialExperiment.id === "string"
+          ? socialExperiment.id
+          : undefined,
     targetAudience:
       typeof anchors.targetAudience === "string"
         ? anchors.targetAudience
@@ -1550,6 +1564,8 @@ export async function buildStagedPlanAndMetadataForInit(
     contentMode,
     tipsKnowledgeConfig,
     pageDna,
+    pageDnaSnapshotId,
+    experimentId,
     targetAudience,
     shotDurationSeconds,
     shotCount,
@@ -1600,6 +1616,8 @@ export async function buildStagedPlanAndMetadataForInit(
     contentMode,
     tipsKnowledgeConfig,
     pageDna,
+    pageDnaSnapshotId,
+    experimentId,
     targetAudience,
     excludePromotionalContent,
     additionalIdeaGuidance:
@@ -1743,6 +1761,8 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     contentMode,
     tipsKnowledgeConfig,
     pageDna,
+    pageDnaSnapshotId,
+    experimentId,
     targetAudience,
     shotDurationSeconds,
     shotCount,
@@ -1778,6 +1798,8 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     contentMode,
     tipsKnowledgeConfig,
     pageDna,
+    pageDnaSnapshotId,
+    experimentId,
     targetAudience,
     excludePromotionalContent,
     cast,
