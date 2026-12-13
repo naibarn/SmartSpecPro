@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildSocialCreativeAttribution,
+  classifySocialAnalyticsAgeCheckpointAttempt,
   compareSocialMetric,
   defaultSocialAnalyticsDateRange,
+  isSocialAnalyticsAgeCheckpointWithinWindow,
+  mergeSocialAnalyticsAgeCheckpointMetrics,
   resolveSocialAnalyticsAgeCheckpoint,
+  shouldRetrySocialAnalyticsAgeCheckpointObservation,
 } from "../socialAnalyticsService";
 
 describe("social analytics metric helpers", () => {
@@ -40,6 +44,125 @@ describe("social analytics metric helpers", () => {
     ).toBeNull();
     expect(resolveSocialAnalyticsAgeCheckpoint(30 * 24 * 60 * 60)).toBe("30d");
     expect(resolveSocialAnalyticsAgeCheckpoint(-1)).toBeNull();
+  });
+
+  it("retries failed or missing age metrics within a bounded window", () => {
+    const capturedAt = "2026-12-13T01:00:00.000Z";
+    const metrics = {
+      post_media_view: { value: null, status: "failed" },
+      comments_count: { value: null, status: "missing" },
+    };
+    const sourceDefinition = {
+      attemptNumber: 1,
+      attemptState: "retryable",
+    };
+
+    expect(classifySocialAnalyticsAgeCheckpointAttempt(metrics, 1)).toBe(
+      "retryable"
+    );
+    expect(
+      shouldRetrySocialAnalyticsAgeCheckpointObservation({
+        capturedAt,
+        metrics,
+        sourceDefinition,
+        now: new Date("2026-12-13T01:05:00.000Z"),
+      })
+    ).toBe(false);
+    expect(
+      shouldRetrySocialAnalyticsAgeCheckpointObservation({
+        capturedAt,
+        metrics,
+        sourceDefinition,
+        now: new Date("2026-12-13T01:11:00.000Z"),
+      })
+    ).toBe(true);
+    expect(
+      shouldRetrySocialAnalyticsAgeCheckpointObservation({
+        capturedAt,
+        metrics,
+        sourceDefinition: { ...sourceDefinition, attemptNumber: 3 },
+        now: new Date("2026-12-13T02:00:00.000Z"),
+      })
+    ).toBe(false);
+    expect(classifySocialAnalyticsAgeCheckpointAttempt(metrics, 3)).toBe(
+      "exhausted"
+    );
+    expect(classifySocialAnalyticsAgeCheckpointAttempt({}, 1)).toBe(
+      "retryable"
+    );
+  });
+
+  it("treats true zero and terminal capability states as settled", () => {
+    expect(
+      classifySocialAnalyticsAgeCheckpointAttempt({
+        post_media_view: { value: 0, status: "available" },
+        comments_count: { value: null, status: "unsupported" },
+      })
+    ).toBe("complete");
+    expect(
+      shouldRetrySocialAnalyticsAgeCheckpointObservation({
+        capturedAt: "2026-12-13T01:00:00.000Z",
+        metrics: { views: { value: 0, status: "available" } },
+        sourceDefinition: { attemptNumber: 1, attemptState: "complete" },
+        now: new Date("2026-12-13T02:00:00.000Z"),
+      })
+    ).toBe(false);
+    expect(
+      classifySocialAnalyticsAgeCheckpointAttempt({
+        post_media_view: { value: null, status: "permission_denied" },
+      })
+    ).toBe("terminal");
+  });
+
+  it("keeps earlier available metric values when a retry is incomplete", () => {
+    expect(
+      mergeSocialAnalyticsAgeCheckpointMetrics(
+        {
+          post_media_view: {
+            value: 0,
+            status: "available",
+            lastSuccessfulAt: "2026-12-13T01:00:00.000Z",
+          },
+          comments_count: { value: null, status: "missing" },
+        },
+        {
+          post_media_view: {
+            value: null,
+            status: "failed",
+            lastAttemptedAt: "2026-12-13T01:11:00.000Z",
+            errorCode: "meta_1",
+          },
+          comments_count: { value: 4, status: "available" },
+        }
+      )
+    ).toEqual({
+      post_media_view: {
+        value: 0,
+        status: "available",
+        lastSuccessfulAt: "2026-12-13T01:00:00.000Z",
+        latestAttemptStatus: "failed",
+        latestAttemptedAt: "2026-12-13T01:11:00.000Z",
+        latestAttemptErrorCode: "meta_1",
+      },
+      comments_count: { value: 4, status: "available" },
+    });
+  });
+
+  it("rejects a delayed capture outside the requested post-age window", () => {
+    expect(
+      isSocialAnalyticsAgeCheckpointWithinWindow({
+        publishedAt: "2026-12-13T00:00:00.000Z",
+        capturedAt: "2026-12-13T01:30:00.000Z",
+        ageCheckpoint: "1h",
+      })
+    ).toBe(true);
+    expect(
+      isSocialAnalyticsAgeCheckpointWithinWindow({
+        publishedAt: "2026-12-13T00:00:00.000Z",
+        capturedAt: "2026-12-13T01:30:01.000Z",
+        ageCheckpoint: "1h",
+      })
+    ).toBe(false);
   });
 
   it("keeps creative attribution source-bound and reports unavailable metrics", () => {

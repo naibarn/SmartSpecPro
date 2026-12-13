@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lte, or, sql } from "drizzle-orm";
 
 import {
   socialPageAnalyticsDaily,
@@ -47,6 +47,11 @@ const SOCIAL_ANALYTICS_AGE_CHECKPOINTS = [
   { label: "14d", seconds: 14 * 24 * 60 * 60, tolerance: 2 * 60 * 60 },
   { label: "30d", seconds: 30 * 24 * 60 * 60, tolerance: 2 * 60 * 60 },
 ] as const;
+const SOCIAL_ANALYTICS_AGE_CHECKPOINT_MAX_ATTEMPTS = 3;
+const SOCIAL_ANALYTICS_AGE_CHECKPOINT_RETRY_DELAY_MS = 10 * 60 * 1000;
+
+export type SocialAnalyticsAgeCheckpointAttemptState =
+  "retryable" | "complete" | "terminal" | "exhausted";
 
 export type SocialAnalyticsCapturePost = {
   postId: string;
@@ -64,6 +69,128 @@ export function resolveSocialAnalyticsAgeCheckpoint(ageSeconds: number) {
       checkpoint =>
         Math.abs(ageSeconds - checkpoint.seconds) <= checkpoint.tolerance
     )?.label ?? null
+  );
+}
+
+export function classifySocialAnalyticsAgeCheckpointAttempt(
+  metricsValue: unknown,
+  attemptNumber = 1
+): SocialAnalyticsAgeCheckpointAttemptState {
+  const metrics = record(metricsValue);
+  const statuses = Object.values(metrics).map(metric =>
+    text(record(metric).status)?.toLowerCase()
+  );
+  if (!statuses.length) {
+    return attemptNumber >= SOCIAL_ANALYTICS_AGE_CHECKPOINT_MAX_ATTEMPTS
+      ? "exhausted"
+      : "retryable";
+  }
+  const retryable = statuses.some(
+    status =>
+      !status ||
+      !["available", "unsupported", "permission_denied"].includes(status)
+  );
+  if (retryable) {
+    return attemptNumber >= SOCIAL_ANALYTICS_AGE_CHECKPOINT_MAX_ATTEMPTS
+      ? "exhausted"
+      : "retryable";
+  }
+  return statuses.includes("available") ? "complete" : "terminal";
+}
+
+export function mergeSocialAnalyticsAgeCheckpointMetrics(
+  previousValue: unknown,
+  currentValue: unknown
+) {
+  const previous = record(previousValue);
+  const current = record(currentValue);
+  const merged: Record<string, Record<string, unknown>> = Object.fromEntries(
+    Object.entries(previous).map(([name, metric]) => [name, record(metric)])
+  );
+  for (const [name, metricValue] of Object.entries(current)) {
+    const metric = record(metricValue);
+    const previousMetric = record(previous[name]);
+    if (
+      text(previousMetric.status)?.toLowerCase() === "available" &&
+      text(metric.status)?.toLowerCase() !== "available"
+    ) {
+      merged[name] = {
+        ...previousMetric,
+        latestAttemptStatus: text(metric.status) ?? "missing",
+        latestAttemptedAt: text(metric.lastAttemptedAt),
+        latestAttemptErrorCode: text(metric.errorCode),
+      };
+      continue;
+    }
+    merged[name] = metric;
+  }
+  return merged;
+}
+
+export function shouldRetrySocialAnalyticsAgeCheckpointObservation(input: {
+  capturedAt: Date | string | null;
+  metrics: unknown;
+  sourceDefinition: unknown;
+  now?: Date;
+}) {
+  const sourceDefinition = record(input.sourceDefinition);
+  const storedAttemptNumber = Number(sourceDefinition.attemptNumber);
+  const attemptNumber =
+    Number.isSafeInteger(storedAttemptNumber) && storedAttemptNumber > 0
+      ? storedAttemptNumber
+      : 1;
+  if (attemptNumber >= SOCIAL_ANALYTICS_AGE_CHECKPOINT_MAX_ATTEMPTS) {
+    return false;
+  }
+
+  const storedState = text(sourceDefinition.attemptState);
+  const attemptState =
+    storedState === "retryable" ||
+    storedState === "complete" ||
+    storedState === "terminal" ||
+    storedState === "exhausted"
+      ? storedState
+      : classifySocialAnalyticsAgeCheckpointAttempt(
+          input.metrics,
+          attemptNumber
+        );
+  if (attemptState !== "retryable") return false;
+
+  if (input.capturedAt) {
+    const capturedAt = new Date(input.capturedAt);
+    if (!Number.isNaN(capturedAt.getTime())) {
+      const now = input.now ?? new Date();
+      if (
+        now.getTime() - capturedAt.getTime() <
+        SOCIAL_ANALYTICS_AGE_CHECKPOINT_RETRY_DELAY_MS
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+export function isSocialAnalyticsAgeCheckpointWithinWindow(input: {
+  publishedAt: Date | string | null;
+  capturedAt: Date | string;
+  ageCheckpoint: string;
+}) {
+  if (!input.publishedAt) return false;
+  const publishedAt = new Date(input.publishedAt);
+  const capturedAt = new Date(input.capturedAt);
+  if (
+    Number.isNaN(publishedAt.getTime()) ||
+    Number.isNaN(capturedAt.getTime())
+  ) {
+    return false;
+  }
+  const ageSeconds = Math.floor(
+    (capturedAt.getTime() - publishedAt.getTime()) / 1000
+  );
+  return (
+    ageSeconds >= 0 &&
+    resolveSocialAnalyticsAgeCheckpoint(ageSeconds) === input.ageCheckpoint
   );
 }
 
@@ -585,6 +712,9 @@ export async function listSocialAnalyticsAgeCheckpointCandidates(
       .select({
         providerPostId: socialPostMetricObservations.providerPostId,
         ageCheckpoint: socialPostMetricObservations.ageCheckpoint,
+        capturedAt: socialPostMetricObservations.capturedAt,
+        sourceDefinition: socialPostMetricObservations.sourceDefinition,
+        metrics: socialPostMetricObservations.metrics,
       })
       .from(socialPostMetricObservations)
       .where(
@@ -592,10 +722,18 @@ export async function listSocialAnalyticsAgeCheckpointCandidates(
           eq(socialPostMetricObservations.tenantId, tenantId),
           eq(socialPostMetricObservations.pageId, pageId),
           eq(socialPostMetricObservations.sourceType, "meta_api"),
-          eq(socialPostMetricObservations.captureKind, "age_checkpoint")
+          eq(socialPostMetricObservations.captureKind, "age_checkpoint"),
+          or(
+            and(
+              gte(socialPostMetricObservations.capturedAt, lookback),
+              lte(socialPostMetricObservations.capturedAt, now)
+            ),
+            isNull(socialPostMetricObservations.capturedAt)
+          )
         )
       )
-      .limit(20_000),
+      .orderBy(desc(socialPostMetricObservations.capturedAt))
+      .limit(50_000),
   ]);
 
   const posts = new Map<string, SocialAnalyticsCapturePost>();
@@ -649,14 +787,14 @@ export async function listSocialAnalyticsAgeCheckpointCandidates(
     });
   }
 
-  const captured = new Set(
+  const captured = new Map(
     capturedRows
       .filter(
         row =>
           typeof row.providerPostId === "string" &&
           typeof row.ageCheckpoint === "string"
       )
-      .map(row => `${row.providerPostId}:${row.ageCheckpoint}`)
+      .map(row => [`${row.providerPostId}:${row.ageCheckpoint}`, row] as const)
   );
   const candidates = new Map<string, SocialAnalyticsCapturePost[]>();
   for (const post of posts.values()) {
@@ -665,7 +803,19 @@ export async function listSocialAnalyticsAgeCheckpointCandidates(
       (now.getTime() - Date.parse(post.publishedAt)) / 1000
     );
     const checkpoint = resolveSocialAnalyticsAgeCheckpoint(ageSeconds);
-    if (!checkpoint || captured.has(`${post.postId}:${checkpoint}`)) continue;
+    if (!checkpoint) continue;
+    const previous = captured.get(`${post.postId}:${checkpoint}`);
+    if (
+      previous &&
+      !shouldRetrySocialAnalyticsAgeCheckpointObservation({
+        capturedAt: previous.capturedAt,
+        metrics: previous.metrics,
+        sourceDefinition: previous.sourceDefinition,
+        now,
+      })
+    ) {
+      continue;
+    }
     const group = candidates.get(checkpoint) ?? [];
     group.push(post);
     candidates.set(checkpoint, group);
@@ -1303,7 +1453,7 @@ export async function syncSocialAnalyticsPage(input: {
       return {
         ...post,
         providerVideoId: post.providerVideoId ?? source.videoId,
-        publishedAt: post.publishedAt ?? source.publishedAt,
+        publishedAt: source.publishedAt ?? post.publishedAt,
         contentText: post.contentText || source.contentText || "",
         permalinkUrl: post.permalinkUrl ?? source.permalinkUrl,
         mediaType:
@@ -1312,6 +1462,41 @@ export async function syncSocialAnalyticsPage(input: {
             : source.mediaType,
       };
     });
+  const returnedPostIds = new Set(postMetrics.map(post => post.providerPostId));
+  const missingAgeCheckpointPosts: MetaPostMetric[] = (
+    input.ageCheckpoint
+      ? (input.capturePosts ?? []).filter(
+          post => !returnedPostIds.has(post.postId)
+        )
+      : []
+  ).map(post => {
+    const missingStatus = {
+      status: "missing",
+      endpoint: "Targeted post and video insights",
+      lastAttemptedAt: capturedAt.toISOString(),
+      errorCode: "targeted_post_not_returned",
+    };
+    return {
+      providerPostId: post.postId,
+      providerVideoId: post.videoId,
+      publishedAt: post.publishedAt,
+      contentText: post.contentText ?? "",
+      permalinkUrl: post.permalinkUrl,
+      mediaType: post.mediaType,
+      views: null,
+      likes: null,
+      comments: null,
+      shares: null,
+      rawMetrics: {},
+      metricStatuses: {
+        post_media_view: missingStatus,
+        post_reactions_like_total: missingStatus,
+        comments_count: missingStatus,
+        shares_count: missingStatus,
+      },
+    };
+  });
+  const observationPosts = [...postMetrics, ...missingAgeCheckpointPosts];
 
   await db.transaction(async tx => {
     for (const row of payload.pageMetrics) {
@@ -1430,47 +1615,212 @@ export async function syncSocialAnalyticsPage(input: {
             capturedAt,
           },
         });
+    }
 
+    for (const post of observationPosts) {
+      if (!post.providerPostId || post.providerPostId.length > 255) continue;
+      const publishedAt = post.publishedAt ? new Date(post.publishedAt) : null;
+      const safePublishedAt =
+        publishedAt && !Number.isNaN(publishedAt.getTime())
+          ? publishedAt
+          : null;
       const observationMetrics = observedPostMetricMap(
         post,
         payload.apiVersion
       );
-      await tx
-        .insert(socialPostMetricObservations)
-        .values({
-          tenantId: input.tenantId,
-          pageId: input.pageId,
-          providerPostId: post.providerPostId,
-          providerVideoId:
-            typeof post.providerVideoId === "string" &&
-            post.providerVideoId.length <= 255
-              ? post.providerVideoId
-              : null,
-          sourceType: "meta_api",
-          captureKind: input.ageCheckpoint
-            ? "age_checkpoint"
-            : "current_lifetime",
-          ageCheckpoint: input.ageCheckpoint ?? null,
-          postAgeSeconds: safePublishedAt
-            ? Math.floor(
-                (capturedAt.getTime() - safePublishedAt.getTime()) / 1000
+      const baseSourceDefinition = {
+        apiVersion: payload.apiVersion ?? null,
+        dateFrom,
+        dateTo,
+        endpoint: input.capturePosts
+          ? "Targeted post and video insights"
+          : "Page feed plus post and video insights",
+      };
+
+      if (input.ageCheckpoint) {
+        if (
+          !isSocialAnalyticsAgeCheckpointWithinWindow({
+            publishedAt: safePublishedAt,
+            capturedAt,
+            ageCheckpoint: input.ageCheckpoint,
+          })
+        ) {
+          continue;
+        }
+
+        // Serialize retries for a single post/checkpoint, including the first
+        // insert where SELECT ... FOR UPDATE has no row to lock yet.
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(${input.pageId}, hashtext(${`${post.providerPostId}:${input.ageCheckpoint}`}))`
+        );
+        const [previous] = await tx
+          .select({
+            capturedAt: socialPostMetricObservations.capturedAt,
+            postAgeSeconds: socialPostMetricObservations.postAgeSeconds,
+            sourceDefinition: socialPostMetricObservations.sourceDefinition,
+            metrics: socialPostMetricObservations.metrics,
+          })
+          .from(socialPostMetricObservations)
+          .where(
+            and(
+              eq(socialPostMetricObservations.tenantId, input.tenantId),
+              eq(socialPostMetricObservations.pageId, input.pageId),
+              eq(
+                socialPostMetricObservations.providerPostId,
+                post.providerPostId
+              ),
+              eq(socialPostMetricObservations.sourceType, "meta_api"),
+              eq(socialPostMetricObservations.captureKind, "age_checkpoint"),
+              eq(
+                socialPostMetricObservations.ageCheckpoint,
+                input.ageCheckpoint
               )
-            : null,
-          capturedAt,
-          importedAt: null,
-          sourceTimezone: "UTC",
-          sourceDefinition: {
-            apiVersion: payload.apiVersion ?? null,
-            dateFrom,
-            dateTo,
-            endpoint: input.capturePosts
-              ? "Targeted post and video insights"
-              : "Page feed plus post and video insights",
-          },
-          metrics: observationMetrics,
-          rawSourceValues: {},
-        })
-        .onConflictDoNothing();
+            )
+          )
+          .for("update")
+          .limit(1);
+
+        let attemptNumber = 1;
+        let attemptHistory: Record<string, unknown>[] = [];
+        if (previous) {
+          if (
+            !shouldRetrySocialAnalyticsAgeCheckpointObservation({
+              capturedAt: previous.capturedAt,
+              metrics: previous.metrics,
+              sourceDefinition: previous.sourceDefinition,
+              now: capturedAt,
+            })
+          ) {
+            continue;
+          }
+          const previousSource = record(previous.sourceDefinition);
+          const previousAttemptNumber = Number(previousSource.attemptNumber);
+          attemptNumber =
+            Number.isSafeInteger(previousAttemptNumber) &&
+            previousAttemptNumber > 0
+              ? previousAttemptNumber + 1
+              : 2;
+          attemptHistory = Array.isArray(previousSource.attemptHistory)
+            ? previousSource.attemptHistory.map(record)
+            : [];
+          const previousAttemptMetrics = record(
+            previousSource.latestAttemptMetrics
+          );
+          attemptHistory = [
+            ...attemptHistory,
+            {
+              attemptNumber: attemptNumber - 1,
+              attemptState: classifySocialAnalyticsAgeCheckpointAttempt(
+                previous.metrics,
+                attemptNumber - 1
+              ),
+              capturedAt: previous.capturedAt?.toISOString() ?? null,
+              postAgeSeconds: previous.postAgeSeconds,
+              metrics:
+                Object.keys(previousAttemptMetrics).length > 0
+                  ? previousAttemptMetrics
+                  : previous.metrics,
+            },
+          ].slice(-(SOCIAL_ANALYTICS_AGE_CHECKPOINT_MAX_ATTEMPTS - 1));
+        }
+        const checkpointMetrics = previous
+          ? mergeSocialAnalyticsAgeCheckpointMetrics(
+              previous.metrics,
+              observationMetrics
+            )
+          : observationMetrics;
+        const attemptState = classifySocialAnalyticsAgeCheckpointAttempt(
+          checkpointMetrics,
+          attemptNumber
+        );
+        const sourceDefinition = {
+          ...(previous ? record(previous.sourceDefinition) : {}),
+          ...baseSourceDefinition,
+          attemptNumber,
+          maxAttempts: SOCIAL_ANALYTICS_AGE_CHECKPOINT_MAX_ATTEMPTS,
+          attemptState,
+          attemptHistory,
+          latestAttemptMetrics: observationMetrics,
+        };
+        await tx
+          .insert(socialPostMetricObservations)
+          .values({
+            tenantId: input.tenantId,
+            pageId: input.pageId,
+            providerPostId: post.providerPostId,
+            providerVideoId:
+              typeof post.providerVideoId === "string" &&
+              post.providerVideoId.length <= 255
+                ? post.providerVideoId
+                : null,
+            sourceType: "meta_api",
+            captureKind: "age_checkpoint",
+            ageCheckpoint: input.ageCheckpoint,
+            postAgeSeconds: Math.floor(
+              (capturedAt.getTime() - (safePublishedAt as Date).getTime()) /
+                1000
+            ),
+            capturedAt,
+            importedAt: null,
+            sourceTimezone: "UTC",
+            sourceDefinition,
+            metrics: checkpointMetrics,
+            rawSourceValues: {},
+          })
+          .onConflictDoUpdate({
+            target: [
+              socialPostMetricObservations.tenantId,
+              socialPostMetricObservations.pageId,
+              socialPostMetricObservations.providerPostId,
+              socialPostMetricObservations.ageCheckpoint,
+            ],
+            targetWhere: sql`"sourceType" = 'meta_api' AND "captureKind" = 'age_checkpoint' AND "ageCheckpoint" IS NOT NULL`,
+            set: {
+              providerVideoId:
+                typeof post.providerVideoId === "string" &&
+                post.providerVideoId.length <= 255
+                  ? post.providerVideoId
+                  : null,
+              postAgeSeconds: Math.floor(
+                (capturedAt.getTime() - (safePublishedAt as Date).getTime()) /
+                  1000
+              ),
+              capturedAt,
+              sourceTimezone: "UTC",
+              sourceDefinition,
+              metrics: checkpointMetrics,
+              rawSourceValues: {},
+            },
+          });
+      } else {
+        await tx
+          .insert(socialPostMetricObservations)
+          .values({
+            tenantId: input.tenantId,
+            pageId: input.pageId,
+            providerPostId: post.providerPostId,
+            providerVideoId:
+              typeof post.providerVideoId === "string" &&
+              post.providerVideoId.length <= 255
+                ? post.providerVideoId
+                : null,
+            sourceType: "meta_api",
+            captureKind: "current_lifetime",
+            ageCheckpoint: null,
+            postAgeSeconds: safePublishedAt
+              ? Math.floor(
+                  (capturedAt.getTime() - safePublishedAt.getTime()) / 1000
+                )
+              : null,
+            capturedAt,
+            importedAt: null,
+            sourceTimezone: "UTC",
+            sourceDefinition: baseSourceDefinition,
+            metrics: observationMetrics,
+            rawSourceValues: {},
+          })
+          .onConflictDoNothing();
+      }
     }
 
     const statusConflictTarget = [
