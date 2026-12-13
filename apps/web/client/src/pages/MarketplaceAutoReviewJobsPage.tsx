@@ -3,7 +3,21 @@ import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { AppPage } from "@/components/AppPage";
 import { MarketplaceAutoReviewJobNavigator } from "@/components/marketplaceCapture/MarketplaceAutoReviewJobNavigator";
+import { Button } from "@/components/ui/button";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -11,6 +25,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
@@ -21,6 +37,7 @@ const ALL_SERIES = "__all_series__";
 export default function MarketplaceAutoReviewJobsPage() {
   const [, setLocation] = useLocation();
   const [selectedProductId, setSelectedProductId] = useState(ALL_PRODUCTS);
+  const [productFilterOpen, setProductFilterOpen] = useState(false);
   const [selectedSeriesId, setSelectedSeriesId] = useState(ALL_SERIES);
   const [scheduledOnly, setScheduledOnly] = useState(false);
   const [deletingRunId, setDeletingRunId] = useState<string | null>(null);
@@ -58,6 +75,9 @@ export default function MarketplaceAutoReviewJobsPage() {
     }
   );
   const runs = jobsQuery.data?.pages.flat() ?? [];
+  const selectedProduct = (productsQuery.data ?? []).find(
+    product => product.productId === selectedProductId
+  );
   const deleteRunMutation =
     trpc.marketplaceCapture.deleteAutoReviewRun.useMutation({
       onSuccess: async () => {
@@ -116,27 +136,79 @@ export default function MarketplaceAutoReviewJobsPage() {
         <section className="flex flex-wrap items-center gap-3">
           <section className="flex flex-col gap-1">
             <Label htmlFor="auto-review-product-filter">กรองตามสินค้า</Label>
-            <Select
-              value={selectedProductId}
-              onValueChange={setSelectedProductId}
-            >
-              <SelectTrigger
-                id="auto-review-product-filter"
-                className="w-full sm:w-80"
-              >
-                <SelectValue placeholder="ทุกสินค้า" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_PRODUCTS}>ทุกสินค้า</SelectItem>
-                {(productsQuery.data ?? []).map(product => (
-                  <SelectItem key={product.productId} value={product.productId}>
-                    {product.productName
-                      ? `${product.productName} · ${product.productId}`
-                      : product.productId}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Popover open={productFilterOpen} onOpenChange={setProductFilterOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  id="auto-review-product-filter"
+                  variant="outline"
+                  role="combobox"
+                  aria-label="กรองตามสินค้า"
+                  aria-expanded={productFilterOpen}
+                  className="w-full justify-between font-normal sm:w-80"
+                >
+                  <span className="truncate">
+                    {selectedProduct
+                      ? selectedProduct.productName
+                        ? `${selectedProduct.productName} · ${selectedProduct.productId}`
+                        : selectedProduct.productId
+                      : "ทุกสินค้า"}
+                  </span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80 p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="พิมพ์ชื่อสินค้าหรือรหัสสินค้า..." />
+                  <CommandList>
+                    <CommandEmpty>ไม่พบสินค้า</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value="ทุกสินค้า"
+                        onSelect={() => {
+                          setSelectedProductId(ALL_PRODUCTS);
+                          setProductFilterOpen(false);
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            "mr-2 h-4 w-4",
+                            selectedProductId === ALL_PRODUCTS
+                              ? "opacity-100"
+                              : "opacity-0"
+                          )}
+                        />
+                        ทุกสินค้า
+                      </CommandItem>
+                      {(productsQuery.data ?? []).map(product => {
+                        const productLabel = product.productName
+                          ? `${product.productName} · ${product.productId}`
+                          : product.productId;
+                        return (
+                          <CommandItem
+                            key={product.productId}
+                            value={`${productLabel} ${product.productId}`}
+                            onSelect={() => {
+                              setSelectedProductId(product.productId);
+                              setProductFilterOpen(false);
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                "mr-2 h-4 w-4",
+                                selectedProductId === product.productId
+                                  ? "opacity-100"
+                                  : "opacity-0"
+                              )}
+                            />
+                            {productLabel}
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </section>
           <section className="flex flex-col gap-1">
             <Label htmlFor="auto-review-series-filter">กรองตามซีรีส์</Label>

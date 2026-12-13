@@ -44,6 +44,18 @@ function record(value: unknown): Record<string, unknown> {
     : {};
 }
 
+function validDate(value: unknown): Date | null {
+  if (
+    !(value instanceof Date) &&
+    typeof value !== "string" &&
+    typeof value !== "number"
+  ) {
+    return null;
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
 function storagePath(key: string): string {
   return key.split("/").map(encodeURIComponent).join("/");
 }
@@ -115,9 +127,11 @@ export async function attachMarketplaceAutoReviewJobPreviews<
         video: string;
         videoManuallyPosted: boolean;
         videoScheduledAt: Date | null;
+        videoPublishedAt: Date | null;
         splitScreenVideo: string;
         splitScreenVideoManuallyPosted: boolean;
         splitScreenVideoScheduledAt: Date | null;
+        splitScreenVideoPublishedAt: Date | null;
         photos: { variant: string; status: string; scheduledAt: Date | null }[];
         publishedPhotoCount: number;
         allComplete: boolean;
@@ -137,9 +151,11 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       video: "not_published",
       videoManuallyPosted: false,
       videoScheduledAt: null,
+      videoPublishedAt: null,
       splitScreenVideo: "not_published",
       splitScreenVideoManuallyPosted: false,
       splitScreenVideoScheduledAt: null,
+      splitScreenVideoPublishedAt: null,
       photos: ["caption_source", "character_reference", "product_reference"].map(variant => ({ variant, status: "not_published", scheduledAt: null })),
       publishedPhotoCount: 0,
       allComplete: false,
@@ -183,9 +199,13 @@ export async function attachMarketplaceAutoReviewJobPreviews<
     : [];
   const runManualPostById = new Map(manualRunRows.map(row => {
     const metadata = record(row.metadataJson);
+    const combinedManualPost = record(metadata.manualCombinedVideoPost);
+    const splitScreenManualPost = record(metadata.manualSplitScreenVideoPost);
     return [row.id, {
-      combined: record(metadata.manualCombinedVideoPost).method === "manual",
-      splitScreen: record(metadata.manualSplitScreenVideoPost).method === "manual",
+      combined: combinedManualPost.method === "manual",
+      combinedMarkedAt: validDate(combinedManualPost.markedAt),
+      splitScreen: splitScreenManualPost.method === "manual",
+      splitScreenMarkedAt: validDate(splitScreenManualPost.markedAt),
     }] as const;
   }));
   const renderJobIds = Array.from(
@@ -199,6 +219,7 @@ export async function attachMarketplaceAutoReviewJobPreviews<
           runId: sql<string>`${socialPosts.metadata}->>'autoReviewRunId'`,
           status: socialPosts.status,
           scheduledAt: socialPosts.scheduledAt,
+          publishedAt: socialPosts.publishedAt,
           providerPostId: socialPosts.providerPostId,
           metadata: socialPosts.metadata,
           createdAt: socialPosts.createdAt,
@@ -531,7 +552,8 @@ export async function attachMarketplaceAutoReviewJobPreviews<
     const photoVariants = ["caption_source", "character_reference", "product_reference"] as const;
     const publicationState = (
       posts: typeof videoPosts,
-      runManualPost = false
+      runManualPost = false,
+      runManualPostAt: Date | null = null
     ) => {
       const latestPost = posts[0];
       const metadata = record(latestPost?.metadata);
@@ -549,15 +571,20 @@ export async function attachMarketplaceAutoReviewJobPreviews<
             : latestStatus,
         manuallyPosted,
         scheduledAt: latestPost?.scheduledAt instanceof Date ? latestPost.scheduledAt : null,
+          publishedAt: posts.find(
+            post => post.status === "published" && post.publishedAt instanceof Date
+          )?.publishedAt ?? (manuallyPosted ? runManualPostAt : null),
       };
     };
     const combinedVideoPublication = publicationState(
       combinedVideoPosts,
-      manuallyPostedCombinedVideo
+      manuallyPostedCombinedVideo,
+      runManualPost?.combinedMarkedAt ?? null
     );
     const splitScreenVideoPublication = publicationState(
       splitScreenVideoPosts,
-      manuallyPostedSplitScreenVideo
+      manuallyPostedSplitScreenVideo,
+      runManualPost?.splitScreenMarkedAt ?? null
     );
     const videoStatus = combinedVideoPublication.status;
     const photoStatuses = photoVariants.map(variant => {
@@ -584,9 +611,11 @@ export async function attachMarketplaceAutoReviewJobPreviews<
       video: videoStatus,
       videoManuallyPosted: combinedVideoPublication.manuallyPosted,
       videoScheduledAt: combinedVideoPublication.scheduledAt,
+      videoPublishedAt: combinedVideoPublication.publishedAt,
       splitScreenVideo: splitScreenVideoPublication.status,
       splitScreenVideoManuallyPosted: splitScreenVideoPublication.manuallyPosted,
       splitScreenVideoScheduledAt: splitScreenVideoPublication.scheduledAt,
+      splitScreenVideoPublishedAt: splitScreenVideoPublication.publishedAt,
       photos: photoStatuses,
       publishedPhotoCount,
       allComplete: videoStatus === "published" &&

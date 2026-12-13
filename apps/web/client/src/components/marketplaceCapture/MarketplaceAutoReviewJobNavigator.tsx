@@ -128,6 +128,17 @@ function facebookScheduleLabel(value: unknown): string | null {
     : null;
 }
 
+function facebookVideoTimeLabel(
+  status: unknown,
+  publishedAt: unknown,
+  scheduledAt: unknown
+): string {
+  const isPublished = String(status) === "published";
+  const timestamp = facebookScheduleLabel(isPublished ? publishedAt : scheduledAt);
+  if (!timestamp || (!isPublished && String(status) !== "scheduled")) return "";
+  return ` · ${isPublished ? "โพสต์เมื่อ" : "ตั้งเวลาโพสต์"} ${timestamp}`;
+}
+
 function facebookPublicationLabel(status: unknown): string {
   switch (String(status ?? "")) {
     case "published": return "โพสต์แล้ว";
@@ -1037,18 +1048,22 @@ export function MarketplaceAutoReviewJobNavigator({
                                 {run.facebookPublicationProgress.videoManuallyPosted
                                   ? "วิดีโอรวม: โพสต์เองแล้ว"
                                   : `วิดีโอ: ${facebookPublicationLabel(run.facebookPublicationProgress.video)}`}
-                                {run.facebookPublicationProgress.video === "scheduled" && facebookScheduleLabel(run.facebookPublicationProgress.videoScheduledAt)
-                                  ? ` · ${facebookScheduleLabel(run.facebookPublicationProgress.videoScheduledAt)}`
-                                  : ""}
+                                {facebookVideoTimeLabel(
+                                  run.facebookPublicationProgress.video,
+                                  run.facebookPublicationProgress.videoPublishedAt,
+                                  run.facebookPublicationProgress.videoScheduledAt
+                                )}
                               </span>
                               <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-semibold ${facebookPublicationTone(run.facebookPublicationProgress.splitScreenVideo, isLight)}`}>
                                 <Video className="h-3.5 w-3.5" aria-hidden="true" />
                                 {run.facebookPublicationProgress.splitScreenVideoManuallyPosted
                                   ? "วิดีโอแบ่งจอ: โพสต์เองแล้ว"
                                   : `วิดีโอแบบแบ่งจอ: ${facebookPublicationLabel(run.facebookPublicationProgress.splitScreenVideo)}`}
-                                {run.facebookPublicationProgress.splitScreenVideo === "scheduled" && facebookScheduleLabel(run.facebookPublicationProgress.splitScreenVideoScheduledAt)
-                                  ? ` · ${facebookScheduleLabel(run.facebookPublicationProgress.splitScreenVideoScheduledAt)}`
-                                  : ""}
+                                {facebookVideoTimeLabel(
+                                  run.facebookPublicationProgress.splitScreenVideo,
+                                  run.facebookPublicationProgress.splitScreenVideoPublishedAt,
+                                  run.facebookPublicationProgress.splitScreenVideoScheduledAt
+                                )}
                               </span>
                               <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 font-semibold ${run.facebookPublicationProgress.publishedPhotoCount === 3 ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-100 text-slate-700"}`}>
                                 <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
