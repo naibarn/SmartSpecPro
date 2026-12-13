@@ -430,6 +430,27 @@ describe("Social Growth Page read model service", () => {
       ])
     );
     expect(result.dna.confidence).toBe("medium");
+    expect(result.dna.diagnostics).toMatchObject({
+      availability: "available",
+      observedFacts: expect.arrayContaining([
+        expect.objectContaining({
+          kind: "observed_fact",
+          evidence: expect.objectContaining({
+            dimension: "format",
+            cohortValue: "video",
+            sampleCount: 1,
+            eligibleCount: 1,
+            coverage: 1,
+          }),
+        }),
+      ]),
+      hypotheses: expect.arrayContaining([
+        expect.objectContaining({
+          kind: "hypothesis",
+          statement: expect.stringContaining("unverified"),
+        }),
+      ]),
+    });
     expect(result.dna.dimensions).toMatchObject({
       identity: {
         confidence: "high",

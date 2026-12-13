@@ -1,12 +1,127 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildSocialGrowthDiagnostics,
   buildSocialGrowthAgeWindowPerformance,
   buildSocialGrowthPerformanceCohorts,
   summarizeSocialGrowthCsvPerformance,
 } from "./performanceWindows";
+import type {
+  SocialGrowthAgeWindowPerformance,
+  SocialGrowthMetric,
+  SocialGrowthPerformanceCohort,
+} from "../../../shared/socialGrowth";
+
+function diagnosticMetric(
+  median: number | null,
+  sampleCount: number,
+  source = "social_post_metric_observations.meta_api_age_checkpoint_7d"
+): SocialGrowthMetric {
+  return {
+    value: median,
+    median,
+    minimum: median,
+    maximum: median,
+    availability: median === null ? "unavailable" : "available",
+    sampleCount,
+    source,
+  };
+}
 
 describe("Social Growth audience performance windows", () => {
+  it("builds evidence-linked facts and non-causal diagnostics with sample coverage", () => {
+    const window: SocialGrowthAgeWindowPerformance = {
+      targetAgeDays: 7,
+      commentAttribution: "provider_aggregate_unattributed",
+      minAgeHours: 144,
+      maxAgeHours: 192,
+      eligiblePosts: 4,
+      snapshotPosts: 2,
+      capturedAt: {
+        from: "2026-12-01T00:00:00.000Z",
+        to: "2026-12-02T00:00:00.000Z",
+      },
+      metrics: {
+        views: diagnosticMetric(80, 2),
+        likes: diagnosticMetric(4, 2),
+        comments: diagnosticMetric(null, 0),
+        shares: diagnosticMetric(null, 0),
+      },
+    };
+    const cohort = (
+      value: string,
+      provenance: SocialGrowthPerformanceCohort["provenance"],
+      median: number,
+      sampleCount = 3
+    ): SocialGrowthPerformanceCohort => ({
+      dimension: "format",
+      value,
+      provenance,
+      targetAgeDays: 7,
+      eligiblePosts: 4,
+      snapshotPosts: sampleCount,
+      coverage: sampleCount / 4,
+      metrics: {
+        views: diagnosticMetric(median, sampleCount),
+        likes: diagnosticMetric(4, sampleCount),
+        comments: diagnosticMetric(null, 0),
+        shares: diagnosticMetric(null, 0),
+      },
+    });
+    const diagnostics = buildSocialGrowthDiagnostics({
+      audiencePerformanceWindows: [window],
+      performanceCohorts: [
+        cohort("video", "source_fact", 120),
+        cohort("photo", "source_fact", 30),
+        cohort("tea tips", "hypothesis", 0, 1),
+      ],
+    });
+
+    const coverageFact = diagnostics.observedFacts.find(
+      fact => fact.evidence.metric === "checkpoint_observation_coverage"
+    );
+    const videoViewsFact = diagnostics.observedFacts.find(
+      fact =>
+        fact.evidence.dimension === "format" &&
+        fact.evidence.cohortValue === "video" &&
+        fact.evidence.metric === "median_views"
+    );
+    expect(diagnostics.availability).toBe("partial");
+    expect(coverageFact).toMatchObject({
+      statement: expect.stringContaining(
+        "2 of 4 eligible posts (50% coverage)"
+      ),
+      evidence: { sampleCount: 2, eligibleCount: 4, coverage: 0.5 },
+    });
+    expect(videoViewsFact).toMatchObject({
+      statement: expect.stringContaining("120 (3/4; 75% metric coverage)"),
+      evidence: {
+        source: "social_post_metric_observations.meta_api_age_checkpoint_7d",
+        provenance: "source_fact",
+        sampleCount: 3,
+        eligibleCount: 4,
+        coverage: 0.75,
+      },
+    });
+    expect(diagnostics.hypotheses).toEqual([
+      expect.objectContaining({
+        statement: expect.stringContaining("unverified"),
+        confidence: "low",
+      }),
+    ]);
+    expect(diagnostics.recommendations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          statement: expect.stringContaining("does not establish causation"),
+          evidenceFactIds: expect.arrayContaining([
+            expect.stringContaining("video"),
+            expect.stringContaining("photo"),
+          ]),
+        }),
+      ])
+    );
+  });
+
   it("uses only source-bound age checkpoints, preserves zero and reports median with coverage", () => {
     const asOf = new Date("2026-12-10T00:00:00.000Z");
     const posts = [

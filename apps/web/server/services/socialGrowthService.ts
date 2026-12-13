@@ -47,6 +47,7 @@ import { getDb } from "../db";
 import { listSocialAnalyticsPages } from "./socialAnalyticsService";
 import { resolveSocialPublishingPostStatus } from "./socialPublishingService";
 import {
+  buildSocialGrowthDiagnostics,
   buildSocialGrowthAgeWindowPerformance,
   summarizeSocialGrowthCsvPerformance,
   buildSocialGrowthPerformanceCohorts,
@@ -2155,6 +2156,7 @@ export async function getSocialGrowthPage(input: {
     strategyOrigin: growthStrategy.origin,
     strategyGeneratedAt: growthStrategy.generatedAt,
   });
+  const diagnostics = buildSocialGrowthDiagnostics(observed);
   const dna: SocialPageDnaReadModel = {
     version: sourceIsCurrent ? storedDna.version : null,
     generatedAt: sourceIsCurrent ? storedDna.createdAt.toISOString() : null,
@@ -2162,6 +2164,7 @@ export async function getSocialGrowthPage(input: {
     confidence,
     dimensions,
     observed,
+    diagnostics,
     hypotheses: null,
     hypothesisStatus: "not_requested",
     userOverrides: sourceIsCurrent ? record(storedDna.userOverridesJson) : {},

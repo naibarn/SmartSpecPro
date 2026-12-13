@@ -1,8 +1,10 @@
 import type {
   SocialGrowthAgeWindowPerformance,
+  SocialGrowthDiagnostics,
   SocialGrowthMetric,
   SocialGrowthMetricDistribution,
   SocialGrowthPerformanceCohort,
+  SocialPageDnaObserved,
 } from "../../../shared/socialGrowth";
 
 export type SocialGrowthAgeCheckpointObservation = {
@@ -28,6 +30,193 @@ export type SocialGrowthCohortPost = {
     provenance: "source_fact" | "user_override" | "hypothesis";
   }>;
 };
+
+function formatDiagnosticNumber(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
+function formatCoverage(value: number | null): string {
+  return value === null ? "unknown" : `${formatDiagnosticNumber(value * 100)}%`;
+}
+
+function cohortFactId(cohort: SocialGrowthPerformanceCohort, metric: string) {
+  return [
+    "cohort",
+    cohort.targetAgeDays,
+    cohort.dimension,
+    cohort.provenance,
+    cohort.value,
+    metric,
+  ]
+    .map(value => encodeURIComponent(value))
+    .join(":");
+}
+
+export function buildSocialGrowthDiagnostics(
+  observed: Pick<
+    SocialPageDnaObserved,
+    "audiencePerformanceWindows" | "performanceCohorts"
+  >
+): SocialGrowthDiagnostics {
+  const observedFacts: SocialGrowthDiagnostics["observedFacts"] = [];
+  const factIds = new Map<string, string>();
+
+  for (const window of observed.audiencePerformanceWindows) {
+    if (window.eligiblePosts < 1) continue;
+    const coverage = window.snapshotPosts / window.eligiblePosts;
+    observedFacts.push({
+      id: `checkpoint:${window.targetAgeDays}d:coverage`,
+      kind: "observed_fact",
+      statement: `The ${window.targetAgeDays}d age checkpoint has source observations for ${window.snapshotPosts} of ${window.eligiblePosts} eligible posts (${formatCoverage(coverage)} coverage).`,
+      evidence: {
+        source: "social_post_metric_observations.meta_api_age_checkpoint",
+        metric: "checkpoint_observation_coverage",
+        targetAgeDays: window.targetAgeDays,
+        value: coverage,
+        sampleCount: window.snapshotPosts,
+        eligibleCount: window.eligiblePosts,
+        coverage,
+      },
+    });
+  }
+
+  for (const cohort of observed.performanceCohorts) {
+    for (const metricName of [
+      "views",
+      "likes",
+      "comments",
+      "shares",
+    ] as const) {
+      const metric = cohort.metrics[metricName];
+      if (metric.median === null || metric.median === undefined) continue;
+      const coverage = cohort.eligiblePosts
+        ? Math.min(1, metric.sampleCount / cohort.eligiblePosts)
+        : null;
+      const id = cohortFactId(cohort, metricName);
+      factIds.set(id, id);
+      observedFacts.push({
+        id,
+        kind: "observed_fact",
+        statement: `Observed median ${metricName} for ${cohort.dimension}="${cohort.value}" (${cohort.provenance}) at ${cohort.targetAgeDays}d: ${formatDiagnosticNumber(metric.median)} (${metric.sampleCount}/${cohort.eligiblePosts}; ${formatCoverage(coverage)} metric coverage).`,
+        evidence: {
+          source: metric.source,
+          metric: `median_${metricName}`,
+          targetAgeDays: cohort.targetAgeDays,
+          dimension: cohort.dimension,
+          cohortValue: cohort.value,
+          provenance: cohort.provenance,
+          value: metric.median,
+          sampleCount: metric.sampleCount,
+          eligibleCount: cohort.eligiblePosts,
+          coverage,
+        },
+      });
+    }
+  }
+
+  const hypotheses: SocialGrowthDiagnostics["hypotheses"] = [];
+  for (const cohort of observed.performanceCohorts) {
+    if (cohort.provenance !== "hypothesis") continue;
+    const views = cohort.metrics.views;
+    if (views.median === null || views.median === undefined) continue;
+    const basisFactId = cohortFactId(cohort, "views");
+    if (!factIds.has(basisFactId)) continue;
+    hypotheses.push({
+      id: `hypothesis:${basisFactId}`,
+      kind: "hypothesis",
+      statement: `The unverified ${cohort.dimension}="${cohort.value}" label may be a candidate to test. Its observed median views at ${cohort.targetAgeDays}d are descriptive and do not show that the label caused performance.`,
+      basisFactIds: [basisFactId],
+      confidence: "low",
+    });
+  }
+
+  const recommendations: SocialGrowthDiagnostics["recommendations"] = [];
+  const incompleteOlderWindows = observedFacts.filter(
+    fact =>
+      fact.evidence.metric === "checkpoint_observation_coverage" &&
+      fact.evidence.targetAgeDays >= 7 &&
+      fact.evidence.coverage !== null &&
+      fact.evidence.coverage < 1
+  );
+  if (incompleteOlderWindows.length) {
+    recommendations.push({
+      id: "recommendation:improve-age-checkpoint-coverage",
+      kind: "recommendation",
+      statement:
+        "Treat older-post cohort comparisons as provisional and improve future age-checkpoint collection before changing the content mix.",
+      evidenceFactIds: incompleteOlderWindows.map(fact => fact.id),
+      confidence: "low",
+    });
+  }
+
+  const viewCohorts = observed.performanceCohorts.filter(
+    cohort => {
+      const metricCoverage = cohort.eligiblePosts
+        ? cohort.metrics.views.sampleCount / cohort.eligiblePosts
+        : null;
+      return (
+        cohort.metrics.views.median !== null &&
+        cohort.metrics.views.median !== undefined &&
+        cohort.metrics.views.sampleCount >= 3 &&
+        metricCoverage !== null &&
+        metricCoverage >= 0.6
+      );
+    }
+  );
+  const cohortsByDimensionAndAge = new Map<
+    string,
+    SocialGrowthPerformanceCohort[]
+  >();
+  for (const cohort of viewCohorts) {
+    const key = `${cohort.dimension}:${cohort.targetAgeDays}`;
+    const group = cohortsByDimensionAndAge.get(key) ?? [];
+    group.push(cohort);
+    cohortsByDimensionAndAge.set(key, group);
+  }
+  for (const [key, cohorts] of cohortsByDimensionAndAge) {
+    const distinct = cohorts.filter(
+      (cohort, index) =>
+        cohorts.findIndex(
+          item =>
+            item.value === cohort.value && item.provenance === cohort.provenance
+        ) === index
+    );
+    if (distinct.length < 2) continue;
+    const ordered = [...distinct].sort(
+      (left, right) =>
+        (left.metrics.views.median ?? 0) - (right.metrics.views.median ?? 0) ||
+        left.value.localeCompare(right.value)
+    );
+    const low = ordered[0];
+    const high = ordered.at(-1);
+    if (!low || !high || low === high) continue;
+    const lowFactId = cohortFactId(low, "views");
+    const highFactId = cohortFactId(high, "views");
+    if (!factIds.has(lowFactId) || !factIds.has(highFactId)) continue;
+    recommendations.push({
+      id: `recommendation:compare:${encodeURIComponent(key)}`,
+      kind: "recommendation",
+      statement: `Run a follow-up comparison for ${low.dimension} at ${low.targetAgeDays}d using both "${low.value}" and "${high.value}". Their observed median views are ${formatDiagnosticNumber(low.metrics.views.median ?? 0)} and ${formatDiagnosticNumber(high.metrics.views.median ?? 0)}; this is observational and does not establish causation.`,
+      evidenceFactIds: [lowFactId, highFactId],
+      confidence: "low",
+    });
+  }
+
+  const hasPartialCoverage = observedFacts.some(
+    fact => fact.evidence.coverage !== null && fact.evidence.coverage < 1
+  );
+  return {
+    availability:
+      observedFacts.length === 0
+        ? "unavailable"
+        : hasPartialCoverage
+          ? "partial"
+          : "available",
+    observedFacts,
+    hypotheses,
+    recommendations: recommendations.slice(0, 10),
+  };
+}
 
 type PerformanceCohortGroup = {
   dimension: string;

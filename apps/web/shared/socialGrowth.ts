@@ -599,6 +599,49 @@ export type SocialPageDnaObserved = {
   }>;
 };
 
+export type SocialGrowthDiagnosticEvidence = {
+  source: string;
+  metric: string;
+  targetAgeDays: 1 | 7 | 30;
+  dimension?: string;
+  cohortValue?: string;
+  provenance?: "source_fact" | "user_override" | "hypothesis";
+  value: number | null;
+  sampleCount: number;
+  eligibleCount: number;
+  coverage: number | null;
+};
+
+export type SocialGrowthDiagnosticFact = {
+  id: string;
+  kind: "observed_fact";
+  statement: string;
+  evidence: SocialGrowthDiagnosticEvidence;
+};
+
+export type SocialGrowthDiagnosticHypothesis = {
+  id: string;
+  kind: "hypothesis";
+  statement: string;
+  basisFactIds: string[];
+  confidence: "low";
+};
+
+export type SocialGrowthDiagnosticRecommendation = {
+  id: string;
+  kind: "recommendation";
+  statement: string;
+  evidenceFactIds: string[];
+  confidence: "low";
+};
+
+export type SocialGrowthDiagnostics = {
+  availability: "available" | "partial" | "unavailable";
+  observedFacts: SocialGrowthDiagnosticFact[];
+  hypotheses: SocialGrowthDiagnosticHypothesis[];
+  recommendations: SocialGrowthDiagnosticRecommendation[];
+};
+
 export type SocialPageDnaReadModel = {
   version: number | null;
   generatedAt: string | null;
@@ -606,6 +649,7 @@ export type SocialPageDnaReadModel = {
   confidence: "high" | "medium" | "low" | "unavailable";
   dimensions: SocialPageDnaDimensions;
   observed: SocialPageDnaObserved;
+  diagnostics: SocialGrowthDiagnostics;
   hypotheses: null;
   hypothesisStatus: "not_requested" | "not_available";
   userOverrides: Record<string, unknown>;
