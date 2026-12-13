@@ -26,11 +26,11 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e",
+    "expected_canonical_sha": "68e3661b2740a357b95cf6720252b1cf3fc82633",
     "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
   },
   "continuation": {
-    "next_action": "Continue Section 03: add evidence-backed dimensions for content metadata and deterministic, age-compatible comparisons over verified content series, products, and formats. Preserve unavailable values when sources or attribution links are missing.",
+    "next_action": "Continue Section 03 by completing the remaining evidence lineage and deterministic growth diagnostics; then implement typed keyword and product opportunity intelligence in Section 04.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
     "resume_point": null,
@@ -50,7 +50,7 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
       }
     ],
-    "next_action": "Continue Section 03: add evidence-backed dimensions for content metadata and deterministic, age-compatible comparisons over verified content series, products, and formats. Preserve unavailable values when sources or attribution links are missing.",
+    "next_action": "Continue Section 03 by completing the remaining evidence lineage and deterministic growth diagnostics; then implement typed keyword and product opportunity intelligence in Section 04.",
     "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
     "residual_requirements": [
       "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider.",
@@ -94,7 +94,7 @@
     "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 6,
+  "generation": 7,
   "identity": {
     "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
     "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
@@ -114,7 +114,8 @@
     "checkpoint_shas": [
       "d008674ca18c963a0957b572b24786998c1d2269",
       "48233b09d0e9b90f40ca2aeba7df01f6be1ea496",
-      "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e"
+      "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e",
+      "68e3661b2740a357b95cf6720252b1cf3fc82633"
     ],
     "mapping": [],
     "source_paths": [
@@ -141,9 +142,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e",
+    "canonical_sha": "68e3661b2740a357b95cf6720252b1cf3fc82633",
     "integrated": true,
-    "integrated_at": "2026-12-13T03:25:47Z"
+    "integrated_at": "2026-12-13T03:49:33Z"
   },
   "lifecycle": {
     "current_state": "WORKING",
@@ -196,7 +197,7 @@
           "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
         }
       ],
-      "next_action": "Continue Section 03: add evidence-backed dimensions for content metadata and deterministic, age-compatible comparisons over verified content series, products, and formats. Preserve unavailable values when sources or attribution links are missing.",
+      "next_action": "Continue Section 03 by completing the remaining evidence lineage and deterministic growth diagnostics; then implement typed keyword and product opportunity intelligence in Section 04.",
       "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
       "residual_requirements": [
         "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider.",
@@ -323,7 +324,7 @@
     "unresolved": 27
   },
   "schema_version": 1,
-  "updated_at": "2026-12-13T03:27:12.961378Z",
+  "updated_at": "2026-12-13T03:50:10.378737Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -369,6 +370,14 @@
         "profile": "quick",
         "result": "35 passed across 7 files",
         "source_sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e"
+      },
+      {
+        "at": "2026-12-13T03:47:38Z",
+        "command": "JWT_SECRET=<test fixture> pnpm exec vitest run server/services/socialGrowth/performanceWindows.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts server/services/__tests__/socialGrowthDnaRefresh.service.test.ts server/services/__tests__/socialGrowthStrategyPersistence.test.ts shared/socialGrowth.test.ts server/routers/__tests__/marketplaceCapture.socialGrowthContext.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx",
+        "kind": "FOCUSED_WEB_TESTS",
+        "profile": "quick",
+        "result": "37 passed across 7 files",
+        "source_sha": "68e3661b2740a357b95cf6720252b1cf3fc82633"
       }
     ],
     "freshness": "FRESH",
@@ -376,7 +385,7 @@
       "quick",
       "package"
     ],
-    "sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e",
+    "sha": "68e3661b2740a357b95cf6720252b1cf3fc82633",
     "status": "PARTIAL",
     "task_regressions": []
   }

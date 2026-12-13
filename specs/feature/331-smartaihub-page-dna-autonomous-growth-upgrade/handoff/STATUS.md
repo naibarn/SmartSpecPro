@@ -5,8 +5,8 @@
 - Lifecycle: `WORKING`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 27 unresolved of 27
-- Next action: Continue Section 03: add evidence-backed dimensions for content metadata and deterministic, age-compatible comparisons over verified content series, products, and formats. Preserve unavailable values when sources or attribution links are missing.
-- Manifest generation: 6
+- Next action: Continue Section 03 by completing the remaining evidence lineage and deterministic growth diagnostics; then implement typed keyword and product opportunity intelligence in Section 04.
+- Manifest generation: 7
 
 ## Source-declared status and relationship claims
 

@@ -29,9 +29,9 @@
     },
     "section-03-strategy-dna-and-performance": {
       "status": "checkpointed",
-      "next_action": "Continue Section 03: add evidence-backed content metadata dimensions and deterministic age-compatible cohorts by verified series, product, and format; preserve Unknown where evidence is missing.",
-      "checkpoint_sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e",
-      "merged_main_sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e"
+      "next_action": "Continue Section 03: complete remaining metadata lineage and deterministic growth diagnostics, then proceed to keyword/product opportunity intelligence.",
+      "checkpoint_sha": "68e3661b2740a357b95cf6720252b1cf3fc82633",
+      "merged_main_sha": "68e3661b2740a357b95cf6720252b1cf3fc82633"
     }
   },
   "pre_commit": {
@@ -43,12 +43,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-13T01:23:57.338833+00:00",
-  "generation": 10,
-  "updated_at": "2026-12-13T03:27:56.007189+00:00",
+  "generation": 12,
+  "updated_at": "2026-12-13T03:50:10.445546+00:00",
   "progress": {
     "active_section": "section-03-strategy-dna-and-performance",
-    "next_action": "Continue Section 03: add evidence-backed content metadata dimensions and deterministic age-compatible cohorts by verified series, product, and format; preserve Unknown where evidence is missing.",
-    "merged_main_sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e",
+    "next_action": "Continue Section 03: complete remaining metadata lineage and deterministic growth diagnostics, then proceed to keyword/product opportunity intelligence.",
+    "merged_main_sha": "68e3661b2740a357b95cf6720252b1cf3fc82633",
     "gaps": [
       "Live token outcomes and actual post/video coverage, including any 95% target, remain unverified until a configured Page sync is observed.",
       "Actual authorized Meta Page sync and Facebook export CSV are not available in this session; live coverage, 95% target, and Dashboard reconciliation remain unverified.",
