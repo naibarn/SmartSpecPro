@@ -64,13 +64,22 @@ describe("Social Growth Auto Review context", () => {
         storyStructure: "before_after_bridge",
         characterReferences: ["host-1"],
       },
+      pageStrategy: {
+        pageIdentity: "เรื่องดีมาเล่า",
+        channelConcept: "Vertical drama that builds audience attachment",
+        dramaUniverse: "The existing family drama universe and cast relationships",
+        naturalProductIntegration: "Use products as props within character stories, without price-led reviews",
+        ownerInstructions: "Keep the established series identity",
+      },
     });
 
     const guidance = formatSocialGrowthAutoReviewGuidance(context);
     expect(guidance).toContain("Social Growth objective: product_angle_rotation");
     expect(guidance).toContain("Priority content keywords: daily moisturizer, dry skin routine");
     expect(guidance).toContain("characterReferences: host-1");
-    expect(guidance).toContain("derive the story premise from the approved product");
+    expect(guidance).toContain("Owner-declared Page identity: เรื่องดีมาเล่า");
+    expect(guidance).toContain("Preserve the owner's Drama Universe");
+    expect(guidance).toContain("Do not replace that identity because production history contains many product posts");
     expect(guidance).toContain("leave series or cast unassigned");
   });
 

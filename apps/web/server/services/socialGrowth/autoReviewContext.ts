@@ -177,5 +177,9 @@ export async function resolveSocialGrowthAutoReviewContext(input: {
     contentObjective,
     contentKeywords: rawKeywords,
     creativeDirection: direction,
+    pageStrategy:
+      page.growthStrategy.origin === "user_edited"
+        ? page.growthStrategy.strategy
+        : undefined,
   });
 }

@@ -8,7 +8,41 @@ export const SOCIAL_GROWTH_PROVENANCE = [
 ] as const;
 
 export const socialGrowthStrategySchema = z.object({
+  // Owner-declared intent is kept separate from observed production patterns.
   pageIdentity: z.string().trim().max(160).nullable().default(null),
+  channelConcept: z.string().trim().max(1200).nullable().default(null),
+  primaryAudience: z.string().trim().max(800).nullable().default(null),
+  contentObjectives: z
+    .array(z.string().trim().min(1).max(240))
+    .max(20)
+    .default([]),
+  growthObjectives: z
+    .array(z.string().trim().min(1).max(240))
+    .max(20)
+    .default([]),
+  commerceObjectives: z
+    .array(z.string().trim().min(1).max(240))
+    .max(20)
+    .default([]),
+  brandVoice: z.array(z.string().trim().min(1).max(100)).max(20).default([]),
+  dramaUniverse: z.string().trim().max(1200).nullable().default(null),
+  preferredPresentationStyles: z
+    .array(z.string().trim().min(1).max(120))
+    .max(30)
+    .default([]),
+  preferredContentTypes: z
+    .array(z.string().trim().min(1).max(120))
+    .max(30)
+    .default([]),
+  contentMixPreferences: z
+    .record(z.string().trim().min(1).max(80), z.number().min(0).max(1))
+    .default({}),
+  naturalProductIntegration: z.string().trim().max(1200).nullable().default(null),
+  growthCommerceWeighting: z.object({
+    growth: z.number().min(0).max(100).default(70),
+    commerce: z.number().min(0).max(100).default(30),
+  }).default({ growth: 70, commerce: 30 }),
+  ownerInstructions: z.string().trim().max(2000).nullable().default(null),
   positioning: z.string().trim().max(1200).nullable().default(null),
   primaryContentCategories: z
     .array(z.string().trim().min(1).max(100))
@@ -259,6 +293,7 @@ export const socialGrowthAutoReviewContextSchema = z.object({
   contentObjective: socialGrowthContentObjectiveSchema,
   contentKeywords: z.array(z.string().trim().min(1).max(160)).max(12),
   creativeDirection: socialGrowthCreativeDirectionSchema,
+  pageStrategy: socialGrowthStrategySchema.optional(),
 });
 
 export const socialGrowthDailyActionOverrideSchema = z.object({
@@ -339,7 +374,34 @@ export function formatSocialGrowthAutoReviewGuidance(
       ? `Priority content keywords: ${context.contentKeywords.join(", ")}`
       : "",
     direction.length ? `Creative direction: ${direction.join("; ")}` : "",
-    "Before choosing a series or cast, derive the story premise from the approved product, matching Page keywords, content objective, angle, and structure. Treat Page series/character preferences as suggestions, not facts. Select a series only when its established premise fits this story, and select characters only when their documented role or relationship fits that premise. Past references are evidence only when they are linked to this same product and still fit the story. Never invent a series link or character relationship; leave series or cast unassigned and use a standalone story when evidence does not support a fit.",
+    context.pageStrategy?.pageIdentity
+      ? `Owner-declared Page identity: ${context.pageStrategy.pageIdentity}`
+      : "",
+    context.pageStrategy?.channelConcept
+      ? `Owner-declared channel concept: ${context.pageStrategy.channelConcept}`
+      : "",
+    context.pageStrategy?.primaryAudience
+      ? `Owner-declared primary audience: ${context.pageStrategy.primaryAudience}`
+      : "",
+    context.pageStrategy?.dramaUniverse
+      ? `Preserve the owner's Drama Universe: ${context.pageStrategy.dramaUniverse}`
+      : "",
+    context.pageStrategy?.naturalProductIntegration
+      ? `Natural product integration: ${context.pageStrategy.naturalProductIntegration}`
+      : "",
+    context.pageStrategy?.ownerInstructions
+      ? `Owner instructions: ${context.pageStrategy.ownerInstructions}`
+      : "",
+    context.pageStrategy?.positioning
+      ? `Owner positioning: ${context.pageStrategy.positioning}`
+      : "",
+    context.pageStrategy?.brandVoice.length
+      ? `Owner brand voice: ${context.pageStrategy.brandVoice.join(", ")}`
+      : "",
+    context.pageStrategy?.contentObjectives.length
+      ? `Owner content objectives: ${context.pageStrategy.contentObjectives.join(", ")}`
+      : "",
+    "Treat owner-declared Page strategy and Drama Universe as the channel identity. Do not replace that identity because production history contains many product posts. When a Drama Universe is declared, preserve its established premise and character relationships. Integrate the approved product naturally into that world and the selected content objective; do not turn an entertainment or knowledge story into a price-and-promotion pitch unless the owner asked for that style. Treat observed formats and Page series/character preferences as evidence or suggestions, not declared facts. Select a series only when its established premise fits this story, and select characters only when their documented role or relationship fits that premise. Past references are evidence only when they are linked to this same product and still fit the story. Never invent a series link or character relationship; leave series or cast unassigned when evidence does not support a fit.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -402,6 +464,48 @@ export type SocialGrowthMetric = {
   availability: "available" | "partial" | "unavailable";
   sampleCount: number;
   source: string;
+  median?: number | null;
+  minimum?: number | null;
+  maximum?: number | null;
+};
+
+export type SocialGrowthMetricDistribution = {
+  mean: number | null;
+  median: number | null;
+  minimum: number | null;
+  maximum: number | null;
+  sampleCount: number;
+  eligibleCount: number;
+  coverage: number | null;
+  unit: string;
+  period: string;
+  source: string;
+};
+
+export type SocialPageDnaDimension = {
+  status: "available" | "partial" | "unknown" | "unavailable";
+  confidence: "high" | "medium" | "low" | "unavailable";
+  evidence: Array<{
+    source: string;
+    sampleCount: number;
+    fields: string[];
+  }>;
+  window: { from: string | null; to: string | null; days: number | null };
+  coverage: {
+    sampleCount: number;
+    eligibleCount: number;
+    ratio: number | null;
+  };
+  freshness: "fresh" | "stale" | "unknown";
+  lastObservedAt: string | null;
+};
+
+export type SocialPageDnaDimensions = {
+  identity: SocialPageDnaDimension;
+  content: SocialPageDnaDimension;
+  audience: SocialPageDnaDimension;
+  performance: SocialPageDnaDimension;
+  commerce: SocialPageDnaDimension;
 };
 
 export type SocialGrowthAgeWindowPerformance = {
@@ -438,6 +542,30 @@ export type SocialPageDnaObserved = {
     ageNormalizedViewsPerPostDay: SocialGrowthMetric;
   };
   audiencePerformanceWindows: SocialGrowthAgeWindowPerformance[];
+  supplementalPerformance: {
+    metrics: Partial<
+      Record<
+        | "views"
+        | "reach"
+        | "impressions"
+        | "reactions"
+        | "comments"
+        | "shares"
+        | "saves"
+        | "watch_time"
+        | "average_watch_time"
+        | "follows"
+        | "revenue"
+        | "duration",
+        SocialGrowthMetricDistribution[]
+      >
+    >;
+    clicks: SocialGrowthMetric;
+    conversions: SocialGrowthMetric;
+    watchTimeToDurationRatio: SocialGrowthMetric;
+    followsPer1000Views: SocialGrowthMetric;
+    nonFollowerShare: SocialGrowthMetric;
+  };
   content: {
     publishedPosts: number;
     snapshotPosts: number;
@@ -460,6 +588,7 @@ export type SocialPageDnaReadModel = {
   generatedAt: string | null;
   sourceDigest: string | null;
   confidence: "high" | "medium" | "low" | "unavailable";
+  dimensions: SocialPageDnaDimensions;
   observed: SocialPageDnaObserved;
   hypotheses: null;
   hypothesisStatus: "not_requested" | "not_available";

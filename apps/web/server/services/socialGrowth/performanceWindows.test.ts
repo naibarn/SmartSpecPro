@@ -1,45 +1,51 @@
 import { describe, expect, it } from "vitest";
 
-import { buildSocialGrowthAgeWindowPerformance } from "./performanceWindows";
+import {
+  buildSocialGrowthAgeWindowPerformance,
+  summarizeSocialGrowthCsvPerformance,
+} from "./performanceWindows";
 
 describe("Social Growth audience performance windows", () => {
-  it("compares observations captured at explicit post ages and keeps absent metrics unknown", () => {
+  it("uses only source-bound age checkpoints, preserves zero and reports median with coverage", () => {
     const asOf = new Date("2026-12-10T00:00:00.000Z");
     const posts = [
       { providerPostId: "post-a", publishedAt: "2026-12-09T00:00:00.000Z" },
       { providerPostId: "post-b", publishedAt: "2026-12-09T00:00:00.000Z" },
+      { providerPostId: "post-c", publishedAt: "2026-12-09T00:00:00.000Z" },
       { providerPostId: "too-new", publishedAt: "2026-12-09T20:00:00.000Z" },
     ];
+    const observation = (
+      providerPostId: string,
+      ageCheckpoint: string,
+      capturedAt: string,
+      views: number | null,
+      likes: number | null
+    ) => ({
+      providerPostId,
+      publishedAt: "2026-12-09T00:00:00.000Z",
+      capturedAt,
+      ageCheckpoint,
+      metrics: {
+        post_media_view: {
+          value: views,
+          status: views === null ? "missing" : "available",
+        },
+        post_reactions_like_total: {
+          value: likes,
+          status: likes === null ? "missing" : "available",
+        },
+        comments_count: { value: null, status: "missing" },
+        shares_count: { value: null, status: "missing" },
+      },
+    });
     const windows = buildSocialGrowthAgeWindowPerformance(
       posts,
       [
-        {
-          providerPostId: "post-a",
-          publishedAt: posts[0].publishedAt,
-          capturedAt: "2026-12-10T00:00:00.000Z",
-          views: 120,
-          likes: 8,
-          comments: 2,
-          shares: 1,
-        },
-        {
-          providerPostId: "post-a",
-          publishedAt: posts[0].publishedAt,
-          capturedAt: "2026-12-10T01:00:00.000Z",
-          views: 999,
-          likes: 9,
-          comments: 3,
-          shares: 1,
-        },
-        {
-          providerPostId: "post-b",
-          publishedAt: posts[1].publishedAt,
-          capturedAt: "2026-12-10T00:00:00.000Z",
-          views: null,
-          likes: 0,
-          comments: null,
-          shares: null,
-        },
+        observation("post-a", "1h", "2026-12-09T01:00:00.000Z", 999, 90),
+        observation("post-a", "24h", "2026-12-10T00:00:00.000Z", 10, 8),
+        observation("post-b", "24h", "2026-12-10T00:00:00.000Z", 12, 0),
+        observation("post-c", "24h", "2026-12-10T00:00:00.000Z", 1_000, 2),
+        observation("too-new", "24h", "2026-12-10T00:00:00.000Z", 500, 3),
       ],
       asOf
     );
@@ -47,15 +53,28 @@ describe("Social Growth audience performance windows", () => {
     expect(windows[0]).toMatchObject({
       targetAgeDays: 1,
       commentAttribution: "provider_aggregate_unattributed",
-      eligiblePosts: 2,
-      snapshotPosts: 2,
+      eligiblePosts: 3,
+      snapshotPosts: 3,
       capturedAt: {
         from: "2026-12-10T00:00:00.000Z",
         to: "2026-12-10T00:00:00.000Z",
       },
       metrics: {
-        views: { value: 120, availability: "partial", sampleCount: 1 },
-        likes: { value: 4, availability: "available", sampleCount: 2 },
+        views: {
+          value: 340.6666666666667,
+          median: 12,
+          minimum: 10,
+          maximum: 1_000,
+          availability: "available",
+          sampleCount: 3,
+        },
+        likes: {
+          value: 10 / 3,
+          median: 2,
+          availability: "available",
+          sampleCount: 3,
+        },
+        comments: { value: null, availability: "unavailable", sampleCount: 0 },
       },
     });
     expect(windows[1].metrics.views).toMatchObject({
@@ -63,10 +82,111 @@ describe("Social Growth audience performance windows", () => {
       availability: "unavailable",
       sampleCount: 0,
     });
-    expect(windows[2].metrics.likes).toMatchObject({
+  });
+
+  it("keeps CSV metric periods separate and labels watch-time ratio as non-completion", () => {
+    const result = summarizeSocialGrowthCsvPerformance(
+      [
+        {
+          providerPostId: "post-a",
+          importedAt: "2026-12-10T00:00:00.000Z",
+          metrics: {
+            views: {
+              canonicalName: "views",
+              rawHeader: "Lifetime views",
+              value: 100,
+              unit: "views",
+              period: "lifetime",
+              status: "available",
+            },
+            avg: {
+              canonicalName: "average_watch_time",
+              rawHeader: "Average watch time",
+              value: 45,
+              unit: "seconds_or_source_unit",
+              period: "lifetime",
+              status: "available",
+            },
+            duration: {
+              canonicalName: "duration",
+              rawHeader: "Duration",
+              value: 30,
+              unit: "seconds_or_source_unit",
+              period: "unspecified",
+              status: "available",
+            },
+            follows: {
+              canonicalName: "follows",
+              rawHeader: "Follows",
+              value: 2,
+              unit: "count",
+              period: "lifetime",
+              status: "available",
+            },
+          },
+        },
+        {
+          providerPostId: "post-b",
+          importedAt: "2026-12-10T00:00:00.000Z",
+          metrics: {
+            views: {
+              canonicalName: "views",
+              rawHeader: "Lifetime views",
+              value: 0,
+              unit: "views",
+              period: "lifetime",
+              status: "available",
+            },
+            avg: {
+              canonicalName: "average_watch_time",
+              rawHeader: "Average watch time",
+              value: 10,
+              unit: "seconds_or_source_unit",
+              period: "lifetime",
+              status: "available",
+            },
+            duration: {
+              canonicalName: "duration",
+              rawHeader: "Duration",
+              value: 30,
+              unit: "seconds_or_source_unit",
+              period: "unspecified",
+              status: "available",
+            },
+            follows: {
+              canonicalName: "follows",
+              rawHeader: "Follows",
+              value: 9,
+              unit: "count",
+              period: "lifetime",
+              status: "available",
+            },
+          },
+        },
+      ],
+      2
+    );
+
+    expect(result.metrics.views).toHaveLength(1);
+    expect(result.metrics.views?.[0]).toMatchObject({
+      mean: 50,
+      median: 50,
+      sampleCount: 2,
+      eligibleCount: 2,
+      period: "lifetime",
+    });
+    expect(result.watchTimeToDurationRatio).toMatchObject({
+      value: 0.9166666666666666,
+      maximum: 1.5,
+      source: expect.stringContaining("not completion rate"),
+    });
+    expect(result.followsPer1000Views).toMatchObject({
+      value: 20,
+      sampleCount: 1,
+    });
+    expect(result.nonFollowerShare).toMatchObject({
       value: null,
       availability: "unavailable",
-      sampleCount: 0,
     });
   });
 });

@@ -24,6 +24,7 @@ import {
   socialPageDnaSnapshots,
   socialPageGrowthStrategies,
   socialPages,
+  socialPostMetricObservations,
   socialPostAnalyticsSnapshots,
   socialPosts,
   uploadPostJobs,
@@ -35,6 +36,7 @@ import {
   type SocialGrowthCoverageDay,
   type SocialGrowthProductInventoryItem,
   type SocialPageDnaObserved,
+  type SocialPageDnaDimensions,
   type SocialPageDnaReadModel,
   type SocialGrowthAvailability,
   type SocialGrowthFreshness,
@@ -44,7 +46,10 @@ import {
 import { getDb } from "../db";
 import { listSocialAnalyticsPages } from "./socialAnalyticsService";
 import { resolveSocialPublishingPostStatus } from "./socialPublishingService";
-import { buildSocialGrowthAgeWindowPerformance } from "./socialGrowth/performanceWindows";
+import {
+  buildSocialGrowthAgeWindowPerformance,
+  summarizeSocialGrowthCsvPerformance,
+} from "./socialGrowth/performanceWindows";
 import { aggregatePageContentKeywords } from "./socialGrowth/pageContentKeywords";
 import { readOptionalSocialGrowthSource } from "./socialGrowth/sourceAvailability";
 
@@ -235,7 +240,8 @@ export function metric(
 
 function averageMetric(
   values: Array<number | null | undefined>,
-  source: string
+  source: string,
+  denominator = values.length
 ): SocialGrowthMetric {
   const known = values.filter(
     (value): value is number =>
@@ -246,7 +252,7 @@ function averageMetric(
       ? known.reduce((sum, item) => sum + item, 0) / known.length
       : null,
     availability: known.length
-      ? known.length < values.length
+      ? known.length < denominator
         ? "partial"
         : "available"
       : "unavailable",
@@ -1092,6 +1098,49 @@ async function loadPageSourceRows(
       };
   const snapshots = snapshotSource.rows;
 
+  const observationSource = providerPostIds.length
+    ? await readOptionalSocialGrowthSource(
+        "social_post_metric_observations",
+        () =>
+          db
+            .select({
+              providerPostId: socialPostMetricObservations.providerPostId,
+              sourceType: socialPostMetricObservations.sourceType,
+              captureKind: socialPostMetricObservations.captureKind,
+              ageCheckpoint: socialPostMetricObservations.ageCheckpoint,
+              capturedAt: socialPostMetricObservations.capturedAt,
+              importedAt: socialPostMetricObservations.importedAt,
+              metrics: socialPostMetricObservations.metrics,
+            })
+            .from(socialPostMetricObservations)
+            .where(
+              and(
+                eq(socialPostMetricObservations.tenantId, tenantId),
+                eq(socialPostMetricObservations.pageId, pageId),
+                inArray(
+                  socialPostMetricObservations.providerPostId,
+                  providerPostIds
+                ),
+                inArray(socialPostMetricObservations.sourceType, [
+                  "meta_api",
+                  "meta_csv",
+                ])
+              )
+            )
+            .orderBy(desc(socialPostMetricObservations.capturedAt))
+            .limit(PAGE_POST_LIMIT * 4)
+      )
+    : {
+        rows: [],
+        sourceName: "social_post_metric_observations",
+        sourceStatus: "available" as const,
+      };
+  const publishedAtByPost = new Map(
+    publishedRows
+      .filter(post => post.providerPostId)
+      .map(post => [post.providerPostId!, post.publishedAt])
+  );
+
   const snapshotsByPost = new Map<string, (typeof snapshots)[number]>();
   for (const snapshot of snapshots) {
     if (!snapshotsByPost.has(snapshot.providerPostId))
@@ -1102,8 +1151,37 @@ async function loadPageSourceRows(
       providerPostId: post.providerPostId,
       publishedAt: post.publishedAt,
     })),
-    snapshots,
+    observationSource.rows
+      .filter(
+        row =>
+          row.sourceType === "meta_api" &&
+          row.captureKind === "age_checkpoint" &&
+          row.providerPostId &&
+          row.capturedAt
+      )
+      .map(row => ({
+        providerPostId: row.providerPostId!,
+        publishedAt: publishedAtByPost.get(row.providerPostId!) ?? null,
+        capturedAt: row.capturedAt!,
+        ageCheckpoint: row.ageCheckpoint,
+        metrics: record(row.metrics),
+      })),
     new Date()
+  );
+  const supplementalPerformance = summarizeSocialGrowthCsvPerformance(
+    observationSource.rows
+      .filter(
+        row =>
+          row.sourceType === "meta_csv" &&
+          row.captureKind === "import" &&
+          row.providerPostId
+      )
+      .map(row => ({
+        providerPostId: row.providerPostId,
+        importedAt: row.importedAt,
+        metrics: record(row.metrics),
+      })),
+    publishedRows.length
   );
   const runIds = Array.from(
     new Set(
@@ -1214,6 +1292,23 @@ async function loadPageSourceRows(
       fields: ["status", "publishedAt", "providerPostId", "mediaRefs"],
       sourceStatus: "available",
     },
+    {
+      source: "social_post_metric_observations",
+      sampleCount: observationSource.rows.length,
+      from:
+        observationSource.rows
+          .map(row => toIso(row.capturedAt ?? row.importedAt))
+          .filter((value): value is string => Boolean(value))
+          .sort()[0] ?? null,
+      to:
+        observationSource.rows
+          .map(row => toIso(row.capturedAt ?? row.importedAt))
+          .filter((value): value is string => Boolean(value))
+          .sort()
+          .at(-1) ?? null,
+      fields: ["sourceType", "captureKind", "ageCheckpoint", "metrics"],
+      sourceStatus: observationSource.sourceStatus,
+    },
   ];
   const rawMetrics = {
     dailyRows: dailyRows.map(row => ({
@@ -1236,6 +1331,7 @@ async function loadPageSourceRows(
     })),
     categories,
     audiencePerformanceWindows,
+    supplementalPerformance,
   };
   const latestViews = Array.from(snapshotsByPost.values()).map(row =>
     metricValue(row.views)
@@ -1275,6 +1371,7 @@ async function loadPageSourceRows(
     })),
     categories,
     audiencePerformanceWindows,
+    supplementalPerformance,
   });
   const observed: SocialPageDnaObserved = {
     pageIdentity: { name: page[0].pageName, category: page[0].pageCategory },
@@ -1302,15 +1399,18 @@ async function loadPageSourceRows(
       ),
       averageViewsPerPost: averageMetric(
         latestViews,
-        "latest social_post_analytics_snapshots per provider post"
+        "latest social_post_analytics_snapshots current lifetime views per eligible published post",
+        publishedRows.length
       ),
       averageLikesPerPost: averageMetric(
         latestLikes,
-        "latest social_post_analytics_snapshots per provider post"
+        "latest social_post_analytics_snapshots current lifetime likes per eligible published post",
+        publishedRows.length
       ),
       ageNormalizedViewsPerPostDay: averageMetric(
         normalizedViewsPerDay,
-        "latest post views divided by published age in days"
+        "current lifetime post views divided by published age in days",
+        publishedRows.length
       ),
     },
     content: {
@@ -1327,14 +1427,23 @@ async function loadPageSourceRows(
       ).length,
     },
     audiencePerformanceWindows,
+    supplementalPerformance,
     evidence,
   };
   const knownEvidence =
     dailyRows.length + snapshotsByPost.size + publishedRows.length;
+  const postsWithViews = latestViews.filter(
+    (value): value is number => value !== null
+  ).length;
+  const postSnapshotCoverage = publishedRows.length
+    ? postsWithViews / publishedRows.length
+    : 0;
   const confidence =
     knownEvidence === 0
       ? "unavailable"
-      : dailyRows.length >= 14 && snapshotsByPost.size >= 5
+      : dailyRows.length >= 14 &&
+          publishedRows.length >= 10 &&
+          postSnapshotCoverage >= 0.8
         ? "high"
         : dailyRows.length > 0 || snapshotsByPost.size >= 3
           ? "medium"
@@ -1352,25 +1461,11 @@ async function loadPageSourceRows(
 }
 
 function defaultGrowthStrategy(
-  observed: SocialPageDnaObserved
+  _observed: SocialPageDnaObserved
 ): SocialGrowthStrategy {
-  return socialGrowthStrategySchema.parse({
-    pageIdentity: observed.pageIdentity.name,
-    primaryContentCategories: observed.pageIdentity.category
-      ? [observed.pageIdentity.category]
-      : observed.content.topProductCategories.slice(0, 3),
-    productCategoryPreferences: observed.content.topProductCategories,
-    publishingFrequencyPerWeek: observed.content.publishedPosts
-      ? (observed.content.publishedPosts / Math.max(1, observed.window.days)) *
-        7
-      : null,
-    mediaFormatPreferences: Object.entries(observed.content.formatMix)
-      .filter(([format]) => format !== "unknown")
-      .sort((left, right) => right[1] - left[1])
-      .map(([format]) => format)
-      .slice(0, 5),
-    userOverrides: {},
-  });
+  // Observed frequency, formats and product categories live in Page DNA.
+  // A generated profile must not silently turn them into owner intent.
+  return socialGrowthStrategySchema.parse({ userOverrides: {} });
 }
 
 function strategyReadModel(
@@ -1398,6 +1493,179 @@ function strategyReadModel(
         generatedAt: null,
         strategy: defaultGrowthStrategy(observed),
       };
+}
+
+function buildSocialPageDnaDimensions(input: {
+  observed: SocialPageDnaObserved;
+  strategy: SocialGrowthStrategy;
+  strategyOrigin: string;
+  strategyGeneratedAt: string | null;
+  asOf?: Date;
+}): SocialPageDnaDimensions {
+  const asOf = input.asOf ?? new Date();
+  const freshness = (lastObservedAt: string | null) => {
+    if (!lastObservedAt) return "unknown" as const;
+    const parsed = new Date(lastObservedAt);
+    if (Number.isNaN(parsed.getTime())) return "unknown" as const;
+    return asOf.getTime() - parsed.getTime() <= 7 * 86_400_000
+      ? "fresh" as const
+      : "stale" as const;
+  };
+  const makeDimension = (args: {
+    sampleCount: number;
+    eligibleCount: number;
+    source: string;
+    fields: string[];
+    from: string | null;
+    to: string | null;
+    days: number | null;
+    forceUnknown?: boolean;
+  }): SocialPageDnaDimensions["identity"] => {
+    const ratio = args.eligibleCount
+      ? Math.min(1, args.sampleCount / args.eligibleCount)
+      : null;
+    const forceUnknown = args.forceUnknown ?? false;
+    const status = forceUnknown
+      ? "unknown"
+      : args.sampleCount === 0
+        ? "unavailable"
+        : ratio !== null && ratio < 1
+          ? "partial"
+          : "available";
+    const confidence =
+      forceUnknown || args.sampleCount === 0
+        ? "unavailable"
+        : args.sampleCount >= 20 && ratio !== null && ratio >= 0.8
+          ? "high"
+          : args.sampleCount >= 5 && ratio !== null && ratio >= 0.4
+            ? "medium"
+            : "low";
+    return {
+      status,
+      confidence,
+      evidence: [
+        {
+          source: args.source,
+          sampleCount: args.sampleCount,
+          fields: args.fields,
+        },
+      ],
+      window: { from: args.from, to: args.to, days: args.days },
+      coverage: {
+        sampleCount: args.sampleCount,
+        eligibleCount: args.eligibleCount,
+        ratio,
+      },
+      freshness: freshness(args.to),
+      lastObservedAt: args.to,
+    };
+  };
+  const declaredIdentityFieldValues: Array<[string, unknown]> = [
+    ["pageIdentity", input.strategy.pageIdentity],
+    ["channelConcept", input.strategy.channelConcept],
+    ["primaryAudience", input.strategy.primaryAudience],
+    ["contentObjectives", input.strategy.contentObjectives],
+    ["growthObjectives", input.strategy.growthObjectives],
+    ["commerceObjectives", input.strategy.commerceObjectives],
+    ["brandVoice", input.strategy.brandVoice],
+    ["dramaUniverse", input.strategy.dramaUniverse],
+    ["preferredPresentationStyles", input.strategy.preferredPresentationStyles],
+    ["preferredContentTypes", input.strategy.preferredContentTypes],
+    ["naturalProductIntegration", input.strategy.naturalProductIntegration],
+    ["ownerInstructions", input.strategy.ownerInstructions],
+  ];
+  const identityFields =
+    input.strategyOrigin === "user_edited"
+      ? declaredIdentityFieldValues
+          .filter(([, value]) =>
+            Array.isArray(value) ? value.length > 0 : Boolean(value)
+          )
+          .map(([key]) => key)
+      : [];
+  const knownFormatPosts = Object.entries(input.observed.content.formatMix)
+    .filter(([format]) => format !== "unknown")
+    .reduce((sum, [, count]) => sum + count, 0);
+  const performanceEligible = input.observed.audiencePerformanceWindows.reduce(
+    (sum, window) => sum + window.eligiblePosts,
+    0
+  );
+  const performanceSamples = input.observed.audiencePerformanceWindows.reduce(
+    (sum, window) => sum + window.snapshotPosts,
+    0
+  );
+  const revenueGroups =
+    input.observed.supplementalPerformance.metrics.revenue ?? [];
+  const revenueSamples = Math.min(
+    input.observed.content.publishedPosts,
+    revenueGroups.reduce((sum, group) => sum + group.sampleCount, 0)
+  );
+  const latestEvidence = (source: string) =>
+    input.observed.evidence.find(item => item.source === source)?.to ?? null;
+
+  let identity = makeDimension({
+    sampleCount: identityFields.length,
+    eligibleCount: 12,
+    source: "owner_declared_social_page_growth_strategy",
+    fields: identityFields,
+    from: input.strategyGeneratedAt,
+    to: input.strategyGeneratedAt,
+    days: null,
+    forceUnknown: identityFields.length === 0,
+  });
+  if (
+    identityFields.length >= 4 &&
+    input.strategy.pageIdentity &&
+    input.strategy.channelConcept
+  ) {
+    identity = { ...identity, confidence: "high" };
+  }
+
+  const content = makeDimension({
+    sampleCount: knownFormatPosts,
+    eligibleCount: input.observed.content.publishedPosts,
+    source: "social_posts.publication_format_and_verified_links",
+    fields: ["publishedAt", "publicationFormat", "linkedProductCategory"],
+    from: input.observed.window.from,
+    to: latestEvidence("social_posts"),
+    days: input.observed.window.days,
+  });
+  const audience = makeDimension({
+    sampleCount: input.observed.metrics.views.sampleCount,
+    eligibleCount: input.observed.window.days,
+    source: "social_page_analytics_daily",
+    fields: ["views", "likes", "engagements", "follows"],
+    from: latestEvidence("social_page_analytics_daily"),
+    to: latestEvidence("social_page_analytics_daily"),
+    days: input.observed.window.days,
+  });
+  const performance = makeDimension({
+    sampleCount: performanceSamples,
+    eligibleCount: performanceEligible,
+    source: "social_post_metric_observations.meta_api_age_checkpoint",
+    fields: ["views", "likes", "comments", "shares"],
+    from: input.observed.audiencePerformanceWindows
+      .map(window => window.capturedAt.from)
+      .filter((value): value is string => Boolean(value))
+      .sort()[0] ?? null,
+    to: input.observed.audiencePerformanceWindows
+      .map(window => window.capturedAt.to)
+      .filter((value): value is string => Boolean(value))
+      .sort()
+      .at(-1) ?? null,
+    days: input.observed.window.days,
+  });
+  const commerce = makeDimension({
+    sampleCount: revenueSamples,
+    eligibleCount: input.observed.content.publishedPosts,
+    source: "social_post_metric_observations.meta_csv_import.revenue",
+    fields: ["revenue"],
+    from: latestEvidence("social_post_metric_observations"),
+    to: latestEvidence("social_post_metric_observations"),
+    days: input.observed.window.days,
+    forceUnknown: revenueSamples === 0,
+  });
+
+  return { identity, content, audience, performance, commerce };
 }
 
 async function ensureSuggestedStrategy(input: {
@@ -1559,18 +1827,25 @@ export async function getSocialGrowthPage(input: {
   const timezoneSource = pageTimezone ? "page_metadata" : "default";
   const storedDna = snapshots[0];
   const sourceIsCurrent = storedDna?.sourceDigest === sourceDigest;
+  const currentStrategy = strategies[0] ?? null;
+  const growthStrategy = strategyReadModel(currentStrategy, observed);
+  const dimensions = buildSocialPageDnaDimensions({
+    observed,
+    strategy: growthStrategy.strategy,
+    strategyOrigin: growthStrategy.origin,
+    strategyGeneratedAt: growthStrategy.generatedAt,
+  });
   const dna: SocialPageDnaReadModel = {
     version: sourceIsCurrent ? storedDna.version : null,
     generatedAt: sourceIsCurrent ? storedDna.createdAt.toISOString() : null,
     sourceDigest,
     confidence,
+    dimensions,
     observed,
     hypotheses: null,
     hypothesisStatus: "not_requested",
     userOverrides: sourceIsCurrent ? record(storedDna.userOverridesJson) : {},
   };
-  const currentStrategy = strategies[0] ?? null;
-  const growthStrategy = strategyReadModel(currentStrategy, observed);
   const coverageByPage = buildCoverage(
     [input.pageId],
     reconciliation.posts,

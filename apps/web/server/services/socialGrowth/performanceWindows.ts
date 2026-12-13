@@ -1,37 +1,45 @@
-export type SocialGrowthAgeWindowSnapshot = {
+import type {
+  SocialGrowthAgeWindowPerformance,
+  SocialGrowthMetric,
+  SocialGrowthMetricDistribution,
+} from "../../../shared/socialGrowth";
+
+export type SocialGrowthAgeCheckpointObservation = {
   providerPostId: string;
   publishedAt: Date | string | null;
   capturedAt: Date | string;
-  views: number | null;
-  likes: number | null;
-  comments: number | null;
-  shares: number | null;
+  ageCheckpoint: string | null;
+  metrics: Record<string, unknown>;
 };
 
-export type SocialGrowthAgeWindow = {
-  targetAgeDays: 1 | 7 | 30;
-  commentAttribution: "provider_aggregate_unattributed";
-  minAgeHours: number;
-  maxAgeHours: number;
-  eligiblePosts: number;
-  snapshotPosts: number;
-  capturedAt: { from: string | null; to: string | null };
-  metrics: Record<
-    "views" | "likes" | "comments" | "shares",
-    {
-      value: number | null;
-      availability: "available" | "partial" | "unavailable";
-      sampleCount: number;
-      source: string;
-    }
-  >;
+export type SocialGrowthCsvMetricObservation = {
+  providerPostId: string | null;
+  importedAt: Date | string | null;
+  metrics: Record<string, unknown>;
 };
 
 const WINDOWS = [
-  { targetAgeDays: 1 as const, toleranceHours: 12 },
-  { targetAgeDays: 7 as const, toleranceHours: 24 },
-  { targetAgeDays: 30 as const, toleranceHours: 48 },
+  { targetAgeDays: 1 as const, checkpoint: "24h", toleranceHours: 12 },
+  { targetAgeDays: 7 as const, checkpoint: "7d", toleranceHours: 24 },
+  { targetAgeDays: 30 as const, checkpoint: "30d", toleranceHours: 48 },
 ];
+
+const CSV_METRIC_NAMES = [
+  "views",
+  "reach",
+  "impressions",
+  "reactions",
+  "comments",
+  "shares",
+  "saves",
+  "watch_time",
+  "average_watch_time",
+  "follows",
+  "revenue",
+  "duration",
+] as const;
+
+type CsvMetricName = (typeof CSV_METRIC_NAMES)[number];
 
 function parseDate(value: Date | string | null | undefined): Date | null {
   if (!value) return null;
@@ -39,14 +47,104 @@ function parseDate(value: Date | string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function record(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+function readMetricValue(value: unknown): number | null {
+  const metric = record(value);
+  if (metric.status && metric.status !== "available") return null;
+  const candidate = metric.value;
+  return typeof candidate === "number" && Number.isFinite(candidate)
+    ? candidate
+    : null;
+}
+
+function percentile(values: number[], fraction: number): number | null {
+  if (!values.length) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  const index = (sorted.length - 1) * fraction;
+  const lower = Math.floor(index);
+  const upper = Math.ceil(index);
+  if (lower === upper) return sorted[lower] ?? null;
+  return sorted[lower]! * (upper - index) + sorted[upper]! * (index - lower);
+}
+
+function distribution(
+  values: number[],
+  eligibleCount: number,
+  unit: string,
+  period: string,
+  source: string
+): SocialGrowthMetricDistribution {
+  const sorted = [...values].sort((left, right) => left - right);
+  return {
+    mean: values.length
+      ? values.reduce((sum, value) => sum + value, 0) / values.length
+      : null,
+    median: percentile(sorted, 0.5),
+    minimum: sorted[0] ?? null,
+    maximum: sorted.at(-1) ?? null,
+    sampleCount: values.length,
+    eligibleCount,
+    coverage: eligibleCount ? values.length / eligibleCount : null,
+    unit,
+    period,
+    source,
+  };
+}
+
+function metricSummary(
+  values: Array<number | null>,
+  denominator: number,
+  source: string
+): SocialGrowthMetric {
+  const known = values.filter((value): value is number => value !== null);
+  return {
+    value: known.length
+      ? known.reduce((sum, value) => sum + value, 0) / known.length
+      : null,
+    median: percentile(known, 0.5),
+    minimum: known.length ? Math.min(...known) : null,
+    maximum: known.length ? Math.max(...known) : null,
+    availability:
+      known.length === 0
+        ? "unavailable"
+        : known.length < denominator
+          ? "partial"
+          : "available",
+    sampleCount: known.length,
+    source,
+  };
+}
+
+function metricForCheckpoint(
+  observation: SocialGrowthAgeCheckpointObservation,
+  key: "views" | "likes" | "comments" | "shares"
+): number | null {
+  const aliases: Record<typeof key, string[]> = {
+    views: ["post_media_view", "fb_reels_total_plays", "blue_reels_play_count"],
+    likes: ["post_reactions_like_total", "post_media_like"],
+    comments: ["comments_count", "post_comments"],
+    shares: ["shares_count", "post_shares"],
+  };
+  for (const alias of aliases[key]) {
+    const value = readMetricValue(observation.metrics[alias]);
+    if (value !== null) return value;
+  }
+  return null;
+}
+
 export function buildSocialGrowthAgeWindowPerformance(
   eligiblePosts: Array<{
     providerPostId: string | null;
     publishedAt: Date | string | null;
   }>,
-  snapshots: SocialGrowthAgeWindowSnapshot[],
+  observations: SocialGrowthAgeCheckpointObservation[],
   asOf = new Date()
-): SocialGrowthAgeWindow[] {
+): SocialGrowthAgeWindowPerformance[] {
   const publishedById = new Map<string, Date>();
   for (const post of eligiblePosts) {
     if (!post.providerPostId) continue;
@@ -66,68 +164,48 @@ export function buildSocialGrowthAgeWindowPerformance(
         )
         .map(([providerPostId]) => providerPostId)
     );
-    const bestByPost = new Map<
+    const selectedByPost = new Map<
       string,
-      { snapshot: SocialGrowthAgeWindowSnapshot; distance: number }
+      SocialGrowthAgeCheckpointObservation
     >();
-    for (const snapshot of snapshots) {
-      if (!eligiblePostIds.has(snapshot.providerPostId)) continue;
-      const publishedAt =
-        publishedById.get(snapshot.providerPostId) ??
-        parseDate(snapshot.publishedAt);
-      const capturedAt = parseDate(snapshot.capturedAt);
+
+    for (const observation of observations) {
+      if (
+        observation.ageCheckpoint !== window.checkpoint ||
+        !eligiblePostIds.has(observation.providerPostId)
+      ) {
+        continue;
+      }
+      const publishedAt = publishedById.get(observation.providerPostId);
+      const capturedAt = parseDate(observation.capturedAt);
       if (!publishedAt || !capturedAt || capturedAt < publishedAt) continue;
       const ageHours =
         (capturedAt.getTime() - publishedAt.getTime()) / 3_600_000;
       if (ageHours < minAgeHours || ageHours > maxAgeHours) continue;
-      const distance = Math.abs(ageHours - targetHours);
-      const existing = bestByPost.get(snapshot.providerPostId);
+      const existing = selectedByPost.get(observation.providerPostId);
       if (
         !existing ||
-        distance < existing.distance ||
-        (distance === existing.distance &&
-          capturedAt > (parseDate(existing.snapshot.capturedAt) ?? new Date(0)))
+        capturedAt > (parseDate(existing.capturedAt) ?? new Date(0))
       ) {
-        bestByPost.set(snapshot.providerPostId, { snapshot, distance });
+        selectedByPost.set(observation.providerPostId, observation);
       }
     }
-    const selected = Array.from(bestByPost.values(), item => item.snapshot);
+
+    const selected = [...selectedByPost.values()];
     const captureDates = selected
-      .map(snapshot => parseDate(snapshot.capturedAt)!)
-      .sort((a, b) => a.getTime() - b.getTime());
+      .map(item => parseDate(item.capturedAt)!)
+      .sort((left, right) => left.getTime() - right.getTime());
     const metrics = Object.fromEntries(
-      (
-        [
-          ["views", "views"],
-          ["likes", "likes"],
-          ["comments", "comments"],
-          ["shares", "shares"],
-        ] as const
-      ).map(([key, field]) => {
-        const values = selected
-          .map(snapshot => snapshot[field])
-          .filter(
-            (value): value is number =>
-              typeof value === "number" && Number.isFinite(value)
-          );
-        return [
-          key,
-          {
-            value: values.length
-              ? values.reduce((sum, value) => sum + value, 0) / values.length
-              : null,
-            availability:
-              values.length === 0
-                ? "unavailable"
-                : values.length < eligiblePostIds.size
-                  ? "partial"
-                  : "available",
-            sampleCount: values.length,
-            source: `social_post_analytics_snapshots_at_${window.targetAgeDays}d_post_age`,
-          },
-        ];
+      (["views", "likes", "comments", "shares"] as const).map(key => {
+        const values = selected.map(item => metricForCheckpoint(item, key));
+        const summary = metricSummary(
+          values,
+          eligiblePostIds.size,
+          `social_post_metric_observations.meta_api_age_checkpoint_${window.checkpoint}`
+        );
+        return [key, summary];
       })
-    ) as SocialGrowthAgeWindow["metrics"];
+    ) as SocialGrowthAgeWindowPerformance["metrics"];
 
     return {
       targetAgeDays: window.targetAgeDays,
@@ -143,4 +221,168 @@ export function buildSocialGrowthAgeWindowPerformance(
       metrics,
     };
   });
+}
+
+function metricEntries(metrics: Record<string, unknown>) {
+  return Object.entries(metrics).flatMap(([key, raw]) => {
+    const value = record(raw);
+    if (!CSV_METRIC_NAMES.includes(value.canonicalName as CsvMetricName))
+      return [];
+    return [
+      {
+        key,
+        canonicalName: value.canonicalName as CsvMetricName,
+        rawHeader: typeof value.rawHeader === "string" ? value.rawHeader : key,
+        value:
+          typeof value.value === "number" &&
+          Number.isFinite(value.value) &&
+          value.status === "available"
+            ? value.value
+            : null,
+        unit: typeof value.unit === "string" ? value.unit : "unknown",
+        period: typeof value.period === "string" ? value.period : "unspecified",
+      },
+    ];
+  });
+}
+
+function timeToSeconds(value: number, unit: string): number {
+  if (unit === "minutes") return value * 60;
+  if (unit === "milliseconds") return value / 1_000;
+  return value;
+}
+
+export function summarizeSocialGrowthCsvPerformance(
+  observations: SocialGrowthCsvMetricObservation[],
+  eligiblePosts: number
+) {
+  const latestByPost = new Map<string, SocialGrowthCsvMetricObservation>();
+  for (const observation of observations) {
+    if (!observation.providerPostId) continue;
+    const existing = latestByPost.get(observation.providerPostId);
+    const importedAt = parseDate(observation.importedAt) ?? new Date(0);
+    const existingImportedAt = parseDate(existing?.importedAt) ?? new Date(0);
+    if (!existing || importedAt > existingImportedAt) {
+      latestByPost.set(observation.providerPostId, observation);
+    }
+  }
+
+  const latestRows = [...latestByPost.entries()];
+  const grouped = new Map<
+    string,
+    {
+      name: CsvMetricName;
+      unit: string;
+      period: string;
+      source: string;
+      values: number[];
+    }
+  >();
+  const ratios: number[] = [];
+  const followRates: number[] = [];
+
+  for (const [, observation] of latestRows) {
+    const entries = metricEntries(observation.metrics);
+    for (const entry of entries) {
+      const groupKey = [
+        entry.canonicalName,
+        entry.rawHeader,
+        entry.unit,
+        entry.period,
+      ].join("|");
+      let group = grouped.get(groupKey);
+      if (!group) {
+        group = {
+          name: entry.canonicalName,
+          unit: entry.unit,
+          period: entry.period,
+          source: `meta_csv:${entry.rawHeader}`,
+          values: [],
+        };
+        grouped.set(groupKey, group);
+      }
+      if (entry.value !== null) group.values.push(entry.value);
+    }
+
+    const firstAvailable = (name: CsvMetricName) =>
+      entries.find(item => item.canonicalName === name && item.value !== null);
+    const averageWatchTime = firstAvailable("average_watch_time");
+    const duration = firstAvailable("duration");
+    if (
+      averageWatchTime &&
+      duration &&
+      (averageWatchTime.period === duration.period ||
+        averageWatchTime.period === "unspecified" ||
+        duration.period === "unspecified") &&
+      duration.value! > 0
+    ) {
+      ratios.push(
+        timeToSeconds(averageWatchTime.value!, averageWatchTime.unit) /
+          timeToSeconds(duration.value!, duration.unit)
+      );
+    }
+
+    const follows = firstAvailable("follows");
+    const views = firstAvailable("views");
+    if (
+      follows &&
+      views &&
+      views.value! > 0 &&
+      (follows.period === views.period ||
+        follows.period === "unspecified" ||
+        views.period === "unspecified")
+    ) {
+      followRates.push((follows.value! / views.value!) * 1_000);
+    }
+  }
+
+  const metrics: Partial<
+    Record<CsvMetricName, SocialGrowthMetricDistribution[]>
+  > = {};
+  for (const group of grouped.values()) {
+    metrics[group.name] ??= [];
+    metrics[group.name]!.push(
+      distribution(
+        group.values,
+        eligiblePosts,
+        group.unit,
+        group.period,
+        group.source
+      )
+    );
+  }
+
+  return {
+    metrics,
+    clicks: {
+      value: null,
+      availability: "unavailable",
+      sampleCount: 0,
+      source: "unavailable: no supported click metric in imported observations",
+    } satisfies SocialGrowthMetric,
+    conversions: {
+      value: null,
+      availability: "unavailable",
+      sampleCount: 0,
+      source:
+        "unavailable: no linked conversion metric in imported observations",
+    } satisfies SocialGrowthMetric,
+    watchTimeToDurationRatio: metricSummary(
+      ratios,
+      eligiblePosts,
+      "meta_csv:average_watch_time/duration; watch-time ratio, not completion rate"
+    ),
+    followsPer1000Views: metricSummary(
+      followRates,
+      eligiblePosts,
+      "meta_csv:follows per 1,000 matched views"
+    ),
+    nonFollowerShare: {
+      value: null,
+      availability: "unavailable" as const,
+      sampleCount: 0,
+      source:
+        "unavailable: no matched follower/non-follower breakdown in imported observations",
+    } satisfies SocialGrowthMetric,
+  };
 }

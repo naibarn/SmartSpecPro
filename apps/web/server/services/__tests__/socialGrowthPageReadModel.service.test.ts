@@ -179,6 +179,12 @@ function createFixtureDb(strategyRows?: unknown[][]) {
     createdAt: now,
     strategyJson: {
       pageIdentity: "A practical tea educator",
+      channelConcept: "Practical tea education with an honest host",
+      primaryAudience: "People learning to brew tea at home",
+      dramaUniverse:
+        "Tea House stories with the recurring host and family cast",
+      naturalProductIntegration:
+        "Show tools in the story before giving a clear review",
       positioning: "Honest kitchen reviews",
       primaryContentCategories: ["Kitchen"],
       expansionCategories: [],
@@ -212,6 +218,61 @@ function createFixtureDb(strategyRows?: unknown[][]) {
       ],
     ],
     [tables.socialPostAnalyticsSnapshots, [[snapshot], [snapshot], [snapshot]]],
+    [
+      tables.socialPostMetricObservations,
+      [
+        [
+          {
+            providerPostId: "fb-post-1",
+            sourceType: "meta_api",
+            captureKind: "age_checkpoint",
+            ageCheckpoint: "24h",
+            capturedAt: new Date("2026-12-09T10:00:00.000Z"),
+            importedAt: null,
+            metrics: {
+              post_media_view: { value: 80, status: "available" },
+              post_reactions_like_total: { value: 5, status: "available" },
+              comments_count: { value: 1, status: "available" },
+              shares_count: { value: 2, status: "available" },
+            },
+          },
+          {
+            providerPostId: "fb-post-1",
+            sourceType: "meta_csv",
+            captureKind: "import",
+            ageCheckpoint: null,
+            capturedAt: new Date("2026-12-10T09:00:00.000Z"),
+            importedAt: new Date("2026-12-10T09:00:00.000Z"),
+            metrics: {
+              revenue: {
+                canonicalName: "revenue",
+                rawHeader: "Revenue THB",
+                value: 150,
+                unit: "THB",
+                period: "lifetime",
+                status: "available",
+              },
+              watch: {
+                canonicalName: "average_watch_time",
+                rawHeader: "Average watch time",
+                value: 45,
+                unit: "seconds_or_source_unit",
+                period: "lifetime",
+                status: "available",
+              },
+              duration: {
+                canonicalName: "duration",
+                rawHeader: "Video duration",
+                value: 30,
+                unit: "seconds_or_source_unit",
+                period: "unspecified",
+                status: "available",
+              },
+            },
+          },
+        ],
+      ],
+    ],
     [tables.marketplaceAutoReviewRuns, [[run], [run]]],
     [tables.marketplaceAutoReviewStages, [[]]],
     [
@@ -301,11 +362,43 @@ describe("Social Growth Page read model service", () => {
         }),
       ]),
     });
+    expect(result.dna.observed.audiencePerformanceWindows[0]).toMatchObject({
+      targetAgeDays: 1,
+      eligiblePosts: 1,
+      snapshotPosts: 1,
+      metrics: { views: { value: 80, median: 80 } },
+    });
+    expect(result.dna.observed.supplementalPerformance).toMatchObject({
+      watchTimeToDurationRatio: { value: 1.5 },
+      nonFollowerShare: { value: null, availability: "unavailable" },
+    });
+    expect(result.dna.confidence).toBe("medium");
+    expect(result.dna.dimensions).toMatchObject({
+      identity: {
+        confidence: "high",
+        evidence: [
+          expect.objectContaining({
+            source: "owner_declared_social_page_growth_strategy",
+          }),
+        ],
+      },
+      performance: {
+        confidence: "low",
+        coverage: { sampleCount: 1, eligibleCount: 1, ratio: 1 },
+      },
+      commerce: {
+        status: "partial",
+        confidence: "low",
+        coverage: { sampleCount: 1, eligibleCount: 2 },
+      },
+    });
     expect(result.growthStrategy).toMatchObject({
       version: 2,
       origin: "user_edited",
       strategy: {
         pageIdentity: "A practical tea educator",
+        dramaUniverse:
+          "Tea House stories with the recurring host and family cast",
         userOverrides: { positioning: "Honest kitchen reviews" },
       },
     });
@@ -489,7 +582,7 @@ describe("Social Growth Page read model service", () => {
     ).toBe(true);
   });
 
-  it("offers a source-backed starting strategy when the Page has no saved strategy", async () => {
+  it("keeps observed production patterns out of the owner-declared strategy until edited", async () => {
     mocks.getDb.mockReturnValue(createFixtureDb([[]]));
 
     const result = await getSocialGrowthPage({
@@ -503,11 +596,21 @@ describe("Social Growth Page read model service", () => {
       origin: "suggested",
       generatedAt: null,
       strategy: {
-        pageIdentity: "Tea Page",
-        primaryContentCategories: ["Kitchen"],
-        productCategoryPreferences: ["Kitchen"],
+        pageIdentity: null,
+        channelConcept: null,
+        dramaUniverse: null,
+        primaryContentCategories: [],
+        productCategoryPreferences: [],
         userOverrides: {},
       },
+    });
+    expect(result.dna.observed.pageIdentity).toMatchObject({
+      name: "Tea Page",
+      category: "Kitchen",
+    });
+    expect(result.dna.dimensions.identity).toMatchObject({
+      status: "unknown",
+      confidence: "unavailable",
     });
   });
 });
