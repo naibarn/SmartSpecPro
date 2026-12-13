@@ -74,6 +74,7 @@ import {
   type MarketplaceAutoReviewEmotionalDirectionConfig,
   type MarketplaceAutoReviewTipsKnowledgeConfig,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
+import { isMarketplaceAutoReviewNoProductId } from "@shared/marketplaceAutoReview/productContext";
 import { MarketplaceInsightsSection } from "@/components/marketplace/MarketplaceInsightsSection";
 import { MarketplaceAutoReviewLaunchModeSwitch } from "@/components/marketplaceCapture/MarketplaceAutoReviewLaunchModeSwitch";
 import { MarketplaceAutoReviewCompliancePanel } from "@/components/marketplaceCapture/MarketplaceAutoReviewCompliancePanel";
@@ -2647,6 +2648,8 @@ export default function MarketplaceCaptureProductDetail() {
     "/marketplace/auto-review/new/"
   );
   const productId = getProductId(location);
+  const isProductlessAutoReview =
+    isAutoReviewJobSetupRoute && isMarketplaceAutoReviewNoProductId(productId);
   const socialGrowthActionId = isAutoReviewJobSetupRoute
     ? new URLSearchParams(window.location.search).get("socialGrowthActionId")
     : null;
@@ -2901,7 +2904,9 @@ export default function MarketplaceCaptureProductDetail() {
   const [environmentAnchor, setEnvironmentAnchor] =
     useState<UploadedReferenceAnchor | null>(null);
   const [autoReviewCharacterMode, setAutoReviewCharacterMode] =
-    useState<AutoReviewCharacterMode>("uploaded_reference");
+    useState<AutoReviewCharacterMode>(
+      isProductlessAutoReview ? "described_character" : "uploaded_reference"
+    );
   // Marketplace flexible-shots-and-creation-casting (planning/marketplace-
   // flexible-shots-and-creation-casting/plan.md, W3) — creation-time drama
   // cast, picked via the SAME `MarketplaceDramaCharacterPickerDialog` the
@@ -2994,7 +2999,9 @@ export default function MarketplaceCaptureProductDetail() {
         : undefined;
     });
   const [autoReviewContentMode, setAutoReviewContentMode] =
-    useState<MarketplaceAutoReviewContentMode>("product_review");
+    useState<MarketplaceAutoReviewContentMode>(
+      isProductlessAutoReview ? "visual_entertainment" : "product_review"
+    );
   const [autoReviewTipsKnowledgeConfig, setAutoReviewTipsKnowledgeConfig] =
     useState<MarketplaceAutoReviewTipsKnowledgeConfig>(
       DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG
@@ -3012,8 +3019,14 @@ export default function MarketplaceCaptureProductDetail() {
   ] = useState(true);
   useEffect(() => {
     setAutoReviewExcludePromotionalContent(true);
+    setAutoReviewContentMode(
+      isProductlessAutoReview ? "visual_entertainment" : "product_review"
+    );
+    setAutoReviewCharacterMode(
+      isProductlessAutoReview ? "described_character" : "uploaded_reference"
+    );
     setConceptSelectionRunId("");
-  }, [productId]);
+  }, [productId, isProductlessAutoReview]);
   // Feature 136 (section 02) — selected multi-angle product reference
   // images; default empty. Section 11 owns the picker UI (chips/meter) that
   // populates this via `setAutoReviewProductAngleLabels`; this exact state
@@ -3044,28 +3057,40 @@ export default function MarketplaceCaptureProductDetail() {
 
   const product = trpc.marketplaceCapture.getProduct.useQuery(
     { productId },
-    { enabled: Boolean(productId) }
+    { enabled: Boolean(productId) && !isProductlessAutoReview }
   );
   const productComplianceProfile =
     trpc.marketplaceCapture.getProductComplianceProfile.useQuery(
       { productId },
-      { enabled: Boolean(productId), retry: false, staleTime: 60_000 }
+      {
+        enabled: Boolean(productId) && !isProductlessAutoReview,
+        retry: false,
+        staleTime: 60_000,
+      }
     );
   const productData = product.data as any;
   const productItem = productData?.product ?? productData;
   const productInsights =
     trpc.marketplaceCapture.listInsightsByProduct.useQuery(
       { productId },
-      { enabled: Boolean(productId) }
+      { enabled: Boolean(productId) && !isProductlessAutoReview }
     );
   const marketplaceSnapshotsQuery =
     trpc.marketplaceIntelligence.listSnapshots.useQuery(undefined, {
-      enabled: Boolean(productId) && marketplaceIntelligenceEnabled,
+      enabled:
+        Boolean(productId) &&
+        !isProductlessAutoReview &&
+        marketplaceIntelligenceEnabled,
     });
   const marketplaceMetricEnrichmentsQuery =
     trpc.marketplaceIntelligence.listProductMetricEnrichments.useQuery(
       { productId },
-      { enabled: Boolean(productId) && marketplaceIntelligenceEnabled }
+      {
+        enabled:
+          Boolean(productId) &&
+          !isProductlessAutoReview &&
+          marketplaceIntelligenceEnabled,
+      }
     );
   const createMarketplaceMetricEnrichment =
     trpc.marketplaceIntelligence.createProductMetricEnrichment.useMutation({
@@ -4165,7 +4190,13 @@ export default function MarketplaceCaptureProductDetail() {
       },
       onSettled: () => setDialogueSavingShotId(null),
     });
-  const item = (productItem ?? {}) as Record<string, unknown>;
+  const item = (isProductlessAutoReview
+    ? {
+        id: productId,
+        productName: "Visual Entertainment · ไม่มีสินค้า",
+        descriptionText: "เนื้อหานี้ไม่ได้เชื่อมกับสินค้าใน Marketplace",
+      }
+    : productItem ?? {}) as Record<string, unknown>;
   const itemAffiliateUrls = Array.isArray(item.affiliateUrls)
     ? item.affiliateUrls.map(compactText).filter(Boolean)
     : compactText(item.affiliateUrl)
@@ -5377,12 +5408,14 @@ export default function MarketplaceCaptureProductDetail() {
       (autoReviewModeUsesCast && autoReviewCharacterCast.length > 0)
   );
   const canStartAutoReview = Boolean(
-    resolvedProductAnchorImageUrl &&
+    (isProductlessAutoReview || resolvedProductAnchorImageUrl) &&
     (autoReviewCharacterMode !== "uploaded_reference" || hasCharacterReference)
   );
   const missingAutoReviewAnchors = useMemo(() => {
     const missing: string[] = [];
-    if (!resolvedProductAnchorImageUrl) missing.push("Product image anchor");
+    if (!isProductlessAutoReview && !resolvedProductAnchorImageUrl) {
+      missing.push("Product image anchor");
+    }
     if (
       autoReviewCharacterMode === "uploaded_reference" &&
       !hasCharacterReference
@@ -5392,6 +5425,7 @@ export default function MarketplaceCaptureProductDetail() {
     return missing;
   }, [
     autoReviewCharacterMode,
+    isProductlessAutoReview,
     resolvedProductAnchorImageUrl,
     hasCharacterReference,
   ]);
@@ -5774,14 +5808,16 @@ export default function MarketplaceCaptureProductDetail() {
         "environment",
         environmentAnchor
       );
-      const requiredRoles = compactStringList([
-        "product",
-        autoReviewCharacterMode === "described_character" ||
-        autoReviewCharacterMode === "uploaded_reference"
-          ? "character"
-          : null,
-        environmentAnchorUrl ? "environment" : null,
-      ]) as ("product" | "character" | "environment")[];
+      const requiredRoles = isProductlessAutoReview
+        ? []
+        : (compactStringList([
+            "product",
+            autoReviewCharacterMode === "described_character" ||
+            autoReviewCharacterMode === "uploaded_reference"
+              ? "character"
+              : null,
+            environmentAnchorUrl ? "environment" : null,
+          ]) as ("product" | "character" | "environment")[]);
       const sourceRefs = Array.from(
         new Set(
           compactStringList([
@@ -5832,7 +5868,9 @@ export default function MarketplaceCaptureProductDetail() {
           mode: "strict_reference_anchor_lock",
           bindingPolicy:
             "user_selected_anchor_images_and_character_choices_are_generation_truth",
-          product: "preserve_exact_visible_product_identity",
+          product: isProductlessAutoReview
+            ? "not_applicable_no_marketplace_product"
+            : "preserve_exact_visible_product_identity",
           character:
             autoReviewCharacterMode === "uploaded_reference"
               ? "preserve_same_person_identity_across_all_shots"
@@ -5853,7 +5891,9 @@ export default function MarketplaceCaptureProductDetail() {
           allowEnvironmentReplacement: false,
           auditMetadataRequired: true,
         },
-        productImageUrl: resolvedProductAnchorImageUrl,
+        ...(!isProductlessAutoReview
+          ? { productImageUrl: resolvedProductAnchorImageUrl }
+          : {}),
         productImageId:
           resolvedProductAnchorImage?.removableId ||
           resolvedProductAnchorImage?.id ||
@@ -6011,6 +6051,7 @@ export default function MarketplaceCaptureProductDetail() {
       characterAnchorUrl,
       environmentAnchor,
       environmentAnchorUrl,
+      isProductlessAutoReview,
       resolvedProductAnchorImage,
       resolvedProductAnchorImageDimensions,
       resolvedProductAnchorImageUrl,
@@ -6034,7 +6075,7 @@ export default function MarketplaceCaptureProductDetail() {
       toast.info(hyperframesCopy.autoPlanUpdating);
       return;
     }
-    if (!resolvedProductAnchorImageUrl) {
+    if (!isProductlessAutoReview && !resolvedProductAnchorImageUrl) {
       toast.error(
         "Missing product anchor URL. กรุณาเลือก Hero/Product image ก่อนเริ่ม Auto Storyboard Review"
       );
@@ -6222,7 +6263,7 @@ export default function MarketplaceCaptureProductDetail() {
         );
         return;
       }
-      if (!resolvedProductAnchorImageUrl) {
+      if (!isProductlessAutoReview && !resolvedProductAnchorImageUrl) {
         toast.error(
           "Missing product anchor URL. กรุณาเลือกภาพสินค้าที่จะใช้เป็น Anchor ก่อนเริ่ม | Product anchor image is required to start."
         );
@@ -7201,7 +7242,9 @@ export default function MarketplaceCaptureProductDetail() {
             }}
           />
         ) : null}
-        {isAutoReviewJobSetupRoute && creativeMode !== "legacy" ? (
+        {isAutoReviewJobSetupRoute &&
+        !isProductlessAutoReview &&
+        creativeMode !== "legacy" ? (
           <Selector
             label="รูปแบบการนำเสนอสินค้า"
             options={[...creativeFormatOptions]}
@@ -7582,10 +7625,14 @@ export default function MarketplaceCaptureProductDetail() {
             </Link>
             <span aria-hidden="true">/</span>
             <Link
-              href={`/marketplace-capture/products/${encodeURIComponent(productId)}`}
+              href={
+                isProductlessAutoReview
+                  ? "/marketplace/auto-review"
+                  : `/marketplace-capture/products/${encodeURIComponent(productId)}`
+              }
               className="max-w-[18rem] truncate transition hover:text-slate-950"
             >
-              {setupProductName}
+              {isProductlessAutoReview ? "Auto Review" : setupProductName}
             </Link>
             <span aria-hidden="true">/</span>
             <span className="font-medium text-slate-700">สร้าง Job Review</span>
@@ -7616,20 +7663,30 @@ export default function MarketplaceCaptureProductDetail() {
             <div className="flex flex-wrap items-start justify-between gap-5 p-5 sm:p-7">
               <div className="min-w-0">
                 <Link
-                  href={`/marketplace-capture/products/${encodeURIComponent(productId)}`}
+                  href={
+                    isProductlessAutoReview
+                      ? "/marketplace/auto-review"
+                      : `/marketplace-capture/products/${encodeURIComponent(productId)}`
+                  }
                   className="inline-flex min-h-11 items-center rounded-lg text-sm text-slate-300 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
                 >
-                  <ArrowLeft className="mr-1.5 h-4 w-4" /> กลับรายละเอียดสินค้า
+                  <ArrowLeft className="mr-1.5 h-4 w-4" />
+                  {isProductlessAutoReview
+                    ? "กลับหน้า Auto Review"
+                    : "กลับรายละเอียดสินค้า"}
                 </Link>
                 <div className="mt-5 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-violet-300">
                   <Sparkles className="h-4 w-4" /> Marketplace Auto Review
                 </div>
                 <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-                  ตั้งค่า Job Review
+                  {isProductlessAutoReview
+                    ? "สร้าง Visual Entertainment · N/A"
+                    : "ตั้งค่า Job Review"}
                 </h1>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-300">
-                  เลือกเฉพาะสินค้านี้และขอบเขตข้อมูลอ้างอิง จากนั้นระบบจะหยุดรอ
-                  ให้ตรวจทีละ checkpoint ใน Job Workbench ก่อนใช้เครดิตทุกครั้ง
+                  {isProductlessAutoReview
+                    ? "ใช้ workflow Auto Review เดิมเพื่อสร้างเนื้อหา Visual Entertainment โดยไม่ผูกสินค้า แล้วตรวจร่างเรื่องและ storyboard ใน Job Workbench"
+                    : "เลือกเฉพาะสินค้านี้และขอบเขตข้อมูลอ้างอิง จากนั้นระบบจะหยุดรอ ให้ตรวจทีละ checkpoint ใน Job Workbench ก่อนใช้เครดิตทุกครั้ง"}
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-300">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1.5">
@@ -7647,9 +7704,11 @@ export default function MarketplaceCaptureProductDetail() {
                           : (isThaiLocale ? "โหลดคำแนะนำ Social Growth ไม่สำเร็จ" : "Social Growth brief could not be loaded")}
                     </span>
                   ) : null}
-                  <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5">
-                    รูปอ้างอิง {setupProductImageCount} รูป
-                  </span>
+                  {!isProductlessAutoReview ? (
+                    <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5">
+                      รูปอ้างอิง {setupProductImageCount} รูป
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -7659,7 +7718,9 @@ export default function MarketplaceCaptureProductDetail() {
                   1 · Scope
                 </p>
                 <p className="mt-1 text-sm text-slate-200">
-                  ใช้ข้อมูลของสินค้านี้เป็นต้นทาง
+                  {isProductlessAutoReview
+                    ? "ใช้ตัวละครและแนวทาง Visual Entertainment เป็นบริบท"
+                    : "ใช้ข้อมูลของสินค้านี้เป็นต้นทาง"}
                 </p>
               </div>
               <div className="bg-white/[0.04] px-5 py-4 sm:px-7">
@@ -7679,25 +7740,29 @@ export default function MarketplaceCaptureProductDetail() {
                 </p>
               </div>
             </div>
-            <MarketplaceAutoReviewCompliancePanel productId={productId} />
+            {!isProductlessAutoReview ? (
+              <MarketplaceAutoReviewCompliancePanel productId={productId} />
+            ) : null}
           </header>
 
-          <MarketplaceAutoReviewProductImagePicker
-            images={productImageOptions}
-            primaryImageId={resolvedProductAnchorImage?.id ?? null}
-            selectedSupportingImageIds={autoReviewSelectedProductAngleImageIds}
-            angleLabelsByImageId={autoReviewProductAngleLabelsByImageId}
-            sequentialEnabled={sequentialStrategyEnabled && sequentialStrategySelected}
-            capacity={autoReviewReferenceCapacityMeter}
-            modelLabel={
-              autoStoryboardOverrides.imageModel ||
-              autoStoryboardPlan?.defaults.imageModel ||
-              ""
-            }
-            onPrimaryChange={selectProductAnchor}
-            onToggleSupportingImage={toggleAutoReviewReferenceSelect}
-            onAngleLabelChange={handleAutoReviewAngleLabelChange}
-          />
+          {!isProductlessAutoReview ? (
+            <MarketplaceAutoReviewProductImagePicker
+              images={productImageOptions}
+              primaryImageId={resolvedProductAnchorImage?.id ?? null}
+              selectedSupportingImageIds={autoReviewSelectedProductAngleImageIds}
+              angleLabelsByImageId={autoReviewProductAngleLabelsByImageId}
+              sequentialEnabled={sequentialStrategyEnabled && sequentialStrategySelected}
+              capacity={autoReviewReferenceCapacityMeter}
+              modelLabel={
+                autoStoryboardOverrides.imageModel ||
+                autoStoryboardPlan?.defaults.imageModel ||
+                ""
+              }
+              onPrimaryChange={selectProductAnchor}
+              onToggleSupportingImage={toggleAutoReviewReferenceSelect}
+              onAngleLabelChange={handleAutoReviewAngleLabelChange}
+            />
+          ) : null}
 
           {autoStoryboardReviewSurface ? (
             <section

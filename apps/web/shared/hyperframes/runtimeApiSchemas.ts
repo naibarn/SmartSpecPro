@@ -247,7 +247,10 @@ export const StartAutoStoryboardReviewInputSchema = ProductIdInputSchema.extend(
           .array(z.enum(["product", "character", "environment"]))
           .optional(),
         lockPolicy: z.record(z.unknown()).optional(),
-        productImageUrl: z.string().min(1).max(4096),
+        // Productless Visual Entertainment still uses the same Auto Review
+        // start endpoint and may provide character/environment anchors only.
+        // Product-backed runs are validated by the service before a run starts.
+        productImageUrl: z.string().min(1).max(4096).optional(),
         productImageId: z.string().max(160).optional().nullable(),
         productImageRef: z.string().max(512).optional().nullable(),
         productImageSource: z.string().max(128).optional().nullable(),

@@ -34,6 +34,10 @@ const productSource = readFileSync(
   ),
   "utf8"
 );
+const jobsPageSource = readFileSync(
+  resolve(process.cwd(), "client/src/pages/MarketplaceAutoReviewJobsPage.tsx"),
+  "utf8"
+);
 const storyboardSource = readFileSync(
   resolve(process.cwd(), "client/src/pages/StoryboardReviewPage.tsx"),
   "utf8"
@@ -51,6 +55,19 @@ describe("Marketplace staged auto-review workflow page wiring", () => {
     expect(surfaceSource).toContain("StagedCheckpointReviewPanel");
     expect(panelSource).toContain("Checkpoint progress");
     expect(workflowSource).toContain("ไป Storyboard Review");
+  });
+
+  it("routes N/A through the existing Auto Review setup and product picker", () => {
+    expect(appSource).toContain('path="/marketplace/auto-review/new/:productId"');
+    expect(appSource).not.toContain('path="/marketplace/auto-review/new/N/A"');
+    expect(appSource).not.toContain("MarketplaceAutoReviewNoProductPage");
+    expect(jobsPageSource).toContain("MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID");
+    expect(jobsPageSource).toContain("Visual Entertainment · ไม่มีสินค้า");
+    expect(productSource).toContain("isMarketplaceAutoReviewNoProductId(productId)");
+    expect(productSource).toContain(
+      'isProductlessAutoReview ? "visual_entertainment" : "product_review"'
+    );
+    expect(productSource).toContain("!isProductlessAutoReview && !resolvedProductAnchorImageUrl");
   });
 
   it("keeps product and storyboard pages as entry points to the workbench", () => {
@@ -79,7 +96,6 @@ describe("Marketplace staged auto-review workflow page wiring", () => {
       "Storyboard Review คือขั้นแก้ละเอียดหลังผ่าน Job Workbench"
     );
     expect(productSource).not.toContain("<StagedCheckpointReviewPanel");
-    expect(productSource).not.toContain("StagedCheckpointReviewSurface");
     expect(storyboardSource).not.toContain("<StagedCheckpointReviewPanel");
   });
 

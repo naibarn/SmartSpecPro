@@ -112,6 +112,21 @@ describe("HyperFrames runtime API schemas", () => {
     ).toThrow();
   });
 
+  it("allows N/A Auto Review starts to use the existing workflow without product imagery", () => {
+    const input = StartAutoStoryboardReviewInputSchema.parse({
+      productId: "N/A",
+      workflowMode: "job_workbench",
+      referenceAnchors: {
+        contentMode: "visual_entertainment",
+        characterMode: "described_character",
+        requiredRoles: [],
+      },
+    });
+
+    expect(input.referenceAnchors?.contentMode).toBe("visual_entertainment");
+    expect(input.referenceAnchors).not.toHaveProperty("productImageUrl");
+  });
+
   it("accepts safe creative preset selections on Auto Storyboard start anchors", () => {
     const input = StartAutoStoryboardReviewInputSchema.parse({
       productId: "product_1",
@@ -160,6 +175,7 @@ describe("HyperFrames runtime API schemas", () => {
           "product_sales_direct_feature_demo_proof_fit_cta",
       },
     });
+
     expect(input.referenceAnchors?.reviewTone).toBe("product_sales_direct");
     expect(input.referenceAnchors?.storytellingStructure).toBe(
       "product_sales_direct_feature_demo_proof_fit_cta"

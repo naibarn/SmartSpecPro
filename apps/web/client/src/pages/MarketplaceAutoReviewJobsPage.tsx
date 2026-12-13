@@ -28,6 +28,7 @@ import {
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
+import { MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID } from "@shared/marketplaceAutoReview/productContext";
 
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
 const PAGE_SIZE = 50;
@@ -149,10 +150,13 @@ export default function MarketplaceAutoReviewJobsPage() {
         <HStack gap={2}>
           <Popover
             open={createProductOpen}
-            onOpenChange={setCreateProductOpen}
+            onOpenChange={open => {
+              setCreateProductOpen(open);
+              if (!open) setCreateProductQuery("");
+            }}
           >
             <PopoverTrigger asChild>
-              <Button variant="default">สร้างงานจากสินค้า</Button>
+              <Button variant="default">เลือกสินค้า / N/A</Button>
             </PopoverTrigger>
             <PopoverContent className="w-96 p-0" align="end">
               <Command shouldFilter={false}>
@@ -162,6 +166,26 @@ export default function MarketplaceAutoReviewJobsPage() {
                   onValueChange={setCreateProductQuery}
                 />
                 <CommandList>
+                  <CommandGroup heading="เนื้อหาไม่มีสินค้าใน Marketplace">
+                    <CommandItem
+                      value="Visual Entertainment ไม่มีสินค้า N/A"
+                      onSelect={() => {
+                        setCreateProductOpen(false);
+                        setLocation(
+                          `/marketplace/auto-review/new/${encodeURIComponent(MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID)}`
+                        );
+                      }}
+                    >
+                      <VStack gap={0.5} align="start" className="min-w-0">
+                        <Text type="label" maxLines={1} display="block">
+                          Visual Entertainment · ไม่มีสินค้า
+                        </Text>
+                        <Text type="supporting" maxLines={1} display="block">
+                          Product ID: {MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID}
+                        </Text>
+                      </VStack>
+                    </CommandItem>
+                  </CommandGroup>
                   <CommandEmpty>
                     {createProductsQuery.isFetching
                       ? "กำลังค้นหาสินค้า..."
@@ -192,6 +216,18 @@ export default function MarketplaceAutoReviewJobsPage() {
                   </CommandGroup>
                 </CommandList>
               </Command>
+              {createProductQuery.trim() && createProductsQuery.isFetching ? (
+                <p className="border-t px-3 py-2 text-xs text-muted-foreground" role="status" aria-live="polite">
+                  กำลังค้นหาสินค้า...
+                </p>
+              ) : null}
+              {createProductQuery.trim() &&
+              !createProductsQuery.isFetching &&
+              (createProductsQuery.data?.items ?? []).length === 0 ? (
+                <p className="border-t px-3 py-2 text-xs text-muted-foreground" role="status">
+                  ไม่พบสินค้าที่ค้นหา · เลือก Visual Entertainment · N/A ด้านบนเพื่อใช้ Auto Review แบบไม่มีสินค้า
+                </p>
+              ) : null}
               {createProductsQuery.data?.nextCursor ? (
                 <p className="border-t px-3 py-2 text-xs text-muted-foreground">
                   แสดงสินค้าล่าสุด 30 รายการ · พิมพ์เพื่อค้นหาสินค้าอื่น
@@ -199,12 +235,6 @@ export default function MarketplaceAutoReviewJobsPage() {
               ) : null}
             </PopoverContent>
           </Popover>
-          <Button
-            variant="outline"
-            onClick={() => setLocation("/marketplace/auto-review/new/N/A")}
-          >
-            สร้างงานไม่มีสินค้า · N/A
-          </Button>
         </HStack>
       }
       toolbar={
