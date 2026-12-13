@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `12`
-- Updated (UTC): `2026-12-13T09:38:54.650310+00:00`
+- State generation: `13`
+- Updated (UTC): `2026-12-13T10:06:52.247774+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/328-smartaihub-auto-review-creative-production/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `aa5c776e629c431919a565e0348fbc58a1fdad7f`
+- Latest recorded merged Main SHA: `b6f25dad7640d20ccbafa5cbc8ef9c2183f10038`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-06-surreal-character-attraction`
-- Next action: Implement open attraction metadata and narration prompts in the current story planner; add source-bound attribution tests.
+- Next action: Complete AC-15–19 by adding a productless Auto Review path without a dummy SKU, then generate and inspect the four playable provider-rendered examples.
 
 ## Sections
 
@@ -22,7 +22,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-03-fidelity-and-creative | checkpointed | — | — | 7a59a7149 | aa5c776e629c431919a565e0348fbc58a1fdad7f | Implement remaining SKU, scale, label and full-video claim/evidence scan cases. |
 | section-04-performance-and-dev-proof | checkpointed | — | — | dcbe2ade3a | aa5c776e629c431919a565e0348fbc58a1fdad7f | Continue open SPEC-328 acceptance requirements; start with rendered-video claim/evidence coverage (AC-05). |
 | section-05-entertainment-led-commerce | in_progress | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | — | — | Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing. |
-| section-06-surreal-character-attraction | in_progress | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | — | — | Implement open attraction metadata and narration prompts in the current story planner; add source-bound attribution tests. |
+| section-06-surreal-character-attraction | checkpointed | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | b6f25dad7640d20ccbafa5cbc8ef9c2183f10038 | b6f25dad7640d20ccbafa5cbc8ef9c2183f10038 | Complete AC-15–19 by adding a productless Auto Review path without a dummy SKU, then generate and inspect the four playable provider-rendered examples. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
@@ -33,6 +33,8 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Seven real rendered-video samples are not yet evidenced; record NOT TESTED until an authorized product/cast run reaches a playable private render.
 - Pure productless Auto Review is not supported by the required marketplace_auto_review_runs.productId FK and requires an owned schema/service integration path; do not create a dummy product.
 - Real provider-generated Surreal Comedy, narrator-led Fantasy/Sci-fi and natural-product Absurd Comedy renders have not been produced or inspected.
+- Pure productless Auto Review remains unsupported by the non-null marketplace_auto_review_runs.productId FK and product-truth service assumptions; implement the nullable path safely.
+- Real private renders for Surreal Comedy, narrator-led Fantasy/Sci-fi, natural-product Absurd Comedy and productless Attraction remain NOT TESTED.
 
 ## Resume
 

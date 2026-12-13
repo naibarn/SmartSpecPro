@@ -17,27 +17,35 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096",
+    "expected_canonical_sha": "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038",
     "expected_spec_digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea"
   },
   "continuation": {
-    "next_action": "Generate and review the six-format rendered-video acceptance matrix on the deployed runtime, then continue publication-adapter and tenant/disclosure proof.",
-    "next_ready_workunit": "Complete remaining SPEC-328 acceptance criteria",
+    "next_action": "Implement the productless Auto Review path without a dummy marketplace product, then generate and inspect Surreal Comedy, narrator-led Fantasy/Sci-fi, natural-product Absurd Comedy, and productless private renders.",
+    "next_ready_workunit": "Complete AC-15–19 by safely supporting productless Pure Entertainment and generating/inspecting playable provider-rendered examples.",
     "reactivation_predicate": null,
-    "resume_point": "OPEN_ACCEPTANCE",
+    "resume_point": "AC-15–19 productless flow and rendered-video evidence",
     "waiting_predicate": null
   },
   "continuation_assessment": {
     "confidence": "HIGH",
     "decision": "CONTINUE_REQUIRED",
     "evidence": [
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md",
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-deployment.md",
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-topic-count-fix.md"
+      "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-surreal-character-attraction.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b6f25dad7640d20ccbafa5cbc8ef9c2183f10038-86c68e881e14-943.json"
     ],
-    "next_action": "Generate and review the six-format rendered-video acceptance matrix on the deployed runtime, then continue publication-adapter and tenant/disclosure proof.",
-    "rationale": "The story-first Auto Review update and the follow-up removal of the ineffective topic-count selector are integrated and deployed to legacy-debian-dev. The selector is absent from the public page asset, Auto Review concept generation remains fixed at three, and focused tests plus runtime health/smoke checks pass. The actual rendered-video comparison matrix and broader publication-adapter and tenant/disclosure acceptance remain unverified.",
-    "residual_requirements": []
+    "next_action": "Implement productless Auto Review without a dummy SKU and produce/inspect the four requested private rendered-video samples.",
+    "rationale": "Open-ended Attraction creative metadata, prompt direction, published attribution and analytics are integrated and deployed to legacy-debian-dev. Focused planner/pipeline/analytics/concept-picker checks pass. Pure productless Auto Review creation and real playable provider-rendered acceptance examples remain unimplemented/unverified; creative quality is not blocked by a new gate.",
+    "residual_requirements": [
+      "AC-15",
+      "AC-16",
+      "AC-17",
+      "AC-18",
+      "AC-19",
+      "REQ-F43A30CE5367",
+      "REQ-8E951DC6AB09"
+    ]
   },
   "dependencies": {
     "predicates": [],
@@ -46,16 +54,14 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:4f30faa2f4aab8bb7fd600f766a968454452396c5849cd631734e5a3c1fc8b73",
+    "artifact_digest": "sha256:52817682a76a2b60d73a8a53d3aee4b9a7193e80867e512568c1e219e797c8a7",
     "environment": "legacy-debian-dev",
     "evidence": [
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md",
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-deployment.md",
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-topic-count-fix.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096-b8d260a636f0-940.json"
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-surreal-character-attraction.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b6f25dad7640d20ccbafa5cbc8ef9c2183f10038-86c68e881e14-943.json"
     ],
     "required": true,
-    "source_sha": "ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096",
+    "source_sha": "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038",
     "status": "PASS"
   },
   "disposition": {
@@ -67,7 +73,7 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 20,
+  "generation": 21,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
     "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
@@ -88,12 +94,17 @@
       "55afd16fa",
       "7a59a7149",
       "8e7f22370",
-      "dcbe2ade3a"
+      "dcbe2ade3a",
+      "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038"
     ],
     "mapping": [],
     "source_paths": [
       "apps/web/server/services/marketplaceAutoReviewService.ts",
       "apps/web/server/services/marketplaceAutoReviewBasicVideo.ts",
+      "apps/web/server/services/marketplaceAutoReviewStagedPipelineService.ts",
+      "apps/web/server/services/marketplaceAutoReviewStagedCheckpointRouterService.ts",
+      "apps/web/server/services/marketplaceAutoReviewStoryArcPlanner.ts",
+      "apps/web/server/services/marketplaceAutoReviewCreativeAttribution.ts",
       "apps/web/server/services/socialAnalyticsService.ts",
       "apps/web/server/services/marketplaceAutoReviewReelsService.ts",
       "apps/web/server/services/marketplaceAutoReviewPhotoPostService.ts"
@@ -103,12 +114,12 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096",
+    "canonical_sha": "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038",
     "integrated": true,
-    "integrated_at": "2026-12-13T14:13:18+07:00"
+    "integrated_at": "2026-12-13T16:57:43+07:00"
   },
   "lifecycle": {
-    "current_state": "PARTIAL_INTEGRATED",
+    "current_state": "DEPLOYED",
     "previous_state": "VALIDATION_PENDING",
     "state_evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
@@ -131,13 +142,21 @@
       "confidence": "HIGH",
       "decision": "CONTINUE_REQUIRED",
       "evidence": [
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md",
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-deployment.md",
-        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-topic-count-fix.md"
+        "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-surreal-character-attraction.md",
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b6f25dad7640d20ccbafa5cbc8ef9c2183f10038-86c68e881e14-943.json"
       ],
-      "next_action": "Generate and review the six-format rendered-video acceptance matrix on the deployed runtime, then continue publication-adapter and tenant/disclosure proof.",
-      "rationale": "The story-first Auto Review update and the follow-up removal of the ineffective topic-count selector are integrated and deployed to legacy-debian-dev. The selector is absent from the public page asset, Auto Review concept generation remains fixed at three, and focused tests plus runtime health/smoke checks pass. The actual rendered-video comparison matrix and broader publication-adapter and tenant/disclosure acceptance remain unverified.",
-      "residual_requirements": []
+      "next_action": "Implement productless Auto Review without a dummy SKU and produce/inspect the four requested private rendered-video samples.",
+      "rationale": "Open-ended Attraction creative metadata, prompt direction, published attribution and analytics are integrated and deployed to legacy-debian-dev. Focused planner/pipeline/analytics/concept-picker checks pass. Pure productless Auto Review creation and real playable provider-rendered acceptance examples remain unimplemented/unverified; creative quality is not blocked by a new gate.",
+      "residual_requirements": [
+        "AC-15",
+        "AC-16",
+        "AC-17",
+        "AC-18",
+        "AC-19",
+        "REQ-F43A30CE5367",
+        "REQ-8E951DC6AB09"
+      ]
     },
     "disposition": {
       "confidence": "HIGH",
@@ -149,7 +168,7 @@
       "value": "ACTIVE_CANONICAL"
     },
     "lifecycle": {
-      "current_state": "PARTIAL_INTEGRATED",
+      "current_state": "DEPLOYED",
       "previous_state": "VALIDATION_PENDING",
       "state_evidence": [
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md"
@@ -818,21 +837,18 @@
     "unresolved": 25
   },
   "schema_version": 1,
-  "updated_at": "2026-12-13T09:33:32.014521Z",
+  "updated_at": "2026-12-13T10:05:45.064056Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-03.md",
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-deployment.md",
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-topic-count-fix.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096-b8d260a636f0-940.json"
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-surreal-character-attraction.md"
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "package"
     ],
-    "sha": "ca2f13bcf07aa3dc41bd5d3da0afbf43f20d1096",
-    "status": "PASS",
+    "sha": "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038",
+    "status": "PARTIAL",
     "task_regressions": []
   }
 }

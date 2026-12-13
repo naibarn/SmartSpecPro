@@ -44,10 +44,12 @@
       "session_id": "codex-section05-2026-12-13"
     },
     "section-06-surreal-character-attraction": {
-      "status": "in_progress",
+      "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-section05-2026-12-13",
-      "next_action": "Implement open attraction metadata and narration prompts in the current story planner; add source-bound attribution tests."
+      "next_action": "Complete AC-15–19 by adding a productless Auto Review path without a dummy SKU, then generate and inspect the four playable provider-rendered examples.",
+      "checkpoint_sha": "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038",
+      "merged_main_sha": "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038"
     }
   },
   "pre_commit": {
@@ -59,12 +61,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T03:29:55.228284+00:00",
-  "generation": 12,
-  "updated_at": "2026-12-13T09:38:54.650310+00:00",
+  "generation": 13,
+  "updated_at": "2026-12-13T10:06:52.247774+00:00",
   "progress": {
     "active_section": "section-06-surreal-character-attraction",
-    "next_action": "Implement open attraction metadata and narration prompts in the current story planner; add source-bound attribution tests.",
-    "merged_main_sha": "aa5c776e629c431919a565e0348fbc58a1fdad7f",
+    "next_action": "Complete AC-15–19 by adding a productless Auto Review path without a dummy SKU, then generate and inspect the four playable provider-rendered examples.",
+    "merged_main_sha": "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038",
     "gaps": [
       "AC-05 full rendered-video scan and evidence-backed repair remain unimplemented.",
       "Other AC rows remain partial; complete the publication, disclosure and end-to-end acceptance matrix.",
@@ -72,7 +74,9 @@
       "Six real-video examples and dev runtime inspection not yet evidenced.",
       "Seven real rendered-video samples are not yet evidenced; record NOT TESTED until an authorized product/cast run reaches a playable private render.",
       "Pure productless Auto Review is not supported by the required marketplace_auto_review_runs.productId FK and requires an owned schema/service integration path; do not create a dummy product.",
-      "Real provider-generated Surreal Comedy, narrator-led Fantasy/Sci-fi and natural-product Absurd Comedy renders have not been produced or inspected."
+      "Real provider-generated Surreal Comedy, narrator-led Fantasy/Sci-fi and natural-product Absurd Comedy renders have not been produced or inspected.",
+      "Pure productless Auto Review remains unsupported by the non-null marketplace_auto_review_runs.productId FK and product-truth service assumptions; implement the nullable path safely.",
+      "Real private renders for Surreal Comedy, narrator-led Fantasy/Sci-fi, natural-product Absurd Comedy and productless Attraction remain NOT TESTED."
     ],
     "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }

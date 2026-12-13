@@ -18,4 +18,11 @@
 
 - Pure productless Auto Review creation remains unsupported: `marketplace_auto_review_runs.productId` is non-null with a cascading marketplace-product FK, and the legacy Auto Review service assumes product truth throughout initialization and rendering. Do not create a dummy SKU. This requires a separately scoped nullable-product/service integration and migration.
 - No real provider-generated private video was created or inspected for this amendment. Surreal Comedy, narrator-led Fantasy/Sci-fi, natural-product Absurd Comedy, and productless Attraction render evidence remain `NOT TESTED`; prompt and unit tests are not rendered-video acceptance evidence.
-- No runtime deployment is claimed by this record; add the release receipt and runtime verification after deployment.
+## DEV runtime
+
+- Deployed to `legacy-debian-dev` at `https://smartaihub.app`, release generation `943`; source revision `b6f25dad7640d20ccbafa5cbc8ef9c2183f10038`.
+- Release ID: `smartspec-web-b6f25dad7640d20ccbafa5cbc8ef9c2183f10038-86c68e881e14`.
+- Artifact digest: `sha256:52817682a76a2b60d73a8a53d3aee4b9a7193e80867e512568c1e219e797c8a7`.
+- Receipt: `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b6f25dad7640d20ccbafa5cbc8ef9c2183f10038-86c68e881e14-943.json`.
+- `release:status` confirmed the target matches, both `smartspec-web.service` and `smartspec-node-worker.service` report the expected revision, and runtime health is `HEALTHY`.
+- Public smoke checks returned HTTP 200 for `/`, `/health`, `/api/health` and `/api/marketplace-captures/health`. The deployed `StagedCheckpointReviewSurface-T9q7dqMy.js` asset returned HTTP 200 and contains the new narration/visual-story draft copy.
