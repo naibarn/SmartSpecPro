@@ -522,6 +522,7 @@ export function StagedSocialCaptionComposer(props: {
       <VStack gap={3}>
         <MarketplaceAutoReviewContentModeNotice
           contentMode={props.state.storyPlan?.contentMode ?? "product_review"}
+          tone={props.state.reviewTone}
         />
         <Heading level={3}>Caption สำหรับโพสต์โซเชียล</Heading>
         <Text type="supporting" color="secondary">

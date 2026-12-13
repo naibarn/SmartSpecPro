@@ -215,6 +215,24 @@ describe("StagedSocialCaptionComposer social post images", () => {
     ).toHaveTextContent("1:1 · สี่เหลี่ยมจัตุรัส");
   });
 
+  it("shows the selected creation tone in the workbench content mode summary", () => {
+    render(
+      <StagedSocialCaptionComposer
+        runId="run-social-tone"
+        state={stateFixture({
+          reviewTone: "skeptical",
+          storyPlan: { contentMode: "tips_knowledge_commerce" },
+        }) as any}
+        onRefresh={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("โหมด Tips & Knowledge")).toBeInTheDocument();
+    expect(
+      screen.getByText("โทนที่เลือกตอนสร้าง: ไม่เชื่อจนต้องพิสูจน์")
+    ).toBeInTheDocument();
+  });
+
   it("uses a supported ratio for a model that cannot create the saved square ratio", async () => {
     mocks.userPreferences = {
       marketplaceAutoReviewSocialPostAspectRatio: "1:1",

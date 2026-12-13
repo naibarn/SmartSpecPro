@@ -1437,8 +1437,13 @@ export async function getStagedAutoReviewCheckpointState(
 
   const base = record(run.metadataJson);
   const anchors = record(base.referenceAnchors);
+  const emotionalDirection = record(anchors.emotionalDirection);
   const reviewTone =
-    typeof anchors.reviewTone === "string" ? anchors.reviewTone : null;
+    typeof emotionalDirection.primaryEmotion === "string"
+      ? emotionalDirection.primaryEmotion
+      : typeof anchors.reviewTone === "string"
+        ? anchors.reviewTone
+        : null;
   const storytellingStructure =
     typeof anchors.storytellingStructure === "string"
       ? anchors.storytellingStructure

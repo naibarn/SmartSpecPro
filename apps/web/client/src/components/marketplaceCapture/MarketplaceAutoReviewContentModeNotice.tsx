@@ -2,7 +2,10 @@ import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
-import type { MarketplaceAutoReviewContentMode } from "@shared/marketplaceAutoReview/emotionalDirection";
+import {
+  MARKETPLACE_AUTO_REVIEW_EMOTIONS,
+  type MarketplaceAutoReviewContentMode,
+} from "@shared/marketplaceAutoReview/emotionalDirection";
 
 const CONTENT_MODE_COPY: Record<
   MarketplaceAutoReviewContentMode,
@@ -14,29 +17,47 @@ const CONTENT_MODE_COPY: Record<
   },
   product_inspired: {
     title: "โหมด Content จากสินค้า",
-    description: "ใช้สินค้าเป็นแรงบันดาลใจในการเล่าเรื่อง โดยไม่จำเป็นต้องรีวิวหรือขายสินค้าโดยตรง",
+    description:
+      "ใช้สินค้าเป็นแรงบันดาลใจในการเล่าเรื่อง โดยไม่จำเป็นต้องรีวิวหรือขายสินค้าโดยตรง",
   },
   tips_knowledge_commerce: {
     title: "โหมด Tips & Knowledge",
-    description: "เน้นเคล็ดลับหรือความรู้ที่เป็นประโยชน์ แล้วเชื่อมสินค้าเมื่อเกี่ยวข้อง",
+    description:
+      "เน้นเคล็ดลับหรือความรู้ที่เป็นประโยชน์ แล้วเชื่อมสินค้าเมื่อเกี่ยวข้อง",
   },
   visual_entertainment: {
     title: "Visual Entertainment & Cinematic Shorts",
-    description: "เล่าผ่านภาพยนตร์ เหตุการณ์ ตัวละคร และการออกแบบเสียง โดยให้สินค้าเป็นส่วนหนึ่งของเรื่องตามความเหมาะสม",
+    description:
+      "เล่าผ่านภาพยนตร์ เหตุการณ์ ตัวละคร และการออกแบบเสียง โดยให้สินค้าเป็นส่วนหนึ่งของเรื่องตามความเหมาะสม",
   },
 };
 
 export function MarketplaceAutoReviewContentModeNotice(props: {
   contentMode?: MarketplaceAutoReviewContentMode | null;
+  tone?: string | null;
 }) {
   if (!props.contentMode) return null;
   const copy = CONTENT_MODE_COPY[props.contentMode];
+  const tone = props.tone?.trim() ?? "";
+  const toneLabel =
+    tone === "auto"
+      ? "ให้ระบบเลือก"
+      : tone === "warm_friendly"
+        ? "จริงใจเป็นกันเอง"
+        : tone
+          ? (MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(
+              emotion => emotion.id === tone
+            )?.label ?? tone)
+          : "ไม่ได้ระบุ";
 
   return (
     <Card variant="cyan" padding={3}>
       <VStack gap={1}>
         <Heading level={3}>{copy.title}</Heading>
         <Text type="supporting">{copy.description}</Text>
+        {props.tone !== undefined ? (
+          <Text type="supporting">โทนที่เลือกตอนสร้าง: {toneLabel}</Text>
+        ) : null}
       </VStack>
     </Card>
   );
