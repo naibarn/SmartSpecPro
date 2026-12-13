@@ -2,11 +2,11 @@
 # 331 — Page DNA & Autonomous Growth Intelligence Upgrade
 
 - Disposition: `ACTIVE_CANONICAL` (HIGH)
-- Lifecycle: `WORKING`
+- Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
-- Requirements: 1 pass / 26 unresolved of 27
-- Next action: Continue Section 06 with mapped legacy-debian-dev release and runtime verification; preserve real Page, CSV, and authenticated-session gaps if unavailable.
-- Manifest generation: 21
+- Requirements: 17 pass / 10 unresolved of 27
+- Next action: Complete authenticated target-Page acceptance with source API, CSV, and verified production metadata; continue sourced audience/trend, retention-to-scene, and click-to-commerce integrations where provider/read-model evidence exists.
+- Manifest generation: 27
 
 ## Source-declared status and relationship claims
 

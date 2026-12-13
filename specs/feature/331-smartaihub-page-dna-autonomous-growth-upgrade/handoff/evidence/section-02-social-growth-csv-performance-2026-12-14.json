@@ -1,0 +1,204 @@
+{
+  "captured_at": "2026-12-13T17:28:52Z",
+  "spec_id": "331-smartaihub-page-dna-autonomous-growth-upgrade",
+  "feature_commit": "44c0fa977a80d2172a8ac43ec7e30429c519d041",
+  "canonical_revision": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+  "implementation": {
+    "summary": "Added a visible Social Growth post-performance workflow for Facebook Insights CSV preview/import, per-post metrics, content-format cohorts, publication-day comparisons, hashtag performance, and CSV-backed keyword evidence.",
+    "files": [
+      "apps/web/client/src/pages/SocialGrowth.tsx",
+      "apps/web/server/services/socialAnalyticsCsvImport.ts",
+      "apps/web/server/services/socialAnalyticsService.ts",
+      "apps/web/server/services/socialGrowth/performanceWindows.ts",
+      "apps/web/server/services/socialGrowthService.ts",
+      "apps/web/server/services/socialGrowth/pageContentKeywords.ts",
+      "apps/web/server/services/socialGrowth/productIntelligence.ts",
+      "apps/web/shared/socialGrowth.ts"
+    ],
+    "limits": [
+      "No authenticated Facebook Page session or export CSV was available during this run, so no live Page metrics or audience demographics were claimed.",
+      "Metrics preserve missing values, source periods, sample coverage, and provenance; incompatible periods are not pooled into a conversion rate."
+    ]
+  },
+  "build": {
+    "profile": "package",
+    "source_sha": "44c0fa977a80d2172a8ac43ec7e30429c519d041",
+    "command": "pnpm run release:web:linux -- --target legacy-debian-dev --required-integrated-revision 44c0fa977a80d2172a8ac43ec7e30429c519d041",
+    "result": "BUILD_PASSED; immutable Linux artifact promoted as DEPLOYED_VERIFIED, then canonical descendant d6e8348654556c2a5cfe36a73f27f719a892addf was deployed.",
+    "artifact_digest": "sha256:545d572d07eebfd78e6ea31287fb4a5374345bf9af5be20909a2f38d606f75de",
+    "public_artifact_digest": "sha256:2f7006898a3613c52d7cced7dfc2783b2f73eecf299674cb97af0cfaf1d1b297",
+    "resource_evidence": {
+      "collector": "canonical build resource preflight",
+      "host_available_kb": 25608700,
+      "memory_psi_some_avg10": 0.24,
+      "swap_current_bytes": 4789710848,
+      "swap_max_bytes": 6442450944,
+      "user_slice_effective_available_bytes": 5775535288,
+      "user_slice_high_bytes": 19327352832,
+      "user_slice_max_bytes": 21474836480,
+      "user_slice_memory_current_bytes": 18661535744,
+      "user_slice_reclaimable_bytes": 12886000456
+    }
+  },
+  "verification": {
+    "profile": "quick",
+    "source_sha": "d6e8348654556c2a5cfe36a73f27f719a892addf",
+    "command": "pnpm --filter @smartspec/web exec vitest run server/services/__tests__/socialAnalyticsCsvImport.test.ts server/services/socialGrowth/performanceWindows.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts server/services/socialGrowth/pageContentKeywords.test.ts server/services/socialGrowth/productIntelligence.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx",
+    "result": "53 passed across 6 files; exit 0; elapsed 20.62 seconds",
+    "resource_evidence": {
+      "collector": "Python sampler of /proc process-tree VmRSS at 100ms intervals",
+      "peak_process_tree_rss_kb": 1433648
+    },
+    "completed_at_local": "2026-12-14T00:27:49+07:00",
+    "secret_scan": {
+      "files_scanned": 16,
+      "findings": 0
+    },
+    "locale_key_parity": "Thai and English each contain 1388 keys; no missing counterparts.",
+    "patch_check": "git diff --check passed.",
+    "live_asset_check": {
+      "route": "https://smartaihub.app/social/growth",
+      "route_http": 200,
+      "health_http": 200,
+      "javascript_assets_http": "8 of 8 returned HTTP 200",
+      "social_growth_chunk": "/assets/SocialGrowth-Fvb6vO9V.js",
+      "chunk_http": 200,
+      "chunk_sha256": "03069f5d281f70d71f80fcc30269924e2789db6162366a6dd51904d95c2298d9",
+      "chunk_matches_build_artifact": true,
+      "feature_markers": [
+        "csvPerformance",
+        "contentTypeCohorts",
+        "hashtagCohorts",
+        "socialAnalytics.importCsv"
+      ]
+    }
+  },
+  "deployment": {
+    "target_id": "legacy-debian-dev",
+    "domain": "smartaihub.app",
+    "logical_environment": "development",
+    "runtime": "Debian systemd",
+    "web_service": "smartspec-web.service",
+    "worker_service": "smartspec-node-worker.service",
+    "release_source_sha": "d6e8348654556c2a5cfe36a73f27f719a892addf",
+    "feature_commit_is_ancestor": true,
+    "status": "DEPLOYED_VERIFIED",
+    "release_id": "smartspec-web-d6e8348654556c2a5cfe36a73f27f719a892addf-5e56aa75d1ff",
+    "generation": 955,
+    "artifact_digest": "sha256:5ff4415b7740b1ada4951344e31ddadef65e133d632c8fe98ce41078c3e34ec0",
+    "public_artifact_digest": "sha256:2f7006898a3613c52d7cced7dfc2783b2f73eecf299674cb97af0cfaf1d1b297",
+    "deployed_at": "2026-12-13T17:23:04.284457Z",
+    "runtime_verification": {
+      "status": "HEALTHY",
+      "health_http": 200,
+      "web_runtime_revision": "d6e8348654556c2a5cfe36a73f27f719a892addf",
+      "worker_runtime_revision": "d6e8348654556c2a5cfe36a73f27f719a892addf",
+      "target_matches_release": true
+    }
+  },
+  "acceptance": {
+    "status": "PARTIAL",
+    "pending": [
+      "Authenticated browser inspection of the rendered Social Growth page.",
+      "Import the authorized Page CSV and reconcile its real per-post results with Meta API and verified production metadata.",
+      "Keep unsupported audience and commerce facts marked unknown until evidence is connected."
+    ],
+    "side_effects": "No social content was published and no paid media was created for testing."
+  },
+  "latest_checkpoint": {
+    "feature_commit": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+    "summary": "Made CSV-backed per-post performance discoverable from Page DNA with an imported-post count and direct navigation to the CSV import/results tab.",
+    "source_files": [
+      "apps/web/client/src/pages/SocialGrowth.tsx",
+      "apps/web/client/src/pages/__tests__/SocialGrowth.test.tsx",
+      "apps/web/client/src/locales/th/social.json",
+      "apps/web/client/src/locales/en/social.json"
+    ],
+    "verification": [
+      {
+        "profile": "quick",
+        "command": "pnpm --filter @smartspec/web exec vitest run server/services/__tests__/socialAnalyticsService.test.ts server/services/__tests__/socialAnalyticsAgeCheckpointRegistration.test.ts server/services/__tests__/socialGrowthDnaRefresh.service.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts server/services/__tests__/socialGrowthService.test.ts server/services/__tests__/socialGrowthStrategyPersistence.test.ts server/services/socialGrowth/performanceWindows.test.ts server/services/socialGrowth/pageContentKeywords.test.ts server/services/socialGrowth/productContentKeywords.test.ts server/services/socialGrowth/productContentKeywords.service.test.ts server/services/socialGrowth/productIntelligence.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/socialGrowth/autoReviewContext.service.test.ts server/services/socialGrowth/automation.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx",
+        "result": "118 passed across 17 files; exit 0; elapsed 23.73 seconds",
+        "resource_evidence": {
+          "collector": "Python sampler of /proc process-tree VmRSS at 100ms intervals",
+          "peak_process_tree_rss_kb": 3101148
+        },
+        "source_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01"
+      },
+      {
+        "profile": "quick",
+        "command": "uv run pytest -q --no-cov tests/unit/api/test_meta_analytics.py tests/unit/services/test_meta_graph_client.py",
+        "result": "48 passed; exit 0; elapsed 6.33 seconds",
+        "resource_evidence": {
+          "collector": "Python sampler of /proc process-tree VmRSS at 100ms intervals",
+          "peak_process_tree_rss_kb": 442128
+        },
+        "source_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01"
+      },
+      {
+        "profile": "quick",
+        "command": "pnpm --filter @smartspec/web exec vitest run server/services/__tests__/socialAnalyticsCsvImport.test.ts server/services/socialGrowth/performanceWindows.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts server/services/socialGrowth/pageContentKeywords.test.ts server/services/socialGrowth/productIntelligence.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx",
+        "result": "53 passed across 6 files; exit 0; elapsed 25.24 seconds",
+        "resource_evidence": {
+          "collector": "Python sampler of /proc process-tree VmRSS at 100ms intervals",
+          "peak_process_tree_rss_kb": 1518600
+        },
+        "source_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01"
+      }
+    ],
+    "locale_key_parity": "Thai and English each contain 1390 keys; no missing counterparts.",
+    "patch_check": "git diff --check passed before checkpoint promotion.",
+    "deployment": {
+      "command": "pnpm run release:web:linux -- --target legacy-debian-dev --required-integrated-revision be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "target_id": "legacy-debian-dev",
+      "domain": "smartaihub.app",
+      "runtime": "Debian systemd",
+      "web_service": "smartspec-web.service",
+      "worker_service": "smartspec-node-worker.service",
+      "port": 3000,
+      "release_source_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "release_id": "smartspec-web-be5776ffc91b2a7f3a391f40d919c9224d998d01-0ca7b6e40883",
+      "generation": 958,
+      "artifact_digest": "sha256:152ab2d1e4ceabf887fe339640d38accf0fda27c3e5dc75f02fc0d0a588f1629",
+      "public_artifact_digest": "sha256:9c1290d89548b69b1d159729a026676fed5b7cd103c86241a69ffa7cb0750754",
+      "deployed_at": "2026-12-13T17:50:55.640097Z",
+      "receipt": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-be5776ffc91b2a7f3a391f40d919c9224d998d01-0ca7b6e40883-958.json",
+      "runtime_status": "HEALTHY",
+      "health_http": 200,
+      "web_runtime_revision": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "worker_runtime_revision": "be5776ffc91b2a7f3a391f40d919c9224d998d01"
+    },
+    "public_smoke": {
+      "health_route": {
+        "url": "https://smartaihub.app/healthz",
+        "http": 200
+      },
+      "growth_route": {
+        "url": "https://smartaihub.app/social/growth",
+        "http": 200
+      },
+      "social_growth_asset": {
+        "url": "https://smartaihub.app/assets/SocialGrowth-mjTSgK9g.js",
+        "http": 200,
+        "bytes": 101357,
+        "sha256": "d619573f52ac127f713c410e07d3571dff4c0eaf03ecbb5a04bbb795204176ac",
+        "matches_local_build_artifact": true,
+        "markers": [
+          "growth.dna.viewPostPerformance",
+          "growth.performance.csvTitle",
+          "growth.performance.byFormatTitle",
+          "growth.performance.hashtagTitle"
+        ]
+      },
+      "authenticated_browser_rendering": "NOT_TESTED; no authenticated browser session was available."
+    },
+    "acceptance": {
+      "status": "PARTIAL",
+      "pending": [
+        "Import and reconcile an authorized target-Page export against Meta API and verified production metadata.",
+        "Keep audience interests, external trends, retention-to-scene analysis, and click-to-commerce outcomes unknown until their source evidence is connected."
+      ],
+      "side_effects": "No social content was published and no paid media was created for testing."
+    }
+  }
+}

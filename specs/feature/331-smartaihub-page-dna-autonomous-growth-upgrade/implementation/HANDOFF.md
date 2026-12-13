@@ -3,26 +3,26 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `24`
-- Updated (UTC): `2026-12-13T07:27:50.742477+00:00`
+- State generation: `30`
+- Updated (UTC): `2026-12-13T18:09:34.866152+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `705339389b87a5fecbc92368907f0890d73192e1`
+- Latest recorded merged Main SHA: `be5776ffc91b2a7f3a391f40d919c9224d998d01`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-06-growth-ui-dev-release-and-acceptance`
-- Next action: Inspect the visible Page signal summary and filters after hard-reloading the authenticated Social Growth page; then reconcile Page API, available CSV, and verified production metadata in an authorized session, preserving unknowns and confirming no social publishing or paid media side effects.
+- Next action: Use an authenticated session and the target Page CSV to complete real-data acceptance; verify Page API/source metadata and record remaining coverage or audience gaps without inventing metrics.
 
 ## Sections
 
 | Section | Stage | Owner/session | Worktree | Local checkpoint | Merged Main | Next action |
 | --- | --- | --- | --- | --- | --- | --- |
 | section-01-meta-capability-and-coverage | checkpointed | — | — | d008674ca18c963a0957b572b24786998c1d2269 | d008674ca18c963a0957b572b24786998c1d2269 | Implement section 02 snapshot lifecycle and CSV import; preserve per-source provenance and verify deduplication. |
-| section-02-snapshot-lifecycle-and-csv-import | checkpointed | — | — | 48233b09d0e9b90f40ca2aeba7df01f6be1ea496 | 48233b09d0e9b90f40ca2aeba7df01f6be1ea496 | Implement Section 03: Page Strategy Profile, multi-dimensional DNA, unified verified/inferred content metadata, and deterministic performance cohorts. Preserve the live Page-token and real CSV reconciliation gaps. |
+| section-02-snapshot-lifecycle-and-csv-import | checkpointed | — | — | 44c0fa977a80d2172a8ac43ec7e30429c519d041 | d6e8348654556c2a5cfe36a73f27f719a892addf | After an authorized user opens /social/growth, import the Page export in Post performance and review matched rows, per-post results, content-format cohorts, publication-day trends, hashtags, and evidence-backed keywords; reconcile real Page API/CSV data and keep unsupported audience or commerce dimensions unknown. |
 | section-03-strategy-dna-and-performance | checkpointed | — | — | 1513c54de9d466b8d7e42896338ca31358a38a76 | 1513c54de9d466b8d7e42896338ca31358a38a76 | Start Section 04: separate product search keywords, content/knowledge topics, publishing hashtags, audience interest and external trends; rank opportunities using compatible performance evidence, never hashtag frequency as audience demand. |
 | section-04-keyword-and-product-opportunities | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 | 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 | Continue Section 04 by auditing reusable commerce, audience-interest, and Drama Universe evidence, then integrate only sourced facts and add regression coverage before proceeding to Section 05. |
 | section-05-page-centric-planning-and-learning | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 2613382e5360bed12b6db46b93b09c8e8e8fdf48 | 2613382e5360bed12b6db46b93b09c8e8e8fdf48 | Implement Section06: finish Growth UI and focused acceptance evidence, validate legacy-debian-dev target mapping, then release only the exact integrated revision and verify runtime health; retain authenticated Page/session gaps if unavailable. |
-| section-06-growth-ui-dev-release-and-acceptance | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 705339389b87a5fecbc92368907f0890d73192e1 | 705339389b87a5fecbc92368907f0890d73192e1 | Inspect the visible Page signal summary and filters after hard-reloading the authenticated Social Growth page; then reconcile Page API, available CSV, and verified production metadata in an authorized session, preserving unknowns and confirming no social publishing or paid media side effects. |
+| section-06-growth-ui-dev-release-and-acceptance | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | be5776ffc91b2a7f3a391f40d919c9224d998d01 | be5776ffc91b2a7f3a391f40d919c9224d998d01 | Use an authenticated session and the target Page CSV to complete real-data acceptance; verify Page API/source metadata and record remaining coverage or audience gaps without inventing metrics. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
@@ -31,6 +31,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Retention-graph and Scene Timeline sources are not joined for Social Growth; the targeted source audit found no Page Growth retention observation or post-bound scene timeline read model.
 - No verified audience-interest source or external-trend provider evidence is connected; AI keyword suggestions remain labeled hypotheses.
 - Commerce outcome and Drama Universe compatibility are not yet incorporated into product opportunity ranking.
+- Meta-discovered Page posts absent from app-owned social_posts remain outside the publishing-derived post inventory and age-checkpoint cohorts; CSV imports are shown separately and do not yet reconcile those identities into the app-owned post inventory.
 
 ## Resume
 

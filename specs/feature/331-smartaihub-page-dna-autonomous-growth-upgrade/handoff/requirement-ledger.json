@@ -1,446 +1,574 @@
 {
-  "generation": 6,
+  "generation": 9,
   "reconciliation_version": 3,
   "requirements": [
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L562"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L562",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowthService.ts",
+        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Use the authorized Page CSV/API and verified post metadata to classify real drama episodes versus product-review posts, then compare age-matched views and follows for each class; keep categories unverified until source rows reconcile.",
       "requirement_digest": "9554f02be2462a8388bc9be23f8f22c96a2925931d07358e43c28ccdd7fd92f6",
       "requirement_id": "REQ-69B0429A7DB4",
       "requirement_text": "- แยกละครออกจากคลิปรีวิวสินค้า",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Content metadata distinguishes formats, product links, and declared drama strategy, but real target-Page classification of drama episodes versus product reviews still needs CSV/API reconciliation. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L563"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L563",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "apps/web/server/services/socialGrowthService.ts",
+        "apps/web/client/src/pages/SocialGrowth.tsx",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "1202e595bdfc4ef635eeaab71b22ceb0c352ca760c850669d50c1992c4c0c6a9",
       "requirement_id": "REQ-2B9FAAFBB25A",
       "requirement_text": "- วิเคราะห์ผลการสร้างผู้ติดตามแยกตามประเภทเนื้อหา",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "CSV format cohorts calculate views/follows with sample and metric coverage. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L564"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L564",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/productIntelligence.ts",
+        "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "e98ad683ece7aaf6c313d6280db5024b2718b38cc5dd1da34192286d72bf73ba",
       "requirement_id": "REQ-6DEE03BBFE9C",
       "requirement_text": "- ตรวจพบกรณีผลิตสินค้าหมวดหนึ่งบ่อยแต่ Performance ต่ำ",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Service tests prove high production plus weak comparable median views recommends reducing category output and adding non-commerce content. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L565"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L565",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/pageContentKeywords.ts",
+        "apps/web/server/services/socialGrowth/productIntelligence.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "15316f883b064a3eb44c6b864c7b264b00afbcdc2a63bf4bf6995d807faaa805",
       "requirement_id": "REQ-4137C6F98201",
       "requirement_text": "- ไม่สรุปว่าโพสต์บ่อยเท่ากับผู้ชมสนใจ",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Focused tests keep hashtag production frequency separate from unknown audience-interest evidence. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L566"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L566",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "f35c440cd4b5fa0e62b3d87d5ff61bdcc8a9e8742ee9b47b36224057087b18e1",
       "requirement_id": "REQ-55191DB0AA71",
       "requirement_text": "- แนะนำการปรับ Content Mix",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Planner tests cover mixed growth and product actions using declared content mix and performance evidence. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L567"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L567",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/shared/socialGrowth.ts",
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "917f292249d34d141e6863cc43057b60d5b2d1e7b0ac366210bbddf13b678d6b",
       "requirement_id": "REQ-26BAC647632A",
       "requirement_text": "- รักษา Drama Universe Identity",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Planner tests prove owner-declared Drama Universe context is retained in creative plans. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L568"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L568",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Validate Drama Tips and knowledge recommendations against actual Page posts and Drama Universe IDs/characters; add explicit Page-level acceptance only when target CSV/API evidence confirms the mapping.",
       "requirement_digest": "7573315edc4e27ebcc33ced033003786aef64770db4ecf3ce392ff2be8f88e04",
       "requirement_id": "REQ-A02B23882AFB",
       "requirement_text": "- เสนอ Drama Tips & Knowledge",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Tips/knowledge planning preserves Drama Universe context; explicit target-Page Drama Tips acceptance remains pending. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L569"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L569",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+        "apps/web/server/services/socialGrowth/productIntelligence.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Define and expose a sourced Entertainment Commerce content class using verified product/affiliate metadata; validate real Page examples before treating recommendations as accepted.",
       "requirement_digest": "1c407d1a6c60044d245748bca01a3a90094ccd95150fcb7c78dac7a5fab4b35f",
       "requirement_id": "REQ-FCD87B2E35CF",
       "requirement_text": "- เสนอ Entertainment Commerce",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Product-inspired and drama tie-in actions exist; explicit Entertainment Commerce classification and target-Page validation are not yet evidenced. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L570"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L570",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+        "apps/web/server/services/socialGrowth/dailyPlanning.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "5246d3eb1b613a80a75836c4f63dedb56f9db7dc7f29bb83d137ea5f88f7eecb",
       "requirement_id": "REQ-49329C2F06B4",
       "requirement_text": "- เสนอเนื้อหาที่ไม่ขายสินค้า",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Planner policy and service tests prove product-free recommendations remain actionable without product lookup. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L571"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L571",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/pageContentKeywords.ts",
+        "apps/web/server/services/socialGrowth/productContentKeywords.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "6f0c31b63db3041e84da32e59cc0f6fc49fb14c60f3ab5be2eb42490a9e55549",
       "requirement_id": "REQ-5F2BEE20BBB5",
       "requirement_text": "- แยก Product Search Keyword ออกจาก Content Keyword",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Keyword tests keep product-search terms, verified topics, knowledge hypotheses, and publishing hashtags separate. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L572"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L572",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "d64b624f59e508200535ee84b9b57f72514ffe38b2bb4c87197b77f61ccc543b",
       "requirement_id": "REQ-EB96B07B6C01",
       "requirement_text": "- สร้างแผนงานที่มีเหตุผลอ้างอิงข้อมูลจริง",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Planner/read-model tests verify rationale cites verified topics and age-matched values, sample size, and non-causal interpretation. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L573"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L573",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/socialAnalyticsCsvImport.ts",
+        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "apps/web/server/services/socialGrowthService.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "c081fa1f16e8cf5bd31051bacc8783923bc8cb79c86c67823ec05cda5e1a2298",
       "requirement_id": "REQ-9C3FA2D6F526",
       "requirement_text": "- รายงานข้อมูลที่ยังไม่ครบโดยไม่สร้าง Metrics สมมติ",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "CSV/read-model/performance tests preserve true zero, missing, and unsupported values without fabricating metrics. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L625"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L625",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "python-backend/app/services/social/meta_metric_registry.py",
+        "python-backend/app/api/meta_analytics.py",
+        "apps/web/server/services/socialAnalyticsService.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "f76a040161b3630335179a363f407a5a5c79660f87d644a3edaa27fb743d8042",
       "requirement_id": "REQ-1FFEFD89C88B",
       "requirement_text": "- The system SHALL inventory Meta metrics by API version, endpoint, unit, period, supported content type, permissions, availability, last successful collection, API error, and deprecation status. One unsupported metric SHALL NOT fail unrelated metrics.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Meta API tests cover versioned endpoint/unit/period/type/permission registry, deprecation, and isolated metric outcomes. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L626"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L626",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "python-backend/app/api/meta_analytics.py",
+        "python-backend/app/services/social/meta_graph_client.py",
+        "apps/web/server/services/socialAnalyticsService.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "abbc731368b70a7d49098688dcaa969f93e27fc0f5a390c42ef84e330c1b10be",
       "requirement_id": "REQ-746274D4F568",
       "requirement_text": "- The system SHALL paginate Page post discovery, reconcile Facebook post and video identities, and report post-performance coverage with eligible denominators and actionable exception states.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Meta API/client tests cover pagination, bounded discovery, identity handling, and coverage exception states. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L627"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L627",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/socialAnalyticsService.ts",
+        "apps/web/server/services/socialAnalyticsCsvImport.ts",
+        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "bb79a5645ed3e30c30bec1bcb8371e6c445f404bf2c73c2eb4f8acfe42fa1850",
       "requirement_id": "REQ-31476D5DC9F7",
       "requirement_text": "- The system SHALL preserve missing values as missing, distinguish true zero from unavailable or failed collection, and keep current lifetime metrics separate from observed post-age snapshots. It SHALL NOT fabricate historical snapshots from current lifetime totals.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Focused tests preserve current lifetime metrics separately from observed checkpoints and keep missing distinct from zero. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L628"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L628",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/server/services/socialAnalyticsCsvImport.ts",
+        "apps/web/server/services/socialAnalyticsService.ts",
+        "apps/web/client/src/pages/SocialGrowth.tsx",
+        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "ab7498fe67086e8335ea2beea05f3c2e2fbc7162823fb2455f8991a686d60c45",
       "requirement_id": "REQ-E90BE2958D2A",
       "requirement_text": "- The system SHALL support import and reconciliation of Facebook Professional Dashboard or Meta Business Suite CSV exports with stable identity matching, deduplication, import provenance, metric period, and original timezone; unlike metric definitions SHALL remain separate.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "CSV parser/import, identity, idempotency, period/timezone, read-model, and UI tests pass; deployed chunk exposes the workflow. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L629"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L629",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
+      "implementation_evidence": [
+        "apps/web/shared/socialGrowth.ts",
+        "apps/web/server/services/socialGrowthService.ts",
+        "apps/web/client/src/pages/SocialGrowth.tsx",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "8f9637822cfcfad512bbd65770d8ff90277590ec676709765dc6d63c673895c3",
       "requirement_id": "REQ-9F73DE861D05",
       "requirement_text": "- Page DNA SHALL expose Identity, Content, Audience, Performance, and Commerce dimensions with independent evidence windows, coverage, and confidence. Declared Page Strategy SHALL remain separate from observed patterns, and unknown commerce data SHALL remain unknown.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Read-model/UI tests expose five DNA dimensions with independent status, window, coverage, confidence, evidence, and freshness. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L630"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L630",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowthService.ts",
+        "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Reconcile Page CSV/API rows to provider post ID or permalink, publication time, media type, and caption provenance; show unmatched identities and preserve source lineage in the Page inventory.",
       "requirement_digest": "0eba57436197046c29543ae40f4415d8e2adf73b1a4d7fc85b12d0b39579ed97",
       "requirement_id": "REQ-454D89BA5C17",
       "requirement_text": "- Content metadata SHALL join Facebook posts to verified SmartAIHub production and publishing records where linkable, distinguish verified from inferred fields, and leave unsupported attribution unknown.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Read model joins verified linked publishing/production metadata and leaves unsupported attribution unknown; complete target-Page lineage remains unverified. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L631"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L631",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "apps/web/server/services/__tests__/socialGrowthPageReadModel.service.test.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Keep imported comment totals separate from community replies; connect author-role evidence where Meta permissions provide it and validate target Page metrics without inferring unique commenters.",
       "requirement_digest": "a63549db4c438bd8503209d8f8cefb7923e83b1f193f0a144435cce3f6fa2585",
       "requirement_id": "REQ-80D807D0E779",
       "requirement_text": "- Deterministic analytics SHALL compute supported performance metrics using comparable age windows and robust distributions, expose each group’s sample size and coverage, and avoid causal claims from correlation. System-authored comments SHALL be excluded when their authorship can be identified.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Robust age-matched medians, coverage, and non-causal wording are tested; author-level system-comment separation and some target-Page metrics remain unavailable. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L632"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L632",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "python-backend/app/services/social/meta_metric_registry.py",
+        "apps/web/server/services/socialGrowth/autoReviewContext.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Join a verified Meta retention graph to the same Page video and a verified Scene Timeline before offering scene-level drop-off analysis; keep the dimension Unknown until both sources map.",
       "requirement_digest": "88c424e409ee07de39fff29e106926b744ae24b2087bbe873044de5570325f34",
       "requirement_id": "REQ-7709C20802A8",
       "requirement_text": "- Video and production analysis SHALL connect retention evidence to scene timelines only when both sources exist, and its recommendations SHALL remain advisory.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Retention metrics are inventoried, but no Page-post retention graph is joined to a verified Scene Timeline read model. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
       "applicability": "APPLICABLE",
@@ -451,15 +579,18 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "705339389b87a5fecbc92368907f0890d73192e1",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowth/pageContentKeywords.ts: typed publishing hashtags, verified content topics, knowledge-topic hypotheses, and age-matched performance by content format.",
         "apps/web/server/services/socialGrowth/productIntelligence.ts: product matches use verified content topics and declared strategy; hashtag counts are production signals only; AI suggestions remain hypotheses.",
-        "apps/web/client/src/pages/SocialGrowth.tsx: term type, production frequency, age-matched performance, and unknown audience interest are shown separately."
+        "apps/web/client/src/pages/SocialGrowth.tsx: term type, production frequency, age-matched performance, and unknown audience interest are shown separately.",
+        "apps/web/server/services/socialGrowth/pageContentKeywords.ts",
+        "apps/web/server/services/socialGrowth/productIntelligence.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Connect independently verified audience-interest and external-trend sources; keep those signals unknown until source evidence is available and validated.",
+      "next_action": "Connect independently sourced audience-interest and external-trend evidence with source, capture time, and coverage; keep audience/trend fields Unknown until a provider source is verified.",
       "requirement_digest": "ddb4574ad8dbac6062b5ce17930975c6ce5d54b83ceb810522ecf8036c2180dc",
       "requirement_id": "REQ-26537CE846D9",
       "requirement_text": "- Keyword intelligence SHALL separate product-search terms, content topics, knowledge topics, publishing hashtags, audience interests, commerce opportunities, and externally evidenced trends. Hashtag frequency SHALL NOT stand in for audience demand.",
@@ -468,9 +599,10 @@
       "verification_evidence": [
         "quick Vitest: 52 passed across 7 files; peak process-tree RSS 1,779,380 KiB; elapsed 15.39s; exit 0; source SHA 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 (2026-12-13T04:59:07.911911Z)",
         "quick Vitest: 21 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,362,852 KiB; elapsed 18.62s; exit 0; source SHA 705339389b87a5fecbc92368907f0890d73192e1; observed 2026-12-13T07:16:59Z",
-        "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live."
+        "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live.",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
-      "verification_method": "Focused tests for term taxonomy, same-age performance linkage, hashtag-by-format cohorts, no-hashtag research, and evidence labeling."
+      "verification_method": "Typed terms, CSV hashtag performance, and strategy-aware suggestions are tested; independently sourced audience interest and external trends remain unknown. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
       "applicability": "APPLICABLE",
@@ -481,24 +613,28 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowth/productIntelligence.ts: product opportunities include declared strategy, verified topic match, age-matched product-category performance, catalog status, production history, and a sample-gated category saturation rule.",
         "apps/web/server/services/socialGrowthService.ts: category production share is derived from published posts; Section 04 can recommend reducing category output and creating non-commerce content.",
-        "apps/web/client/src/pages/SocialGrowth.tsx: production counts, audience-interest Unknown, age-matched views/sample, and saturation evidence are surfaced separately."
+        "apps/web/client/src/pages/SocialGrowth.tsx: production counts, audience-interest Unknown, age-matched views/sample, and saturation evidence are surfaced separately.",
+        "apps/web/server/services/socialGrowth/productIntelligence.ts",
+        "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Audit and join sourced commerce outcomes and Drama Universe compatibility; preserve Unknown where evidence is unavailable, then add real-data reconciliation.",
+      "next_action": "Audit available order, affiliate, campaign, and Drama Universe sources; join outcomes to post IDs only where identity and attribution are verified, and keep unsupported outcome fields Unknown.",
       "requirement_digest": "5153f34da6a5faba0863237393f540b2926115baf0655464845a1b2ced9b10a4",
       "requirement_id": "REQ-2BA3FD1A0EC3",
       "requirement_text": "- Product opportunities SHALL combine strategy fit, audience and performance evidence, availability, saturation, production history, and experimentation opportunities; recommendations SHALL include non-commerce content when useful.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
       "verification_evidence": [
-        "quick Vitest: 52 passed across 7 files; peak process-tree RSS 1,779,380 KiB; elapsed 15.39s; exit 0; source SHA 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 (2026-12-13T04:59:07.911911Z)"
+        "quick Vitest: 52 passed across 7 files; peak process-tree RSS 1,779,380 KiB; elapsed 15.39s; exit 0; source SHA 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 (2026-12-13T04:59:07.911911Z)",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
-      "verification_method": "Focused product opportunity policy and service tests, including low-performing saturated-category recommendation and insufficient-sample behavior."
+      "verification_method": "Strategy, compatible performance, catalog state, saturation, experiments, and product-free recommendations are tested; audience/commerce outcomes and full Drama Universe compatibility remain unsourced. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
       "applicability": "APPLICABLE",
@@ -509,14 +645,18 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "705339389b87a5fecbc92368907f0890d73192e1",
-      "final_state": "PARTIAL",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts: deterministic Page-centric actions use declared strategy, available product evidence, creative modes, topic/style history and age-matched performance.",
-        "apps/web/client/src/pages/SocialGrowth.tsx: daily plan exposes generated recommendations and creative brief while keeping product-free actions in the normal manual workflow."
+        "apps/web/client/src/pages/SocialGrowth.tsx: daily plan exposes generated recommendations and creative brief while keeping product-free actions in the normal manual workflow.",
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "apps/web/client/src/pages/SocialGrowth.tsx",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
-      "implementation_status": "PARTIAL",
-      "next_action": "Reconcile supported Page audience and performance evidence with an authorized target Page session; preserve unknown audience and trend facets until independently sourced.",
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "072facdd2191dc583a02ebe16f4c98445a5c181cc01083dc2eaf60157c83c7e7",
       "requirement_id": "REQ-44E0B9CB4112",
       "requirement_text": "- Growth diagnostics SHALL distinguish observed facts, hypotheses, and recommendations and cite deterministic analytics values. Daily planning SHALL be Page-centric, support the listed drama, knowledge, entertainment, commerce, review, and generic content modes, and SHALL NOT require every recommendation to include a product.",
@@ -527,31 +667,38 @@
         "quick Vitest: 20 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,385,784 KiB; exit 0; source SHA 89e700504f0d5beae73c0834761dfc0f829ae63d; observed 2026-12-13T06:12:30Z",
         "quick Vitest: 21 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,362,852 KiB; elapsed 18.62s; exit 0; source SHA 705339389b87a5fecbc92368907f0890d73192e1; observed 2026-12-13T07:16:59Z",
         "Exact-SHA DEV release is DEPLOYED_VERIFIED on legacy-debian-dev; web and worker runtimes report SHA 705339389b87a5fecbc92368907f0890d73192e1 and are healthy.",
-        "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live."
+        "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live.",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
-      "verification_method": "Focused planner policy/service, automation lifecycle, performance-window, Social Growth read-model and UI tests; exact-SHA mapped DEV runtime release."
+      "verification_method": "Planner/read-model/UI tests cover Page-centric actions, optional products, and observed facts separated from hypotheses and recommendations. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L636"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L636",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "apps/web/server/services/socialAnalyticsCsvImport.ts",
+        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Connect verified click, basket, affiliate, order, and commission records to Page post/campaign identity with attribution windows and source lineage; do not derive revenue from views or reactions.",
       "requirement_digest": "a08ca305ce430a9b2cdd8a89cb11b2a91241b9961cadec84212c28809f31fbde",
       "requirement_id": "REQ-E9E7125C79A5",
       "requirement_text": "- Commerce analytics SHALL keep post clicks, link clicks, basket clicks, affiliate clicks, orders, confirmed commission, and revenue distinct; rates SHALL be omitted unless linked numerator and denominator evidence exists.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
+      ],
+      "verification_method": "Revenue remains source-bound and unsupported click metrics remain unavailable; distinct click/basket/affiliate/order/commission evidence is not connected. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
       "applicability": "APPLICABLE",
@@ -562,23 +709,27 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48",
-      "final_state": "PARTIAL",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialGrowth/performanceWindows.ts: analytics supports 24h, 72h, 7d and 30d age windows; daily planning cites only sufficiently sampled, age-matched 24h/72h/7d cohorts and uses 7d as weekly review.",
-        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts: experiment actions retain 24h/72h/7d checkpoints without adding blocking creative guards."
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts: experiment actions retain 24h/72h/7d checkpoints without adding blocking creative guards.",
+        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
-      "implementation_status": "PARTIAL",
-      "next_action": "Inspect 24-hour, 72-hour, 7-day and weekly outcome evidence on the configured DEV Page when an authorized Page session is available; preserve unsupported outcomes as unknown.",
+      "implementation_status": "IMPLEMENTED",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "388ec84219fe7249d80ce8f1b46ed746a2d4c27acb337643be498c9e2cc1e5df",
       "requirement_id": "REQ-8D1E150062FF",
       "requirement_text": "- Continuous learning SHALL evaluate supported 24-hour, 72-hour, 7-day, and weekly outcomes, use results in later plans, and preserve room for new experiments without adding blocking creative guards.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
       "verification_evidence": [
-        "quick Vitest: 74 passed across 8 files; peak process-tree RSS 1,750,868 KiB; exit 0; source SHA 2613382e5360bed12b6db46b93b09c8e8e8fdf48; observed 2026-12-13T05:46:04Z"
+        "quick Vitest: 74 passed across 8 files; peak process-tree RSS 1,750,868 KiB; exit 0; source SHA 2613382e5360bed12b6db46b93b09c8e8e8fdf48; observed 2026-12-13T05:46:04Z",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
-      "verification_method": "Focused performance-window and daily-planning policy/service tests, including evidence coverage and missing-performance fallback."
+      "verification_method": "Focused tests cover 24h/72h/7d weekly evidence and carry experiment checkpoints into later plans without creative blocking. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
       "applicability": "APPLICABLE",
@@ -589,14 +740,18 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "705339389b87a5fecbc92368907f0890d73192e1",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/client/src/pages/SocialGrowth.tsx: Strategy & DNA now shows independent status, confidence, evidence windows, coverage, freshness, mapped source/field labels, and separately typed observed facts, hypotheses, and recommendations; strategy view exposes drama/character preferences and experiment allocation.",
-        "apps/web/client/src/locales/en/social.json and apps/web/client/src/locales/th/social.json: navigation, health, diagnostics, and product-free daily plan guidance are localized in English and Thai; internal source names and linked record IDs are not exposed."
+        "apps/web/client/src/locales/en/social.json and apps/web/client/src/locales/th/social.json: navigation, health, diagnostics, and product-free daily plan guidance are localized in English and Thai; internal source names and linked record IDs are not exposed.",
+        "apps/web/client/src/pages/SocialGrowth.tsx",
+        "apps/web/client/src/locales/th/social.json",
+        "apps/web/client/src/locales/en/social.json",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "Inspect the new summary and signal filters in an authenticated browser; record target Page source-data reconciliation separately under REQ-D438C511F617.",
+      "next_action": "No further implementation action for this tested behavior; real target-Page acceptance remains tracked separately.",
       "requirement_digest": "5acbed10de71f4e6b507996462ee99d96700f94310759663859652ee2f9b4014",
       "requirement_id": "REQ-1D26F453393E",
       "requirement_text": "- The existing `/social/growth` UI SHALL surface performance, data health, evidence gaps, opportunity rationale, strategy, and actionable daily plans in Thai and English using existing infrastructure.",
@@ -606,9 +761,10 @@
         "quick Vitest: 20 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,385,784 KiB; exit 0; source SHA 89e700504f0d5beae73c0834761dfc0f829ae63d; observed 2026-12-13T06:12:30Z",
         "quick Vitest: 21 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,362,852 KiB; elapsed 18.62s; exit 0; source SHA 705339389b87a5fecbc92368907f0890d73192e1; observed 2026-12-13T07:16:59Z",
         "Exact-SHA DEV release is DEPLOYED_VERIFIED on legacy-debian-dev; web and worker runtimes report SHA 705339389b87a5fecbc92368907f0890d73192e1 and are healthy.",
-        "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live."
+        "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live.",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
-      "verification_method": "Focused Social Growth UI tests cover the Page DNA and keyword signal summary, type filters, diagnostic evidence and recommendation navigation; locale parity and exact-SHA DEV bundle/runtime are checked."
+      "verification_method": "UI test and exact-SHA live route/asset checks prove the bilingual Page DNA and CSV workflow are deployed. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     },
     {
       "applicability": "APPLICABLE",
@@ -619,14 +775,18 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "705339389b87a5fecbc92368907f0890d73192e1",
+      "evidence_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
       "final_state": "PARTIAL",
       "implementation_evidence": [
         "Section 06 is deployed to the registered legacy-debian-dev target only; the immutable controller verified the web and worker runtime revisions, target health, and anonymous diagnostics denial. No social content was published and no paid media was created.",
-        "The latest UI visibility release and its runtime checks are recorded in specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-ui-visibility-runtime-2026-12-13.json."
+        "The latest UI visibility release and its runtime checks are recorded in specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-ui-visibility-runtime-2026-12-13.json.",
+        "apps/web/client/src/pages/SocialGrowth.tsx",
+        "apps/web/server/services/socialAnalyticsCsvImport.ts",
+        "apps/web/server/services/socialGrowthService.ts",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "Inspect the updated UI after a hard reload in an authenticated browser; then reconcile source/API data, available CSV, and verified production metadata for the configured DEV Page, preserve unknowns, and update this row with the observed result.",
+      "next_action": "In an authenticated Page session, import the authorized export and reconcile matched/unmatched rows, real post metrics, Meta API observations, and verified production metadata; record any remaining coverage and retain unsupported dimensions as Unknown.",
       "requirement_digest": "881761d64e9064d5f6f74288bda06b4a6d27f9acb6d08b04b3aae4d9b9d3c735",
       "requirement_id": "REQ-D438C511F617",
       "requirement_text": "- DEV acceptance SHALL reconcile source API data, available CSV exports, and verified production metadata for the target Page; implementation SHALL be tested and deployed only to the mapped `legacy-debian-dev` environment and SHALL NOT publish social content or create paid media to test.",
@@ -635,9 +795,10 @@
       "verification_evidence": [
         "Exact-SHA DEV release is DEPLOYED_VERIFIED on legacy-debian-dev; web and worker runtimes report SHA 705339389b87a5fecbc92368907f0890d73192e1 and are healthy.",
         "Public /login, /healthz, and /social/growth routes returned HTTP 200; the new UI JavaScript asset was served with its Page signal summary marker.",
-        "Authenticated browser rendering and target Page/API, available CSV, and verified production metadata reconciliation were NOT TESTED because no authenticated browser context or target Page data artifacts were available in this shell session. No social content or paid media was created. See specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-ui-visibility-acceptance-2026-12-13.json."
+        "Authenticated browser rendering and target Page/API, available CSV, and verified production metadata reconciliation were NOT TESTED because no authenticated browser context or target Page data artifacts were available in this shell session. No social content or paid media was created. See specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-ui-visibility-acceptance-2026-12-13.json.",
+        "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
-      "verification_method": "Verify exact-SHA legacy-debian-dev deployment and runtime, then reconcile target Page source API observations with available Facebook Professional Dashboard or Meta Business Suite CSV exports and verified production publishing metadata; confirm no social publishing or paid media side effects."
+      "verification_method": "Exact mapped DEV release, runtime health, route, and asset are verified. Authenticated target-Page CSV/API/production-metadata reconciliation was not tested because no authorized session or CSV was available. Exact-SHA focused tests and live runtime evidence are recorded in the linked evidence file."
     }
   ],
   "schema_version": 1,

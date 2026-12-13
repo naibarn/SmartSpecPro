@@ -23,9 +23,9 @@
     },
     "section-02-snapshot-lifecycle-and-csv-import": {
       "status": "checkpointed",
-      "next_action": "Implement Section 03: Page Strategy Profile, multi-dimensional DNA, unified verified/inferred content metadata, and deterministic performance cohorts. Preserve the live Page-token and real CSV reconciliation gaps.",
-      "checkpoint_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496",
-      "merged_main_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496"
+      "next_action": "After an authorized user opens /social/growth, import the Page export in Post performance and review matched rows, per-post results, content-format cohorts, publication-day trends, hashtags, and evidence-backed keywords; reconcile real Page API/CSV data and keep unsupported audience or commerce dimensions unknown.",
+      "checkpoint_sha": "44c0fa977a80d2172a8ac43ec7e30429c519d041",
+      "merged_main_sha": "d6e8348654556c2a5cfe36a73f27f719a892addf"
     },
     "section-03-strategy-dna-and-performance": {
       "status": "checkpointed",
@@ -50,9 +50,9 @@
     "section-06-growth-ui-dev-release-and-acceptance": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "next_action": "Inspect the visible Page signal summary and filters after hard-reloading the authenticated Social Growth page; then reconcile Page API, available CSV, and verified production metadata in an authorized session, preserving unknowns and confirming no social publishing or paid media side effects.",
-      "checkpoint_sha": "705339389b87a5fecbc92368907f0890d73192e1",
-      "merged_main_sha": "705339389b87a5fecbc92368907f0890d73192e1"
+      "next_action": "Use an authenticated session and the target Page CSV to complete real-data acceptance; verify Page API/source metadata and record remaining coverage or audience gaps without inventing metrics.",
+      "checkpoint_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+      "merged_main_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01"
     }
   },
   "pre_commit": {
@@ -64,18 +64,19 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-13T01:23:57.338833+00:00",
-  "generation": 24,
-  "updated_at": "2026-12-13T07:27:50.742477+00:00",
+  "generation": 30,
+  "updated_at": "2026-12-13T18:09:34.866152+00:00",
   "progress": {
     "active_section": "section-06-growth-ui-dev-release-and-acceptance",
-    "next_action": "Inspect the visible Page signal summary and filters after hard-reloading the authenticated Social Growth page; then reconcile Page API, available CSV, and verified production metadata in an authorized session, preserving unknowns and confirming no social publishing or paid media side effects.",
-    "merged_main_sha": "705339389b87a5fecbc92368907f0890d73192e1",
+    "next_action": "Use an authenticated session and the target Page CSV to complete real-data acceptance; verify Page API/source metadata and record remaining coverage or audience gaps without inventing metrics.",
+    "merged_main_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
     "gaps": [
       "Live token outcomes and actual post/video coverage, including any 95% target, remain unverified until a configured Page sync is observed.",
       "Actual authorized Meta Page sync and Facebook export CSV are not available in this session; live coverage, 95% target, and Dashboard reconciliation remain unverified.",
       "Retention-graph and Scene Timeline sources are not joined for Social Growth; the targeted source audit found no Page Growth retention observation or post-bound scene timeline read model.",
       "No verified audience-interest source or external-trend provider evidence is connected; AI keyword suggestions remain labeled hypotheses.",
-      "Commerce outcome and Drama Universe compatibility are not yet incorporated into product opportunity ranking."
+      "Commerce outcome and Drama Universe compatibility are not yet incorporated into product opportunity ranking.",
+      "Meta-discovered Page posts absent from app-owned social_posts remain outside the publishing-derived post inventory and age-checkpoint cohorts; CSV imports are shown separately and do not yet reconcile those identities into the app-owned post inventory."
     ],
     "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }
