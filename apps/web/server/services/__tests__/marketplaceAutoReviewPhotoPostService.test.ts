@@ -336,7 +336,7 @@ describe("Marketplace Auto Review Facebook Photo Post contract", () => {
       tenantId: TENANT_ID, userId: 41, runId: RUN_ID, pageId: 7,
       snapshot: {
         variant: "character_reference", caption: "Review caption", hashtags: [],
-        affiliateMode: "none", commercialDisclosure: "", allowNoAffiliate: true,
+        affiliateMode: "none", commercialDisclosure: "",
       },
     });
 

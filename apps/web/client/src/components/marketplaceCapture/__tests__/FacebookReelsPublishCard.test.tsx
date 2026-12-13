@@ -419,16 +419,17 @@ describe("FacebookReelsPublishCard", () => {
     }));
   });
 
-  it("requires explicit confirmation to publish without an affiliate link", () => {
+  it("publishes without an affiliate link when the user selects that option", () => {
     render(<FacebookReelsPublishCard runId="run-1" />);
     fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
     fireEvent.change(screen.getByLabelText("ตำแหน่ง Affiliate Link เดิม"), { target: { value: "none" } });
     const publish = screen.getByRole("button", { name: "เผยแพร่ Reel" });
-    expect(publish).toBeDisabled();
-    fireEvent.click(screen.getByLabelText("ยืนยันเผยแพร่โดยไม่ใส่ Affiliate link"));
     expect(publish).toBeEnabled();
+    expect(screen.queryByLabelText("ยืนยันเผยแพร่โดยไม่ใส่ Affiliate link")).not.toBeInTheDocument();
+    expect(screen.getByText(/โพสต์นี้จะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate/)).toBeInTheDocument();
     fireEvent.click(publish);
-    expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ snapshot: expect.objectContaining({ affiliateMode: "none", allowNoAffiliate: true }) }));
+    expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ snapshot: expect.objectContaining({ affiliateMode: "none" }) }));
+    expect(mocks.mutate.mock.calls[0][0].snapshot).not.toHaveProperty("allowNoAffiliate");
   });
 
   it("publishes product-inspired Reels without an affiliate link or affiliate comment", () => {
@@ -439,7 +440,7 @@ describe("FacebookReelsPublishCard", () => {
     const publish = screen.getByRole("button", { name: "เผยแพร่ Reel" });
     expect(publish).toBeEnabled();
     expect(screen.queryByLabelText("ยืนยันเผยแพร่โดยไม่ใส่ Affiliate link")).not.toBeInTheDocument();
-    expect(screen.getByText(/คอนเทนต์นี้เผยแพร่ได้โดยไม่ต้องใช้ Affiliate Link/)).toBeInTheDocument();
+    expect(screen.getByText(/โพสต์โหมดนี้ได้แม้ไม่มี Affiliate Link/)).toBeInTheDocument();
     fireEvent.click(publish);
 
     expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({
@@ -657,7 +658,7 @@ describe("FacebookReelsPublishCard", () => {
     expect(screen.getByRole("radio", { name: "ภาพอ้างอิงสินค้า" })).toBeChecked();
   });
 
-  it("enables Photo Post without disclosure after confirming no affiliate link", () => {
+  it("publishes Photo Post without an affiliate link when the user selects that option", () => {
     render(<FacebookReelsPublishCard
       runId="run-1"
       initialHashtags={["ออยล์เซรั่ม"]}
@@ -671,14 +672,14 @@ describe("FacebookReelsPublishCard", () => {
     expect(publish).toBeEnabled();
 
     fireEvent.change(screen.getByLabelText("ตำแหน่ง Affiliate Link เดิม"), { target: { value: "none" } });
-    expect(publish).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: "ยืนยันเผยแพร่โดยไม่ใส่ Affiliate link" }));
-
     expect(publish).toBeEnabled();
+    expect(screen.queryByLabelText("ยืนยันเผยแพร่โดยไม่ใส่ Affiliate link")).not.toBeInTheDocument();
+    expect(screen.getByText(/โพสต์นี้จะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate/)).toBeInTheDocument();
     fireEvent.click(publish);
     expect(mocks.photoMutate).toHaveBeenCalledWith(expect.objectContaining({
-      snapshot: expect.objectContaining({ affiliateMode: "none", allowNoAffiliate: true, commercialDisclosure: "" }),
+      snapshot: expect.objectContaining({ affiliateMode: "none", commercialDisclosure: "" }),
     }));
+    expect(mocks.photoMutate.mock.calls[0][0].snapshot).not.toHaveProperty("allowNoAffiliate");
   });
 
   it("refreshes Photo Post choices on tab entry and when the gallery changes", () => {

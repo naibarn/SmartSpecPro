@@ -145,6 +145,23 @@ describe("Auto Review Reel publishing from the final render", () => {
     }));
   });
 
+  it("publishes without an affiliate URL when the user selects no affiliate", async () => {
+    const { inserted } = mockPackage();
+
+    await expect(startMarketplaceAutoReviewReelsPublish({
+      ...publication,
+      snapshot: { ...publication.snapshot, affiliateMode: "none" },
+    })).resolves.toMatchObject({ postId: 15, jobId: "publish-job", status: "queued" });
+
+    expect(inserted).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: expect.objectContaining({
+        snapshot: expect.objectContaining({ affiliateMode: "none", affiliateUrl: null }),
+        affiliateLinkStatus: "none",
+      }),
+      contentLink: null,
+    }));
+  });
+
   it("still requires an affiliate URL for product-review Reels", async () => {
     mockPackage({ affiliate: [] });
 
