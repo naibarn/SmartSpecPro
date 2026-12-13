@@ -5,8 +5,8 @@
 - Lifecycle: `WORKING`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 27 unresolved of 27
-- Next action: Finish Section 03 remaining content metadata lineage and deterministic growth diagnostics; then implement Section 04 typed keyword/product evidence while keeping hashtag frequency separate from audience demand.
-- Manifest generation: 8
+- Next action: Continue Section 04 by auditing reusable commerce, audience-interest, and Drama Universe evidence; integrate sourced facts with regression coverage, then move to Section 05 page-centric planning.
+- Manifest generation: 12
 
 ## Source-declared status and relationship claims
 

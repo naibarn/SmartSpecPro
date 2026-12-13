@@ -26,14 +26,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4",
+    "expected_canonical_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
     "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
   },
   "continuation": {
-    "next_action": "Finish Section 03 remaining content metadata lineage and deterministic growth diagnostics; then implement Section 04 typed keyword/product evidence while keeping hashtag frequency separate from audience demand.",
+    "next_action": "Continue Section 04 by auditing reusable commerce, audience-interest, and Drama Universe evidence; integrate sourced facts with regression coverage, then move to Section 05 page-centric planning.",
     "next_ready_workunit": null,
     "reactivation_predicate": null,
-    "resume_point": null,
+    "resume_point": "section-04-keyword-and-product-opportunities: review product opportunity source joins and gaps after checkpoint 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -50,7 +50,7 @@
         "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
       }
     ],
-    "next_action": "Finish Section 03 remaining content metadata lineage and deterministic growth diagnostics; then implement Section 04 typed keyword/product evidence while keeping hashtag frequency separate from audience demand.",
+    "next_action": "Continue Section 04 by auditing reusable commerce, audience-interest, and Drama Universe evidence; integrate sourced facts with regression coverage, then move to Section 05 page-centric planning.",
     "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
     "residual_requirements": [
       "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider.",
@@ -94,7 +94,7 @@
     "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 8,
+  "generation": 12,
   "identity": {
     "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
     "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
@@ -116,7 +116,9 @@
       "48233b09d0e9b90f40ca2aeba7df01f6be1ea496",
       "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e",
       "68e3661b2740a357b95cf6720252b1cf3fc82633",
-      "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4"
+      "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4",
+      "1513c54de9d466b8d7e42896338ca31358a38a76",
+      "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1"
     ],
     "mapping": [],
     "source_paths": [
@@ -140,13 +142,13 @@
       "apps/web/server/services/__tests__/socialAnalyticsService.test.ts"
     ],
     "started": true,
-    "status": "IN_PROGRESS"
+    "status": "PARTIAL_INTEGRATED"
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4",
+    "canonical_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
     "integrated": true,
-    "integrated_at": "2026-12-13T03:49:33Z"
+    "integrated_at": "2026-12-13T05:00:28Z"
   },
   "lifecycle": {
     "current_state": "WORKING",
@@ -199,7 +201,7 @@
           "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
         }
       ],
-      "next_action": "Finish Section 03 remaining content metadata lineage and deterministic growth diagnostics; then implement Section 04 typed keyword/product evidence while keeping hashtag frequency separate from audience demand.",
+      "next_action": "Continue Section 04 by auditing reusable commerce, audience-interest, and Drama Universe evidence; integrate sourced facts with regression coverage, then move to Section 05 page-centric planning.",
       "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
       "residual_requirements": [
         "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider.",
@@ -243,6 +245,64 @@
     "reconciliation_confidence": {
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "value": "HIGH"
+    },
+    "requirements": {
+      "REQ-26537CE846D9": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L633"
+        ],
+        "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L633",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "apps/web/server/services/socialGrowth/pageContentKeywords.ts: typed publishing hashtags, verified content topics, knowledge-topic hypotheses, and age-matched performance by content format.",
+          "apps/web/server/services/socialGrowth/productIntelligence.ts: product matches use verified content topics and declared strategy; hashtag counts are production signals only; AI suggestions remain hypotheses.",
+          "apps/web/client/src/pages/SocialGrowth.tsx: term type, production frequency, age-matched performance, and unknown audience interest are shown separately."
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Connect real external-trend and audience-interest sources; keep audience interest unknown and trend claims absent until those sources provide evidence.",
+        "requirement_digest": "ddb4574ad8dbac6062b5ce17930975c6ce5d54b83ceb810522ecf8036c2180dc",
+        "requirement_id": "REQ-26537CE846D9",
+        "requirement_text": "- Keyword intelligence SHALL separate product-search terms, content topics, knowledge topics, publishing hashtags, audience interests, commerce opportunities, and externally evidenced trends. Hashtag frequency SHALL NOT stand in for audience demand.",
+        "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "quick Vitest: 52 passed across 7 files; peak process-tree RSS 1,779,380 KiB; elapsed 15.39s; exit 0; source SHA 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 (2026-12-13T04:59:07.911911Z)"
+        ],
+        "verification_method": "Focused tests for term taxonomy, same-age performance linkage, hashtag-by-format cohorts, no-hashtag research, and evidence labeling."
+      },
+      "REQ-2BA3FD1A0EC3": {
+        "applicability": "APPLICABLE",
+        "authority_refs": [
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L634"
+        ],
+        "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L634",
+        "blocker": null,
+        "current_relevance": "CURRENT",
+        "evidence_freshness": "FRESH",
+        "evidence_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
+        "final_state": "PARTIAL",
+        "implementation_evidence": [
+          "apps/web/server/services/socialGrowth/productIntelligence.ts: product opportunities include declared strategy, verified topic match, age-matched product-category performance, catalog status, production history, and a sample-gated category saturation rule.",
+          "apps/web/server/services/socialGrowthService.ts: category production share is derived from published posts; Section 04 can recommend reducing category output and creating non-commerce content.",
+          "apps/web/client/src/pages/SocialGrowth.tsx: production counts, audience-interest Unknown, age-matched views/sample, and saturation evidence are surfaced separately."
+        ],
+        "implementation_status": "PARTIAL",
+        "next_action": "Audit and join sourced commerce outcomes and Drama Universe compatibility; preserve Unknown where evidence is unavailable, then add real-data reconciliation.",
+        "requirement_digest": "5153f34da6a5faba0863237393f540b2926115baf0655464845a1b2ced9b10a4",
+        "requirement_id": "REQ-2BA3FD1A0EC3",
+        "requirement_text": "- Product opportunities SHALL combine strategy fit, audience and performance evidence, availability, saturation, production history, and experimentation opportunities; recommendations SHALL include non-commerce content when useful.",
+        "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "successor_mapping": [],
+        "verification_evidence": [
+          "quick Vitest: 52 passed across 7 files; peak process-tree RSS 1,779,380 KiB; elapsed 15.39s; exit 0; source SHA 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 (2026-12-13T04:59:07.911911Z)"
+        ],
+        "verification_method": "Focused product opportunity policy and service tests, including low-performing saturated-category recommendation and insufficient-sample behavior."
+      }
     }
   },
   "reconciliation": {
@@ -317,7 +377,7 @@
     "successor_or_supersession": "UNASSESSED"
   },
   "requirements_summary": {
-    "applicable": 0,
+    "applicable": 2,
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
@@ -326,7 +386,7 @@
     "unresolved": 27
   },
   "schema_version": 1,
-  "updated_at": "2026-12-13T04:14:26.818392Z",
+  "updated_at": "2026-12-13T05:06:17.390107Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -392,6 +452,31 @@
         },
         "result": "13 passed across 2 files; exit 0; no OOM, exit 137, or SIGKILL",
         "source_sha": "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4"
+      },
+      {
+        "at": "2026-12-13T04:23:53Z",
+        "command": "pnpm exec vitest run server/services/socialGrowth/performanceWindows.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts server/services/__tests__/socialGrowthDnaRefresh.service.test.ts server/services/__tests__/socialGrowthStrategyPersistence.test.ts shared/socialGrowth.test.ts server/routers/__tests__/marketplaceCapture.socialGrowthContext.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx server/services/__tests__/socialAnalyticsService.test.ts server/jobs/socialAnalyticsJob.test.ts",
+        "kind": "FOCUSED_WEB_TESTS",
+        "profile": "quick",
+        "resource_evidence": {
+          "child_process_maxrss_kb": 736068,
+          "collector": "Python resource.RUSAGE_CHILDREN"
+        },
+        "result": "51 passed across 9 files; exit 0; no OOM, exit 137, or SIGKILL",
+        "source_sha": "1513c54de9d466b8d7e42896338ca31358a38a76"
+      },
+      {
+        "at": "2026-12-13T04:59:07.911911Z",
+        "command": "pnpm exec vitest run server/services/socialGrowth/pageContentKeywords.test.ts server/services/socialGrowth/productIntelligence.test.ts server/services/socialGrowth/productIntelligence.service.test.ts server/services/socialGrowth/performanceWindows.test.ts server/services/__tests__/socialGrowthService.test.ts server/services/__tests__/socialGrowthPageReadModel.service.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx",
+        "kind": "FOCUSED_WEB_TESTS",
+        "profile": "quick",
+        "resource_evidence": {
+          "collector": "Python sampler of /proc process-tree VmRSS at 100ms intervals",
+          "elapsed_seconds": 15.39,
+          "peak_process_tree_rss_kb": 1779380
+        },
+        "result": "52 passed across 7 files; exit 0",
+        "source_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1"
       }
     ],
     "freshness": "FRESH",
@@ -399,7 +484,7 @@
       "quick",
       "package"
     ],
-    "sha": "b326e8d69e527506ca5ba0d3aa4ec8641c7617d4",
+    "sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
     "status": "PARTIAL",
     "task_regressions": []
   }

@@ -1,5 +1,5 @@
 {
-  "generation": 1,
+  "generation": 2,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -443,48 +443,60 @@
       "verification_method": "Determine from current implementation and applicable lifecycle obligations."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L633"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L633",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/pageContentKeywords.ts: typed publishing hashtags, verified content topics, knowledge-topic hypotheses, and age-matched performance by content format.",
+        "apps/web/server/services/socialGrowth/productIntelligence.ts: product matches use verified content topics and declared strategy; hashtag counts are production signals only; AI suggestions remain hypotheses.",
+        "apps/web/client/src/pages/SocialGrowth.tsx: term type, production frequency, age-matched performance, and unknown audience interest are shown separately."
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Connect real external-trend and audience-interest sources; keep audience interest unknown and trend claims absent until those sources provide evidence.",
       "requirement_digest": "ddb4574ad8dbac6062b5ce17930975c6ce5d54b83ceb810522ecf8036c2180dc",
       "requirement_id": "REQ-26537CE846D9",
       "requirement_text": "- Keyword intelligence SHALL separate product-search terms, content topics, knowledge topics, publishing hashtags, audience interests, commerce opportunities, and externally evidenced trends. Hashtag frequency SHALL NOT stand in for audience demand.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "quick Vitest: 52 passed across 7 files; peak process-tree RSS 1,779,380 KiB; elapsed 15.39s; exit 0; source SHA 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 (2026-12-13T04:59:07.911911Z)"
+      ],
+      "verification_method": "Focused tests for term taxonomy, same-age performance linkage, hashtag-by-format cohorts, no-hashtag research, and evidence labeling."
     },
     {
-      "applicability": "UNASSESSED",
+      "applicability": "APPLICABLE",
       "authority_refs": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L634"
       ],
       "authority_source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md#L634",
       "blocker": null,
-      "current_relevance": "UNASSESSED",
-      "evidence_freshness": "UNKNOWN",
-      "evidence_sha": null,
-      "final_state": "OPEN",
-      "implementation_evidence": [],
-      "implementation_status": "UNVERIFIED",
-      "next_action": "Assess current relevance, implementation mapping, and required evidence.",
+      "current_relevance": "CURRENT",
+      "evidence_freshness": "FRESH",
+      "evidence_sha": "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
+      "final_state": "PARTIAL",
+      "implementation_evidence": [
+        "apps/web/server/services/socialGrowth/productIntelligence.ts: product opportunities include declared strategy, verified topic match, age-matched product-category performance, catalog status, production history, and a sample-gated category saturation rule.",
+        "apps/web/server/services/socialGrowthService.ts: category production share is derived from published posts; Section 04 can recommend reducing category output and creating non-commerce content.",
+        "apps/web/client/src/pages/SocialGrowth.tsx: production counts, audience-interest Unknown, age-matched views/sample, and saturation evidence are surfaced separately."
+      ],
+      "implementation_status": "PARTIAL",
+      "next_action": "Audit and join sourced commerce outcomes and Drama Universe compatibility; preserve Unknown where evidence is unavailable, then add real-data reconciliation.",
       "requirement_digest": "5153f34da6a5faba0863237393f540b2926115baf0655464845a1b2ced9b10a4",
       "requirement_id": "REQ-2BA3FD1A0EC3",
       "requirement_text": "- Product opportunities SHALL combine strategy fit, audience and performance evidence, availability, saturation, production history, and experimentation opportunities; recommendations SHALL include non-commerce content when useful.",
       "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
       "successor_mapping": [],
-      "verification_evidence": [],
-      "verification_method": "Determine from current implementation and applicable lifecycle obligations."
+      "verification_evidence": [
+        "quick Vitest: 52 passed across 7 files; peak process-tree RSS 1,779,380 KiB; elapsed 15.39s; exit 0; source SHA 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 (2026-12-13T04:59:07.911911Z)"
+      ],
+      "verification_method": "Focused product opportunity policy and service tests, including low-performing saturated-category recommendation and insufficient-sample behavior."
     },
     {
       "applicability": "UNASSESSED",
