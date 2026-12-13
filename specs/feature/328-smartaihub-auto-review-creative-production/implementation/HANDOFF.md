@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `13`
-- Updated (UTC): `2026-12-13T10:06:52.247774+00:00`
+- State generation: `15`
+- Updated (UTC): `2026-12-13T12:48:30.092085+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/328-smartaihub-auto-review-creative-production/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `b6f25dad7640d20ccbafa5cbc8ef9c2183f10038`
+- Latest recorded merged Main SHA: `c9dcd2f55be17b8c667f0eef08dd746b09994eb4`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-06-surreal-character-attraction`
-- Next action: Complete AC-15–19 by adding a productless Auto Review path without a dummy SKU, then generate and inspect the four playable provider-rendered examples.
+- Next action: Have an authenticated user choose N/A from the existing Auto Review picker, verify the shared setup and workbench flow, then produce and inspect the remaining real rendered-video acceptance samples.
 
 ## Sections
 
@@ -22,7 +22,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-03-fidelity-and-creative | checkpointed | — | — | 7a59a7149 | aa5c776e629c431919a565e0348fbc58a1fdad7f | Implement remaining SKU, scale, label and full-video claim/evidence scan cases. |
 | section-04-performance-and-dev-proof | checkpointed | — | — | dcbe2ade3a | aa5c776e629c431919a565e0348fbc58a1fdad7f | Continue open SPEC-328 acceptance requirements; start with rendered-video claim/evidence coverage (AC-05). |
 | section-05-entertainment-led-commerce | in_progress | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | — | — | Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing. |
-| section-06-surreal-character-attraction | checkpointed | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | b6f25dad7640d20ccbafa5cbc8ef9c2183f10038 | b6f25dad7640d20ccbafa5cbc8ef9c2183f10038 | Complete AC-15–19 by adding a productless Auto Review path without a dummy SKU, then generate and inspect the four playable provider-rendered examples. |
+| section-06-surreal-character-attraction | checkpointed | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | c9dcd2f55be17b8c667f0eef08dd746b09994eb4 | c9dcd2f55be17b8c667f0eef08dd746b09994eb4 | Have an authenticated user choose N/A from the existing Auto Review picker, verify the shared setup and workbench flow, then produce and inspect the remaining real rendered-video acceptance samples. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
@@ -31,10 +31,10 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Direct Auto Review Reel/Photo and Affiliate comment compliance preflights are removed; complete remaining provider and route acceptance.
 - Six real-video examples and dev runtime inspection not yet evidenced.
 - Seven real rendered-video samples are not yet evidenced; record NOT TESTED until an authorized product/cast run reaches a playable private render.
-- Pure productless Auto Review is not supported by the required marketplace_auto_review_runs.productId FK and requires an owned schema/service integration path; do not create a dummy product.
 - Real provider-generated Surreal Comedy, narrator-led Fantasy/Sci-fi and natural-product Absurd Comedy renders have not been produced or inspected.
-- Pure productless Auto Review remains unsupported by the non-null marketplace_auto_review_runs.productId FK and product-truth service assumptions; implement the nullable path safely.
 - Real private renders for Surreal Comedy, narrator-led Fantasy/Sci-fi, natural-product Absurd Comedy and productless Attraction remain NOT TESTED.
+- Authenticated end-to-end user verification of selecting N/A through the existing Auto Review picker and reaching the shared workbench is pending.
+- Provider-rendered creative format samples remain NOT TESTED; focused tests and deployed assets are not rendered-video acceptance evidence.
 
 ## Resume
 
@@ -53,3 +53,11 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - A wider run against the currently dirty shared worktree reported failures across legacy Auto Review and UI tests. Those pending files were excluded from this scoped checkpoint; this does not establish full-suite acceptance.
 - No database schema or migration changes are included. Environment preflight passed; static migration layout is valid, while the checker does not verify the live database ledger.
 - The rendered-video format matrix remains `NOT TESTED` until private playable artifacts are produced and inspected. Automation tests prove stage advancement, not a real provider render.
+
+## 2026-12-13 — route N/A through the existing Auto Review workflow
+
+- Corrected the productless entry after review found that the dedicated N/A page duplicated a reduced setup flow. The Auto Review jobs page now offers `N/A` inside the existing product-selection picker, and `/marketplace/auto-review/new/N/A` resolves to the same setup page and job pipeline as regular products.
+- Removed the dedicated productless page and its route. The shared setup selects Visual Entertainment defaults, skips marketplace product lookups and product-image requirements for N/A, and continues to use existing Auto Review start, workbench and staged-video flow. `N/A` remains a sentinel; no dummy Marketplace SKU is created.
+- Integrated source: `c9dcd2f55be17b8c667f0eef08dd746b09994eb4`; deployment target `legacy-debian-dev`; release `smartspec-web-c9dcd2f55be17b8c667f0eef08dd746b09994eb4-e62c74370243`; receipt `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-c9dcd2f55be17b8c667f0eef08dd746b09994eb4-e62c74370243-947.json`.
+- Focused verification: 3 files, 33 tests passed. Runtime controller reported `DEPLOYED_VERIFIED`, health HTTP 200, and both `smartspec-web.service` and `smartspec-node-worker.service` running revision `c9dcd2f55be17b8c667f0eef08dd746b09994eb4`. Public homepage, Auto Review, N/A setup route and login shell returned HTTP 200; the existing picker and shared setup assets returned HTTP 200 and contain the expected N/A UI. The standalone page bundle reference is absent.
+- Authenticated click-through, job creation and provider-rendered video review remain pending user verification. This deployment confirms the deployed routes and assets, not the visual/video acceptance matrix.

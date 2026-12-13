@@ -47,9 +47,9 @@
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-section05-2026-12-13",
-      "next_action": "Complete AC-15–19 by adding a productless Auto Review path without a dummy SKU, then generate and inspect the four playable provider-rendered examples.",
-      "checkpoint_sha": "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038",
-      "merged_main_sha": "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038"
+      "next_action": "Have an authenticated user choose N/A from the existing Auto Review picker, verify the shared setup and workbench flow, then produce and inspect the remaining real rendered-video acceptance samples.",
+      "checkpoint_sha": "c9dcd2f55be17b8c667f0eef08dd746b09994eb4",
+      "merged_main_sha": "c9dcd2f55be17b8c667f0eef08dd746b09994eb4"
     }
   },
   "pre_commit": {
@@ -61,22 +61,22 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T03:29:55.228284+00:00",
-  "generation": 13,
-  "updated_at": "2026-12-13T10:06:52.247774+00:00",
+  "generation": 15,
+  "updated_at": "2026-12-13T12:48:30.092085+00:00",
   "progress": {
     "active_section": "section-06-surreal-character-attraction",
-    "next_action": "Complete AC-15–19 by adding a productless Auto Review path without a dummy SKU, then generate and inspect the four playable provider-rendered examples.",
-    "merged_main_sha": "b6f25dad7640d20ccbafa5cbc8ef9c2183f10038",
+    "next_action": "Have an authenticated user choose N/A from the existing Auto Review picker, verify the shared setup and workbench flow, then produce and inspect the remaining real rendered-video acceptance samples.",
+    "merged_main_sha": "c9dcd2f55be17b8c667f0eef08dd746b09994eb4",
     "gaps": [
       "AC-05 full rendered-video scan and evidence-backed repair remain unimplemented.",
       "Other AC rows remain partial; complete the publication, disclosure and end-to-end acceptance matrix.",
       "Direct Auto Review Reel/Photo and Affiliate comment compliance preflights are removed; complete remaining provider and route acceptance.",
       "Six real-video examples and dev runtime inspection not yet evidenced.",
       "Seven real rendered-video samples are not yet evidenced; record NOT TESTED until an authorized product/cast run reaches a playable private render.",
-      "Pure productless Auto Review is not supported by the required marketplace_auto_review_runs.productId FK and requires an owned schema/service integration path; do not create a dummy product.",
       "Real provider-generated Surreal Comedy, narrator-led Fantasy/Sci-fi and natural-product Absurd Comedy renders have not been produced or inspected.",
-      "Pure productless Auto Review remains unsupported by the non-null marketplace_auto_review_runs.productId FK and product-truth service assumptions; implement the nullable path safely.",
-      "Real private renders for Surreal Comedy, narrator-led Fantasy/Sci-fi, natural-product Absurd Comedy and productless Attraction remain NOT TESTED."
+      "Real private renders for Surreal Comedy, narrator-led Fantasy/Sci-fi, natural-product Absurd Comedy and productless Attraction remain NOT TESTED.",
+      "Authenticated end-to-end user verification of selecting N/A through the existing Auto Review picker and reaching the shared workbench is pending.",
+      "Provider-rendered creative format samples remain NOT TESTED; focused tests and deployed assets are not rendered-video acceptance evidence."
     ],
     "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }
