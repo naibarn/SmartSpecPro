@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `17`
-- Updated (UTC): `2026-12-13T13:08:03.534820+00:00`
+- State generation: `18`
+- Updated (UTC): `2026-12-13T13:37:51.272447+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/328-smartaihub-auto-review-creative-production/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `f504dcead0942624b03c1b479ecc1fd8a400a434`
+- Latest recorded merged Main SHA: `0bad290c3c9b90567ccd814b8b26e78b7b57d9c1`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-06-surreal-character-attraction`
-- Next action: Have an authenticated user verify N/A uses the existing Auto Review setup and confirm each Job shows its creation mode and tone; then generate and inspect the remaining real rendered-video acceptance samples.
+- Next action: Have an authenticated user verify the selected creation tone appears inside the Auto Review workbench content summary; then produce and inspect the remaining real rendered-video acceptance samples.
 
 ## Sections
 
@@ -22,7 +22,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-03-fidelity-and-creative | checkpointed | — | — | 7a59a7149 | aa5c776e629c431919a565e0348fbc58a1fdad7f | Implement remaining SKU, scale, label and full-video claim/evidence scan cases. |
 | section-04-performance-and-dev-proof | checkpointed | — | — | dcbe2ade3a | aa5c776e629c431919a565e0348fbc58a1fdad7f | Continue open SPEC-328 acceptance requirements; start with rendered-video claim/evidence coverage (AC-05). |
 | section-05-entertainment-led-commerce | in_progress | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | — | — | Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing. |
-| section-06-surreal-character-attraction | checkpointed | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | f504dcead0942624b03c1b479ecc1fd8a400a434 | f504dcead0942624b03c1b479ecc1fd8a400a434 | Have an authenticated user verify N/A uses the existing Auto Review setup and confirm each Job shows its creation mode and tone; then generate and inspect the remaining real rendered-video acceptance samples. |
+| section-06-surreal-character-attraction | checkpointed | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | 0bad290c3c9b90567ccd814b8b26e78b7b57d9c1 | 0bad290c3c9b90567ccd814b8b26e78b7b57d9c1 | Have an authenticated user verify the selected creation tone appears inside the Auto Review workbench content summary; then produce and inspect the remaining real rendered-video acceptance samples. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
@@ -42,7 +42,6 @@ on resume, reconcile recorded SHA values with Git/PR state.
 2. Check current Git HEAD, actual commits, worktree ownership and PR merge status.
 3. Recover any committed-but-unrecorded or merged-but-unrecorded work before replaying.
 4. Continue the next incomplete step; do not reset dirty files or re-open merged PRs.
-
 ## 2026-12-13 — concept confirmation and auto-continuation follow-up
 
 - Source baseline before this follow-up: `8aebac646d4183cf5c223a743a9a4da8556d7e43`.
@@ -69,3 +68,11 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Integrated source and deployed runtime revision: `f504dcead0942624b03c1b479ecc1fd8a400a434`. Release `smartspec-web-f504dcead0942624b03c1b479ecc1fd8a400a434-2e086304f070`, receipt `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-f504dcead0942624b03c1b479ecc1fd8a400a434-2e086304f070-948.json`.
 - Controller reported `DEPLOYED_VERIFIED`; web and Node worker both report the deployed revision, and runtime health is HTTP 200. The public Auto Review, Job Workbench, and navigator JavaScript assets returned HTTP 200; the delivered navigator bundle contains the selected-tone presentation.
 - Authenticated visual review by the user is still pending. This UI deployment does not establish the separate rendered-video acceptance matrix.
+
+
+## 2026-12-13 — show selected creation tone in the Auto Review workbench
+
+- The staged workbench summary above social-caption controls now displays the selected tone alongside its content mode. Checkpoint state resolves `emotionalDirection.primaryEmotion` first and falls back to legacy `referenceAnchors.reviewTone`; Auto and missing historical values receive explicit labels.
+- Focused verification: the new `StagedSocialCaptionComposer` selected-tone test passed. A full run of that file had 13 passing and 2 failing unrelated assertions for existing caption-required copy and per-image retry button count; these were not changed by this work.
+- Integrated revision and deployed runtime: `0bad290c3c9b90567ccd814b8b26e78b7b57d9c1`; release `smartspec-web-0bad290c3c9b90567ccd814b8b26e78b7b57d9c1-d61362a6a6be`; receipt `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-0bad290c3c9b90567ccd814b8b26e78b7b57d9c1-d61362a6a6be-950.json`.
+- Controller reported `DEPLOYED_VERIFIED`; web and Node worker both run the deployed revision and health is HTTP 200. Public Auto Review and Workbench assets return HTTP 200; `StagedCheckpointReviewSurface-B39MJP9M.js` contains the tone label. Authenticated user visual confirmation remains pending.

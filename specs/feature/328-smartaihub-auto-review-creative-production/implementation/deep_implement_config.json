@@ -47,9 +47,9 @@
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-section05-2026-12-13",
-      "next_action": "Have an authenticated user verify N/A uses the existing Auto Review setup and confirm each Job shows its creation mode and tone; then generate and inspect the remaining real rendered-video acceptance samples.",
-      "checkpoint_sha": "f504dcead0942624b03c1b479ecc1fd8a400a434",
-      "merged_main_sha": "f504dcead0942624b03c1b479ecc1fd8a400a434"
+      "next_action": "Have an authenticated user verify the selected creation tone appears inside the Auto Review workbench content summary; then produce and inspect the remaining real rendered-video acceptance samples.",
+      "checkpoint_sha": "0bad290c3c9b90567ccd814b8b26e78b7b57d9c1",
+      "merged_main_sha": "0bad290c3c9b90567ccd814b8b26e78b7b57d9c1"
     }
   },
   "pre_commit": {
@@ -61,12 +61,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T03:29:55.228284+00:00",
-  "generation": 17,
-  "updated_at": "2026-12-13T13:08:03.534820+00:00",
+  "generation": 18,
+  "updated_at": "2026-12-13T13:37:51.272447+00:00",
   "progress": {
     "active_section": "section-06-surreal-character-attraction",
-    "next_action": "Have an authenticated user verify N/A uses the existing Auto Review setup and confirm each Job shows its creation mode and tone; then generate and inspect the remaining real rendered-video acceptance samples.",
-    "merged_main_sha": "f504dcead0942624b03c1b479ecc1fd8a400a434",
+    "next_action": "Have an authenticated user verify the selected creation tone appears inside the Auto Review workbench content summary; then produce and inspect the remaining real rendered-video acceptance samples.",
+    "merged_main_sha": "0bad290c3c9b90567ccd814b8b26e78b7b57d9c1",
     "gaps": [
       "AC-05 full rendered-video scan and evidence-backed repair remain unimplemented.",
       "Other AC rows remain partial; complete the publication, disclosure and end-to-end acceptance matrix.",
