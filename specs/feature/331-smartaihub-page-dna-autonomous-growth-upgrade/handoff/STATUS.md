@@ -5,8 +5,8 @@
 - Lifecycle: `WORKING`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 27 unresolved of 27
-- Next action: Implement Section 03: Page Strategy Profile, multi-dimensional DNA, unified verified/inferred content metadata, and deterministic performance cohorts. Preserve the live Page-token and real CSV reconciliation gaps.
-- Manifest generation: 5
+- Next action: Continue Section 03: add evidence-backed dimensions for content metadata and deterministic, age-compatible comparisons over verified content series, products, and formats. Preserve unavailable values when sources or attribution links are missing.
+- Manifest generation: 6
 
 ## Source-declared status and relationship claims
 

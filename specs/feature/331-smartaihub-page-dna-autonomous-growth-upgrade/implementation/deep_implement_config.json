@@ -28,8 +28,10 @@
       "merged_main_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496"
     },
     "section-03-strategy-dna-and-performance": {
-      "status": "in_progress",
-      "next_action": "Audit existing Page DNA inputs, strategy/profile storage, content metadata lineage, performance queries, and focused tests; then implement declared identity and evidence-bound performance dimensions."
+      "status": "checkpointed",
+      "next_action": "Continue Section 03: add evidence-backed content metadata dimensions and deterministic age-compatible cohorts by verified series, product, and format; preserve Unknown where evidence is missing.",
+      "checkpoint_sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e",
+      "merged_main_sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e"
     }
   },
   "pre_commit": {
@@ -41,15 +43,16 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-13T01:23:57.338833+00:00",
-  "generation": 8,
-  "updated_at": "2026-12-13T02:58:43.308528+00:00",
+  "generation": 10,
+  "updated_at": "2026-12-13T03:27:56.007189+00:00",
   "progress": {
     "active_section": "section-03-strategy-dna-and-performance",
-    "next_action": "Audit existing Page DNA inputs, strategy/profile storage, content metadata lineage, performance queries, and focused tests; then implement declared identity and evidence-bound performance dimensions.",
-    "merged_main_sha": "48233b09d0e9b90f40ca2aeba7df01f6be1ea496",
+    "next_action": "Continue Section 03: add evidence-backed content metadata dimensions and deterministic age-compatible cohorts by verified series, product, and format; preserve Unknown where evidence is missing.",
+    "merged_main_sha": "f7c6a0d68f84cf43d8ec1edecd9f5ac7f008401e",
     "gaps": [
       "Live token outcomes and actual post/video coverage, including any 95% target, remain unverified until a configured Page sync is observed.",
-      "Actual authorized Meta Page sync and Facebook export CSV are not available in this session; live coverage, 95% target, and Dashboard reconciliation remain unverified."
+      "Actual authorized Meta Page sync and Facebook export CSV are not available in this session; live coverage, 95% target, and Dashboard reconciliation remain unverified.",
+      "Retention-graph and Scene Timeline sources are not joined for Social Growth; the targeted source audit found no Page Growth retention observation or post-bound scene timeline read model."
     ]
   }
 }
