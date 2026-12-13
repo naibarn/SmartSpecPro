@@ -280,6 +280,30 @@ describe("Social Growth audience performance windows", () => {
     ).toBe(false);
   });
 
+  it("builds a separate 72h age window for weekly planning evidence", () => {
+    const asOf = new Date("2026-12-10T12:00:00.000Z");
+    const windows = buildSocialGrowthAgeWindowPerformance(
+      [{ providerPostId: "post-72h", publishedAt: "2026-12-07T12:00:00.000Z" }],
+      [{
+        providerPostId: "post-72h",
+        publishedAt: "2026-12-07T12:00:00.000Z",
+        capturedAt: "2026-12-10T12:00:00.000Z",
+        ageCheckpoint: "72h",
+        metrics: { post_media_view: { value: 75, status: "available" } },
+      }],
+      asOf
+    );
+
+    expect(windows.find(window => window.targetAgeDays === 3)).toMatchObject({
+      targetAgeDays: 3,
+      minAgeHours: 71,
+      maxAgeHours: 73,
+      eligiblePosts: 1,
+      snapshotPosts: 1,
+      metrics: { views: { median: 75, sampleCount: 1 } },
+    });
+  });
+
   it("caps values per dimension without dropping dimensions with fewer values", () => {
     const cohorts = buildSocialGrowthPerformanceCohorts(
       [

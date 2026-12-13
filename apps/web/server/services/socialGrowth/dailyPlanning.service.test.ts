@@ -348,6 +348,187 @@ describe("Social Growth daily planning service", () => {
     });
   });
 
+  it("creates a mixed multi-day plan from Page strategy and age-matched performance", async () => {
+    const days = ["2026-12-11", "2026-12-12", "2026-12-13"].map(date => ({
+      ...coverageDay,
+      date,
+    }));
+    const plan = {
+      id: "plan-mixed",
+      tenantId: "tenant-a",
+      pageId: 7,
+      requestedByUserId: 21,
+      startDate: "2026-12-11",
+      horizonDays: 2,
+      timezone: "Asia/Bangkok",
+      timezoneSource: "connection",
+      sourceFreshnessJson: {
+        analytics: "fresh",
+        catalog: "fresh",
+        capturedAt: "2026-12-10T17:30:00.000Z",
+        coverage: days,
+      },
+      sourceDigest: "digest-mixed",
+      requestId: "request-mixed",
+      generatedAt: new Date("2026-12-10T17:30:00.000Z"),
+    };
+    const page = pageResult();
+    mocks.getPage.mockResolvedValue({
+      ...page,
+      coverage: days,
+      contentMemory: {
+        items: [{
+          socialPostId: 42,
+          productId: null,
+          contentTopic: "sleep routines",
+          contentMode: "tips_knowledge",
+          provenance: {
+            contentTopic: "source_fact",
+            durationSeconds: "source_fact",
+            publishHourLocal: "source_fact",
+          },
+          creativeMetadata: {
+            presentationStyle: "mini drama",
+            narrativeApproach: "short story",
+            durationSeconds: 42,
+            publishHourLocal: 20,
+          },
+        }],
+      },
+      dna: {
+        observed: {
+          performanceCohorts: [{
+            dimension: "contentMode",
+            value: "tips_knowledge",
+            provenance: "source_fact",
+            targetAgeDays: 3,
+            eligiblePosts: 4,
+            coverage: 0.75,
+            metrics: { views: { median: 120, sampleCount: 3 } },
+          }],
+        },
+      },
+      growthStrategy: {
+        origin: "user_edited",
+        strategy: {
+          contentModeDistribution: { product_inspired: 0.6, tips_knowledge: 0.4 },
+          seriesPreferences: ["River Town Stories"],
+          characterPreferences: ["Host A"],
+          growthCommerceWeighting: { growth: 70, commerce: 30 },
+          contentMixPreferences: { general_knowledge: 0.7, product_tie_in: 0.3 },
+          contentObjectives: ["general_knowledge"],
+          primaryContentCategories: ["daily wellness"],
+          preferredPresentationStyles: ["mini drama", "host-led explainer"],
+          preferredContentTypes: ["short story", "practical lesson"],
+          dramaUniverse: "River Town Stories",
+          experimentalContentAllocationPercent: 15,
+        },
+      },
+    });
+    mocks.listProductOpportunities.mockResolvedValue([product]);
+    const actionRows = [
+      actionRow({ id: "plan-product", planId: "plan-mixed", localDate: days[0]!.date }),
+      actionRow({
+        id: "plan-growth-1",
+        planId: "plan-mixed",
+        localDate: days[1]!.date,
+        productId: null,
+        recommendedContentJson: {
+          ...actionContent,
+          contentObjective: "product_free_growth_content",
+          productName: null,
+          creativePlan: {
+            contentType: "general_knowledge",
+            topic: "sleep routines",
+            presentationStyle: "mini drama",
+            narrativeApproach: "short story",
+            hook: "Open with a question about sleep routines.",
+            dramaUniverse: "River Town Stories",
+            durationSeconds: 42,
+            publishHourLocal: 20,
+            experiment: {
+              id: "experiment-1",
+              hypothesis: "Test a mini drama format.",
+              allocationPercent: 15,
+              checkpoints: ["24h", "72h", "7d"],
+            },
+          },
+        },
+        evidenceJson: [
+          { source: "verified_page_content_topic", topic: "sleep routines", provenance: "source_fact", sourceId: 42 },
+          { source: "age_matched_page_performance", checkpoint: "72h", medianViews: 120, sampleCount: 3 },
+        ],
+      }),
+      actionRow({
+        id: "plan-growth-2",
+        planId: "plan-mixed",
+        localDate: days[2]!.date,
+        productId: null,
+        recommendedContentJson: {
+          ...actionContent,
+          contentObjective: "product_free_growth_content",
+          productName: null,
+          creativePlan: {
+            contentType: "general_knowledge",
+            topic: "daily wellness",
+            presentationStyle: "host-led explainer",
+            narrativeApproach: "practical lesson",
+            hook: "Open with a question about daily wellness.",
+            dramaUniverse: "River Town Stories",
+            durationSeconds: 42,
+            publishHourLocal: 20,
+            experiment: null,
+          },
+        },
+        evidenceJson: [{ source: "page_growth_strategy", origin: "user_edited" }],
+      }),
+    ];
+    const db = createDb(
+      [
+        [],
+        [{ maxPreparationsPerDay: 1 }],
+        [],
+        [],
+        [],
+        [],
+        [],
+        actionRows,
+      ],
+      [[plan], [{ id: "created-product" }], [], [{ id: "created-growth-1" }], [], [{ id: "created-growth-2" }], [], []]
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    const result = await generateSocialGrowthDailyPlan({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+      requestId: "request-mixed",
+      horizonDays: 2,
+    });
+
+    const persistedActions = db.insertedValues.filter(value =>
+      (value as Record<string, unknown>).actionType === "create_content"
+    ) as Array<Record<string, unknown>>;
+    expect(persistedActions).toHaveLength(3);
+    expect(persistedActions.filter(action => action.productId === null)).toHaveLength(2);
+    expect(persistedActions[1]?.recommendedContentJson).toMatchObject({
+      contentObjective: "product_free_growth_content",
+      creativePlan: {
+        topic: "daily wellness",
+        dramaUniverse: "River Town Stories",
+        durationSeconds: 42,
+        publishHourLocal: 20,
+        experiment: { checkpoints: ["24h", "72h", "7d"] },
+      },
+    });
+    expect(persistedActions.flatMap(action => action.evidenceJson as Array<Record<string, unknown>>)).toContainEqual(expect.objectContaining({
+      source: "age_matched_page_performance",
+      checkpoint: "72h",
+      sampleCount: 3,
+    }));
+    expect(result.actions.filter(action => action.contentObjective === "product_free_growth_content")).toHaveLength(2);
+  });
+
   it("fills remaining daily product slots when a prior plan already has one active item", async () => {
     const currentCoverage = { ...coverageDay, planned: 9 };
     const products = Array.from({ length: 10 }, (_, index) => ({
@@ -472,6 +653,51 @@ describe("Social Growth daily planning service", () => {
         payloadDigest,
       }),
     });
+  });
+
+  it("allows accepting a product-free growth recommendation without product lookup", async () => {
+    const current = actionRow({
+      productId: null,
+      recommendedContentJson: {
+        ...actionContent,
+        contentObjective: "product_free_growth_content",
+        productName: null,
+      },
+    });
+    const updated = actionRow({
+      productId: null,
+      state: "accepted",
+      acceptedAt: new Date("2026-12-10T17:30:00.000Z"),
+      updatedAt: new Date("2026-12-10T17:30:00.001Z"),
+      recommendedContentJson: {
+        ...actionContent,
+        contentObjective: "product_free_growth_content",
+        productName: null,
+      },
+    });
+    const db = createDb(
+      [[{ pageId: 7 }], [current], []],
+      [[], []],
+      [[updated]]
+    );
+    mocks.getDb.mockReturnValue(db);
+
+    const result = await updateSocialGrowthDailyAction({
+      tenantId: "tenant-a",
+      userId: 21,
+      actionId: "action-1",
+      requestId: "accept-product-free-1",
+      decision: "accepted",
+      expectedUpdatedAt: current.updatedAt.toISOString(),
+    });
+
+    expect(result).toMatchObject({
+      state: "accepted",
+      productId: null,
+      contentObjective: "product_free_growth_content",
+    });
+    expect(mocks.listProductOpportunities).not.toHaveBeenCalled();
+    expect(db.updatedValues[0]).toMatchObject({ state: "accepted", productId: null });
   });
 
   it("rejects reuse of an action request id when the decision payload changes", async () => {

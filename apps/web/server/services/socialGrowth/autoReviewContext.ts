@@ -151,6 +151,7 @@ export async function resolveSocialGrowthAutoReviewContext(input: {
   const contentObjective = [
     "new_product_test",
     "product_angle_rotation",
+    "product_free_growth_content",
     "coverage_gap",
     "continue_existing_work",
     "reconcile_existing_work",
@@ -178,7 +179,7 @@ export async function resolveSocialGrowthAutoReviewContext(input: {
     contentKeywords: rawKeywords,
     creativeDirection: direction,
     pageStrategy:
-      page.growthStrategy.origin === "user_edited"
+      page.growthStrategy?.origin === "user_edited"
         ? page.growthStrategy.strategy
         : undefined,
   });

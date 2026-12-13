@@ -914,6 +914,7 @@ export default function SocialGrowth() {
               contentObjective: overrideObjective as
                 | "new_product_test"
                 | "product_angle_rotation"
+                | "product_free_growth_content"
                 | "coverage_gap"
                 | "continue_existing_work"
                 | "reconcile_existing_work",
@@ -1958,7 +1959,7 @@ export default function SocialGrowth() {
                                     );
                                     const ready = approvableActionIds.length;
                                     const needsReview = dayActions.filter(action =>
-                                      action.productId &&
+                                      (action.productId || action.contentObjective === "product_free_growth_content") &&
                                       action.contentObjective !== "coverage_gap" &&
                                       !action.sourceRefs.some(source => source.sourceType === "auto_review_run") &&
                                       !["skipped", "completed"].includes(action.state)
@@ -1975,7 +1976,9 @@ export default function SocialGrowth() {
                                       products: dayActions
                                         .filter(action => action.productId)
                                         .map(action => action.productName ?? t("growth.valueUnknown"))
-                                        .join(", ") || t("growth.dailyPlan.noMatchingProduct"),
+                                        .join(", ") || (dayActions.some(action => action.contentObjective === "product_free_growth_content")
+                                          ? t("growth.dailyPlan.productFree")
+                                          : t("growth.dailyPlan.noMatchingProduct")),
                                       coverage: t("growth.dailyPlan.dayApprovalCounts", { ready, linked, gap, needsReview }),
                                       readyCount: ready,
                                       canApprove: ready > 0,
@@ -2050,8 +2053,10 @@ export default function SocialGrowth() {
                                     date: formatDate(action.localDate),
                                     product:
                                       action.productName ||
-                                      (action.contentObjective === "coverage_gap"
-                                        ? t("growth.dailyPlan.noMatchingProduct")
+                                      (action.contentObjective === "product_free_growth_content"
+                                        ? t("growth.dailyPlan.productFree")
+                                        : action.contentObjective === "coverage_gap"
+                                          ? t("growth.dailyPlan.noMatchingProduct")
                                         : action.contentObjective === "continue_existing_work" || action.contentObjective === "reconcile_existing_work"
                                           ? t("growth.dailyPlan.existingWork")
                                           : t("growth.valueUnknown")),
@@ -2067,6 +2072,21 @@ export default function SocialGrowth() {
                                         action.emotionalTone,
                                         action.storyStructure,
                                         action.contentAngle,
+                                        action.creativePlan?.contentType,
+                                        action.creativePlan?.topic,
+                                        action.creativePlan?.presentationStyle,
+                                        action.creativePlan?.narrativeApproach,
+                                        action.creativePlan?.hook,
+                                        action.creativePlan?.dramaUniverse,
+                                        action.creativePlan?.durationSeconds == null
+                                          ? null
+                                          : `${action.creativePlan.durationSeconds}s`,
+                                        action.creativePlan?.publishHourLocal == null
+                                          ? null
+                                          : `${String(action.creativePlan.publishHourLocal).padStart(2, "0")}:00`,
+                                        action.creativePlan?.experiment
+                                          ? `${action.creativePlan.experiment.allocationPercent}% · ${action.creativePlan.experiment.checkpoints.join("/")}`
+                                          : null,
                                         ...(action.seriesPreferences ?? []).map(series => t("growth.dailyPlan.seriesPreference", { series })),
                                         ...(action.characterPreferences ?? []).map(character => t("growth.dailyPlan.characterPreference", { character })),
                                         ...(action.characterReferences ?? []).map(character => t("growth.dailyPlan.characterReference", { character })),
@@ -2162,7 +2182,7 @@ export default function SocialGrowth() {
                                   value={selectedPlanAction?.id ?? ""}
                                   options={planActions.map(action => ({
                                     value: action.id,
-                                    label: `${formatDate(action.localDate)} · ${action.productName || (action.contentObjective === "coverage_gap" ? t("growth.dailyPlan.noMatchingProduct") : t("growth.valueUnknown"))} · ${t(`growth.dailyPlan.actionState.${action.state}`)}`,
+                                    label: `${formatDate(action.localDate)} · ${action.productName || (action.contentObjective === "product_free_growth_content" ? t("growth.dailyPlan.productFree") : action.contentObjective === "coverage_gap" ? t("growth.dailyPlan.noMatchingProduct") : t("growth.valueUnknown"))} · ${t(`growth.dailyPlan.actionState.${action.state}`)}`,
                                   }))}
                                   onChange={setSelectedPlanActionId}
                                 />
@@ -2316,6 +2336,7 @@ export default function SocialGrowth() {
                                         options={[
                                           "new_product_test",
                                           "product_angle_rotation",
+                                          "product_free_growth_content",
                                           "coverage_gap",
                                           "continue_existing_work",
                                           "reconcile_existing_work",

@@ -487,7 +487,7 @@ describe("social growth daily planning policy", () => {
     expect(new Set(productActions.map(action => action.productId)).size).toBe(9);
   });
 
-  it("shows an explicit product gap instead of recommending unrelated or unknown products", () => {
+  it("keeps a product-free growth suggestion actionable when no product matches", () => {
     if (!policy.buildSocialGrowthDailyActionDrafts) return;
     const actions = policy.buildSocialGrowthDailyActionDrafts({
       pageId: 10,
@@ -522,18 +522,139 @@ describe("social growth daily planning policy", () => {
       targetPostsPerDay: 2,
     });
 
-    expect(actions).toHaveLength(1);
+    expect(actions).toHaveLength(2);
+    expect(actions.every(action => action.productId === null)).toBe(true);
+    expect(actions.every(action => action.contentObjective === "product_free_growth_content")).toBe(true);
     expect(actions[0]).toMatchObject({
       actionType: "create_content",
       productId: null,
       productName: null,
-      contentObjective: "coverage_gap",
-      contentKeywords: ["ตกแต่งบ้าน", "คริสต์มาส"],
-      nextSteps: ["search_matching_products"],
+      contentObjective: "product_free_growth_content",
+      contentKeywords: [],
+      confidence: "low",
+      nextSteps: ["review_recommendation", "create_content_manually"],
     });
-    expect(actions[0].evidence).toContainEqual(expect.objectContaining({
-      source: "page_keyword_coverage_gap",
-      missingPosts: 2,
+    expect(actions[0].contentKeywords).not.toContain("ตกแต่งบ้าน");
+  });
+
+  it("mixes declared growth content with product posts and carries age-matched experiments", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const days = ["2026-12-11", "2026-12-12", "2026-12-13"].map(date => ({
+      date,
+      planned: 0,
+      production: 0,
+      scheduledVerified: 0,
+      scheduledUnverified: 0,
+      readyToPublish: 0,
+      videoReady: 0,
+      published: 0,
+      missing: 1,
+      unknown: 0,
+    }));
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: days,
+      products: [{
+        productId: "verified-product",
+        productName: "Verified product",
+        pageState: "new_to_page",
+        recommendation: "try_new_product",
+        suitability: "strong_match",
+        matchingPageTerms: ["Verified product"],
+        control: { state: "active" },
+        catalogStatus: "active",
+      }],
+      existingWork: [],
+      modeDistribution: { product_inspired: 0.6, tips_knowledge: 0.4 },
+      recentContent: [],
+      strategy: {
+        origin: "user_edited",
+        growthCommerceWeighting: { growth: 70, commerce: 30 },
+        contentObjectives: ["general_knowledge"],
+        contentMixPreferences: { general_knowledge: 0.7, product_tie_in: 0.3 },
+        preferredPresentationStyles: ["mini drama", "host-led explainer"],
+        preferredContentTypes: ["short story", "practical lesson"],
+        dramaUniverse: "River Town Stories",
+        primaryContentCategories: ["daily wellness"],
+        experimentalContentAllocationPercent: 20,
+      },
+      verifiedContentTopics: ["sleep routines"],
+      verifiedContentTopicEvidence: [{ topic: "sleep routines", provenance: "source_fact", sourceId: 42 }],
+      performanceCohorts: [
+        {
+          dimension: "contentMode",
+          value: "tips_knowledge",
+          provenance: "source_fact",
+          targetAgeDays: 1,
+          eligiblePosts: 4,
+          coverage: 0.75,
+          metrics: { views: { median: 60, sampleCount: 3 } },
+        },
+        {
+          dimension: "contentMode",
+          value: "tips_knowledge",
+          provenance: "source_fact",
+          targetAgeDays: 3,
+          eligiblePosts: 4,
+          coverage: 0.75,
+          metrics: { views: { median: 120, sampleCount: 3 } },
+        },
+        {
+          dimension: "contentMode",
+          value: "tips_knowledge",
+          provenance: "source_fact",
+          targetAgeDays: 7,
+          eligiblePosts: 4,
+          coverage: 0.75,
+          metrics: { views: { median: 180, sampleCount: 3 } },
+        },
+      ],
+      keywordsByProduct: {},
+      targetPostsPerDay: 1,
+      analyticsFreshness: "unknown",
+    });
+
+    const freeActions = actions.filter(action => action.contentObjective === "product_free_growth_content");
+    expect(actions).toHaveLength(3);
+    expect(freeActions).toHaveLength(2);
+    expect(actions.map(action => action.contentMode).filter(Boolean)).toEqual(expect.arrayContaining(["product_inspired", "tips_knowledge"]));
+    expect(freeActions[0]).toMatchObject({
+      productId: null,
+      confidence: "medium",
+      creativePlan: {
+        topic: "sleep routines",
+        contentType: "general_knowledge",
+        dramaUniverse: "River Town Stories",
+        experiment: {
+          allocationPercent: 20,
+          checkpoints: ["24h", "72h", "7d"],
+        },
+      },
+    });
+    expect(freeActions[0].evidence).toContainEqual(expect.objectContaining({
+      source: "verified_page_content_topic",
+      topic: "sleep routines",
+      provenance: "source_fact",
+      sourceId: 42,
+    }));
+    expect(freeActions[0].evidence).toContainEqual(expect.objectContaining({
+      source: "age_matched_page_performance",
+      checkpoint: "24h",
+      medianViews: 60,
+    }));
+    expect(freeActions[0].evidence).toContainEqual(expect.objectContaining({
+      source: "age_matched_page_performance",
+      checkpoint: "72h",
+      sampleCount: 3,
+      medianViews: 120,
+      interpretation: "observational; does not establish causation",
+    }));
+    expect(freeActions[0].evidence).toContainEqual(expect.objectContaining({
+      source: "age_matched_page_performance",
+      checkpoint: "7d",
+      medianViews: 180,
     }));
   });
 

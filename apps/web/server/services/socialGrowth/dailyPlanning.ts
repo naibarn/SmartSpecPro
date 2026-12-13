@@ -134,6 +134,19 @@ function actionView(row: ActionRow): SocialGrowthDailyAction {
     characterPreferences: Array.isArray(content.characterPreferences)
       ? content.characterPreferences.filter((value): value is string => typeof value === "string")
       : [],
+    creativePlan: content.creativePlan && typeof content.creativePlan === "object"
+      ? content.creativePlan as SocialGrowthDailyAction["creativePlan"]
+      : {
+          contentType: null,
+          topic: null,
+          presentationStyle: null,
+          narrativeApproach: null,
+          hook: null,
+          dramaUniverse: null,
+          durationSeconds: null,
+          publishHourLocal: null,
+          experiment: null,
+        },
     sourceRefs: Array.isArray(row.sourceRefsJson) ? row.sourceRefsJson as SocialGrowthDailyAction["sourceRefs"] : [],
     evidence: Array.isArray(row.evidenceJson) ? row.evidenceJson as Array<Record<string, unknown>> : [],
     confidence: row.confidence as "high" | "medium" | "low",
@@ -541,6 +554,7 @@ function actionContent(draft: ReturnType<typeof buildSocialGrowthDailyActionDraf
     characterReferences: draft.characterReferences,
     seriesPreferences: draft.seriesPreferences,
     characterPreferences: draft.characterPreferences,
+    creativePlan: draft.creativePlan,
     nextSteps: draft.nextSteps,
   };
 }
@@ -653,6 +667,13 @@ export async function generateSocialGrowthDailyPlan(input: {
     capturedAt: now.toISOString(),
     coverage: coverage.map(day => ({ ...day })),
   };
+  const verifiedContentTopicEvidence = page.contentMemory.items.flatMap(item => {
+    const provenance = item.provenance?.contentTopic;
+    return item.contentTopic && (provenance === "source_fact" || provenance === "user_override")
+      ? [{ topic: item.contentTopic, provenance, sourceId: item.socialPostId }]
+      : [];
+  });
+  const verifiedContentTopics = Array.from(new Set(verifiedContentTopicEvidence.map(item => item.topic)));
   const sourceDigest = stableDigest({
     pageId: input.pageId,
     startDate,
@@ -661,6 +682,9 @@ export async function generateSocialGrowthDailyPlan(input: {
     pageHashtags,
     seriesPreferences: page.growthStrategy.strategy.seriesPreferences,
     characterPreferences: page.growthStrategy.strategy.characterPreferences,
+    strategy: page.growthStrategy,
+    performanceCohorts: page.dna?.observed?.performanceCohorts ?? [],
+    verifiedContentTopicEvidence,
     timezone,
     freshness: sourceFreshness,
     coverage,
@@ -676,15 +700,32 @@ export async function generateSocialGrowthDailyPlan(input: {
     coverage,
     products: productResult,
     existingPlanActions: activeActions
-      .filter(action => action.actionType === "create_content" && action.productId)
-      .map(action => ({ localDate: action.localDate, productId: action.productId! })),
+      .filter(action => action.actionType === "create_content")
+      .map(action => ({ localDate: action.localDate, productId: action.productId })),
     existingWork,
     modeDistribution: page.growthStrategy.strategy.contentModeDistribution,
-    recentContent: page.contentMemory.items,
+    recentContent: page.contentMemory.items.map(item => ({
+      ...item,
+      presentationStyle: item.creativeMetadata?.presentationStyle ?? null,
+      narrativeApproach: item.creativeMetadata?.narrativeApproach ?? null,
+      durationSeconds: item.provenance?.durationSeconds === "source_fact"
+        ? item.creativeMetadata?.durationSeconds ?? null
+        : null,
+      publishHourLocal: item.provenance?.publishHourLocal === "source_fact"
+        ? item.creativeMetadata?.publishHourLocal ?? null
+        : null,
+    })),
+    strategy: {
+      origin: page.growthStrategy.origin,
+      ...page.growthStrategy.strategy,
+    },
+    verifiedContentTopics,
+    verifiedContentTopicEvidence,
+    performanceCohorts: page.dna?.observed?.performanceCohorts ?? [],
     seriesPreferences: page.growthStrategy.strategy.seriesPreferences,
     characterPreferences: page.growthStrategy.strategy.characterPreferences,
-    keywordsByProduct: keywordData.keywordsByProduct,
     pageHashtags,
+    keywordsByProduct: keywordData.keywordsByProduct,
     targetPostsPerDay,
     keywordEvidenceByProduct: keywordData.evidenceByProduct,
     analyticsFreshness: page.page.readiness?.analyticsFreshness ?? "unknown",
@@ -901,6 +942,10 @@ export async function updateSocialGrowthDailyAction(input: {
     if (input.decision === "continue_existing_work" && !row.sourceRefsJson.length) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "No linked work is available to continue" });
     }
+    const content = object(row.recommendedContentJson);
+    const effectiveObjective = input.decision === "overridden"
+      ? input.override?.contentObjective ?? String(content.contentObjective ?? "coverage_gap")
+      : String(content.contentObjective ?? "coverage_gap");
     let productId = row.productId;
     if (input.decision === "overridden" && input.override?.productId !== undefined) {
       productId = input.override.productId;
@@ -919,15 +964,18 @@ export async function updateSocialGrowthDailyAction(input: {
     }
     if (["accepted", "overridden"].includes(input.decision) && row.actionType === "create_content") {
       if (!productId) {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A matching product is required before accepting a content recommendation." });
-      }
-      const opportunities = await listSocialGrowthProductOpportunities({ tenantId: input.tenantId, userId: input.userId, pageId: page.page.pageId });
-      const candidate = opportunities.find(item => item.productId === productId);
-      if (!candidate || candidate.control.state !== "active" || candidate.suitability !== "strong_match" || !candidate.matchingPageTerms?.length || ["active_production", "video_ready", "ready_to_publish"].includes(candidate.pageState)) {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This product does not have a verified Page keyword match or already has active work." });
-      }
-      if (object(row.recommendedContentJson).contentObjective === "coverage_gap") {
-        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This is a plan coverage gap. Find a matching product before accepting it." });
+        if (effectiveObjective !== "product_free_growth_content") {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A product-free recommendation is required before accepting content without a product." });
+        }
+      } else {
+        const opportunities = await listSocialGrowthProductOpportunities({ tenantId: input.tenantId, userId: input.userId, pageId: page.page.pageId });
+        const candidate = opportunities.find(item => item.productId === productId);
+        if (!candidate || candidate.control.state !== "active" || candidate.suitability !== "strong_match" || !candidate.matchingPageTerms?.length || ["active_production", "video_ready", "ready_to_publish"].includes(candidate.pageState)) {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This product does not have a verified Page keyword match or already has active work." });
+        }
+        if (effectiveObjective === "coverage_gap") {
+          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This is a plan coverage gap. Find a matching product before accepting it." });
+        }
       }
     }
     if (input.decision === "snoozed") {
@@ -936,7 +984,6 @@ export async function updateSocialGrowthDailyAction(input: {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a snooze time in the future" });
       }
     }
-    const content = object(row.recommendedContentJson);
     const override = input.decision === "overridden" ? input.override : undefined;
     const creativeDirection = {
       angle: content.contentAngle ?? null,

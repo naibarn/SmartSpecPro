@@ -202,6 +202,7 @@ export const socialGrowthDailyActionDecisionSchema = z.enum([
 export const socialGrowthContentObjectiveSchema = z.enum([
   "new_product_test",
   "product_angle_rotation",
+  "product_free_growth_content",
   "coverage_gap",
   "continue_existing_work",
   "reconcile_existing_work",
@@ -537,7 +538,7 @@ export type SocialGrowthPerformanceCohort = {
   dimension: string;
   value: string;
   provenance: "source_fact" | "user_override" | "hypothesis";
-  targetAgeDays: 1 | 7 | 30;
+  targetAgeDays: 1 | 3 | 7 | 30;
   eligiblePosts: number;
   snapshotPosts: number;
   coverage: number | null;
@@ -545,7 +546,7 @@ export type SocialGrowthPerformanceCohort = {
 };
 
 export type SocialGrowthAgeWindowPerformance = {
-  targetAgeDays: 1 | 7 | 30;
+  targetAgeDays: 1 | 3 | 7 | 30;
   commentAttribution: "provider_aggregate_unattributed";
   minAgeHours: number;
   maxAgeHours: number;
@@ -633,7 +634,7 @@ export type SocialPageDnaObserved = {
 export type SocialGrowthDiagnosticEvidence = {
   source: string;
   metric: string;
-  targetAgeDays: 1 | 7 | 30;
+  targetAgeDays: 1 | 3 | 7 | 30;
   dimension?: string;
   cohortValue?: string;
   provenance?: "source_fact" | "user_override" | "hypothesis";
@@ -745,6 +746,22 @@ export type SocialGrowthDailyActionDraft = {
   characterReferences: string[];
   seriesPreferences: string[];
   characterPreferences: string[];
+  creativePlan: {
+    contentType: string | null;
+    topic: string | null;
+    presentationStyle: string | null;
+    narrativeApproach: string | null;
+    hook: string | null;
+    dramaUniverse: string | null;
+    durationSeconds: number | null;
+    publishHourLocal: number | null;
+    experiment: {
+      id: string;
+      hypothesis: string;
+      allocationPercent: number;
+      checkpoints: Array<"24h" | "72h" | "7d">;
+    } | null;
+  };
   sourceRefs: SocialGrowthActionSourceRef[];
   evidence: Array<Record<string, unknown>>;
   confidence: "high" | "medium" | "low";

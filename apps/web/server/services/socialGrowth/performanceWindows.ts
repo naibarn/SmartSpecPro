@@ -39,6 +39,10 @@ function formatCoverage(value: number | null): string {
   return value === null ? "unknown" : `${formatDiagnosticNumber(value * 100)}%`;
 }
 
+function ageWindowLabel(targetAgeDays: number) {
+  return targetAgeDays === 3 ? "72h" : `${targetAgeDays}d`;
+}
+
 function cohortFactId(cohort: SocialGrowthPerformanceCohort, metric: string) {
   return [
     "cohort",
@@ -65,9 +69,9 @@ export function buildSocialGrowthDiagnostics(
     if (window.eligiblePosts < 1) continue;
     const coverage = window.snapshotPosts / window.eligiblePosts;
     observedFacts.push({
-      id: `checkpoint:${window.targetAgeDays}d:coverage`,
+      id: `checkpoint:${ageWindowLabel(window.targetAgeDays)}:coverage`,
       kind: "observed_fact",
-      statement: `The ${window.targetAgeDays}d age checkpoint has source observations for ${window.snapshotPosts} of ${window.eligiblePosts} eligible posts (${formatCoverage(coverage)} coverage).`,
+      statement: `The ${ageWindowLabel(window.targetAgeDays)} age checkpoint has source observations for ${window.snapshotPosts} of ${window.eligiblePosts} eligible posts (${formatCoverage(coverage)} coverage).`,
       evidence: {
         source: "social_post_metric_observations.meta_api_age_checkpoint",
         metric: "checkpoint_observation_coverage",
@@ -97,7 +101,7 @@ export function buildSocialGrowthDiagnostics(
       observedFacts.push({
         id,
         kind: "observed_fact",
-        statement: `Observed median ${metricName} for ${cohort.dimension}="${cohort.value}" (${cohort.provenance}) at ${cohort.targetAgeDays}d: ${formatDiagnosticNumber(metric.median)} (${metric.sampleCount}/${cohort.eligiblePosts}; ${formatCoverage(coverage)} metric coverage).`,
+        statement: `Observed median ${metricName} for ${cohort.dimension}="${cohort.value}" (${cohort.provenance}) at ${ageWindowLabel(cohort.targetAgeDays)}: ${formatDiagnosticNumber(metric.median)} (${metric.sampleCount}/${cohort.eligiblePosts}; ${formatCoverage(coverage)} metric coverage).`,
         evidence: {
           source: metric.source,
           metric: `median_${metricName}`,
@@ -124,7 +128,7 @@ export function buildSocialGrowthDiagnostics(
     hypotheses.push({
       id: `hypothesis:${basisFactId}`,
       kind: "hypothesis",
-      statement: `The unverified ${cohort.dimension}="${cohort.value}" label may be a candidate to test. Its observed median views at ${cohort.targetAgeDays}d are descriptive and do not show that the label caused performance.`,
+      statement: `The unverified ${cohort.dimension}="${cohort.value}" label may be a candidate to test. Its observed median views at ${ageWindowLabel(cohort.targetAgeDays)} are descriptive and do not show that the label caused performance.`,
       basisFactIds: [basisFactId],
       confidence: "low",
     });
@@ -196,7 +200,7 @@ export function buildSocialGrowthDiagnostics(
     recommendations.push({
       id: `recommendation:compare:${encodeURIComponent(key)}`,
       kind: "recommendation",
-      statement: `Run a follow-up comparison for ${low.dimension} at ${low.targetAgeDays}d using both "${low.value}" and "${high.value}". Their observed median views are ${formatDiagnosticNumber(low.metrics.views.median ?? 0)} and ${formatDiagnosticNumber(high.metrics.views.median ?? 0)}; this is observational and does not establish causation.`,
+      statement: `Run a follow-up comparison for ${low.dimension} at ${ageWindowLabel(low.targetAgeDays)} using both "${low.value}" and "${high.value}". Their observed median views are ${formatDiagnosticNumber(low.metrics.views.median ?? 0)} and ${formatDiagnosticNumber(high.metrics.views.median ?? 0)}; this is observational and does not establish causation.`,
       evidenceFactIds: [lowFactId, highFactId],
       confidence: "low",
     });
@@ -228,6 +232,7 @@ type PerformanceCohortGroup = {
 
 const WINDOWS = [
   { targetAgeDays: 1 as const, checkpoint: "24h", toleranceHours: 12 },
+  { targetAgeDays: 3 as const, checkpoint: "72h", toleranceHours: 1 },
   { targetAgeDays: 7 as const, checkpoint: "7d", toleranceHours: 24 },
   { targetAgeDays: 30 as const, checkpoint: "30d", toleranceHours: 48 },
 ];

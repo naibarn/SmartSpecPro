@@ -561,7 +561,12 @@ export async function approveSocialGrowthDailyPlanDay(input: {
       : {};
     const productName = typeof content.productName === "string" ? content.productName : null;
     if (!action.productId || content.contentObjective === "coverage_gap") {
-      blocked.push({ productName, reason: "matching_product_needed" });
+      blocked.push({
+        productName,
+        reason: content.contentObjective === "product_free_growth_content"
+          ? "manual_workflow_required"
+          : "matching_product_needed",
+      });
       continue;
     }
     if (!["recommended", "accepted", "overridden"].includes(action.state)) {

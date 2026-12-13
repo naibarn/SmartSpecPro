@@ -237,6 +237,53 @@ describe("Social Growth automation execution-time checks", () => {
     expect(db.insertedValues.map(value => value.eventType)).toContain("day_approval_auto_review_submitted");
   });
 
+  it("keeps product-free growth actions on the manual workflow during day approval", async () => {
+    const currentSetting = setting();
+    const planId = "00000000-0000-4000-8000-000000000030";
+    const action = {
+      id: "00000000-0000-4000-8000-000000000021",
+      tenantId: "tenant-a",
+      pageId: 7,
+      planId,
+      localDate: "2026-12-11",
+      actionType: "create_content",
+      state: "accepted",
+      productId: null,
+      recommendedContentJson: {
+        contentObjective: "product_free_growth_content",
+        productName: null,
+      },
+      updatedAt: new Date("2026-12-10T17:00:00.000Z"),
+    };
+    const plan = {
+      id: planId,
+      tenantId: "tenant-a",
+      pageId: 7,
+      startDate: "2026-12-11",
+      horizonDays: 3,
+    };
+    mocks.getDb.mockReturnValue(createDb([[currentSetting], [plan], [action]]));
+    mocks.listProductOpportunities.mockResolvedValue([]);
+
+    const result = await approveSocialGrowthDailyPlanDay({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+      planId,
+      localDate: "2026-12-11",
+      actionIds: [action.id],
+      requestId: "00000000-0000-4000-8000-000000000042",
+    });
+
+    expect(result).toEqual({
+      localDate: "2026-12-11",
+      submitted: 0,
+      reused: 0,
+      blocked: [{ productName: null, reason: "manual_workflow_required" }],
+    });
+    expect(mocks.startAutoReview).not.toHaveBeenCalled();
+  });
+
   it("approves only the selected product actions within the requested day", async () => {
     const currentSetting = { ...setting(), maxPreparationsPerDay: 10, maxEstimatedCreditsPerDay: 100 };
     const planId = "00000000-0000-4000-8000-000000000030";
