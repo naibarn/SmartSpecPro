@@ -291,6 +291,32 @@ describe("provider poll result persistence and cancellation fencing", () => {
         [providerPoolKey, userKey]
       );
       expect(remainingCapacity.active_count).toBe(0);
+
+      const settledReservation = await seedWaitingProviderJob(
+        randomUUID(),
+        `r7-provider-poll-settled:${randomUUID()}`
+      );
+      await client.unsafe(
+        `UPDATE worker_jobs SET status = 'succeeded' WHERE id = $1`,
+        [settledReservation.jobId]
+      );
+      const claimedForSettledJob = await providerRepository.claimDue({
+        now,
+        limit: 10,
+        leaseMs: 30_000,
+      });
+      expect(claimedForSettledJob).toHaveLength(0);
+      const [settledReservationState] = await client.unsafe(
+        `SELECT "reservationStatus" AS status, "pollerLeaseTokenHash" AS lease_token,
+          "pollAttempt" AS poll_attempt
+         FROM worker_job_provider_reservations WHERE id = $1`,
+        [settledReservation.reservationId]
+      );
+      expect(settledReservationState).toEqual({
+        status: "reserved",
+        lease_token: null,
+        poll_attempt: 0,
+      });
     } finally {
       await closeDb();
       if (priorDatabaseUrl === undefined) delete process.env.DATABASE_URL;

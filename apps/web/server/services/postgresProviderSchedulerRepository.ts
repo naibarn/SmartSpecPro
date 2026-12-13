@@ -1050,13 +1050,16 @@ export function createPostgresProviderSchedulerRepository(): ProviderSchedulerRe
             "pollAttempt" = "pollAttempt" + 1,
             "updatedAt" = ${timestampParameter(input.now)}
         WHERE "id" IN (
-          SELECT "id" FROM "worker_job_provider_reservations"
-          WHERE "reservationKind" = 'running'
-            AND "reservationStatus" = 'reserved'
-            AND "nextPollAt" IS NOT NULL AND "nextPollAt" <= ${timestampParameter(input.now)}
-            AND ("pollerLeaseExpiresAt" IS NULL OR "pollerLeaseExpiresAt" <= ${timestampParameter(input.now)})
-          ORDER BY "nextPollAt" ASC, "id" ASC
-          FOR UPDATE SKIP LOCKED
+          SELECT reservation."id"
+          FROM "worker_job_provider_reservations" AS reservation
+          INNER JOIN "worker_jobs" AS job ON job."id" = reservation."workerJobId"
+          WHERE reservation."reservationKind" = 'running'
+            AND reservation."reservationStatus" = 'reserved'
+            AND reservation."nextPollAt" IS NOT NULL AND reservation."nextPollAt" <= ${timestampParameter(input.now)}
+            AND (reservation."pollerLeaseExpiresAt" IS NULL OR reservation."pollerLeaseExpiresAt" <= ${timestampParameter(input.now)})
+            AND job."status" = 'waiting_external'
+          ORDER BY reservation."nextPollAt" ASC, reservation."id" ASC
+          FOR UPDATE OF reservation SKIP LOCKED
           LIMIT ${Math.min(500, Math.max(1, input.limit))}
         )
           RETURNING "id" AS "reservationId", "workerJobId" AS "jobId", "attemptId", "providerName" AS "provider", "operationKey", "providerJobId", "pollAttempt", "providerDeadlineAt", "providerKind", "userKey", "pollerLeaseTokenHash",
