@@ -47,9 +47,9 @@
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-section05-2026-12-13",
-      "next_action": "Have an authenticated user choose N/A from the existing Auto Review picker, verify the shared setup and workbench flow, then produce and inspect the remaining real rendered-video acceptance samples.",
-      "checkpoint_sha": "c9dcd2f55be17b8c667f0eef08dd746b09994eb4",
-      "merged_main_sha": "c9dcd2f55be17b8c667f0eef08dd746b09994eb4"
+      "next_action": "Have an authenticated user verify N/A uses the existing Auto Review setup and confirm each Job shows its creation mode and tone; then generate and inspect the remaining real rendered-video acceptance samples.",
+      "checkpoint_sha": "f504dcead0942624b03c1b479ecc1fd8a400a434",
+      "merged_main_sha": "f504dcead0942624b03c1b479ecc1fd8a400a434"
     }
   },
   "pre_commit": {
@@ -61,12 +61,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T03:29:55.228284+00:00",
-  "generation": 15,
-  "updated_at": "2026-12-13T12:48:30.092085+00:00",
+  "generation": 17,
+  "updated_at": "2026-12-13T13:08:03.534820+00:00",
   "progress": {
     "active_section": "section-06-surreal-character-attraction",
-    "next_action": "Have an authenticated user choose N/A from the existing Auto Review picker, verify the shared setup and workbench flow, then produce and inspect the remaining real rendered-video acceptance samples.",
-    "merged_main_sha": "c9dcd2f55be17b8c667f0eef08dd746b09994eb4",
+    "next_action": "Have an authenticated user verify N/A uses the existing Auto Review setup and confirm each Job shows its creation mode and tone; then generate and inspect the remaining real rendered-video acceptance samples.",
+    "merged_main_sha": "f504dcead0942624b03c1b479ecc1fd8a400a434",
     "gaps": [
       "AC-05 full rendered-video scan and evidence-backed repair remain unimplemented.",
       "Other AC rows remain partial; complete the publication, disclosure and end-to-end acceptance matrix.",
