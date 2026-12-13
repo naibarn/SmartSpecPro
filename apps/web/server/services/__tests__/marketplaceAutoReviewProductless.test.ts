@@ -9,6 +9,7 @@ import {
   resolveMarketplaceAutoReviewReferenceAnchorsForTest,
 } from "../marketplaceAutoReviewService";
 import {
+  buildLegacyConcept,
   deriveStagedCastFromManifestForTest,
 } from "../marketplaceAutoReviewStagedPipelineService";
 
@@ -80,5 +81,35 @@ describe("productless Auto Review", () => {
 
   it("allows a productless staged story with no product or character references", () => {
     expect(deriveStagedCastFromManifestForTest([], true)).toEqual([]);
+  });
+
+  it("keeps product placement out of an N/A legacy story concept", () => {
+    const concept = buildLegacyConcept({
+      planRevision: 1,
+      title: "The talking cat",
+      storySummary: "A strange visitor interrupts a quiet afternoon.",
+      product: {
+        productId: "N/A",
+        productName: "Visual Entertainment",
+        imageUrls: [],
+      },
+      shots: [
+        {
+          shotId: 1,
+          title: "The reveal",
+          storySummary: "The cat speaks.",
+          visualSummary: "A cat turns toward the camera.",
+          dialogue: "Why are you wearing a tie?",
+          durationSeconds: 10,
+        },
+      ],
+      referenceManifestHash: "reference-hash",
+      storyPlanHash: "story-plan-hash",
+      source: "llm_story_arc",
+      authoring: { model: "test-model", provider: "test-provider", creditsUsed: 0 },
+    });
+
+    expect(concept.productDetail).toBe("");
+    expect(concept.shots[0]?.productRole).toContain("no product placement");
   });
 });

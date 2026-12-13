@@ -545,10 +545,10 @@ export function resolveShotCastSelectionFromMetadata(params: {
   return { castInShot, castLooks };
 }
 
+export function buildLegacyConcept(plan: StagedStoryArcPlan) {
   const productless =
     !plan.product.imageUrls.length &&
     isMarketplaceAutoReviewNoProductId(plan.product.productId);
-export function buildLegacyConcept(plan: StagedStoryArcPlan) {
   const truth = {
     productId: plan.product.productId,
     productName: plan.product.productName,

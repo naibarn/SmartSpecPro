@@ -34,11 +34,11 @@ import {
   computeSequentialReferenceCapacity,
   type SequentialEvidencePreview,
   type SequentialReferenceCapacity,
+} from "@shared/marketplaceCapture/sequentialEvidencePreview";
 import {
   isMarketplaceAutoReviewNoProductId,
   MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
 } from "../../shared/marketplaceAutoReview/productContext";
-} from "@shared/marketplaceCapture/sequentialEvidencePreview";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -326,6 +326,7 @@ export function inferHyperframesProductReadiness(
   | "environmentAnchorReady"
   | "complianceReviewRequired"
 > {
+  const bundle = isRecord(productBundle) ? productBundle : {};
   if (bundle.productContextMode === "none") {
     return {
       productAnchorReady: true,
@@ -336,7 +337,6 @@ export function inferHyperframesProductReadiness(
       complianceReviewRequired: false,
     };
   }
-  const bundle = isRecord(productBundle) ? productBundle : {};
   const product = isRecord(bundle.product)
     ? bundle.product
     : isRecord(bundle.item)
