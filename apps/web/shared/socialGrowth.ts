@@ -508,6 +508,17 @@ export type SocialPageDnaDimensions = {
   commerce: SocialPageDnaDimension;
 };
 
+export type SocialGrowthPerformanceCohort = {
+  dimension: string;
+  value: string;
+  provenance: "source_fact" | "user_override" | "hypothesis";
+  targetAgeDays: 1 | 7 | 30;
+  eligiblePosts: number;
+  snapshotPosts: number;
+  coverage: number | null;
+  metrics: Record<"views" | "likes" | "comments" | "shares", SocialGrowthMetric>;
+};
+
 export type SocialGrowthAgeWindowPerformance = {
   targetAgeDays: 1 | 7 | 30;
   commentAttribution: "provider_aggregate_unattributed";
@@ -542,6 +553,7 @@ export type SocialPageDnaObserved = {
     ageNormalizedViewsPerPostDay: SocialGrowthMetric;
   };
   audiencePerformanceWindows: SocialGrowthAgeWindowPerformance[];
+  performanceCohorts: SocialGrowthPerformanceCohort[];
   supplementalPerformance: {
     metrics: Partial<
       Record<
@@ -572,6 +584,10 @@ export type SocialPageDnaObserved = {
     formatMix: Record<string, number>;
     topProductCategories: string[];
     unknownAttributionPosts: number;
+    metadataCoverage: Record<
+      string,
+      { verified: number; hypothesis: number; unknown: number; eligible: number }
+    >;
   };
   evidence: Array<{
     source: string;
@@ -731,6 +747,19 @@ export type SocialGrowthContentMemoryEntry = {
   emotionalTone: string | null;
   storyStructure: string | null;
   characterReferences: string[];
+  creativeMetadata: {
+    presentationStyle: string | null;
+    narrativeApproach: string | null;
+    knowledgeTopic: string | null;
+    productIntegrationStrategy: string | null;
+    productExposureLevel: string | null;
+    visualEntertainmentFormat: string | null;
+    visualEventTypes: string[];
+    durationSeconds: number | null;
+    publishHourLocal: number | null;
+    videoModel: string | null;
+    seriesIds: string[];
+  };
   artifactCount: number;
   performance: {
     views: number | null;
@@ -740,5 +769,8 @@ export type SocialGrowthContentMemoryEntry = {
     snapshotDate: string | null;
     ageDays: number | null;
   };
-  provenance: Record<string, "source_fact" | "user_override" | "unknown">;
+  provenance: Record<
+    string,
+    "source_fact" | "user_override" | "hypothesis" | "unknown"
+  >;
 };

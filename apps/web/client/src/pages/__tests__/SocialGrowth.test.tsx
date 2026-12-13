@@ -297,6 +297,7 @@ describe("Social Growth page", () => {
               },
             },
             audiencePerformanceWindows: [],
+            performanceCohorts: [],
             supplementalPerformance: {
               metrics: {},
               clicks: {
@@ -336,6 +337,7 @@ describe("Social Growth page", () => {
               formatMix: {},
               topProductCategories: [],
               unknownAttributionPosts: 0,
+              metadataCoverage: {},
             },
             evidence: [],
           },

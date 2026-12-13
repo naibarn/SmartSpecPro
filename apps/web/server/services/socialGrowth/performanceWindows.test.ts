@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildSocialGrowthAgeWindowPerformance,
+  buildSocialGrowthPerformanceCohorts,
   summarizeSocialGrowthCsvPerformance,
 } from "./performanceWindows";
 
@@ -82,6 +83,112 @@ describe("Social Growth audience performance windows", () => {
       availability: "unavailable",
       sampleCount: 0,
     });
+  });
+
+  it("compares cohorts at matching age checkpoints and keeps provenance separate", () => {
+    const asOf = new Date("2026-12-10T12:00:00.000Z");
+    const posts = [
+      {
+        providerPostId: "post-a",
+        publishedAt: "2026-12-09T12:00:00.000Z",
+        dimensions: [
+          {
+            dimension: "format",
+            value: "video",
+            provenance: "source_fact" as const,
+          },
+          {
+            dimension: "topic",
+            value: "tea",
+            provenance: "hypothesis" as const,
+          },
+        ],
+      },
+      {
+        providerPostId: "post-b",
+        publishedAt: "2026-12-09T12:00:00.000Z",
+        dimensions: [
+          {
+            dimension: "format",
+            value: "video",
+            provenance: "source_fact" as const,
+          },
+          {
+            dimension: "topic",
+            value: "tea",
+            provenance: "hypothesis" as const,
+          },
+        ],
+      },
+    ];
+    const cohorts = buildSocialGrowthPerformanceCohorts(
+      posts,
+      [
+        {
+          providerPostId: "post-a",
+          publishedAt: "2026-12-09T12:00:00.000Z",
+          capturedAt: "2026-12-10T12:00:00.000Z",
+          ageCheckpoint: "24h",
+          metrics: { post_media_view: { value: 100, status: "available" } },
+        },
+      ],
+      asOf
+    );
+
+    expect(cohorts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          dimension: "format",
+          provenance: "source_fact",
+          targetAgeDays: 1,
+          eligiblePosts: 2,
+          snapshotPosts: 1,
+          coverage: 0.5,
+          metrics: expect.objectContaining({
+            views: expect.objectContaining({ value: 100, sampleCount: 1 }),
+          }),
+        }),
+        expect.objectContaining({
+          dimension: "topic",
+          provenance: "hypothesis",
+          targetAgeDays: 1,
+          eligiblePosts: 2,
+          snapshotPosts: 1,
+        }),
+      ])
+    );
+    expect(
+      cohorts.some(
+        cohort =>
+          cohort.dimension === "format" && cohort.provenance === "hypothesis"
+      )
+    ).toBe(false);
+  });
+
+  it("caps values per dimension without dropping dimensions with fewer values", () => {
+    const cohorts = buildSocialGrowthPerformanceCohorts(
+      [
+        {
+          providerPostId: "post-a",
+          publishedAt: "2026-12-09T12:00:00.000Z",
+          dimensions: [
+            { dimension: "format", value: "video", provenance: "source_fact" },
+            ...Array.from({ length: 7 }, (_, index) => ({
+              dimension: "seriesId",
+              value: `series-${index}`,
+              provenance: "source_fact" as const,
+            })),
+          ],
+        },
+      ],
+      [],
+      new Date("2026-12-10T12:00:00.000Z")
+    );
+
+    expect(
+      cohorts.filter(cohort => cohort.dimension === "seriesId")
+    ).toHaveLength(6);
+    expect(cohorts.some(cohort => cohort.dimension === "format")).toBe(true);
   });
 
   it("keeps CSV metric periods separate and labels watch-time ratio as non-completion", () => {

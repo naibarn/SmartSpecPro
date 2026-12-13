@@ -51,7 +51,14 @@ function createDb(
         if (selectedTable === tables.socialPages) {
           const rows =
             "pageName" in projection
-              ? [{ id: 7, pageName: "Tea Page", pageCategory: "Kitchen" }]
+              ? [
+                  {
+                    id: 7,
+                    pageName: "Tea Page",
+                    pageCategory: "Kitchen",
+                    metadata: { timezone: "Asia/Bangkok" },
+                  },
+                ]
               : [{ id: 7, metadata: { timezone: "Asia/Bangkok" } }];
           return Promise.resolve(rows).then(resolve, reject);
         }
@@ -149,7 +156,26 @@ function createFixtureDb(strategyRows?: unknown[][]) {
     currentStage: "complete",
     outputMode: "vertical",
     resultJson: {},
-    metadataJson: postMetadata,
+    metadataJson: {
+      ...postMetadata,
+      videoModel: "video-model-test",
+      stagedPipeline: {
+        plan: {
+          contentMode: "product_inspired",
+          creativeMetadata: {
+            presentationStyle: "drama_universe",
+            narrativeApproach: "character-led demonstration",
+            knowledgeTopic: "tea brewing temperature",
+            productIntegrationStrategy:
+              "use the kettle in the character's routine",
+            productExposureLevel: "incidental",
+            visualEntertainmentFormat: "mini_drama",
+            visualEventTypes: ["mistake_then_discovery"],
+          },
+          cast: [{ vdCharacterId: "host-1", vdSeriesId: "tea-series-1" }],
+        },
+      },
+    },
     createdAt: publishedAt,
     updatedAt: now,
   };
@@ -349,8 +375,18 @@ describe("Social Growth Page read model service", () => {
       },
       content: {
         publishedPosts: 2,
+        formatMix: { unknown: 1, video: 1 },
         topProductCategories: ["Kitchen"],
         unknownAttributionPosts: 1,
+        metadataCoverage: {
+          format: { verified: 1, hypothesis: 0, unknown: 1, eligible: 2 },
+          knowledgeTopic: {
+            verified: 0,
+            hypothesis: 1,
+            unknown: 1,
+            eligible: 2,
+          },
+        },
       },
       evidence: expect.arrayContaining([
         expect.objectContaining({
@@ -372,6 +408,27 @@ describe("Social Growth Page read model service", () => {
       watchTimeToDurationRatio: { value: 1.5 },
       nonFollowerShare: { value: null, availability: "unavailable" },
     });
+    expect(result.dna.observed.performanceCohorts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          dimension: "format",
+          value: "video",
+          provenance: "source_fact",
+          targetAgeDays: 1,
+          eligiblePosts: 1,
+          snapshotPosts: 1,
+          metrics: expect.objectContaining({
+            views: expect.objectContaining({ median: 80, sampleCount: 1 }),
+          }),
+        }),
+        expect.objectContaining({
+          dimension: "knowledgeTopic",
+          value: "tea brewing temperature",
+          provenance: "hypothesis",
+          targetAgeDays: 1,
+        }),
+      ])
+    );
     expect(result.dna.confidence).toBe("medium");
     expect(result.dna.dimensions).toMatchObject({
       identity: {
@@ -428,6 +485,14 @@ describe("Social Growth Page read model service", () => {
       socialPostId: 100,
       productId: "product-1",
       contentMode: "product_inspired",
+      creativeMetadata: {
+        presentationStyle: "drama_universe",
+        knowledgeTopic: "tea brewing temperature",
+        seriesIds: ["tea-series-1"],
+        durationSeconds: 30,
+        publishHourLocal: 17,
+        videoModel: "video-model-test",
+      },
       reviewFormat: "drama_tie_in",
       contentTopic: "Tea brewing routine",
       contentKeywords: ["tea maker review"],
@@ -447,6 +512,9 @@ describe("Social Growth Page read model service", () => {
         contentTopic: "source_fact",
         contentKeywords: "user_override",
         contentAngle: "source_fact",
+        knowledgeTopic: "hypothesis",
+        presentationStyle: "hypothesis",
+        durationSeconds: "source_fact",
       },
     });
     expect(result.pageKeywords).toMatchObject({

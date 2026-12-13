@@ -2,6 +2,7 @@ import type {
   SocialGrowthAgeWindowPerformance,
   SocialGrowthMetric,
   SocialGrowthMetricDistribution,
+  SocialGrowthPerformanceCohort,
 } from "../../../shared/socialGrowth";
 
 export type SocialGrowthAgeCheckpointObservation = {
@@ -16,6 +17,24 @@ export type SocialGrowthCsvMetricObservation = {
   providerPostId: string | null;
   importedAt: Date | string | null;
   metrics: Record<string, unknown>;
+};
+
+export type SocialGrowthCohortPost = {
+  providerPostId: string | null;
+  publishedAt: Date | string | null;
+  dimensions: Array<{
+    dimension: string;
+    value: string;
+    provenance: "source_fact" | "user_override" | "hypothesis";
+  }>;
+};
+
+type PerformanceCohortGroup = {
+  dimension: string;
+  value: string;
+  provenance: SocialGrowthCohortPost["dimensions"][number]["provenance"];
+  posts: SocialGrowthCohortPost[];
+  postKeys: Set<string>;
 };
 
 const WINDOWS = [
@@ -221,6 +240,77 @@ export function buildSocialGrowthAgeWindowPerformance(
       metrics,
     };
   });
+}
+
+export function buildSocialGrowthPerformanceCohorts(
+  posts: SocialGrowthCohortPost[],
+  observations: SocialGrowthAgeCheckpointObservation[],
+  asOf = new Date()
+): SocialGrowthPerformanceCohort[] {
+  const groups = new Map<string, PerformanceCohortGroup>();
+  for (const [postIndex, post] of posts.entries()) {
+    for (const dimension of post.dimensions) {
+      const dimensionName = dimension.dimension.trim().slice(0, 64);
+      const value = dimension.value.trim().slice(0, 160);
+      if (!dimensionName || !value) continue;
+      const key = [dimensionName, dimension.provenance, value].join("\u001f");
+      const postKey = post.providerPostId ?? `post:${postIndex}`;
+      const group = groups.get(key) ?? {
+        dimension: dimensionName,
+        value,
+        provenance: dimension.provenance,
+        posts: [],
+        postKeys: new Set<string>(),
+      };
+      if (!group.postKeys.has(postKey)) {
+        group.posts.push(post);
+        group.postKeys.add(postKey);
+      }
+      groups.set(key, group);
+    }
+  }
+
+  const groupsByDimension = new Map<string, PerformanceCohortGroup[]>();
+  for (const group of groups.values()) {
+    const dimensionGroups = groupsByDimension.get(group.dimension) ?? [];
+    dimensionGroups.push(group);
+    groupsByDimension.set(group.dimension, dimensionGroups);
+  }
+  const selectedGroups = [...groupsByDimension.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .flatMap(([, dimensionGroups]) =>
+      dimensionGroups
+        .sort(
+          (left, right) =>
+            right.posts.length - left.posts.length ||
+            left.value.localeCompare(right.value) ||
+            left.provenance.localeCompare(right.provenance)
+        )
+        .slice(0, 6)
+    );
+  return selectedGroups.flatMap(group =>
+    buildSocialGrowthAgeWindowPerformance(
+      group.posts.map(post => ({
+        providerPostId: post.providerPostId,
+        publishedAt: post.publishedAt,
+      })),
+      observations,
+      asOf
+    )
+      .filter(window => window.eligiblePosts > 0)
+      .map(window => ({
+        dimension: group.dimension,
+        value: group.value,
+        provenance: group.provenance,
+        targetAgeDays: window.targetAgeDays,
+        eligiblePosts: window.eligiblePosts,
+        snapshotPosts: window.snapshotPosts,
+        coverage: window.eligiblePosts
+          ? window.snapshotPosts / window.eligiblePosts
+          : null,
+        metrics: window.metrics,
+      }))
+  );
 }
 
 function metricEntries(metrics: Record<string, unknown>) {

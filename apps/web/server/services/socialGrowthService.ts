@@ -49,6 +49,8 @@ import { resolveSocialPublishingPostStatus } from "./socialPublishingService";
 import {
   buildSocialGrowthAgeWindowPerformance,
   summarizeSocialGrowthCsvPerformance,
+  buildSocialGrowthPerformanceCohorts,
+  type SocialGrowthCohortPost,
 } from "./socialGrowth/performanceWindows";
 import { aggregatePageContentKeywords } from "./socialGrowth/pageContentKeywords";
 import { readOptionalSocialGrowthSource } from "./socialGrowth/sourceAvailability";
@@ -135,6 +137,65 @@ function readTextArray(value: unknown): string[] {
         )
         .map(entry => entry.trim())
     : [];
+}
+
+function localPublishHour(
+  value: Date | string | null | undefined,
+  timezone: string
+): number | null {
+  const date = value instanceof Date ? value : value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return null;
+  const hour = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone,
+    hour: "2-digit",
+    hourCycle: "h23",
+  })
+    .formatToParts(date)
+    .find(part => part.type === "hour")?.value;
+  const parsed = Number(hour);
+  return Number.isInteger(parsed) && parsed >= 0 && parsed < 24 ? parsed : null;
+}
+
+function readFiniteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function stagedPlanFromMetadata(metadata: JsonRecord): JsonRecord {
+  return record(record(metadata.stagedPipeline).plan);
+}
+
+function socialGrowthSeriesIds(
+  details: JsonRecord,
+  plan: JsonRecord
+): string[] {
+  const ids = [
+    ...readTextArray(details.characterSeriesIds),
+    ...(Array.isArray(plan.cast)
+      ? plan.cast.map(member => readText(record(member).vdSeriesId))
+      : []),
+  ].filter((value): value is string => Boolean(value));
+  return Array.from(new Set(ids)).slice(0, 30);
+}
+
+function importedCsvMetric(
+  metrics: unknown,
+  canonicalName: string
+): { value: number; unit: string } | null {
+  for (const value of Object.values(record(metrics))) {
+    const metric = record(value);
+    if (
+      metric.canonicalName === canonicalName &&
+      metric.status === "available" &&
+      typeof metric.value === "number" &&
+      Number.isFinite(metric.value)
+    ) {
+      return {
+        value: metric.value,
+        unit: readText(metric.unit) ?? "unknown",
+      };
+    }
+  }
+  return null;
 }
 
 function toIso(value: Date | string | null | undefined): string | null {
@@ -995,6 +1056,7 @@ async function loadPageSourceRows(
       id: socialPages.id,
       pageName: socialPages.pageName,
       pageCategory: socialPages.pageCategory,
+      metadata: socialPages.metadata,
     })
     .from(socialPages)
     .where(and(eq(socialPages.id, pageId), eq(socialPages.tenantId, tenantId)))
@@ -1110,6 +1172,7 @@ async function loadPageSourceRows(
               ageCheckpoint: socialPostMetricObservations.ageCheckpoint,
               capturedAt: socialPostMetricObservations.capturedAt,
               importedAt: socialPostMetricObservations.importedAt,
+              createdAt: socialPostMetricObservations.createdAt,
               metrics: socialPostMetricObservations.metrics,
             })
             .from(socialPostMetricObservations)
@@ -1127,7 +1190,7 @@ async function loadPageSourceRows(
                 ])
               )
             )
-            .orderBy(desc(socialPostMetricObservations.capturedAt))
+            .orderBy(desc(socialPostMetricObservations.createdAt))
             .limit(PAGE_POST_LIMIT * 4)
       )
     : {
@@ -1140,6 +1203,56 @@ async function loadPageSourceRows(
       .filter(post => post.providerPostId)
       .map(post => [post.providerPostId!, post.publishedAt])
   );
+  const ageCheckpointObservations = observationSource.rows
+    .filter(
+      row =>
+        row.sourceType === "meta_api" &&
+        row.captureKind === "age_checkpoint" &&
+        row.providerPostId &&
+        row.capturedAt
+    )
+    .map(row => ({
+      providerPostId: row.providerPostId!,
+      publishedAt: publishedAtByPost.get(row.providerPostId!) ?? null,
+      capturedAt: row.capturedAt!,
+      ageCheckpoint: row.ageCheckpoint,
+      metrics: record(row.metrics),
+    }));
+  const latestCsvObservationByPost = new Map<
+    string,
+    (typeof observationSource.rows)[number]
+  >();
+  for (const row of observationSource.rows) {
+    if (row.sourceType !== "meta_csv" || row.captureKind !== "import" || !row.providerPostId) {
+      continue;
+    }
+    const existing = latestCsvObservationByPost.get(row.providerPostId);
+    const importedAt = row.importedAt?.getTime() ?? 0;
+    const existingImportedAt = existing?.importedAt?.getTime() ?? 0;
+    const nextMetrics = JSON.stringify(record(row.metrics));
+    const existingMetrics = JSON.stringify(record(existing?.metrics));
+    if (
+      !existing ||
+      importedAt > existingImportedAt ||
+      (importedAt === existingImportedAt && nextMetrics.localeCompare(existingMetrics) > 0)
+    ) {
+      latestCsvObservationByPost.set(row.providerPostId, row);
+    }
+  }
+  const durationSecondsByPost = new Map<string, number>();
+  for (const [providerPostId, row] of latestCsvObservationByPost) {
+    const metric = importedCsvMetric(row.metrics, "duration");
+    if (!metric) continue;
+    const seconds =
+      metric.unit === "minutes"
+        ? metric.value * 60
+        : metric.unit === "milliseconds"
+          ? metric.value / 1_000
+          : metric.value;
+    if (seconds >= 0 && Number.isFinite(seconds)) {
+      durationSecondsByPost.set(providerPostId, seconds);
+    }
+  }
 
   const snapshotsByPost = new Map<string, (typeof snapshots)[number]>();
   for (const snapshot of snapshots) {
@@ -1151,21 +1264,7 @@ async function loadPageSourceRows(
       providerPostId: post.providerPostId,
       publishedAt: post.publishedAt,
     })),
-    observationSource.rows
-      .filter(
-        row =>
-          row.sourceType === "meta_api" &&
-          row.captureKind === "age_checkpoint" &&
-          row.providerPostId &&
-          row.capturedAt
-      )
-      .map(row => ({
-        providerPostId: row.providerPostId!,
-        publishedAt: publishedAtByPost.get(row.providerPostId!) ?? null,
-        capturedAt: row.capturedAt!,
-        ageCheckpoint: row.ageCheckpoint,
-        metrics: record(row.metrics),
-      })),
+    ageCheckpointObservations,
     new Date()
   );
   const supplementalPerformance = summarizeSocialGrowthCsvPerformance(
@@ -1195,6 +1294,7 @@ async function loadPageSourceRows(
         .select({
           id: marketplaceAutoReviewRuns.id,
           productId: marketplaceAutoReviewRuns.productId,
+          metadataJson: marketplaceAutoReviewRuns.metadataJson,
         })
         .from(marketplaceAutoReviewRuns)
         .where(
@@ -1229,15 +1329,216 @@ async function loadPageSourceRows(
         )
     : [];
 
+  const linkedRunById = new Map(linkedRuns.map(run => [run.id, run]));
+  const categoryByProductId = new Map(
+    categories
+      .filter(row => row.category)
+      .map(row => [row.productId, row.category!])
+  );
+
+  const pageTimezone =
+    validTimezone(record(page[0].metadata).timezone) ?? DEFAULT_PAGE_TIMEZONE;
   const formatMix: Record<string, number> = {};
+  const cohortPosts: SocialGrowthCohortPost[] = [];
+  const addCohortDimension = (
+    dimensions: SocialGrowthCohortPost["dimensions"],
+    dimension: string,
+    value: unknown,
+    provenance: SocialGrowthCohortPost["dimensions"][number]["provenance"]
+  ) => {
+    const normalized = readText(value);
+    if (!normalized || normalized.toLowerCase() === "unknown") return;
+    dimensions.push({ dimension, value: normalized, provenance });
+  };
   for (const post of publishedRows) {
     const metadata = record(post.metadata);
+    const analyticsSnapshot = post.providerPostId
+      ? snapshotsByPost.get(post.providerPostId)
+      : null;
+    const runId = readText(metadata.autoReviewRunId);
+    const run = runId ? linkedRunById.get(runId) : null;
+    const runMetadata = record(run?.metadataJson);
+    const details = { ...runMetadata, ...metadata };
+    const plan = stagedPlanFromMetadata(runMetadata);
+    const creativeMetadata = record(
+      plan.creativeMetadata ?? details.creativeMetadata
+    );
     const format =
       readText(metadata.publicationFormat) ??
       readText(record(metadata.snapshot).publicationFormat) ??
+      readText(analyticsSnapshot?.mediaType) ??
       (post.mediaRefs?.length ? "media_post" : "unknown");
     formatMix[format] = (formatMix[format] ?? 0) + 1;
+
+    const dimensions: SocialGrowthCohortPost["dimensions"] = [];
+    addCohortDimension(dimensions, "format", format, "source_fact");
+    addCohortDimension(
+      dimensions,
+      "contentMode",
+      details.contentMode ?? plan.contentMode,
+      run ? "source_fact" : "hypothesis"
+    );
+    addCohortDimension(
+      dimensions,
+      "reviewFormat",
+      details.reviewFormat,
+      run ? "source_fact" : "hypothesis"
+    );
+    if (run) {
+      addCohortDimension(dimensions, "productId", run.productId, "source_fact");
+      addCohortDimension(
+        dimensions,
+        "productCategory",
+        categoryByProductId.get(run.productId),
+        "source_fact"
+      );
+    }
+    addCohortDimension(
+      dimensions,
+      "emotionalTone",
+      details.emotionalTone,
+      run ? "source_fact" : "hypothesis"
+    );
+    addCohortDimension(
+      dimensions,
+      "storyStructure",
+      details.storyStructure ?? details.storytellingStructure,
+      run ? "source_fact" : "hypothesis"
+    );
+    for (const seriesId of socialGrowthSeriesIds(details, plan)) {
+      addCohortDimension(dimensions, "seriesId", seriesId, "source_fact");
+    }
+    const cast = Array.isArray(plan.cast) ? plan.cast.map(record) : [];
+    for (const member of cast) {
+      addCohortDimension(
+        dimensions,
+        "characterId",
+        member.vdCharacterId ?? member.characterId,
+        run ? "source_fact" : "hypothesis"
+      );
+    }
+    for (const characterId of readTextArray(details.characterReferences)) {
+      addCohortDimension(
+        dimensions,
+        "characterId",
+        characterId,
+        run ? "source_fact" : "hypothesis"
+      );
+    }
+    for (const [key, dimension] of [
+      ["presentationStyle", "presentationStyle"],
+      ["narrativeApproach", "narrativeApproach"],
+      ["knowledgeTopic", "knowledgeTopic"],
+      ["productIntegrationStrategy", "productIntegrationStrategy"],
+      ["productExposureLevel", "productExposureLevel"],
+      ["visualEntertainmentFormat", "visualEntertainmentFormat"],
+    ] as const) {
+      addCohortDimension(
+        dimensions,
+        dimension,
+        creativeMetadata[key],
+        "hypothesis"
+      );
+    }
+    const importedDurationSeconds =
+      durationSecondsByPost.get(post.providerPostId ?? "") ?? null;
+    const actualDurationSeconds = readFiniteNumber(details.actualDurationSeconds);
+    const durationSeconds =
+      importedDurationSeconds ??
+      actualDurationSeconds ??
+      readFiniteNumber(details.durationSeconds) ??
+      readFiniteNumber(details.videoDurationSeconds);
+    if (durationSeconds !== null) {
+      const durationBucket =
+        durationSeconds < 15
+          ? "under_15s"
+          : durationSeconds <= 30
+            ? "15_30s"
+            : durationSeconds <= 60
+              ? "31_60s"
+              : "over_60s";
+      addCohortDimension(
+        dimensions,
+        "durationBucket",
+        durationBucket,
+        importedDurationSeconds !== null ||
+        (run && actualDurationSeconds !== null)
+          ? "source_fact"
+          : "hypothesis"
+      );
+    }
+    const publishHour = localPublishHour(post.publishedAt, pageTimezone);
+    if (publishHour !== null) {
+      addCohortDimension(
+        dimensions,
+        "publishHourLocal",
+        `${String(publishHour).padStart(2, "0")}:00`,
+        "source_fact"
+      );
+    }
+    addCohortDimension(
+      dimensions,
+      "videoModel",
+      details.videoModel,
+      run ? "source_fact" : "hypothesis"
+    );
+    cohortPosts.push({
+      providerPostId: post.providerPostId,
+      publishedAt: post.publishedAt,
+      dimensions,
+    });
   }
+  const contentMetadataKeys = [
+    "format",
+    "contentMode",
+    "reviewFormat",
+    "productId",
+    "productCategory",
+    "emotionalTone",
+    "storyStructure",
+    "seriesId",
+    "characterId",
+    "presentationStyle",
+    "narrativeApproach",
+    "knowledgeTopic",
+    "productIntegrationStrategy",
+    "productExposureLevel",
+    "visualEntertainmentFormat",
+    "durationBucket",
+    "publishHourLocal",
+    "videoModel",
+  ];
+  const metadataCoverage = Object.fromEntries(
+    contentMetadataKeys.map(dimension => {
+      const verifiedPosts = new Set<string>();
+      const hypothesisPosts = new Set<string>();
+      for (const [index, post] of cohortPosts.entries()) {
+        const entries = post.dimensions.filter(item => item.dimension === dimension);
+        if (entries.some(item => item.provenance !== "hypothesis")) {
+          verifiedPosts.add(post.providerPostId ?? `post:${index}`);
+        } else if (entries.length) {
+          hypothesisPosts.add(post.providerPostId ?? `post:${index}`);
+        }
+      }
+      return [
+        dimension,
+        {
+          verified: verifiedPosts.size,
+          hypothesis: hypothesisPosts.size,
+          unknown: Math.max(
+            0,
+            publishedRows.length - verifiedPosts.size - hypothesisPosts.size
+          ),
+          eligible: publishedRows.length,
+        },
+      ];
+    })
+  );
+  const performanceCohorts = buildSocialGrowthPerformanceCohorts(
+    cohortPosts,
+    ageCheckpointObservations,
+    new Date()
+  );
   const categoryCounts = new Map<string, number>();
   for (const row of categories) {
     if (row.category)
@@ -1331,7 +1632,9 @@ async function loadPageSourceRows(
     })),
     categories,
     audiencePerformanceWindows,
+    performanceCohorts,
     supplementalPerformance,
+    metadataCoverage,
   };
   const latestViews = Array.from(snapshotsByPost.values()).map(row =>
     metricValue(row.views)
@@ -1371,7 +1674,9 @@ async function loadPageSourceRows(
     })),
     categories,
     audiencePerformanceWindows,
+    performanceCohorts,
     supplementalPerformance,
+    metadataCoverage,
   });
   const observed: SocialPageDnaObserved = {
     pageIdentity: { name: page[0].pageName, category: page[0].pageCategory },
@@ -1425,8 +1730,10 @@ async function loadPageSourceRows(
             run => run.id === readText(record(post.metadata).autoReviewRunId)
           )
       ).length,
+      metadataCoverage,
     },
     audiencePerformanceWindows,
+    performanceCohorts,
     supplementalPerformance,
     evidence,
   };
@@ -1457,6 +1764,7 @@ async function loadPageSourceRows(
     latestPosts: publishedRows,
     snapshotsByPost,
     linkedRuns,
+    durationSecondsByPost,
   };
 }
 
@@ -1623,8 +1931,13 @@ function buildSocialPageDnaDimensions(input: {
   const content = makeDimension({
     sampleCount: knownFormatPosts,
     eligibleCount: input.observed.content.publishedPosts,
-    source: "social_posts.publication_format_and_verified_links",
-    fields: ["publishedAt", "publicationFormat", "linkedProductCategory"],
+    source: "social_posts.metadata_and_post_analytics_media_type",
+    fields: [
+      "publishedAt",
+      "publicationFormat",
+      "snapshotMediaType",
+      "linkedProductCategory",
+    ],
     from: input.observed.window.from,
     to: latestEvidence("social_posts"),
     days: input.observed.window.days,
@@ -1766,7 +2079,14 @@ export async function getSocialGrowthPage(input: {
   );
   const db = await requireDb();
   const [
-    { observed, sourceDigest, windowStart, windowEnd, confidence },
+    {
+      observed,
+      sourceDigest,
+      windowStart,
+      windowEnd,
+      confidence,
+      durationSecondsByPost,
+    },
     snapshots,
     strategies,
     reconciliation,
@@ -2028,6 +2348,21 @@ export async function getSocialGrowthPage(input: {
     const run = runId ? reconciliation.runsById.get(runId) : null;
     const runMetadata = record(run?.metadataJson);
     const details = { ...runMetadata, ...postMetadata };
+    const plan = stagedPlanFromMetadata(runMetadata);
+    const creativeMetadata = record(
+      plan.creativeMetadata ?? details.creativeMetadata
+    );
+    const seriesIds = socialGrowthSeriesIds(details, plan);
+    const importedDurationSeconds = post.providerPostId
+      ? (durationSecondsByPost.get(post.providerPostId) ?? null)
+      : null;
+    const actualDurationSeconds = readFiniteNumber(details.actualDurationSeconds);
+    const durationSeconds =
+      importedDurationSeconds ??
+      actualDurationSeconds ??
+      readFiniteNumber(details.durationSeconds) ??
+      readFiniteNumber(details.videoDurationSeconds);
+    const publishHour = localPublishHour(post.publishedAt, timezone);
     const contentProvenance = record(details.contentProvenance);
     const isVerifiedContentField = (key: string) =>
       contentProvenance[key] === "source_fact" ||
@@ -2064,6 +2399,23 @@ export async function getSocialGrowthPage(input: {
       characterReferences: readTextArray(
         details.characterSeriesIds ?? details.characterReferences
       ),
+      creativeMetadata: {
+        presentationStyle: readText(creativeMetadata.presentationStyle),
+        narrativeApproach: readText(creativeMetadata.narrativeApproach),
+        knowledgeTopic: readText(creativeMetadata.knowledgeTopic),
+        productIntegrationStrategy: readText(
+          creativeMetadata.productIntegrationStrategy
+        ),
+        productExposureLevel: readText(creativeMetadata.productExposureLevel),
+        visualEntertainmentFormat: readText(
+          creativeMetadata.visualEntertainmentFormat
+        ),
+        visualEventTypes: readTextArray(creativeMetadata.visualEventTypes),
+        durationSeconds,
+        publishHourLocal: publishHour,
+        videoModel: readText(details.videoModel),
+        seriesIds,
+      },
       artifactCount: run ? (reconciliation.artifactsByRun.get(run.id) ?? 0) : 0,
       performance: {
         views: snapshot?.views ?? null,
@@ -2105,6 +2457,42 @@ export async function getSocialGrowthPage(input: {
           ).length && hasRun
             ? "source_fact"
             : "unknown",
+        presentationStyle: readText(creativeMetadata.presentationStyle)
+          ? "hypothesis"
+          : "unknown",
+        narrativeApproach: readText(creativeMetadata.narrativeApproach)
+          ? "hypothesis"
+          : "unknown",
+        knowledgeTopic: readText(creativeMetadata.knowledgeTopic)
+          ? "hypothesis"
+          : "unknown",
+        productIntegrationStrategy: readText(
+          creativeMetadata.productIntegrationStrategy
+        )
+          ? "hypothesis"
+          : "unknown",
+        productExposureLevel: readText(creativeMetadata.productExposureLevel)
+          ? "hypothesis"
+          : "unknown",
+        visualEntertainmentFormat: readText(
+          creativeMetadata.visualEntertainmentFormat
+        )
+          ? "hypothesis"
+          : "unknown",
+        visualEventTypes: readTextArray(creativeMetadata.visualEventTypes).length
+          ? "hypothesis"
+          : "unknown",
+        durationSeconds: durationSeconds !== null
+          ? importedDurationSeconds !== null ||
+            (hasRun && actualDurationSeconds !== null)
+            ? "source_fact"
+            : "hypothesis"
+          : "unknown",
+        publishHourLocal: publishHour !== null ? "source_fact" : "unknown",
+        videoModel: readText(details.videoModel) && hasRun
+          ? "source_fact"
+          : "unknown",
+        seriesIds: seriesIds.length && hasRun ? "source_fact" : "unknown",
       },
     };
   });
