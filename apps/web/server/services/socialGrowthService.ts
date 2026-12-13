@@ -1364,14 +1364,66 @@ async function loadPageSourceRows(
     const creativeMetadata = record(
       plan.creativeMetadata ?? details.creativeMetadata
     );
+    const dimensions: SocialGrowthCohortPost["dimensions"] = [];
+    const contentProvenance = record(details.contentProvenance);
+    const contentKeywordProvenance = readText(
+      contentProvenance.contentKeywords
+    );
+    if (
+      contentKeywordProvenance === "source_fact" ||
+      contentKeywordProvenance === "user_override"
+    ) {
+      for (const keyword of readTextArray(details.contentKeywords)) {
+        addCohortDimension(
+          dimensions,
+          "contentKeyword",
+          keyword,
+          contentKeywordProvenance
+        );
+      }
+    }
+    const contentTopicProvenance = readText(contentProvenance.contentTopic);
+    if (
+      (contentTopicProvenance === "source_fact" ||
+        contentTopicProvenance === "user_override") &&
+      readText(details.contentTopic)
+    ) {
+      addCohortDimension(
+        dimensions,
+        "contentKeyword",
+        details.contentTopic,
+        contentTopicProvenance
+      );
+    }
     const format =
       readText(metadata.publicationFormat) ??
       readText(record(metadata.snapshot).publicationFormat) ??
       readText(analyticsSnapshot?.mediaType) ??
       (post.mediaRefs?.length ? "media_post" : "unknown");
     formatMix[format] = (formatMix[format] ?? 0) + 1;
+    const seenHashtags = new Set<string>();
+    for (const match of (post.contentText ?? "")
+      .normalize("NFKC")
+      .matchAll(/#([\p{L}\p{M}\p{N}_]+)/gu)) {
+      const hashtag = readText(match[1]);
+      if (!hashtag) continue;
+      const key = hashtag.toLocaleLowerCase();
+      if (seenHashtags.has(key)) continue;
+      seenHashtags.add(key);
+      addCohortDimension(
+        dimensions,
+        "publishingHashtag",
+        hashtag,
+        "source_fact"
+      );
+      addCohortDimension(
+        dimensions,
+        "publishingHashtagFormat",
+        JSON.stringify([hashtag.toLocaleLowerCase(), format]),
+        "source_fact"
+      );
+    }
 
-    const dimensions: SocialGrowthCohortPost["dimensions"] = [];
     addCohortDimension(dimensions, "format", format, "source_fact");
     addCohortDimension(
       dimensions,
@@ -1493,6 +1545,7 @@ async function loadPageSourceRows(
     "format",
     "contentMode",
     "reviewFormat",
+    "contentKeyword",
     "productId",
     "productCategory",
     "emotionalTone",
@@ -1540,20 +1593,39 @@ async function loadPageSourceRows(
     ageCheckpointObservations,
     new Date()
   );
-  const categoryCounts = new Map<string, number>();
-  for (const row of categories) {
-    if (row.category)
-      categoryCounts.set(
-        row.category,
-        (categoryCounts.get(row.category) ?? 0) + 1
+  const categoryPostCounts = new Map<string, number>();
+  let attributedCategoryPostCount = 0;
+  for (const post of cohortPosts) {
+    const postCategories = new Set(
+      post.dimensions
+        .filter(dimension => dimension.dimension === "productCategory")
+        .map(dimension => dimension.value)
+    );
+    if (postCategories.size) attributedCategoryPostCount += 1;
+    for (const category of postCategories) {
+      categoryPostCounts.set(
+        category,
+        (categoryPostCounts.get(category) ?? 0) + 1
       );
+    }
   }
-  const topProductCategories = Array.from(categoryCounts.entries())
+  const productCategoryProduction = Array.from(categoryPostCounts.entries())
+    .map(([category, postCount]) => ({
+      category,
+      postCount,
+      attributedPostCount: attributedCategoryPostCount,
+      productionShare: attributedCategoryPostCount
+        ? postCount / attributedCategoryPostCount
+        : 0,
+    }))
     .sort(
-      (left, right) => right[1] - left[1] || left[0].localeCompare(right[0])
-    )
+      (left, right) =>
+        right.postCount - left.postCount ||
+        left.category.localeCompare(right.category)
+    );
+  const topProductCategories = productCategoryProduction
     .slice(0, 8)
-    .map(([category]) => category);
+    .map(item => item.category);
   const evidence = [
     {
       source: "social_page_analytics_daily",
@@ -1724,6 +1796,7 @@ async function loadPageSourceRows(
       snapshotPosts: snapshotsByPost.size,
       formatMix,
       topProductCategories,
+      productCategoryProduction,
       unknownAttributionPosts: publishedRows.filter(
         post =>
           !readText(record(post.metadata).autoReviewRunId) ||
@@ -2307,6 +2380,11 @@ export async function getSocialGrowthPage(input: {
     const details = { ...record(run?.metadataJson), ...postMetadata };
     const contentProvenance = record(details.contentProvenance);
     const keywordsProvenance = readText(contentProvenance.contentKeywords);
+    const topicProvenance = readText(contentProvenance.contentTopic);
+    const creativeMetadata = record(
+      stagedPlanFromMetadata(record(run?.metadataJson)).creativeMetadata ??
+        details.creativeMetadata
+    );
     keywordPostsByProviderId.set(post.providerPostId, {
       socialPostId: post.id,
       providerPostId: post.providerPostId,
@@ -2315,10 +2393,31 @@ export async function getSocialGrowthPage(input: {
         ? previous.contentText
         : (post.contentText?.trim() ? post.contentText : null),
       permalinkUrl: previous?.permalinkUrl ?? null,
-      keywords: readTextArray(details.contentKeywords).map(value => ({
-        value,
-        provenance: keywordsProvenance ?? "unknown",
-      })),
+      keywords: [
+        ...readTextArray(details.contentKeywords).map(value => ({
+          value,
+          provenance: keywordsProvenance ?? "unknown",
+          termType: "content_topic" as const,
+        })),
+        ...(readText(details.contentTopic)
+          ? [
+              {
+                value: readText(details.contentTopic)!,
+                provenance: topicProvenance ?? "unknown",
+                termType: "content_topic" as const,
+              },
+            ]
+          : []),
+        ...(readText(creativeMetadata.knowledgeTopic)
+          ? [
+              {
+                value: readText(creativeMetadata.knowledgeTopic)!,
+                provenance: "hypothesis",
+                termType: "knowledge_topic" as const,
+              },
+            ]
+          : []),
+      ],
       product: run
         ? {
             productId: run.productId,
@@ -2340,6 +2439,7 @@ export async function getSocialGrowthPage(input: {
           pageKeywordSnapshotSource.rows.length > PAGE_POST_LIMIT ||
           publishedPagePostCount > PAGE_POST_LIMIT ||
           orderedKeywordPosts.length > PAGE_POST_LIMIT,
+        performanceCohorts: observed.performanceCohorts,
       }
     ),
     sourceStatus: pageKeywordSnapshotSource.sourceStatus,

@@ -1,19 +1,34 @@
+import type { SocialGrowthPerformanceCohort } from "../../../shared/socialGrowth";
+
 export type PageContentKeywordPost = {
   socialPostId: number;
   providerPostId: string | null;
   publishedAt: string | null;
   contentText: string | null;
   permalinkUrl?: string | null;
-  keywords: Array<{ value: string; provenance: string }>;
+  keywords: Array<{
+    value: string;
+    provenance: string;
+    termType?: "content_topic" | "knowledge_topic";
+  }>;
   product: { productId: string; productName: string } | null;
 };
+
+export type PageContentKeywordTermType =
+  | "publishing_hashtag"
+  | "content_topic"
+  | "knowledge_topic";
 
 export type PageContentKeyword = {
   id: string;
   keyword: string;
   normalizedKeyword: string;
   kind: "hashtag" | "keyword";
-  source: "caption_hashtag" | "verified_content_keyword";
+  termType: PageContentKeywordTermType;
+  source:
+    | "caption_hashtag"
+    | "verified_content_keyword"
+    | "hypothesis_knowledge_topic";
   postCount: number;
   products: Array<{
     productId: string;
@@ -27,6 +42,10 @@ export type PageContentKeyword = {
     permalinkUrl: string | null;
   }>;
   postsCapped: boolean;
+  agePerformance: SocialGrowthPerformanceCohort[];
+  agePerformanceByContentType: Array<
+    SocialGrowthPerformanceCohort & { contentType: string }
+  >;
 };
 
 const MAX_RETURNED_TERMS = 500;
@@ -38,7 +57,10 @@ function normalizeTerm(value: string) {
 
 export function aggregatePageContentKeywords(
   posts: PageContentKeywordPost[],
-  options: { historyCapped?: boolean } = {}
+  options: {
+    historyCapped?: boolean;
+    performanceCohorts?: SocialGrowthPerformanceCohort[];
+  } = {}
 ) {
   const terms = new Map<
     string,
@@ -46,6 +68,7 @@ export function aggregatePageContentKeywords(
       keyword: string;
       normalizedKeyword: string;
       kind: PageContentKeyword["kind"];
+      termType: PageContentKeywordTermType;
       source: PageContentKeyword["source"];
       postIds: Set<string>;
       products: Map<string, { productName: string; postIds: Set<string> }>;
@@ -74,6 +97,7 @@ export function aggregatePageContentKeywords(
         keyword: string;
         normalizedKeyword: string;
         kind: PageContentKeyword["kind"];
+        termType: PageContentKeywordTermType;
         source: PageContentKeyword["source"];
       }
     >();
@@ -89,27 +113,32 @@ export function aggregatePageContentKeywords(
           keyword: `#${value}`,
           normalizedKeyword,
           kind: "hashtag",
+          termType: "publishing_hashtag",
           source: "caption_hashtag",
         });
       }
     }
     for (const keyword of post.keywords) {
-      if (
-        keyword.provenance !== "source_fact" &&
-        keyword.provenance !== "user_override"
-      ) {
+      const termType = keyword.termType ?? "content_topic";
+      const verified =
+        keyword.provenance === "source_fact" ||
+        keyword.provenance === "user_override";
+      if (!verified && !(termType === "knowledge_topic" && keyword.provenance === "hypothesis")) {
         continue;
       }
       const value = keyword.value.normalize("NFKC").trim();
       const normalizedKeyword = normalizeTerm(value);
       if (!value || !normalizedKeyword) continue;
-      const key = `keyword:${normalizedKeyword}`;
+      const key = `${termType}:${normalizedKeyword}`;
       if (!postTerms.has(key)) {
         postTerms.set(key, {
           keyword: value,
           normalizedKeyword,
           kind: "keyword",
-          source: "verified_content_keyword",
+          termType,
+          source: verified
+            ? "verified_content_keyword"
+            : "hypothesis_knowledge_topic",
         });
       }
     }
@@ -148,11 +177,44 @@ export function aggregatePageContentKeywords(
 
   const sortedTerms = Array.from(terms.values())
     .map(term => ({
-      id: `${term.kind}:${term.normalizedKeyword}`,
+      id: `${term.termType}:${term.normalizedKeyword}`,
       keyword: term.keyword,
       normalizedKeyword: term.normalizedKeyword,
       kind: term.kind,
+      termType: term.termType,
       source: term.source,
+      agePerformance: (options.performanceCohorts ?? []).filter(cohort => {
+        const dimension =
+          term.termType === "publishing_hashtag"
+            ? "publishingHashtag"
+            : term.termType === "content_topic"
+              ? "contentKeyword"
+              : "knowledgeTopic";
+        return (
+          cohort.dimension === dimension &&
+          normalizeTerm(cohort.value) === term.normalizedKeyword
+        );
+      }),
+      agePerformanceByContentType:
+        term.termType === "publishing_hashtag"
+          ? (options.performanceCohorts ?? []).flatMap(cohort => {
+              if (cohort.dimension !== "publishingHashtagFormat") return [];
+              try {
+                const value: unknown = JSON.parse(cohort.value);
+                if (
+                  !Array.isArray(value) ||
+                  typeof value[0] !== "string" ||
+                  typeof value[1] !== "string" ||
+                  normalizeTerm(value[0]) !== term.normalizedKeyword
+                ) {
+                  return [];
+                }
+                return [{ ...cohort, contentType: value[1] }];
+              } catch {
+                return [];
+              }
+            })
+          : [],
       postCount: term.postIds.size,
       posts: Array.from(term.posts.values())
         .sort((left, right) =>

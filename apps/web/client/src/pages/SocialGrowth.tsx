@@ -940,6 +940,57 @@ export default function SocialGrowth() {
   const inventory = pageData?.productInventory;
   const pageKeywords = pageData?.pageKeywords;
   const topPageHashtags = pageKeywords?.topHashtags ?? [];
+  const verifiedPageTopics = (pageKeywords?.terms ?? []).filter(
+    item =>
+      item.termType === "content_topic" &&
+      item.source === "verified_content_keyword"
+  );
+  const pageKeywordResearchSeeds = [
+    ...topPageHashtags.map(item => ({
+      ...item,
+      termType: "publishing_hashtag" as const,
+      agePerformance: pageKeywords?.terms.find(term => term.id === item.id)
+        ?.agePerformance ?? [],
+    })),
+    ...verifiedPageTopics.slice(0, 10),
+  ].map(item => ({
+    ...item,
+    termTypeText: t(`growth.pageKeywords.termType.${item.termType}`),
+    performanceText:
+      [
+        ...(item.agePerformance ?? []).flatMap(cohort => {
+          const views = cohort.metrics.views;
+          if (views.sampleCount <= 0) return [];
+          return [
+            t("growth.pageKeywords.performancePoint", {
+              age: cohort.targetAgeDays,
+              median:
+                views.median == null
+                  ? t("growth.valueUnknown")
+                  : formatNumber(views.median),
+              sample: views.sampleCount,
+              eligible: cohort.eligiblePosts,
+            }),
+          ];
+        }),
+        ...(item.agePerformanceByContentType ?? []).flatMap(cohort => {
+          const views = cohort.metrics.views;
+          if (views.sampleCount <= 0) return [];
+          return [
+            t("growth.pageKeywords.performanceByContentTypePoint", {
+              contentType: cohort.contentType,
+              age: cohort.targetAgeDays,
+              median:
+                views.median == null
+                  ? t("growth.valueUnknown")
+                  : formatNumber(views.median),
+              sample: views.sampleCount,
+              eligible: cohort.eligiblePosts,
+            }),
+          ];
+        }),
+      ].join(" · ") || t("growth.pageKeywords.performanceUnknown"),
+  }));
   const normalizedPageKeywordSearch = pageKeywordSearch
     .normalize("NFKC")
     .trim()
@@ -2633,14 +2684,9 @@ export default function SocialGrowth() {
                             <Text type="supporting">
                               {t("growth.pageKeywordResearch.description")}
                             </Text>
-                            {topPageHashtags.length ? (
+                            {pageKeywordResearchSeeds.length ? (
                               <Table
-                                data={topPageHashtags.map(item => ({
-                                  ...item,
-                                  kindText: t(
-                                    "growth.pageKeywords.kind.hashtag"
-                                  ),
-                                }))}
+                                data={pageKeywordResearchSeeds}
                                 idKey="id"
                                 density="compact"
                                 textOverflow="truncate"
@@ -2650,6 +2696,14 @@ export default function SocialGrowth() {
                                     header: t(
                                       "growth.pageKeywordResearch.seeds"
                                     ),
+                                    renderCell: row => (
+                                      <VStack gap={1}>
+                                        <Text>{row.keyword}</Text>
+                                        <Text type="supporting">
+                                          {row.termTypeText}
+                                        </Text>
+                                      </VStack>
+                                    ),
                                   },
                                   {
                                     key: "postCount",
@@ -2657,13 +2711,17 @@ export default function SocialGrowth() {
                                     renderCell: row =>
                                       formatNumber(row.postCount),
                                   },
+                                  {
+                                    key: "performanceText",
+                                    header: t("growth.pageKeywords.performance"),
+                                  },
                                 ]}
                               />
                             ) : (
                               <Banner
-                                status="warning"
+                                status="info"
                                 title={t(
-                                  "growth.pageKeywordResearch.noHashtags"
+                                  "growth.pageKeywordResearch.noObservedInputs"
                                 )}
                               />
                             )}
@@ -2676,7 +2734,6 @@ export default function SocialGrowth() {
                                 }
                                 variant="primary"
                                 isDisabled={
-                                  !topPageHashtags.length ||
                                   generatePageKeywordRecommendationsMutation.isPending ||
                                   Boolean(pageKeywordResearchTask)
                                 }
@@ -2734,7 +2791,6 @@ export default function SocialGrowth() {
                                       )}
                                       variant="secondary"
                                       isDisabled={
-                                        !topPageHashtags.length ||
                                         generatePageKeywordRecommendationsMutation.isPending
                                       }
                                       onClick={
@@ -2916,12 +2972,47 @@ export default function SocialGrowth() {
                           <Table
                             data={visiblePageKeywords.map(item => ({
                               ...item,
-                              kindText: t(
-                                `growth.pageKeywords.kind.${item.kind}`
+                              termTypeText: t(
+                                `growth.pageKeywords.termType.${item.termType ?? (item.kind === "hashtag" ? "publishing_hashtag" : "content_topic")}`
                               ),
                               sourceText: t(
                                 `growth.pageKeywords.source.${item.source}`
                               ),
+                              performanceText:
+                                [
+                                  ...(item.agePerformance ?? []).flatMap(cohort => {
+                                    const views = cohort.metrics.views;
+                                    if (views.sampleCount <= 0) return [];
+                                    return [
+                                      t("growth.pageKeywords.performancePoint", {
+                                        age: cohort.targetAgeDays,
+                                        median:
+                                          views.median == null
+                                            ? t("growth.valueUnknown")
+                                            : formatNumber(views.median),
+                                        sample: views.sampleCount,
+                                        eligible: cohort.eligiblePosts,
+                                      }),
+                                    ];
+                                  }),
+                                  ...(item.agePerformanceByContentType ?? []).flatMap(cohort => {
+                                    const views = cohort.metrics.views;
+                                    if (views.sampleCount <= 0) return [];
+                                    return [
+                                      t("growth.pageKeywords.performanceByContentTypePoint", {
+                                        contentType: cohort.contentType,
+                                        age: cohort.targetAgeDays,
+                                        median:
+                                          views.median == null
+                                            ? t("growth.valueUnknown")
+                                            : formatNumber(views.median),
+                                        sample: views.sampleCount,
+                                        eligible: cohort.eligiblePosts,
+                                      }),
+                                    ];
+                                  }),
+                                ].join(" · ") ||
+                                t("growth.pageKeywords.performanceUnknown"),
                               productsText: item.products.length
                                 ? item.products
                                     .map(
@@ -2942,7 +3033,7 @@ export default function SocialGrowth() {
                                   <VStack gap={1}>
                                     <Text>{row.keyword}</Text>
                                     <Text type="supporting">
-                                      {row.kindText} · {row.sourceText}
+                                      {row.termTypeText} · {row.sourceText}
                                     </Text>
                                   </VStack>
                                 ),
@@ -2970,6 +3061,10 @@ export default function SocialGrowth() {
                                     }
                                   />
                                 ),
+                              },
+                              {
+                                key: "performanceText",
+                                header: t("growth.pageKeywords.performance"),
                               },
                               {
                                 key: "productsText",
@@ -3207,6 +3302,67 @@ export default function SocialGrowth() {
                             updatedText: item.catalogUpdatedAt
                               ? formatDate(item.catalogUpdatedAt)
                               : t("growth.valueUnknown"),
+                            productionText:
+                              (item.productionSignal?.terms ?? [])
+                                .map(term =>
+                                  `${term.term} · ${t("growth.product.productionPostCount", { count: term.postCount })}`
+                                )
+                                .join(" · ") ||
+                              t("growth.product.noProductionSignal"),
+                            performanceText:
+                              (item.audiencePerformance?.cohorts ?? [])
+                                .flatMap(cohort => {
+                                  const views = cohort.metrics.views;
+                                  if (views.sampleCount <= 0) return [];
+                                  return [
+                                    t("growth.product.performancePoint", {
+                                      age: cohort.targetAgeDays,
+                                      median:
+                                        views.median == null
+                                          ? t("growth.valueUnknown")
+                                          : formatNumber(views.median),
+                                      sample: views.sampleCount,
+                                      eligible: cohort.eligiblePosts,
+                                    }),
+                                  ];
+                                })
+                                .join(" · ") ||
+                              t("growth.product.performanceUnknown"),
+                            audienceInterestText: t(
+                              `growth.product.audienceInterest.${item.audienceInterest?.status ?? "unknown"}`
+                            ),
+                            saturationText: t(
+                              `growth.product.saturation.${item.categorySaturation?.status ?? "unknown"}`
+                            ),
+                            saturationEvidenceText: t(
+                              "growth.product.saturationEvidence",
+                              {
+                                posts:
+                                  item.categorySaturation?.productionPostCount ?? 0,
+                                share:
+                                  item.categorySaturation?.productionShare == null
+                                    ? t("growth.valueUnknown")
+                                    : `${formatNumber(item.categorySaturation.productionShare * 100)}%`,
+                                categoryMedian:
+                                  item.categorySaturation?.categoryMedianViews == null
+                                    ? t("growth.valueUnknown")
+                                    : formatNumber(item.categorySaturation.categoryMedianViews),
+                                pageMedian:
+                                  item.categorySaturation?.pageMedianViews == null
+                                    ? t("growth.valueUnknown")
+                                    : formatNumber(item.categorySaturation.pageMedianViews),
+                                categorySample:
+                                  item.categorySaturation?.categoryViewSampleCount ?? 0,
+                                pageSample:
+                                  item.categorySaturation?.pageViewSampleCount ?? 0,
+                              }
+                            ),
+                            additionalRecommendationText:
+                              item.additionalRecommendation
+                                ? t(
+                                    `growth.product.additionalRecommendation.${item.additionalRecommendation}`
+                                  )
+                                : null,
                           }))}
                           idKey="productId"
                           density="compact"
@@ -3228,9 +3384,28 @@ export default function SocialGrowth() {
                                   <Text>{row.suitabilityText}</Text>
                                   {row.source.matchingPageTerms?.length ? (
                                     <Text type="supporting">
-                                      {row.source.matchingPageTerms.map(term => `#${term}`).join(" · ")}
+                                      {t("growth.product.verifiedTopics", {
+                                        terms: row.source.matchingPageTerms.join(" · "),
+                                      })}
                                     </Text>
-                                  ) : null}
+                                  ) : (
+                                    <Text type="supporting">
+                                      {t("growth.product.strategyFitEvidence")}
+                                    </Text>
+                                  )}
+                                  <Text type="supporting">
+                                    {t("growth.product.productionHistory", {
+                                      details: row.productionText,
+                                    })}
+                                  </Text>
+                                  <Text type="supporting">
+                                    {t("growth.product.audienceInterestLabel", {
+                                      value: row.audienceInterestText,
+                                    })}
+                                  </Text>
+                                  <Text type="supporting">
+                                    {row.performanceText}
+                                  </Text>
                                   <Text type="supporting">
                                     {t("growth.product.catalogUpdated", {
                                       date: row.updatedText,
@@ -3253,6 +3428,17 @@ export default function SocialGrowth() {
                               renderCell: row => (
                                 <VStack gap={1}>
                                   <Text>{row.recommendationText}</Text>
+                                  {row.additionalRecommendationText ? (
+                                    <Text type="supporting">
+                                      {row.additionalRecommendationText}
+                                    </Text>
+                                  ) : null}
+                                  <Text type="supporting">
+                                    {row.saturationText}
+                                  </Text>
+                                  <Text type="supporting">
+                                    {row.saturationEvidenceText}
+                                  </Text>
                                   {row.source.rationale.map(reason => (
                                     <Text key={reason} type="supporting">
                                       {t(`growth.product.rationale.${reason}`)}

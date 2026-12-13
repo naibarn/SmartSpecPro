@@ -4,6 +4,7 @@ import {
   assertSocialGrowthKeywordEvidenceMetrics,
   buildSocialGrowthProductKeywordSuggestions,
   classifySocialGrowthProductOpportunity,
+  evaluateSocialGrowthCategorySaturation,
   resolveSocialGrowthEffectiveProductControl,
 } from "./productIntelligence";
 
@@ -95,6 +96,64 @@ describe("Social Growth product intelligence", () => {
     expect(result.recommendation).toBe("try_new_product");
     expect(result.suitability).toBe("strong_match");
     expect(result.failedProductionRunCount).toBe(2);
+  });
+
+  it("reduces output and suggests non-commerce content only with sufficient saturation evidence", () => {
+    const saturated = evaluateSocialGrowthCategorySaturation({
+      productionPostCount: 8,
+      productionShare: 0.4,
+      categoryPerformance: {
+        metrics: { views: { median: 50, sampleCount: 4 } },
+      },
+      pagePerformance: {
+        metrics: { views: { median: 100, sampleCount: 12 } },
+      },
+    });
+
+    expect(saturated).toMatchObject({
+      status: "saturated",
+      productionPostCount: 8,
+      categoryMedianViews: 50,
+      pageMedianViews: 100,
+      categoryViewSampleCount: 4,
+      pageViewSampleCount: 12,
+    });
+    const result = classifySocialGrowthProductOpportunity({
+      product: {
+        id: "product-1",
+        productName: "Tea maker",
+        productCategory: "Kitchen",
+        brand: "Demo",
+        status: "active",
+        updatedAt: new Date("2026-12-09T00:00:00.000Z"),
+      },
+      inventoryState: "new_to_page",
+      failedProductionRunCount: 0,
+      lastActivityAt: null,
+      control: {
+        state: "active",
+        scope: "default",
+        reason: null,
+        snoozedUntil: null,
+      },
+      suitability: "strong_match",
+      categorySaturation: saturated,
+    });
+    expect(result.recommendation).toBe("reduce_category_output");
+    expect(result.additionalRecommendation).toBe("create_non_commerce_content");
+
+    expect(
+      evaluateSocialGrowthCategorySaturation({
+        productionPostCount: 8,
+        productionShare: 0.4,
+        categoryPerformance: {
+          metrics: { views: { median: 50, sampleCount: 2 } },
+        },
+        pagePerformance: {
+          metrics: { views: { median: 100, sampleCount: 12 } },
+        },
+      }).status
+    ).toBe("unknown");
   });
 
   it("creates deterministic Thai keyword ideas without claiming popularity", () => {

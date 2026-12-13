@@ -428,13 +428,38 @@ export type SocialGrowthProductOpportunity = {
   recommendation:
     | "try_new_product"
     | "rotate_content_angle"
+    | "reduce_category_output"
     | "continue_existing_work"
     | "continue_prepared_content"
+    | "create_non_commerce_content"
     | "review_product_match"
     | "paused"
     | "excluded";
+  additionalRecommendation?: "create_non_commerce_content" | null;
   suitability: "strong_match" | "possible_match" | "unknown";
   matchingPageTerms: string[];
+  productionSignal?: {
+    matchedTermPostOccurrences: number;
+    terms: Array<{ term: string; postCount: number }>;
+  };
+  audienceInterest?: {
+    status: "unknown";
+    source: null;
+  };
+  audiencePerformance?: {
+    status: "available" | "partial" | "unavailable";
+    cohorts: SocialGrowthPerformanceCohort[];
+  };
+  categorySaturation?: {
+    status: "saturated" | "not_saturated" | "unknown";
+    productionPostCount: number;
+    productionShare: number | null;
+    targetAgeDays: 7;
+    categoryMedianViews: number | null;
+    pageMedianViews: number | null;
+    categoryViewSampleCount: number;
+    pageViewSampleCount: number;
+  };
   rationale: string[];
   lastActivityAt: string | null;
 };
@@ -583,6 +608,12 @@ export type SocialPageDnaObserved = {
     snapshotPosts: number;
     formatMix: Record<string, number>;
     topProductCategories: string[];
+    productCategoryProduction?: Array<{
+      category: string;
+      postCount: number;
+      attributedPostCount: number;
+      productionShare: number;
+    }>;
     unknownAttributionPosts: number;
     metadataCoverage: Record<
       string,

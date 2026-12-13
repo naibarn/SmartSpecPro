@@ -19,6 +19,7 @@ import {
 import type {
   SocialGrowthKeywordEvidenceItem,
   SocialGrowthKeywordSourceKind,
+  SocialGrowthPerformanceCohort,
   SocialGrowthProductControlState,
   SocialGrowthProductOpportunity,
 } from "../../../shared/socialGrowth";
@@ -51,6 +52,58 @@ type ProductControlRow = typeof socialGrowthProductControls.$inferSelect;
 type KeywordEvidenceRow = typeof socialGrowthKeywordEvidence.$inferSelect;
 
 const PAGE_KEYWORD_RESEARCH_SKILL_ID = "social-growth-keyword-researcher";
+// Require 5+ posts, >=30% of categorized output, category n>=3 and Page n>=5;
+// the category's 7-day median must be below 75% of the Page median.
+const CATEGORY_SATURATION_MIN_POSTS = 5;
+const CATEGORY_SATURATION_MIN_SHARE = 0.3;
+const CATEGORY_SATURATION_MIN_CATEGORY_SAMPLES = 3;
+const CATEGORY_SATURATION_MIN_PAGE_SAMPLES = 5;
+const CATEGORY_SATURATION_WEAK_PERFORMANCE_RATIO = 0.75;
+
+export function evaluateSocialGrowthCategorySaturation(input: {
+  productionPostCount: number;
+  productionShare: number | null;
+  categoryPerformance: {
+    metrics: { views: { median?: number | null; sampleCount: number } };
+  } | null;
+  pagePerformance: {
+    metrics: { views: { median?: number | null; sampleCount: number } };
+  } | null;
+}): NonNullable<SocialGrowthProductOpportunity["categorySaturation"]> {
+  const categoryViews = input.categoryPerformance?.metrics.views;
+  const pageViews = input.pagePerformance?.metrics.views;
+  const categoryMedianViews = categoryViews?.median ?? null;
+  const pageMedianViews = pageViews?.median ?? null;
+  const enoughPerformanceEvidence =
+    categoryViews !== undefined &&
+    categoryViews.sampleCount >= CATEGORY_SATURATION_MIN_CATEGORY_SAMPLES &&
+    categoryMedianViews !== null &&
+    pageViews !== undefined &&
+    pageViews.sampleCount >= CATEGORY_SATURATION_MIN_PAGE_SAMPLES &&
+    pageMedianViews !== null &&
+    pageMedianViews > 0;
+  const enoughProductionEvidence = input.productionShare !== null;
+  const status =
+    !enoughPerformanceEvidence || !enoughProductionEvidence
+      ? "unknown"
+      : input.productionPostCount >= CATEGORY_SATURATION_MIN_POSTS &&
+          input.productionShare! >= CATEGORY_SATURATION_MIN_SHARE &&
+          categoryMedianViews! <
+            pageMedianViews! * CATEGORY_SATURATION_WEAK_PERFORMANCE_RATIO
+        ? "saturated"
+        : "not_saturated";
+
+  return {
+    status,
+    productionPostCount: input.productionPostCount,
+    productionShare: input.productionShare,
+    targetAgeDays: 7,
+    categoryMedianViews,
+    pageMedianViews,
+    categoryViewSampleCount: categoryViews?.sampleCount ?? 0,
+    pageViewSampleCount: pageViews?.sampleCount ?? 0,
+  };
+}
 
 function jsonRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -220,6 +273,7 @@ function isCategoryMatch(
   const expected = [...preferences, ...observedTopCategories]
     .map(value => value.trim().toLocaleLowerCase())
     .filter(Boolean);
+  if (!expected.length) return "unknown" as const;
   if (expected.includes(normalized)) return "strong_match" as const;
   if (
     expected.some(
@@ -228,7 +282,7 @@ function isCategoryMatch(
   ) {
     return "possible_match" as const;
   }
-  return expected.length ? ("unknown" as const) : ("possible_match" as const);
+  return "unknown" as const;
 }
 
 const PAGE_TERM_ALIASES: Record<string, string[]> = {
@@ -298,6 +352,9 @@ export function classifySocialGrowthProductOpportunity(input: {
   control: SocialGrowthProductOpportunity["control"];
   suitability: SocialGrowthProductOpportunity["suitability"];
   matchingPageTerms?: string[];
+  productionSignal?: SocialGrowthProductOpportunity["productionSignal"];
+  audiencePerformance?: SocialGrowthProductOpportunity["audiencePerformance"];
+  categorySaturation?: SocialGrowthProductOpportunity["categorySaturation"];
 }): SocialGrowthProductOpportunity {
   const rationale: string[] = [];
   let recommendation: SocialGrowthProductOpportunity["recommendation"];
@@ -316,12 +373,15 @@ export function classifySocialGrowthProductOpportunity(input: {
   ) {
     recommendation = "continue_prepared_content";
     rationale.push("prepared_content_exists");
+  } else if (input.categorySaturation?.status === "saturated") {
+    recommendation = "reduce_category_output";
+    rationale.push("category_overproduced_low_performance");
   } else if (input.inventoryState === "new_to_page" && input.suitability === "strong_match") {
     recommendation = "try_new_product";
     rationale.push("no_linked_page_history");
   } else if (input.suitability !== "strong_match") {
     recommendation = "review_product_match";
-    rationale.push("insufficient_page_keyword_match");
+    rationale.push("no_verified_content_topic_match");
   } else {
     recommendation = "rotate_content_angle";
     rationale.push("reuse_with_new_angle");
@@ -349,8 +409,31 @@ export function classifySocialGrowthProductOpportunity(input: {
     failedProductionRunCount: input.failedProductionRunCount,
     control: input.control,
     recommendation,
+    additionalRecommendation:
+      input.categorySaturation?.status === "saturated"
+        ? "create_non_commerce_content"
+        : null,
     suitability: input.suitability,
     matchingPageTerms: input.matchingPageTerms ?? [],
+    productionSignal: input.productionSignal ?? {
+      matchedTermPostOccurrences: 0,
+      terms: [],
+    },
+    audienceInterest: { status: "unknown", source: null },
+    audiencePerformance: input.audiencePerformance ?? {
+      status: "unavailable",
+      cohorts: [],
+    },
+    categorySaturation: input.categorySaturation ?? {
+      status: "unknown",
+      productionPostCount: 0,
+      productionShare: null,
+      targetAgeDays: 7,
+      categoryMedianViews: null,
+      pageMedianViews: null,
+      categoryViewSampleCount: 0,
+      pageViewSampleCount: 0,
+    },
     rationale,
     lastActivityAt: input.lastActivityAt,
   };
@@ -416,11 +499,11 @@ export async function listSocialGrowthProductOpportunities(input: {
     ...strategy.primaryContentCategories,
     ...strategy.expansionCategories,
   ];
-  const topCategories = page.dna.observed.content.topProductCategories;
-  const pageTerms = page.pageKeywords.topHashtags
-    .slice(0, 10)
-    .map(term => term.keyword.replace(/^#+/u, "").trim())
-    .filter(Boolean);
+  const pageTerms = page.pageKeywords.terms.filter(
+    term =>
+      term.termType === "content_topic" &&
+      term.source === "verified_content_keyword"
+  );
   const trackedRows = products.length
     ? await db
         .select({ productId: socialGrowthTrackedProductKeywords.productId, keyword: socialGrowthTrackedProductKeywords.keyword })
@@ -442,20 +525,71 @@ export async function listSocialGrowthProductOpportunities(input: {
     const productControls = controlsByProduct.get(product.id) ?? [];
     const trackedKeywords = trackedByProduct.get(product.id) ?? [];
     const matchingPageTerms = pageTermMatchesProduct({
-      terms: pageTerms,
+      terms: pageTerms.map(term => term.keyword),
       product,
       trackedKeywords,
     });
+    const matchingTermRows = pageTerms.filter(term =>
+      matchingPageTerms.some(
+        matched => normalizeMatchText(matched) === normalizeMatchText(term.keyword)
+      )
+    );
     const categorySuitability = isCategoryMatch(
       product.productCategory,
       preferences,
-      topCategories
+      []
     );
-    const suitability = matchingPageTerms.length
-      ? "strong_match"
-      : pageTerms.length > 0
-        ? "unknown"
-        : categorySuitability;
+    const suitability = matchingPageTerms.length ? "strong_match" : categorySuitability;
+    const categoryCohorts = page.dna.observed.performanceCohorts.filter(
+      (cohort: SocialGrowthPerformanceCohort) =>
+        cohort.dimension === "productCategory" &&
+        normalizeMatchText(cohort.value) ===
+          normalizeMatchText(product.productCategory ?? "")
+    );
+    const categoryProduction = (
+      page.dna.observed.content.productCategoryProduction ?? []
+    ).find(
+      item =>
+        normalizeMatchText(item.category) ===
+        normalizeMatchText(product.productCategory ?? "")
+    );
+    const categorySaturation = evaluateSocialGrowthCategorySaturation({
+      productionPostCount: categoryProduction?.postCount ?? 0,
+      productionShare: categoryProduction?.productionShare ?? null,
+      categoryPerformance:
+        categoryCohorts.find(
+          cohort =>
+            cohort.targetAgeDays === 7 && cohort.provenance === "source_fact"
+        ) ?? null,
+      pagePerformance:
+        page.dna.observed.audiencePerformanceWindows?.find(
+          window => window.targetAgeDays === 7
+        ) ?? null,
+    });
+    const agePerformanceCohorts = [
+      ...matchingTermRows.flatMap(term => term.agePerformance),
+      ...categoryCohorts,
+    ].filter(
+      (cohort, index, cohorts) =>
+        cohorts.findIndex(
+          item =>
+            item.dimension === cohort.dimension &&
+            item.value === cohort.value &&
+            item.provenance === cohort.provenance &&
+            item.targetAgeDays === cohort.targetAgeDays
+        ) === index
+    );
+    const audiencePerformanceStatus = agePerformanceCohorts.some(
+      cohort => cohort.metrics.views.sampleCount > 0
+    )
+      ? agePerformanceCohorts.some(
+          cohort =>
+            cohort.coverage !== 1 &&
+            cohort.metrics.views.sampleCount > 0
+        )
+        ? "partial"
+        : "available"
+      : "unavailable";
     return classifySocialGrowthProductOpportunity({
       product,
       inventoryState: inventory?.pageState ?? "new_to_page",
@@ -464,6 +598,21 @@ export async function listSocialGrowthProductOpportunities(input: {
       control: resolveSocialGrowthEffectiveProductControl(productControls),
       suitability,
       matchingPageTerms,
+      productionSignal: {
+        matchedTermPostOccurrences: matchingTermRows.reduce(
+          (sum, term) => sum + term.postCount,
+          0
+        ),
+        terms: matchingTermRows.map(term => ({
+          term: term.keyword,
+          postCount: term.postCount,
+        })),
+      },
+      audiencePerformance: {
+        status: audiencePerformanceStatus,
+        cohorts: agePerformanceCohorts,
+      },
+      categorySaturation,
     });
   });
 }
@@ -668,13 +817,46 @@ export async function startSocialGrowthPageKeywordResearch(input: {
     hashtag: term.keyword,
     postCount: term.postCount,
   }));
-  if (!seedHashtags.length) {
-    throw new TRPCError({
-      code: "PRECONDITION_FAILED",
-      message:
-        "No observed Page hashtags are available yet. Add hashtags to published post captions, then refresh Page data and try again.",
-    });
-  }
+  const seedContentTopics = page.pageKeywords.terms
+    .filter(
+      term =>
+        term.termType === "content_topic" &&
+        term.source === "verified_content_keyword"
+    )
+    .slice(0, 10)
+    .map(term => ({ topic: term.keyword, postCount: term.postCount }));
+  const strategy = page.growthStrategy.strategy;
+  const performanceEvidence = page.pageKeywords.terms
+    .filter(term =>
+      term.termType === "publishing_hashtag" ||
+      (term.termType === "content_topic" &&
+        term.source === "verified_content_keyword")
+    )
+    .flatMap(term => [
+      ...term.agePerformance.map(cohort => ({
+        termType: term.termType,
+        term: term.keyword,
+        contentType: null,
+        ageDays: cohort.targetAgeDays,
+        eligiblePosts: cohort.eligiblePosts,
+        snapshotPosts: cohort.snapshotPosts,
+        coverage: cohort.coverage,
+        medianViews: cohort.metrics.views.median,
+        viewSampleCount: cohort.metrics.views.sampleCount,
+      })),
+      ...term.agePerformanceByContentType.map(cohort => ({
+        termType: term.termType,
+        term: term.keyword,
+        contentType: cohort.contentType,
+        ageDays: cohort.targetAgeDays,
+        eligiblePosts: cohort.eligiblePosts,
+        snapshotPosts: cohort.snapshotPosts,
+        coverage: cohort.coverage,
+        medianViews: cohort.metrics.views.median,
+        viewSampleCount: cohort.metrics.views.sampleCount,
+      })),
+    ])
+    .slice(0, 50);
 
   const syncResult = await syncSingleSkillIfChanged(
     PAGE_KEYWORD_RESEARCH_SKILL_ID
@@ -705,9 +887,19 @@ export async function startSocialGrowthPageKeywordResearch(input: {
   ]);
   const prompt = [
     `Research new product-search keywords and hashtags for this social Page. Respond in ${input.locale === "th-TH" ? "Thai" : "English"}.`,
-    "Use the observed Page hashtags below as the main relevance signals. Suggest related product categories, use cases, and search phrases that could help a person find new products aligned with this Page.",
-    "Do not require an existing product. Do not claim search volume, sales, popularity, or performance; these suggestions are hypotheses only.",
-    "Do not repeat any seed hashtag. Return at most 12 useful, distinct recommendations. Hashtags must be a single token beginning with #; keywords may contain spaces.",
+    "Use the owner-declared Page strategy and verified content topics as identity signals. Treat hashtag counts only as production frequency, never as audience demand or interest.",
+    `Observed Page evidence (may be incomplete): ${JSON.stringify({
+      pageCategory,
+      pagePositioning,
+      primaryContentCategories: strategy.primaryContentCategories,
+      expansionCategories: strategy.expansionCategories,
+      contentObjectives: strategy.contentObjectives,
+      verifiedContentTopics: seedContentTopics,
+      publishingHashtagFrequency: seedHashtags,
+      ageMatchedPerformance: performanceEvidence,
+    })}`,
+    "Use age-matched performance only with its age window and sample/eligible counts. Do not infer audience interest, demand, external trends, search volume, sales, popularity, or performance from hashtag frequency or from this LLM task. All recommendations are hypotheses.",
+    "Do not require an existing product. Do not repeat any seed hashtag or verified content topic. Return at most 12 useful, distinct product-search keywords or publishing hashtags. Hashtags must be a single token beginning with #; keywords may contain spaces.",
     'Return only one JSON object with this exact shape: {"recommendations":[{"term":"...","kind":"keyword|hashtag","rationale":"..."}]}',
   ].join("\n");
   const { taskId, created } = await startSkillTask(
@@ -723,6 +915,8 @@ export async function startSocialGrowthPageKeywordResearch(input: {
         pageCategory,
         pagePositioning,
         topHashtags: seedHashtags,
+        seedContentTopics,
+        ageMatchedPerformance: performanceEvidence,
         analyzedPublishedPostCount:
           page.pageKeywords.analyzedPublishedPostCount,
         historyCapped: page.pageKeywords.historyCapped,
@@ -780,10 +974,24 @@ export async function startSocialGrowthPageKeywordResearch(input: {
           postCount: Number(entry.postCount),
         }))
     : seedHashtags;
+  const actualSeedContentTopics = Array.isArray(extraParams.seedContentTopics)
+    ? extraParams.seedContentTopics
+        .map(entry => jsonRecord(entry))
+        .filter(
+          entry =>
+            typeof entry.topic === "string" &&
+            typeof entry.postCount === "number"
+        )
+        .map(entry => ({
+          topic: String(entry.topic),
+          postCount: Number(entry.postCount),
+        }))
+    : seedContentTopics;
   return {
     taskId,
     requestId: extraParams.requestId,
     seedHashtags: actualSeedHashtags,
+    seedContentTopics: actualSeedContentTopics,
     reused: !created,
   };
 }

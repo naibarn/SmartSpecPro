@@ -103,7 +103,7 @@ function createFixtureDb(strategyRows?: unknown[][]) {
     pageId: 7,
     providerPostId: "fb-post-1",
     status: "published",
-    contentText: "How I make tea",
+    contentText: "How I make tea #teatime",
     contentLink: null,
     mediaRefs: ["asset-1"],
     scheduledAt: null,
@@ -544,26 +544,44 @@ describe("Social Growth Page read model service", () => {
       postsWithoutCaptionCount: 0,
       historyCapped: false,
       sourceStatus: "available",
-      terms: [
-        {
+      terms: expect.arrayContaining([
+        expect.objectContaining({
+          id: "publishing_hashtag:teatime",
           keyword: "#teatime",
-          kind: "hashtag",
+          termType: "publishing_hashtag",
           postCount: 1,
-          products: [
-            {
-              productId: "product-1",
-              productName: "Tea maker",
-              postCount: 1,
-            },
+          agePerformance: [
+            expect.objectContaining({
+              dimension: "publishingHashtag",
+              targetAgeDays: 1,
+            }),
           ],
-        },
-        {
-          keyword: "tea maker review",
-          kind: "keyword",
+          agePerformanceByContentType: [
+            expect.objectContaining({
+              dimension: "publishingHashtagFormat",
+              contentType: "video",
+              targetAgeDays: 1,
+            }),
+          ],
+        }),
+        expect.objectContaining({
+          id: "content_topic:tea brewing routine",
+          keyword: "Tea brewing routine",
+          termType: "content_topic",
           source: "verified_content_keyword",
-          postCount: 1,
-        },
-      ],
+          agePerformance: [
+            expect.objectContaining({
+              dimension: "contentKeyword",
+              targetAgeDays: 1,
+            }),
+          ],
+        }),
+        expect.objectContaining({
+          id: "knowledge_topic:tea brewing temperature",
+          termType: "knowledge_topic",
+          source: "hypothesis_knowledge_topic",
+        }),
+      ]),
     });
     expect(result.contentMemory).toMatchObject({
       unknownAttributionCount: 1,

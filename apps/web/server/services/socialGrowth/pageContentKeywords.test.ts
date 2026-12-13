@@ -101,6 +101,116 @@ describe("page content keyword aggregation", () => {
     ]);
   });
 
+  it("keeps publishing hashtags, verified topics, and knowledge hypotheses distinct and links age-matched performance", () => {
+    const hashtagPerformance = {
+      dimension: "publishingHashtag",
+      value: "ครีมกันแดด",
+      provenance: "source_fact" as const,
+      targetAgeDays: 7 as const,
+      eligiblePosts: 4,
+      snapshotPosts: 3,
+      coverage: 0.75,
+      metrics: {
+        views: {
+          value: 100,
+          median: 80,
+          minimum: 40,
+          maximum: 140,
+          availability: "partial" as const,
+          sampleCount: 3,
+          source: "meta_age_checkpoint_7d",
+        },
+        likes: {
+          value: null,
+          median: null,
+          minimum: null,
+          maximum: null,
+          availability: "unavailable" as const,
+          sampleCount: 0,
+          source: "meta_age_checkpoint_7d",
+        },
+        comments: {
+          value: null,
+          median: null,
+          minimum: null,
+          maximum: null,
+          availability: "unavailable" as const,
+          sampleCount: 0,
+          source: "meta_age_checkpoint_7d",
+        },
+        shares: {
+          value: null,
+          median: null,
+          minimum: null,
+          maximum: null,
+          availability: "unavailable" as const,
+          sampleCount: 0,
+          source: "meta_age_checkpoint_7d",
+        },
+      },
+    };
+    const hashtagFormatPerformance = {
+      ...hashtagPerformance,
+      dimension: "publishingHashtagFormat",
+      value: JSON.stringify(["ครีมกันแดด", "video"]),
+      metrics: {
+        ...hashtagPerformance.metrics,
+        views: {
+          ...hashtagPerformance.metrics.views,
+          value: 90,
+          median: 90,
+          sampleCount: 2,
+        },
+      },
+    };
+    const summary = aggregatePageContentKeywords(
+      [
+        {
+          socialPostId: 1,
+          providerPostId: "fb-1",
+          publishedAt: null,
+          contentText: "#ครีมกันแดด",
+          keywords: [
+            { value: "ผิวแพ้ง่าย", provenance: "source_fact" },
+            {
+              value: "กันแดดอย่างปลอดภัย",
+              provenance: "hypothesis",
+              termType: "knowledge_topic",
+            },
+          ],
+          product: null,
+        },
+      ],
+      { performanceCohorts: [hashtagPerformance, hashtagFormatPerformance] }
+    );
+
+    expect(summary.terms).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+        id: "publishing_hashtag:ครีมกันแดด",
+        termType: "publishing_hashtag",
+        postCount: 1,
+        agePerformance: [hashtagPerformance],
+        agePerformanceByContentType: [
+          { ...hashtagFormatPerformance, contentType: "video" },
+        ],
+        }),
+        expect.objectContaining({
+        id: "content_topic:ผิวแพ้ง่าย",
+        termType: "content_topic",
+        source: "verified_content_keyword",
+        agePerformance: [],
+        }),
+        expect.objectContaining({
+        id: "knowledge_topic:กันแดดอย่างปลอดภัย",
+        termType: "knowledge_topic",
+        source: "hypothesis_knowledge_topic",
+        agePerformance: [],
+        }),
+      ])
+    );
+  });
+
   it("keeps missing post text separate from a true zero hashtag result", () => {
     const summary = aggregatePageContentKeywords([
       {
