@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildHyperframesAutoPlanFromState,
+  inferHyperframesProductReadiness,
+} from "../hyperframesAutoPlanService";
+import {
+  approvedProductReferenceUrlsForTest,
+  resolveSequentialReferenceAttachmentPlanForTest,
+  resolveMarketplaceAutoReviewReferenceAnchorsForTest,
+} from "../marketplaceAutoReviewService";
+import {
+  deriveStagedCastFromManifestForTest,
+} from "../marketplaceAutoReviewStagedPipelineService";
+
+describe("productless Auto Review", () => {
+  it("keeps N/A plans startable without requiring a product reference", () => {
+    const productBundle = {
+      productContextMode: "none",
+      product: {
+        id: "N/A",
+        productName: "Visual Entertainment",
+        metadataJson: { productContextMode: "none" },
+      },
+      images: [],
+    };
+
+    expect(inferHyperframesProductReadiness(productBundle)).toMatchObject({
+      productAnchorReady: true,
+      characterAnchorRequired: false,
+      environmentAnchorRequired: false,
+    });
+    const plan = buildHyperframesAutoPlanFromState({
+      auth: { userId: 1, tenantId: "tenant_1" },
+      productId: "N/A",
+      productBundle,
+      accessInput: {
+        flags: { enabled: true, tenantAllowed: true, workerEnabled: true },
+      },
+      now: new Date("2026-12-13T00:00:00.000Z"),
+    });
+
+    expect(plan.canStart).toBe(true);
+    expect(plan.blockers.map(blocker => blocker.code)).not.toContain(
+      "missing_product_anchor"
+    );
+  });
+
+  it("resolves productless reference anchors without requiring an image or product role", () => {
+    const anchors = resolveMarketplaceAutoReviewReferenceAnchorsForTest({
+      productTruth: { imageUrls: [] },
+      productless: true,
+    });
+
+    expect(anchors.productImageUrl).toBeNull();
+    expect(anchors.productImageRef).toBeNull();
+    expect(anchors.productImageIndex).toBe(-1);
+    expect(anchors.requiredRoles).toEqual([]);
+  });
+
+  it("sends no product references to visual providers for an N/A run", () => {
+    expect(
+      approvedProductReferenceUrlsForTest({
+        metadata: { productContextMode: "none" } as never,
+        plan: {} as never,
+      })
+    ).toEqual([]);
+  });
+
+  it("keeps productless sequential video planning startable when the image model accepts no references", () => {
+    const result = resolveSequentialReferenceAttachmentPlanForTest({
+      metadata: { productContextMode: "none" } as never,
+      plan: {} as never,
+      modelCap: 0,
+    });
+
+    expect(result.providerReferenceUrls).toEqual([]);
+    expect(result.providerManifest).toEqual([]);
+    expect(result.storedManifest).toEqual([]);
+  });
+
+  it("allows a productless staged story with no product or character references", () => {
+    expect(deriveStagedCastFromManifestForTest([], true)).toEqual([]);
+  });
+});

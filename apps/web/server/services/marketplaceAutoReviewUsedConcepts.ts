@@ -1,4 +1,4 @@
-import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, sql } from "drizzle-orm";
 import { marketplaceAutoReviewRuns } from "../../drizzle/schema";
 import type { getDb } from "../db";
 import type {
@@ -156,7 +156,9 @@ export async function loadReviewConceptHistory(
     .where(and(
       eq(table.tenantId, run.tenantId),
       eq(table.userId, run.userId),
-      eq(table.productId, run.productId),
+      run.productId
+        ? eq(table.productId, run.productId)
+        : isNull(table.productId),
       ne(table.id, run.id)
     ))
     .orderBy(desc(table.createdAt));

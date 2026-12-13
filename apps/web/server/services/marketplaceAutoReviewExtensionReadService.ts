@@ -236,18 +236,22 @@ export async function listMarketplaceAutoReviewProjectsForExtension(
   const productSummaryById = await loadProductSummaries(
     db,
     auth,
-    matchingRunRows.map((row) => row.productId),
+    matchingRunRows
+      .map((row) => row.productId)
+      .filter((productId): productId is string => Boolean(productId)),
   );
 
   const query = String(input.query ?? "").trim().toLowerCase();
   const projects = matchingRunRows
     .map((row): AutoReviewProjectSummary => {
-      const product = productSummaryById.get(row.productId);
+      const product = row.productId
+        ? productSummaryById.get(row.productId)
+        : undefined;
       const { generatedImageCount, uploadedVideoCount, shotsTotal } = countShotMediaProgress(row.metadataJson);
       return {
         id: row.id,
-        productId: row.productId,
-        productName: product?.productName ?? "",
+        productId: row.productId ?? "N/A",
+        productName: product?.productName ?? (row.productId ? "" : "ไม่มีสินค้า"),
         thumbnailUrl: product?.thumbnailUrl ?? null,
         status: row.status,
         generatedImageCount,
@@ -311,6 +315,7 @@ export async function getMarketplaceAutoReviewProjectForExtension(
       productId: marketplaceAutoReviewRuns.productId,
       status: marketplaceAutoReviewRuns.status,
       updatedAt: marketplaceAutoReviewRuns.updatedAt,
+      metadataJson: marketplaceAutoReviewRuns.metadataJson,
     })
     .from(marketplaceAutoReviewRuns)
     .where(and(
@@ -323,7 +328,9 @@ export async function getMarketplaceAutoReviewProjectForExtension(
     throw Object.assign(new Error("Auto review project not found"), { status: 404, code: "not_found" });
   }
 
-  const product = (await loadProductSummaries(db, auth, [run.productId])).get(run.productId);
+  const product = run.productId
+    ? (await loadProductSummaries(db, auth, [run.productId])).get(run.productId)
+    : undefined;
 
   const checkpointState = await getStagedAutoReviewCheckpointState(runId, {
     userId: auth.userId,
@@ -363,8 +370,10 @@ export async function getMarketplaceAutoReviewProjectForExtension(
   return {
     project: {
       id: run.id,
-      productId: run.productId,
-      productName: product?.productName ?? "",
+      productId: run.productId ?? "N/A",
+      productName:
+        product?.productName ??
+        (run.productId ? "" : "ไม่มีสินค้า · Visual Entertainment"),
       productImageUrl,
       referenceImages,
       status: run.status,

@@ -17,7 +17,7 @@ Extend the existing Auto Review story planner, prompt path and published-post at
 - `apps/web/server/services/marketplaceAutoReviewPhotoPostService.ts`
 - `apps/web/server/services/socialAnalyticsService.ts`
 - New focused planner and attribution tests under their existing service test directories.
-- This section must not overwrite currently dirty Auto Review service, UI, shared-contract, dependency or migration paths. If productless run creation requires one of those paths, preserve it and record the exact integration handoff rather than use a dummy marketplace product.
+- Productless Auto Review may touch the existing run schema, service, API, UI and migration paths when required. Preserve unrelated hunks in those files and keep the marketplace product foreign key for linked runs.
 
 ## Deliverables
 
@@ -33,7 +33,9 @@ Extend the existing Auto Review story planner, prompt path and published-post at
 - Image/video prompt builders receive the new metadata without imposing fixed narrative structure or cadence.
 - Published Reel/Photo metadata and social analytics expose only values persisted by the run; missing metrics remain unavailable rather than zero.
 - No Auto Review stage is newly blocked by creative format, missing optional metadata or a creative score.
-- `productId` remains a required Marketplace Auto Review database invariant until an independently verified productless-run implementation can preserve all legacy data and access rules. Do not simulate a productless run with a dummy SKU.
+- Runs may be linked to a real Marketplace Product ID or created without a product. Productless runs store SQL `NULL` to preserve the catalog foreign key and expose the stable user-facing identifier `N/A` in Auto Review APIs and UI. Do not create a fake catalog product or SKU.
+- The Auto Review Jobs page provides creation entry points for a selected real product and for `N/A`; productless runs reuse the existing plan, concept-draft, staged storyboard and video pipeline.
+- Product-reference and affiliate-publish behavior is not required for a productless run; unrelated entitlement, credit, provider and data-integrity failures remain intact.
 
 ## Verification
 
@@ -41,4 +43,4 @@ Run the new focused tests and adjacent story planner, video-prompt and social at
 
 ## Fallback and open gap
 
-Use the current Auto Review product/cast context for the comedy-with-natural-product example. The source audit found `marketplace_auto_review_runs.productId` is `NOT NULL` with a cascading product FK and the planner/service assume product truth; no productless Auto Review can be safely added by changing creative prompts alone. Existing Vertical Drama is the product-independent content path. Record any Auto Review productless creation gap and its next action in the existing SPEC-328 HandOff.
+Use a real product for the comedy-with-natural-product example. Verify `N/A` can create and resume an entertainment-first Auto Review run without a catalog row, product image, or product-only reference, while its API and UI display `N/A`. Continue to record provider-rendered acceptance separately from code and UI verification.

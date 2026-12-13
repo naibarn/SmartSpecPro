@@ -263,6 +263,9 @@ async function loadPhotoPackage(input: { db: Db; tenantId: string; userId: numbe
   )).limit(1);
   if (!run) fail("AUTO_REVIEW_RUN_NOT_FOUND", "The Auto Review run is unavailable", "NOT_FOUND");
   assertMarketplaceAutoReviewPhotoRunOwnership(run, { tenantId: input.tenantId, userId: input.userId });
+  if (!run.productId) {
+    fail("PRODUCT_LINK_REQUIRED", "คลิปนี้ไม่ได้ผูกกับสินค้า จึงไม่มี Product Basket สำหรับเผยแพร่แบบ Affiliate");
+  }
 
   const metadata = record(run.metadataJson);
   const referenceAnchors = record(metadata.referenceAnchors);

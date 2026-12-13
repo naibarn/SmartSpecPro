@@ -25,6 +25,9 @@ import {
   type HyperframesCreativePreset,
 } from "@shared/hyperframes/creativePresets";
 import { listHyperframesTemplateRegistry } from "./hyperframesTemplateRegistry";
+import {
+  isMarketplaceAutoReviewNoProductId,
+} from "../../shared/marketplaceAutoReview/productContext";
 import type { SocialGrowthAutoReviewContext } from "@shared/socialGrowth";
 import { mergeSocialGrowthAutoReviewReferenceAnchors } from "./socialGrowth/autoReviewReferences";
 import {
@@ -1449,15 +1452,20 @@ export async function startAutoStoryboardReviewForApi(input: {
       invalidates: [],
     };
   }
-  const productBundle = await getMarketplaceProductWithAccess(
-    input.productId,
-    input.auth
-  );
-  const referenceAnchors = mergeSocialGrowthAutoReviewReferenceAnchors({
-    productDefaults: buildAutoStoryboardProductReferenceAnchors(productBundle),
-    provided: input.referenceAnchors,
-    context: input.socialGrowthContext,
-  });
+  const productless = isMarketplaceAutoReviewNoProductId(input.productId);
+  const referenceAnchors = productless
+    ? {
+        ...(input.referenceAnchors ?? {}),
+        contentMode: "visual_entertainment",
+        requiredRoles: [],
+      }
+    : mergeSocialGrowthAutoReviewReferenceAnchors({
+        productDefaults: buildAutoStoryboardProductReferenceAnchors(
+          await getMarketplaceProductWithAccess(input.productId, input.auth)
+        ),
+        provided: input.referenceAnchors,
+        context: input.socialGrowthContext,
+      });
   // Feature 136 (section 01, §5.7) — defense-in-depth FORBIDDEN gate against
   // `plan.defaults.frameStrategy`. The plan service already sanitizes
   // flag-off sequential requests (§5.8), so this only fires when the flag is

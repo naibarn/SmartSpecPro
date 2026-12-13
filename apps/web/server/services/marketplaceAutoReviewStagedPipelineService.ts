@@ -9,6 +9,10 @@ import {
   verticalDramaSeries,
   type MarketplaceAutoReviewRun,
 } from "../../drizzle/schema";
+import {
+  MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
+  isMarketplaceAutoReviewNoProductId,
+} from "../../shared/marketplaceAutoReview/productContext";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
   normalizeEmotionalDirectionConfig,
@@ -299,11 +303,14 @@ function buildProductFromMetadata(
     if (!url) throw new Error("STAGED_PRODUCT_IMAGE_URL_INVALID");
     return url;
   });
-  if (urls.length === 0 || urls.length > 5) {
+  const productless =
+    record(metadata).productContextMode === "none" ||
+    isMarketplaceAutoReviewNoProductId(truth.productId);
+  if ((!productless && urls.length === 0) || urls.length > 5) {
     throw new Error(`STAGED_PRODUCT_IMAGE_URL_COUNT_INVALID:${urls.length}`);
   }
   return {
-    productId: run.productId,
+    productId: run.productId ?? MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
     productName,
     description: text(truth.description) || null,
     specs: record(truth.specs),
@@ -538,6 +545,9 @@ export function resolveShotCastSelectionFromMetadata(params: {
   return { castInShot, castLooks };
 }
 
+  const productless =
+    !plan.product.imageUrls.length &&
+    isMarketplaceAutoReviewNoProductId(plan.product.productId);
 export function buildLegacyConcept(plan: StagedStoryArcPlan) {
   const truth = {
     productId: plan.product.productId,
@@ -582,7 +592,9 @@ export function buildLegacyConcept(plan: StagedStoryArcPlan) {
         shot.movementDirection ||
         `Show the action described for this shot: ${shot.visualSummary}`,
       ...(shot.transition ? { transition: shot.transition } : {}),
-      productRole: "evidence-grounded product presentation",
+      productRole: productless
+        ? "no product placement; tell the story through character and environment"
+        : "evidence-grounded product presentation",
     };
   });
   return {
@@ -594,7 +606,7 @@ export function buildLegacyConcept(plan: StagedStoryArcPlan) {
       .map(shot => removeStagedMinorDialogueLines(shot.dialogue, plan.cast))
       .filter(Boolean)
       .join("\n"),
-    productDetail: plan.product.description,
+    productDetail: productless ? "" : plan.product.description,
     shots,
   };
 }
@@ -1196,7 +1208,10 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
       : undefined;
   const excludePromotionalContent =
     anchors.excludePromotionalContent !== false;
-  const cast = deriveStagedCastFromManifest(base.customReferenceManifest);
+  const cast = deriveStagedCastFromManifest(
+    base.customReferenceManifest,
+    base.productContextMode === "none"
+  );
   const socialGrowthContext = record(anchors.socialGrowthContext);
   const socialExperiment = record(record(socialGrowthContext.creativePlan).experiment);
   return {
@@ -2291,7 +2306,8 @@ async function handleImageProvider(params: {
   ) {
     throw new Error(`checkpoint_hash_mismatch:shot:${params.shotId}`);
   }
-  const productVisible = isStagedProductVisibleInShot(shot, params.plan.product.productName);
+  const productless = record(params.run.metadataJson).productContextMode === "none";
+  const productVisible = !productless && isStagedProductVisibleInShot(shot, params.plan.product.productName);
   if (productVisible && stagedProductReferenceSet(metadata.customReferenceManifest).urls.length === 0) {
     throw new Error("STAGED_ACTIVE_PRODUCT_REFERENCE_REQUIRED");
   }
@@ -2307,7 +2323,7 @@ async function handleImageProvider(params: {
   const customManifest = Array.isArray(consumedRecord.customReferenceManifest)
     ? consumedRecord.customReferenceManifest
     : [];
-  if (customManifest.length === 0) {
+  if (customManifest.length === 0 && !productless) {
     throw new Error("STAGED_REFERENCE_MANIFEST_REQUIRED");
   }
 

@@ -167,6 +167,9 @@ const MarketplaceCaptureProductDetail = lazy(
 const MarketplaceAutoReviewSetupPage = lazy(
   () => import("./pages/MarketplaceAutoReviewSetupPage")
 );
+const MarketplaceAutoReviewNoProductPage = lazy(
+  () => import("./pages/MarketplaceAutoReviewNoProductPage")
+);
 const MarketplaceProductCompliancePage = lazy(
   () => import("./pages/MarketplaceProductCompliancePage")
 );
@@ -818,6 +821,11 @@ function Router() {
           <Route path="/marketplace-capture/candidates/:batchId">
             <RequireAuth>
               <MarketplaceCaptureCandidateBatch />
+            </RequireAuth>
+          </Route>
+          <Route path="/marketplace/auto-review/new/N/A">
+            <RequireAuth>
+              <MarketplaceAutoReviewNoProductPage />
             </RequireAuth>
           </Route>
           <Route path="/marketplace/auto-review/new/:productId">

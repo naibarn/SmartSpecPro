@@ -1450,19 +1450,21 @@ export async function getStagedAutoReviewCheckpointState(
     run.metadataJson && typeof run.metadataJson === "object"
       ? (run.metadataJson as Record<string, any>).stagedPipeline
       : null;
-  const affiliateLinkRows = await db
-    .select({ affiliateUrl: marketplaceProductAffiliateLinks.affiliateUrl })
-    .from(marketplaceProductAffiliateLinks)
-    .where(
-      and(
-        eq(marketplaceProductAffiliateLinks.productId, run.productId),
-        eq(marketplaceProductAffiliateLinks.userId, auth.userId)
-      )
-    )
-    .orderBy(
-      asc(marketplaceProductAffiliateLinks.createdAt),
-      asc(marketplaceProductAffiliateLinks.id)
-    );
+  const affiliateLinkRows = run.productId
+    ? await db
+        .select({ affiliateUrl: marketplaceProductAffiliateLinks.affiliateUrl })
+        .from(marketplaceProductAffiliateLinks)
+        .where(
+          and(
+            eq(marketplaceProductAffiliateLinks.productId, run.productId),
+            eq(marketplaceProductAffiliateLinks.userId, auth.userId)
+          )
+        )
+        .orderBy(
+          asc(marketplaceProductAffiliateLinks.createdAt),
+          asc(marketplaceProductAffiliateLinks.id)
+        )
+    : [];
   const affiliateUrls: string[] = [];
   for (const row of affiliateLinkRows) {
     const affiliateUrl = row.affiliateUrl?.trim();

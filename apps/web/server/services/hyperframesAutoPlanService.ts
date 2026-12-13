@@ -34,6 +34,10 @@ import {
   computeSequentialReferenceCapacity,
   type SequentialEvidencePreview,
   type SequentialReferenceCapacity,
+import {
+  isMarketplaceAutoReviewNoProductId,
+  MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
+} from "../../shared/marketplaceAutoReview/productContext";
 } from "@shared/marketplaceCapture/sequentialEvidencePreview";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -322,6 +326,16 @@ export function inferHyperframesProductReadiness(
   | "environmentAnchorReady"
   | "complianceReviewRequired"
 > {
+  if (bundle.productContextMode === "none") {
+    return {
+      productAnchorReady: true,
+      characterAnchorRequired: false,
+      characterAnchorReady: true,
+      environmentAnchorRequired: false,
+      environmentAnchorReady: true,
+      complianceReviewRequired: false,
+    };
+  }
   const bundle = isRecord(productBundle) ? productBundle : {};
   const product = isRecord(bundle.product)
     ? bundle.product
@@ -537,12 +551,26 @@ async function getHyperframesAutoStoryboardReviewPlanInternal(input: {
   productBundle: unknown;
   sequentialStoryboardEnabled: boolean;
 }> {
+  const productless = isMarketplaceAutoReviewNoProductId(input.productId);
   let productBundle: unknown;
   try {
-    productBundle = await getMarketplaceProductWithAccess(
-      input.productId,
-      input.auth
-    );
+    if (productless) {
+      productBundle = {
+        productContextMode: "none",
+        product: {
+          id: MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
+          productName: "Visual Entertainment",
+          descriptionText: "สร้างวิดีโอความบันเทิงโดยไม่มีสินค้า",
+          metadataJson: { productContextMode: "none" },
+        },
+        images: [],
+      };
+    } else {
+      productBundle = await getMarketplaceProductWithAccess(
+        input.productId,
+        input.auth
+      );
+    }
   } catch (error) {
     if (error instanceof TRPCError) throw error;
     throw error;

@@ -111,6 +111,10 @@ import {
   readStagedFinalRenderSettings,
   StagedRemotionRenderError,
 } from "./marketplaceAutoReviewStagedRemotionRender";
+import {
+  isMarketplaceAutoReviewNoProductId,
+  MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
+} from "../../shared/marketplaceAutoReview/productContext";
 import type { MarketplaceCharacterCastEntryInput } from "../../shared/hyperframes/characterCast";
 import {
   assignMarketplaceCastRoles,
@@ -1119,6 +1123,45 @@ type StageKey = (typeof FULL_VIDEO_STAGES)[number];
 type ProductAccessBundle = Awaited<
   ReturnType<typeof getMarketplaceProductWithAccess>
 >;
+function isProductlessAutoReview(metadata: unknown): boolean {
+  return asRecord(metadata).productContextMode === "none";
+}
+
+function buildProductlessProductBundle(auth: AuthContext): ProductAccessBundle {
+  const now = new Date(0);
+  return {
+    product: {
+      id: MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
+      userId: auth.userId,
+      tenantId: auth.tenantId ?? null,
+      productName: "Visual Entertainment",
+      descriptionText: "สร้างเนื้อหาบันเทิงโดยไม่มีการผูกสินค้า",
+      platform: "none",
+      sourceUrl: "",
+      affiliateUrl: null,
+      metadataJson: { productContextMode: "none" },
+      accessType: "owner",
+      updatedAt: now,
+      createdAt: now,
+    },
+    images: [],
+    affiliateUrls: [],
+    history: [],
+    shares: [],
+  } as unknown as ProductAccessBundle;
+}
+
+async function getMarketplaceAutoReviewBundleForRun(
+  run: MarketplaceAutoReviewRun,
+  auth: AuthContext
+): Promise<ProductAccessBundle> {
+  if (isProductlessAutoReview(run.metadataJson)) {
+    return buildProductlessProductBundle(auth);
+  }
+  if (!run.productId) throw new Error("MARKETPLACE_AUTO_REVIEW_PRODUCT_ID_MISSING");
+  return getMarketplaceProductWithAccess(run.productId, auth);
+}
+
 
 type ProductTruth = {
   productId: string;
@@ -6420,7 +6463,9 @@ function normalizeSequentialProductAngleImages(
 function resolveMarketplaceAutoReviewReferenceAnchors(params: {
   referenceAnchors?: MarketplaceAutoReviewReferenceAnchorsInput | null;
   productTruth: Pick<ProductTruth, "imageUrls">;
+  productless?: boolean;
   hasCharacterCastReference?: boolean;
+  const productless = params.productless === true;
 }): ResolvedMarketplaceAutoReviewReferenceAnchors {
   const imageUrls = params.productTruth.imageUrls.map(url => cleanText(url));
   let productImageUrl =
@@ -6480,7 +6525,7 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
     ? params.referenceAnchors.sourceRefs.map(cleanText).filter(Boolean)
     : [];
 
-  if (!productImageUrl) {
+  if (!productless && !productImageUrl) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message:
@@ -6488,8 +6533,10 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
     });
   }
 
-  const productImageIndex = imageUrls.findIndex(url => url === productImageUrl);
-  if (productImageIndex < 0) {
+  const productImageIndex = productless
+    ? -1
+    : imageUrls.findIndex(url => url === productImageUrl);
+  if (!productless && productImageIndex < 0) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "รูปสินค้าหลักที่เลือกต้องเป็นรูปที่แนบอยู่กับสินค้านี้เท่านั้น",
@@ -6502,29 +6549,33 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
     ? params.referenceAnchors.requiredRoles
         .map(role => cleanText(role))
         .filter(role => ["product", "character", "environment"].includes(role))
-    : ["product", "character", "environment"];
-  if (!requiredRoles.includes("product")) {
+    : productless
+      ? []
+      : ["product", "character", "environment"];
+  if (!productless && !requiredRoles.includes("product")) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Auto Review ต้องมี product reference anchor ก่อนเริ่มงาน",
     });
   }
-  productMetadata = {
-    ...productMetadata,
-    verifiedProviderEvidence:
-      Object.keys(asRecord(productMetadata.verifiedProviderEvidence)).length > 0
-        ? productMetadata.verifiedProviderEvidence
-        : storedProductImageVerifiedEvidence(
-            productImageUrl,
-            productImageIndex
-          ),
-  };
-  productImageUrl = assertProviderReadyReferenceAnchor(
-    "product",
-    productImageUrl,
-    productMetadata,
-    sourceRefs
-  );
+  if (!productless) {
+    productMetadata = {
+      ...productMetadata,
+      verifiedProviderEvidence:
+        Object.keys(asRecord(productMetadata.verifiedProviderEvidence)).length > 0
+          ? productMetadata.verifiedProviderEvidence
+          : storedProductImageVerifiedEvidence(
+              productImageUrl,
+              productImageIndex
+            ),
+    };
+    productImageUrl = assertProviderReadyReferenceAnchor(
+      "product",
+      productImageUrl,
+      productMetadata,
+      sourceRefs
+    );
+  }
   const isCharacterMode =
     characterMode === "described_character" ||
     characterMode === "product_only" ||
@@ -6560,7 +6611,9 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
   );
   const productImageRef = productImageProvidedRef
     ? productImageProvidedRef
-    : productImageRefForIndex(productImageIndex, productImageUrl);
+    : !productless
+      ? productImageRefForIndex(productImageIndex, productImageUrl)
+      : null;
   const characterImageRef = characterImageProvidedRef
     ? characterImageProvidedRef
     : readyCharacterImageUrl
@@ -6646,6 +6699,7 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
 export function resolveMarketplaceAutoReviewReferenceAnchorsForTest(params: {
   referenceAnchors?: MarketplaceAutoReviewReferenceAnchorsInput | null;
   productTruth: Pick<ProductTruth, "imageUrls">;
+  productless?: boolean;
   hasCharacterCastReference?: boolean;
 }): ResolvedMarketplaceAutoReviewReferenceAnchors {
   return resolveMarketplaceAutoReviewReferenceAnchors(params);
@@ -6683,6 +6737,7 @@ function approvedProductReferenceUrls(
   metadata: RunMetadata,
   plan: AutoReviewPlan,
   max = 5
+  if (isProductlessAutoReview(metadata)) return [];
 ): string[] {
   const pack = asRecord(metadata.productReferenceAssetPack);
   if (pack.status !== "ready" || pack.providerUsePolicy !== "allowed") {
@@ -7031,12 +7086,16 @@ function environmentReferenceAllowsVisualGeneration(
 function marketplaceAutoReviewReferenceRoleRequired(
   metadata: RunMetadata,
   role: "product" | "character" | "environment"
+  if (isProductlessAutoReview(metadata) && role === "product") return false;
 ): boolean {
   const referenceAnchors = asRecord(metadata.referenceAnchors);
   const requiredRoles = Array.isArray(referenceAnchors.requiredRoles)
     ? referenceAnchors.requiredRoles
         .map(item => cleanText(item))
         .filter(Boolean)
+  if (isProductlessAutoReview(metadata)) {
+    return role !== "product" && requiredRoles.includes(role);
+  }
     : [];
   if (requiredRoles.length === 0) return true;
   return requiredRoles.includes(role);
@@ -7334,14 +7393,17 @@ function collectMarketplaceAutoReviewGovernanceBlockers(
   phase: MarketplaceAutoReviewGovernancePhase,
   options: { allowPendingLibraryLink?: boolean } = {}
 ): string[] {
+  const productless = isProductlessAutoReview(metadata);
   const blockers: string[] = [];
   const productPack = asRecord(metadata.productReferenceAssetPack);
   if (
-    productPack.status !== "ready" ||
-    productPack.providerUsePolicy !== "allowed"
+    !productless &&
+    (productPack.status !== "ready" ||
+      productPack.providerUsePolicy !== "allowed")
   ) {
     blockers.push("product reference asset pack is not ready for provider use");
   }
+    !productless &&
   if (
     productPack.status === "ready" &&
     productPack.providerUsePolicy === "allowed"
@@ -8027,9 +8089,13 @@ function collectPaidStageAuthorityFreshness(params: {
       params.phase
     ),
   ];
-  if (cleanText(product.id) !== params.run.productId) {
+  if (
+    !isProductlessAutoReview(params.metadata) &&
+    cleanText(product.id) !== params.run.productId
+  ) {
     blockers.push("current product access does not match run product");
   }
+    !isProductlessAutoReview(params.metadata) &&
   if (
     cleanText(asRecord(params.metadata.productEvidenceLock).productId) &&
     cleanText(asRecord(params.metadata.productEvidenceLock).productId) !==
@@ -8153,8 +8219,8 @@ async function assertPaidStageAuthorityFresh(params: {
   phase: MarketplaceAutoReviewGovernancePhase;
   stageKey: StageKey;
 }): Promise<ProductAccessBundle> {
-  const bundle = await getMarketplaceProductWithAccess(
-    params.run.productId,
+  const bundle = await getMarketplaceAutoReviewBundleForRun(
+    params.run,
     params.auth
   );
   const freshness = collectPaidStageAuthorityFreshness({
@@ -13820,7 +13886,7 @@ async function loadMarketplaceAutoReviewNoveltyMemory(params: {
   db: Db;
   tenantId: string;
   auth: AuthContext;
-  productId: string;
+  productId: string | null;
 }): Promise<Record<string, unknown>> {
   const rows = await params.db
     .select({
@@ -13833,7 +13899,9 @@ async function loadMarketplaceAutoReviewNoveltyMemory(params: {
     .where(
       and(
         tenantAccessClause(params.auth),
-        eq(marketplaceAutoReviewRuns.productId, params.productId),
+        params.productId
+          ? eq(marketplaceAutoReviewRuns.productId, params.productId)
+          : isNull(marketplaceAutoReviewRuns.productId),
         inArray(marketplaceAutoReviewRuns.status, [
           "completed",
           "running",
@@ -13969,6 +14037,8 @@ function buildAutoReviewProductTruthScaffold(
   shotCount = DEFAULT_SHOT_COUNT
 ): AutoReviewPlan {
   const productTruth = buildProductTruth(bundle);
+  const productless =
+    productTruth.productId === MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID;
   const productLabel = productTruth.productName;
   const normalizedShotCount =
     normalizeMarketplaceAutoReviewShotCount(shotCount);
@@ -13981,38 +14051,54 @@ function buildAutoReviewProductTruthScaffold(
     return {
       id: `shot-${order}`,
       order,
-      title: `Product truth slot ${order}`,
+      title: productless ? `Story beat slot ${order}` : `Product truth slot ${order}`,
       startSeconds,
       endSeconds,
       durationSeconds: DEFAULT_SHOT_DURATION_SECONDS,
-      storyboardGuide: `${order}. ${startSeconds}-${endSeconds}s product truth only for ${productLabel}; not a media prompt.`,
+      storyboardGuide: productless
+        ? `${order}. ${startSeconds}-${endSeconds}s story planning slot; not a media prompt.`
+        : `${order}. ${startSeconds}-${endSeconds}s product truth only for ${productLabel}; not a media prompt.`,
       voiceover: "product_truth_scaffold_no_spoken_line",
       camera: "product_truth_scaffold_no_camera_direction",
       visual: "product_truth_scaffold_no_visual_direction",
       movement: "product_truth_scaffold_no_motion_direction",
-      productRole: "product_truth_anchor_only",
+      productRole: productless
+        ? "no_product; story-first"
+        : "product_truth_anchor_only",
     };
   });
   const storyboardGuide = [
-    `PRODUCT TRUTH SCAFFOLD ONLY: ${productLabel}`,
-    "This scaffold stores product facts and timing slots only. It is not a media prompt or audio copy.",
+    productless
+      ? "ENTERTAINMENT STORY SCAFFOLD ONLY: no marketplace product is linked to this run."
+      : `PRODUCT TRUTH SCAFFOLD ONLY: ${productLabel}`,
+    productless
+      ? "Create an original story from character, setting, and action. Do not invent a product, product facts, or product claims."
+      : "This scaffold stores product facts and timing slots only. It is not a media prompt or audio copy.",
     ...shots.map(shot => shot.storyboardGuide),
   ].join("\n");
   const voiceoverScript = [
-    "PRODUCT TRUTH SCAFFOLD ONLY. NO AUDIO COPY.",
+    productless
+      ? "ENTERTAINMENT STORY SCAFFOLD ONLY. NO AUDIO COPY."
+      : "PRODUCT TRUTH SCAFFOLD ONLY. NO AUDIO COPY.",
     ...shots.map(
       shot =>
         `${shot.order}. ${shot.startSeconds}-${shot.endSeconds}s ${shot.title}: ${shot.voiceover}`
     ),
-    "Runtime planning must provide approved copy before video or audio generation.",
+    productless
+      ? "Runtime planning must author story dialogue or narration before video or audio generation."
+      : "Runtime planning must provide approved copy before video or audio generation.",
   ].join("\n");
   return {
     conceptId: `marketplace-auto-${productTruth.productId}-truth-scaffold`,
-    title: `Product-truth scaffold: ${productLabel}`,
+    title: productless
+      ? "Entertainment story scaffold"
+      : `Product-truth scaffold: ${productLabel}`,
     productTruth,
     storyboardGuide,
     voiceoverScript,
-    productDetail: buildProductDetailText(productTruth),
+    productDetail: productless
+      ? "NO PRODUCT IS LINKED (Product ID: N/A). Create an entertaining visual story from the available creative context. Product presence is optional; do not invent product facts or claims."
+      : buildProductDetailText(productTruth),
     shots,
   };
 }
@@ -17068,12 +17154,13 @@ function buildProductEvidenceManifest(
 ): Record<string, unknown> {
   const productReferenceUrls = metadata
     ? approvedProductReferenceUrls(metadata, plan, 1)
+  const productless = Boolean(metadata && isProductlessAutoReview(metadata));
     : plan.productTruth.imageUrls.slice(0, 1);
   const claimEvidence = buildClaimEvidenceMapping(plan, metadata);
   return {
     manifestId: `marketplace-auto-review:${plan.productTruth.productId}`,
-    status: productReferenceUrls.length ? "ready" : "warning",
-    warnings: productReferenceUrls.length
+    status: productless ? "not_applicable" : productReferenceUrls.length ? "ready" : "warning",
+    warnings: productless || productReferenceUrls.length
       ? []
       : [
           "No marketplace product reference image is attached. Prompts will use product facts only and require human review.",
@@ -17149,10 +17236,12 @@ function buildFeature117ContractMetadata(input: {
   overlayTextMode?: MarketplaceAutoReviewOverlayTextMode | null;
   referenceAnchors: ResolvedMarketplaceAutoReviewReferenceAnchors;
   noveltyMemory?: Record<string, unknown>;
+  productless?: boolean;
   externalOperationalRecoveryEvidence?: Record<string, unknown> | null;
 }): Record<string, unknown> {
   const product = input.bundle.product as any;
   const productTruth = input.plan.productTruth;
+  const productless = input.productless === true;
   const now = nowIso();
   const anchors = input.referenceAnchors;
   const sourceText = [
@@ -17192,14 +17281,15 @@ function buildFeature117ContractMetadata(input: {
     refs: anchorAuditRefs,
   });
   const claimEvidenceMapping = buildClaimEvidenceMapping(input.plan);
-  const productReferenceStatus =
-    productTruth.imageUrls.length &&
+  const productReferenceStatus = productless
+    ? "not_applicable"
+    : productTruth.imageUrls.length &&
     productTruth.imageUrls.map(cleanText).includes(selectedProductImageUrl) &&
     productReferenceReadiness.ready
       ? "ready"
       : "blocked";
   const preflightReady =
-    productReferenceStatus === "ready" &&
+    (productless || productReferenceStatus === "ready") &&
     instructionPatterns.length === 0 &&
     spendAllowedByAccess;
   const capabilityManifestSeed = {
@@ -17283,12 +17373,14 @@ function buildFeature117ContractMetadata(input: {
       productName: productTruth.productName,
       brand: productTruth.brand,
       sourceUrl: productTruth.sourceUrl || "unknown",
-      approvedImageRefs: [selectedProductImageRef],
-      evidenceRefs: [
-        `product:${productTruth.productId}`,
-        selectedProductImageRef,
-        ...input.insights.map(row => `insight:${row.id}`),
-      ],
+      approvedImageRefs: productless ? [] : [selectedProductImageRef],
+      evidenceRefs: productless
+        ? []
+        : [
+            `product:${productTruth.productId}`,
+            selectedProductImageRef,
+            ...input.insights.map(row => `insight:${row.id}`),
+          ],
       protectedAttributes: [
         "product_name",
         "brand",
@@ -17308,7 +17400,7 @@ function buildFeature117ContractMetadata(input: {
         "stock",
       ],
       truthHash: productTruthHash,
-      status: "ready",
+      status: productless ? "not_applicable" : "ready",
     },
     claimEvidenceMapping,
     creativeNoveltyMemory: {
@@ -17353,7 +17445,11 @@ function buildFeature117ContractMetadata(input: {
       sourceMetadata: anchors.sourceMetadata,
       auditRefs: anchorAuditRefs,
       bindingPolicy: "user_selected_anchor_images_are_primary_generation_truth",
-      status: productReferenceStatus === "ready" ? "ready" : "blocked",
+      status: productless
+        ? "not_applicable"
+        : productReferenceStatus === "ready"
+          ? "ready"
+          : "blocked",
       createdAt: now,
     },
     productVariantSnapshot: {
@@ -17396,7 +17492,9 @@ function buildFeature117ContractMetadata(input: {
         ? productReferenceStatus === "ready"
           ? "ready"
           : "needs_proxy"
-        : "missing",
+        : productless
+          ? "not_applicable"
+          : "missing",
       volatileSignalPolicy: "omit_volatile_claims",
       staleRefs: [],
       status: preflightReady ? "ready" : "blocked",
@@ -17406,7 +17504,7 @@ function buildFeature117ContractMetadata(input: {
       productId: productTruth.productId,
       selectedVariantHash: selectedVariantHash || null,
       selectedProductImageUrl,
-      selectedSource: "user_selected",
+      selectedSource: productless ? "not_applicable" : "user_selected",
       primaryRef: selectedProductImageRef,
       supportingRefs: [],
       sourceMetadata: productAnchorMetadata,
@@ -17421,10 +17519,13 @@ function buildFeature117ContractMetadata(input: {
         ref,
         reasonCode: "not_user_selected_product_anchor",
       })),
-      providerUsePolicy:
-        productReferenceStatus === "ready" ? "allowed" : "needs_better_image",
+      providerUsePolicy: productless
+        ? "not_used"
+        : productReferenceStatus === "ready"
+          ? "allowed"
+          : "needs_better_image",
       requiredUserAction:
-        productReferenceStatus === "ready"
+        productless || productReferenceStatus === "ready"
           ? null
           : "select_or_upload_better_product_image",
       qaRefs:
@@ -17663,14 +17764,17 @@ function buildFeature117ContractMetadata(input: {
     creativeBriefSnapshot: {
       briefSnapshotId: `brief:${input.runId}`,
       runId: input.runId,
-      objective:
-        input.outputMode === "full_video"
+      objective: productless
+        ? "Create an entertaining short video with no linked product."
+        : input.outputMode === "full_video"
           ? "Create a full product review video from marketplace evidence."
           : "Create storyboard images for product review video planning.",
-      targetAudience:
-        "marketplace shoppers comparing product fit before buying",
-      viewerPromise:
-        "Show what can be understood from the actual product evidence without inventing claims.",
+      targetAudience: productless
+        ? "viewers looking for entertaining short-form stories"
+        : "marketplace shoppers comparing product fit before buying",
+      viewerPromise: productless
+        ? "Tell a visually engaging story with a clear emotional or comic payoff."
+        : "Show what can be understood from the actual product evidence without inventing claims.",
       creativeLatitude: "balanced",
       qualityMode:
         input.outputMode === "full_video" ? "high_quality" : "balanced",
@@ -17843,7 +17947,7 @@ function buildFeature117ContractMetadata(input: {
         "marketplace_private_account_order_cart_chat_reviewer_data_removed",
       checkedAt: now,
       evidenceRefs: [
-        `product:${productTruth.productId}`,
+        ...(productless ? [] : [`product:${productTruth.productId}`]),
         ...input.insights.map(row => `insight:${row.id}:redacted`),
       ],
       blockedRefs: instructionPatterns.length
@@ -17856,15 +17960,16 @@ function buildFeature117ContractMetadata(input: {
     assetRightsEnvelope: {
       envelopeId: `rights:${input.runId}`,
       status:
-        productReferenceStatus === "ready" && spendAllowedByAccess
+        (productless || productReferenceStatus === "ready") && spendAllowedByAccess
           ? "passed"
           : "blocked",
-      policy:
-        "private_marketplace_product_reference_for_owned_workspace_output",
+      policy: productless
+        ? "user_creative_context_for_owned_workspace_output"
+        : "private_marketplace_product_reference_for_owned_workspace_output",
       approvedAssetRefs:
-        productReferenceStatus === "ready" ? productImageRefs : [],
+        productless || productReferenceStatus === "ready" ? productImageRefs : [],
       blockedAssetRefs:
-        productReferenceStatus === "ready" ? [] : productImageRefs,
+        productless || productReferenceStatus === "ready" ? [] : productImageRefs,
       commercialUseScope:
         "draft_private_library_asset_until_user_publish_review",
       checkedAt: now,
@@ -18009,10 +18114,18 @@ function buildFeature117ContractMetadata(input: {
           "assetRightsEnvelope",
           "creditSummary",
         ],
-        artifactRefs: [`product:${productTruth.productId}`],
+        artifactRefs: [
+          productless
+            ? `story:${input.runId}:productless`
+            : `product:${productTruth.productId}`,
+        ],
         qaVerdictRefs: [],
         creditRefs: [],
-        lineageRefs: [`lineage:${input.runId}:product`],
+        lineageRefs: [
+          productless
+            ? `lineage:${input.runId}:story`
+            : `lineage:${input.runId}:product`,
+        ],
         policyRefs: [
           MARKETPLACE_AUTO_REVIEW_RULE_PACK_REF,
           `privacy:${input.runId}`,
@@ -18020,12 +18133,12 @@ function buildFeature117ContractMetadata(input: {
         ],
         acceptanceRefs: [],
         missingRefs: [
-          ...(productReferenceStatus === "ready"
-            ? []
-            : ["productReferenceAssetPack.primaryRef"]),
-          ...(productReferenceStatus === "ready"
-            ? []
-            : ["assetRightsEnvelope.passed"]),
+          ...(!productless && productReferenceStatus !== "ready"
+            ? ["productReferenceAssetPack.primaryRef"]
+            : []),
+          ...(!productless && productReferenceStatus !== "ready"
+            ? ["assetRightsEnvelope.passed"]
+            : []),
           ...(spendAllowedByAccess ? [] : ["accessSnapshot.spend_credits"]),
           ...(instructionPatterns.length === 0
             ? []
@@ -18040,11 +18153,14 @@ function buildFeature117ContractMetadata(input: {
     ],
     artifactLineage: [
       {
-        lineageId: `lineage:${input.runId}:product`,
-        artifactRef: `product:${productTruth.productId}`,
+        lineageId: productless
+          ? `lineage:${input.runId}:story`
+          : `lineage:${input.runId}:product`,
+        artifactRef: productless
+          ? `story:${input.runId}:productless`
+          : `product:${productTruth.productId}`,
         sourceRefs: [
-          `marketplaceProduct:${productTruth.productId}`,
-          selectedProductImageRef,
+          ...(productless ? [] : [`marketplaceProduct:${productTruth.productId}`, selectedProductImageRef]),
           ...(anchors.characterImageRef ? [anchors.characterImageRef] : []),
           ...(anchors.environmentImageRef ? [anchors.environmentImageRef] : []),
         ],
@@ -18063,7 +18179,9 @@ function promptReferenceSection(plan: AutoReviewPlan): string {
     "STORYBOARD GUIDE CONTRACT:",
     marketplaceAutoReviewEnglishPromptText(
       plan.storyboardGuide,
-      "Create a truth-locked marketplace product review visual story."
+      plan.productTruth.productId === MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID
+        ? "Create a compelling visual story from the approved creative context."
+        : "Create a truth-locked marketplace product review visual story."
     ),
     "",
     "VOICEOVER / DIALOGUE CONTRACT:",
@@ -21276,6 +21394,9 @@ function serializeRun(
   stages: MarketplaceAutoReviewStage[] = [],
   options: { includeHeavyMetadata?: boolean } = {}
 ) {
+  const displayProductId =
+    run.productId ?? MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID;
+  const publicRun = { ...run, productId: displayProductId };
   const includeHeavyMetadata = options.includeHeavyMetadata ?? true;
   // Marketplace spare-image repair — read-only projection of already-
   // generated, already-paid-for per-shot alternates from non-selected
@@ -21342,7 +21463,10 @@ function serializeRun(
     outputLinks as any
   );
   const serializedRun = {
-    ...run,
+    ...publicRun,
+    productContextMode: isProductlessAutoReview(run.metadataJson)
+      ? "none"
+      : "linked_product",
     ...(hasSequentialShotAlternates
       ? {
           metadataJson: {
@@ -21397,6 +21521,7 @@ function serializeRun(
     return {
       ...serializedRun,
       resultJson: summarizeMarketplaceAutoReviewResultForUi(run.resultJson),
+        productContextMode: metadata.productContextMode ?? "linked_product",
       metadataJson: {
         planningArchitecture: metadata.planningArchitecture ?? null,
         planningArchitectureVersion:
@@ -24172,7 +24297,9 @@ export async function listMarketplaceAutoReviewRuns(
         eq(marketplaceAutoReviewRuns.userId, auth.userId),
         tenantAccessClause(auth),
         input.productId
-          ? eq(marketplaceAutoReviewRuns.productId, input.productId)
+          ? isMarketplaceAutoReviewNoProductId(input.productId)
+            ? isNull(marketplaceAutoReviewRuns.productId)
+            : eq(marketplaceAutoReviewRuns.productId, input.productId)
           : undefined,
         input.seriesId
           ? sql`EXISTS (
@@ -24298,6 +24425,12 @@ export async function listMarketplaceAutoReviewRunProducts(auth: AuthContext) {
   const options = productIds.map(productId => ({
     productId,
     productName: productNameById.get(productId) ?? null,
+  if (hasProductlessRuns) {
+    options.push({
+      productId: MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
+      productName: "ไม่มีสินค้า",
+    });
+  }
   }));
   return options.sort((left, right) =>
     (left.productName ?? left.productId).localeCompare(right.productName ?? right.productId)
@@ -24490,6 +24623,7 @@ async function buildSeededStagedCharacterCastManifest(params: {
   db: Db;
   auth: AuthContext;
   productImageUrls: string[];
+  allowNoProduct?: boolean;
   characterCast: MarketplaceCharacterCastEntryInput[];
   /** The "อัปโหลด reference" mode's own uploaded identity image, if any. */
   uploadedCharacterAnchorUrl?: string;
@@ -24516,8 +24650,11 @@ async function buildSeededStagedCharacterCastManifest(params: {
       role: "product",
       label: i === 0 ? "ภาพสินค้าหลัก" : `มุมมองสินค้าที่ ${i + 1}`,
       active: i === 0,
-    }))
-    .filter(entry => entry.url);
+    };
+  });
+  if (productEntries.length === 0 && params.allowNoProduct !== true) {
+    throw new Error("MARKETPLACE_PRODUCT_REFERENCE_REQUIRED");
+  }
 
   // Roster roles are decided ONCE, up front, by the shared assigner — never
   // by this loop's position, which used to silently produce two hosts when the
@@ -24702,13 +24839,17 @@ export async function startMarketplaceAutoReviewRun(
       code: "INTERNAL_SERVER_ERROR",
       message: "Database unavailable",
     });
+  const productless = isMarketplaceAutoReviewNoProductId(input.productId);
+  const databaseProductId = productless ? null : input.productId;
   await cleanupMarketplaceAutoReviewOperationalRuntimeBeforeStart(db);
   const outputMode = input.outputMode;
   const requestedContentMode = resolveMarketplaceAutoReviewContentMode({
-    contentMode: input.referenceAnchors?.contentMode,
+    contentMode:
+      input.referenceAnchors?.contentMode ??
+      (productless ? "visual_entertainment" : undefined),
     legacyEmotionalDirection: input.referenceAnchors?.emotionalDirection,
   });
-  const storyLedContentMode = requestedContentMode !== "product_review";
+  const storyLedContentMode = productless || requestedContentMode !== "product_review";
   const requestedFrameStrategy = resolveFrameStrategy(
     outputMode,
     input.frameStrategy
@@ -24852,8 +24993,10 @@ export async function startMarketplaceAutoReviewRun(
     });
   }
 
-  const bundle = await getMarketplaceProductWithAccess(input.productId, auth);
-  const insights = await loadSupportingInsights(db, bundle, auth);
+  const bundle = productless
+    ? buildProductlessProductBundle(auth)
+    : await getMarketplaceProductWithAccess(input.productId, auth);
+  const insights = productless ? [] : await loadSupportingInsights(db, bundle, auth);
   const noveltyMemory = await loadMarketplaceAutoReviewNoveltyMemory({
     db,
     tenantId,
@@ -24914,6 +25057,7 @@ export async function startMarketplaceAutoReviewRun(
           db,
           auth,
           productImageUrls: stagedProductImageUrls,
+          allowNoProduct: productless,
           characterCast: input.characterCast ?? [],
           uploadedCharacterAnchorUrl,
           publicUrl: runtime.publicUrl,
@@ -24933,6 +25077,7 @@ export async function startMarketplaceAutoReviewRun(
     );
   const referenceAnchors = resolveMarketplaceAutoReviewReferenceAnchors({
     referenceAnchors: {
+      ...(productless ? { requiredRoles: [] } : {}),
       ...(input.referenceAnchors ?? {}),
       creationIntent:
         input.referenceAnchors?.creationIntent ?? input.creationIntent ?? null,
@@ -24940,6 +25085,7 @@ export async function startMarketplaceAutoReviewRun(
       ...(legacyShotCountNeedsClamp ? { shotCount: 9 } : {}),
     },
     productTruth: baseFallbackPlan.productTruth,
+    productless,
     hasCharacterCastReference: hasSeededCharacterCastReference,
   });
   const fallbackPlan = withMarketplaceAutoReviewReferenceAnchors(
@@ -24961,6 +25107,7 @@ export async function startMarketplaceAutoReviewRun(
     referenceAnchors,
     noveltyMemory,
     externalOperationalRecoveryEvidence:
+    productless,
       runtime.externalOperationalRecoveryEvidence,
   });
   const initialProductPreflightEvidence = Array.isArray(
@@ -25020,6 +25167,7 @@ export async function startMarketplaceAutoReviewRun(
       outputMode === "full_video" &&
       input.workflowMode !== "job_workbench"
         ? { autoContinuationRequested: true }
+      productContextMode: productless ? "none" : "linked_product",
         : {}),
       productId: input.productId,
       creationIntent: input.creationIntent ?? referenceAnchors.creationIntent,
@@ -25724,6 +25872,9 @@ export async function initializeMarketplaceAutoReviewRun(
   const initializationControl = asRecord(
     asRecord(run.metadataJson).initializationControl
   );
+  const initializationProductId = isProductlessAutoReview(run.metadataJson)
+    ? MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID
+    : run.productId;
   const initializationInput = asRecord(initializationControl.input);
   if (
     Number(initializationControl.schemaVersion) !== 1 ||
@@ -26119,8 +26270,10 @@ export async function requestMarketplaceAutoReviewPlanRedraft(
     metadata.requestedShotCount
   );
 
-  const bundle = await getMarketplaceProductWithAccess(run.productId, auth);
-  const insights = await loadSupportingInsights(db, bundle, auth);
+  const bundle = await getMarketplaceAutoReviewBundleForRun(run, auth);
+  const insights = isProductlessAutoReview(metadata)
+    ? []
+    : await loadSupportingInsights(db, bundle, auth);
   const noveltyMemory = await loadMarketplaceAutoReviewNoveltyMemory({
     db,
     tenantId,
@@ -26150,6 +26303,7 @@ export async function requestMarketplaceAutoReviewPlanRedraft(
     referenceAnchors,
     noveltyMemory,
     externalOperationalRecoveryEvidence:
+    productless: isProductlessAutoReview(metadata),
       runtime.externalOperationalRecoveryEvidence,
   });
 
@@ -26215,6 +26369,7 @@ export async function requestMarketplaceAutoReviewPlanRedraft(
     referenceAnchors,
     noveltyMemory: asRecord(creativePlan.metadata.noveltyMemory),
     externalOperationalRecoveryEvidence:
+    productless: isProductlessAutoReview(metadata),
       runtime.externalOperationalRecoveryEvidence,
   });
 
@@ -36147,8 +36302,8 @@ async function clearResolvedMarketplaceAutoReviewInputChangeBlock(params: {
     return null;
   }
   const metadata = asRecord(params.run.metadataJson) as RunMetadata;
-  const bundle = await getMarketplaceProductWithAccess(
-    params.run.productId,
+  const bundle = await getMarketplaceAutoReviewBundleForRun(
+    params.run,
     params.auth
   );
   const currentInputChangeImpact =
@@ -38384,10 +38539,7 @@ export async function advanceMarketplaceAutoReviewRun(
     run = rehydrated.run;
     metadata = rehydrated.metadata;
     const plan = extractPlanFromRun(run);
-    const currentBundle = await getMarketplaceProductWithAccess(
-      run.productId,
-      auth
-    );
+    const currentBundle = await getMarketplaceAutoReviewBundleForRun(run, auth);
     const currentInputChangeImpact =
       evaluateMarketplaceAutoReviewInputChangeImpact({
         runId: run.id,
@@ -39860,6 +40012,7 @@ function resolveSequentialReferenceAttachmentPlan(
   plan: AutoReviewPlan,
   modelCap: number,
   publicUrl?: string | null
+  const productless = isProductlessAutoReview(metadata);
 ): SequentialReferenceAttachmentPlan {
   // Step 1 — primary. Reuses ALL of `approvedProductReferenceUrls`'s existing
   // integrity checks unchanged; primary failure keeps failing closed exactly
@@ -39872,8 +40025,13 @@ function resolveSequentialReferenceAttachmentPlan(
   // Capacity fail-closed gate — BEFORE any further resolution work, and
   // before any credit path further up the call chain.
   const guardianRequired = sequentialGuardianRequired(metadata);
-  const requiredReservedSlots = 1 + (guardianRequired ? 1 : 0);
-  if (modelCap <= 0 || requiredReservedSlots > modelCap) {
+  const requiredReservedSlots = productless
+    ? 0
+    : 1 + (guardianRequired ? 1 : 0);
+  if (
+    (!productless && modelCap <= 0) ||
+    (!productless && requiredReservedSlots > modelCap)
+  ) {
     throw new TRPCError({
       code: "PRECONDITION_FAILED",
       message:
@@ -39887,7 +40045,7 @@ function resolveSequentialReferenceAttachmentPlan(
   // then by resolved URL, against everything already accepted (primary
   // included). Evidence-only entries never compete for a slot.
   const anglePack = asRecord(metadata.productAngleReferenceAssetPack);
-  const angleEntries: SequentialAngleAnchorEntry[] = Array.isArray(
+  const angleEntries: SequentialAngleAnchorEntry[] = !productless && Array.isArray(
     anglePack.entries
   )
     ? (anglePack.entries as SequentialAngleAnchorEntry[])
@@ -39947,13 +40105,27 @@ function resolveSequentialReferenceAttachmentPlan(
   // with section 05's plan surface and section 11's capacity meter) then
   // attachment ORDER, which is a DIFFERENT rule from reservation priority:
   // primary, surviving angles (user order), guardian, environment.
-  const capacity = computeSequentialReferenceCapacity({
-    modelCap,
-    angleCandidates: attachableCandidates,
-    guardianRequired,
-    guardianPresent: Boolean(guardianUrl),
-    environmentPresent: Boolean(environmentUrl),
-  });
+  const capacity = productless
+    ? (() => {
+        let remaining = Math.max(0, Math.floor(Number(modelCap) || 0));
+        const guardianAttached = Boolean(guardianUrl && remaining > 0);
+        if (guardianAttached) remaining -= 1;
+        const environmentAttached = Boolean(environmentUrl && remaining > 0);
+        return {
+          guardianAttached,
+          environmentAttached,
+          attachedAngles: [] as SequentialReferenceAngleCandidate[],
+          trimmedAngles: [] as SequentialReferenceAngleCandidate[],
+          attachedAngleCount: 0,
+        };
+      })()
+    : computeSequentialReferenceCapacity({
+        modelCap,
+        angleCandidates: attachableCandidates,
+        guardianRequired,
+        guardianPresent: Boolean(guardianUrl),
+        environmentPresent: Boolean(environmentUrl),
+      });
 
   const attachedGuardianUrl = capacity.guardianAttached
     ? guardianUrl

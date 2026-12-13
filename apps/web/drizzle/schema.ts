@@ -25808,9 +25808,10 @@ export const marketplaceAutoReviewRuns = pgTable(
     userId: integer("userId")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    productId: varchar("productId", { length: 64 })
-      .notNull()
-      .references(() => marketplaceProducts.id, { onDelete: "cascade" }),
+    productId: varchar("productId", { length: 64 }).references(
+      () => marketplaceProducts.id,
+      { onDelete: "cascade" }
+    ),
     productionRunId: varchar("productionRunId", { length: 128 }).notNull(),
     outputMode: varchar("outputMode", { length: 32 }).notNull(),
     frameStrategy: varchar("frameStrategy", { length: 40 }).notNull(),

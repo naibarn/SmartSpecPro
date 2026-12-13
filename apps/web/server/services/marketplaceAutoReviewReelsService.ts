@@ -218,6 +218,9 @@ async function loadAuthoritativePackage(input: {
   if (run.outputMode !== "full_video" || !run.renderJobId) {
     fail("FINAL_VIDEO_NOT_READY", "ยังไม่มีไฟล์วิดีโอรวมของงานนี้");
   }
+  if (!run.productId) {
+    fail("PRODUCT_LINK_REQUIRED", "คลิปนี้ไม่ได้ผูกกับสินค้า จึงไม่มี Product Basket สำหรับเผยแพร่แบบ Affiliate");
+  }
 
   const runMetadata = record(run.metadataJson);
   const referenceAnchors = record(runMetadata.referenceAnchors);

@@ -1307,7 +1307,11 @@ async function loadPageSourceRows(
         )
     : [];
   const linkedProductIds = Array.from(
-    new Set(linkedRuns.map(run => run.productId))
+    new Set(
+      linkedRuns
+        .map(run => run.productId)
+        .filter((productId): productId is string => Boolean(productId))
+    )
   );
   const categories = linkedProductIds.length
     ? await db
@@ -1438,13 +1442,20 @@ async function loadPageSourceRows(
       run ? "source_fact" : "hypothesis"
     );
     if (run) {
-      addCohortDimension(dimensions, "productId", run.productId, "source_fact");
       addCohortDimension(
         dimensions,
-        "productCategory",
-        categoryByProductId.get(run.productId),
+        "productId",
+        run.productId ?? "N/A",
         "source_fact"
       );
+      if (run.productId) {
+        addCohortDimension(
+          dimensions,
+          "productCategory",
+          categoryByProductId.get(run.productId),
+          "source_fact"
+        );
+      }
     }
     addCohortDimension(
       dimensions,
@@ -2281,9 +2292,11 @@ export async function getSocialGrowthPage(input: {
     const runId = readText(record(post.metadata).autoReviewRunId);
     const run = runId ? reconciliation.runsById.get(runId) : null;
     if (!run) continue;
-    const ids = runIdsByProduct.get(run.productId) ?? [];
-    if (!ids.includes(run.id)) ids.push(run.id);
-    runIdsByProduct.set(run.productId, ids);
+    if (run.productId) {
+      const ids = runIdsByProduct.get(run.productId) ?? [];
+      if (!ids.includes(run.id)) ids.push(run.id);
+      runIdsByProduct.set(run.productId, ids);
+    }
     const runPosts = pagePostsByRun.get(run.id) ?? [];
     runPosts.push(post);
     pagePostsByRun.set(run.id, runPosts);
@@ -2418,7 +2431,7 @@ export async function getSocialGrowthPage(input: {
             ]
           : []),
       ],
-      product: run
+      product: run?.productId
         ? {
             productId: run.productId,
             productName: productNameById.get(run.productId) ?? run.productId,
@@ -2481,7 +2494,11 @@ export async function getSocialGrowthPage(input: {
       socialPostId: post.id,
       runId: run?.id ?? null,
       productId: run?.productId ?? null,
-      productName: run ? (productNameById.get(run.productId) ?? null) : null,
+      productName: run?.productId
+        ? (productNameById.get(run.productId) ?? null)
+        : run
+          ? "ไม่มีสินค้า"
+          : null,
       status: post.status,
       publishedAt: toIso(post.publishedAt),
       scheduledAt: toIso(post.scheduledAt),

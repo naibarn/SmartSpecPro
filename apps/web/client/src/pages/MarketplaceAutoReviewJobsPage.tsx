@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
-import { AppPage } from "@/components/AppPage";
+import { AppPage, HStack, Text, VStack } from "@/components/AppPage";
 import { MarketplaceAutoReviewJobNavigator } from "@/components/marketplaceCapture/MarketplaceAutoReviewJobNavigator";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +38,8 @@ export default function MarketplaceAutoReviewJobsPage() {
   const [, setLocation] = useLocation();
   const [selectedProductId, setSelectedProductId] = useState(ALL_PRODUCTS);
   const [productFilterOpen, setProductFilterOpen] = useState(false);
+  const [createProductOpen, setCreateProductOpen] = useState(false);
+  const [createProductQuery, setCreateProductQuery] = useState("");
   const [selectedSeriesId, setSelectedSeriesId] = useState(ALL_SERIES);
   const [scheduledOnly, setScheduledOnly] = useState(false);
   const [deletingRunId, setDeletingRunId] = useState<string | null>(null);
@@ -49,6 +51,17 @@ export default function MarketplaceAutoReviewJobsPage() {
   const seriesQuery = trpc.marketplaceCapture.listAutoReviewRunSeries.useQuery(
     undefined,
     { staleTime: 60_000 }
+  );
+  const createProductsQuery = trpc.marketplaceCapture.listProducts.useQuery(
+    {
+      limit: 30,
+      cursor: null,
+      ownerOnly: false,
+      platform: "all",
+      sortMode: "updated",
+      ...(createProductQuery.trim() ? { query: createProductQuery.trim() } : {}),
+    },
+    { enabled: createProductOpen, staleTime: 30_000 }
   );
   const jobsQuery = trpc.marketplaceCapture.listAutoReviewRuns.useInfiniteQuery(
     {
@@ -132,6 +145,68 @@ export default function MarketplaceAutoReviewJobsPage() {
         { label: "Dashboard", href: "/dashboard" },
         { label: "Marketplace Auto Review" },
       ]}
+      actions={
+        <HStack gap={2}>
+          <Popover
+            open={createProductOpen}
+            onOpenChange={setCreateProductOpen}
+          >
+            <PopoverTrigger asChild>
+              <Button variant="default">สร้างงานจากสินค้า</Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-96 p-0" align="end">
+              <Command shouldFilter={false}>
+                <CommandInput
+                  placeholder="ค้นหาชื่อสินค้าหรือ Product ID..."
+                  value={createProductQuery}
+                  onValueChange={setCreateProductQuery}
+                />
+                <CommandList>
+                  <CommandEmpty>
+                    {createProductsQuery.isFetching
+                      ? "กำลังค้นหาสินค้า..."
+                      : "ไม่พบสินค้าใน Marketplace ของคุณ"}
+                  </CommandEmpty>
+                  <CommandGroup heading="เลือกสินค้าเพื่อสร้าง Auto Review">
+                    {(createProductsQuery.data?.items ?? []).map(product => (
+                      <CommandItem
+                        key={product.id}
+                        value={product.id}
+                        onSelect={() => {
+                          setCreateProductOpen(false);
+                          setLocation(
+                            `/marketplace/auto-review/new/${encodeURIComponent(product.id)}`
+                          );
+                        }}
+                      >
+                        <VStack gap={0.5} align="start" className="min-w-0">
+                          <Text type="label" maxLines={1} display="block">
+                            {product.productName || "สินค้าไม่มีชื่อ"}
+                          </Text>
+                          <Text type="supporting" maxLines={1} display="block">
+                            Product ID: {product.id}
+                          </Text>
+                        </VStack>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+              {createProductsQuery.data?.nextCursor ? (
+                <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+                  แสดงสินค้าล่าสุด 30 รายการ · พิมพ์เพื่อค้นหาสินค้าอื่น
+                </p>
+              ) : null}
+            </PopoverContent>
+          </Popover>
+          <Button
+            variant="outline"
+            onClick={() => setLocation("/marketplace/auto-review/new/N/A")}
+          >
+            สร้างงานไม่มีสินค้า · N/A
+          </Button>
+        </HStack>
+      }
       toolbar={
         <section className="flex flex-wrap items-center gap-3">
           <section className="flex flex-col gap-1">
