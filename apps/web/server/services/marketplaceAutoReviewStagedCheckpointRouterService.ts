@@ -3010,13 +3010,6 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
     const currentImages = record(
       record(record(record(run.metadataJson).stagedPipeline).socialCaption)[imageKey]
     );
-    const isRetry = currentImages.batchId === input.batchId;
-    if (!isRetry && variants.length !== STAGED_SOCIAL_IMAGE_VARIANTS.length) {
-      throw new TRPCError({
-        code: "BAD_REQUEST",
-        message: "staged_social_image_initial_batch_requires_three_variants",
-      });
-    }
 
     return db.transaction(async tx => {
       const [lockedRun] = await tx
@@ -3198,16 +3191,6 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "staged_social_image_replacement_requires_existing_batch",
-        });
-      } else if (
-        variants.length !== STAGED_SOCIAL_IMAGE_VARIANTS.length ||
-        STAGED_SOCIAL_IMAGE_VARIANTS.some(
-          variant => !variants.includes(variant)
-        )
-      ) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "staged_social_image_initial_batch_requires_three_variants",
         });
       }
 

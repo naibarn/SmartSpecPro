@@ -677,7 +677,7 @@ export function StagedSocialCaptionComposer(props: {
               <Banner
                 status="warning"
                 title="ยังขาด Caption"
-                description="กรุณากด “สร้าง Caption และ Hashtag” ด้านบนก่อน แล้วจึงสร้างภาพโพสต์ 3 ภาพได้"
+                description="กรุณากด “สร้าง Caption และ Hashtag” ด้านบนก่อน แล้วจึงสร้างภาพโพสต์ได้"
                 collapsible={false}
               />
             ) : null}
@@ -738,11 +738,29 @@ export function StagedSocialCaptionComposer(props: {
                 variant="secondary"
                 isLoading={postImagesMutation.isPending || activePostImageJob}
                 isDisabled={
-                  !hasCaption || !props.state.stateDigest || !selectedImageModel
+                  !hasCaption || !props.state.stateDigest || !selectedImageModel || activePostImageJob || postImagesMutation.isPending
                 }
                 onClick={() => generateSocialPostImages()}
               />
             </HStack>
+            {!postImages ? (
+              <Grid columns={{ minWidth: 240, max: 3 }} gap={2}>
+                {SOCIAL_IMAGE_VARIANTS.map(variant => (
+                  <Card key={`create-${variant.key}`} variant="muted">
+                    <VStack gap={2}>
+                      <Heading level={5}>{variant.label}</Heading>
+                      <Button
+                        label={`สร้างภาพนี้ · ${variant.label}`}
+                        variant="secondary"
+                        isLoading={postImagesMutation.isPending || activePostImageJob}
+                        isDisabled={!hasCaption || !props.state.stateDigest || !selectedImageModel || activePostImageJob || postImagesMutation.isPending}
+                        onClick={() => generateSocialPostImages({ variants: [variant.key] })}
+                      />
+                    </VStack>
+                  </Card>
+                ))}
+              </Grid>
+            ) : null}
             {activePostImageJob ? (
               <Text type="supporting" color="secondary">
                 กำลังสร้างภาพโพสต์ — แต่ละภาพจะแสดงทันทีเมื่อสร้างและบันทึกสำเร็จ
@@ -888,7 +906,7 @@ export function StagedSocialCaptionComposer(props: {
                           </VStack>
                         ) : canRetry && !activePostImageJob ? (
                           <Button
-                            label="ลองสร้างภาพนี้ใหม่"
+                            label={image?.status === "pending" ? "สร้างภาพนี้" : "ลองสร้างภาพนี้ใหม่"}
                             variant="secondary"
                             isLoading={postImagesMutation.isPending}
                             isDisabled={
@@ -953,13 +971,31 @@ export function StagedSocialCaptionComposer(props: {
                 label={videoOverlays ? "สร้าง PNG โปร่งใสชุดใหม่ 3 ภาพ" : "สร้าง PNG โปร่งใส 3 ภาพ"}
                 variant="secondary"
                 isLoading={postImagesMutation.isPending || activeVideoOverlayJob}
-                isDisabled={!hasCaption || !props.state.stateDigest || !selectedImageModel || activeVideoOverlayJob}
+                isDisabled={!hasCaption || !props.state.stateDigest || !selectedImageModel || activeVideoOverlayJob || postImagesMutation.isPending}
                 onClick={() => generateSocialPostImages({
                   imageSet: "video_overlay",
                   modelId: selectedImageModel,
                 })}
               />
             </HStack>
+            {!videoOverlays ? (
+              <Grid columns={{ minWidth: 240, max: 3 }} gap={2}>
+                {SOCIAL_IMAGE_VARIANTS.map(variant => (
+                  <Card key={`create-overlay-${variant.key}`} variant="muted">
+                    <VStack gap={2}>
+                      <Heading level={5}>{variant.label}</Heading>
+                      <Button
+                        label={`สร้าง PNG นี้ · ${variant.label}`}
+                        variant="secondary"
+                        isLoading={postImagesMutation.isPending || activeVideoOverlayJob}
+                        isDisabled={!hasCaption || !props.state.stateDigest || !selectedImageModel || activeVideoOverlayJob || postImagesMutation.isPending}
+                        onClick={() => generateSocialPostImages({ imageSet: "video_overlay", modelId: selectedImageModel, variants: [variant.key] })}
+                      />
+                    </VStack>
+                  </Card>
+                ))}
+              </Grid>
+            ) : null}
             {activeVideoOverlayJob ? (
               <Text type="supporting" color="secondary">
                 กำลังสร้าง PNG โปร่งใส — แต่ละภาพจะแสดงเมื่อสร้างและบันทึกเสร็จ
@@ -1037,6 +1073,21 @@ export function StagedSocialCaptionComposer(props: {
                               })}
                             />
                           </VStack>
+                        ) : image?.status === "pending" && !activeVideoOverlayJob ? (
+                          <Button
+                            label="สร้าง PNG นี้"
+                            variant="secondary"
+                            isLoading={postImagesMutation.isPending}
+                            isDisabled={!videoOverlays.requestHash || !videoOverlays.modelId || postImagesMutation.isPending}
+                            onClick={() => generateSocialPostImages({
+                              imageSet: "video_overlay",
+                              batchId: videoOverlays.batchId,
+                              expectedRequestHash: videoOverlays.requestHash,
+                              variants: [variant.key],
+                              modelId: videoOverlays.modelId,
+                              aspectRatio: "9:16",
+                            })}
+                          />
                         ) : canRetry && !activeVideoOverlayJob ? (
                           <Button
                             label="ลองสร้าง PNG นี้ใหม่"
@@ -1171,7 +1222,7 @@ export function StagedSocialCaptionComposer(props: {
                 </Grid>
               ) : (
                 <Text type="supporting" color="secondary">
-                  Caption ทั้ง 3 ชุดจะเริ่มสร้างอัตโนมัติเมื่อภาพโพสต์สร้างเสร็จ
+                  Caption ของแต่ละภาพจะเริ่มสร้างอัตโนมัติเมื่อภาพนั้นสร้างเสร็จ
                 </Text>
               )}
             </VStack>
