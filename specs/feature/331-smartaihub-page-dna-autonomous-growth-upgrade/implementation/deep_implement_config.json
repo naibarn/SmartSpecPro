@@ -50,9 +50,9 @@
     "section-06-growth-ui-dev-release-and-acceptance": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "next_action": "Use an authenticated session and the target Page CSV to complete real-data acceptance; verify Page API/source metadata and record remaining coverage or audience gaps without inventing metrics.",
-      "checkpoint_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
-      "merged_main_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01"
+      "next_action": "In an authenticated Social Growth session, preview the complete authorized Page CSV again, confirm verified Post ID matches and import coverage, then reconcile imported rows with Meta API observations and verified production metadata.",
+      "checkpoint_sha": "c4a7a86067dd47097d995f1772b1d4c6746267eb",
+      "merged_main_sha": "c4a7a86067dd47097d995f1772b1d4c6746267eb"
     }
   },
   "pre_commit": {
@@ -64,19 +64,21 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-13T01:23:57.338833+00:00",
-  "generation": 30,
-  "updated_at": "2026-12-13T18:09:34.866152+00:00",
+  "generation": 31,
+  "updated_at": "2026-12-13T19:21:00.848070+00:00",
   "progress": {
     "active_section": "section-06-growth-ui-dev-release-and-acceptance",
-    "next_action": "Use an authenticated session and the target Page CSV to complete real-data acceptance; verify Page API/source metadata and record remaining coverage or audience gaps without inventing metrics.",
-    "merged_main_sha": "be5776ffc91b2a7f3a391f40d919c9224d998d01",
+    "next_action": "In an authenticated Social Growth session, preview the complete authorized Page CSV again, confirm verified Post ID matches and import coverage, then reconcile imported rows with Meta API observations and verified production metadata.",
+    "merged_main_sha": "c4a7a86067dd47097d995f1772b1d4c6746267eb",
     "gaps": [
       "Live token outcomes and actual post/video coverage, including any 95% target, remain unverified until a configured Page sync is observed.",
       "Actual authorized Meta Page sync and Facebook export CSV are not available in this session; live coverage, 95% target, and Dashboard reconciliation remain unverified.",
       "Retention-graph and Scene Timeline sources are not joined for Social Growth; the targeted source audit found no Page Growth retention observation or post-bound scene timeline read model.",
       "No verified audience-interest source or external-trend provider evidence is connected; AI keyword suggestions remain labeled hypotheses.",
       "Commerce outcome and Drama Universe compatibility are not yet incorporated into product opportunity ranking.",
-      "Meta-discovered Page posts absent from app-owned social_posts remain outside the publishing-derived post inventory and age-checkpoint cohorts; CSV imports are shown separately and do not yet reconcile those identities into the app-owned post inventory."
+      "Meta-discovered Page posts absent from app-owned social_posts remain outside the publishing-derived post inventory and age-checkpoint cohorts; CSV imports are shown separately and do not yet reconcile those identities into the app-owned post inventory.",
+      "The complete authorized CSV was not uploaded in this shell; only a sample excerpt was available, so the full-file import coverage is still pending.",
+      "Authenticated browser rendering and target-Page Meta API/verified production-metadata reconciliation remain pending."
     ],
     "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro"
   }

@@ -4,9 +4,9 @@
 - Disposition: `ACTIVE_CANONICAL` (HIGH)
 - Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
-- Requirements: 17 pass / 10 unresolved of 27
-- Next action: Complete authenticated target-Page acceptance with source API, CSV, and verified production metadata; continue sourced audience/trend, retention-to-scene, and click-to-commerce integrations where provider/read-model evidence exists.
-- Manifest generation: 27
+- Requirements: 1 pass / 26 unresolved of 27
+- Next action: Complete authenticated target-Page CSV/API acceptance and revalidate stale exact-SHA requirement evidence against c4a7a86067dd47097d995f1772b1d4c6746267eb; preserve unsupported audience, retention, and commerce dimensions as Unknown.
+- Manifest generation: 30
 
 ## Source-declared status and relationship claims
 
