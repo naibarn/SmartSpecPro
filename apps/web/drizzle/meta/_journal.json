@@ -3270,6 +3270,13 @@
       "when": 1797032721000,
       "tag": "0480_google_banana_3_media_model",
       "breakpoints": true
+    },
+    {
+      "idx": 481,
+      "version": "7",
+      "when": 1797125759722,
+      "tag": "0481_social_metric_capability_statuses",
+      "breakpoints": true
     }
   ]
 }

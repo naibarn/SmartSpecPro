@@ -6,6 +6,7 @@ import {
   socialPages,
   socialPosts,
   socialPostAnalyticsSnapshots,
+  socialMetricCapabilityStatuses,
   socialProviderConnections,
   workerJobs,
 } from "../../drizzle/schema";
@@ -44,11 +45,12 @@ type MetaPageMetric = {
   likes: number | null;
   engagements: number | null;
   follows: number | null;
-  rawMetrics: Record<string, number>;
+  rawMetrics: Record<string, unknown>;
 };
 
 type MetaPostMetric = {
   providerPostId: string;
+  providerVideoId?: string | null;
   publishedAt: string | null;
   contentText: string;
   permalinkUrl: string | null;
@@ -57,7 +59,8 @@ type MetaPostMetric = {
   likes: number | null;
   comments: number | null;
   shares: number | null;
-  rawMetrics: Record<string, number>;
+  rawMetrics: Record<string, unknown>;
+  metricStatuses?: Record<string, Record<string, unknown>>;
 };
 
 type MetaAnalyticsSyncPayload = {
@@ -66,8 +69,17 @@ type MetaAnalyticsSyncPayload = {
   dateFrom: string;
   dateTo: string;
   capturedAt: string;
+  apiVersion?: string;
   pageMetrics: MetaPageMetric[];
   posts: MetaPostMetric[];
+  metricStatuses?: Array<Record<string, unknown>>;
+  metricRegistry?: Array<Record<string, unknown>>;
+  collectionCoverage?: {
+    eligiblePosts: number | null;
+    collectedPosts: number;
+    videoIdsMapped: number;
+    videoIdsMissing: number;
+  };
   warnings: string[];
 };
 
@@ -477,6 +489,144 @@ function normalizeMetricMap(value: unknown): Record<string, number> {
   ) as Record<string, number>;
 }
 
+function normalizePostMetricMap(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const output: Record<string, unknown> = {};
+  const copyMetricValue = (candidate: unknown, depth = 0): unknown => {
+    if (depth > 4) return undefined;
+    if (typeof candidate === "number")
+      return Number.isFinite(candidate) ? candidate : undefined;
+    if (typeof candidate === "boolean") return candidate;
+    if (typeof candidate === "string") return candidate.slice(0, 500);
+    if (Array.isArray(candidate)) {
+      return candidate
+        .slice(0, 100)
+        .map(item => copyMetricValue(item, depth + 1));
+    }
+    if (candidate && typeof candidate === "object") {
+      return Object.fromEntries(
+        Object.entries(candidate as Record<string, unknown>)
+          .filter(([key]) => !/access.?token|secret|password/i.test(key))
+          .slice(0, 100)
+          .map(([key, item]) => [
+            key.slice(0, 120),
+            copyMetricValue(item, depth + 1),
+          ])
+          .filter(([, item]) => item !== undefined)
+      );
+    }
+    return undefined;
+  };
+  for (const [metricName, candidate] of Object.entries(
+    value as Record<string, unknown>
+  ).slice(0, 40)) {
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,100}$/u.test(metricName)) continue;
+    const normalized = copyMetricValue(candidate);
+    if (normalized !== undefined) output[metricName] = normalized;
+  }
+  try {
+    return JSON.stringify(output).length <= 32_768 ? output : {};
+  } catch {
+    return {};
+  }
+}
+
+function normalizeMetricStatus(
+  row: Record<string, unknown>,
+  fallbackApiVersion: string,
+  fallbackStatus?: string
+) {
+  const allowedStatuses = new Set([
+    "available",
+    "partial",
+    "missing",
+    "unsupported",
+    "permission_denied",
+    "pending",
+    "failed",
+  ]);
+  const status = text(row.status) ?? fallbackStatus;
+  const metricName = text(row.metricName);
+  const endpoint = text(row.endpoint);
+  const attemptedAt = text(row.lastAttemptedAt);
+  if (!status || !allowedStatuses.has(status) || !metricName || !endpoint) {
+    return null;
+  }
+  const parsedAttemptedAt = attemptedAt ? new Date(attemptedAt) : null;
+  if (parsedAttemptedAt && Number.isNaN(parsedAttemptedAt.getTime()))
+    return null;
+  const successfulAt = text(row.lastSuccessfulAt);
+  const parsedSuccessfulAt = successfulAt ? new Date(successfulAt) : null;
+  const contentTypes = Array.isArray(row.supportedContentTypes)
+    ? row.supportedContentTypes
+        .filter((value): value is string => typeof value === "string")
+        .slice(0, 20)
+    : [];
+  const permissions = Array.isArray(row.requiredPermissions)
+    ? row.requiredPermissions
+        .filter((value): value is string => typeof value === "string")
+        .slice(0, 20)
+    : [];
+  const breakdowns = Array.isArray(row.supportedBreakdowns)
+    ? row.supportedBreakdowns
+        .filter((value): value is string => typeof value === "string")
+        .slice(0, 20)
+    : [];
+  const pageTasks = Array.isArray(row.requiredPageTasks)
+    ? row.requiredPageTasks
+        .filter((value): value is string => typeof value === "string")
+        .slice(0, 20)
+    : [];
+  const errorCode = text(row.errorCode);
+  return {
+    apiVersion: text(row.apiVersion) ?? fallbackApiVersion,
+    endpoint: endpoint.slice(0, 80),
+    metricName: metricName.slice(0, 120),
+    status,
+    documentationStatus: (text(row.documentationStatus) ?? "unknown").slice(
+      0,
+      32
+    ),
+    documentationSource: text(row.documentationSource)?.slice(0, 400) ?? null,
+    documentationCheckedAt:
+      text(row.documentationCheckedAt) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(text(row.documentationCheckedAt)!)
+        ? text(row.documentationCheckedAt)!
+        : null,
+    definition: text(row.definition)?.slice(0, 1000) ?? null,
+    unit: text(row.unit)?.slice(0, 64) ?? null,
+    period: text(row.period)?.slice(0, 32) ?? null,
+    supportedContentTypes: contentTypes,
+    supportedBreakdowns: breakdowns,
+    requiredPermissions: permissions,
+    requiredPageTasks: pageTasks,
+    lastAttemptedAt: parsedAttemptedAt,
+    lastSuccessfulAt:
+      parsedSuccessfulAt && !Number.isNaN(parsedSuccessfulAt.getTime())
+        ? parsedSuccessfulAt
+        : null,
+    errorCode: errorCode?.slice(0, 80) ?? null,
+    sampleCount:
+      typeof row.sampleCount === "number" &&
+      Number.isSafeInteger(row.sampleCount) &&
+      row.sampleCount >= 0
+        ? row.sampleCount
+        : null,
+    attemptCount:
+      typeof row.attemptCount === "number" &&
+      Number.isSafeInteger(row.attemptCount) &&
+      row.attemptCount >= 0
+        ? row.attemptCount
+        : null,
+    eligibleCount:
+      typeof row.eligibleCount === "number" &&
+      Number.isSafeInteger(row.eligibleCount) &&
+      row.eligibleCount >= 0
+        ? row.eligibleCount
+        : null,
+  };
+}
+
 export async function syncSocialAnalyticsPage(input: {
   tenantId: string;
   userId?: number;
@@ -489,6 +639,8 @@ export async function syncSocialAnalyticsPage(input: {
   posts: number;
   warnings: string[];
   capturedAt: string;
+  metricStatuses: number;
+  coverage: MetaAnalyticsSyncPayload["collectionCoverage"];
 }> {
   const dateFrom = safeDate(input.dateFrom, "dateFrom");
   const dateTo = safeDate(input.dateTo, "dateTo");
@@ -569,6 +721,11 @@ export async function syncSocialAnalyticsPage(input: {
           tenantId: input.tenantId,
           pageId: input.pageId,
           providerPostId: post.providerPostId,
+          providerVideoId:
+            typeof post.providerVideoId === "string" &&
+            post.providerVideoId.length <= 255
+              ? post.providerVideoId
+              : null,
           snapshotDate,
           publishedAt:
             publishedAt && !Number.isNaN(publishedAt.getTime())
@@ -590,7 +747,11 @@ export async function syncSocialAnalyticsPage(input: {
           likes: post.likes,
           comments: post.comments,
           shares: post.shares,
-          rawMetrics: normalizeMetricMap(post.rawMetrics),
+          rawMetrics: normalizePostMetricMap(post.rawMetrics),
+          metricStatuses: record(post.metricStatuses) as Record<
+            string,
+            Record<string, unknown>
+          >,
           capturedAt,
         })
         .onConflictDoUpdate({
@@ -612,6 +773,11 @@ export async function syncSocialAnalyticsPage(input: {
               typeof post.permalinkUrl === "string"
                 ? post.permalinkUrl.slice(0, 2000)
                 : null,
+            providerVideoId:
+              typeof post.providerVideoId === "string" &&
+              post.providerVideoId.length <= 255
+                ? post.providerVideoId
+                : null,
             mediaType:
               typeof post.mediaType === "string"
                 ? post.mediaType.slice(0, 40)
@@ -620,8 +786,91 @@ export async function syncSocialAnalyticsPage(input: {
             likes: post.likes,
             comments: post.comments,
             shares: post.shares,
-            rawMetrics: normalizeMetricMap(post.rawMetrics),
+            rawMetrics: normalizePostMetricMap(post.rawMetrics),
+            metricStatuses: record(post.metricStatuses) as Record<
+              string,
+              Record<string, unknown>
+            >,
             capturedAt,
+          },
+        });
+    }
+
+    const statusConflictTarget = [
+      socialMetricCapabilityStatuses.tenantId,
+      socialMetricCapabilityStatuses.pageId,
+      socialMetricCapabilityStatuses.apiVersion,
+      socialMetricCapabilityStatuses.endpoint,
+      socialMetricCapabilityStatuses.metricName,
+    ];
+    for (const candidate of payload.metricRegistry ?? []) {
+      const status = normalizeMetricStatus(
+        record(candidate),
+        payload.apiVersion ?? "unknown",
+        "pending"
+      );
+      if (!status) continue;
+      await tx
+        .insert(socialMetricCapabilityStatuses)
+        .values({
+          tenantId: input.tenantId,
+          pageId: input.pageId,
+          ...status,
+          updatedAt: capturedAt,
+        })
+        .onConflictDoUpdate({
+          target: statusConflictTarget,
+          set: {
+            documentationStatus: status.documentationStatus,
+            documentationSource: status.documentationSource,
+            documentationCheckedAt: status.documentationCheckedAt,
+            definition: status.definition,
+            unit: status.unit,
+            period: status.period,
+            supportedContentTypes: status.supportedContentTypes,
+            supportedBreakdowns: status.supportedBreakdowns,
+            requiredPermissions: status.requiredPermissions,
+            requiredPageTasks: status.requiredPageTasks,
+            updatedAt: capturedAt,
+          },
+        });
+    }
+
+    for (const candidate of payload.metricStatuses ?? []) {
+      const status = normalizeMetricStatus(
+        record(candidate),
+        payload.apiVersion ?? "unknown"
+      );
+      if (!status) continue;
+      await tx
+        .insert(socialMetricCapabilityStatuses)
+        .values({
+          tenantId: input.tenantId,
+          pageId: input.pageId,
+          ...status,
+          updatedAt: capturedAt,
+        })
+        .onConflictDoUpdate({
+          target: statusConflictTarget,
+          set: {
+            status: status.status,
+            documentationStatus: status.documentationStatus,
+            documentationSource: status.documentationSource,
+            documentationCheckedAt: status.documentationCheckedAt,
+            definition: status.definition,
+            unit: status.unit,
+            period: status.period,
+            supportedContentTypes: status.supportedContentTypes,
+            supportedBreakdowns: status.supportedBreakdowns,
+            requiredPermissions: status.requiredPermissions,
+            requiredPageTasks: status.requiredPageTasks,
+            lastAttemptedAt: status.lastAttemptedAt,
+            lastSuccessfulAt: status.lastSuccessfulAt,
+            errorCode: status.errorCode,
+            sampleCount: status.sampleCount,
+            attemptCount: status.attemptCount,
+            eligibleCount: status.eligibleCount,
+            updatedAt: capturedAt,
           },
         });
     }
@@ -635,6 +884,10 @@ export async function syncSocialAnalyticsPage(input: {
       ? payload.warnings.filter(value => typeof value === "string").slice(0, 20)
       : [],
     capturedAt: capturedAt.toISOString(),
+    metricStatuses: Array.isArray(payload.metricStatuses)
+      ? payload.metricStatuses.length
+      : 0,
+    coverage: payload.collectionCoverage,
   };
 }
 

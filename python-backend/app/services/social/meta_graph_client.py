@@ -3,9 +3,9 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+from collections.abc import AsyncIterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from collections.abc import AsyncIterable
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -13,7 +13,12 @@ import httpx
 import structlog
 
 from .base_provider import SocialProviderClient
-from .exceptions import MetaApiError, PermissionDeniedError, RateLimitExceededError, TokenExpiredError
+from .exceptions import (
+    MetaApiError,
+    PermissionDeniedError,
+    RateLimitExceededError,
+    TokenExpiredError,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -107,7 +112,14 @@ class MetaGraphClient(SocialProviderClient):
         return params
 
     def _retry_plan(self, status_code: int, attempt: int, response: httpx.Response | None = None) -> _RetryPlan | None:
-        if status_code == 429:
+        graph_error_code = None
+        if response is not None:
+            try:
+                error = response.json().get("error", {})
+                graph_error_code = error.get("code") if isinstance(error, dict) else None
+            except Exception:
+                graph_error_code = None
+        if status_code == 429 or graph_error_code in {4, 17, 32, 613, 80001}:
             delay = 2**attempt
             if response is not None:
                 retry_after = response.headers.get("Retry-After")
@@ -141,9 +153,9 @@ class MetaGraphClient(SocialProviderClient):
 
         if code == 190:
             return TokenExpiredError(message, status_code=response.status_code, payload=payload)
-        if code == 10:
+        if code in {10, 200, 283}:
             return PermissionDeniedError(message, status_code=response.status_code, payload=payload)
-        if response.status_code == 429:
+        if response.status_code == 429 or code in {4, 17, 32, 613, 80001}:
             return RateLimitExceededError(message, status_code=response.status_code, payload=payload)
         return MetaApiError(message, status_code=response.status_code, payload=payload)
 
@@ -585,6 +597,14 @@ class MetaGraphClient(SocialProviderClient):
             params={"metric": self._validate_insight_metrics(metrics)},
         )
 
+    async def get_video_insights(self, video_id: str, metrics: list[str]) -> dict[str, Any]:
+        safe_video_id = self._validate_post_id(video_id)
+        return await self._request(
+            "GET",
+            f"{safe_video_id}/video_insights",
+            params={"metric": self._validate_insight_metrics(metrics)},
+        )
+
     async def reply_to_comment(self, object_id: str, message: str) -> dict[str, Any]:
         return await self._request(
             "POST",
@@ -637,6 +657,28 @@ class MetaGraphClient(SocialProviderClient):
             params["until"] = until
         if fields:
             params["fields"] = fields
+        return await self._request("GET", self._path_for_page("feed"), params=params)
+
+    async def get_page_feed_next_page(self, next_url: str) -> dict[str, Any]:
+        """Follow a Meta paging link without trusting its host or its access token."""
+        expected = urlsplit(self._build_url(self._path_for_page("feed")))
+        candidate = urlsplit(next_url)
+        if (
+            candidate.scheme != "https"
+            or candidate.hostname != expected.hostname
+            or candidate.port != expected.port
+            or candidate.path != expected.path
+        ):
+            raise MetaApiError("Meta returned an unexpected Page feed pagination URL")
+
+        allowed = {"after", "before", "since", "until", "limit", "fields", "__paging_token"}
+        params = {
+            key: value
+            for key, value in parse_qsl(candidate.query, keep_blank_values=False)
+            if key in allowed
+        }
+        if not any(key in params for key in ("after", "before", "until", "__paging_token")):
+            raise MetaApiError("Meta Page feed pagination URL had no safe cursor")
         return await self._request("GET", self._path_for_page("feed"), params=params)
 
     def _path_for_page(self, suffix: str) -> str:

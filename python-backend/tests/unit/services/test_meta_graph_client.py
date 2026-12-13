@@ -6,7 +6,12 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from app.services.social.exceptions import MetaApiError, PermissionDeniedError, RateLimitExceededError, TokenExpiredError
+from app.services.social.exceptions import (
+    MetaApiError,
+    PermissionDeniedError,
+    RateLimitExceededError,
+    TokenExpiredError,
+)
 from app.services.social.meta_graph_client import MetaGraphClient, scrub_access_tokens
 
 
@@ -98,6 +103,40 @@ async def test_get_page_feed_requests_post_metrics_summaries_and_range() -> None
         "until": "2026-11-30",
         "fields": "id,message,created_time,permalink_url,reactions.limit(0).summary(true),comments.limit(0).summary(true)",
     }
+
+
+@pytest.mark.asyncio
+async def test_page_feed_next_page_uses_own_token_and_ignores_paging_token_parameter() -> None:
+    client = AsyncMock()
+    client.request.return_value = make_response(200, {"data": [{"id": "2"}]})
+    api = MetaGraphClient("trusted-token", page_id="123", client=client, api_version="v27.0")
+
+    result = await api.get_page_feed_next_page(
+        "https://graph.facebook.com/v27.0/123/feed?after=cursor&access_token=untrusted-token"
+    )
+
+    assert result == {"data": [{"id": "2"}]}
+    assert client.request.await_args.args == (
+        "GET",
+        "https://graph.facebook.com/v27.0/123/feed",
+    )
+    assert client.request.await_args.kwargs["params"] == {
+        "access_token": "trusted-token",
+        "after": "cursor",
+    }
+
+
+@pytest.mark.asyncio
+async def test_page_feed_next_page_rejects_untrusted_host() -> None:
+    client = AsyncMock()
+    api = MetaGraphClient("trusted-token", page_id="123", client=client, api_version="v27.0")
+
+    with pytest.raises(MetaApiError):
+        await api.get_page_feed_next_page(
+            "https://attacker.example/v27.0/123/feed?after=cursor"
+        )
+
+    client.request.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -428,6 +467,19 @@ async def test_raises_permission_denied_for_code_10() -> None:
     api = MetaGraphClient("secret-token", page_id="123", client=client)
     with pytest.raises(PermissionDeniedError):
         await api.send_message("psid_1", "Hello")
+
+
+def test_graph_api_page_rate_limit_codes_are_typed_and_retryable() -> None:
+    response = make_response(
+        400,
+        {"error": {"message": "Too many calls to this Page account", "code": 80001}},
+    )
+    api = MetaGraphClient("secret-token", page_id="123")
+
+    assert isinstance(api._parse_error(response), RateLimitExceededError)
+    plan = api._retry_plan(400, 0, response)
+    assert plan is not None
+    assert plan.attempts == 3
 
 
 @pytest.mark.asyncio

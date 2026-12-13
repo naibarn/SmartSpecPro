@@ -1,0 +1,317 @@
+{
+  "acceptance": {
+    "evidence": [],
+    "required": true,
+    "status": "PARTIAL"
+  },
+  "authority": {
+    "confidence": "HIGH",
+    "conflicts": [],
+    "evidence": [
+      {
+        "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md"
+      },
+      {
+        "kind": "RELATED_CANONICAL_BASELINE",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+      }
+    ],
+    "predecessors": [
+      "330"
+    ],
+    "status": "ACTIVE_CANONICAL",
+    "successors": []
+  },
+  "blockers": [],
+  "concurrency": {
+    "expected_canonical_sha": null,
+    "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
+  },
+  "continuation": {
+    "next_action": null,
+    "next_ready_workunit": null,
+    "reactivation_predicate": null,
+    "resume_point": null,
+    "waiting_predicate": null
+  },
+  "continuation_assessment": {
+    "confidence": "HIGH",
+    "decision": "CONTINUE_REQUIRED",
+    "evidence": [
+      {
+        "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md"
+      },
+      {
+        "kind": "RELATED_CANONICAL_BASELINE",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+      }
+    ],
+    "next_action": "Implement section-01-meta-capability-and-coverage, run focused Python/TypeScript checks, then checkpoint its owned code paths.",
+    "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
+    "residual_requirements": [
+      "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider."
+    ]
+  },
+  "dependencies": {
+    "predicates": [],
+    "runtime_capabilities": [],
+    "satisfaction_evidence": [],
+    "specs": [
+      {
+        "relation": "extends existing Social Growth system",
+        "spec_id": "330"
+      }
+    ]
+  },
+  "deployment": {
+    "artifact_digest": null,
+    "environment": "legacy-debian-dev",
+    "evidence": [],
+    "required": true,
+    "source_sha": null,
+    "status": "PENDING"
+  },
+  "disposition": {
+    "confidence": "HIGH",
+    "evidence": [
+      {
+        "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md"
+      },
+      {
+        "kind": "RELATED_CANONICAL_BASELINE",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+      }
+    ],
+    "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
+    "value": "ACTIVE_CANONICAL"
+  },
+  "generation": 2,
+  "identity": {
+    "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
+    "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+    "metadata": {
+      "implementation_last_touched_at": null,
+      "last_evidence_at": "2026-12-13T01:18:12.390785Z",
+      "last_runtime_reference_at": null,
+      "spec_created_at": null,
+      "spec_last_changed_at": null
+    },
+    "revision": "1.0",
+    "slug": "331-smartaihub-page-dna-autonomous-growth-upgrade",
+    "spec_id": "331",
+    "title": "Page DNA & Autonomous Growth Intelligence Upgrade"
+  },
+  "implementation": {
+    "checkpoint_shas": [],
+    "mapping": [],
+    "source_paths": [
+      "python-backend/app/api/meta_analytics.py",
+      "python-backend/app/services/social/meta_graph_client.py",
+      "apps/web/server/services/socialAnalyticsService.ts",
+      "apps/web/server/services/socialGrowthService.ts",
+      "apps/web/client/src/pages/SocialGrowth.tsx"
+    ],
+    "started": true,
+    "status": "IN_PROGRESS"
+  },
+  "integration": {
+    "canonical_ref": null,
+    "canonical_sha": null,
+    "integrated": false,
+    "integrated_at": null
+  },
+  "lifecycle": {
+    "current_state": "WORKING",
+    "previous_state": "VALIDATION_PENDING",
+    "state_evidence": [
+      {
+        "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md"
+      },
+      {
+        "kind": "RELATED_CANONICAL_BASELINE",
+        "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+      }
+    ],
+    "updated_at": "2026-12-13T01:18:12.390785Z"
+  },
+  "manual_decisions": {
+    "authority": {
+      "confidence": "HIGH",
+      "conflicts": [],
+      "evidence": [
+        {
+          "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md"
+        },
+        {
+          "kind": "RELATED_CANONICAL_BASELINE",
+          "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+        }
+      ],
+      "predecessors": [
+        "330"
+      ],
+      "status": "ACTIVE_CANONICAL",
+      "successors": []
+    },
+    "continuation_assessment": {
+      "confidence": "HIGH",
+      "decision": "CONTINUE_REQUIRED",
+      "evidence": [
+        {
+          "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md"
+        },
+        {
+          "kind": "RELATED_CANONICAL_BASELINE",
+          "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+        }
+      ],
+      "next_action": "Implement section-01-meta-capability-and-coverage, run focused Python/TypeScript checks, then checkpoint its owned code paths.",
+      "rationale": "The upgrade scope is explicit and the first useful implementation work can proceed on the existing source and DEV target.",
+      "residual_requirements": [
+        "Authenticated real-data browser acceptance remains conditional on valid authorized session and functioning browser provider."
+      ]
+    },
+    "disposition": {
+      "confidence": "HIGH",
+      "evidence": [
+        {
+          "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md"
+        },
+        {
+          "kind": "RELATED_CANONICAL_BASELINE",
+          "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+        }
+      ],
+      "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
+      "value": "ACTIVE_CANONICAL"
+    },
+    "lifecycle": {
+      "current_state": "WORKING",
+      "previous_state": "VALIDATION_PENDING",
+      "state_evidence": [
+        {
+          "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+          "kind": "NORMATIVE_SPEC",
+          "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md"
+        },
+        {
+          "kind": "RELATED_CANONICAL_BASELINE",
+          "path": "specs/feature/330-smartaihub-social-growth-intelligence/spec.md"
+        }
+      ],
+      "updated_at": "2026-12-13T01:18:12.390785Z"
+    },
+    "reconciliation_confidence": {
+      "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+      "value": "HIGH"
+    }
+  },
+  "reconciliation": {
+    "confidence": "LOW",
+    "inferred_fields": [
+      "authority.status",
+      "disposition.value",
+      "continuation_assessment.decision"
+    ],
+    "mode": "AUTOMATED_CONSERVATIVE",
+    "reconciled_at": "2026-12-13T01:18:12.390785Z",
+    "sources": [
+      {
+        "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md"
+      },
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "DECLARED_STATUS",
+        "confidence": "LOW",
+        "excerpt": "status: DEVELOPMENT_AUTHORIZED",
+        "kind": "AUTHOR_DECLARED_CLAIM",
+        "line": 7,
+        "source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
+        "source_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "value": "DEVELOPMENT_AUTHORIZED"
+      }
+    ],
+    "stale_fields": [
+      "continuation_assessment",
+      "implementation_mapping",
+      "requirements",
+      "verification"
+    ],
+    "unproven_fields": [
+      "current relevance",
+      "implementation equivalence",
+      "deployment reality",
+      "acceptance"
+    ]
+  },
+  "relevance_assessment": {
+    "active_references": [],
+    "conflict_duplication_risk": "UNASSESSED",
+    "current_architecture_fit": "UNASSESSED",
+    "current_product_relevance": "UNASSESSED",
+    "current_runtime_dependency": "NO_DIRECT_REFERENCE_FOUND",
+    "declared_claims": [
+      {
+        "authority": "AUTHOR_ASSERTION_CANDIDATE",
+        "claim_kind": "DECLARED_STATUS",
+        "confidence": "LOW",
+        "excerpt": "status: DEVELOPMENT_AUTHORIZED",
+        "line": 7,
+        "source": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
+        "source_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "value": "DEVELOPMENT_AUTHORIZED"
+      }
+    ],
+    "deployment_reality": "UNVERIFIED",
+    "evidence": [
+      {
+        "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
+        "kind": "NORMATIVE_SPEC",
+        "path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md"
+      }
+    ],
+    "implementation_equivalence": "UNASSESSED",
+    "residual_requirements": [],
+    "security_data_compliance_obligations": "REVIEW_REQUIRED",
+    "successor_or_supersession": "UNASSESSED"
+  },
+  "requirements_summary": {
+    "applicable": 0,
+    "blocked_true_external": 0,
+    "fail": 0,
+    "not_applicable": 0,
+    "pass": 0,
+    "total": 27,
+    "unresolved": 27
+  },
+  "schema_version": 1,
+  "updated_at": "2026-12-13T01:23:41.716427Z",
+  "verification": {
+    "baseline_issues": [],
+    "evidence": [],
+    "freshness": "UNKNOWN",
+    "required_profiles": [
+      "quick",
+      "package"
+    ],
+    "sha": null,
+    "status": "UNKNOWN",
+    "task_regressions": []
+  }
+}

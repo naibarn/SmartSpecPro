@@ -1,0 +1,38 @@
+{
+  "plugin_root": "/mnt/SmartSpecDev/projects/SmartSpecPro/skills/deep-implement",
+  "sections_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/sections",
+  "target_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+  "state_dir": "/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/implementation",
+  "git_root": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+  "commit_style": "conventional",
+  "test_command": "uv run pytest",
+  "sections": [
+    "section-01-meta-capability-and-coverage",
+    "section-02-snapshot-lifecycle-and-csv-import",
+    "section-03-strategy-dna-and-performance",
+    "section-04-keyword-and-product-opportunities",
+    "section-05-page-centric-planning-and-learning",
+    "section-06-growth-ui-dev-release-and-acceptance"
+  ],
+  "sections_state": {
+    "section-01-meta-capability-and-coverage": {
+      "status": "in_progress",
+      "next_action": "Run the fast integration gate, commit and push section 01, then apply and verify the DEV migration 0481 before implementing section 02."
+    }
+  },
+  "pre_commit": {
+    "present": false,
+    "type": "none",
+    "config_file": null,
+    "native_hook": null,
+    "may_modify_files": false,
+    "detected_formatters": []
+  },
+  "created_at": "2026-12-13T01:23:57.338833+00:00",
+  "generation": 3,
+  "updated_at": "2026-12-13T01:56:39.407569+00:00",
+  "progress": {
+    "active_section": "section-01-meta-capability-and-coverage",
+    "next_action": "Run the fast integration gate, commit and push section 01, then apply and verify the DEV migration 0481 before implementing section 02."
+  }
+}

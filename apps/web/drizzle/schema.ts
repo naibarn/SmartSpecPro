@@ -24168,6 +24168,7 @@ export const socialPostAnalyticsSnapshots = pgTable(
       .notNull()
       .references(() => socialPages.id, { onDelete: "cascade" }),
     providerPostId: varchar("providerPostId", { length: 255 }).notNull(),
+    providerVideoId: varchar("providerVideoId", { length: 255 }),
     snapshotDate: date("snapshotDate", { mode: "string" }).notNull(),
     publishedAt: timestamp("publishedAt", { withTimezone: true }),
     contentText: text("contentText"),
@@ -24177,7 +24178,11 @@ export const socialPostAnalyticsSnapshots = pgTable(
     likes: bigint("likes", { mode: "number" }),
     comments: bigint("comments", { mode: "number" }),
     shares: bigint("shares", { mode: "number" }),
-    rawMetrics: jsonb("rawMetrics").$type<Record<string, number>>().notNull().default({}),
+    rawMetrics: jsonb("rawMetrics").$type<Record<string, unknown>>().notNull().default({}),
+    metricStatuses: jsonb("metricStatuses")
+      .$type<Record<string, Record<string, unknown>>>()
+      .notNull()
+      .default({}),
     capturedAt: timestamp("capturedAt", { withTimezone: true }).defaultNow().notNull(),
   },
   t => [
@@ -24192,6 +24197,63 @@ export const socialPostAnalyticsSnapshots = pgTable(
       t.publishedAt,
     ),
     index("social_post_analytics_snapshots_page_date_idx").on(t.pageId, t.snapshotDate),
+  ],
+);
+
+/** Observed Meta metric capability per Page, API version, and endpoint. */
+export const socialMetricCapabilityStatuses = pgTable(
+  "social_metric_capability_statuses",
+  {
+    id: serial("id").primaryKey(),
+    tenantId: varchar("tenantId", { length: 36 })
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    pageId: integer("pageId")
+      .notNull()
+      .references(() => socialPages.id, { onDelete: "cascade" }),
+    apiVersion: varchar("apiVersion", { length: 16 }).notNull(),
+    endpoint: varchar("endpoint", { length: 80 }).notNull(),
+    metricName: varchar("metricName", { length: 120 }).notNull(),
+    status: varchar("status", { length: 32 }).notNull(),
+    documentationStatus: varchar("documentationStatus", { length: 32 }).notNull(),
+    documentationSource: varchar("documentationSource", { length: 400 }),
+    documentationCheckedAt: date("documentationCheckedAt", { mode: "string" }),
+    definition: text("definition"),
+    unit: varchar("unit", { length: 64 }),
+    period: varchar("period", { length: 32 }),
+    supportedContentTypes: jsonb("supportedContentTypes")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    supportedBreakdowns: jsonb("supportedBreakdowns")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    requiredPermissions: jsonb("requiredPermissions")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    requiredPageTasks: jsonb("requiredPageTasks")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    lastAttemptedAt: timestamp("lastAttemptedAt", { withTimezone: true }),
+    lastSuccessfulAt: timestamp("lastSuccessfulAt", { withTimezone: true }),
+    errorCode: varchar("errorCode", { length: 80 }),
+    sampleCount: integer("sampleCount"),
+    attemptCount: integer("attemptCount"),
+    eligibleCount: integer("eligibleCount"),
+    updatedAt: timestamp("updatedAt", { withTimezone: true }).defaultNow().notNull(),
+  },
+  t => [
+    uniqueIndex("social_metric_capability_page_version_endpoint_metric_uq").on(
+      t.tenantId,
+      t.pageId,
+      t.apiVersion,
+      t.endpoint,
+      t.metricName,
+    ),
+    index("social_metric_capability_tenant_page_idx").on(t.tenantId, t.pageId),
   ],
 );
 
