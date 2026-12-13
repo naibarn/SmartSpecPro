@@ -34,6 +34,7 @@ export type ParsedSocialAnalyticsCsvRow = {
   duplicateOfRowNumber: number | null;
   postId: string | null;
   pageId: string | null;
+  pageName: string | null;
   videoId: string | null;
   permalink: string | null;
   publishedAtRaw: string | null;
@@ -57,6 +58,7 @@ export type ParsedSocialAnalyticsCsv = {
 type CsvColumnKind =
   | "postId"
   | "pageId"
+  | "pageName"
   | "videoId"
   | "permalink"
   | "publishedAt"
@@ -189,6 +191,7 @@ const HEADER_ALIASES: Record<Exclude<CsvColumnKind, "metric">, Set<string>> = {
     "id_เพจ",
     "รหัสเพจ",
   ]),
+  pageName: new Set(["page_name", "pagename", "ชื่อเพจ"]),
   videoId: new Set(["video_id", "videoid", "facebook_video_id"]),
   permalink: new Set([
     "permalink",
@@ -699,8 +702,17 @@ export type SocialCsvPageIdentityResolution = {
 export function reconcileSocialAnalyticsCsvPageIdentity<
   T extends SocialCsvPageIdentityResolution,
 >(input: {
-  rows: Array<{ pageId: string | null }>;
+  rows: Array<
+    Pick<ParsedSocialAnalyticsCsvRow, "pageId"> &
+      Partial<
+        Pick<
+          ParsedSocialAnalyticsCsvRow,
+          "pageName" | "postId" | "videoId" | "permalink" | "publishedAt"
+        >
+      >
+  >;
   expectedProviderPageId: string;
+  expectedPageName?: string | null;
   resolvedRows: T[];
 }): {
   resolvedRows: Array<
@@ -711,14 +723,81 @@ export function reconcileSocialAnalyticsCsvPageIdentity<
     csvPageIds: string[];
     selectedProviderPageId: string;
     verifiedRows: number;
+    identitySource: "page_records" | "csv_page_name";
   } | null;
 } {
+  const csvPageIds = [
+    ...new Set(
+      input.rows
+        .map(row => row.pageId?.trim())
+        .filter((value): value is string => Boolean(value))
+    ),
+  ];
   const mismatchedPageIds = getSocialAnalyticsCsvPageIdentityMismatch(
     input.rows,
     input.expectedProviderPageId
   );
+
+  const useCsvPostIds = (
+    resolvedRows: T[],
+    identityOrigin: SocialCsvIdentityCandidate["identityOrigin"]
+  ) =>
+    resolvedRows.map((resolved, index) => {
+      const source = input.rows[index];
+      if (!source?.postId) return resolved;
+      const candidate: SocialCsvIdentityCandidate = {
+        providerPostId: source.postId,
+        providerVideoIds: source.videoId ? [source.videoId] : [],
+        permalinks: source.permalink ? [source.permalink] : [],
+        publishedAt: source.publishedAt,
+        identityOrigin,
+      };
+      return {
+        ...resolved,
+        status: "matched" as const,
+        candidate,
+        candidates: [candidate],
+      };
+    });
+
   if (mismatchedPageIds.length === 0) {
-    return { resolvedRows: input.resolvedRows, mismatch: null };
+    return {
+      resolvedRows: useCsvPostIds(input.resolvedRows, "csv_page_export"),
+      mismatch: null,
+    };
+  }
+
+  const hasOneConsistentExportPage =
+    input.rows.length > 0 &&
+    csvPageIds.length === 1 &&
+    input.rows.every(row => row.pageId?.trim() === csvPageIds[0]);
+  const normalizePageName = (value: string | null | undefined) =>
+    value?.normalize("NFC").trim().replace(/\s+/gu, " ").toLocaleLowerCase() ??
+    "";
+  const expectedPageName = normalizePageName(input.expectedPageName);
+  const matchesSelectedPageName =
+    hasOneConsistentExportPage &&
+    expectedPageName.length > 0 &&
+    input.rows.every(
+      row => normalizePageName(row.pageName) === expectedPageName
+    );
+
+  // Use the CSV Post IDs as the selected Page's export identity only when the
+  // complete file has one Page ID and every row's Page name matches exactly.
+  if (matchesSelectedPageName) {
+    const resolvedRows = useCsvPostIds(input.resolvedRows, "csv_page_export");
+    const verifiedRows = resolvedRows.filter(
+      row => row.status === "matched"
+    ).length;
+    return {
+      resolvedRows,
+      mismatch: {
+        csvPageIds: mismatchedPageIds,
+        selectedProviderPageId: input.expectedProviderPageId,
+        verifiedRows,
+        identitySource: "csv_page_name",
+      },
+    };
   }
 
   const verifiedRows = input.resolvedRows.filter(
@@ -730,8 +809,7 @@ export function reconcileSocialAnalyticsCsvPageIdentity<
     throw new Error("SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH");
   }
 
-  // A Page ID mismatch can be caused by stale or alternate Meta Page identity
-  // metadata. In that case, only import rows whose post identity is already
+  // Without a consistent Page-name binding, accept only identities already
   // attached to the selected Page. CSV-only Post IDs are not sufficient proof.
   const resolvedRows: Array<
     Omit<T, "status" | "candidate" | "candidates"> &
@@ -757,6 +835,7 @@ export function reconcileSocialAnalyticsCsvPageIdentity<
       csvPageIds: mismatchedPageIds,
       selectedProviderPageId: input.expectedProviderPageId,
       verifiedRows,
+      identitySource: "page_records",
     },
   };
 }
@@ -864,6 +943,7 @@ export function parseSocialAnalyticsCsv(input: {
 
     const postId = getColumnValue(record, indexFor("postId"));
     const pageId = getColumnValue(record, indexFor("pageId"));
+    const pageName = getColumnValue(record, indexFor("pageName"));
     const videoId = getColumnValue(record, indexFor("videoId"));
     const permalink = getColumnValue(record, indexFor("permalink"));
     if (!postId && !videoId && !permalink) {
@@ -875,6 +955,7 @@ export function parseSocialAnalyticsCsv(input: {
       duplicateOfRowNumber,
       postId,
       pageId,
+      pageName,
       videoId,
       permalink,
       publishedAtRaw,
@@ -941,7 +1022,7 @@ export type SocialCsvIdentityCandidate = {
   providerVideoIds: string[];
   permalinks: string[];
   publishedAt?: string | null;
-  identityOrigin?: "page_record" | "csv_post_id";
+  identityOrigin?: "page_record" | "csv_post_id" | "csv_page_export";
 };
 
 export type SocialCsvIdentityIndex = {

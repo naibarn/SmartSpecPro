@@ -3100,7 +3100,10 @@ export default function SocialGrowth() {
                             {csvPreviewMutation.data.pageIdentityMismatch ? (
                               <Text type="supporting">
                                 {t(
-                                  "growth.performance.csvPageMismatchVerified",
+                                  csvPreviewMutation.data.pageIdentityMismatch
+                                    .identitySource === "csv_page_name"
+                                    ? "growth.performance.csvPageMismatchVerifiedByName"
+                                    : "growth.performance.csvPageMismatchVerified",
                                   {
                                     csvPageIds:
                                       csvPreviewMutation.data.pageIdentityMismatch.csvPageIds.join(

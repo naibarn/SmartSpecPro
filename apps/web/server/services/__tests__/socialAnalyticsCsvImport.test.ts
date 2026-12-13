@@ -149,6 +149,7 @@ describe("social analytics CSV import parser", () => {
     expect(row).toMatchObject({
       postId: "1149191001213836",
       pageId: "100083688407011",
+      pageName: "เรื่องดีมาเล่า",
       permalink: "https://www.facebook.com/reel/2342374040016917/",
       publishedAt: "2026-12-12T23:25:00.000Z",
       contentType: "reel",
@@ -344,6 +345,142 @@ describe("social analytics CSV identity reconciliation", () => {
 });
 
 describe("social analytics CSV Page binding", () => {
+  it("uses the Meta export Post ID when the connected Page ID matches", () => {
+    const result = reconcileSocialAnalyticsCsvPageIdentity({
+      rows: [
+        {
+          pageId: "selected-page",
+          pageName: "Selected Page",
+          postId: "csv-post-id",
+          videoId: null,
+          permalink: "https://facebook.com/reel/legacy-permalink-id/",
+          publishedAt: "2026-12-01T00:00:00.000Z",
+        },
+      ],
+      expectedProviderPageId: "selected-page",
+      expectedPageName: "Selected Page",
+      resolvedRows: [
+        {
+          status: "ambiguous" as const,
+          candidate: null,
+          candidates: [
+            {
+              providerPostId: "legacy-db-id",
+              providerVideoIds: [],
+              permalinks: ["https://facebook.com/reel/legacy-permalink-id/"],
+              identityOrigin: "page_record" as const,
+            },
+          ],
+          rowNumber: 2,
+        },
+      ],
+    });
+
+    expect(result.resolvedRows[0]).toMatchObject({
+      status: "matched",
+      candidate: {
+        providerPostId: "csv-post-id",
+        identityOrigin: "csv_page_export",
+      },
+    });
+  });
+
+  it("accepts a complete export when its Page name matches the selected Page", () => {
+    const result = reconcileSocialAnalyticsCsvPageIdentity({
+      rows: [
+        {
+          pageId: "export-page",
+          pageName: " เรื่องดีมาเล่า ",
+          postId: "export-post-1",
+          videoId: null,
+          permalink: "https://facebook.com/reel/export-1/",
+          publishedAt: "2026-12-01T00:00:00.000Z",
+        },
+        {
+          pageId: "export-page",
+          pageName: "เรื่องดีมาเล่า",
+          postId: "export-post-2",
+          videoId: null,
+          permalink: "https://facebook.com/reel/export-2/",
+          publishedAt: "2026-12-02T00:00:00.000Z",
+        },
+      ],
+      expectedProviderPageId: "connected-page",
+      expectedPageName: "เรื่องดีมาเล่า",
+      resolvedRows: [
+        {
+          status: "ambiguous" as const,
+          candidate: null,
+          candidates: [],
+          rowNumber: 2,
+        },
+        {
+          status: "unmatched" as const,
+          candidate: null,
+          candidates: [],
+          rowNumber: 3,
+        },
+      ],
+    });
+
+    expect(result.mismatch).toMatchObject({
+      csvPageIds: ["export-page"],
+      selectedProviderPageId: "connected-page",
+      verifiedRows: 2,
+      identitySource: "csv_page_name",
+    });
+    expect(result.resolvedRows.map(row => row.status)).toEqual([
+      "matched",
+      "matched",
+    ]);
+    expect(
+      result.resolvedRows.map(row => row.candidate?.providerPostId)
+    ).toEqual(["export-post-1", "export-post-2"]);
+  });
+
+  it("does not use the Page-name fallback for a mixed-Page export", () => {
+    expect(() =>
+      reconcileSocialAnalyticsCsvPageIdentity({
+        rows: [
+          {
+            pageId: "export-page-1",
+            pageName: "เรื่องดีมาเล่า",
+            postId: "export-post-1",
+          },
+          {
+            pageId: "export-page-2",
+            pageName: "เรื่องดีมาเล่า",
+            postId: "export-post-2",
+          },
+        ],
+        expectedProviderPageId: "connected-page",
+        expectedPageName: "เรื่องดีมาเล่า",
+        resolvedRows: [
+          {
+            status: "matched" as const,
+            candidate: {
+              providerPostId: "export-post-1",
+              providerVideoIds: [],
+              permalinks: [],
+              identityOrigin: "csv_post_id" as const,
+            },
+            candidates: [],
+          },
+          {
+            status: "matched" as const,
+            candidate: {
+              providerPostId: "export-post-2",
+              providerVideoIds: [],
+              permalinks: [],
+              identityOrigin: "csv_post_id" as const,
+            },
+            candidates: [],
+          },
+        ],
+      })
+    ).toThrow("SOCIAL_ANALYTICS_CSV_PAGE_ID_MISMATCH");
+  });
+
   it("rejects exports whose embedded Page ID does not match the selected Page", () => {
     expect(() =>
       assertSocialAnalyticsCsvPageIdentity(
@@ -399,6 +536,7 @@ describe("social analytics CSV Page binding", () => {
       csvPageIds: ["100083688407011"],
       selectedProviderPageId: "100890042715380",
       verifiedRows: 1,
+      identitySource: "page_records",
     });
     expect(result.resolvedRows.map(row => row.status)).toEqual([
       "matched",

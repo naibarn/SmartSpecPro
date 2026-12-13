@@ -1117,6 +1117,7 @@ async function reconcileSocialAnalyticsCsvInput(input: {
     .select({
       id: socialPages.id,
       providerPageId: socialPages.providerPageId,
+      pageName: socialPages.pageName,
     })
     .from(socialPages)
     .innerJoin(
@@ -1254,6 +1255,7 @@ async function reconcileSocialAnalyticsCsvInput(input: {
       return reconcileSocialAnalyticsCsvPageIdentity({
         rows: parsed.rows,
         expectedProviderPageId: ownedPage.providerPageId,
+        expectedPageName: ownedPage.pageName,
         resolvedRows,
       });
     } catch (error) {
@@ -1328,7 +1330,7 @@ function socialAnalyticsCsvPreview(
       rowNumber: resolved.row.rowNumber,
       duplicateOfRowNumber: resolved.row.duplicateOfRowNumber,
       status: resolved.status,
-      providerPostId: resolved.candidate?.providerPostId ?? null,
+      providerPostId: resolved.candidate?.providerPostId ?? resolved.row.postId,
       candidates: resolved.candidates.slice(0, 5).map(candidate => ({
         providerPostId: candidate.providerPostId,
         publishedAt: candidate.publishedAt ?? null,
