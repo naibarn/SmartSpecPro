@@ -5,8 +5,8 @@
 - Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 25 unresolved of 25
-- Next action: Implement productless Auto Review without a dummy SKU and produce/inspect the four requested private rendered-video samples.
-- Manifest generation: 21
+- Next action: Run the authenticated end-to-end N/A flow and produce/inspect the required playable creative samples; separately triage the non-green broader legacy Auto Review test suite.
+- Manifest generation: 23
 
 ## Source-declared status and relationship claims
 
