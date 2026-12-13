@@ -199,6 +199,63 @@ describe("Social Growth page", () => {
           generatedAt: null,
           sourceDigest: "digest",
           confidence: "low",
+          diagnostics: {
+            availability: "partial",
+            observedFacts: [
+              {
+                id: "fact:video-views",
+                kind: "observed_fact",
+                statement: "Observed median views for format=video at 7d.",
+                evidence: {
+                  source: "social_post_metric_observations",
+                  metric: "median_views",
+                  targetAgeDays: 7,
+                  dimension: "format",
+                  cohortValue: "video",
+                  provenance: "source_fact",
+                  value: 120,
+                  sampleCount: 3,
+                  eligibleCount: 4,
+                  coverage: 0.75,
+                },
+              },
+              {
+                id: "fact:photo-views",
+                kind: "observed_fact",
+                statement: "Observed median views for format=photo at 7d.",
+                evidence: {
+                  source: "social_post_metric_observations",
+                  metric: "median_views",
+                  targetAgeDays: 7,
+                  dimension: "format",
+                  cohortValue: "photo",
+                  provenance: "source_fact",
+                  value: 30,
+                  sampleCount: 3,
+                  eligibleCount: 4,
+                  coverage: 0.75,
+                },
+              },
+            ],
+            hypotheses: [
+              {
+                id: "hypothesis:video-format",
+                kind: "hypothesis",
+                statement: "The video format may be a candidate to test.",
+                basisFactIds: ["fact:video-views"],
+                confidence: "low",
+              },
+            ],
+            recommendations: [
+              {
+                id: "recommendation:compare:format:7",
+                kind: "recommendation",
+                statement: "Compare both formats in a follow-up test.",
+                evidenceFactIds: ["fact:photo-views", "fact:video-views"],
+                confidence: "low",
+              },
+            ],
+          },
           dimensions: {
             identity: {
               status: "unknown",
@@ -652,6 +709,54 @@ describe("Social Growth page", () => {
         "growth.readiness.optionalSourcesUnavailable: growth.readiness.source.pageAnalytics"
       )
     ).toBeTruthy();
+  });
+
+  it("shows independent DNA dimension health, coverage, and freshness", () => {
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.page");
+
+    expect(screen.getByText("growth.dna.dimensions.title")).toBeTruthy();
+    expect(screen.getByText("growth.dna.dimensions.audience")).toBeTruthy();
+    expect(
+      screen.getAllByText("growth.dna.dimensionStatus.unavailable").length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("growth.dna.dimensions.coverageValue").length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText("growth.dna.dimensionFreshness.unknown").length
+    ).toBeGreaterThan(0);
+  });
+
+  it("separates diagnostic facts from hypotheses and opens the daily plan from recommendations", () => {
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.page");
+
+    expect(screen.getByText("growth.diagnostics.title")).toBeTruthy();
+    expect(
+      screen.getAllByText("growth.diagnostics.performanceFact").length
+    ).toBeGreaterThan(0);
+    expect(screen.getByText("growth.diagnostics.hypothesisFact")).toBeTruthy();
+    expect(
+      screen.getByText("growth.diagnostics.compareCohorts")
+    ).toBeTruthy();
+    expect(
+      screen.getAllByText(/growth\.dna\.source\.performanceObservations/u)
+        .length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/growth\.diagnostics\.dimension\.format/u).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(/growth\.diagnostics\.provenance\.source_fact/u)
+        .length
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText("social_post_metric_observations")).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "growth.diagnostics.openPlan" })
+    );
+    expect(screen.getByRole("tabpanel", { name: "growth.tabs.plan" })).toBeVisible();
   });
 
   it("shows Page automation as off until the user explicitly enables it", () => {

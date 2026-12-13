@@ -46,6 +46,11 @@
       "next_action": "Implement Section06: finish Growth UI and focused acceptance evidence, validate legacy-debian-dev target mapping, then release only the exact integrated revision and verify runtime health; retain authenticated Page/session gaps if unavailable.",
       "checkpoint_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48",
       "merged_main_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48"
+    },
+    "section-06-growth-ui-dev-release-and-acceptance": {
+      "status": "in_progress",
+      "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
+      "next_action": "Complete the dimension and diagnostic UI proof; compare changed locale keys, run the focused Social Growth UI test with quick-profile resource evidence, then validate the mapped legacy-debian-dev release path before any deployment."
     }
   },
   "pre_commit": {
@@ -57,11 +62,11 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-13T01:23:57.338833+00:00",
-  "generation": 21,
-  "updated_at": "2026-12-13T05:44:37.363046+00:00",
+  "generation": 22,
+  "updated_at": "2026-12-13T06:02:24.151853+00:00",
   "progress": {
-    "active_section": "section-05-page-centric-planning-and-learning",
-    "next_action": "Implement Section06: finish Growth UI and focused acceptance evidence, validate legacy-debian-dev target mapping, then release only the exact integrated revision and verify runtime health; retain authenticated Page/session gaps if unavailable.",
+    "active_section": "section-06-growth-ui-dev-release-and-acceptance",
+    "next_action": "Complete the dimension and diagnostic UI proof; compare changed locale keys, run the focused Social Growth UI test with quick-profile resource evidence, then validate the mapped legacy-debian-dev release path before any deployment.",
     "merged_main_sha": "2613382e5360bed12b6db46b93b09c8e8e8fdf48",
     "gaps": [
       "Live token outcomes and actual post/video coverage, including any 95% target, remain unverified until a configured Page sync is observed.",

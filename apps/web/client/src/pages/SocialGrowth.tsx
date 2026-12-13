@@ -23,6 +23,7 @@ import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { trpc } from "@/lib/trpc";
 import {
   socialGrowthStrategySchema,
+  type SocialGrowthDiagnosticEvidence,
   type SocialGrowthProductOpportunity,
   type SocialGrowthStrategy,
 } from "@shared/socialGrowth";
@@ -40,6 +41,69 @@ const ANALYTICS_SOURCE_LABEL_KEYS: Record<string, string> = {
   social_page_analytics_daily: "growth.readiness.source.pageAnalytics",
   social_post_analytics_snapshots: "growth.readiness.source.postSnapshots",
 };
+const SOCIAL_GROWTH_DNA_SOURCE_LABEL_KEYS: Record<string, string> = {
+  social_page_analytics_daily: "growth.dna.source.pageAnalytics",
+  social_post_analytics_snapshots: "growth.dna.source.postSnapshots",
+  social_posts: "growth.dna.source.publishedPosts",
+  social_post_metric_observations:
+    "growth.dna.source.performanceObservations",
+  "owner_declared_social_page_growth_strategy":
+    "growth.dna.source.pageStrategy",
+  "social_posts.metadata_and_post_analytics_media_type":
+    "growth.dna.source.postMetadata",
+  "social_post_metric_observations.meta_api_age_checkpoint":
+    "growth.dna.source.ageCheckpoints",
+  "social_post_metric_observations.meta_csv_import.revenue":
+    "growth.dna.source.csvCommerce",
+};
+const SOCIAL_GROWTH_DNA_FIELD_LABEL_KEYS: Record<string, string> = {
+  views: "growth.dna.field.views",
+  likes: "growth.dna.field.likes",
+  engagements: "growth.dna.field.engagements",
+  follows: "growth.dna.field.follows",
+  comments: "growth.dna.field.comments",
+  shares: "growth.dna.field.shares",
+  publishedAt: "growth.dna.field.publishedAt",
+  publicationFormat: "growth.dna.field.publicationFormat",
+  snapshotMediaType: "growth.dna.field.snapshotMediaType",
+  linkedProductCategory: "growth.dna.field.linkedProductCategory",
+  status: "growth.dna.field.status",
+  providerPostId: "growth.dna.field.providerPostId",
+  mediaRefs: "growth.dna.field.mediaRefs",
+  sourceType: "growth.dna.field.sourceType",
+  captureKind: "growth.dna.field.captureKind",
+  ageCheckpoint: "growth.dna.field.ageCheckpoint",
+  metrics: "growth.dna.field.metrics",
+  revenue: "growth.dna.field.revenue",
+};
+const SOCIAL_GROWTH_DIAGNOSTIC_DIMENSION_LABEL_KEYS: Record<string, string> = {
+  contentKeyword: "growth.diagnostics.dimension.contentKeyword",
+  format: "growth.diagnostics.dimension.format",
+  publishingHashtag: "growth.diagnostics.dimension.publishingHashtag",
+  publishingHashtagFormat:
+    "growth.diagnostics.dimension.publishingHashtagFormat",
+  contentMode: "growth.diagnostics.dimension.contentMode",
+  reviewFormat: "growth.diagnostics.dimension.reviewFormat",
+  productId: "growth.diagnostics.dimension.product",
+  productCategory: "growth.diagnostics.dimension.productCategory",
+  emotionalTone: "growth.diagnostics.dimension.emotionalTone",
+  storyStructure: "growth.diagnostics.dimension.storyStructure",
+  seriesId: "growth.diagnostics.dimension.series",
+  characterId: "growth.diagnostics.dimension.character",
+  presentationStyle: "growth.diagnostics.dimension.presentationStyle",
+  narrativeApproach: "growth.diagnostics.dimension.narrativeApproach",
+  knowledgeTopic: "growth.diagnostics.dimension.knowledgeTopic",
+  productIntegrationStrategy:
+    "growth.diagnostics.dimension.productIntegrationStrategy",
+  productExposureLevel: "growth.diagnostics.dimension.productExposureLevel",
+  visualEntertainmentFormat:
+    "growth.diagnostics.dimension.visualEntertainmentFormat",
+};
+const PRIVATE_COHORT_DIMENSIONS = new Set([
+  "productId",
+  "seriesId",
+  "characterId",
+]);
 const SOCIAL_POST_STATUS_LABEL_KEYS: Record<string, string> = {
   draft: "growth.memory.statusValue.draft",
   scheduled: "growth.memory.statusValue.scheduled",
@@ -1010,6 +1074,237 @@ export default function SocialGrowth() {
     item => item.id === expandedPageKeywordId
   );
   const memory = pageData?.contentMemory;
+  const dnaSourceLabel = (source: string) => {
+    const key = source.startsWith(
+      "social_post_metric_observations.meta_api_age_checkpoint"
+    )
+      ? "growth.dna.source.ageCheckpoints"
+      : source.startsWith("social_post_metric_observations.meta_csv_import")
+        ? "growth.dna.source.csvCommerce"
+        : (SOCIAL_GROWTH_DNA_SOURCE_LABEL_KEYS[source] ??
+          "growth.dna.source.unknown");
+    return t(key);
+  };
+  const diagnosticDimensionLabel = (dimension: string) =>
+    t(
+      SOCIAL_GROWTH_DIAGNOSTIC_DIMENSION_LABEL_KEYS[dimension] ??
+        "growth.diagnostics.dimension.unknown"
+    );
+  const diagnosticCohortValue = (dimension: string, value: string) =>
+    PRIVATE_COHORT_DIMENSIONS.has(dimension)
+      ? t("growth.diagnostics.linkedEntity")
+      : value;
+  const dnaDimensionRows = (
+    ["identity", "content", "audience", "performance", "commerce"] as const
+  ).map(key => {
+    const dimension = dna?.dimensions[key];
+    const coverage = dimension?.coverage;
+    const window = dimension?.window;
+    return {
+      key,
+      dimension: t(`growth.dna.dimensions.${key}`),
+      status: t(
+        `growth.dna.dimensionStatus.${dimension?.status ?? "unavailable"}`
+      ),
+      confidence: t(
+        `growth.dna.dimensionConfidence.${dimension?.confidence ?? "unavailable"}`
+      ),
+      coverage:
+        coverage === undefined
+          ? t("growth.valueUnknown")
+          : t("growth.dna.dimensions.coverageValue", {
+              samples: coverage.sampleCount,
+              eligible: coverage.eligibleCount,
+              ratio:
+                coverage.ratio === null
+                  ? t("growth.valueUnknown")
+                  : `${formatNumber(coverage.ratio * 100)}%`,
+            }),
+      period:
+        window?.from && window.to
+          ? `${formatDate(window.from)} – ${formatDate(window.to)}`
+          : window?.days !== null && window?.days !== undefined
+            ? t("growth.dna.dimensions.windowDays", { count: window.days })
+            : t("growth.valueUnknown"),
+      freshness: t(
+        `growth.dna.dimensionFreshness.${dimension?.freshness ?? "unknown"}`
+      ),
+      sources:
+        dimension?.evidence.length
+          ? dimension.evidence
+              .map(item => {
+                const fields = item.fields
+                  .map(field =>
+                    t(
+                      SOCIAL_GROWTH_DNA_FIELD_LABEL_KEYS[field] ??
+                        "growth.dna.field.unknown"
+                    )
+                  )
+                  .join(", ");
+                return fields
+                  ? `${dnaSourceLabel(item.source)} · ${fields}`
+                  : dnaSourceLabel(item.source);
+              })
+              .join(" / ")
+          : t("growth.valueUnknown"),
+    };
+  });
+  const diagnostics = dna?.diagnostics;
+  const diagnosticFacts = diagnostics?.observedFacts ?? [];
+  const diagnosticFactById = new Map(
+    diagnosticFacts.map(fact => [fact.id, fact] as const)
+  );
+  const ageLabel = (days: number) =>
+    t(
+      days === 1
+        ? "growth.diagnostics.age.24h"
+        : days === 3
+          ? "growth.diagnostics.age.72h"
+          : days === 7
+            ? "growth.diagnostics.age.7d"
+            : "growth.diagnostics.age.30d"
+    );
+  const diagnosticRows = [
+    ...diagnosticFacts.map(fact => {
+      const evidence = fact.evidence;
+      const isCoverage = evidence.metric === "checkpoint_observation_coverage";
+      const metric = evidence.metric.replace(/^median_/, "");
+      return {
+        id: fact.id,
+        kind: t("growth.diagnostics.observedFact"),
+        finding: isCoverage
+          ? t("growth.diagnostics.checkpointFact", {
+              age: ageLabel(evidence.targetAgeDays),
+              samples: evidence.sampleCount,
+              eligible: evidence.eligibleCount,
+              coverage:
+                evidence.coverage === null
+                  ? t("growth.valueUnknown")
+                  : `${formatNumber(evidence.coverage * 100)}%`,
+            })
+          : t("growth.diagnostics.performanceFact", {
+              metric: t(`growth.dna.${metric}`),
+              dimension: evidence.dimension
+                ? diagnosticDimensionLabel(evidence.dimension)
+                : t("growth.valueUnknown"),
+              value:
+                evidence.value === null
+                  ? t("growth.valueUnknown")
+                  : formatNumber(evidence.value, 1),
+              age: ageLabel(evidence.targetAgeDays),
+              samples: evidence.sampleCount,
+              eligible: evidence.eligibleCount,
+              coverage:
+                evidence.coverage === null
+                  ? t("growth.valueUnknown")
+                  : `${formatNumber(evidence.coverage * 100)}%`,
+            }),
+        evidence: isCoverage
+          ? dnaSourceLabel(evidence.source)
+          : [
+              dnaSourceLabel(evidence.source),
+              ...(evidence.dimension
+                ? [diagnosticDimensionLabel(evidence.dimension)]
+                : []),
+              evidence.dimension && evidence.cohortValue
+                ? diagnosticCohortValue(
+                    evidence.dimension,
+                    evidence.cohortValue
+                  )
+                : t("growth.valueUnknown"),
+              evidence.provenance
+                ? t(`growth.diagnostics.provenance.${evidence.provenance}`)
+                : t("growth.valueUnknown"),
+            ].join(" · "),
+        actionable: false,
+      };
+    }),
+    ...(diagnostics?.hypotheses ?? []).map(hypothesis => {
+      const fact = hypothesis.basisFactIds
+        .map(id => diagnosticFactById.get(id))
+        .find(Boolean);
+      const evidence = fact?.evidence;
+      return {
+        id: hypothesis.id,
+        kind: t("growth.diagnostics.hypothesis"),
+        finding:
+          evidence?.dimension
+            ? t("growth.diagnostics.hypothesisFact", {
+                dimension: diagnosticDimensionLabel(evidence.dimension),
+                value: evidence.cohortValue
+                  ? diagnosticCohortValue(
+                      evidence.dimension,
+                      evidence.cohortValue
+                    )
+                  : t("growth.valueUnknown"),
+                age: ageLabel(evidence.targetAgeDays),
+              })
+            : t("growth.diagnostics.hypothesisUnavailable"),
+        evidence: t("growth.diagnostics.lowConfidence"),
+        actionable: false,
+      };
+    }),
+    ...(diagnostics?.recommendations ?? []).map(recommendation => {
+      const evidence = recommendation.evidenceFactIds
+        .map(id => diagnosticFactById.get(id)?.evidence)
+        .filter(
+          (item): item is SocialGrowthDiagnosticEvidence => item !== undefined
+        );
+      const first = evidence[0];
+      const second = evidence[1];
+      const canCompare = Boolean(
+        first &&
+          second &&
+          first.dimension &&
+          second.dimension &&
+          first.dimension === second.dimension &&
+          !PRIVATE_COHORT_DIMENSIONS.has(first.dimension) &&
+          first.cohortValue &&
+          second.cohortValue
+      );
+      return {
+        id: recommendation.id,
+        kind: t("growth.diagnostics.recommendation"),
+        finding:
+          recommendation.id === "recommendation:improve-age-checkpoint-coverage"
+            ? t("growth.diagnostics.improveCoverage")
+            : canCompare &&
+                first &&
+                second &&
+                first.dimension &&
+                second.dimension &&
+                first.dimension === second.dimension &&
+                first.cohortValue &&
+                second.cohortValue
+              ? t("growth.diagnostics.compareCohorts", {
+                  dimension: diagnosticDimensionLabel(first.dimension),
+                  age: ageLabel(first.targetAgeDays),
+                  lower: diagnosticCohortValue(
+                    first.dimension,
+                    first.cohortValue
+                  ),
+                  higher: diagnosticCohortValue(
+                    second.dimension,
+                    second.cohortValue
+                  ),
+                })
+              : t("growth.diagnostics.recommendationUnavailable"),
+        evidence: t("growth.diagnostics.basedOnFacts", {
+          count: recommendation.evidenceFactIds.length,
+        }),
+        actionable: canCompare,
+      };
+    }),
+  ];
+  const contentModeMix = Object.entries(draft.contentModeDistribution)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([mode, share]) =>
+      t("growth.strategy.modeShare", {
+        mode,
+        share: formatNumber(share * 100),
+      })
+    )
+    .join(" · ");
 
   return (
     <SocialPageShell
@@ -1296,6 +1591,53 @@ export default function SocialGrowth() {
                           })}
                         </Text>
                       </HStack>
+                      <VStack gap={2}>
+                        <Heading level={3}>
+                          {t("growth.dna.dimensions.title")}
+                        </Heading>
+                        <Text type="supporting">
+                          {t("growth.dna.dimensions.description")}
+                        </Text>
+                        <Table
+                          data={dnaDimensionRows}
+                          idKey="key"
+                          density="compact"
+                          textOverflow="truncate"
+                          columns={[
+                            {
+                              key: "dimension",
+                              header: t("growth.dna.dimensions.dimension"),
+                            },
+                            {
+                              key: "status",
+                              header: t("growth.dna.dimensions.status"),
+                            },
+                            {
+                              key: "confidence",
+                              header: t("growth.dna.dimensions.confidence"),
+                            },
+                            {
+                              key: "coverage",
+                              header: t("growth.dna.dimensions.coverage"),
+                            },
+                            {
+                              key: "period",
+                              header: t("growth.dna.dimensions.window"),
+                            },
+                            {
+                              key: "freshness",
+                              header: t("growth.dna.dimensions.freshness"),
+                            },
+                            {
+                              key: "sources",
+                              header: t("growth.dna.dimensions.sources"),
+                            },
+                          ]}
+                        />
+                      </VStack>
+                      <Heading level={3}>
+                        {t("growth.dna.performanceTitle")}
+                      </Heading>
                       <Grid columns={{ minWidth: 190, max: 4 }} gap={3}>
                         {[
                           [
@@ -1397,6 +1739,57 @@ export default function SocialGrowth() {
                           },
                         ]}
                       />
+                      <VStack gap={2}>
+                        <Heading level={3}>
+                          {t("growth.diagnostics.title")}
+                        </Heading>
+                        <Text type="supporting">
+                          {t("growth.diagnostics.description", {
+                            status: t(
+                              `growth.overview.${diagnostics?.availability ?? "unavailable"}`
+                            ),
+                          })}
+                        </Text>
+                        {diagnosticRows.length ? (
+                          <Table
+                            data={diagnosticRows}
+                            idKey="id"
+                            density="compact"
+                            textOverflow="truncate"
+                            columns={[
+                              {
+                                key: "kind",
+                                header: t("growth.diagnostics.type"),
+                              },
+                              {
+                                key: "finding",
+                                header: t("growth.diagnostics.finding"),
+                              },
+                              {
+                                key: "evidence",
+                                header: t("growth.diagnostics.evidence"),
+                              },
+                              {
+                                key: "action",
+                                header: t("growth.diagnostics.nextStep"),
+                                renderCell: row =>
+                                  row.actionable ? (
+                                    <Button
+                                      label={t("growth.diagnostics.openPlan")}
+                                      variant="secondary"
+                                      size="sm"
+                                      onClick={() => setActiveGrowthTab("plan")}
+                                    />
+                                  ) : null,
+                              },
+                            ]}
+                          />
+                        ) : (
+                          <Text type="supporting">
+                            {t("growth.diagnostics.noEvidence")}
+                          </Text>
+                        )}
+                      </VStack>
                       <Text type="supporting">
                         {t("growth.dna.identity")}:{" "}
                         {dna?.observed.pageIdentity.name ||
@@ -1459,55 +1852,145 @@ export default function SocialGrowth() {
                         </Text>
                       )}
                       {!editing ? (
-                        <Grid columns={{ minWidth: 240, max: 2 }} gap={3}>
-                          <Card>
-                            <VStack gap={2}>
-                              <Text type="label">
-                                {t("growth.strategy.positioning")}
-                              </Text>
-                              <Text>
-                                {draft.positioning || t("growth.valueNotSet")}
-                              </Text>
-                            </VStack>
-                          </Card>
-                          <Card>
-                            <VStack gap={2}>
-                              <Text type="label">
-                                {t("growth.strategy.primaryCategories")}
-                              </Text>
-                              <Text>
-                                {draft.primaryContentCategories.join(", ") ||
-                                  t("growth.valueNotSet")}
-                              </Text>
-                            </VStack>
-                          </Card>
-                          <Card>
-                            <VStack gap={2}>
-                              <Text type="label">
-                                {t("growth.strategy.productCategories")}
-                              </Text>
-                              <Text>
-                                {draft.productCategoryPreferences.join(", ") ||
-                                  t("growth.valueNotSet")}
-                              </Text>
-                            </VStack>
-                          </Card>
-                          <Card>
-                            <VStack gap={2}>
-                              <Text type="label">
-                                {t("growth.strategy.frequency")}
-                              </Text>
-                              <Text>
-                                {draft.publishingFrequencyPerWeek === null
-                                  ? t("growth.valueNotSet")
-                                  : formatNumber(
-                                      draft.publishingFrequencyPerWeek,
-                                      1
-                                    )}
-                              </Text>
-                            </VStack>
-                          </Card>
-                        </Grid>
+                        <VStack gap={3}>
+                          <Grid columns={{ minWidth: 240, max: 2 }} gap={3}>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.positioning")}
+                                </Text>
+                                <Text>
+                                  {draft.positioning || t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.primaryCategories")}
+                                </Text>
+                                <Text>
+                                  {draft.primaryContentCategories.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.productCategories")}
+                                </Text>
+                                <Text>
+                                  {draft.productCategoryPreferences.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.frequency")}
+                                </Text>
+                                <Text>
+                                  {draft.publishingFrequencyPerWeek === null
+                                    ? t("growth.valueNotSet")
+                                    : formatNumber(
+                                        draft.publishingFrequencyPerWeek,
+                                        1
+                                      )}
+                                </Text>
+                              </VStack>
+                            </Card>
+                          </Grid>
+                          <Heading level={3}>
+                            {t("growth.strategy.dramaTitle")}
+                          </Heading>
+                          <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.characters")}
+                                </Text>
+                                <Text>
+                                  {draft.characterPreferences.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.series")}
+                                </Text>
+                                <Text>
+                                  {draft.seriesPreferences.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.creativePreferences")}
+                                </Text>
+                                <Text>
+                                  {draft.creativePreferences.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                          </Grid>
+                          <Heading level={3}>
+                            {t("growth.strategy.experimentsTitle")}
+                          </Heading>
+                          <Grid columns={{ minWidth: 240, max: 2 }} gap={3}>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.expansionCategories")}
+                                </Text>
+                                <Text>
+                                  {draft.expansionCategories.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.mediaFormats")}
+                                </Text>
+                                <Text>
+                                  {draft.mediaFormatPreferences.join(", ") ||
+                                    t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.modeDistribution")}
+                                </Text>
+                                <Text>
+                                  {contentModeMix || t("growth.valueNotSet")}
+                                </Text>
+                              </VStack>
+                            </Card>
+                            <Card>
+                              <VStack gap={2}>
+                                <Text type="label">
+                                  {t("growth.strategy.experimentalAllocation")}
+                                </Text>
+                                <Text>
+                                  {draft.experimentalContentAllocationPercent ===
+                                  null
+                                    ? t("growth.valueNotSet")
+                                    : `${formatNumber(draft.experimentalContentAllocationPercent)}%`}
+                                </Text>
+                              </VStack>
+                            </Card>
+                          </Grid>
+                        </VStack>
                       ) : (
                         <VStack gap={3}>
                           <Grid columns={{ minWidth: 260, max: 2 }} gap={3}>
@@ -2085,7 +2568,15 @@ export default function SocialGrowth() {
                                           ? null
                                           : `${String(action.creativePlan.publishHourLocal).padStart(2, "0")}:00`,
                                         action.creativePlan?.experiment
-                                          ? `${action.creativePlan.experiment.allocationPercent}% · ${action.creativePlan.experiment.checkpoints.join("/")}`
+                                          ? t("growth.dailyPlan.experimentSummary", {
+                                              allocation:
+                                                action.creativePlan.experiment
+                                                  .allocationPercent,
+                                              checkpoints:
+                                                action.creativePlan.experiment.checkpoints.join(
+                                                  " / "
+                                                ),
+                                            })
                                           : null,
                                         ...(action.seriesPreferences ?? []).map(series => t("growth.dailyPlan.seriesPreference", { series })),
                                         ...(action.characterPreferences ?? []).map(character => t("growth.dailyPlan.characterPreference", { character })),
