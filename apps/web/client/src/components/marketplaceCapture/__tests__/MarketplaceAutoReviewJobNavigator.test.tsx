@@ -4,6 +4,58 @@ import { describe, expect, it, vi } from "vitest";
 import { MarketplaceAutoReviewJobNavigator } from "../MarketplaceAutoReviewJobNavigator";
 
 describe("MarketplaceAutoReviewJobNavigator", () => {
+  it("shows the creation tone beside each content mode", () => {
+    render(
+      <MarketplaceAutoReviewJobNavigator
+        runs={[
+          {
+            id: "mar-tone-selected",
+            status: "completed",
+            metadataJson: {
+              referenceAnchors: {
+                contentMode: "tips_knowledge_commerce",
+                reviewTone: "funny_light",
+              },
+            },
+          },
+          {
+            id: "mar-tone-auto",
+            status: "completed",
+            metadataJson: {
+              referenceAnchors: {
+                contentMode: "product_inspired",
+                emotionalDirection: { primaryEmotion: "auto" },
+              },
+            },
+          },
+          {
+            id: "mar-tone-emotion",
+            status: "completed",
+            metadataJson: {
+              referenceAnchors: {
+                emotionalDirection: { primaryEmotion: "playful" },
+                reviewTone: "irritated_problem",
+              },
+            },
+          },
+          {
+            id: "mar-tone-legacy",
+            status: "completed",
+            metadataJson: {},
+          },
+        ]}
+        onOpenRun={vi.fn()}
+        onCreateNew={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("โหมด Tips & Knowledge")).toBeInTheDocument();
+    expect(screen.getByText("โทน: ตลกขำเบา ๆ")).toBeInTheDocument();
+    expect(screen.getByText("โทน: ให้ระบบเลือก")).toBeInTheDocument();
+    expect(screen.getByText("โทน: ขี้เล่น มีเสน่ห์")).toBeInTheDocument();
+    expect(screen.getByText("โทน: ไม่ได้ระบุ")).toBeInTheDocument();
+  });
+
   it("shows the scheduled Facebook publish date and time on the job row", () => {
     const scheduledAt = new Date("2099-11-26T16:05");
     render(

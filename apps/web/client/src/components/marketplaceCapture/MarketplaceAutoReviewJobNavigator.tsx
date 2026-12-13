@@ -28,7 +28,10 @@ import {
   MARKETPLACE_AUTO_CONTINUATION_STAGES,
   marketplaceAutoContinuationStageLabel,
 } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
-import { resolveMarketplaceAutoReviewContentMode } from "@shared/marketplaceAutoReview/emotionalDirection";
+import {
+  MARKETPLACE_AUTO_REVIEW_EMOTIONS,
+  resolveMarketplaceAutoReviewContentMode,
+} from "@shared/marketplaceAutoReview/emotionalDirection";
 import { useMarketplaceAutoReviewVideoPoster } from "./useMarketplaceAutoReviewVideoPoster";
 
 export type MarketplaceAutoReviewJobSummary = Record<string, any>;
@@ -108,6 +111,45 @@ function runContentModePresentation(run: MarketplaceAutoReviewJobSummary): {
     default:
       return { label: "โหมดรีวิวสินค้า", color: "purple" };
   }
+}
+
+function runTonePresentation(run: MarketplaceAutoReviewJobSummary): {
+  label: string;
+  color: "blue" | "gray";
+} {
+  const metadata =
+    run.metadataJson && typeof run.metadataJson === "object"
+      ? run.metadataJson
+      : {};
+  const referenceAnchors =
+    metadata.referenceAnchors && typeof metadata.referenceAnchors === "object"
+      ? metadata.referenceAnchors
+      : {};
+  const emotionalDirection =
+    referenceAnchors.emotionalDirection &&
+    typeof referenceAnchors.emotionalDirection === "object"
+      ? referenceAnchors.emotionalDirection
+      : {};
+  const tone =
+    typeof emotionalDirection.primaryEmotion === "string"
+      ? emotionalDirection.primaryEmotion
+      : typeof referenceAnchors.reviewTone === "string"
+        ? referenceAnchors.reviewTone
+        : "";
+
+  if (tone === "auto") {
+    return { label: "โทน: ให้ระบบเลือก", color: "gray" };
+  }
+  if (!tone) {
+    return { label: "โทน: ไม่ได้ระบุ", color: "gray" };
+  }
+
+  const toneLabel =
+    tone === "warm_friendly"
+      ? "จริงใจเป็นกันเอง"
+      : MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(emotion => emotion.id === tone)
+          ?.label ?? tone;
+  return { label: `โทน: ${toneLabel}`, color: "blue" };
 }
 
 function runTimestamp(run: MarketplaceAutoReviewJobSummary): number {
@@ -918,6 +960,7 @@ export function MarketplaceAutoReviewJobNavigator({
               productName ||
               jobTitle(run);
             const contentMode = runContentModePresentation(run);
+            const tone = runTonePresentation(run);
             return (
               <li key={runId} className="relative">
                 <div
@@ -1019,6 +1062,7 @@ export function MarketplaceAutoReviewJobNavigator({
                     </span>
                     <span className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
                       <Token label={contentMode.label} color={contentMode.color} size="lg" />
+                      <Token label={tone.label} color={tone.color} size="lg" />
                       <span
                         className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 font-medium ${status.className}`}
                       >
