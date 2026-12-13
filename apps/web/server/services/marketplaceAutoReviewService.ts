@@ -24560,6 +24560,7 @@ export type MarketplaceAutoReviewStartInput = {
   creativeBrief?: string | null;
   creativeDirection?: MarketplaceCreativeDirectionRequest;
   allowBasicVideoFallback?: boolean;
+  generateVideo?: boolean;
   motionDirection?: string | null;
   characterPresenceMode?: MarketplaceAutoReviewCharacterPresenceMode | null;
   qualityMode?: MarketplaceAutoReviewQualityModeInput | null;
@@ -24843,6 +24844,7 @@ export async function startMarketplaceAutoReviewRun(
   const databaseProductId = productless ? null : input.productId;
   await cleanupMarketplaceAutoReviewOperationalRuntimeBeforeStart(db);
   const outputMode = input.outputMode;
+  const generateVideo = input.generateVideo ?? input.workflowMode !== "job_workbench";
   const requestedContentMode = resolveMarketplaceAutoReviewContentMode({
     contentMode:
       input.referenceAnchors?.contentMode ??
@@ -25163,6 +25165,8 @@ export async function startMarketplaceAutoReviewRun(
       ...(isStagedArchitecture && outputMode === "full_video" && input.allowBasicVideoFallback === true
         ? { allowBasicVideoFallback: true }
         : {}),
+      generateVideo,
+      videoGenerationMode: generateVideo ? "generate_video" : "prompts_only",
       ...(isStagedArchitecture &&
       outputMode === "full_video" &&
       input.workflowMode !== "job_workbench"

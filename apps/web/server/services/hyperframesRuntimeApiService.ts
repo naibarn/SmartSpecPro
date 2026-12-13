@@ -1392,6 +1392,7 @@ export async function startAutoStoryboardReviewForApi(input: {
   workflowMode?: "standard" | "job_workbench";
   creativeDirection?: import("./marketplaceAutoReviewCreativeFormat").MarketplaceCreativeDirectionRequest;
   allowBasicVideoFallback?: boolean;
+  generateVideo?: boolean;
   summaryLanguage?: "th" | "en";
   dialogueLanguage?: "th" | "en";
   promptLanguage?: "th" | "en";
@@ -1510,6 +1511,11 @@ export async function startAutoStoryboardReviewForApi(input: {
       additionalIdeaGuidance: input.additionalIdeaGuidance,
       creativeDirection: input.creativeDirection,
       allowBasicVideoFallback: input.allowBasicVideoFallback,
+      ...(input.generateVideo !== undefined
+        ? { generateVideo: input.generateVideo }
+        : input.workflowMode === "job_workbench" || input.socialGrowthContext
+          ? { generateVideo: false }
+          : {}),
       creativeBrief: plan.defaults.creativeBrief,
       motionDirection: plan.defaults.motionDirection,
       characterPresenceMode: plan.defaults.characterPresenceMode,

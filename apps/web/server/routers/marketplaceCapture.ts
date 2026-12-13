@@ -1215,6 +1215,7 @@ export const marketplaceCaptureRouter = router({
         additionalIdeaGuidance: z.string().trim().max(4000).optional(),
         creativeDirection: MarketplaceAutoReviewCreativeDirectionInputSchema.optional(),
         allowBasicVideoFallback: z.boolean().optional(),
+        generateVideo: z.boolean().optional(),
         workflowMode: z.enum(["standard", "job_workbench"]).optional(),
         creationIntent: z
           .enum(["storyboard", "video", "auto_review_video"])
@@ -1583,6 +1584,7 @@ export const marketplaceCaptureRouter = router({
         workflowMode: input.workflowMode,
         creativeDirection: input.creativeDirection,
         allowBasicVideoFallback: input.allowBasicVideoFallback,
+        generateVideo: input.generateVideo,
         summaryLanguage: input.summaryLanguage,
         dialogueLanguage: input.dialogueLanguage,
         promptLanguage: input.promptLanguage,

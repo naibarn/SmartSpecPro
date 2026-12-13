@@ -182,6 +182,7 @@ export type StagedReviewState = {
   runStatus?: string;
   currentStage?: string;
   outputMode?: string;
+  generateVideo?: boolean;
   reviewTone?: string | null;
   storytellingStructure?: string | null;
   stateDigest: string;
@@ -2741,7 +2742,10 @@ export function StagedCheckpointReviewPanel(props: {
       : "ไม่มีช็อตที่ต้องจับคู่ผู้พูด",
     video_prompts: `Prompt วิดีโอ ${autoContinuationVideoPromptsReady}/${autoContinuationTotalShots} ช็อต`,
     video_generation: `คลิปวิดีโอ ${autoContinuationShots.filter(shot => shot.videoArtifactHash && shot.videoArtifactUrl).length}/${autoContinuationTotalShots} ช็อต`,
-    complete: "วิดีโอฉบับเต็มพร้อมตรวจ",
+    complete:
+      props.state?.generateVideo === false
+        ? "Prompt วิดีโอครบแล้ว · หยุดก่อนสร้างคลิป"
+        : "วิดีโอฉบับเต็มพร้อมตรวจ",
   };
   const autoContinuationMissingShotIds = autoContinuation
     ? autoContinuationShots
@@ -2894,7 +2898,9 @@ export function StagedCheckpointReviewPanel(props: {
                 : autoContinuationStalled
                   ? `งานอัตโนมัติหยุดรอ · ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
                 : autoContinuation.status === "completed"
-                  ? "สร้าง Prompt วิดีโอครบทุกช็อตแล้ว"
+                  ? props.state?.generateVideo === false
+                    ? "สร้าง Prompt วิดีโอครบทุกช็อตแล้ว · หยุดก่อนสร้างคลิป"
+                    : "วิดีโอฉบับเต็มพร้อมตรวจแล้ว"
                   : `กำลังทำงานอัตโนมัติ · ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
             }
             collapsible={false}
@@ -2910,12 +2916,18 @@ export function StagedCheckpointReviewPanel(props: {
               : autoContinuationStalled
                 ? "ไม่พบงาน Worker ที่กำลังทำงาน และขั้นตอนนี้ไม่มีการอัปเดตเกิน 5 นาที ผลที่สร้างเสร็จแล้วจะยังคงอยู่"
               : autoContinuation.status === "completed"
-                ? "ระบบสร้างวิดีโอฉบับเต็มพร้อมให้ตรวจแล้ว"
+                ? props.state?.generateVideo === false
+                  ? "Prompt วิดีโอทั้งหมดบันทึกไว้แล้ว ระบบไม่ได้สร้างคลิปหรือรวมวิดีโอตามตัวเลือก"
+                  : "ระบบสร้างวิดีโอฉบับเต็มพร้อมให้ตรวจแล้ว"
                 : autoContinuationWorkerStatusLabel}
           </Text>
           <Stepper
             activeStep={autoContinuationStageIndex}
-            label="ขั้นตอนสร้างวิดีโอฉบับเต็มอัตโนมัติ"
+            label={
+              props.state?.generateVideo === false
+                ? "ขั้นตอนสร้าง Prompt วิดีโออัตโนมัติ"
+                : "ขั้นตอนสร้างวิดีโอฉบับเต็มอัตโนมัติ"
+            }
             density="compact"
             horizontalOptions={{
               minimumStepWidth: 112,

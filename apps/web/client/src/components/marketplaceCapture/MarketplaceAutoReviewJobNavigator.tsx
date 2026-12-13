@@ -387,7 +387,10 @@ function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
   }
   if (continuation?.status === "completed") {
     return {
-      label: "Prompt วิดีโอครบแล้ว",
+      label:
+        run.metadataJson?.generateVideo === false
+          ? "Prompt วิดีโอพร้อมแล้ว · หยุดก่อนสร้างคลิป"
+          : "วิดีโอฉบับเต็มพร้อมตรวจ",
       className: "border-emerald-200 bg-emerald-50 text-emerald-800",
       Icon: CheckCircle2,
     };
@@ -504,7 +507,9 @@ function stagedStageLabel(run: MarketplaceAutoReviewJobSummary): string {
     return `ทำอัตโนมัติ · ${marketplaceAutoContinuationStageLabel(continuation.stage)}`;
   }
   if (continuation?.status === "completed") {
-    return "Prompt วิดีโอครบทุกช็อตแล้ว";
+    return run.metadataJson?.generateVideo === false
+      ? "Prompt วิดีโอครบแล้ว · หยุดก่อนสร้างคลิป"
+      : "วิดีโอฉบับเต็มพร้อมตรวจ";
   }
   const progress = stagedProgress(run);
   const stage = text(run.currentStage);

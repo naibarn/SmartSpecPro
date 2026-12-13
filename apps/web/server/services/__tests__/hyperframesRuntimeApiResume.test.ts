@@ -212,6 +212,7 @@ describe("startAutoStoryboardReviewForApi resume fallback", () => {
       expectedPlanHash: startPlan.planHash,
       idempotencyKey: "hf-auto-start:plan_override_1",
       overrides,
+      workflowMode: "job_workbench",
     });
 
     expect(result.run).toEqual(startedRun);
@@ -220,6 +221,7 @@ describe("startAutoStoryboardReviewForApi resume fallback", () => {
       productId: startedRun.productId,
       auth: { userId: 119, tenantId: "tenant_1" },
       overrides,
+      workflowMode: "job_workbench",
     });
     expect(enqueueMarketplaceAutoReviewRun).toHaveBeenCalledWith(
       {
@@ -233,8 +235,10 @@ describe("startAutoStoryboardReviewForApi resume fallback", () => {
         overlayTextMode: "allow_text",
         imageModel: "google-banana-2",
         videoModel: "kling3/generate-kling-3-video",
+        generateVideo: false,
         qualityMode: "premium_strict_qa",
         referenceAnchors: null,
+        workflowMode: "job_workbench",
       },
       { userId: 119, tenantId: "tenant_1" },
       {}

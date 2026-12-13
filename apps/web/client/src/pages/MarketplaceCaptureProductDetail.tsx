@@ -2731,6 +2731,7 @@ export default function MarketplaceCaptureProductDetail() {
   // so this component instance can survive a product-to-product
   // navigation) via the safe localStorage helpers above.
   const [allowBasicVideoFallback, setAllowBasicVideoFallback] = useState(false);
+  const [autoReviewGenerateVideo, setAutoReviewGenerateVideo] = useState(false);
   const [creativeMode, setCreativeMode] =
     useState<(typeof creativeModeOptions)[number]["value"]>("legacy");
   const [creativeFormat, setCreativeFormat] =
@@ -6163,6 +6164,7 @@ export default function MarketplaceCaptureProductDetail() {
           ? `social-growth:${socialGrowthContext.dailyActionId}`
           : `hf-auto-resume:${autoStoryboardPlan.planHash}:${startAttemptKey}`,
         ...(socialGrowthContext ? { socialGrowthContext } : {}),
+        generateVideo: autoReviewGenerateVideo,
         overrides: autoStoryboardOverridesWithCast,
         ...(isAutoReviewJobSetupRoute
           ? { workflowMode: "job_workbench" as const }
@@ -6221,6 +6223,7 @@ export default function MarketplaceCaptureProductDetail() {
         ? `social-growth:${socialGrowthContext.dailyActionId}`
         : `hf-auto-start:${autoStoryboardPlan.planHash}:${startAttemptKey}`,
       ...(socialGrowthContext ? { socialGrowthContext } : {}),
+      generateVideo: autoReviewGenerateVideo,
       ...(creativeMode !== "legacy" ? { creativeDirection: {
         enabled: true as const,
         mode: creativeMode,
@@ -6325,6 +6328,7 @@ export default function MarketplaceCaptureProductDetail() {
             }
           : {}),
         creationIntent: action,
+        generateVideo: autoReviewGenerateVideo,
         ...(allowBasicVideoFallback ? { allowBasicVideoFallback: true } : {}),
         ...(creativeMode !== "legacy" && requestedFrameStrategy === "sequential_shot_storyboard"
           ? { creativeDirection: {
@@ -7325,6 +7329,35 @@ export default function MarketplaceCaptureProductDetail() {
     </section>
   );
 
+  const autoVideoGenerationChoicePanel = (
+    <section
+      className="rounded-lg border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-900 dark:bg-sky-950/30"
+      aria-label="ตัวเลือกการสร้างคลิปวิดีโอ"
+      data-testid="auto-review-video-generation-choice"
+    >
+      <label className="flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          checked={autoReviewGenerateVideo}
+          onChange={event => setAutoReviewGenerateVideo(event.target.checked)}
+          className="mt-1 h-4 w-4 rounded border-sky-300 text-sky-700 focus:ring-sky-600"
+          aria-label="สร้างคลิปวิดีโอและรวมช็อตต่ออัตโนมัติ"
+          data-testid="auto-review-generate-video-checkbox"
+        />
+        <span>
+          <span className="block text-sm font-semibold text-sky-950 dark:text-sky-100">
+            สร้างคลิปวิดีโอและรวมช็อตต่ออัตโนมัติ
+          </span>
+          <span className="mt-1 block text-xs leading-5 text-sky-800 dark:text-sky-200">
+            {autoReviewGenerateVideo
+              ? "เมื่อ Prompt วิดีโอครบ ระบบจะสร้างคลิป ใส่เสียง และประกอบวิดีโอต่อ"
+              : "ค่าเริ่มต้น: หยุดเมื่อสร้าง Prompt วิดีโอครบทุกช็อต ยังไม่สร้างคลิปหรือรวมวิดีโอ"}
+          </span>
+        </span>
+      </label>
+    </section>
+  );
+
   const autoStoryboardReviewSurface =
     isAutoReviewJobSetupRoute && showAutoStoryboardReviewSurface ? (
       <div className="mt-4 space-y-3">
@@ -7366,6 +7399,7 @@ export default function MarketplaceCaptureProductDetail() {
           )}
           showStandardOption={!isAutoReviewJobSetupRoute}
         />
+        {autoVideoGenerationChoicePanel}
         {autoStoryboardPlanErrored ? (
           <div
             className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-100"
@@ -9321,6 +9355,9 @@ export default function MarketplaceCaptureProductDetail() {
                         ))}
                       </div>
                     </div>
+                    {autoReviewOutputMode === "full_video"
+                      ? autoVideoGenerationChoicePanel
+                      : null}
                     <div className="rounded-lg border bg-slate-50 p-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                         เส้นทางการสร้างภาพ

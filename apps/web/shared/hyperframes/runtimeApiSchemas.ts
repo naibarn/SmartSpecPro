@@ -176,6 +176,7 @@ export const StartAutoStoryboardReviewInputSchema = ProductIdInputSchema.extend(
     overrides: HyperframesAutoPlanOverrideInputSchema.optional().default({}),
     creativeDirection: MarketplaceAutoReviewCreativeDirectionInputSchema.optional(),
     allowBasicVideoFallback: z.boolean().optional(),
+    generateVideo: z.boolean().optional(),
     workflowMode: z.enum(["standard", "job_workbench"]).optional(),
     summaryLanguage: z.enum(["th", "en"]).optional(),
     dialogueLanguage: z.enum(["th", "en"]).optional(),

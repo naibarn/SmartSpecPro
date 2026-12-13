@@ -3,7 +3,11 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { createHash } from "node:crypto";
 
 import { getDb } from "../db";
-import { marketplaceAutoReviewRuns, workerJobs } from "../../drizzle/schema";
+import {
+  marketplaceAutoReviewRuns,
+  marketplaceAutoReviewStages,
+  workerJobs,
+} from "../../drizzle/schema";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
   StagedSequentialStoryboardMetadataV1Schema,
@@ -87,6 +91,7 @@ type AutoContinuation = {
   failedAt?: string;
   errorCode?: string;
   errorDiagnosticCode?: string;
+  safeMessage?: string;
 };
 
 type RunRow = typeof marketplaceAutoReviewRuns.$inferSelect;
@@ -173,7 +178,8 @@ export function resolveStagedStoryConceptForResume(
   return (
     findConfirmedStagedReviewConcept(plan) ??
     options.find(option => option.conceptId === plan.selectedConceptId) ??
-    options.find(option => option.conceptId === text(previousFailedSelectionId))
+    options.find(option => option.conceptId === text(previousFailedSelectionId)) ??
+    options[0]
   );
 }
 
@@ -317,6 +323,110 @@ async function saveContinuation(
     )
     .returning({ id: marketplaceAutoReviewRuns.id });
   return Boolean(saved);
+}
+
+async function completePromptOnlyRun(input: {
+  db: any;
+  run: RunRow;
+  continuation: AutoContinuation;
+  auth: { runId: string; userId: number; tenantId: string };
+  promptCount: number;
+}): Promise<void> {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const metadata = record(input.run.metadataJson);
+  const pipeline = record(metadata.stagedPipeline);
+  const safeMessage = "วิดีโอ Prompt ครบทุกช็อตแล้ว ระบบหยุดก่อนสร้างคลิปตามตัวเลือก";
+  const nextContinuation: AutoContinuation = {
+    ...input.continuation,
+    status: "completed",
+    stage: "complete",
+    completedAt: nowIso,
+    updatedAt: nowIso,
+    safeMessage,
+    errorCode: undefined,
+    errorDiagnosticCode: undefined,
+    failedAt: undefined,
+  };
+  const nextMetadata = {
+    ...metadata,
+    generateVideo: false,
+    videoGenerationMode: "prompts_only",
+    stagedPipeline: {
+      ...pipeline,
+      autoContinuation: nextContinuation,
+    },
+  };
+  const skippedStages = [
+    "video_generation",
+    "audio_generation",
+    "video_edit",
+    "render",
+    "library_finalize",
+  ];
+  const persist = async (query: any) => {
+    const [saved] = await query
+      .update(marketplaceAutoReviewRuns)
+      .set({
+        metadataJson: nextMetadata,
+        resultJson: {
+          ...record(input.run.resultJson),
+          outputMode: input.run.outputMode,
+          videoGenerationMode: "prompts_only",
+          promptOnly: true,
+          videoPromptsReadyCount: input.promptCount,
+          videoClipUrls: [],
+        },
+        status: "completed",
+        currentStage: "video_generation",
+        stageIndex: Math.max(Number(input.run.stageIndex) || 0, 7),
+        completedAt: now,
+        errorMessage: null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(marketplaceAutoReviewRuns.id, input.run.id),
+          eq(marketplaceAutoReviewRuns.userId, input.auth.userId),
+          eq(marketplaceAutoReviewRuns.tenantId, input.auth.tenantId),
+          eq(marketplaceAutoReviewRuns.status, input.run.status),
+          eq(marketplaceAutoReviewRuns.updatedAt, input.run.updatedAt)
+        )
+      )
+      .returning({ id: marketplaceAutoReviewRuns.id });
+    if (!saved) return false;
+    await query
+      .update(marketplaceAutoReviewStages)
+      .set({
+        status: "skipped",
+        outputJson: {
+          statusDetail: {
+            state: "skipped",
+            severity: "info",
+            reasonCodes: [],
+            safeMessage,
+            userActionRequired: false,
+            retryable: false,
+          },
+        },
+        completedAt: now,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(marketplaceAutoReviewStages.runId, input.run.id),
+          inArray(marketplaceAutoReviewStages.stageKey, skippedStages)
+        )
+      )
+      .returning({ id: marketplaceAutoReviewStages.id });
+    return true;
+  };
+
+  if (typeof input.db.transaction === "function") {
+    await input.db.transaction((tx: any) => persist(tx));
+  } else {
+    await persist(input.db);
+  }
 }
 
 async function pauseContinuation(
@@ -1188,7 +1298,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   }
   const hasSubmittedMedia = Object.values(record(record(persisted.stagedPipeline).tasks))
     .some(task => ["pending", "processing", "submitted", "waiting_external"].includes(text(record(task).status)));
-  if (!hasSubmittedMedia && shouldQueueMarketplaceBasicVideo({
+  if (persisted.generateVideo !== false && !hasSubmittedMedia && shouldQueueMarketplaceBasicVideo({
     enabled: persisted.allowBasicVideoFallback,
     runStatus: run.status,
     outputMode: run.outputMode,
@@ -1938,6 +2048,16 @@ export async function reconcileStagedAutoReviewAutomation(input: {
 
     if (automation.stage === "video_prompts") {
       if (allPromptsReady(shots, checkpoints, "video")) {
+        if (rawMetadata.generateVideo === false) {
+          await completePromptOnlyRun({
+            db,
+            run,
+            continuation: automation,
+            auth: input,
+            promptCount: shots.length,
+          });
+          return;
+        }
         await updateContinuation(db, input, () => ({ stage: "video_generation" }));
         return;
       }
@@ -2038,6 +2158,20 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     }
 
     if (automation.stage === "video_generation") {
+      if (rawMetadata.generateVideo === false) {
+        if (allPromptsReady(shots, checkpoints, "video")) {
+          await completePromptOnlyRun({
+            db,
+            run,
+            continuation: automation,
+            auth: input,
+            promptCount: shots.length,
+          });
+        } else {
+          await updateContinuation(db, input, () => ({ stage: "video_prompts" }));
+        }
+        return;
+      }
       const videoModel = text(rawMetadata.videoModel);
       if (!videoModel) {
         await pauseContinuation(db, input, "automatic_model_unavailable");

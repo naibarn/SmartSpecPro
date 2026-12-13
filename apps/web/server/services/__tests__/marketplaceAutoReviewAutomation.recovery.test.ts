@@ -4,7 +4,11 @@ import {
   STAGED_PLANNING_ARCHITECTURE,
   STAGED_PLANNING_ARCHITECTURE_VERSION,
 } from "@shared/marketplaceAutoReview/stagedContracts";
-import { marketplaceAutoReviewRuns, workerJobs } from "../../../drizzle/schema";
+import {
+  marketplaceAutoReviewRuns,
+  marketplaceAutoReviewStages,
+  workerJobs,
+} from "../../../drizzle/schema";
 
 import {
   missingApprovedVideoPromptShots,
@@ -32,7 +36,14 @@ vi.mock("../marketplaceAutoReviewStagedCheckpointRouterService", () => ({
 }));
 
 describe("resuming a failed staged story draft", () => {
-  it("reuses the selected idea saved on the failed worker job", () => {
+  it("reuses the failed worker selection and falls back to the recommended idea", () => {
+    const recommendedIdea = {
+      conceptId: "review-default",
+      title: "แนวทางแนะนำ",
+      angle: "เริ่มจากกิจวัตรจริง",
+      storySummary: "เรื่องย่อของแนวคิดที่แนะนำ",
+      dialoguePreview: "ตัวอย่างบทสนทนา",
+    };
     const savedIdea = {
       conceptId: "review-commute-odor",
       title: "กลับจากข้างนอก แล้วกลิ่นกายมาจากไหน",
@@ -43,13 +54,15 @@ describe("resuming a failed staged story draft", () => {
     const plan = {
       selectedConceptId: null,
       shots: [],
-      conceptOptions: [savedIdea],
+      conceptOptions: [recommendedIdea, savedIdea],
     };
 
     expect(
       resolveStagedStoryConceptForResume(plan, "review-commute-odor"),
     ).toEqual(savedIdea);
-    expect(resolveStagedStoryConceptForResume(plan, "missing-idea")).toBeUndefined();
+    expect(resolveStagedStoryConceptForResume(plan, "missing-idea")).toEqual(
+      recommendedIdea
+    );
   });
 });
 
@@ -129,6 +142,13 @@ function imageResultRun(status: "running" | "paused_error" | null) {
       },
     },
   };
+  const stageRows = [
+    "video_generation",
+    "audio_generation",
+    "video_edit",
+    "render",
+    "library_finalize",
+  ].map((stageKey, index) => ({ id: index + 1, runId: auth.runId, stageKey, status: "queued" }));
   const workerReads: unknown[][] = [];
   const db = {
     select() {
@@ -141,17 +161,25 @@ function imageResultRun(status: "running" | "paused_error" | null) {
         },
       };
     },
-    update() {
+    update(table: unknown) {
       return {
         set: (patch: Partial<typeof row>) => ({
           where: () => ({
-            returning: async () => [Object.assign(row, patch)],
+            returning: async () => {
+              if (table === marketplaceAutoReviewRuns) {
+                return [Object.assign(row, patch)];
+              }
+              if (table === marketplaceAutoReviewStages) {
+                return stageRows.map(stage => Object.assign(stage, patch));
+              }
+              return [];
+            },
           }),
         }),
       };
     },
   };
-  return { auth, db, row, workerReads };
+  return { auth, db, row, workerReads, stageRows };
 }
 
 describe("automatic image results", () => {
@@ -252,6 +280,68 @@ describe("automatic image results", () => {
 
       await tick();
       expect(continuation()).toMatchObject({ status: "running", stage: "video_generation" });
+      expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(["video_prompts", "video_generation"] as const)(
+    "completes at saved video prompts when automatic clip generation is off at %s",
+    async stage => {
+      vi.clearAllMocks();
+      const { auth, db, row, stageRows } = imageResultRun("running");
+      row.outputMode = "full_video";
+      row.metadataJson.generateVideo = false;
+      row.metadataJson.stagedPipeline.autoContinuation.stage = stage;
+      const shot = row.metadataJson.stagedSequentialStoryboard.shots[0];
+      shot.state = "image_result_approved";
+      Object.assign(shot, {
+        videoPrompt: "Camera pushes toward the product as the character smiles.",
+        videoPromptHash: "video-prompt-hash",
+      });
+      Object.assign(
+        row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints[0],
+        {
+          state: "approved",
+          approvedHash: "current-image",
+          approvedByUserId: auth.userId,
+          approvedAt: "2026-11-29T03:00:00.000Z",
+        },
+      );
+      row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints.push(
+        buildStagedCheckpoint({
+          checkpointId: "video-prompt-1",
+          kind: "video_prompt",
+          shotId: 1,
+          revision: 3,
+          contentHash: "video-prompt-hash",
+          model: "prompt-model",
+          provider: "prompt-provider",
+          estimatedCredits: 0,
+          referenceManifestHash: "current-references",
+          autoApprove: { userId: auth.userId },
+        })
+      );
+
+      await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+      expect(row.status).toBe("completed");
+      expect(row.metadataJson).toMatchObject({
+        generateVideo: false,
+        videoGenerationMode: "prompts_only",
+        stagedPipeline: {
+          autoContinuation: {
+            status: "completed",
+            stage: "complete",
+            safeMessage: expect.stringContaining("หยุดก่อนสร้างคลิป"),
+          },
+        },
+      });
+      expect(row.resultJson).toMatchObject({
+        promptOnly: true,
+        videoPromptsReadyCount: 1,
+        videoClipUrls: [],
+      });
+      expect(stageRows.every(stage => stage.status === "skipped")).toBe(true);
       expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
     }
   );
