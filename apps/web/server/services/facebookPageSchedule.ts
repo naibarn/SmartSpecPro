@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, ne } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { socialPosts } from "../../drizzle/schema";
 import type { DrizzleDB } from "../db";
 
@@ -49,6 +49,7 @@ export async function resolveFacebookPageScheduledAt(
     eq(socialPosts.pageId, input.pageId),
     eq(socialPosts.status, "scheduled"),
     isNotNull(socialPosts.scheduledAt),
+    sql`COALESCE(${socialPosts.metadata}->>'targetPlatform', 'facebook') = 'facebook'`,
     ...(input.excludePostId ? [ne(socialPosts.id, input.excludePostId)] : []),
   );
   const rows = await db
