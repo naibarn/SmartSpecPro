@@ -512,11 +512,11 @@ function normalizeStagedSupportingBeatInputs(params: {
 }
 
 /**
- * Guarantee that no supporting character is rendered into a shot without a
- * reason to be there (`planning/marketplace-four-character-cast/plan.md` §3).
- *
- * Validate model-authored cast and supporting beats without rewriting or
- * dropping any of them. Invalid cast data fails plan generation directly.
+ * Keep every selected character visible at least once in the storyboard, and
+ * require a meaningful silent action whenever a supporting character is in a
+ * shot. Existing model-authored actions win; the small generic fallback keeps
+ * a selected character from disappearing from the entire storyboard when the
+ * planner omits them.
  */
 export function enforceSupportingBeats<
   T extends {
@@ -526,26 +526,44 @@ export function enforceSupportingBeats<
 >(params: {
   shots: T[];
   cast: StagedCastMember[] | null | undefined;
+  language?: "th" | "en";
 }): { shots: T[]; droppedCastIdsByShot: Record<number, string[]> } {
-  const supporting = selectStagedSupportingCast(params.cast);
-  if (supporting.length === 0) {
+  const cast = params.cast ?? [];
+  const knownCastIds = new Set(cast.map(member => member.castId));
+  const supporting = selectStagedSupportingCast(cast);
+  const supportingIds = new Set(supporting.map(member => member.castId));
+  if (cast.length === 0) {
     return { shots: params.shots, droppedCastIdsByShot: {} };
   }
-  const knownCastIds = new Set(
-    (params.cast ?? []).map(member => member.castId)
-  );
-  const supportingIds = new Set(supporting.map(member => member.castId));
+  if (
+    supporting.length === 0 &&
+    cast.every(member =>
+      params.shots.some(
+        shot =>
+          !Array.isArray(shot.castInShot) ||
+          shot.castInShot.includes(member.castId)
+      )
+    )
+  ) {
+    return { shots: params.shots, droppedCastIdsByShot: {} };
+  }
 
-  const droppedCastIdsByShot: Record<number, string[]> = {};
-  const shots = params.shots.map((shot, index) => {
-    const sourceCastInShot = Array.isArray(shot.castInShot)
+  const fallbackActionFor = (member: StagedCastMember): string => {
+    if (params.language === "en") {
+      return isStagedCastMemberMinor(member)
+        ? "stands near a supervising adult and quietly observes without touching or using the product"
+        : "is present and shows a quiet reaction that fits the moment";
+    }
+    return isStagedCastMemberMinor(member)
+      ? "ยืนอยู่ใกล้ผู้ใหญ่และสังเกตการณ์อย่างเงียบ ๆ โดยไม่สัมผัสหรือใช้สินค้า"
+      : "อยู่ในฉากและแสดงปฏิกิริยาเงียบ ๆ ที่สอดคล้องกับเหตุการณ์";
+  };
+
+  const normalizedShots = params.shots.map((shot, index) => {
+    const originalCastInShot = Array.isArray(shot.castInShot)
       ? shot.castInShot
-      : [
-          ...(shot.supportingBeats ?? [])
-            .map(beat => beat.castId)
-            .filter(castId => supportingIds.has(castId)),
-        ];
-    const unknownCastId = sourceCastInShot.find(
+      : cast.map(member => member.castId);
+    const unknownCastId = originalCastInShot.find(
       castId => !knownCastIds.has(castId)
     );
     if (unknownCastId) {
@@ -553,39 +571,117 @@ export function enforceSupportingBeats<
         `STAGED_CAST_MEMBER_NOT_FOUND:shot-${index + 1}:${unknownCastId}`
       );
     }
-    const beats = shot.supportingBeats ?? [];
+    const present = new Set(originalCastInShot);
     const beatByCastId = new Map<string, StagedSupportingBeat>();
-    for (const beat of beats) {
+    const missingActionIds: string[] = [];
+    for (const beat of shot.supportingBeats ?? []) {
       if (!supportingIds.has(beat.castId)) {
         throw new Error(
           `STAGED_SUPPORTING_BEAT_CAST_INVALID:shot-${index + 1}:${beat.castId}`
         );
       }
-      if (!sourceCastInShot.includes(beat.castId)) continue;
-      if (!clean(beat.action)) continue;
       if (beatByCastId.has(beat.castId)) {
         throw new Error(
           `STAGED_SUPPORTING_BEAT_DUPLICATE:shot-${index + 1}:${beat.castId}`
         );
       }
-      beatByCastId.set(beat.castId, beat);
+      // An authored beat also declares that its character is visible here.
+      present.add(beat.castId);
+      const action = clean(beat.action);
+      if (action) {
+        beatByCastId.set(beat.castId, { castId: beat.castId, action });
+      } else {
+        missingActionIds.push(beat.castId);
+      }
     }
-    const droppedCastIds = sourceCastInShot.filter(
-      castId => supportingIds.has(castId) && !beatByCastId.has(castId)
-    );
-    if (droppedCastIds.length > 0) droppedCastIdsByShot[index] = droppedCastIds;
-    const castInShot = sourceCastInShot.filter(
-      castId => !supportingIds.has(castId) || beatByCastId.has(castId)
-    );
+
+    const droppedCastIds = new Set(missingActionIds);
+    const castInShot = new Set(present);
+    for (const member of supporting) {
+      if (!present.has(member.castId)) continue;
+      if (!beatByCastId.has(member.castId)) {
+        beatByCastId.set(member.castId, {
+          castId: member.castId,
+          action: fallbackActionFor(member),
+        });
+        droppedCastIds.add(member.castId);
+      }
+    }
+
+    return { shot, castInShot, beatByCastId, droppedCastIds };
+  });
+
+  // Pick the least crowded shot for any selected character the model omitted
+  // from the entire plan. Ties stay in story order, so the first suitable shot
+  // is deterministic. A minor's image prompt separately requires adult
+  // supervision in the same frame.
+  for (const member of cast) {
+    if (normalizedShots.some(shot => shot.castInShot.has(member.castId))) {
+      continue;
+    }
+    if (normalizedShots.length === 0) continue;
+    let target = normalizedShots[0]!;
+    for (const candidate of normalizedShots.slice(1)) {
+      if (candidate.castInShot.size < target.castInShot.size) target = candidate;
+    }
+    target.castInShot.add(member.castId);
+    if (supportingIds.has(member.castId)) {
+      target.beatByCastId.set(member.castId, {
+        castId: member.castId,
+        action: fallbackActionFor(member),
+      });
+      target.droppedCastIds.add(member.castId);
+    }
+  }
+
+  // A minor must share the frame with an adult selected character whenever
+  // the roster contains one; the generated prompt also names that supervision
+  // requirement explicitly.
+  const adultGuardian = cast.find(member => !isStagedCastMemberMinor(member));
+  if (adultGuardian) {
+    for (const shot of normalizedShots) {
+      if (
+        shot.castInShot.has(adultGuardian.castId) ||
+        !supporting.some(
+          member =>
+            isStagedCastMemberMinor(member) && shot.castInShot.has(member.castId)
+        )
+      ) {
+        continue;
+      }
+      shot.castInShot.add(adultGuardian.castId);
+    }
+  }
+
+  const droppedCastIdsByShot: Record<number, string[]> = {};
+  const shots = normalizedShots.map((normalized, index) => {
+    const orderedCastInShot = cast
+      .map(member => member.castId)
+      .filter(castId => normalized.castInShot.has(castId));
+    const supportingBeats = Array.from(normalized.beatByCastId.values());
+    const droppedCastIds = supporting
+      .map(member => member.castId)
+      .filter(castId => normalized.droppedCastIds.has(castId));
+    if (droppedCastIds.length > 0) {
+      droppedCastIdsByShot[index] = droppedCastIds;
+    }
     return {
-      ...shot,
-      castInShot,
-      supportingBeats: [...beatByCastId.values()].map(beat => ({
-        castId: beat.castId,
-        action: clean(beat.action),
-      })),
+      ...normalized.shot,
+      castInShot: orderedCastInShot,
+      ...(supportingBeats.length > 0 ? { supportingBeats } : {}),
     };
   });
+
+  // Preserve the historical fast path when a lead-only cast is already
+  // represented; older runs keep their original object identity and payload.
+  if (
+    supporting.length === 0 &&
+    shots.every((shot, index) =>
+      JSON.stringify(shot) === JSON.stringify(params.shots[index])
+    )
+  ) {
+    return { shots: params.shots, droppedCastIdsByShot: {} };
+  }
 
   return { shots, droppedCastIdsByShot };
 }
@@ -2555,7 +2651,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           )
           .join(
             "\n"
-          )}\n\nRoster facts: host/guest roles and cast IDs are user-selected. Choose who speaks and who is visible according to the event in each shot. A selected lead may be silent or absent from a shot; a scene may have one speaker, a voice-over, or no dialogue. Provide "dialogueTurns" only when speaker identity is useful, and "castInShot" for the characters actually visible (use an empty array for a character-free shot). Every supplied castId must match this roster; the server builds "dialogue" from turns when present. Each line contains only spoken words, never a speaker-name prefix.`
+          )}\n\nRoster facts: host/guest roles and cast IDs are user-selected. Every selected lead must be visibly present in at least one shot across the full storyboard, though a lead may be silent or absent from individual shots. Choose who speaks and who is visible according to each event; a scene may have one speaker, a voice-over, or no dialogue. Provide "dialogueTurns" only when speaker identity is useful, and "castInShot" for the characters actually visible (use an empty array for a character-free shot). Every supplied castId must match this roster; the server builds "dialogue" from turns when present. Each line contains only spoken words, never a speaker-name prefix.`
       : activeCast.length === 1
         ? // Gap fix (flexible-shots/creation-casting audit 2026-07-30): a SOLO
           // named cast member (e.g. one Drama Series character picked at
@@ -2569,18 +2665,17 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
             activeCast[0].descriptor
               ? ` — ${clean(activeCast[0].descriptor)}`
               : ""
-          }\nหากตัวละครนี้พูด ให้ใช้เสียงและวิธีพูดที่สอดคล้องกับตัวตนเดิม โดย ${structureDirection} และ ${toneDirection}; ตัวละครไม่จำเป็นต้องอยู่หรือพูดในทุกช็อต และสามารถใช้เสียงบรรยายนอกจอหรือช็อตที่ไม่มีตัวละครได้ ให้ส่ง castInShot ตามคนที่เห็นจริงในช็อต`
+          }\nหากตัวละครนี้พูด ให้ใช้เสียงและวิธีพูดที่สอดคล้องกับตัวตนเดิม โดย ${structureDirection} และ ${toneDirection}; ตัวละครที่เลือกต้องปรากฏให้เห็นอย่างน้อยหนึ่งช็อตตลอดเรื่อง แต่ไม่จำเป็นต้องอยู่หรือพูดในทุกช็อต และสามารถใช้เสียงบรรยายนอกจอหรือช็อตที่ไม่มีตัวละครได้ ให้ส่ง castInShot ตามคนที่เห็นจริงในช็อต`
         : "";
 
   /* Supporting tier (`planning/marketplace-four-character-cast/plan.md` §3).
-     FACTS + a structural contract only — WHAT a supporting character does is
-     entirely the model's judgment, exactly like the host/guest split above
-     states the structure without writing the lines. The one hard rule mirrors
-     the user's requirement verbatim: a supporting character who is in a shot
-     must be doing something that serves the story; anyone with nothing to do
-     is left OUT of the shot rather than standing around in frame. */
+     The model chooses a story-appropriate beat, and every selected supporting
+     character must earn at least one appearance. */
   const supportingCast = selectStagedSupportingCast(input.cast);
-  const supportingCastExampleAction = "ทำกิจกรรมที่เกี่ยวข้องกับเหตุการณ์ในฉาก";
+  const supportingCastExampleAction =
+    dialogueLanguage === "en"
+      ? "performs a relevant action that supports the scene"
+      : "ทำกิจกรรมที่เกี่ยวข้องกับเหตุการณ์ในฉาก";
   const supportingCastBlock =
     supportingCast.length > 0
       ? `\n\nตัวประกอบในคลิปนี้ (Supporting Cast — ไม่ใช่ผู้พูดหลัก):\n${supportingCast
@@ -2592,7 +2687,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           )
           .join(
             "\n"
-          )}\n\nSupporting characters may appear when the story needs them; they do not have to appear in every story or any specific shot. When a supporting character is visible, provide an optional meaningful action in supportingBeats using ${JSON.stringify({ castId: "cast-3", action: supportingCastExampleAction })}. Never insert a selected character only to satisfy roster coverage. Keep minor-speech safety rules.`
+          )}\n\nEvery selected supporting character must be visible in at least one suitable shot across this storyboard. They do not need to appear in every shot. Whenever one is visible, include a meaningful silent action in supportingBeats using ${JSON.stringify({ castId: "cast-3", action: supportingCastExampleAction })}; never leave them idle. For a minor, show only a silent action with mouth closed, adult supervision in the same frame, and no touching or use of the product. Keep all minor-speech safety rules.`
       : "";
   const minorCast = (input.cast ?? []).filter(isStagedCastMemberMinor);
   const minorSilenceLock = minorCast.length
@@ -3158,6 +3253,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       const { shots: enforcedShots } = enforceSupportingBeats({
         shots,
         cast: input.cast,
+        language: dialogueLanguage,
       });
 
       const dialogueQcResponseSchema = buildStagedDialogueQcResponseSchema(
