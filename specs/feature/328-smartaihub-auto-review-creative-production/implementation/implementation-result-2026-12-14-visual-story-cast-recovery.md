@@ -38,5 +38,5 @@ The formatter reports the planner file as not fully formatted both at the parent
 
 - A subsequent verified release is now serving generation `988`, source revision `d691e8410c49144d177db53a76e0516cfc7482e6`, release `smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88`, artifact digest `sha256:0ddc702e16fa1db22494c721a21f5aa98962fd70536ed628d2004e1a9e989d50`.
 - That source descends from the story-cast fix commit `4fe9b1c9741e6f47ae9f693a02d0de79e35d22df`; both `smartspec-web.service` and `smartspec-node-worker.service` report revision `d691e8410c49144d177db53a76e0516cfc7482e6` and healthy status. The release deployed at 2026-12-14 13:08:39 UTC.
-- `https://smartaihub.app/` and `/health` both returned HTTP 200 after that release. Current `main` is `9cc98a873711275a519070638e3ca5ccf000dad2`, a later evidence-document-only commit; no app code changed after the deployed runtime revision.
+- `https://smartaihub.app/` and `/health` both returned HTTP 200 after that release. Follow-up commits have updated verification documents only; no app code changed after the deployed runtime revision.
 - The failed run still needs a fresh story-draft attempt from the workbench. Authenticated generation and playable-sample inspection remain pending.
