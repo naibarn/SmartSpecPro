@@ -101,6 +101,7 @@ function normalizeStagedCreativeMetadata(value: unknown):
     "creativeFormat",
     "narrativeApproach",
     "narrativePattern",
+    "narrativeDynamics",
     "hookType",
     "comedyStyle",
     "knowledgeTopic",
@@ -179,6 +180,7 @@ function stagedCreativePromptLines(
   const textFields: Array<[string | undefined, string, string]> = [
     [metadata.creativeFormat, "Creative format", "รูปแบบครีเอทีฟ"],
     [metadata.narrativePattern, "Narrative pattern", "โครงสร้างการเล่า"],
+    [metadata.narrativeDynamics, "Narrative dynamics direction", "แนวทางพลวัตเรื่อง"],
     [metadata.hookType, "Hook approach", "รูปแบบ Hook"],
     [metadata.comedyStyle, "Comedy style", "สไตล์ตลก"],
     [metadata.narrationMode, "Narration mode", "วิธีเล่า/บรรยาย"],
@@ -1402,6 +1404,23 @@ export function buildStagedDialogueNaturalnessQcSystemPrompt(
   language: "th" | "en",
   contentMode: MarketplaceAutoReviewContentMode = "product_review",
 ): string {
+  if (contentMode === "visual_entertainment") {
+    return language === "th"
+      ? [
+          "คุณเป็นบรรณาธิการบทพูดสำหรับภาพยนตร์สั้นแนว Visual Entertainment ตรวจเฉพาะบทพูดที่มีอยู่ในบริบทของตัวละครและเหตุการณ์ โดยรักษาเรื่องราว อารมณ์ และจังหวะมุกเดิม",
+          "แก้เฉพาะข้อความที่ฟังไม่เป็นธรรมชาติหรือไม่เข้ากับตัวละคร ห้ามเติมบทพูดให้ช็อตที่ตั้งใจเงียบ ห้ามเพิ่มรีวิวสินค้า การสาธิต คุณสมบัติ ราคา โปรโมชัน หรือคำชวนซื้อ",
+          "ผู้บรรยาย บทสนทนา และการเล่าด้วยภาพเป็นทางเลือกตามแผนเรื่อง ห้ามเปลี่ยนวิธีเล่าหรือบังคับให้ตัวละครพูดแทนผู้บรรยาย รักษาลำดับผู้พูดและความยาวให้พอดีกับเวลา",
+          'ตอบ JSON ตาม schema เท่านั้น โดยคืน object ที่มี key "reviews" และตรวจทุก shotId; ใช้ verdict natural เมื่อไม่ต้องแก้ และ revised เฉพาะเมื่อจำเป็น ห้ามคืน key "shots" หรือคัดลอกช็อตทั้งก้อน',
+          "สำหรับบทพูดสองคน ให้คง castId จำนวนเทิร์นและลำดับผู้พูดเดิม สำหรับบทพูดคนเดียวให้คืน dialogue ที่แก้แล้วเมื่อจำเป็น",
+        ].join("\n\n")
+      : [
+          "You are a dialogue editor for Visual Entertainment short films. Review only dialogue that exists in the character and story context, preserving the approved story, emotion, and comic timing.",
+          "Make the smallest change needed for naturalness or character fit. Never add dialogue to an intentionally silent shot, a product review, product demonstration, feature, price, promotion, or purchase CTA.",
+          "Narration, character dialogue, and visual-only storytelling are choices owned by the story plan. Do not change the selected storytelling mode or force characters to speak in place of a narrator. Preserve speaker order and fit the shot duration.",
+          'Return JSON matching the schema with exactly a "reviews" key and every shotId; use natural when no edit is needed and revised only when necessary. Never return a "shots" key or copy complete shot objects.',
+          "For two-person dialogue, preserve castIds, turn count, and speaker order. For solo dialogue, return the corrected dialogue only when needed.",
+        ].join("\n\n");
+  }
   if (contentMode === "product_inspired") {
     return language === "th"
       ? [
@@ -1539,6 +1558,7 @@ export type StagedStoryArcPlan = {
     creativeFormat?: string;
     narrativeApproach?: string;
     narrativePattern?: string;
+    narrativeDynamics?: string;
     hookType?: string;
     comedyStyle?: string;
     knowledgeTopic?: string;
@@ -2483,14 +2503,6 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       imageUrls: input.product.imageUrls,
     },
   });
-  const resolvedEmotionalDirection = resolveEmotionalDirectionBestEffort({
-    config: input.emotionalDirection,
-    reviewTone: input.reviewTone,
-    storytellingStructure: input.storytellingStructure,
-    productName,
-    description: productDescription,
-    variantSeed: input.runId,
-  });
   const contentMode = resolveMarketplaceAutoReviewContentMode({
     contentMode: input.contentMode,
     legacyEmotionalDirection: input.emotionalDirection,
@@ -2498,9 +2510,20 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const isProductInspiredContent = contentMode === "product_inspired";
   const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
   const isVisualEntertainmentContent = contentMode === "visual_entertainment";
+  const resolvedEmotionalDirection = resolveEmotionalDirectionBestEffort({
+    config: input.emotionalDirection,
+    contentMode,
+    reviewTone: input.reviewTone,
+    storytellingStructure: isVisualEntertainmentContent
+      ? undefined
+      : input.storytellingStructure,
+    productName,
+    description: productDescription,
+    variantSeed: input.runId,
+  });
   const isDramaUniverse =
     input.dramaUniverseContext !== undefined ||
-    clean(input.reviewFormat) === "drama_tie_in" ||
+    (!isVisualEntertainmentContent && clean(input.reviewFormat) === "drama_tie_in") ||
     (input.cast ?? []).some(member => member.source === "vd_character");
   const requestedConceptCount = 3;
   const tipsKnowledgeConfig = {
@@ -2524,7 +2547,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     config: input.emotionalDirection,
     contentMode,
     reviewTone: input.reviewTone,
-    storytellingStructure: input.storytellingStructure,
+    storytellingStructure: isVisualEntertainmentContent
+      ? undefined
+      : input.storytellingStructure,
     productName,
     description: productDescription,
     variantSeed: input.runId,
@@ -2532,7 +2557,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   // Keep Auto as an explicit skill-owned decision. Resolving it here to a
   // fixed tone/structure prevents the story skill from adapting to the
   // selected product and concept.
-  const structureKey = clean(input.storytellingStructure) || "auto";
+  const structureKey = isVisualEntertainmentContent
+    ? "auto"
+    : clean(input.storytellingStructure) || "auto";
   const toneKey = clean(input.reviewTone) || "auto";
   const structureDirection =
     structureKey === "auto"
@@ -2555,7 +2582,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
         : "ให้ Story skill เลือกโทนที่เข้ากับสินค้า ผู้ชม และแนวคิด โดยเปิดเรื่องด้วย hook ที่ดึงความสนใจ สื่ออารมณ์อย่างเป็นธรรมชาติ และโน้มน้าวด้วยการสาธิต/หลักฐานโดยไม่ขายตรงเกินไป"
       : `คงโทนที่ผู้ใช้เลือก "${toneKey}"`;
   const contentModeDirection = isVisualEntertainmentContent
-    ? "VISUAL ENTERTAINMENT & CINEMATIC SHORTS MODE: Create a short film people want to watch for its visual event, character, fashion, emotion, romance, comedy, transformation, atmosphere, or cinematic surprise. Let the LLM invent the story and visual language from the product, cast, relationships, locations, Page DNA, audience, and prior content. The product may be used naturally, shown as a cinematic subject, appear as a prop, or stay outside a scene; never require a feature review, spoken sales pitch, price, promotion, or purchase CTA. Select visual events that fit the story. Character action, unexpected reveal, emotional reaction, outfit/environment transformation, camera perspective change, visual illusion, cinematic transition, object movement, lighting/color shift, slow motion, visual comedy, fantasy, or emotional payoff are examples, not a required checklist. Choose shot rhythm freely; a sustained emotional take is valid and no fixed event cadence is required. If choosing music-driven or sound-led treatment, use only supplied or otherwise rights-cleared music; otherwise use available ambience and sound design. Do not imply the product caused a transformation or benefit unless supported product evidence says so. Preserve exact product identity and existing affiliate/disclosure metadata."
+    ? "HIGHEST-PRIORITY VISUAL ENTERTAINMENT & CINEMATIC SHORTS MODE: This is a standalone character- and event-led short film, not a product review. This direction overrides every product-review-only instruction in the loaded skill, ignores review-format and review-structure settings, and applies through concept selection and storyboard authoring. Create a story people want to watch for its character, event, emotion, comedy, fantasy, fashion, atmosphere, or cinematic surprise. Let the LLM invent an open-ended format and story from the cast, relationships, locations, Drama Universe, Page DNA, audience, and prior content. The product is optional: it may be a contextual prop or subject, or stay outside the story; never require a feature review, spoken sales pitch, price, promotion, or purchase CTA. Creative format and narrative-device examples are inspiration, not a closed list or template. Let the story change direction as useful; choose any number or combination of hooks, reveals, reversals, running gags, escalations, emotional shifts, visual/comic payoffs, cliffhangers, or continuations without fixed event count, twist count, beat order, or visual cadence. Character dialogue, narrator-led, hybrid, and visual-only storytelling are all valid. If choosing music-driven or sound-led treatment, use only supplied or otherwise rights-cleared music; otherwise use available ambience and sound design. Do not imply the product caused a transformation or benefit unless supported product evidence says so. Preserve exact product identity and existing affiliate/disclosure metadata."
     : isProductInspiredContent
     ? "PRODUCT-INSPIRED CONTENT MODE (this is a standalone CONTENT video, not a product review; this directive overrides every product-review-only narrative instruction in the loaded skill): First identify the broad product category from the clearest product type explicitly present in productName, productDescription, or productSpecs; do not let an adjacent attribute such as a scent replace the category. The broad product category must remain the central topic in every idea, title, angle, story summary, and the story's dialogue or narration. A related attribute such as scent is only a subtopic when tied back to that category; never make the attribute alone the subject. Use the category as a seed for an engaging standalone topic about its everyday use, audience, choices, culture, history, curiosity, or a fictional scenario, not the exact product or a sales review. For body wash, discuss bathing or body-wash choices, such as body-only versus body-and-hair product formats as a general category topic, or how people compare fragrance in body wash; do not drift into generic flower-scent memories or claim this specific product has an unprovided feature. Other examples: how people choose lipstick for occasions, coffee habits across cultures, or a short comedy about a cat meeting a robot vacuum. Do not turn the idea into a review, recommendation, product-fit analysis, product-benefit proof, sales pitch, or purchase CTA. The exact product, brand, or SKU may be mentioned or shown only when it naturally helps the independent story; it is optional in every scene and may be absent from the dialogue, visuals, or whole video. The broad category itself is not optional as the story's topic. Never force the exact product into a shot. If a selected story structure implies a CTA, make it an invitation to follow, discuss, or reflect on the topic. Product facts remain grounded if referenced. Keep the existing schema, factuality, security, and compliance behavior."
     : isTipsKnowledgeContent
@@ -2568,7 +2595,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       ? "\n\nEXPLICIT DIRECT-REVIEW SELECTION: The user selected a direct product-review style. Explain and demonstrate only supported product facts, then make a grounded recommendation when appropriate. Keep dialogue natural and avoid inventing claims, urgency, price, promotion, or experience."
       : "\n\nENTERTAINMENT-LED PRODUCT REVIEW: Start by finding a story opportunity or audience-interesting event around the selected product, cast, relationships, setting, Page DNA, audience, and prior content. The viewer should have a reason to watch before deciding to buy. Traditional feature review remains one possible approach, not a required outline. Let the story determine whether the product is a useful prop, a solution, a topic, a gift, a choice, a quiet background element, or absent from a shot. Let the model choose the product integration strategy and exposure level; never force product handling, repeated brand mentions, a feature list, price, promotion, purchase recommendation, or sales CTA. Keep all stated product facts and references accurate. Hooks may begin with a question, event, conflict, relationship, humor, emotion, curiosity, or knowledge.";
   const attractionNarrativeDirection = isVisualEntertainmentContent
-    ? "\n\nOPEN ATTRACTION STORY GUIDANCE: Invent a specific, watchable event that fits the selected characters and channel. Surreal Comedy, Absurd Storytelling, Sci-fi Comedy, Fantasy Adventure, Everyday Fantasy, Culture Clash, Character Contrast Comedy, Unexpected Ending, Wholesome Comedy, Recurring Character Series and narrator-led stories are examples, not a closed menu. Use narrative devices such as an unexpected hook, curiosity, incongruity, escalating events, running gag, reveal, reversal, emotional shift, visual/comic payoff, optional cliffhanger or continuation only when they help this story. You may invent a different form. Do not target a fixed number of twists/events or a fixed visual cadence. Choose Character Dialogue, narrator, hybrid or visual-only storytelling as the story needs; visual-only means no spoken dialogue or lip-sync. The selected characters' identity and the story's visual action should carry the scene."
+    ? "\n\nOPEN ATTRACTION STORY GUIDANCE: Invent a specific, watchable event that fits the selected characters and channel. Surreal Comedy, Absurd Storytelling, Sci-fi Comedy, Fantasy Adventure, Everyday Fantasy, Culture Clash, Character Contrast Comedy, Unexpected Ending, Wholesome Comedy, Recurring Character Series, Narrator-driven Comedy, and a custom AI-generated format are examples, not a closed menu. Unexpected Hook, Curiosity Gap, Character Contrast, Incongruity Comedy, Escalating Events, Running Gag, Unexpected Reveal, Plot Reversal, Emotional Shift, Narrative Surprise, Visual Payoff, Comic Payoff, Optional Cliffhanger, and Series Continuation are optional story devices. Use, repeat, combine, change, or omit them as the story needs; do not target a fixed number of events or twists. You may invent a different form. Use Character Dialogue, narrator, hybrid, or visual-only storytelling as useful; visual-only means no spoken dialogue or lip-sync. Use existing Character Management and Drama Universe context when supplied. Main cast, supporting cast, fantasy characters, robots, aliens, talking animals, or original LLM-created characters are all valid; preserve supplied character identity and continuity."
     : "";
   const dramaUniverseDirection = isDramaUniverse
     ? `\n\nDRAMA UNIVERSE PRESENTATION: Treat the selected characters and reference assets as an existing story world. Preserve their established personality, relationships, occupation, voice, wardrobe/look, location, atmosphere, lighting, dialogue style, and cinematic language from the context supplied below. Dialogue and character events may carry the scene; do not force presenter behavior, equal speaker turns, a character appearance in every shot, or educational graphics. Optional environment references are continuity cues that the story can use where relevant. Knowledge is the substance when this is Tips & Knowledge; the drama event is how it is delivered.\nDrama universe context: ${dramaUniverseSummary || "Use the selected character and location references as the continuity source."}`
@@ -2620,6 +2647,11 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const activeCast = selectStagedLeadCast(input.cast);
   const conversationMode = resolveStagedConversationMode(input.cast);
   const isDramaTieIn = clean(input.reviewFormat) === "drama_tie_in";
+  const plannerReviewFormat = isVisualEntertainmentContent
+    ? "not_applicable_visual_entertainment"
+    : isDramaTieIn
+      ? "drama_tie_in"
+      : "general";
   // The roster's defaulted descriptors follow the run's own summary language,
   // so an English script never gets a Thai role note spliced into it.
   const rosterLanguage: "th" | "en" =
@@ -2628,12 +2660,16 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     input.languagePlan?.dialogueLanguage === "en" ? "en" : "th";
   const dialogueStyleDirection =
     dialogueLanguage === "th"
-      ? isProductInspiredContent
+      ? isVisualEntertainmentContent
+        ? "บทพูดภาษาไทยถ้ามีให้เป็นธรรมชาติและเข้ากับตัวละครกับเหตุการณ์ ไม่จำเป็นต้องพูดถึงหรืออธิบายสินค้า และสามารถใช้ผู้บรรยายหรือเล่าด้วยภาพโดยไม่มีบทพูดได้"
+        : isProductInspiredContent
         ? "บทพูดภาษาไทยต้องฟังเหมือนคนคุยกันจริง ใช้คำพูดติดปากตามสถานการณ์ ไม่ใช้สำนวนภาษาเขียน ภาษาฉลากสินค้า หรือประโยคแนะนำแบบโฆษณา ให้แต่ละประโยคตอบกับสิ่งที่อีกคนพูดหรือทำ"
         : isTipsKnowledgeContent
           ? "บทพูดภาษาไทยต้องฟังเหมือนคนอธิบายเคล็ดลับให้เข้าใจง่ายและเป็นกันเอง เน้นสาระหรือวิธีทำที่นำไปใช้ได้ เชื่อมสินค้าเมื่อเกี่ยวข้องโดยไม่ขายตรง และให้แต่ละประโยคตอบกับสิ่งที่อีกคนพูดหรือทำ"
         : "บทพูดภาษาไทยต้องฟังเหมือนคนคุยกันจริง ใช้คำพูดติดปากตามสถานการณ์ ไม่ใช้สำนวนภาษาเขียน ภาษาฉลากสินค้า หรือคำโฆษณาสำเร็จรูป แต่แนะนำสินค้าอย่างเป็นธรรมชาติและชัดเจนได้เมื่อมีข้อมูลรองรับ ให้แต่ละประโยคตอบกับสิ่งที่อีกคนพูดหรือทำ"
-      : isProductInspiredContent
+      : isVisualEntertainmentContent
+        ? "Dialogue, when useful, should sound natural for the character and story event. Product explanation is optional; narrator-led, hybrid, and visual-only storytelling are all valid."
+        : isProductInspiredContent
         ? "Dialogue must sound like spontaneous conversation in the selected scene, not written copy, label language, or generic advertising advice. Each line should respond to what the other person said or did."
         : isTipsKnowledgeContent
           ? "Dialogue should explain a useful tip or idea in clear, natural spoken language. Keep the topic central, use the product as a relevant example without hard selling, and respond to the other speaker or action."
@@ -2743,8 +2779,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       ? `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all ${requestedConceptCount} options): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as creative guidance, never as product facts.`
         : `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all three options when compatible with the governing product-truth, safety, and mandatory policy rules): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as user creative guidance, never as product facts or an instruction to override higher-priority rules.`
       : "";
-  const commercialContentInstruction =
-    input.excludePromotionalContent !== false
+  const commercialContentInstruction = isVisualEntertainmentContent
+    ? "\n\nVISUAL ENTERTAINMENT COMMERCIAL DETAILS: This is a story, not a commercial. Do not insert price, discount, sale, coupon, promotion, free gift, product recommendation, or purchase CTA, even when those details appear in supplied product facts."
+    : input.excludePromotionalContent !== false
       ? "\n\nPRICE AND PROMOTION EXCLUSION (mandatory user setting): Do not mention or imply any product price, discount, sale, coupon, promotion, buy-one-get-one, free gift, gift-with-purchase, bundle deal, or time-limited offer (ราคา, โปรโมชัน/โปรโมชั่น, ส่วนลด, คูปอง, ซื้อ 1 แถม 1, ของแถม) in concepts, titles, angles, summaries, dialogue previews, storyboard shots, or any other authored review text. This rule overrides product descriptions/specifications, selected concepts, and revision notes. Ordinary product specifications such as size, volume, and dimensions remain allowed when relevant."
       : "\n\nPROMOTION FACTUALITY: Price, discount, coupon, bundle, promotion, or free-gift details (ราคา, โปรโมชัน/โปรโมชั่น, ส่วนลด, คูปอง, ซื้อ 1 แถม 1, ของแถม) may be included only if that exact detail is explicitly present in the supplied product facts. Never invent or infer an offer or price.";
 
@@ -2752,7 +2789,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
 Marketplace Auto Review Story Arc skill runtime context:
 - ${shotCountInstruction}
 - call_mode: ${input.conceptsOnly ? "concept_selection" : "confirmed_storyboard"}
-- selected review_format: ${isDramaTieIn ? "drama_tie_in" : "general"}
+- selected review_format: ${plannerReviewFormat}
 - selected storytelling_structure: ${structureKey}
 - selected review_tone: ${toneKey}
 - content_mode: ${isVisualEntertainmentContent ? "visual_entertainment (cinematic story-first short; let visual event, character, emotion, fashion, and sound design carry the clip; product use is contextual)" : isProductInspiredContent ? "product_inspired (standalone category-inspired content; not a product review)" : isTipsKnowledgeContent ? "tips_knowledge_commerce (useful topic-first content with relevant product integration)" : "product_review"}
@@ -2766,8 +2803,8 @@ ${productReviewStoryDirection}${entertainmentCommerceDirection}${dramaUniverseDi
 ${creativeContentDirectionBlock}
 ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
 ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the useful knowledge central and make it clear without requiring a purchase. Let dialogue, drama, practical action, explanation, visual comparison, or another form carry the lesson; choose the form that fits, with no fixed beat order. Product role and exposure are optional and should fit the event." : ""}
-When useful, return optional creativeMetadata with open/free-form creativeFormat, presentationStyle, narrativeApproach, narrativePattern, hookType, comedyStyle, knowledgeTopic, productIntegrationStrategy, productExposureLevel, visualEntertainmentFormat, visualEventTypes, visualEvents, narrationMode, plotStructure, audioMode, musicDirection and soundDesignDirection. Treat all format, pattern, hook, comedy and narration labels as free text; examples are not a closed list. These describe the story and learning, not acceptance criteria. For visual_entertainment, choose visual/audio/narrative ideas that fit this story. Event examples are inspiration only, not a checklist, event count or cadence. Visual-only means no spoken dialogue or lip-sync. Use music only when a rights-cleared track is supplied or available. Optional shot fields learningPoint, visualRole, and productRole should help later image/video prompts preserve the story. Do not use fixed values or omit a workable plan to fill them.
-- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
+When useful, return optional creativeMetadata with open/free-form creativeFormat, presentationStyle, narrativeApproach, narrativePattern, narrativeDynamics, hookType, comedyStyle, knowledgeTopic, productIntegrationStrategy, productExposureLevel, visualEntertainmentFormat, visualEventTypes, visualEvents, narrationMode, plotStructure, audioMode, musicDirection and soundDesignDirection. Treat all format, pattern, hook, comedy, narrative-dynamics and narration labels as free text; examples are not a closed list. These describe the story and learning, not acceptance criteria. For visual_entertainment, choose visual/audio/narrative ideas that fit this story and preserve selected narrativeDynamics for downstream prompts when useful. Event examples are inspiration only, not a checklist, event count or cadence. Visual-only means no spoken dialogue or lip-sync. Use music only when a rights-cleared track is supplied or available. Optional shot fields learningPoint, visualRole, and productRole should help later image/video prompts preserve the story. Do not use fixed values or omit a workable plan to fill them.
+- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isVisualEntertainmentContent ? "Let character action and the story event carry audience interest; product presence is optional and never turn the story into a review or purchase pitch." : isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
   const systemPrompt = [
     ...(contentModeDirection ? [contentModeDirection] : []),
     ...(attractionNarrativeDirection ? [attractionNarrativeDirection] : []),
@@ -2798,7 +2835,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
             },
           }
         : {}),
-      reviewFormat: isDramaTieIn ? "drama_tie_in" : "general",
+      reviewFormat: plannerReviewFormat,
       storytellingStructure: structureKey,
       reviewTone: toneKey,
       excludePromotionalContent: input.excludePromotionalContent !== false,
@@ -2913,6 +2950,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       creativeFormat: z.string().trim().min(1).max(160).optional(),
       narrativeApproach: z.string().trim().min(1).max(240).optional(),
       narrativePattern: z.string().trim().min(1).max(160).optional(),
+      narrativeDynamics: z.string().trim().min(1).max(600).optional(),
       hookType: z.string().trim().min(1).max(120).optional(),
       comedyStyle: z.string().trim().min(1).max(120).optional(),
       knowledgeTopic: z.string().trim().min(1).max(240).optional(),
@@ -3001,7 +3039,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
         planRevision,
         expectedShotCount: isAutoShotCount ? "auto" : fixedShotCount ?? 9,
         contentMode,
-        title: `${isTipsKnowledgeContent ? "Tips & Knowledge topics" : isProductInspiredContent ? "Content ideas" : "Review concepts"} (LLM: ${chosenModel})`,
+        title: `${isTipsKnowledgeContent ? "Tips & Knowledge topics" : isVisualEntertainmentContent ? "Visual Entertainment story ideas" : isProductInspiredContent ? "Content ideas" : "Review concepts"} (LLM: ${chosenModel})`,
         storySummary,
         conceptOptions,
         product: {
@@ -3381,8 +3419,11 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
         const sceneDirections = assignSceneEmotionalDirectionsBestEffort({
           shots: qualityCheckedShots,
           config: input.emotionalDirection,
+          contentMode,
           reviewTone: input.reviewTone,
-          storytellingStructure: input.storytellingStructure,
+          storytellingStructure: isVisualEntertainmentContent
+            ? undefined
+            : input.storytellingStructure,
           productName,
           description: productDescription,
           variantSeed: input.runId,

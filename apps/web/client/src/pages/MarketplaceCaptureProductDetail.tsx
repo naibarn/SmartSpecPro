@@ -64,8 +64,10 @@ import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { useTenantFeatureFlags } from "@/hooks/useTenantFeatureFlag";
 import { Selector } from "@astryxdesign/core/Selector";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { Card } from "@astryxdesign/core/Card";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import {
-  MARKETPLACE_AUTO_REVIEW_EMOTIONS,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
   DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG,
@@ -80,7 +82,11 @@ import { MarketplaceAutoReviewLaunchModeSwitch } from "@/components/marketplaceC
 import { MarketplaceAutoReviewCompliancePanel } from "@/components/marketplaceCapture/MarketplaceAutoReviewCompliancePanel";
 import { MarketplaceAutoReviewJobNavigator } from "@/components/marketplaceCapture/MarketplaceAutoReviewJobNavigator";
 import { MarketplaceAutoReviewProductImagePicker } from "@/components/marketplaceCapture/MarketplaceAutoReviewProductImagePicker";
-import { MarketplaceAutoReviewEmotionalDirectionControls, LEGACY_EMOTIONS } from "@/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls";
+import {
+  getMarketplaceAutoReviewEmotionDisplayLabel,
+  MarketplaceAutoReviewEmotionalDirectionControls,
+  LEGACY_EMOTIONS,
+} from "@/components/marketplaceCapture/MarketplaceAutoReviewEmotionalDirectionControls";
 import { StagedCheckpointReviewSurface } from "@/components/marketplaceCapture/StagedCheckpointReviewSurface";
 import { AutoStoryboardReviewPlanSummary } from "@/components/marketplaceCapture/AutoStoryboardReviewPlanSummary";
 import {
@@ -513,6 +519,31 @@ const AUTO_REVIEW_CHARACTER_MODES: Array<
     description: "ไม่ใช้คน เน้นสินค้าอย่างเดียว",
   },
 ];
+const VISUAL_ENTERTAINMENT_CHARACTER_MODE_COPY: Record<
+  AutoReviewCharacterMode,
+  AutoReviewCharacterChoice
+> = {
+  hands_only: {
+    id: "hands_only",
+    label: "มือหรือฉากไร้ใบหน้า",
+    description: "ใช้เมื่อเรื่องต้องการรายละเอียดการกระทำโดยไม่ต้องเห็นใบหน้าตัวละคร",
+  },
+  described_character: {
+    id: "described_character",
+    label: "ตัวละครตามเรื่อง / ให้ AI สร้าง",
+    description: "กำหนดตัวละครเองหรือให้ AI ออกแบบมนุษย์ ตัวละครแฟนตาซี หุ่นยนต์ มนุษย์ต่างดาว หรือสัตว์พูดได้",
+  },
+  uploaded_reference: {
+    id: "uploaded_reference",
+    label: "ตัวละครจากภาพ / Drama Universe",
+    description: "ยึดตัวละครจากภาพอ้างอิงหรือตัวละครที่บันทึกไว้ใน Drama Universe",
+  },
+  product_only: {
+    id: "product_only",
+    label: "เล่าโดยไม่มีตัวละคร",
+    description: "ให้ฉาก วัตถุ และเหตุการณ์เป็นผู้เล่าเรื่อง",
+  },
+};
 const AUTO_REVIEW_CHARACTER_GENDERS: AutoReviewCharacterChoice[] = [
   { id: "female", label: "ผู้หญิง" },
   { id: "male", label: "ผู้ชาย" },
@@ -633,6 +664,51 @@ const AUTO_REVIEW_CREATIVE_PRESET_GROUPS: Array<{
       "เลือกว่าจะสร้างแบบ per-shot หรือรวมหลาย sub-shot ใน 1 วิดีโอ แล้วดู preview ด้านล่าง",
   },
 ];
+const VISUAL_ENTERTAINMENT_PRESET_GROUP_COPY: Partial<
+  Record<AutoReviewCreativePresetFamily, { title: string; description: string }>
+> = {
+  pacing_preset: {
+    title: "Preset: จังหวะของเรื่อง",
+    description: "ปรับจังหวะเหตุการณ์และอารมณ์ให้เข้ากับเรื่อง",
+  },
+  camera_motion_preset: {
+    title: "Preset: กล้องและมุมภาพ",
+    description: "เลือกภาษากล้องให้เข้ากับตัวละครและสถานการณ์",
+  },
+  visual_style_preset: {
+    title: "Preset: บรรยากาศภาพ",
+    description: "กำหนดโทนภาพพร้อมรักษาอัตลักษณ์ตัวละครและฉาก",
+  },
+  audio_preset: {
+    title: "Preset: เสียงและบทบรรยาย",
+    description: "เลือกเสียงและวิธีบรรยายให้เหมาะกับเรื่อง",
+  },
+  segment_structure_preset: {
+    title: "Preset: การจัดกลุ่มช็อต",
+    description: "เลือกสร้างแยกช็อตหรือรวมหลาย sub-shot เมื่อโมเดลรองรับ",
+  },
+};
+const VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS: Record<string, string> = {
+  pacing_compact_hook: "เปิดเรื่องกระชับ",
+  pacing_premium_slow: "จังหวะช้า ละเมียด",
+  camera_handheld_ugc: "กล้องถือแบบเป็นธรรมชาติ",
+  camera_macro_detail: "มาโครเน้นรายละเอียด",
+  visual_clean_studio: "ฉากสะอาดตา",
+  visual_real_home_use: "สถานที่ชีวิตประจำวัน",
+  audio_silent: "วิดีโอไม่มีเสียง",
+  audio_thai_tts: "เสียงบรรยายไทย (TTS)",
+  audio_english_native: "เสียงอังกฤษในวิดีโอ",
+  segment_per_shot_control: "แยกช็อตสำหรับตรวจและแก้ไข",
+  segment_adaptive_model: "ให้โมเดลจัดกลุ่ม sub-shot",
+  segment_compact_multi: "รวมหลาย sub-shot แบบกระชับ",
+};
+const VISUAL_ENTERTAINMENT_PRESET_FAMILIES = new Set<AutoReviewCreativePresetFamily>([
+  "pacing_preset",
+  "camera_motion_preset",
+  "visual_style_preset",
+  "audio_preset",
+  "segment_structure_preset",
+]);
 const AUTO_REVIEW_CREATIVE_PRESET_OPTIONS: AutoReviewCreativePresetChoice[] =
   AUTO_REVIEW_CREATIVE_PRESETS.map(preset => ({
     id: preset.id,
@@ -5150,10 +5226,16 @@ export default function MarketplaceCaptureProductDetail() {
         schemaVersion: 1,
         creationIntent: "auto_review_video" as const,
         productImageUrl: resolvedProductAnchorImageUrl || undefined,
-        creativePresets: autoReviewCreativePresets,
+        creativePresets:
+          autoReviewContentMode === "visual_entertainment"
+            ? autoReviewCreativePresets.filter(selection =>
+                VISUAL_ENTERTAINMENT_PRESET_FAMILIES.has(selection.family)
+              )
+            : autoReviewCreativePresets,
       },
     }),
     [
+      autoReviewContentMode,
       autoReviewCreativePresets,
       autoStoryboardOverrides,
       autoStoryboardVideoSegmentTransportMetadata,
@@ -5231,11 +5313,14 @@ export default function MarketplaceCaptureProductDetail() {
   const selectedReviewTone = AUTO_REVIEW_REVIEW_TONES.find(
     option => option.id === autoReviewTone
   );
-  const selectedEmotionLabel = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(
-    option => option.id === autoReviewEmotionalDirection?.primaryEmotion
-  )?.label;
+  const selectedEmotionLabel = getMarketplaceAutoReviewEmotionDisplayLabel(
+    autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone,
+    autoReviewContentMode
+  );
   const selectedAutoReviewContentMode =
-    autoReviewContentMode === "product_inspired"
+    autoReviewContentMode === "visual_entertainment"
+      ? "Visual Entertainment & Cinematic Shorts"
+      : autoReviewContentMode === "product_inspired"
       ? "Content จากสินค้า (ไม่เน้นขาย)"
       : autoReviewContentMode === "tips_knowledge_commerce"
         ? "เคล็ดลับและเรื่องน่ารู้พร้อมแนะนำสินค้า"
@@ -5247,7 +5332,16 @@ export default function MarketplaceCaptureProductDetail() {
     AUTO_REVIEW_STORYTELLING_STRUCTURES.find(
       option => option.id === autoReviewStorytellingStructure
     );
-  const selectedCreativePresetLabels = autoReviewCreativePresets
+  const creativePresetsForContentMode = useMemo(
+    () =>
+      autoReviewContentMode === "visual_entertainment"
+        ? autoReviewCreativePresets.filter(selection =>
+            VISUAL_ENTERTAINMENT_PRESET_FAMILIES.has(selection.family)
+          )
+        : autoReviewCreativePresets,
+    [autoReviewContentMode, autoReviewCreativePresets]
+  );
+  const selectedCreativePresetLabels = creativePresetsForContentMode
     .map(selection =>
       AUTO_REVIEW_CREATIVE_PRESET_OPTIONS.find(
         option =>
@@ -5257,7 +5351,11 @@ export default function MarketplaceCaptureProductDetail() {
     .filter((option): option is AutoReviewCreativePresetChoice =>
       Boolean(option)
     )
-    .map(option => option.label);
+    .map(option =>
+      autoReviewContentMode === "visual_entertainment"
+        ? VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS[option.id] ?? option.label
+        : option.label
+    );
   const selectedAudioCreativePreset = autoReviewCreativePresets.find(
     selection => selection.family === "audio_preset"
   );
@@ -5304,6 +5402,8 @@ export default function MarketplaceCaptureProductDetail() {
     [autoReviewCreativePresets]
   );
   const autoReviewCharacterBrief = useMemo(() => {
+    const isVisualEntertainment =
+      autoReviewContentMode === "visual_entertainment";
     const genderLabel = optionLabel(
       AUTO_REVIEW_CHARACTER_GENDERS,
       autoReviewCharacterGender
@@ -5341,30 +5441,51 @@ export default function MarketplaceCaptureProductDetail() {
         : null,
       propDetails ? `Prop details: ${propDetails}.` : null,
     ]).join(" ");
+    const visualEntertainmentCharacterSummary = compactStringList([
+      "Create characters that fit the Visual Entertainment story; characters may be human, fantastical, robotic, alien, talking animals, or original characters invented by the model.",
+      primaryCharacterDetails
+        ? `Main character direction: ${primaryCharacterDetails}.`
+        : null,
+      secondaryCharacterDetails
+        ? `Supporting character direction: ${secondaryCharacterDetails}.`
+        : null,
+      propDetails ? `Scene and prop details: ${propDetails}.` : null,
+      !primaryCharacterDetails && !secondaryCharacterDetails
+        ? "Invent suitable characters when the story benefits from them."
+        : null,
+    ]).join(" ");
 
     return {
       mode: autoReviewCharacterMode,
-      gender: autoReviewCharacterGender,
-      genderLabel,
-      age: autoReviewCharacterAge,
-      ageLabel,
-      appearance: autoReviewCharacterAppearance,
-      appearanceLabel,
-      role: autoReviewCharacterRole,
-      roleLabel,
-      style: autoReviewCharacterStyle,
-      styleLabel,
+      gender: isVisualEntertainment ? "auto" : autoReviewCharacterGender,
+      genderLabel: isVisualEntertainment ? "Auto" : genderLabel,
+      age: isVisualEntertainment ? "auto" : autoReviewCharacterAge,
+      ageLabel: isVisualEntertainment ? "Auto" : ageLabel,
+      appearance: isVisualEntertainment ? "auto" : autoReviewCharacterAppearance,
+      appearanceLabel: isVisualEntertainment ? "Auto" : appearanceLabel,
+      role: isVisualEntertainment ? "auto" : autoReviewCharacterRole,
+      roleLabel: isVisualEntertainment ? "Auto" : roleLabel,
+      style: isVisualEntertainment ? "auto" : autoReviewCharacterStyle,
+      styleLabel: isVisualEntertainment ? "Auto" : styleLabel,
       ...(primaryCharacterDetails ? { primaryCharacterDetails } : {}),
       ...(secondaryCharacterDetails ? { secondaryCharacterDetails } : {}),
       ...(propDetails ? { propDetails } : {}),
       summary:
         autoReviewCharacterMode === "product_only"
-          ? "Product-only review. Do not generate a visible person."
+          ? isVisualEntertainment
+            ? "Do not create a recurring character; tell the story through the setting, objects, and visual events."
+            : "Product-only review. Do not generate a visible person."
           : autoReviewCharacterMode === "hands_only"
-            ? "Hands-only product review. Use hands or non-face body framing only; do not generate a recurring face."
+            ? isVisualEntertainment
+              ? "Use hands or non-face framing when it serves the story; do not require a recurring face."
+              : "Hands-only product review. Use hands or non-face body framing only; do not generate a recurring face."
             : autoReviewCharacterMode === "uploaded_reference"
-              ? "Use the uploaded character reference as the identity source of truth."
-              : describedSummary,
+              ? isVisualEntertainment
+                ? "Use selected image references or Drama Universe characters as the identity source of truth."
+                : "Use the uploaded character reference as the identity source of truth."
+              : isVisualEntertainment
+                ? visualEntertainmentCharacterSummary
+                : describedSummary,
     };
   }, [
     autoReviewCharacterAge,
@@ -5373,6 +5494,7 @@ export default function MarketplaceCaptureProductDetail() {
     autoReviewCharacterMode,
     autoReviewCharacterRole,
     autoReviewCharacterStyle,
+    autoReviewContentMode,
     autoReviewPrimaryCharacterDetails,
     autoReviewPropDetails,
     autoReviewSecondaryCharacterDetails,
@@ -5850,16 +5972,19 @@ export default function MarketplaceCaptureProductDetail() {
                 : {}),
             }
           : {}),
-        ...(autoReviewFormat ? { reviewFormat: autoReviewFormat } : {}),
+        ...(autoReviewContentMode !== "visual_entertainment" && autoReviewFormat
+          ? { reviewFormat: autoReviewFormat }
+          : {}),
         ...(autoReviewTone ? { reviewTone: autoReviewTone } : {}),
         ...(autoReviewEmotionalDirection
           ? { emotionalDirection: autoReviewEmotionalDirection }
           : {}),
-        ...(autoReviewStorytellingStructure
+        ...(autoReviewContentMode !== "visual_entertainment" &&
+        autoReviewStorytellingStructure
           ? { storytellingStructure: autoReviewStorytellingStructure }
           : {}),
-        ...(autoReviewCreativePresets.length > 0
-          ? { creativePresets: autoReviewCreativePresets }
+        ...(creativePresetsForContentMode.length > 0
+          ? { creativePresets: creativePresetsForContentMode }
           : {}),
         excludePromotionalContent: autoReviewExcludePromotionalContent,
         characterMode: autoReviewCharacterMode,
@@ -6036,7 +6161,7 @@ export default function MarketplaceCaptureProductDetail() {
     [
       autoReviewCharacterBrief,
       autoReviewCharacterMode,
-      autoReviewCreativePresets,
+      creativePresetsForContentMode,
       autoReviewExcludePromotionalContent,
       autoReviewProductAngleLabels,
       autoReviewShotDurationSeconds,
@@ -6082,7 +6207,10 @@ export default function MarketplaceCaptureProductDetail() {
       );
       return;
     }
-    if (autoReviewFormat === "drama_tie_in") {
+    if (
+      autoReviewContentMode !== "visual_entertainment" &&
+      autoReviewFormat === "drama_tie_in"
+    ) {
       if (
         autoReviewCharacterMode !== "uploaded_reference" ||
         !autoReviewHasTieInLeadCast
@@ -6179,14 +6307,18 @@ export default function MarketplaceCaptureProductDetail() {
       title: isAutoReviewJobSetupRoute
         ? autoReviewContentMode === "tips_knowledge_commerce"
           ? `เริ่มสร้างหัวข้อ Tips & Knowledge ${tipsTopicCount} แบบ?`
-          : autoReviewContentMode === "product_inspired"
+          : autoReviewContentMode === "visual_entertainment"
+            ? "เริ่มสร้างไอเดีย Visual Entertainment 3 แบบ?"
+            : autoReviewContentMode === "product_inspired"
             ? "เริ่มสร้างไอเดีย Content 3 แบบ?"
             : "เริ่มสร้างไอเดียรีวิว 3 แบบ?"
         : "ยืนยันเริ่ม Auto Storyboard Review ใหม่?",
       description: isAutoReviewJobSetupRoute
         ? autoReviewContentMode === "tips_knowledge_commerce"
           ? `ระบบจะคิดหัวข้อความรู้ที่สัมพันธ์กับสินค้าที่เลือก ${tipsTopicCount} แบบ คุณเลือกหัวข้อก่อนสร้าง Storyboard ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ`
-          : autoReviewContentMode === "product_inspired"
+          : autoReviewContentMode === "visual_entertainment"
+            ? "ระบบจะคิดเรื่องสั้นและเหตุการณ์ภาพยนตร์ที่ดึงดูด โดยเลือกภาพ เสียง และวิธีเล่าให้เหมาะกับตัวละครและเรื่อง ไม่บังคับรีวิวหรือพูดขาย ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ"
+            : autoReviewContentMode === "product_inspired"
             ? "ระบบจะใช้หมวดสินค้าเป็นแรงบันดาลใจเพื่อร่างไอเดีย Content 3 แบบ โดยไม่บังคับให้รีวิวหรือแสดงสินค้าในทุกฉาก ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ"
             : "ระบบจะอ่านข้อมูลสินค้าและ Product brief เพื่อร่างไอเดียรีวิว 3 แบบใน Job Workbench ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ คุณจะเลือกแนวทาง ตรวจและแก้ Storyboard ก่อนยืนยันสร้างสื่อได้"
         : "ระบบจะสร้าง run ใหม่จาก Hero/Product image ปัจจุบัน และซ่อน error จาก run เก่าไว้ระหว่างรอสถานะล่าสุด",
@@ -6655,14 +6787,20 @@ export default function MarketplaceCaptureProductDetail() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-slate-900">
-            Character / Presenter
+            {autoReviewContentMode === "visual_entertainment"
+              ? "ตัวละครและนักแสดง"
+              : "Character / Presenter"}
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            เลือกแบบตัวละครด้วยช้อย เพื่อลดการพิมพ์และคุมภาพให้ตรง intent
+            {autoReviewContentMode === "visual_entertainment"
+              ? "ใช้ตัวละครจาก Drama Universe อัปโหลดภาพ หรือให้ AI คิดตัวละครที่เหมาะกับเรื่อง"
+              : "เลือกแบบตัวละครด้วยช้อย เพื่อลดการพิมพ์และคุมภาพให้ตรง intent"}
           </p>
         </div>
         <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
-          {selectedCharacterMode?.label ?? autoReviewCharacterMode}
+          {autoReviewContentMode === "visual_entertainment"
+            ? VISUAL_ENTERTAINMENT_CHARACTER_MODE_COPY[autoReviewCharacterMode]?.label ?? autoReviewCharacterMode
+            : selectedCharacterMode?.label ?? autoReviewCharacterMode}
         </span>
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -6681,10 +6819,14 @@ export default function MarketplaceCaptureProductDetail() {
             }`}
           >
             <span className="block text-sm font-semibold text-slate-900">
-              {option.label}
+              {autoReviewContentMode === "visual_entertainment"
+                ? VISUAL_ENTERTAINMENT_CHARACTER_MODE_COPY[option.id].label
+                : option.label}
             </span>
             <span className="mt-1 block text-xs leading-5 text-slate-500">
-              {option.description}
+              {autoReviewContentMode === "visual_entertainment"
+                ? VISUAL_ENTERTAINMENT_CHARACTER_MODE_COPY[option.id].description
+                : option.description}
             </span>
           </button>
         ))}
@@ -6698,10 +6840,9 @@ export default function MarketplaceCaptureProductDetail() {
           (`planning/marketplace-four-character-cast/plan.md`). */}
       {tenantFeatureFlags.verticalDramaSeries && !autoReviewModeUsesCast ? (
         <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-4 text-slate-600">
-          🎬 นักแสดงจาก Drama Series ใช้ได้เฉพาะโหมด
-          "อัปโหลดภาพ / ดึงตัวละครจากซีรีส์" เท่านั้น —
-          เพราะตัวละครที่เลือกคือ identity จากภาพจริง ส่วนโหมดนี้กำหนดตัวละครจากตัวเลือก
-          หรือไม่ใช้คนเลย
+          {autoReviewContentMode === "visual_entertainment"
+            ? "🎬 ใช้ตัวละครจาก Drama Universe ได้เมื่อเลือกโหมดตัวละครจากภาพ / Drama Universe; หากไม่เลือก ระบบให้ AI สร้างตัวละครตามเรื่องได้"
+            : '🎬 นักแสดงจาก Drama Series ใช้ได้เฉพาะโหมด "อัปโหลดภาพ / ดึงตัวละครจากซีรีส์" เท่านั้น — เพราะตัวละครที่เลือกคือ identity จากภาพจริง ส่วนโหมดนี้กำหนดตัวละครจากตัวเลือก หรือไม่ใช้คนเลย'}
           {autoReviewCharacterCast.length > 0
             ? ` (ตัวละคร ${autoReviewCharacterCast.length} คนที่เลือกไว้ยังถูกเก็บไว้ ` +
               `สลับไปโหมด "อัปโหลดภาพ / ดึงตัวละครจากซีรีส์" เมื่อไรก็ใช้ได้ทันที)`
@@ -6765,8 +6906,16 @@ export default function MarketplaceCaptureProductDetail() {
                     aria-label={`บทบาทของ ${item.characterName || `ตัวละครที่ ${index + 1}`}`}
                   >
                     <option value="">บทบาท…</option>
-                    <option value="host">เปิดเรื่อง/ถาม</option>
-                    <option value="guest">ตอบ/รีวิว</option>
+                    <option value="host">
+                      {autoReviewContentMode === "visual_entertainment"
+                        ? "ตัวละครนำ / เปิดเรื่อง"
+                        : "เปิดเรื่อง/ถาม"}
+                    </option>
+                    <option value="guest">
+                      {autoReviewContentMode === "visual_entertainment"
+                        ? "ตัวละครร่วม / โต้ตอบ"
+                        : "ตอบ/รีวิว"}
+                    </option>
                     <option value="support">ตัวประกอบ</option>
                   </select>
                   {(() => {
@@ -6839,11 +6988,17 @@ export default function MarketplaceCaptureProductDetail() {
                     }
                     maxLength={MARKETPLACE_CHARACTER_DESCRIPTOR_MAX}
                     placeholder={
-                      item.characterRole === "guest"
-                        ? "เช่น ผู้ช่วยสาธิต / assistant"
-                        : item.characterRole === "support"
-                          ? "เช่น ลูกค้าที่เดินผ่าน / passer-by"
-                          : "เช่น ผู้บรรยายสินค้า / presenter"
+                      autoReviewContentMode === "visual_entertainment"
+                        ? item.characterRole === "guest"
+                          ? "เช่น มนุษย์ต่างดาวที่เข้าใจโลกผิด / alien visitor"
+                          : item.characterRole === "support"
+                            ? "เช่น แมวพูดได้คอยช่วยตัวเอก / talking cat"
+                            : "เช่น หุ่นยนต์นักสืบ / robot detective"
+                        : item.characterRole === "guest"
+                          ? "เช่น ผู้ช่วยสาธิต / assistant"
+                          : item.characterRole === "support"
+                            ? "เช่น ลูกค้าที่เดินผ่าน / passer-by"
+                            : "เช่น ผู้บรรยายสินค้า / presenter"
                     }
                     className="mt-1 w-full rounded border border-slate-200 bg-white px-1 py-0.5 text-[10px] text-slate-700 placeholder:text-slate-400"
                     aria-label={`คำอธิบายตัวละคร ${item.characterName || `ที่ ${index + 1}`} (ไม่บังคับ)`}
@@ -6931,54 +7086,75 @@ export default function MarketplaceCaptureProductDetail() {
 
       {autoReviewCharacterMode === "described_character" ? (
         <div className="mt-4 grid gap-4">
-          {renderCharacterChoiceGroup(
-            "ลักษณะ",
-            AUTO_REVIEW_CHARACTER_APPEARANCES,
-            autoReviewCharacterAppearance,
-            setAutoReviewCharacterAppearance
-          )}
-          {renderCharacterChoiceGroup(
-            "วัย",
-            AUTO_REVIEW_CHARACTER_AGES,
-            autoReviewCharacterAge,
-            setAutoReviewCharacterAge
-          )}
-          {renderCharacterChoiceGroup(
-            "เพศ",
-            AUTO_REVIEW_CHARACTER_GENDERS,
-            autoReviewCharacterGender,
-            setAutoReviewCharacterGender
-          )}
-          {renderCharacterChoiceGroup(
-            "บทบาท",
-            AUTO_REVIEW_CHARACTER_ROLES,
-            autoReviewCharacterRole,
-            setAutoReviewCharacterRole
-          )}
-          {renderCharacterChoiceGroup(
-            "สไตล์",
-            AUTO_REVIEW_CHARACTER_STYLES,
-            autoReviewCharacterStyle,
-            setAutoReviewCharacterStyle
+          {autoReviewContentMode === "visual_entertainment" ? (
+            <Text type="supporting">
+              ระบุตัวละครตามต้องการหรือเว้นว่างให้ AI คิดเอง รองรับตัวละครมนุษย์
+              แฟนตาซี หุ่นยนต์ มนุษย์ต่างดาว และสัตว์พูดได้
+            </Text>
+          ) : (
+            <>
+              {renderCharacterChoiceGroup(
+                "ลักษณะ",
+                AUTO_REVIEW_CHARACTER_APPEARANCES,
+                autoReviewCharacterAppearance,
+                setAutoReviewCharacterAppearance
+              )}
+              {renderCharacterChoiceGroup(
+                "วัย",
+                AUTO_REVIEW_CHARACTER_AGES,
+                autoReviewCharacterAge,
+                setAutoReviewCharacterAge
+              )}
+              {renderCharacterChoiceGroup(
+                "เพศ",
+                AUTO_REVIEW_CHARACTER_GENDERS,
+                autoReviewCharacterGender,
+                setAutoReviewCharacterGender
+              )}
+              {renderCharacterChoiceGroup(
+                "บทบาท",
+                AUTO_REVIEW_CHARACTER_ROLES,
+                autoReviewCharacterRole,
+                setAutoReviewCharacterRole
+              )}
+              {renderCharacterChoiceGroup(
+                "สไตล์",
+                AUTO_REVIEW_CHARACTER_STYLES,
+                autoReviewCharacterStyle,
+                setAutoReviewCharacterStyle
+              )}
+            </>
           )}
           <div className="grid gap-4 lg:grid-cols-3">
             {renderCharacterDetailField(
-              "Character แรกเพิ่มเติม",
+              autoReviewContentMode === "visual_entertainment"
+                ? "ตัวละครหลัก"
+                : "Character แรกเพิ่มเติม",
               autoReviewPrimaryCharacterDetails,
               setAutoReviewPrimaryCharacterDetails,
-              "เช่น ใบหน้ารูปไข่ ผมบ๊อบสีน้ำตาล ตาสีน้ำตาล ใส่เสื้อเชิ้ตขาว"
+              autoReviewContentMode === "visual_entertainment"
+                ? "เช่น หุ่นยนต์ส่งพัสดุที่กลัวฝน หรือเว้นว่างให้ AI สร้างตัวละคร"
+                : "เช่น ใบหน้ารูปไข่ ผมบ๊อบสีน้ำตาล ตาสีน้ำตาล ใส่เสื้อเชิ้ตขาว"
             )}
             {renderCharacterDetailField(
-              "ตัวละครที่ 2",
+              autoReviewContentMode === "visual_entertainment"
+                ? "ตัวละครสมทบ"
+                : "ตัวละครที่ 2",
               autoReviewSecondaryCharacterDetails,
               setAutoReviewSecondaryCharacterDetails,
-              "เช่น เด็กผู้ชายวัย 6 ขวบ ใส่เสื้อสีฟ้า ยืนข้างแม่"
+              autoReviewContentMode === "visual_entertainment"
+                ? "เช่น มนุษย์ต่างดาวที่เข้าใจมารยาทไทยผิด ๆ หรือสัตว์พูดได้"
+                : "เช่น เด็กผู้ชายวัย 6 ขวบ ใส่เสื้อสีฟ้า ยืนข้างแม่"
             )}
             {renderCharacterDetailField(
-              "Prop เพิ่มเติม",
+              autoReviewContentMode === "visual_entertainment"
+                ? "ฉากและอุปกรณ์ประกอบเรื่อง"
+                : "Prop เพิ่มเติม",
               autoReviewPropDetails,
               setAutoReviewPropDetails,
-              "เช่น มีหมา มีแมว มีสิงโต มีช้าง หรือมีอุปกรณ์เสริมในฉาก"
+              autoReviewContentMode === "visual_entertainment"
+                ? "รายละเอียดฉาก วัตถุ หรือกฎเหนือจริงที่ช่วยให้เรื่องดำเนินไป"
+                : "เช่น มีหมา มีแมว มีสิงโต มีช้าง หรือมีอุปกรณ์เสริมในฉาก"
             )}
           </div>
         </div>
@@ -7078,7 +7254,9 @@ export default function MarketplaceCaptureProductDetail() {
         </div>
       ) : (
         <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
-          {autoReviewCharacterMode === "hands_only"
+          {autoReviewContentMode === "visual_entertainment"
+            ? autoReviewCharacterBrief.summary
+            : autoReviewCharacterMode === "hands_only"
             ? "ระบบจะใช้มือหรือ framing ที่ไม่เห็นหน้า เพื่อเลี่ยง identity ผิดคน"
             : autoReviewCharacterMode === "product_only"
               ? "ระบบจะไม่สร้างคน/ตัวละคร และจะเน้นสินค้าเป็นหลัก"
@@ -7096,46 +7274,92 @@ export default function MarketplaceCaptureProductDetail() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-slate-900">
-            อารมณ์และโครงเรื่อง
+            {autoReviewContentMode === "visual_entertainment"
+              ? "แนวทางสร้างสรรค์และโครงเรื่อง"
+              : "อารมณ์และโครงเรื่อง"}
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            เลือกรูปแบบการเล่าแยกจาก tone การพูด
-            แล้วกำหนดโครงเรื่องให้ตรงเจตนา
+            {autoReviewContentMode === "visual_entertainment"
+              ? "ให้ตัวละคร เหตุการณ์ และภาพยนตร์สั้นเป็นแกนของเรื่อง รูปแบบและจังหวะเป็นแนวทางให้ AI เลือกหรือคิดขึ้นใหม่"
+              : "เลือกรูปแบบการเล่าแยกจาก tone การพูด แล้วกำหนดโครงเรื่องให้ตรงเจตนา"}
           </p>
         </div>
         <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
-          โหมดเนื้อหา: {selectedAutoReviewContentMode} / {selectedReviewFormat?.label || "รีวิวทั่วไป"} /{" "}
-          {selectedEmotionLabel || selectedReviewTone?.label || "Auto"} /{" "}
-          {selectedStorytellingStructure?.label || "Auto"}
+          {[
+            `โหมดเนื้อหา: ${selectedAutoReviewContentMode}`,
+            autoReviewContentMode === "visual_entertainment"
+              ? "Creative Format: ให้ AI เลือกหรือคิดขึ้นใหม่"
+              : selectedReviewFormat?.label || "รีวิวทั่วไป",
+            selectedEmotionLabel || selectedReviewTone?.label || "Auto",
+            ...(autoReviewContentMode === "visual_entertainment"
+              ? []
+              : [selectedStorytellingStructure?.label || "Auto"]),
+          ].join(" / ")}
         </span>
       </div>
       <div className="mt-4 grid gap-4">
-        {renderCharacterChoiceGroup(
-          "รูปแบบรีวิว (แยกจากโทน)",
-          AUTO_REVIEW_FORMATS,
-          autoReviewFormat,
-          value => {
-            const format = value as AutoReviewFormat;
-            setAutoReviewFormat(format);
-            if (format === "drama_tie_in") {
-              setAutoReviewCharacterMode("uploaded_reference");
-            }
-          }
+        {autoReviewContentMode === "visual_entertainment" ? (
+          <Card variant="cyan" padding={3}>
+            <VStack gap={2}>
+              <Text type="supporting">
+                <strong>
+                  Creative Formats เป็นแนวทาง ไม่ใช่รายการบังคับ:
+                </strong>{" "}
+                Surreal Comedy, Absurd Storytelling, Sci-fi Comedy, Fantasy
+                Adventure, Everyday Fantasy, Culture Clash, Character Contrast
+                Comedy, Unexpected Ending, Wholesome Comedy, Recurring Character
+                Series, Narrator-driven Comedy และ Custom AI-generated Format
+                รวมถึงรูปแบบอื่นที่ AI คิดขึ้นให้เหมาะกับเรื่อง
+              </Text>
+              <Text type="supporting">
+                <strong>
+                  Narrative Dynamics เลือกใช้ตามความเหมาะสม:
+                </strong>{" "}
+                Unexpected Hook, Curiosity Gap, Character Contrast, Incongruity
+                Comedy, Escalating Events, Running Gag, Unexpected Reveal, Plot
+                Reversal, Emotional Shift, Narrative Surprise, Visual Payoff,
+                Comic Payoff, Optional Cliffhanger และ Series Continuation
+                เรื่องอาจเปลี่ยนทิศทางหลายครั้งได้ โดยไม่กำหนดจำนวนเหตุการณ์
+                หรือ Plot Twist
+              </Text>
+              <Text type="supporting">
+                ใช้ตัวละครจาก Character Management หรือ Drama Universe ได้
+                ทั้งตัวละครหลักและสมทบ รวมถึงตัวละครแฟนตาซี หุ่นยนต์
+                มนุษย์ต่างดาว สัตว์พูดได้ หรือตัวละครใหม่ที่ AI สร้าง เลือกบทพูด
+                ผู้บรรยาย หรือเล่าด้วยภาพอย่างเดียวตามเรื่อง
+              </Text>
+            </VStack>
+          </Card>
+        ) : (
+          <>
+            {renderCharacterChoiceGroup(
+              "รูปแบบรีวิว (แยกจากโทน)",
+              AUTO_REVIEW_FORMATS,
+              autoReviewFormat,
+              value => {
+                const format = value as AutoReviewFormat;
+                setAutoReviewFormat(format);
+                if (format === "drama_tie_in") {
+                  setAutoReviewCharacterMode("uploaded_reference");
+                }
+              }
+            )}
+            <p className="-mt-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs leading-5 text-violet-900">
+              <strong>รีวิวทั่วไป:</strong> เริ่มพูดถึงหรือสาธิตสินค้าและข้อมูลจริงโดยตรงตั้งแต่ต้น
+              <br />
+              <strong>ละคร Tie-in:</strong> เริ่มจากเหตุการณ์หรือบทสนทนาของตัวละคร
+              โดยทั่วไปให้เรื่องนำก่อนราว 3–4 ช็อต แล้วเชื่อมสินค้าเมื่อมีเหตุผลตามเนื้อเรื่อง
+              ก่อนสาธิตและพูดข้อมูลสินค้าจริง
+              <br />
+              จังหวะเข้าเรื่องสินค้าให้ขึ้นกับเนื้อหา ไม่ล็อกช็อตตายตัว;
+              ไม่บังคับให้เป็นคู่รักหรือใช้มุกจีบ/แซว
+              ให้บทพูดและการกระทำยึด Story skill และเนื้อเรื่องที่เลือกเป็นหลัก
+              {autoReviewFormat === "drama_tie_in"
+                ? " กรุณาเลือก Cast ให้ครบ 2 คน"
+                : ""}
+            </p>
+          </>
         )}
-        <p className="-mt-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs leading-5 text-violet-900">
-          <strong>รีวิวทั่วไป:</strong> เริ่มพูดถึงหรือสาธิตสินค้าและข้อมูลจริงโดยตรงตั้งแต่ต้น
-          <br />
-          <strong>ละคร Tie-in:</strong> เริ่มจากเหตุการณ์หรือบทสนทนาของตัวละคร
-          โดยทั่วไปให้เรื่องนำก่อนราว 3–4 ช็อต แล้วเชื่อมสินค้าเมื่อมีเหตุผลตามเนื้อเรื่อง
-          ก่อนสาธิตและพูดข้อมูลสินค้าจริง
-          <br />
-          จังหวะเข้าเรื่องสินค้าให้ขึ้นกับเนื้อหา ไม่ล็อกช็อตตายตัว;
-          ไม่บังคับให้เป็นคู่รักหรือใช้มุกจีบ/แซว
-          ให้บทพูดและการกระทำยึด Story skill และเนื้อเรื่องที่เลือกเป็นหลัก
-          {autoReviewFormat === "drama_tie_in"
-            ? " กรุณาเลือก Cast ให้ครบ 2 คน"
-            : ""}
-        </p>
         <MarketplaceAutoReviewEmotionalDirectionControls
           primaryValue={autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone ?? "auto"}
           contentMode={autoReviewContentMode}
@@ -7145,7 +7369,15 @@ export default function MarketplaceCaptureProductDetail() {
           onContentModeChange={value => {
             setAutoReviewContentMode(value);
             if (
-              value === "product_inspired" &&
+              value === "visual_entertainment" &&
+              autoReviewCharacterMode === "uploaded_reference" &&
+              !characterAnchorUrl &&
+              autoReviewCharacterCast.length === 0
+            ) {
+              setAutoReviewCharacterMode("described_character");
+            }
+            if (
+              ["product_inspired", "visual_entertainment"].includes(value) &&
               autoReviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
             ) {
               setAutoReviewTone("");
@@ -7195,22 +7427,34 @@ export default function MarketplaceCaptureProductDetail() {
           }}
           onConfigChange={setAutoReviewEmotionalDirection}
         />
-        {renderCharacterChoiceGroup(
-          "โครงสร้างการเล่าเรื่อง",
-          AUTO_REVIEW_STORYTELLING_STRUCTURES,
-          autoReviewStorytellingStructure,
-          value =>
-            setAutoReviewStorytellingStructure(
-              value as AutoReviewStorytellingStructure
-            )
-        )}
-        <p className="-mt-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900">
-          <strong>สำหรับช่องที่เลือก Auto:</strong> Story skill จะเลือกโทนและโครงเรื่องจากข้อมูลสินค้า
-          กับไอเดียที่ยืนยัน โดยเริ่มจากปัญหาที่มีหลักฐานและเหมาะกับเรื่อง
-          แล้วพาไปสู่แอ็กชันหรือการสาธิตที่เห็นภาพชัด โน้มน้าวด้วยข้อเท็จจริงและความเหมาะสม
-          ไม่พูดขายแข็ง ๆ; หากเลือกโทนหรือโครงเรื่องเอง ระบบจะยึดค่าที่เลือก
-        </p>
-        {AUTO_REVIEW_CREATIVE_PRESET_GROUPS.map(group => {
+        {autoReviewContentMode !== "visual_entertainment" ? (
+          <>
+            {renderCharacterChoiceGroup(
+              "โครงสร้างการเล่าเรื่อง",
+              AUTO_REVIEW_STORYTELLING_STRUCTURES,
+              autoReviewStorytellingStructure,
+              value =>
+                setAutoReviewStorytellingStructure(
+                  value as AutoReviewStorytellingStructure
+                )
+            )}
+            <p className="-mt-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs leading-5 text-sky-900">
+              <strong>สำหรับช่องที่เลือก Auto:</strong> Story skill จะเลือกโทนและโครงเรื่องจากข้อมูลสินค้า
+              กับไอเดียที่ยืนยัน โดยเริ่มจากปัญหาที่มีหลักฐานและเหมาะกับเรื่อง
+              แล้วพาไปสู่แอ็กชันหรือการสาธิตที่เห็นภาพชัด โน้มน้าวด้วยข้อเท็จจริงและความเหมาะสม
+              ไม่พูดขายแข็ง ๆ; หากเลือกโทนหรือโครงเรื่องเอง ระบบจะยึดค่าที่เลือก
+            </p>
+          </>
+        ) : null}
+        {(autoReviewContentMode === "visual_entertainment"
+          ? AUTO_REVIEW_CREATIVE_PRESET_GROUPS.filter(group =>
+              VISUAL_ENTERTAINMENT_PRESET_FAMILIES.has(group.family)
+            ).map(group => ({
+              ...group,
+              ...(VISUAL_ENTERTAINMENT_PRESET_GROUP_COPY[group.family] ?? {}),
+            }))
+          : AUTO_REVIEW_CREATIVE_PRESET_GROUPS
+        ).map(group => {
           const selected =
             autoReviewCreativePresets.find(
               preset => preset.family === group.family
@@ -7219,7 +7463,14 @@ export default function MarketplaceCaptureProductDetail() {
             { id: "", label: "Auto", description: "ให้ระบบเลือกเอง" },
             ...AUTO_REVIEW_CREATIVE_PRESET_OPTIONS.filter(
               option => option.family === group.family
-            ),
+            ).map(option => ({
+              ...option,
+              label:
+                autoReviewContentMode === "visual_entertainment"
+                  ? VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS[option.id] ??
+                    option.label
+                  : option.label,
+            })),
           ];
           return (
             <div key={group.family}>
@@ -7248,6 +7499,7 @@ export default function MarketplaceCaptureProductDetail() {
         ) : null}
         {isAutoReviewJobSetupRoute &&
         !isProductlessAutoReview &&
+        autoReviewContentMode !== "visual_entertainment" &&
         creativeMode !== "legacy" ? (
           <Selector
             label="รูปแบบการนำเสนอสินค้า"
@@ -7267,27 +7519,31 @@ export default function MarketplaceCaptureProductDetail() {
             onChange={setAllowBasicVideoFallback}
           />
         ) : null}
-        <CheckboxInput
-          label="ไม่ใส่โปรโมชัน ราคา หรือของแถมในไอเดียและเนื้อหารีวิว"
-          description={
-            autoReviewExcludePromotionalContent
-              ? "ค่าเริ่มต้น: งดราคา ส่วนลด คูปอง ซื้อ 1 แถม 1 และของแถมในไอเดียกับบทรีวิว"
-              : "อนุญาตให้กล่าวถึงราคาและข้อเสนอที่มีหลักฐานในข้อมูลสินค้า โดยระบบจะไม่แต่งข้อมูลเพิ่ม"
-          }
-          value={autoReviewExcludePromotionalContent}
-          onChange={setAutoReviewExcludePromotionalContent}
-          isDisabled={
-            Boolean(conceptSelectionRunId) ||
-            startAutoStoryboardReviewMutation.isPending
-          }
-        />
+        {autoReviewContentMode !== "visual_entertainment" ? (
+          <CheckboxInput
+            label="ไม่ใส่โปรโมชัน ราคา หรือของแถมในไอเดียและเนื้อหารีวิว"
+            description={
+              autoReviewExcludePromotionalContent
+                ? "ค่าเริ่มต้น: งดราคา ส่วนลด คูปอง ซื้อ 1 แถม 1 และของแถมในไอเดียกับบทรีวิว"
+                : "อนุญาตให้กล่าวถึงราคาและข้อเสนอที่มีหลักฐานในข้อมูลสินค้า โดยระบบจะไม่แต่งข้อมูลเพิ่ม"
+            }
+            value={autoReviewExcludePromotionalContent}
+            onChange={setAutoReviewExcludePromotionalContent}
+            isDisabled={
+              Boolean(conceptSelectionRunId) ||
+              startAutoStoryboardReviewMutation.isPending
+            }
+          />
+        ) : null}
         {effectiveAutoReviewLaunchMode !== "auto_storyboard_review" ? (
           <div>
             {renderCharacterDetailField(
               "คำกำกับการเคลื่อนไหวในวิดีโอ (ไม่บังคับ)",
               autoReviewMotionDirection,
               setAutoReviewMotionDirection,
-              "เช่น นางแบบหยิบขวดแชมพูขึ้นมา กดหัวปั๊มให้แชมพูไหลลงบนฝ่ามือ นำมาชะโลมบนศีรษะ เกิดฟองนุ่มทั่วเส้นผม แล้วปิดท้ายด้วยการโชว์สินค้าให้เห็นชัดเจน"
+              autoReviewContentMode === "visual_entertainment"
+                ? "เช่น หุ่นยนต์พยายามทำตามคำสั่งจากดวงจันทร์จนเกิดเหตุการณ์เหนือจริง แล้วจบด้วยการเปิดเผยความสัมพันธ์ระหว่างตัวละคร"
+                : "เช่น นางแบบหยิบขวดแชมพูขึ้นมา กดหัวปั๊มให้แชมพูไหลลงบนฝ่ามือ นำมาชะโลมบนศีรษะ เกิดฟองนุ่มทั่วเส้นผม แล้วปิดท้ายด้วยการโชว์สินค้าให้เห็นชัดเจน"
             )}
             <p className="mt-1 text-xs leading-5 text-slate-500">
               ใช้กำกับท่วงท่า/ลำดับการเคลื่อนไหวของวิดีโอ (โหมดวิดีโอ)
@@ -7303,17 +7559,22 @@ export default function MarketplaceCaptureProductDetail() {
         </p>
       ) : null}
       <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
-        {autoReviewFormat ||
+        {autoReviewContentMode === "visual_entertainment" ||
+        autoReviewFormat ||
         autoReviewTone ||
         autoReviewStorytellingStructure ||
         selectedCreativePresetLabels.length > 0
           ? compactStringList([
-              autoReviewFormat
+              autoReviewContentMode === "visual_entertainment"
+                ? "Creative Format: ให้ AI เลือกหรือคิดขึ้นใหม่"
+                : null,
+              autoReviewContentMode !== "visual_entertainment" && autoReviewFormat
                 ? `Format: ${selectedReviewFormat?.label ?? autoReviewFormat}`
                 : null,
               autoReviewTone
-                ? `Tone: ${selectedReviewTone?.label ?? autoReviewTone}`
+                ? `Tone: ${selectedEmotionLabel ?? selectedReviewTone?.label ?? autoReviewTone}`
                 : null,
+              autoReviewContentMode !== "visual_entertainment" &&
               autoReviewStorytellingStructure
                 ? `Storytelling: ${
                     selectedStorytellingStructure?.label ??
@@ -7669,7 +7930,11 @@ export default function MarketplaceCaptureProductDetail() {
               {isProductlessAutoReview ? "Auto Review" : setupProductName}
             </Link>
             <span aria-hidden="true">/</span>
-            <span className="font-medium text-slate-700">สร้าง Job Review</span>
+            <span className="font-medium text-slate-700">
+              {autoReviewContentMode === "visual_entertainment"
+                ? "สร้าง Visual Entertainment"
+                : "สร้าง Job Review"}
+            </span>
           </nav>
 
           <div className="grid gap-5 xl:grid-cols-[280px_minmax(0,1fr)]">
@@ -7715,12 +7980,16 @@ export default function MarketplaceCaptureProductDetail() {
                 <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
                   {isProductlessAutoReview
                     ? "สร้าง Visual Entertainment · N/A"
-                    : "ตั้งค่า Job Review"}
+                    : autoReviewContentMode === "visual_entertainment"
+                      ? "ตั้งค่า Visual Entertainment"
+                      : "ตั้งค่า Job Review"}
                 </h1>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-300">
                   {isProductlessAutoReview
                     ? "ใช้ workflow Auto Review เดิมเพื่อสร้างเนื้อหา Visual Entertainment โดยไม่ผูกสินค้า แล้วตรวจร่างเรื่องและ storyboard ใน Job Workbench"
-                    : "เลือกเฉพาะสินค้านี้และขอบเขตข้อมูลอ้างอิง จากนั้นระบบจะหยุดรอ ให้ตรวจทีละ checkpoint ใน Job Workbench ก่อนใช้เครดิตทุกครั้ง"}
+                    : autoReviewContentMode === "visual_entertainment"
+                      ? "สร้างเรื่องและภาพยนตร์สั้นเป็นหลัก โดยใช้ข้อมูลหรือภาพสินค้านี้เฉพาะเมื่อเข้ากับเรื่อง แล้วตรวจร่างและ storyboard ใน Job Workbench ก่อนใช้เครดิต"
+                      : "เลือกเฉพาะสินค้านี้และขอบเขตข้อมูลอ้างอิง จากนั้นระบบจะหยุดรอ ให้ตรวจทีละ checkpoint ใน Job Workbench ก่อนใช้เครดิตทุกครั้ง"}
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-300">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1.5">
@@ -7810,7 +8079,11 @@ export default function MarketplaceCaptureProductDetail() {
               className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"
               role="alert"
             >
-              <p className="font-semibold">ยังไม่สามารถสร้าง Job Review ได้</p>
+              <p className="font-semibold">
+                {autoReviewContentMode === "visual_entertainment"
+                  ? "ยังไม่สามารถสร้าง Visual Entertainment ได้"
+                  : "ยังไม่สามารถสร้าง Job Review ได้"}
+              </p>
               <p className="mt-1 leading-6">
                 ตรวจสิทธิ์ Auto Review หรือกลับไปตรวจข้อมูลสินค้าก่อน
                 แล้วลองใหม่อีกครั้ง
@@ -8001,12 +8274,14 @@ export default function MarketplaceCaptureProductDetail() {
                     Job Workbench · ตั้งค่างาน
                   </div>
                   <h2 className="mt-3 text-xl font-semibold">
-                    สร้าง Job Review สำหรับสินค้านี้
+                    {autoReviewContentMode === "visual_entertainment"
+                      ? "สร้าง Visual Entertainment โดยใช้สินค้านี้เป็นข้อมูลเสริม"
+                      : "สร้าง Job Review สำหรับสินค้านี้"}
                   </h2>
                   <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-500">
-                    เลือกขอบเขตและข้อมูลอ้างอิงของสินค้าก่อนเริ่ม หลังจากกดเริ่ม
-                    ระบบจะพาไป Workbench เพื่อหยุดรอตรวจทุกจุด
-                    และแก้ย้อนกลับได้จนกว่าจะยืนยันประกอบวิดีโอ
+                    {autoReviewContentMode === "visual_entertainment"
+                      ? "เลือกตัวละครและแนวทางสร้างสรรค์ก่อนเริ่ม ระบบจะใช้สินค้าเฉพาะเมื่อเหมาะกับเนื้อเรื่อง และพาไป Workbench เพื่อตรวจแก้ทุก checkpoint ก่อนประกอบวิดีโอ"
+                      : "เลือกขอบเขตและข้อมูลอ้างอิงของสินค้าก่อนเริ่ม หลังจากกดเริ่ม ระบบจะพาไป Workbench เพื่อหยุดรอตรวจทุกจุด และแก้ย้อนกลับได้จนกว่าจะยืนยันประกอบวิดีโอ"}
                   </p>
                 </div>
                 <Link

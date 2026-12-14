@@ -6836,6 +6836,16 @@ function buildStagedCreativePromptInstruction(
     metadata.visualEntertainmentFormat
       ? `format: ${String(metadata.visualEntertainmentFormat)}`
       : "",
+    metadata.narrativePattern
+      ? `narrative pattern: ${String(metadata.narrativePattern)}`
+      : "",
+    metadata.narrativeDynamics
+      ? `narrative dynamics: ${String(metadata.narrativeDynamics)}`
+      : "",
+    metadata.hookType ? `hook: ${String(metadata.hookType)}` : "",
+    metadata.narrationMode
+      ? `narration: ${String(metadata.narrationMode)}`
+      : "",
     Array.isArray(metadata.visualEventTypes)
       ? `visual events: ${metadata.visualEventTypes.map(String).join(", ")}`
       : "",
@@ -6846,8 +6856,8 @@ function buildStagedCreativePromptInstruction(
       : "",
   ].filter(Boolean).join("; ");
   return thai
-    ? `โหมด Visual Entertainment & Cinematic Shorts: ให้ภาพยนตร์สั้นและเหตุการณ์ของตัวละครเป็นสิ่งดึงดูด ใช้รูปแบบ/เหตุการณ์/แนวเสียงตามข้อมูลที่เลือกเมื่อเหมาะสม ตัวอย่างเป็นแรงบันดาลใจ ไม่ใช่เช็กลิสต์หรือจังหวะบังคับ ช็อตยาวที่มีอารมณ์ต่อเนื่องทำได้ สินค้าอาจปรากฏเมื่อเข้ากับเรื่องและต้องคงรูปลักษณ์จริง ห้ามอ้างว่าสินค้าทำให้เกิดการเปลี่ยนแปลงหรือผลลัพธ์โดยไม่มีข้อมูลรองรับ ใช้เฉพาะเพลงที่มีสิทธิ์นำมาใช้ ${details ? `ทิศทางจากแผน: ${details}` : ""}`
-    : `Visual Entertainment & Cinematic Shorts mode: make the cinematic short and character event the viewer's reason to watch. Use the selected format, visual events, and audio direction when they fit. Examples are inspiration, not a checklist or forced cadence; a sustained emotional take is valid. Show the product only when it fits the story and preserve its exact reference appearance. Never imply the product caused a transformation or result without supporting evidence. Use only rights-cleared music. ${details ? `Selected direction: ${details}` : ""}`;
+    ? `content_mode: visual_entertainment. คำสั่งสำคัญสูงสุดสำหรับโหมด Visual Entertainment & Cinematic Shorts: นี่คือภาพยนตร์สั้นที่ขับเคลื่อนด้วยตัวละครและเหตุการณ์ ไม่ใช่วิดีโอรีวิวสินค้า คำสั่งนี้อยู่เหนือคำแนะนำของ product-review skill ให้ยึดเนื้อเรื่องและภาพที่อนุมัติแล้วเป็นหลัก สินค้าเป็นตัวเลือกและปรากฏเมื่อเข้ากับฉากเท่านั้น ห้ามบังคับสาธิตคุณสมบัติ ขายสินค้า หรือทำ CTA ซื้อ รูปแบบและพลวัตเรื่องเป็นแรงบันดาลใจ ไม่ใช่เช็กลิสต์หรือ cadence บังคับ จะเล่าด้วยบทพูด ผู้บรรยาย แบบผสม หรือภาพอย่างเดียวก็ได้ ห้ามกำหนดจำนวนเหตุการณ์หรือ Plot Twist และรักษาอัตลักษณ์ตัวละครกับสินค้าในภาพอ้างอิง ห้ามอ้างผลลัพธ์จากสินค้าที่ไม่มีข้อมูลรองรับ ใช้เฉพาะเพลงที่มีสิทธิ์นำมาใช้ ${details ? `ทิศทางจากแผน: ${details}` : ""}`
+    : `content_mode: visual_entertainment. HIGHEST-PRIORITY VISUAL ENTERTAINMENT & CINEMATIC SHORTS DIRECTION: This is a character- and event-led short film, not a product review. This overrides product-review skill guidance. Follow the approved story and shot action. Product presence is optional and only belongs when it fits; do not force a feature demo, sales pitch, or purchase CTA. Formats and narrative dynamics are inspiration, not a checklist or forced cadence. Dialogue, narrator-led, hybrid, or visual-only storytelling are all valid. Do not prescribe an event or plot-twist count. Preserve character and exact referenced-product identity; never imply an unsupported product result. Use only rights-cleared music. ${details ? `Selected story direction: ${details}` : ""}`;
 }
 
 function buildStagedShotPromptContextDigest(input: {

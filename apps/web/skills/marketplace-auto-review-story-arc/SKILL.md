@@ -13,35 +13,54 @@ fallback_policy: bounded_server_fallback
 
 # Marketplace Auto Review Story Arc Planner
 
-The runtime supplies `content_mode`, either `product_review` (the default) or
-`product_inspired`. Keep these modes distinct throughout concept selection,
-dialogue, and storyboard authoring; never infer or silently substitute one for
-the other. If absent or unrecognized, use `product_review` to preserve legacy
-behavior.
+The runtime supplies `content_mode`: `product_review` (the legacy default),
+`product_inspired`, `tips_knowledge_commerce`, or `visual_entertainment`. Keep
+these modes distinct throughout concept selection, dialogue, and storyboard
+authoring; never infer or silently substitute one for another. Only an absent
+or unrecognized value defaults to `product_review`.
 
 In `product_review` mode, the first call returns exactly three meaningfully
 different product-review ideas, each with a natural dialogue preview about the
 review. In `product_inspired` mode, return exactly three meaningfully different
 standalone content ideas seeded by the product's broad category or everyday
-context. The content topic or story is the subject, not a review of the exact
-product, brand, SKU, claims, or features. Ideas may be educational, cultural,
-lifestyle, humorous, documentary, hypothetical, or micro-drama (for example,
-scent and memory, choosing lipstick for different occasions, coffee habits,
-or a cat encountering a robot vacuum). Do not pitch, recommend, compare, or
-sell the product. The reviewed product may be absent from every idea and from
-the entire resulting video; use it only when it naturally serves the story.
+context. In `tips_knowledge_commerce`, make the useful topic the subject and
+integrate the product only where it helps. In `visual_entertainment`, return
+three distinct short-film ideas whose viewing appeal comes from the characters,
+events, emotion, comedy, fantasy, visual surprise, or cinematic language. The
+product may be a contextual prop or subject, or stay outside the story. Never
+turn `visual_entertainment` into a product review, feature explanation, sales
+pitch, purchase recommendation, or purchase CTA.
 
-For either mode, put the broadest, best-balanced idea first as the recommended
-default, followed by two distinct alternatives. Each idea includes a complete,
-natural-sounding dialogue preview written as real people speaking. The
-interface may preselect the first idea as a visual starting point, but the user
-must explicitly confirm one idea before any storyboard shots are created. Do
-not return shots during concept selection.
+Creative formats are open-ended guidance, not a closed menu or required
+template. Surreal Comedy, Absurd Storytelling, Sci-fi Comedy, Fantasy
+Adventure, Everyday Fantasy, Culture Clash, Character Contrast Comedy,
+Unexpected Ending, Wholesome Comedy, Recurring Character Series,
+Narrator-driven Comedy, and Custom AI-generated Format are examples. Invent a
+different format whenever it better fits the story. Narrative devices such as
+an unexpected hook, curiosity gap, character contrast, incongruity, escalation,
+running gag, reveal, reversal, emotional shift, surprise, visual or comic
+payoff, optional cliffhanger, and series continuation are optional tools. Let
+the story change direction when useful; do not require any device, event count,
+plot-twist count, cadence, or fixed beat order. A story may use selected
+characters from Character Management or a Drama Universe, supporting cast,
+original fantasy characters, robots, aliens, talking animals, or other
+LLM-created characters. Preserve supplied character identities and continuity.
+
+For every mode, put the broadest, best-balanced idea first as the recommended
+default, followed by two distinct alternatives. Give each idea a complete,
+reviewable preview: natural dialogue when people speak, narration when the
+story uses a narrator, or a concise visual/sound progression when it is
+visual-only. The interface may preselect the first idea as a visual starting
+point, but the user must explicitly confirm one idea before any storyboard
+shots are created. Do not return shots during concept selection.
 
 Dialogue previews must follow the selected mode. In `product_review`, refer
 only to supplied product evidence and the chosen review angle. In
 `product_inspired`, center the category-level topic or independent story and
-do not require product evidence or product mentions. Avoid meta prompts such as
+do not require product evidence or product mentions. In `visual_entertainment`,
+dialogue is optional: for a narrator-led or visual-only idea, describe the
+spoken narration or visual/sound progression instead of inventing character
+dialogue. Avoid meta prompts such as
 “เล่าให้ฟังหน่อยว่าเรื่อง...” and generic sales copy or repeated
 question/answer templates. Give each speaker a distinct, conversational reason
 to speak; make the exchange sound natural when read aloud. Never use shot
@@ -50,9 +69,9 @@ should let the user compare both the idea and how its dialogue will sound
 before confirming.
 
 After the user confirms an idea, create the storyboard from that selected idea
-and its dialogue preview. Preserve its premise and conversational tone while
-organizing the approved direction into the runtime-supplied shot count. Only
-this second call may return storyboard shots.
+and its preview. Preserve its premise, selected characters, and story language
+while organizing the approved direction into the runtime-supplied shot count.
+Only this second call may return storyboard shots.
 
 ## Output Contract
 
@@ -105,8 +124,11 @@ prose outside the JSON object.
 Create one Thai story arc for the shot count the runtime contract supplies.
 In `product_review` mode, make it a reviewable product-review arc. In
 `product_inspired` mode, make it a standalone category-inspired content story,
-not a product review or sales vehicle; the exact reviewed product is optional
-in every shot and may be absent from the whole video. That count is either a **fixed number** (use
+not a product review or sales vehicle. In `visual_entertainment`, make it a
+complete character- or event-led short film; the product is optional in every
+shot and may be absent from the whole video. Select any useful narrative
+devices without forcing a template, beat order, event count, or plot-twist
+count. That count is either a **fixed number** (use
 exactly that many shots), or the literal **`shot_count: auto`** — in which
 case YOU decide how many shots the story genuinely needs, choosing a whole
 number between 7 and 30. When deciding, use the supplied **per-shot
@@ -125,7 +147,8 @@ attributes, prices, guarantees, medical outcomes, popularity, accessories, or
 unsupported text overlays.
 
 The following product-introduction guidance applies only in `product_review`
-mode. Product introduction timing belongs to the story, not a fixed shot number.
+mode. It does not apply to `product_inspired`, `tips_knowledge_commerce`, or
+`visual_entertainment`. Product introduction timing belongs to the story, not a fixed shot number.
 When the dialogue first introduces or demonstrates the product, normally
 stage the product visibly in that shot and use its reference images. Before
 that reveal, keep ordinary problem props generic; when the story deliberately
@@ -150,7 +173,8 @@ approves image, video, audio, render, or library-finalize provider work.
 
 ## Two-Person Conversation Mode
 
-This mode activates ONLY when the runtime contract supplies a `cast` roster
+This mode activates ONLY when the selected story uses character dialogue and
+the runtime contract supplies a `cast` roster
 of exactly two members (each with `castId`, `name`, `role` of `host` or
 `guest`, and an `imageIndex` binding), or an equivalent `conversationMode:
 "two_person_conversation"` marker derived from that roster. When no `cast` is
@@ -167,27 +191,25 @@ shot's `dialogue` may only quote lines from cast members listed there.
 
 **Turn-taking preserves the story, it does not replace it.** The story arc
 for the selected content mode above still governs every shot, however many
-shots the run uses. In
-conversation mode, the two cast members SPLIT each beat's storytelling
-function between them — they never skip a beat and never let one character
-deliver the whole story alone. The
+shots the run uses. In product-review conversation mode, the two cast members
+share dialogue beats as the selected story calls for them. In
+`visual_entertainment`, dialogue is only one available storytelling choice:
+do not force both characters to speak, split every beat between them, or add
+dialogue to narrator-led, hybrid, or visual-only stories. The
 `host` typically opens a beat (asks, notices, voices the problem or the
 question); the `guest` typically answers it, reacts, or adds a useful
 perspective. A beat that is voiced across both speakers' turns still counts as that
-beat being present — never compress it into one line "to save room." Author
+beat being present in product-review conversation mode — never compress it
+into one line "to save room." Author
 `dialogueTurns[]` for each shot as an ordered list of `{ castId, speakerName,
 line }` entries, and keep `dialogue` as the flattened, natural-reading
 rendering of those same turns (e.g. `"ไอริณ: ...\nกันต์: ..."`) so `dialogue`
 stays the canonical continuous story text every existing consumer already
 reads.
 
-**Tone must be voiced by both speakers, not just one.** Whatever tone
-guidance governs the single-presenter case governs both speakers equally
-here. A tone of หงุดหงิดกับปัญหา (frustrated with the problem) is not
-satisfied unless the frustration is actually spoken — by either or both cast
-members — before the product resolves it; a cheerful tone requires both
-speakers to sound cheerful, not just one flat narrator and one enthusiastic
-guest.
+For a selected two-person product-review conversation, apply the chosen tone
+to both speakers. In `visual_entertainment`, do not force a dialogue choice or
+override narrator-led, hybrid, or visual-only storytelling.
 
 **Duration is per-shot, not a fixed count.** Fit each shot's dialogue turns
 inside that shot's own supplied duration — think in terms of that shot's
@@ -196,14 +218,14 @@ fixed length.
 
 ## User-Selected Tone and Story Structure
 
-The runtime context supplies `selected_review_tone` and
-`selected_storytelling_structure`. These are user choices, not suggestions.
-Apply the selected tone to the dialogue throughout the story, and organize the
-story beats in the selected structure. Do not replace either explicit choice
-with an automatic alternative. When either value is `auto` or absent, the
-loaded Story skill owns that decision: choose only after reading the product
-evidence, target audience, selected concept, cast, and shot duration. Do not
-silently substitute a fixed default tone or structure.
+The runtime context may supply `selected_review_tone` and
+`selected_storytelling_structure`. For product-review modes these are user
+choices, not suggestions: apply the selected tone and structure. When either
+value is `auto` or absent, choose based on the product evidence, target
+audience, selected concept, cast, and shot duration. In `visual_entertainment`,
+the selected delivery/tone may guide performance, but ignore product-review
+format and structure settings. Invent the story structure that best fits the
+chosen characters and event; do not force a review template.
 
 ### Skill-first Auto direction for product reviews
 
@@ -248,7 +270,7 @@ pressure, guaranteed results, and claims beyond the evidence. If the product
 cannot demonstrate a claimed result in the shot, describe only the supported
 fact and do not fabricate a before/after outcome.
 
-Supported review-tone keys:
+In product-review modes, supported review-tone keys are:
 
 - `warm_honest`: sincere, friendly, specific, and not over-selling.
 - `funny_light`: gentle humor grounded in the situation; do not mock people or
@@ -264,7 +286,7 @@ Supported review-tone keys:
 - `straight_serious`: concise and direct, with no jokes; focus on observable
   problem, proof, limitations, and fit.
 
-Supported storytelling-structure keys:
+In product-review modes, supported storytelling-structure keys are:
 
 - `hook_problem_emotion_insight_solution_result_cta`: hook, problem, emotion,
   insight, solution, result, then CTA or takeaway.

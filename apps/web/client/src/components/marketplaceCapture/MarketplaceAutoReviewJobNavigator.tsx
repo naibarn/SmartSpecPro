@@ -108,6 +108,8 @@ function runContentModePresentation(run: MarketplaceAutoReviewJobSummary): {
       return { label: "โหมด Content จากสินค้า", color: "cyan" };
     case "tips_knowledge_commerce":
       return { label: "โหมด Tips & Knowledge", color: "green" };
+    case "visual_entertainment":
+      return { label: "Visual Entertainment", color: "cyan" };
     default:
       return { label: "โหมดรีวิวสินค้า", color: "purple" };
   }
@@ -778,7 +780,9 @@ export function MarketplaceAutoReviewJobNavigator({
         <h2
           className={`mt-2 text-base font-semibold ${isLight ? "text-slate-900" : "text-white"}`}
         >
-          {allProducts ? "งาน Review ทั้งหมด" : "งาน Review ของสินค้า"}
+          {allProducts
+            ? "งานสร้างคอนเทนต์ทั้งหมด"
+            : "งานสร้างคอนเทนต์ของสินค้านี้"}
         </h2>
         <p
           className={`mt-1 line-clamp-2 text-xs leading-5 ${isLight ? "text-slate-600" : "text-slate-400"}`}
@@ -873,7 +877,7 @@ export function MarketplaceAutoReviewJobNavigator({
 
       <nav
         className="min-h-0 flex-1 overflow-y-auto p-3"
-        aria-label="รายการ Job Review"
+        aria-label="รายการงานสร้างคอนเทนต์"
       >
         {loading && visibleRuns.length === 0 ? (
           <p
@@ -895,8 +899,8 @@ export function MarketplaceAutoReviewJobNavigator({
             className={`rounded-lg border border-dashed p-4 text-center text-xs leading-5 ${isLight ? "border-slate-300 bg-slate-50 text-slate-500" : "border-white/15 bg-white/5 text-slate-400"}`}
           >
             {allProducts
-              ? "ไม่พบ Job Review ที่ตรงกับตัวกรอง"
-              : "ยังไม่มี Job Review สำหรับสินค้านี้"}
+              ? "ไม่พบงานที่ตรงกับตัวกรอง"
+              : "ยังไม่มีงานสร้างคอนเทนต์สำหรับสินค้านี้"}
           </p>
         ) : null}
         <ul className="space-y-2">

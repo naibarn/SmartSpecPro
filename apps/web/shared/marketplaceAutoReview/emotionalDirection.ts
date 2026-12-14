@@ -221,6 +221,7 @@ export function normalizeEmotionalDirectionConfig(
 }
 
 function guessAutoEmotion(input: {
+  contentMode?: MarketplaceAutoReviewContentMode;
   productName?: string;
   description?: string;
   reviewTone?: string | null;
@@ -234,6 +235,9 @@ function guessAutoEmotion(input: {
     );
     return ids[hash % ids.length]!;
   };
+  if (input.contentMode === "visual_entertainment") {
+    return choose(["curiosity", "unexpected_discovery", "playful", "intriguing", "fascinated"]);
+  }
   if (/น้ำหอม|perfume|fragrance/.test(source)) return choose(["sophisticated", "intriguing", "fascinated"]);
   if (/เครื่องประดับ|jewelry|นาฬิกา|watch/.test(source)) return choose(["sophisticated", "fascinated", "admiration"]);
   if (/เครื่องสำอาง|cosmetic|makeup|เมคอัพ/.test(source)) return choose(["discovery", "insider_recommendation", "delight"]);
@@ -251,6 +255,7 @@ function guessAutoEmotion(input: {
 
 export function resolveEmotionalDirectionBestEffort(input: {
   config?: unknown;
+  contentMode?: unknown;
   reviewTone?: string | null;
   storytellingStructure?: string | null;
   productName?: string;
@@ -260,9 +265,10 @@ export function resolveEmotionalDirectionBestEffort(input: {
   try {
     const config = normalizeEmotionalDirectionConfig(input.config);
     if (!config) return undefined;
+    const contentMode = normalizeMarketplaceAutoReviewContentMode(input.contentMode);
     const primaryEmotion = config.primaryEmotion && config.primaryEmotion !== "auto"
       ? config.primaryEmotion
-      : guessAutoEmotion(input);
+      : guessAutoEmotion({ ...input, contentMode });
     return {
       ...config,
       primaryEmotion,
@@ -291,6 +297,7 @@ const ROLE_EMOTIONS: Record<MarketplaceAutoReviewSceneDirection["role"], Marketp
 export function assignSceneEmotionalDirectionsBestEffort(input: {
   shots: Array<{ shotId: number; title?: string; storySummary?: string; visualSummary?: string }>;
   config?: unknown;
+  contentMode?: MarketplaceAutoReviewContentMode;
   reviewTone?: string | null;
   storytellingStructure?: string | null;
   productName?: string;
@@ -306,12 +313,21 @@ export function assignSceneEmotionalDirectionsBestEffort(input: {
     const arc = resolved.emotionalArc === "single" ? "single" : resolved.emotionalArc ?? "scene_based";
     return input.shots.flatMap((shot, index) => {
       if (!Number.isSafeInteger(shot.shotId) || shot.shotId < 1) return [];
-      const role = sceneRole(index, input.shots.length, `${shot.title ?? ""} ${shot.storySummary ?? ""}`);
+      const isVisualEntertainment = input.contentMode === "visual_entertainment";
+      const role = isVisualEntertainment
+        ? index === 0
+          ? "hook"
+          : "story"
+        : sceneRole(index, input.shots.length, `${shot.title ?? ""} ${shot.storySummary ?? ""}`);
       let emotion = resolved.primaryEmotion as MarketplaceAutoReviewEmotionId;
       if (arc !== "single" && role !== "hook" && role !== "story" && role !== "cta") {
         emotion = ROLE_EMOTIONS[role];
       }
-      if (role === "cta" && secondary) emotion = secondary;
+      if (
+        secondary &&
+        (role === "cta" ||
+          (isVisualEntertainment && index === input.shots.length - 1))
+      ) emotion = secondary;
       const emotionLabel = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === emotion)?.label ?? emotion;
       const progress = input.shots.length <= 1 ? 0 : index / (input.shots.length - 1);
       const arcIntensity = arc === "build"
@@ -322,7 +338,7 @@ export function assignSceneEmotionalDirectionsBestEffort(input: {
       const intensity = typeof resolved.intensity === "number"
         ? resolved.intensity
         : arcIntensity;
-      const hint = `อารมณ์${emotionLabel}: ${role === "demo" ? "แสดงการสาธิตตามข้อมูลที่มีและใช้ท่าทางพอดี" : role === "cta" ? "ชวนพิจารณาอย่างจริงใจ ไม่กดดัน" : "ถ่ายทอดอย่างเป็นธรรมชาติและยึดรายละเอียดสินค้าที่มี"}${typeof intensity === "number" ? `; พลังการแสดงประมาณ ${intensity}/100` : ""}${resolved.deliveryStyle ? `; วิธีเล่า ${resolved.deliveryStyle}` : ""}`;
+      const hint = `อารมณ์${emotionLabel}: ${isVisualEntertainment ? "ถ่ายทอดอารมณ์ของตัวละครและเหตุการณ์ โดยไม่บังคับให้พูดถึงหรือสาธิตสินค้า" : role === "demo" ? "แสดงการสาธิตตามข้อมูลที่มีและใช้ท่าทางพอดี" : role === "cta" ? "ชวนพิจารณาอย่างจริงใจ ไม่กดดัน" : "ถ่ายทอดอย่างเป็นธรรมชาติและยึดรายละเอียดสินค้าที่มี"}${typeof intensity === "number" ? `; พลังการแสดงประมาณ ${intensity}/100` : ""}${resolved.deliveryStyle ? `; วิธีเล่า ${resolved.deliveryStyle}` : ""}`;
       return [{ shotId: shot.shotId, role, emotion, ...(typeof intensity === "number" ? { intensity } : {}), ...(resolved.deliveryStyle ? { deliveryStyle: resolved.deliveryStyle } : {}), hint: `${hint}; สีหน้าและสายตาสอดคล้องกับอารมณ์ ใช้ท่าทางเล็กน้อยตามการกระทำที่วางไว้` }];
     });
   } catch {
@@ -360,7 +376,11 @@ export function buildEmotionalDirectionStoryHintBestEffort(input: {
       contentMode: input.contentMode,
       legacyEmotionalDirection: input.config,
     });
-    if (!direction && contentMode !== "product_inspired") return undefined;
+    if (
+      !direction &&
+      contentMode !== "product_inspired" &&
+      contentMode !== "visual_entertainment"
+    ) return undefined;
     const primary = direction
       ? MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === direction.primaryEmotion)
       : undefined;
@@ -371,6 +391,9 @@ export function buildEmotionalDirectionStoryHintBestEffort(input: {
       ...(contentMode === "product_inspired"
         ? ["product-inspired content: use the product/category as a creative seed for an engaging standalone story or useful topic; no sales pitch; product appearance and mention are optional per scene"]
         : []),
+      ...(contentMode === "visual_entertainment"
+        ? ["visual entertainment: character- and event-led story; product presence is optional and is never the reason for the story"]
+        : []),
       ...(direction ? [`optional emotional direction: primary=${primary?.label ?? "natural"}`] : []),
       ...(secondary ? [`secondary=${secondary.label}`] : []),
       ...(direction?.deliveryStyle ? [`delivery=${direction.deliveryStyle}`] : []),
@@ -378,8 +401,8 @@ export function buildEmotionalDirectionStoryHintBestEffort(input: {
       ...(input.storytellingStructure ? [`fit the existing story structure (${input.storytellingStructure})`] : []),
     ];
     const groundingDirection =
-      contentMode === "product_inspired"
-        ? "Keep the independent content topic central; use supplied product facts only if the product is mentioned, and preserve the existing output contract."
+      contentMode === "product_inspired" || contentMode === "visual_entertainment"
+        ? "Keep the story or content topic central; ground any product facts only if the product is mentioned, and preserve the existing output contract."
         : "Keep dialogue natural, grounded in supplied product facts, and preserve the existing output contract.";
     return `${parts.join("; ")}. Treat as a creative suggestion only; ${groundingDirection}`.slice(0, 420);
   } catch {
