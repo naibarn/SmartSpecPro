@@ -168,7 +168,12 @@ function attachTrustedCreativeContext(input: {
 
 function isVisualOnlyNarration(value: unknown): boolean {
   return typeof value === "string" &&
-    /visual[\s_-]*only|dialogue[\s_-]*free|silent|ไม่มีบทพูด|เล่าผ่านภาพ/i.test(value);
+    /visual[\s_-]*only|dialogue[\s_-]*free|silent|ไม่มีบทพูด|เล่าผ่านภาพ|เล่าด้วยภาพ(?:เงียบ|อย่างเดียว)?/i.test(value);
+}
+
+function explicitlyRequestsVisualOnlyStory(value: unknown): boolean {
+  return typeof value === "string" &&
+    /visual[\s_-]*only|dialogue[\s_-]*free|no\s+(?:spoken\s+)?dialogue|silent(?:\s+(?:story|short|film|visual))?|ไม่มีบทพูด|เล่าผ่านภาพ|เล่าด้วยภาพ(?:เงียบ|อย่างเดียว)?/i.test(value);
 }
 
 function stagedCreativePromptLines(
@@ -2757,8 +2762,14 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     ? `shot_count: auto; allowed range: 2-18; shot duration: ${shotDurationSeconds} seconds`
     : `shot_count: ${fixedShotCount}; shot duration: ${shotDurationSeconds} seconds`;
 
+  const selectedConceptDialogueDraft = clean(input.selectedConcept?.dialogueDraft);
+  const selectedConceptRequestsSpokenDialogue = Boolean(
+    selectedConceptDialogueDraft &&
+      !explicitlyRequestsVisualOnlyStory(input.selectedConcept?.dialoguePreview) &&
+      !explicitlyRequestsVisualOnlyStory(input.previousStorySummary)
+  );
   const selectedConceptInstruction = input.selectedConcept
-    ? `\nแนวคิดที่ผู้ใช้เลือกไว้ (ต้องใช้เป็นแนวทางหลัก): ${JSON.stringify(input.selectedConcept)}`
+    ? `\nแนวคิดที่ผู้ใช้เลือกไว้ (ต้องใช้เป็นแนวทางหลัก): ${JSON.stringify(input.selectedConcept)}${selectedConceptRequestsSpokenDialogue ? "\nThe selected concept includes a spoken-dialogue draft. Preserve its spoken-audio intent in the storyboard and adapt the dialogue naturally to the scenes. Do not turn this selected concept into a visual-only story unless the user explicitly requests silence." : ""}`
     : "";
   const usedReviewConcepts = input.conceptsOnly ? input.usedReviewConcepts ?? [] : [];
   const priorConceptSuggestions = input.conceptsOnly
@@ -3138,13 +3149,9 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
             : {}),
         })
       );
-      const creativeMetadata = attachTrustedCreativeContext({
-        metadata: normalizeStagedCreativeMetadata(llmRes.data.creativeMetadata),
-        cast: input.cast,
-        durationSeconds: shotDurationSeconds * generatedShots.length,
-        pageDnaSnapshotId: input.pageDnaSnapshotId ?? undefined,
-        experimentId: input.experimentId ?? undefined,
-      });
+      const normalizedCreativeMetadata = normalizeStagedCreativeMetadata(
+        llmRes.data.creativeMetadata
+      );
       const requestedSelectedConceptId = clean(
         input.selectedConcept?.conceptId ?? llmRes.data.selectedConceptId
       );
@@ -3156,6 +3163,36 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       const selectedOption = generatedConceptOptions.find(
         option => option.conceptId === selectedConceptId
       );
+      const selectedOptionDialogueDraft = clean(selectedOption?.dialogueDraft);
+      const selectedOptionDialoguePreview = clean(selectedOption?.dialoguePreview);
+      const selectedOptionPreviewTurns = parseStagedDialogueTurns(
+        selectedOptionDialoguePreview,
+        input.cast
+      );
+      const selectedOptionExplicitlyRequestsSilence =
+        explicitlyRequestsVisualOnlyStory(selectedOptionDialoguePreview) ||
+        explicitlyRequestsVisualOnlyStory(input.previousStorySummary);
+      const selectedOptionRequestsSpokenDialogue =
+        !selectedOptionExplicitlyRequestsSilence &&
+        Boolean(selectedOptionDialogueDraft || selectedOptionPreviewTurns?.length);
+      const preserveSelectedSpokenDialogue =
+        selectedConceptRequestsSpokenDialogue || selectedOptionRequestsSpokenDialogue;
+      const selectedDialogueFallbackDraft =
+        selectedConceptDialogueDraft ||
+        selectedOptionDialogueDraft ||
+        (selectedOptionPreviewTurns?.length ? selectedOptionDialoguePreview : "");
+      const selectedCreativeMetadata =
+        preserveSelectedSpokenDialogue &&
+        isVisualOnlyNarration(normalizedCreativeMetadata?.narrationMode)
+          ? { ...normalizedCreativeMetadata, narrationMode: "character_dialogue" }
+          : normalizedCreativeMetadata;
+      const creativeMetadata = attachTrustedCreativeContext({
+        metadata: selectedCreativeMetadata,
+        cast: input.cast,
+        durationSeconds: shotDurationSeconds * generatedShots.length,
+        pageDnaSnapshotId: input.pageDnaSnapshotId ?? undefined,
+        experimentId: input.experimentId ?? undefined,
+      });
       if (input.selectedConcept && selectedConceptId !== input.selectedConcept.conceptId) {
         throw new Error("STAGED_STORY_PLAN_SELECTED_CONCEPT_NOT_RETURNED");
       }
@@ -3322,6 +3359,41 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
           ...(supportingBeats.length > 0 ? { supportingBeats } : {}),
         };
       });
+
+      if (
+        preserveSelectedSpokenDialogue &&
+        shots.every(shot => !clean(shot.dialogue)) &&
+        selectedDialogueFallbackDraft
+      ) {
+        const fallbackTurn = parseStagedDialogueTurns(
+          selectedDialogueFallbackDraft,
+          input.cast
+        )?.find(turn =>
+          activeCast.some(member => member.castId === turn.castId) &&
+          !isStagedCastMemberMinor(castById.get(turn.castId)!) &&
+          clean(turn.line).length <= 320
+        );
+        if (fallbackTurn) {
+          const matchingShotIndex = shots.findIndex(shot =>
+            shot.castInShot?.includes(fallbackTurn.castId)
+          );
+          const fallbackShotIndex = matchingShotIndex >= 0 ? matchingShotIndex : 0;
+          const fallbackShot = shots[fallbackShotIndex]!;
+          shots[fallbackShotIndex] = {
+            ...fallbackShot,
+            dialogue: renderStagedDialogueFromTurns([fallbackTurn]),
+            dialogueTurns: [fallbackTurn],
+            castInShot: Array.from(new Set([
+              ...(fallbackShot.castInShot ?? []),
+              fallbackTurn.castId,
+            ])),
+          };
+          console.info(
+            "[generateStagedStoryArcPlanWithLLM] preserved selected concept dialogue",
+            { runId: input.runId, shotId: fallbackShotIndex + 1 }
+          );
+        }
+      }
 
       const { shots: enforcedShots } = enforceSupportingBeats({
         shots,
