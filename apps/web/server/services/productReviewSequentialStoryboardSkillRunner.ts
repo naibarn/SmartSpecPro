@@ -1057,7 +1057,7 @@ function buildStagedImageSafetyDirective(
     return true;
   });
   const lines = [
-    "NO TRADEMARK OR OFFICIAL-STORE LOCK: do not invent or show readable logos, trademarks, brand names, product/package text, store badges, signage, or claims such as Official Store/authorized seller. Preserve the reference package's exact non-text artwork, including label layout, color blocks, illustrations, patterns, and decorative graphics. Neutralize only logos/trademarks and readable words; do not erase the full label or simplify the package into a plain generic container. If such marks exist in a reference, alter only those marks or words to be unreadable; never invent replacements.",
+    "NO TRADEMARK OR OFFICIAL-STORE LOCK (ADDITIONS ONLY): preserve every existing visible product label, logo, trademark, brand name, package word, illustration, and printed mark exactly as shown in the reference, including wording, artwork, colors, layout, and placement. Never erase, neutralize, blur, make unreadable, cover, replace, move, or redesign any existing product/package mark. Add no logos, trademarks, brand names, product/package text, store badges, or signage absent from the exact referenced product/package, and never add separate retailer claims such as Official Store/authorized seller.",
   ];
   const productReferences = referenceManifest.filter(
     entry =>
@@ -1072,7 +1072,7 @@ function buildStagedImageSafetyDirective(
       .filter(entry => entry.index !== primaryProduct.index)
       .map(entry => `@Image${entry.index}`);
     lines.push(
-      `EXACT PRODUCT IDENTITY LOCK: whenever the product is visible, reproduce the exact same physical item shown in @Image${primaryProduct.index}, not merely another item in the same category. Preserve its silhouette, overall proportions, component count and arrangement, distinctive geometry, material, and colors. ${alternateViews.length > 0 ? `${alternateViews.join(", ")} are alternate views of this same item and may only clarify its appearance. ` : ""}Do not substitute, redesign, omit, or invent product parts, attachments, accessories, or features. Character, scene, and approved-shot references never override product identity. Keep the item unbranded under the NO TRADEMARK OR OFFICIAL-STORE LOCK.`
+      `EXACT PRODUCT IDENTITY LOCK: whenever the product is visible, reproduce the exact same physical item shown in @Image${primaryProduct.index}, not merely another item in the same category. Preserve its silhouette, overall proportions, component count and arrangement, distinctive geometry, material, and colors. ${alternateViews.length > 0 ? `${alternateViews.join(", ")} are alternate views of this same item and may only clarify its appearance. ` : ""}Do not substitute, redesign, omit, or invent product parts, attachments, accessories, or features. Character, scene, and approved-shot references never override product identity. Preserve its existing visible label, brand name, logo, package artwork, and printed marks exactly as shown in the product reference. Add no branding or marks absent from that reference.`
     );
   }
   if (people.length > 0) {
