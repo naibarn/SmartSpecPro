@@ -1740,7 +1740,7 @@ export function buildStagedImagePrompt(input: {
 
   if (thai) {
     const refLines = hasProduct
-      ? [`ใช้ ${productTags} เป็นภาพอ้างอิงหลักของสินค้า โดยรักษารูปร่าง สี วัสดุ ฉลาก และสัดส่วนตามหลักฐานทุกประการ`]
+      ? [`ใช้ ${productTags} เป็นภาพอ้างอิงหลักของสินค้า โดยรักษารูปร่าง สี วัสดุ ฉลาก โลโก้ ลายพิมพ์ และสัดส่วนตามภาพเดิมทุกประการ ห้ามลบ ทำให้ว่าง บัง เบลอ ย้าย หรือออกแบบฉลาก/เครื่องหมายที่มีอยู่ใหม่; ข้อห้ามข้อความใช้เฉพาะข้อความหรือกราฟิกซ้อนที่เพิ่มขึ้นใหม่`]
       : ["ช็อตนี้ยังไม่เห็นสินค้าจริง ให้แสดงเฉพาะพร็อพทั่วไปตามทิศทางภาพ ห้ามแทนพร็อพด้วยสินค้าจากภาพอ้างอิง"];
     if (hasCharacter) {
       refLines.push(
@@ -1806,7 +1806,7 @@ export function buildStagedImagePrompt(input: {
       ...(minorNamesInShot.length > 0
         ? [`ความปลอดภัยตัวละคร: ${minorNamesInShot.join(", ")} อายุต่ำกว่า 18 ปี เป็นตัวประกอบเงียบเท่านั้น ต้องปิดปาก ไม่มีบทพูดหรือการขยับปาก และห้ามสัมผัสหรือใช้สินค้า ให้มีผู้ใหญ่กำกับอยู่ในฉากเดียวกัน`]
         : []),
-      "ห้ามเพิ่มอุปกรณ์ คุณสมบัติ คำกล่าวอ้าง ราคา ข้อความ ป้าย โลโก้ ลายน้ำ หรือ UI ของ marketplace ที่ไม่มีหลักฐาน",
+      "ห้ามเพิ่มอุปกรณ์ คุณสมบัติ คำกล่าวอ้าง ราคา ข้อความซ้อน ป้าย โลโก้ ลายน้ำ หรือ UI ของ marketplace ที่ไม่มีหลักฐาน; ต้องคงฉลากและข้อความที่พิมพ์อยู่บนสินค้าเดิมตามภาพอ้างอิง",
       hasProduct
         ? "ต้องเห็นสินค้าอย่างชัดเจน ภาพสมจริง อัตราส่วน 9:16 และห้ามแสดงบทพูดเป็นข้อความบนภาพ"
         : "ภาพสมจริง อัตราส่วน 9:16 และห้ามแสดงบทพูดเป็นข้อความบนภาพ",
@@ -1819,7 +1819,7 @@ export function buildStagedImagePrompt(input: {
   }
 
   const refLinesEng = hasProduct
-    ? [`Use ${productTags} as the primary product reference and preserve the product's visible shape, color, materials, labels, and proportions exactly.`]
+    ? [`Use ${productTags} as the primary product reference and preserve the product's visible shape, color, materials, labels, logos, printed artwork, and proportions exactly. Never remove, blank, cover, blur, move, or redesign existing product marks; the no-text rule applies only to new overlays.`]
     : ["No product reference applies to this shot. Show only the generic prop described in the visual direction; do not replace it with the attached product."];
   if (hasCharacter) {
     refLinesEng.push(
@@ -1908,7 +1908,7 @@ export function buildStagedImagePrompt(input: {
     ...(minorNamesInShot.length > 0
       ? [`Character safety: ${minorNamesInShot.join(", ")} are under 18 and may only appear as silent supporting characters. Keep their mouths closed, give them no dialogue or lip movement, do not show them touching or using the product, and include adult supervision in the same frame.`]
       : []),
-    "Photorealistic cinematic image, vertical 9:16. Do not invent accessories, claims, text, price, badges, logos, watermarks, or marketplace UI.",
+    "Photorealistic cinematic image, vertical 9:16. Do not invent accessories, claims, added text, price, badges, logos, watermarks, or marketplace UI. Preserve all existing product labels and printed marks from the reference.",
     hasProduct
       ? "Keep the product recognizable when it is in this frame; do not make it the hero object unless the story calls for that. Do not render dialogue as on-screen text."
       : "Do not show the specific product; do not render the dialogue as on-screen text.",
