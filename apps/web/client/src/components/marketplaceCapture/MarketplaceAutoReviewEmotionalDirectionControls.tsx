@@ -39,10 +39,26 @@ const emotionOptions = [
 ];
 
 const contentModeOptions = [
-  { value: "product_review", label: "โหมดรีวิวสินค้า (Product Review)" },
-  { value: "product_inspired", label: "โหมด Content จากสินค้า (Product-Inspired)" },
-  { value: "tips_knowledge_commerce", label: "เคล็ดลับและเรื่องน่ารู้พร้อมแนะนำสินค้า (Tips & Knowledge Commerce)" },
-  { value: "visual_entertainment", label: "Visual Entertainment & Cinematic Shorts" },
+  {
+    value: "product_review",
+    th: "โหมดรีวิวสินค้า (Product Review)",
+    en: "Product Review",
+  },
+  {
+    value: "product_inspired",
+    th: "โหมด Content จากสินค้า (Product-Inspired)",
+    en: "Product-Inspired Content",
+  },
+  {
+    value: "tips_knowledge_commerce",
+    th: "เคล็ดลับและเรื่องน่ารู้พร้อมแนะนำสินค้า (Tips & Knowledge Commerce)",
+    en: "Tips & Knowledge Commerce",
+  },
+  {
+    value: "visual_entertainment",
+    th: "บันเทิงด้วยภาพและหนังสั้น",
+    en: "Visual Entertainment & Cinematic Shorts",
+  },
 ];
 
 const tipsSubtoneOptions = [
@@ -89,53 +105,140 @@ const arcOptions = [
   { value: "open_strong_then_soften", label: "เปิดแรงแล้วค่อยผ่อนลง" },
 ];
 
-const visualEntertainmentDeliveryOptions = [
-  { value: "auto", label: "ให้ AI เลือกตามตัวละครและฉาก" },
-  { value: "natural", label: "บทสนทนาธรรมชาติ" },
-  { value: "friend", label: "ตัวละครคุยกันเป็นกันเอง" },
-  { value: "storyteller", label: "ผู้บรรยายเล่าเรื่อง" },
-  { value: "professional_host", label: "ผู้บรรยายชัดเจน" },
-  { value: "creator_energy", label: "จังหวะสดใสและมีพลัง" },
-  { value: "premium_calm", label: "ผู้บรรยายสุขุมแบบภาพยนตร์" },
-];
-
-const visualEntertainmentArcOptions = [
-  { value: "auto", label: "ให้ AI ปรับตามเรื่อง" },
-  { value: "single", label: "คุมอารมณ์หลักให้ต่อเนื่อง" },
-  { value: "scene_based", label: "เปลี่ยนอารมณ์ตามฉาก" },
-  { value: "build", label: "ค่อย ๆ เพิ่มแรงลุ้น" },
-  { value: "open_strong_then_soften", label: "เปิดด้วยเหตุการณ์เด่นแล้วผ่อนลง" },
-];
-
-const visualEntertainmentEmotionAutoDescription =
-  "ให้ AI เลือกอารมณ์ตามตัวละคร เหตุการณ์ และจังหวะเรื่อง";
-
-const visualEntertainmentEmotionOptions = [
-  {
-    type: "section" as const,
-    title: "อัตโนมัติ",
-    options: [{ value: "auto", label: "ให้ AI เลือก", description: visualEntertainmentEmotionAutoDescription }],
+const VISUAL_ENTERTAINMENT_EMOTION_COPY_EN: Record<
+  string,
+  { group: string; label: string; description: string }
+> = {
+  funny_light: {
+    group: "Humor and playfulness",
+    label: "Lighthearted comedy",
+    description: "Use comic timing with the situation and character contrast.",
   },
-  ...MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS.map(group => ({
-    type: "section" as const,
-    title: group.title,
-    options: group.options.map(option => ({
-      value: option.id,
-      label: option.label,
-      description: option.description,
+  playful: {
+    group: "Humor and playfulness",
+    label: "Playful and rhythmic",
+    description: "Give the characters and events a natural, lively energy.",
+  },
+  curiosity: {
+    group: "Mystery and reversals",
+    label: "Curiosity",
+    description: "Raise a question through an event, then reveal the answer as the story unfolds.",
+  },
+  intriguing: {
+    group: "Mystery and reversals",
+    label: "Mysterious and compelling",
+    description: "Reveal story information and clues gradually.",
+  },
+  unexpected_discovery: {
+    group: "Mystery and reversals",
+    label: "Unexpected discovery",
+    description: "Create a discovery that surprises the character or audience.",
+  },
+  energetic_excited: {
+    group: "Adventure and suspense",
+    label: "Adventurous excitement",
+    description: "Bring energy to movement and important story events.",
+  },
+  straight_serious: {
+    group: "Adventure and suspense",
+    label: "Serious and suspenseful",
+    description: "Emphasize tension and the consequences of a character's choices.",
+  },
+  warm_honest: {
+    group: "Warmth and connection",
+    label: "Naturally warm",
+    description: "Make dialogue and relationships feel sincere.",
+  },
+  empathetic_soft: {
+    group: "Warmth and connection",
+    label: "Gentle and empathetic",
+    description: "Understand the characters' feelings and circumstances.",
+  },
+  relatable: {
+    group: "Warmth and connection",
+    label: "Relatable",
+    description: "Connect events to everyday life without forcing the connection.",
+  },
+  relief: {
+    group: "Warmth and connection",
+    label: "A comforting resolution",
+    description: "Move from a complication toward a satisfying release.",
+  },
+  delight: {
+    group: "Warmth and connection",
+    label: "Wonder and delight",
+    description: "Create a warm or memorable feeling through the events.",
+  },
+  thought_provoking: {
+    group: "Reflection",
+    label: "Thought-provoking",
+    description: "Offer a perspective or question without forcing drama.",
+  },
+};
+
+function visualEntertainmentEmotionOptionsFor(locale: "th" | "en") {
+  const isThai = locale === "th";
+  return [
+    {
+      type: "section" as const,
+      title: isThai ? "อัตโนมัติ" : "Automatic",
+      options: [
+        {
+          value: "auto",
+          label: isThai ? "ให้ AI เลือก" : "Let AI choose",
+          description: isThai
+            ? "ให้ AI เลือกอารมณ์ตามตัวละคร เหตุการณ์ และจังหวะเรื่อง"
+            : "Let AI choose an emotion that fits the characters, events, and pacing.",
+        },
+      ],
+    },
+    ...MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS.map(group => ({
+      type: "section" as const,
+      title: isThai
+        ? group.title
+        : VISUAL_ENTERTAINMENT_EMOTION_COPY_EN[group.options[0]?.id ?? ""]?.group ?? group.title,
+      options: group.options.map(option => ({
+        value: option.id,
+        label: isThai
+          ? option.label
+          : VISUAL_ENTERTAINMENT_EMOTION_COPY_EN[option.id]?.label ?? option.label,
+        description: isThai
+          ? option.description
+          : VISUAL_ENTERTAINMENT_EMOTION_COPY_EN[option.id]?.description ?? option.description,
+      })),
     })),
-  })),
-];
+  ];
+}
+
+function visualEntertainmentDeliveryOptionsFor(locale: "th" | "en") {
+  const labels = locale === "th"
+    ? ["ให้ AI เลือกตามตัวละครและฉาก", "บทสนทนาธรรมชาติ", "ตัวละครคุยกันเป็นกันเอง", "ผู้บรรยายเล่าเรื่อง", "ผู้บรรยายชัดเจน", "จังหวะสดใสและมีพลัง", "ผู้บรรยายสุขุมแบบภาพยนตร์"]
+    : ["Let AI choose for the characters and scene", "Natural dialogue", "Characters speak casually", "Narrator-led storytelling", "Clear narration", "Upbeat and energetic", "Calm cinematic narration"];
+  return ["auto", "natural", "friend", "storyteller", "professional_host", "creator_energy", "premium_calm"].map((value, index) => ({ value, label: labels[index]! }));
+}
+
+function visualEntertainmentArcOptionsFor(locale: "th" | "en") {
+  const labels = locale === "th"
+    ? ["ให้ AI ปรับตามเรื่อง", "คุมอารมณ์หลักให้ต่อเนื่อง", "เปลี่ยนอารมณ์ตามฉาก", "ค่อย ๆ เพิ่มแรงลุ้น", "เปิดด้วยเหตุการณ์เด่นแล้วผ่อนลง"]
+    : ["Let AI adapt to the story", "Keep one consistent emotional tone", "Shift emotion by scene", "Build suspense gradually", "Open strongly, then ease the pace"];
+  return ["auto", "single", "scene_based", "build", "open_strong_then_soften"].map((value, index) => ({ value, label: labels[index]! }));
+}
 
 export function getMarketplaceAutoReviewEmotionDisplayLabel(
   emotionId: string,
-  contentMode: MarketplaceAutoReviewContentMode
+  contentMode: MarketplaceAutoReviewContentMode,
+  locale: "th" | "en" = "th"
 ): string | undefined {
+  if (contentMode === "visual_entertainment" && locale === "en") {
+    return VISUAL_ENTERTAINMENT_EMOTION_COPY_EN[emotionId]?.label ??
+      getMarketplaceAutoReviewEmotionLabelForMode(emotionId, contentMode);
+  }
   return getMarketplaceAutoReviewEmotionLabelForMode(emotionId, contentMode);
 }
 
 export type MarketplaceAutoReviewEmotionalDirectionControlsProps = {
   primaryValue: string;
+  locale?: "th" | "en";
   contentMode?: MarketplaceAutoReviewContentMode;
   config?: MarketplaceAutoReviewEmotionalDirectionConfig;
   tipsKnowledgeConfig?: MarketplaceAutoReviewTipsKnowledgeConfig;
@@ -147,6 +250,7 @@ export type MarketplaceAutoReviewEmotionalDirectionControlsProps = {
 
 export function MarketplaceAutoReviewEmotionalDirectionControls({
   primaryValue,
+  locale = "th",
   contentMode = "product_review",
   config,
   tipsKnowledgeConfig,
@@ -161,8 +265,16 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
   const isVisualEntertainment = contentMode === "visual_entertainment";
   const selectedLabel = getMarketplaceAutoReviewEmotionDisplayLabel(
     primaryValue,
-    contentMode
+    contentMode,
+    locale
   );
+  const isThaiLocale = locale === "th";
+  const localizedContentModeOptions = contentModeOptions.map(option => ({
+    value: option.value,
+    label: option[locale],
+  }));
+  const visualEntertainmentEmotionOptions =
+    visualEntertainmentEmotionOptionsFor(locale);
   const visibleEmotionOptions = isVisualEntertainment
     ? visualEntertainmentEmotionOptions
     : isProductInspired
@@ -185,7 +297,14 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
     })),
   ].filter(section => section.options.length > 0);
   const visualEntertainmentSecondaryOptions = [
-    { type: "section" as const, title: "ตัวเลือก", options: [{ value: "", label: "ไม่มี" }, { value: "auto", label: "ให้ AI เลือก" }] },
+    {
+      type: "section" as const,
+      title: isThaiLocale ? "ตัวเลือก" : "Options",
+      options: [
+        { value: "", label: isThaiLocale ? "ไม่มี" : "None" },
+        { value: "auto", label: isThaiLocale ? "ให้ AI เลือก" : "Let AI choose" },
+      ],
+    },
     ...visualEntertainmentEmotionOptions.slice(1),
   ];
   const visibleSecondaryOptions = isVisualEntertainment
@@ -205,14 +324,20 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
   return (
     <VStack gap={2}>
       <Selector
-        label="โหมดเนื้อหา (แยกจากอารมณ์/โทนการพูด)"
-        description="เลือกประเภทเนื้อหาก่อน; อารมณ์และวิธีพูดตั้งค่าแยกได้ด้านล่าง"
+        label={isVisualEntertainment && !isThaiLocale
+          ? "Content mode (separate from emotion and delivery)"
+          : "โหมดเนื้อหา (แยกจากอารมณ์/โทนการพูด)"}
+        description={isVisualEntertainment && !isThaiLocale
+          ? "Choose a content type first; set emotion and delivery separately below."
+          : "เลือกประเภทเนื้อหาก่อน; อารมณ์และวิธีพูดตั้งค่าแยกได้ด้านล่าง"}
         value={contentMode}
-        options={contentModeOptions}
+        options={localizedContentModeOptions}
         onChange={value => onContentModeChange?.(value as MarketplaceAutoReviewContentMode)}
       />
       <Text type="supporting">
-        โหมดเนื้อหากำหนดแนวทางการเล่า ส่วนอารมณ์และวิธีพูดเป็นตัวเลือกแยกที่ใช้ร่วมกันได้
+        {isVisualEntertainment && !isThaiLocale
+          ? "Content mode guides the story; emotion and delivery are separate options that work alongside it."
+          : "โหมดเนื้อหากำหนดแนวทางการเล่า ส่วนอารมณ์และวิธีพูดเป็นตัวเลือกแยกที่ใช้ร่วมกันได้"}
       </Text>
       {isProductInspired ? (
         <Text type="supporting">
@@ -249,24 +374,38 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
       ) : null}
       {isVisualEntertainment ? (
         <Text type="supporting">
-          สร้างเรื่องสั้นจากตัวละครและเหตุการณ์ ให้ AI เลือกรูปแบบ จังหวะภาพ เสียง และวิธีเล่าโดยอิสระ ไม่ใช้โครงรีวิวสินค้า ไม่บังคับพูดขายหรือเปลี่ยนภาพทุกไม่กี่วินาที
+          {isThaiLocale
+            ? "สร้างเรื่องสั้นจากตัวละครและเหตุการณ์ ให้ AI เลือกรูปแบบ จังหวะภาพ เสียง และวิธีเล่าโดยอิสระ ไม่ใช้โครงรีวิวสินค้า ไม่บังคับพูดขายหรือเปลี่ยนภาพทุกไม่กี่วินาที"
+            : "Create a short story from characters and events. Let AI choose the format, visual and audio pacing, and storytelling approach. Do not use a product-review structure or force sales dialogue or rapid cuts."}
         </Text>
       ) : null}
       <Selector
-        label={isVisualEntertainment ? "โทนอารมณ์ของเรื่อง (ไม่บังคับ)" : "อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)"}
-        description={isVisualEntertainment ? "เป็นแนวทางประกอบการเล่า AI ปรับอารมณ์ตามตัวละครและเหตุการณ์ได้" : "เลือกวิธีพูดแยกจากแนวเนื้อหา โดยไม่เปลี่ยนโหมดที่เลือก"}
+        label={isVisualEntertainment
+          ? isThaiLocale ? "โทนอารมณ์ของเรื่อง (ไม่บังคับ)" : "Story emotion (optional)"
+          : "อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)"}
+        description={isVisualEntertainment
+          ? isThaiLocale
+            ? "เป็นแนวทางประกอบการเล่า AI ปรับอารมณ์ตามตัวละครและเหตุการณ์ได้"
+            : "Use this as story guidance; AI may adapt emotion to the characters and events."
+          : "เลือกวิธีพูดแยกจากแนวเนื้อหา โดยไม่เปลี่ยนโหมดที่เลือก"}
         value={visiblePrimaryValue}
         options={visibleEmotionOptions}
         hasSearch
-        searchPlaceholder={isVisualEntertainment ? "ค้นหาโทนอารมณ์ของเรื่อง" : "ค้นหาอารมณ์"}
+        searchPlaceholder={isVisualEntertainment
+          ? isThaiLocale ? "ค้นหาโทนอารมณ์ของเรื่อง" : "Search story emotions"
+          : isThaiLocale ? "ค้นหาอารมณ์" : "Search emotions"}
         presentation="adaptive"
         onChange={value => onPrimaryChange(value)}
       />
       <Text type="supporting">
         {isVisualEntertainment
           ? selectedLabel
-            ? `ใช้ “${selectedLabel}” เป็นแนวทางเท่านั้น; AI ปรับจังหวะและอารมณ์ตามเรื่องได้`
-            : "ให้ AI เลือกอารมณ์ตามตัวละครและเหตุการณ์ แล้วปรับเปลี่ยนได้ตามเรื่อง"
+            ? isThaiLocale
+              ? `ใช้ “${selectedLabel}” เป็นแนวทางเท่านั้น; AI ปรับจังหวะและอารมณ์ตามเรื่องได้`
+              : `Use “${selectedLabel}” as guidance; AI may adapt pacing and emotion to the story.`
+            : isThaiLocale
+              ? "ให้ AI เลือกอารมณ์ตามตัวละครและเหตุการณ์ แล้วปรับเปลี่ยนได้ตามเรื่อง"
+              : "Let AI choose an emotion for the characters and events, then adapt it as the story unfolds."
           : isProductInspired
           ? selected
             ? `ใช้โทน “${selectedLabel}” กับเนื้อหาและตัวละคร โดยคงแนวทางการเล่าโดยไม่บังคับขายสินค้า`
@@ -276,27 +415,41 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
           ? " · ตัวอย่างแนวทาง: ‘จุดนี้น่าสนใจตรงที่ [คุณสมบัติที่ระบุไว้]’"
           : ""}
       </Text>
-      <Collapsible trigger={isVisualEntertainment ? "กำหนดจังหวะการเล่าเพิ่มเติม (ไม่บังคับ)" : "ปรับทิศทางอารมณ์เพิ่มเติม (ไม่บังคับ)"} defaultIsOpen={false}>
+      <Collapsible
+        trigger={isVisualEntertainment
+          ? isThaiLocale ? "กำหนดจังหวะการเล่าเพิ่มเติม (ไม่บังคับ)" : "More story pacing options (optional)"
+          : "ปรับทิศทางอารมณ์เพิ่มเติม (ไม่บังคับ)"}
+        defaultIsOpen={false}
+      >
         <VStack gap={3}>
           <Selector
-            label={isVisualEntertainment ? "โทนอารมณ์เสริม" : "อารมณ์รอง"}
+            label={isVisualEntertainment
+              ? isThaiLocale ? "โทนอารมณ์เสริม" : "Secondary story emotion"
+              : "อารมณ์รอง"}
             value={config?.secondaryEmotion ?? ""}
             options={visibleSecondaryOptions}
             hasSearch
-            searchPlaceholder={isVisualEntertainment ? "ค้นหาโทนอารมณ์เสริม" : "ค้นหาอารมณ์รอง"}
+            searchPlaceholder={isVisualEntertainment
+              ? isThaiLocale ? "ค้นหาโทนอารมณ์เสริม" : "Search secondary story emotions"
+              : isThaiLocale ? "ค้นหาอารมณ์รอง" : "Search secondary emotions"}
             presentation="adaptive"
             onChange={value => patchConfig({ secondaryEmotion: value ? value as MarketplaceAutoReviewEmotionalDirectionConfig["secondaryEmotion"] : null })}
           />
           <Selector
-            label="ความเข้มข้น"
+            label={isVisualEntertainment && !isThaiLocale ? "Intensity" : "ความเข้มข้น"}
             value={typeof config?.intensity === "number" ? "custom" : "auto"}
-            options={[{ value: "auto", label: "Auto" }, { value: "custom", label: "กำหนดเอง" }]}
+            options={[
+              { value: "auto", label: "Auto" },
+              { value: "custom", label: isThaiLocale ? "กำหนดเอง" : "Custom" },
+            ]}
             onChange={value => patchConfig({ intensity: value === "custom" ? (typeof config?.intensity === "number" ? config.intensity : 50) : "auto" })}
           />
           {typeof config?.intensity === "number" ? (
             <Slider
-              label="ระดับความเข้มข้น"
-              description="เป็นคำแนะนำด้านจังหวะและการแสดงออก ไม่ใช่คะแนนคุณภาพ"
+              label={isVisualEntertainment && !isThaiLocale ? "Intensity level" : "ระดับความเข้มข้น"}
+              description={isVisualEntertainment && !isThaiLocale
+                ? "This guides pacing and performance; it is not a quality score."
+                : "เป็นคำแนะนำด้านจังหวะและการแสดงออก ไม่ใช่คะแนนคุณภาพ"}
               value={config.intensity}
               min={0}
               max={100}
@@ -307,18 +460,30 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
             />
           ) : null}
           <Selector
-            label={isVisualEntertainment ? "วิธีเล่าเรื่อง" : "ลักษณะการสื่อสาร"}
+            label={isVisualEntertainment
+              ? isThaiLocale ? "วิธีเล่าเรื่อง" : "Storytelling delivery"
+              : isThaiLocale ? "ลักษณะการสื่อสาร" : "Delivery style"}
             value={config?.deliveryStyle ?? "auto"}
-            options={isVisualEntertainment ? visualEntertainmentDeliveryOptions : deliveryOptions}
+            options={isVisualEntertainment
+              ? visualEntertainmentDeliveryOptionsFor(locale)
+              : deliveryOptions}
             onChange={value => patchConfig({ deliveryStyle: value === "auto" ? undefined : value as MarketplaceAutoReviewEmotionalDirectionConfig["deliveryStyle"] })}
           />
           <Selector
-            label={isVisualEntertainment ? "จังหวะอารมณ์ของเรื่อง" : "เส้นอารมณ์"}
+            label={isVisualEntertainment
+              ? isThaiLocale ? "จังหวะอารมณ์ของเรื่อง" : "Story emotion arc"
+              : isThaiLocale ? "เส้นอารมณ์" : "Emotional arc"}
             value={config?.emotionalArc ?? "auto"}
-            options={isVisualEntertainment ? visualEntertainmentArcOptions : arcOptions}
+            options={isVisualEntertainment
+              ? visualEntertainmentArcOptionsFor(locale)
+              : arcOptions}
             onChange={value => patchConfig({ emotionalArc: value as MarketplaceAutoReviewEmotionalDirectionConfig["emotionalArc"] })}
           />
-          <Text type="supporting">ทุกค่าเป็นตัวเลือกเสริม หากไม่พร้อม ระบบสร้างต่อด้วยโทนและ prompt เดิม</Text>
+          <Text type="supporting">
+            {isVisualEntertainment && !isThaiLocale
+              ? "All settings are optional. If none are selected, story generation continues with the existing guidance."
+              : "ทุกค่าเป็นตัวเลือกเสริม หากไม่พร้อม ระบบสร้างต่อด้วยโทนและ prompt เดิม"}
+          </Text>
         </VStack>
       </Collapsible>
     </VStack>

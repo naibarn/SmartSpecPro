@@ -691,6 +691,30 @@ const VISUAL_ENTERTAINMENT_PRESET_GROUP_COPY: Partial<
     description: "เลือกสร้างแยกช็อตหรือรวมหลาย sub-shot เมื่อโมเดลรองรับ",
   },
 };
+const VISUAL_ENTERTAINMENT_PRESET_GROUP_COPY_EN: Partial<
+  Record<AutoReviewCreativePresetFamily, { title: string; description: string }>
+> = {
+  pacing_preset: {
+    title: "Preset: Story pacing",
+    description: "Adjust event and emotional pacing to fit the story.",
+  },
+  camera_motion_preset: {
+    title: "Preset: Camera and framing",
+    description: "Choose camera language that fits the characters and situation.",
+  },
+  visual_style_preset: {
+    title: "Preset: Visual atmosphere",
+    description: "Set the visual mood while preserving character and setting identity.",
+  },
+  audio_preset: {
+    title: "Preset: Audio and narration",
+    description: "Choose audio and narration to fit the story.",
+  },
+  segment_structure_preset: {
+    title: "Preset: Shot grouping",
+    description: "Choose separate shots or grouped sub-shots when supported.",
+  },
+};
 const VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS: Record<string, string> = {
   pacing_compact_hook: "เปิดเรื่องกระชับ",
   pacing_premium_slow: "จังหวะช้า ละเมียด",
@@ -704,6 +728,20 @@ const VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS: Record<string, string> = {
   segment_per_shot_control: "แยกช็อตสำหรับตรวจและแก้ไข",
   segment_adaptive_model: "ให้โมเดลจัดกลุ่ม sub-shot",
   segment_compact_multi: "รวมหลาย sub-shot แบบกระชับ",
+};
+const VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS_EN: Record<string, string> = {
+  pacing_compact_hook: "Compact opening",
+  pacing_premium_slow: "Slow and refined pacing",
+  camera_handheld_ugc: "Natural handheld camera",
+  camera_macro_detail: "Macro detail shots",
+  visual_clean_studio: "Clean studio setting",
+  visual_real_home_use: "Everyday setting",
+  audio_silent: "Silent video",
+  audio_thai_tts: "Thai narration (TTS)",
+  audio_english_native: "English speech in video",
+  segment_per_shot_control: "Separate shots for review and editing",
+  segment_adaptive_model: "Let the model group sub-shots",
+  segment_compact_multi: "Compact multi-shot grouping",
 };
 const VISUAL_ENTERTAINMENT_PRESET_FAMILIES = new Set<AutoReviewCreativePresetFamily>([
   "pacing_preset",
@@ -742,6 +780,84 @@ const VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS = [
   "Optional Cliffhanger",
   "Series Continuation",
 ] as const;
+
+const VISUAL_ENTERTAINMENT_FORMAT_LABELS_TH: Record<string, string> = {
+  "Surreal Comedy": "ตลกเหนือจริง",
+  "Absurd Storytelling": "การเล่าเรื่องไร้เหตุผล",
+  "Sci-fi Comedy": "ตลกไซไฟ",
+  "Fantasy Adventure": "ผจญภัยแฟนตาซี",
+  "Everyday Fantasy": "แฟนตาซีในชีวิตประจำวัน",
+  "Culture Clash": "ความต่างทางวัฒนธรรม",
+  "Character Contrast Comedy": "ตลกจากความต่างของตัวละคร",
+  "Unexpected Ending": "ตอนจบเหนือความคาดหมาย",
+  "Wholesome Comedy": "ตลกอบอุ่นหัวใจ",
+  "Recurring Character Series": "ซีรีส์ตัวละครต่อเนื่อง",
+  "Narrator-driven Comedy": "ตลกเล่าผ่านผู้บรรยาย",
+  "Custom AI-generated Format": "รูปแบบใหม่ที่ AI สร้าง",
+};
+const VISUAL_ENTERTAINMENT_DYNAMIC_LABELS_TH: Record<string, string> = {
+  "Unexpected Hook": "เปิดเรื่องเหนือคาด",
+  "Curiosity Gap": "เว้นปริศนาให้อยากรู้ต่อ",
+  "Character Contrast": "ความต่างของตัวละคร",
+  "Incongruity Comedy": "มุกจากความไม่เข้ากัน",
+  "Escalating Events": "เหตุการณ์ทวีความเข้มข้น",
+  "Running Gag": "มุกต่อเนื่อง",
+  "Unexpected Reveal": "เฉลยเหนือคาด",
+  "Plot Reversal": "พลิกทิศทางเรื่อง",
+  "Emotional Shift": "เปลี่ยนอารมณ์",
+  "Narrative Surprise": "จุดพลิกผันน่าประหลาดใจ",
+  "Visual Payoff": "คลี่คลายด้วยภาพ",
+  "Comic Payoff": "มุกส่งท้าย",
+  "Optional Cliffhanger": "ทิ้งปมได้ตามเหมาะสม",
+  "Series Continuation": "เล่าต่อเป็นตอน",
+};
+const VISUAL_ENTERTAINMENT_UI_COPY = {
+  th: {
+    modeLabel: "บันเทิงด้วยภาพและหนังสั้น",
+    panelTitle: "แนวทางสร้างสรรค์และโครงเรื่อง",
+    panelDescription:
+      "ให้ตัวละคร เหตุการณ์ และภาพยนตร์สั้นเป็นแกนของเรื่อง รูปแบบและจังหวะเป็นแนวทางให้ AI เลือกหรือคิดขึ้นใหม่",
+    contentModeLabel: "โหมดเนื้อหา",
+    formatSummaryLabel: "รูปแบบการเล่า",
+    dynamicsSummaryLabel: "จังหวะเรื่อง",
+    emotionSummaryLabel: "อารมณ์เรื่อง",
+    auto: "อัตโนมัติ",
+    topicLabel: "หัวข้อหรือประกายเรื่อง (ไม่บังคับ)",
+    topicDescription: "ระบุหัวข้อ เหตุการณ์ตั้งต้น โลกของเรื่อง หรือสิ่งที่อยากให้ผู้ชมติดตาม",
+    topicPlaceholder:
+      "เช่น มนุษย์ต่างดาวเปิดร้านซ่อมฝันในตลาดกลางคืน แล้วลูกค้าคนแรกกลับจำเจ้าของร้านได้",
+    formatsHeading: "รูปแบบการเล่าเรื่อง — เลือกเป็นแรงบันดาลใจได้หลายข้อ",
+    dynamicsHeading: "จังหวะและกลไกการเล่าเรื่อง — เลือกสิ่งที่อยากให้พิจารณา",
+    extraGuidanceLabel: "แนวเรื่องหรือลูกเล่นอื่นที่ต้องการ (ไม่บังคับ)",
+    extraGuidanceDescription: "พิมพ์แนวเรื่อง จังหวะ ตัวละคร หรือไอเดียใหม่ได้อย่างอิสระ",
+    extraGuidancePlaceholder: "AI สามารถผสมแนวทาง ข้ามตัวอย่าง หรือคิดรูปแบบใหม่ให้เหมาะกับเรื่องได้",
+    creativeGuidance:
+      "ตัวเลือกทั้งหมดเป็นแนวทางสร้างสรรค์ ไม่ใช่แม่แบบบังคับ ระบบอาจผสม เปลี่ยนทิศทาง หรือสร้างรูปแบบอื่นตามเรื่อง โดยไม่กำหนดจำนวนเหตุการณ์หรือจุดพลิกผัน ใช้ตัวละครหลักและสมทบจาก Character Management หรือ Drama Universe รวมถึงตัวละครใหม่ หุ่นยนต์ มนุษย์ต่างดาว และสัตว์พูดได้ พร้อมเลือกบทพูด ผู้บรรยาย หรือการเล่าด้วยภาพตามความเหมาะสม",
+  },
+  en: {
+    modeLabel: "Visual Entertainment & Cinematic Shorts",
+    panelTitle: "Creative direction and story",
+    panelDescription:
+      "Let characters, events, and cinematic visuals drive the story. Formats and pacing guide the AI, which may also invent a better fit.",
+    contentModeLabel: "Content mode",
+    formatSummaryLabel: "Creative format",
+    dynamicsSummaryLabel: "Narrative dynamics",
+    emotionSummaryLabel: "Story emotion",
+    auto: "Auto",
+    topicLabel: "Story topic or spark (optional)",
+    topicDescription: "Add a topic, inciting event, story world, or something you want viewers to follow.",
+    topicPlaceholder:
+      "For example: An alien runs a dream-repair stall at a night market, and the first customer recognizes the owner.",
+    formatsHeading: "Creative Formats — choose any as inspiration",
+    dynamicsHeading: "Narrative Dynamics — choose story beats to consider",
+    extraGuidanceLabel: "Other story direction or device (optional)",
+    extraGuidanceDescription: "Freely add a format, narrative device, character, or new idea.",
+    extraGuidancePlaceholder:
+      "The AI may combine ideas, skip examples, or invent a new format that suits the story.",
+    creativeGuidance:
+      "All choices are creative guidance, not a required template. The AI may combine them, change direction, or invent another approach without a fixed number of events or plot twists. Reuse main and supporting characters from Character Management or Drama Universe, or create new human, fantastical, robotic, alien, or talking-animal characters. Choose dialogue, narration, or visual-only storytelling to fit the story.",
+  },
+} as const;
 
 function buildAutoReviewIdeaGuidance(input: {
   additionalIdeaGuidance?: string;
@@ -2786,6 +2902,9 @@ export default function MarketplaceCaptureProductDetail() {
   const { confirm } = useConfirm();
   const { t, locale } = useScopedTranslation(["common"]);
   const isThaiLocale = locale === "th";
+  const visualEntertainmentCopy = VISUAL_ENTERTAINMENT_UI_COPY[
+    isThaiLocale ? "th" : "en"
+  ];
   const hyperframesCopy = getMarketplaceHyperframesUiCopy();
   const [location, setLocation] = useLocation();
   const isAutoReviewJobSetupRoute = location.startsWith(
@@ -5479,11 +5598,12 @@ export default function MarketplaceCaptureProductDetail() {
     autoReviewContentMode === "visual_entertainment"
       ? visualEmotionPrimaryValue
       : autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone,
-    autoReviewContentMode
+    autoReviewContentMode,
+    isThaiLocale ? "th" : "en"
   );
   const selectedAutoReviewContentMode =
     autoReviewContentMode === "visual_entertainment"
-      ? "Visual Entertainment & Cinematic Shorts"
+      ? visualEntertainmentCopy.modeLabel
       : autoReviewContentMode === "product_inspired"
       ? "Content จากสินค้า (ไม่เน้นขาย)"
       : autoReviewContentMode === "tips_knowledge_commerce"
@@ -5517,7 +5637,9 @@ export default function MarketplaceCaptureProductDetail() {
     )
     .map(option =>
       autoReviewContentMode === "visual_entertainment"
-        ? VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS[option.id] ?? option.label
+        ? isThaiLocale
+          ? VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS[option.id] ?? option.label
+          : VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS_EN[option.id] ?? option.label
         : option.label
     );
   const selectedAudioCreativePreset = autoReviewCreativePresets.find(
@@ -7479,27 +7601,35 @@ export default function MarketplaceCaptureProductDetail() {
         <div>
           <p className="text-sm font-semibold text-slate-900">
             {autoReviewContentMode === "visual_entertainment"
-              ? "แนวทางสร้างสรรค์และโครงเรื่อง"
+              ? visualEntertainmentCopy.panelTitle
               : "อารมณ์และโครงเรื่อง"}
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
             {autoReviewContentMode === "visual_entertainment"
-              ? "ให้ตัวละคร เหตุการณ์ และภาพยนตร์สั้นเป็นแกนของเรื่อง รูปแบบและจังหวะเป็นแนวทางให้ AI เลือกหรือคิดขึ้นใหม่"
+              ? visualEntertainmentCopy.panelDescription
               : "เลือกรูปแบบการเล่าแยกจาก tone การพูด แล้วกำหนดโครงเรื่องให้ตรงเจตนา"}
           </p>
         </div>
         <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
           {[
-            `โหมดเนื้อหา: ${selectedAutoReviewContentMode}`,
+            `${autoReviewContentMode === "visual_entertainment" ? visualEntertainmentCopy.contentModeLabel : "โหมดเนื้อหา"}: ${selectedAutoReviewContentMode}`,
             autoReviewContentMode === "visual_entertainment"
-              ? `Creative Format: ${visualEntertainmentSelectedFormats.length > 0 ? `${visualEntertainmentSelectedFormats.length} แนวทาง` : "ให้ AI เลือกหรือคิดขึ้นใหม่"}`
+              ? `${visualEntertainmentCopy.formatSummaryLabel}: ${visualEntertainmentSelectedFormats.length > 0
+                ? isThaiLocale
+                  ? `${visualEntertainmentSelectedFormats.length} แนวทาง`
+                  : `${visualEntertainmentSelectedFormats.length} ${visualEntertainmentSelectedFormats.length === 1 ? "format" : "formats"} selected`
+                : isThaiLocale
+                  ? "ให้ AI เลือกหรือคิดขึ้นใหม่"
+                  : "AI chooses or invents"}`
               : selectedReviewFormat?.label || "รีวิวทั่วไป",
             autoReviewContentMode === "visual_entertainment"
-              ? `อารมณ์เรื่อง: ${selectedEmotionLabel || "Auto"}`
+              ? `${visualEntertainmentCopy.emotionSummaryLabel}: ${selectedEmotionLabel || visualEntertainmentCopy.auto}`
               : selectedEmotionLabel || selectedReviewTone?.label || "Auto",
             ...(autoReviewContentMode === "visual_entertainment" &&
             visualEntertainmentSelectedDynamics.length > 0
-              ? [`Narrative Dynamics: ${visualEntertainmentSelectedDynamics.length} แนวทาง`]
+              ? [`${visualEntertainmentCopy.dynamicsSummaryLabel}: ${isThaiLocale
+                ? `${visualEntertainmentSelectedDynamics.length} แนวทาง`
+                : `${visualEntertainmentSelectedDynamics.length} ${visualEntertainmentSelectedDynamics.length === 1 ? "dynamic" : "dynamics"} selected`}`]
               : []),
             ...(autoReviewContentMode === "visual_entertainment"
               ? []
@@ -7512,23 +7642,26 @@ export default function MarketplaceCaptureProductDetail() {
           <Card variant="cyan" padding={3}>
             <VStack gap={3}>
               <TextArea
-                label="หัวข้อหรือประกายเรื่อง (ไม่บังคับ)"
-                description="ระบุหัวข้อ เหตุการณ์ตั้งต้น โลกของเรื่อง หรือสิ่งที่อยากให้ผู้ชมติดตาม"
-                placeholder="เช่น มนุษย์ต่างดาวเปิดร้านซ่อมฝันในตลาดกลางคืน แล้วลูกค้าคนแรกกลับจำเจ้าของร้านได้"
+                label={visualEntertainmentCopy.topicLabel}
+                description={visualEntertainmentCopy.topicDescription}
+                placeholder={visualEntertainmentCopy.topicPlaceholder}
                 value={visualEntertainmentStoryTopic}
                 onChange={value => setVisualEntertainmentStoryTopic(value)}
                 rows={3}
                 maxLength={1200}
-                isOptional
               />
               <Text type="label">
-                Creative Formats — เลือกเป็นแรงบันดาลใจได้หลายข้อ
+                {visualEntertainmentCopy.formatsHeading}
               </Text>
               <Grid columns={{ minWidth: 220, max: 3 }} gap={2}>
                 {VISUAL_ENTERTAINMENT_CREATIVE_FORMATS.map(format => (
                   <CheckboxInput
                     key={format}
-                    label={format}
+                    label={
+                      isThaiLocale
+                        ? VISUAL_ENTERTAINMENT_FORMAT_LABELS_TH[format] ?? format
+                        : format
+                    }
                     size="sm"
                     value={visualEntertainmentSelectedFormats.includes(format)}
                     onChange={checked =>
@@ -7544,13 +7677,17 @@ export default function MarketplaceCaptureProductDetail() {
                 ))}
               </Grid>
               <Text type="label">
-                Narrative Dynamics — เลือกจังหวะหรือเหตุการณ์ที่อยากให้พิจารณา
+                {visualEntertainmentCopy.dynamicsHeading}
               </Text>
               <Grid columns={{ minWidth: 220, max: 3 }} gap={2}>
                 {VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS.map(dynamic => (
                   <CheckboxInput
                     key={dynamic}
-                    label={dynamic}
+                    label={
+                      isThaiLocale
+                        ? VISUAL_ENTERTAINMENT_DYNAMIC_LABELS_TH[dynamic] ?? dynamic
+                        : dynamic
+                    }
                     size="sm"
                     value={visualEntertainmentSelectedDynamics.includes(dynamic)}
                     onChange={checked =>
@@ -7566,22 +7703,16 @@ export default function MarketplaceCaptureProductDetail() {
                 ))}
               </Grid>
               <TextArea
-                label="แนวเรื่องหรือลูกเล่นอื่นที่ต้องการ (ไม่บังคับ)"
-                description="พิมพ์ Creative Format, Narrative Dynamic, ตัวละคร หรือไอเดียใหม่ได้อย่างอิสระ"
-                placeholder="AI สามารถผสมแนวทาง ข้ามตัวอย่าง หรือคิดรูปแบบใหม่ให้เหมาะกับเรื่องได้"
+                label={visualEntertainmentCopy.extraGuidanceLabel}
+                description={visualEntertainmentCopy.extraGuidanceDescription}
+                placeholder={visualEntertainmentCopy.extraGuidancePlaceholder}
                 value={visualEntertainmentAdditionalGuidance}
                 onChange={value => setVisualEntertainmentAdditionalGuidance(value)}
                 rows={3}
                 maxLength={2000}
-                isOptional
               />
               <Text type="supporting">
-                ตัวเลือกทั้งหมดเป็นแนวทางสร้างสรรค์ ไม่ใช่ template บังคับ
-                ระบบอาจผสม เปลี่ยนทิศทาง หรือสร้างรูปแบบอื่นได้ตามเรื่อง
-                โดยไม่กำหนดจำนวนเหตุการณ์หรือ Plot Twist ใช้ตัวละครหลักและสมทบ
-                จาก Character Management หรือ Drama Universe รวมถึงตัวละครใหม่
-                หุ่นยนต์ มนุษย์ต่างดาว และสัตว์พูดได้ พร้อมเลือกบทพูด ผู้บรรยาย
-                หรือการเล่าด้วยภาพตามความเหมาะสม
+                {visualEntertainmentCopy.creativeGuidance}
               </Text>
             </VStack>
           </Card>
@@ -7616,6 +7747,7 @@ export default function MarketplaceCaptureProductDetail() {
           </>
         )}
         <MarketplaceAutoReviewEmotionalDirectionControls
+          locale={isThaiLocale ? "th" : "en"}
           primaryValue={
             autoReviewContentMode === "visual_entertainment"
               ? visualEmotionPrimaryValue
@@ -7717,7 +7849,9 @@ export default function MarketplaceCaptureProductDetail() {
               VISUAL_ENTERTAINMENT_PRESET_FAMILIES.has(group.family)
             ).map(group => ({
               ...group,
-              ...(VISUAL_ENTERTAINMENT_PRESET_GROUP_COPY[group.family] ?? {}),
+              ...(isThaiLocale
+                ? VISUAL_ENTERTAINMENT_PRESET_GROUP_COPY[group.family]
+                : VISUAL_ENTERTAINMENT_PRESET_GROUP_COPY_EN[group.family]),
             }))
           : AUTO_REVIEW_CREATIVE_PRESET_GROUPS
         ).map(group => {
@@ -7733,8 +7867,11 @@ export default function MarketplaceCaptureProductDetail() {
               ...option,
               label:
                 autoReviewContentMode === "visual_entertainment"
-                  ? VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS[option.id] ??
-                    option.label
+                  ? isThaiLocale
+                    ? VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS[option.id] ??
+                      option.label
+                    : VISUAL_ENTERTAINMENT_PRESET_OPTION_LABELS_EN[option.id] ??
+                      option.label
                   : option.label,
             })),
           ];
@@ -7833,16 +7970,30 @@ export default function MarketplaceCaptureProductDetail() {
           ? compactStringList([
               autoReviewContentMode === "visual_entertainment"
                 ? visualEntertainmentSelectedFormats.length > 0
-                  ? `Creative Format: ${visualEntertainmentSelectedFormats.join(", ")}`
-                  : "Creative Format: ให้ AI เลือกหรือคิดขึ้นใหม่"
+                  ? `${visualEntertainmentCopy.formatSummaryLabel}: ${visualEntertainmentSelectedFormats
+                      .map(format =>
+                        isThaiLocale
+                          ? VISUAL_ENTERTAINMENT_FORMAT_LABELS_TH[format] ?? format
+                          : format
+                      )
+                      .join(", ")}`
+                  : `${visualEntertainmentCopy.formatSummaryLabel}: ${
+                      isThaiLocale ? "ให้ AI เลือกหรือคิดขึ้นใหม่" : "AI chooses or invents"
+                    }`
                 : null,
               autoReviewContentMode === "visual_entertainment" &&
               visualEntertainmentSelectedDynamics.length > 0
-                ? `Narrative Dynamics: ${visualEntertainmentSelectedDynamics.join(", ")}`
+                ? `${visualEntertainmentCopy.dynamicsSummaryLabel}: ${visualEntertainmentSelectedDynamics
+                    .map(dynamic =>
+                      isThaiLocale
+                        ? VISUAL_ENTERTAINMENT_DYNAMIC_LABELS_TH[dynamic] ?? dynamic
+                        : dynamic
+                    )
+                    .join(", ")}`
                 : null,
               autoReviewContentMode === "visual_entertainment" &&
               visualEntertainmentStoryTopic.trim()
-                ? `หัวข้อ: ${visualEntertainmentStoryTopic.trim().slice(0, 120)}`
+                ? `${isThaiLocale ? "หัวข้อ" : "Topic"}: ${visualEntertainmentStoryTopic.trim().slice(0, 120)}`
                 : null,
               autoReviewContentMode !== "visual_entertainment" && autoReviewFormat
                 ? `Format: ${selectedReviewFormat?.label ?? autoReviewFormat}`
@@ -8044,23 +8195,47 @@ export default function MarketplaceCaptureProductDetail() {
             />
             <section
               className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/70 p-4 shadow-sm dark:border-sky-900 dark:bg-sky-950/30"
-              aria-label="ภาษาสำหรับสร้าง Auto Storyboard"
+              aria-label={
+                isThaiLocale
+                  ? "ภาษาสำหรับสร้าง Auto Storyboard"
+                  : "Auto Storyboard language settings"
+              }
             >
               <div>
                 <h3 className="text-sm font-semibold text-sky-950 dark:text-sky-100">
-                  ภาษาเนื้อหาแยกตามประเภท
+                  {isThaiLocale
+                    ? "ภาษาเนื้อหาแยกตามประเภท"
+                    : "Content languages by type"}
                 </h3>
                 <p className="mt-1 text-xs leading-5 text-sky-800 dark:text-sky-200">
-                  เลือกภาษาเรื่องย่อ บทพูด และ Prompt แยกกันได้ ระบบจะใช้ค่าชุดนี้เป็นค่าเริ่มต้นของ Job และยังเปลี่ยนใหม่รายช็อตใน Job Workbench ได้
+                  {isThaiLocale
+                    ? "เลือกภาษาเรื่องย่อ บทพูด และ Prompt แยกกันได้ ระบบจะใช้ค่าชุดนี้เป็นค่าเริ่มต้นของ Job และยังเปลี่ยนใหม่รายช็อตใน Job Workbench ได้"
+                    : "Choose separate languages for the summary, dialogue, and prompts. These settings become the job defaults and can be changed per shot in Job Workbench."}
                 </p>
               </div>
               <div className="grid gap-3 md:grid-cols-3">
-                {([
-                  ["summaryLanguage", "ภาษาเรื่องย่อ"],
-                  ["dialogueLanguage", "ภาษาบทพูด"],
-                  ["promptLanguage", "ภาษา Prompt ภาพ/วิดีโอ"],
-                ] as const).map(([key, label]) => (
-                  <label key={key} className="space-y-1 text-xs font-medium text-sky-950 dark:text-sky-100">
+                {(
+                  [
+                    [
+                      "summaryLanguage",
+                      isThaiLocale ? "ภาษาเรื่องย่อ" : "Summary language",
+                    ],
+                    [
+                      "dialogueLanguage",
+                      isThaiLocale ? "ภาษาบทพูด" : "Dialogue language",
+                    ],
+                    [
+                      "promptLanguage",
+                      isThaiLocale
+                        ? "ภาษา Prompt ภาพ/วิดีโอ"
+                        : "Image/video prompt language",
+                    ],
+                  ] as const
+                ).map(([key, label]) => (
+                  <label
+                    key={key}
+                    className="space-y-1 text-xs font-medium text-sky-950 dark:text-sky-100"
+                  >
                     <span>{label}</span>
                     <select
                       value={autoReviewLanguagePlan[key]}
@@ -8185,7 +8360,7 @@ export default function MarketplaceCaptureProductDetail() {
       <main className="min-h-dvh bg-[radial-gradient(circle_at_top,_rgba(124,58,237,0.08),_transparent_42%),#f8fafc] px-3 py-4 text-slate-900 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-6xl">
           <nav
-            aria-label="เส้นทางตั้งค่างาน"
+            aria-label={isThaiLocale ? "เส้นทางตั้งค่างาน" : "Job setup path"}
             className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-500"
           >
             <Link
@@ -8208,8 +8383,12 @@ export default function MarketplaceCaptureProductDetail() {
             <span aria-hidden="true">/</span>
             <span className="font-medium text-slate-700">
               {autoReviewContentMode === "visual_entertainment"
-                ? "สร้าง Visual Entertainment"
-                : "สร้าง Job Review"}
+                ? isThaiLocale
+                  ? "สร้างเรื่องบันเทิงด้วยภาพ"
+                  : "Create Visual Entertainment"
+                : isThaiLocale
+                  ? "สร้าง Job Review"
+                  : "Create Job Review"}
             </span>
           </nav>
 
@@ -8247,32 +8426,42 @@ export default function MarketplaceCaptureProductDetail() {
                 >
                   <ArrowLeft className="mr-1.5 h-4 w-4" />
                   {isProductlessAutoReview
-                    ? "กลับหน้า Auto Review"
-                    : "กลับรายละเอียดสินค้า"}
+                    ? isThaiLocale ? "กลับหน้า Auto Review" : "Back to Auto Review"
+                    : isThaiLocale ? "กลับรายละเอียดสินค้า" : "Back to product details"}
                 </Link>
                 <div className="mt-5 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-violet-300">
                   <Sparkles className="h-4 w-4" /> Marketplace Auto Review
                 </div>
                 <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
                   {isProductlessAutoReview
-                    ? "สร้าง Visual Entertainment · N/A"
+                    ? isThaiLocale
+                      ? "สร้างเรื่องบันเทิงด้วยภาพ · N/A"
+                      : "Create Visual Entertainment · N/A"
                     : autoReviewContentMode === "visual_entertainment"
-                      ? "ตั้งค่า Visual Entertainment"
-                      : "ตั้งค่า Job Review"}
+                      ? isThaiLocale
+                        ? "ตั้งค่าคลิปบันเทิงด้วยภาพ"
+                        : "Set up Visual Entertainment"
+                      : isThaiLocale ? "ตั้งค่า Job Review" : "Set up Job Review"}
                 </h1>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-300">
                   {isProductlessAutoReview
-                    ? "ใช้ workflow Auto Review เดิมเพื่อสร้างเนื้อหา Visual Entertainment โดยไม่ผูกสินค้า แล้วตรวจร่างเรื่องและ storyboard ใน Job Workbench"
+                    ? isThaiLocale
+                      ? "ใช้ workflow Auto Review เพื่อสร้างเรื่องบันเทิงด้วยภาพโดยไม่ผูกสินค้า แล้วตรวจร่างเรื่องและ storyboard ใน Job Workbench"
+                      : "Create a Visual Entertainment story without a product, then review the story and storyboard draft in Job Workbench."
                     : autoReviewContentMode === "visual_entertainment"
-                      ? "สร้างเรื่องและภาพยนตร์สั้นเป็นหลัก โดยใช้ข้อมูลหรือภาพสินค้านี้เฉพาะเมื่อเข้ากับเรื่อง แล้วตรวจร่างและ storyboard ใน Job Workbench ก่อนใช้เครดิต"
-                      : "เลือกเฉพาะสินค้านี้และขอบเขตข้อมูลอ้างอิง จากนั้นระบบจะหยุดรอ ให้ตรวจทีละ checkpoint ใน Job Workbench ก่อนใช้เครดิตทุกครั้ง"}
+                      ? isThaiLocale
+                        ? "สร้างเรื่องและภาพยนตร์สั้นเป็นหลัก ใช้ข้อมูลหรือภาพสินค้าเมื่อเข้ากับเรื่อง แล้วตรวจร่างใน Job Workbench ก่อนใช้เครดิต"
+                        : "Build a story and cinematic short first. Use product details or images only when they fit, then review the draft in Job Workbench before using credits."
+                      : isThaiLocale
+                        ? "เลือกสินค้าและขอบเขตข้อมูลอ้างอิง แล้วตรวจแต่ละ checkpoint ใน Job Workbench ก่อนใช้เครดิต"
+                        : "Choose a product and reference scope, then review each checkpoint in Job Workbench before using credits."}
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-300">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1.5">
                     <Package className="h-3.5 w-3.5" /> {setupProductName}
                   </span>
                   <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5">
-                    Product ID: {productId}
+                    {isThaiLocale ? "รหัสสินค้า" : "Product ID"}: {productId}
                   </span>
                   {socialGrowthActionId ? (
                     <span role="status" aria-live="polite" className="rounded-full border border-sky-300/30 bg-sky-300/10 px-3 py-1.5 text-sky-100">
@@ -8285,37 +8474,48 @@ export default function MarketplaceCaptureProductDetail() {
                   ) : null}
                   {!isProductlessAutoReview ? (
                     <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1.5">
-                      รูปอ้างอิง {setupProductImageCount} รูป
+                      {isThaiLocale
+                        ? `รูปอ้างอิง ${setupProductImageCount} รูป`
+                        : `${setupProductImageCount} reference images`}
                     </span>
                   ) : null}
                 </div>
               </div>
+              <LocaleToggle className="shrink-0" />
             </div>
             <div className="grid gap-px border-t border-white/10 bg-white/10 sm:grid-cols-3">
               <div className="bg-white/[0.04] px-5 py-4 sm:px-7">
                 <p className="text-xs font-semibold uppercase tracking-wide text-violet-300">
-                  1 · Scope
+                  {isThaiLocale ? "1 · ขอบเขต" : "1 · Scope"}
                 </p>
                 <p className="mt-1 text-sm text-slate-200">
                   {isProductlessAutoReview
-                    ? "ใช้ตัวละครและแนวทาง Visual Entertainment เป็นบริบท"
-                    : "ใช้ข้อมูลของสินค้านี้เป็นต้นทาง"}
+                    ? isThaiLocale
+                      ? "ใช้ตัวละครและแนวทางเรื่องเป็นบริบท"
+                      : "Use story guidance and characters as context"
+                    : isThaiLocale
+                      ? "ใช้ข้อมูลสินค้านี้เป็นต้นทาง"
+                      : "Use this product as the source"}
                 </p>
               </div>
               <div className="bg-white/[0.04] px-5 py-4 sm:px-7">
                 <p className="text-xs font-semibold uppercase tracking-wide text-amber-300">
-                  2 · Checkpoint
+                  {isThaiLocale ? "2 · จุดตรวจสอบ" : "2 · Checkpoint"}
                 </p>
                 <p className="mt-1 text-sm text-slate-200">
-                  ตรวจและย้อนแก้ได้ทุกขั้นตอน
+                  {isThaiLocale
+                    ? "ตรวจและย้อนแก้ได้ทุกขั้นตอน"
+                    : "Review and revise at each checkpoint"}
                 </p>
               </div>
               <div className="bg-white/[0.04] px-5 py-4 sm:px-7">
                 <p className="text-xs font-semibold uppercase tracking-wide text-emerald-300">
-                  3 · Credit
+                  {isThaiLocale ? "3 · เครดิต" : "3 · Credit"}
                 </p>
                 <p className="mt-1 text-sm text-slate-200">
-                  ใช้เครดิตเมื่อกดยืนยันเท่านั้น
+                  {isThaiLocale
+                    ? "ใช้เครดิตเมื่อกดยืนยันเท่านั้น"
+                    : "Credits are used only after confirmation"}
                 </p>
               </div>
             </div>
