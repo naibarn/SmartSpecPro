@@ -24,3 +24,12 @@
 ## Next action
 
 Resume the existing failed run from the Visual Entertainment workbench and verify it produces a story draft and proceeds to storyboard. Keep SPEC acceptance `PARTIAL` until an authenticated story and playable creative sample are inspected.
+
+## Scoped verification record
+
+| Profile | Revision and scope | Time (Asia/Bangkok) | Resource evidence and outcome |
+| --- | --- | --- | --- |
+| `quick` | `4fe9b1c9741e6f47ae9f693a02d0de79e35d22df`; `typescript.transpileModule` on the changed planner plus `git diff --check` for the code commit | 2026-12-14 20:06:47 | Completed in under one second; syntax and patch checks passed. |
+| `package` | `4fe9b1c9741e6f47ae9f693a02d0de79e35d22df`; `pnpm run release:web:linux -- --target legacy-debian-dev` | 2026-12-14 19:53:42–19:56:13 | Build preflight: host available 26,062,140 KiB; memory PSI avg10 0.38; user-slice effective memory 5,333,221,776 bytes. Build and deployment completed; web and worker health passed. |
+
+The formatter reports the planner file as not fully formatted both at the parent revision and after this change; the existing file-wide formatting baseline was preserved. Automated tests and authenticated run verification remain pending.
