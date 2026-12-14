@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `21`
-- Updated (UTC): `2026-12-14T07:30:29.486898+00:00`
+- State generation: `22`
+- Updated (UTC): `2026-12-14T08:38:23.544702+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/328-smartaihub-auto-review-creative-production/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `ffd4c08039c81e13bc4ef020c1303b3e929e6a2b`
+- Latest recorded merged Main SHA: `eedb99cc149a14d51b0fd652db379fced7e5ca71`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-06-surreal-character-attraction`
-- Next action: Have an authenticated user verify Visual Entertainment UI/story generation on the deployed N/A path, then produce and inspect the required playable creative samples.
+- Next action: Have an authenticated user verify the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.
 
 ## Sections
 
@@ -22,7 +22,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-03-fidelity-and-creative | checkpointed | — | — | 7a59a7149 | aa5c776e629c431919a565e0348fbc58a1fdad7f | Implement remaining SKU, scale, label and full-video claim/evidence scan cases. |
 | section-04-performance-and-dev-proof | checkpointed | — | — | dcbe2ade3a | aa5c776e629c431919a565e0348fbc58a1fdad7f | Continue open SPEC-328 acceptance requirements; start with rendered-video claim/evidence coverage (AC-05). |
 | section-05-entertainment-led-commerce | in_progress | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | — | — | Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing. |
-| section-06-surreal-character-attraction | checkpointed | codex-visual-entertainment-ui-2026-12-14 | /mnt/SmartSpecDev/projects/SmartSpecPro | ffd4c08039c81e13bc4ef020c1303b3e929e6a2b | ffd4c08039c81e13bc4ef020c1303b3e929e6a2b | Have an authenticated user verify Visual Entertainment UI/story generation on the deployed N/A path, then produce and inspect the required playable creative samples. |
+| section-06-surreal-character-attraction | checkpointed | codex-visual-story-tone-followup-2026-12-14 | /mnt/SmartSpecDev/projects/SmartSpecPro | eedb99cc149a14d51b0fd652db379fced7e5ca71 | eedb99cc149a14d51b0fd652db379fced7e5ca71 | Have an authenticated user verify the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
@@ -95,3 +95,11 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - TypeScript syntax transpile passed for 7 source files; `git diff --check` passed. No automated tests, authenticated UI flow, or provider-generated creative sample review was run.
 - Runtime controller reported `DEPLOYED_VERIFIED`; web and Node worker report revision `ffd4c08039c81e13bc4ef020c1303b3e929e6a2b`, service health is HTTP 200, and public `/health` and `/` returned HTTP 200.
 - Authenticated UI/story verification and the playable creative sample matrix remain pending; keep SPEC acceptance partial.
+
+## 2026-12-14 — Visual Entertainment story-tone follow-up
+
+- The user screenshot revealed that Visual Entertainment still displayed the shared product-review emotion catalog even though its labels had been adapted. A separate issue caused job history to display tone labels without considering content mode.
+- Added optional story-emotion guidance grouped around comedy, mystery, surprise, adventure, warmth and reflection. Visual Entertainment delivery and emotional pacing options now use story language; creative formats and narrative dynamics remain open-ended guidance.
+- Integrated source: `eedb99cc149a14d51b0fd652db379fced7e5ca71`. Deployed to `legacy-debian-dev` as release `smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5`; receipt `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json`.
+- TypeScript syntax transpile passed for three files; `git diff --check` passed. No automated tests or authenticated UI/story run was performed. Controller reports `DEPLOYED_VERIFIED`, current canonical source, and HTTP 200 health; deployed JS chunks contain the new story-tone labels.
+- Authenticated UI review and generated creative samples remain pending; keep SPEC acceptance partial.

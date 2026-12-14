@@ -2,7 +2,8 @@
   "acceptance": {
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md"
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md"
     ],
     "required": true,
     "status": "PARTIAL"
@@ -20,14 +21,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "ffd4c08039c81e13bc4ef020c1303b3e929e6a2b",
+    "expected_canonical_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
     "expected_spec_digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea"
   },
   "continuation": {
-    "next_action": "Have an authenticated user verify Visual Entertainment UI and story generation on the deployed N/A path, then produce and inspect the required playable creative samples; separately triage the non-green broader legacy Auto Review suite.",
-    "next_ready_workunit": "Have an authenticated user verify Visual Entertainment UI and story generation on the deployed N/A path, then produce and inspect the required playable creative samples; separately triage the non-green broader legacy Auto Review suite.",
+    "next_action": "Have an authenticated user review the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
+    "next_ready_workunit": "Have an authenticated user review the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
     "reactivation_predicate": null,
-    "resume_point": "Visual Entertainment story-first UI and prompt guidance are integrated and deployed at legacy-debian-dev. Authenticated UI/story verification and real playable creative samples remain pending.",
+    "resume_point": "Story-specific tone controls and mode-aware job labels are integrated and deployed on legacy-debian-dev at eedb99cc149a14d51b0fd652db379fced7e5ca71. Authenticated UI/story verification and playable creative samples remain pending.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -37,10 +38,12 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b1f05ca80a6d63a7fe9dc5d6dd4f1c4af6e589b3-b91c675f19a6-946.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json"
     ],
-    "next_action": "Have an authenticated user verify Visual Entertainment UI and story generation on the deployed N/A path, then produce and inspect the required playable creative samples; separately triage the non-green broader legacy Auto Review suite.",
-    "rationale": "The Visual Entertainment UI and story guidance are integrated on main and deployed to legacy-debian-dev; public health and homepage plus release-controller health checks pass. Acceptance remains partial because no authenticated UI/story run or playable provider-generated creative sample was verified in this task, and the broader legacy Auto Review suite still needs separate triage.",
+    "next_action": "Have an authenticated user review the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
+    "rationale": "The Visual Entertainment story-tone controls and prompt labels are integrated and deployed on the current canonical main revision. The release controller and public health checks pass, and deployed bundles contain the new labels. Acceptance remains partial because the authenticated UI/story flow and playable provider-generated creative samples have not been reviewed.",
     "residual_requirements": [
       "AC-15",
       "AC-16",
@@ -58,16 +61,18 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:a41f99b37dee1bde163e4d820eef0e474df94d5714695a6febf8820cc69d3832",
+    "artifact_digest": "sha256:e236458d406e87a7c23cfb2f2165ee899ea63d52b4ab78d5122bf6436dd287c6",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b1f05ca80a6d63a7fe9dc5d6dd4f1c4af6e589b3-b91c675f19a6-946.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json"
     ],
     "required": true,
-    "source_sha": "ffd4c08039c81e13bc4ef020c1303b3e929e6a2b",
+    "source_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
     "status": "PASS"
   },
   "disposition": {
@@ -79,13 +84,13 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 25,
+  "generation": 27,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
     "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
     "metadata": {
       "implementation_last_touched_at": null,
-      "last_evidence_at": "2026-12-14T07:30:37.819212Z",
+      "last_evidence_at": "2026-12-14T08:41:39.528563Z",
       "last_runtime_reference_at": null,
       "spec_created_at": "2026-12-03T10:13:09+07:00",
       "spec_last_changed_at": "2026-12-03T10:13:09+07:00"
@@ -105,7 +110,8 @@
       "4ac2a3932e0ff53f6f2a5810f66878523ea5dae9",
       "1d9e781cf06ee4c0c1663f31e5910bd22e042381",
       "b1f05ca80a6d63a7fe9dc5d6dd4f1c4af6e589b3",
-      "ffd4c08039c81e13bc4ef020c1303b3e929e6a2b"
+      "ffd4c08039c81e13bc4ef020c1303b3e929e6a2b",
+      "eedb99cc149a14d51b0fd652db379fced7e5ca71"
     ],
     "mapping": [],
     "source_paths": [
@@ -135,9 +141,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "ffd4c08039c81e13bc4ef020c1303b3e929e6a2b",
+    "canonical_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
     "integrated": true,
-    "integrated_at": "2026-12-14T14:22:36+07:00"
+    "integrated_at": "2026-12-14T15:31:19+07:00"
   },
   "lifecycle": {
     "current_state": "DEPLOYED",
@@ -147,9 +153,11 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b1f05ca80a6d63a7fe9dc5d6dd4f1c4af6e589b3-b91c675f19a6-946.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json"
     ],
-    "updated_at": "2026-12-14T07:32:22.371442+00:00"
+    "updated_at": "2026-12-14T15:35:15+07:00"
   },
   "manual_decisions": {
     "authority": {
@@ -170,10 +178,12 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b1f05ca80a6d63a7fe9dc5d6dd4f1c4af6e589b3-b91c675f19a6-946.json",
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
-        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json"
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json"
       ],
-      "next_action": "Have an authenticated user verify Visual Entertainment UI and story generation on the deployed N/A path, then produce and inspect the required playable creative samples; separately triage the non-green broader legacy Auto Review suite.",
-      "rationale": "The Visual Entertainment UI and story guidance are integrated on main and deployed to legacy-debian-dev; public health and homepage plus release-controller health checks pass. Acceptance remains partial because no authenticated UI/story run or playable provider-generated creative sample was verified in this task, and the broader legacy Auto Review suite still needs separate triage.",
+      "next_action": "Have an authenticated user review the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
+      "rationale": "The Visual Entertainment story-tone controls and prompt labels are integrated and deployed on the current canonical main revision. The release controller and public health checks pass, and deployed bundles contain the new labels. Acceptance remains partial because the authenticated UI/story flow and playable provider-generated creative samples have not been reviewed.",
       "residual_requirements": [
         "AC-15",
         "AC-16",
@@ -201,9 +211,11 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b1f05ca80a6d63a7fe9dc5d6dd4f1c4af6e589b3-b91c675f19a6-946.json",
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
-        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json"
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json"
       ],
-      "updated_at": "2026-12-14T07:32:22.371442+00:00"
+      "updated_at": "2026-12-14T15:35:15+07:00"
     },
     "requirements": {
       "AC-01": {
@@ -591,7 +603,7 @@
       "continuation_assessment.decision"
     ],
     "mode": "AUTOMATED_CONSERVATIVE",
-    "reconciled_at": "2026-12-14T07:30:37.819212Z",
+    "reconciled_at": "2026-12-14T08:41:39.528563Z",
     "sources": [
       {
         "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
@@ -614,17 +626,17 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "0eb4db8c573fc5143965244fea320570e2cb68734b8ac3b85fa7c347485decec",
+        "digest": "2a06439a0f74a5bcb643780ba9acba2ef2dcfeb4af3a999d548929c122054dda",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/HANDOFF.md"
       },
       {
-        "digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json"
       },
       {
-        "digest": "de41dd35138fdea9085b441804b1c7337271c68f26756885dbb48326f7bee5e5",
+        "digest": "78f8fe4fafbcae3227950601f9694694189d678452f97b6ceed923db252e78c7",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/handoff_history.jsonl"
       },
@@ -657,6 +669,11 @@
         "digest": "536b9db746bcd3128a525ead5cfa7e580ce26314b90be989d3289ba1b8023cf3",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md"
+      },
+      {
+        "digest": "761ec395ccea0a4487c8c422231818421d6d2f37a814d9c826a6d69b29963f88",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md"
       },
       {
         "digest": "bef6fea02fa58e546c93ac13329a92b17ca4a895c8ea25faefe76549266d4cea",
@@ -704,7 +721,7 @@
         "line": null,
         "section": "section-01-production-draft-and-fallback",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "checkpointed"
       },
       {
@@ -718,7 +735,7 @@
         "line": null,
         "section": "section-02-commercial-dispatch",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "checkpointed"
       },
       {
@@ -732,7 +749,7 @@
         "line": null,
         "section": "section-03-fidelity-and-creative",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "checkpointed"
       },
       {
@@ -746,7 +763,7 @@
         "line": null,
         "section": "section-04-performance-and-dev-proof",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "checkpointed"
       },
       {
@@ -760,7 +777,7 @@
         "line": null,
         "section": "section-05-entertainment-led-commerce",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "in_progress"
       },
       {
@@ -774,7 +791,7 @@
         "line": null,
         "section": "section-06-surreal-character-attraction",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "checkpointed"
       },
       {
@@ -819,7 +836,7 @@
         "line": null,
         "section": "section-01-production-draft-and-fallback",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "checkpointed"
       },
       {
@@ -832,7 +849,7 @@
         "line": null,
         "section": "section-02-commercial-dispatch",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "checkpointed"
       },
       {
@@ -845,7 +862,7 @@
         "line": null,
         "section": "section-03-fidelity-and-creative",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "checkpointed"
       },
       {
@@ -858,7 +875,7 @@
         "line": null,
         "section": "section-04-performance-and-dev-proof",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "checkpointed"
       },
       {
@@ -871,7 +888,7 @@
         "line": null,
         "section": "section-05-entertainment-led-commerce",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "in_progress"
       },
       {
@@ -884,7 +901,7 @@
         "line": null,
         "section": "section-06-surreal-character-attraction",
         "source": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json",
-        "source_digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "source_digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "value": "checkpointed"
       },
       {
@@ -921,17 +938,17 @@
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/.deep_implement_state.lock"
       },
       {
-        "digest": "0eb4db8c573fc5143965244fea320570e2cb68734b8ac3b85fa7c347485decec",
+        "digest": "2a06439a0f74a5bcb643780ba9acba2ef2dcfeb4af3a999d548929c122054dda",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/HANDOFF.md"
       },
       {
-        "digest": "bccaae9f801d11918dd159dafef86d2e5c99a34e7a5eceb5e4b57d27159c104a",
+        "digest": "e39aca16adaeddcce0138e8b79debb7f482049ade467446cdb28b6c207320a94",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/deep_implement_config.json"
       },
       {
-        "digest": "de41dd35138fdea9085b441804b1c7337271c68f26756885dbb48326f7bee5e5",
+        "digest": "78f8fe4fafbcae3227950601f9694694189d678452f97b6ceed923db252e78c7",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/handoff_history.jsonl"
       },
@@ -964,6 +981,11 @@
         "digest": "536b9db746bcd3128a525ead5cfa7e580ce26314b90be989d3289ba1b8023cf3",
         "kind": "SUPPORTING_ARTIFACT",
         "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md"
+      },
+      {
+        "digest": "761ec395ccea0a4487c8c422231818421d6d2f37a814d9c826a6d69b29963f88",
+        "kind": "SUPPORTING_ARTIFACT",
+        "path": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md"
       },
       {
         "digest": "bef6fea02fa58e546c93ac13329a92b17ca4a895c8ea25faefe76549266d4cea",
@@ -1016,7 +1038,7 @@
     "unresolved": 25
   },
   "schema_version": 1,
-  "updated_at": "2026-12-14T07:32:22.422457Z",
+  "updated_at": "2026-12-14T08:41:39.528563Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [

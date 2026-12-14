@@ -46,11 +46,11 @@
     "section-06-surreal-character-attraction": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "session_id": "codex-visual-entertainment-ui-2026-12-14",
-      "next_action": "Have an authenticated user verify Visual Entertainment UI/story generation on the deployed N/A path, then produce and inspect the required playable creative samples.",
-      "checkpoint_sha": "ffd4c08039c81e13bc4ef020c1303b3e929e6a2b",
-      "merged_main_sha": "ffd4c08039c81e13bc4ef020c1303b3e929e6a2b",
-      "review_file": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md"
+      "session_id": "codex-visual-story-tone-followup-2026-12-14",
+      "next_action": "Have an authenticated user verify the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
+      "checkpoint_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
+      "merged_main_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
+      "review_file": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md"
     }
   },
   "pre_commit": {
@@ -62,12 +62,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T03:29:55.228284+00:00",
-  "generation": 21,
-  "updated_at": "2026-12-14T07:30:29.486898+00:00",
+  "generation": 22,
+  "updated_at": "2026-12-14T08:38:23.544702+00:00",
   "progress": {
     "active_section": "section-06-surreal-character-attraction",
-    "next_action": "Have an authenticated user verify Visual Entertainment UI/story generation on the deployed N/A path, then produce and inspect the required playable creative samples.",
-    "merged_main_sha": "ffd4c08039c81e13bc4ef020c1303b3e929e6a2b",
+    "next_action": "Have an authenticated user verify the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
+    "merged_main_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
     "gaps": [
       "AC-05 full rendered-video scan and evidence-backed repair remain unimplemented.",
       "Other AC rows remain partial; complete the publication, disclosure and end-to-end acceptance matrix.",

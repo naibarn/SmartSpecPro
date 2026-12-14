@@ -5,8 +5,8 @@
 - Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 25 unresolved of 25
-- Next action: Have an authenticated user verify Visual Entertainment UI and story generation on the deployed N/A path, then produce and inspect the required playable creative samples; separately triage the non-green broader legacy Auto Review suite.
-- Manifest generation: 25
+- Next action: Have an authenticated user review the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.
+- Manifest generation: 27
 
 ## Source-declared status and relationship claims
 
