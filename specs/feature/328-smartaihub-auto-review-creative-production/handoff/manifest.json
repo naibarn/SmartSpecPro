@@ -7,7 +7,8 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-tone-isolation.md",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-guidance-controls.md",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-language.md",
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md"
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md"
     ],
     "required": true,
     "status": "PARTIAL"
@@ -25,14 +26,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "eab7f31f00279cffdbd2157445757976f6157965",
+    "expected_canonical_sha": "dc34b82fddbb40f5382b8025c98e5f2b4131d7a2",
     "expected_spec_digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea"
   },
   "continuation": {
-    "next_action": "Regenerate the story plan for the selected Visual Entertainment concept, then verify that spoken dialogue is present in the storyboard and inspect a playable sample; keep acceptance PARTIAL until authenticated validation passes.",
-    "next_ready_workunit": "Regenerate the story plan for the selected Visual Entertainment concept, then verify that spoken dialogue is present in the storyboard and inspect a playable sample; keep acceptance PARTIAL until authenticated validation passes.",
+    "next_action": "Regenerate a Visual Entertainment caption and a Tips & Knowledge caption in the authenticated workbench; then continue the pending dialogue and playable-sample validation. Keep acceptance PARTIAL until those checks pass.",
+    "next_ready_workunit": "Regenerate a Visual Entertainment caption and a Tips & Knowledge caption in the authenticated workbench; then continue the pending dialogue and playable-sample validation.",
     "reactivation_predicate": null,
-    "resume_point": "Run mar_4eee8e827e82a500ec81985ebc6b3b68 selected alien-christmas-signal with a Thai dialogueDraft, but the saved five-shot storyboard had empty dialogue because the prompt treated dialogue as optional and the plan accepted silence. Commit eab7f31f00279cffdbd2157445757976f6157965 now preserves selected spoken intent and deployed as legacy-debian-dev generation 990; web and worker are healthy. The existing saved plan remains unchanged; regenerate it and inspect spoken dialogue plus a playable creative sample. Automated tests and authenticated generation remain pending; keep acceptance PARTIAL.",
+    "resume_point": "Caption fix dc34b82fddbb40f5382b8025c98e5f2b4131d7a2 is integrated and deployed to legacy-debian-dev generation 991; Visual Entertainment captions now receive story context and no product prompt facts, while Tips & Knowledge receives topic-first instructions. Existing saved captions are unchanged and must be regenerated. Automated tests and authenticated caption generation remain pending. The selected Visual Entertainment dialogue plan and playable sample also still need authenticated validation.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -55,10 +56,12 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json"
     ],
-    "next_action": "Regenerate the story plan for the selected Visual Entertainment concept, then verify that spoken dialogue is present in the storyboard and inspect a playable sample; keep acceptance PARTIAL until authenticated validation passes.",
-    "rationale": "The selected concept spoken-dialogue intent is now preserved and the fix is deployed in generation 990. The saved storyboard predates the fix; regenerate the story plan and inspect authenticated dialogue and a playable sample before acceptance.",
+    "next_action": "Regenerate story-based captions for Visual Entertainment and Tips & Knowledge, then finish authenticated dialogue and playable-sample validation.",
+    "rationale": "The mode-specific caption fix is integrated and deployed, but generated caption quality, dialogue, and the playable sample still require authenticated review.",
     "residual_requirements": [
       "AC-15",
       "AC-16",
@@ -68,7 +71,7 @@
       "REQ-F43A30CE5367",
       "REQ-8E951DC6AB09"
     ],
-    "updated_at": "2026-12-14T21:08:15+07:00"
+    "updated_at": "2026-12-14T22:40:59+07:00"
   },
   "dependencies": {
     "predicates": [],
@@ -77,7 +80,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:439d8bdaf22b419a308d0e66b209469d347d2671bf84ed20d4930c81125463e5",
+    "artifact_digest": "sha256:2e28163024a4f5360faf949cc8ad90e21613575614c1b6ce87197d34aa7ba94f",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
@@ -96,12 +99,14 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json"
     ],
     "required": true,
-    "source_sha": "eab7f31f00279cffdbd2157445757976f6157965",
+    "source_sha": "dc34b82fddbb40f5382b8025c98e5f2b4131d7a2",
     "status": "PASS",
-    "updated_at": "2026-12-14T14:03:25.233564+00:00"
+    "updated_at": "2026-12-14T15:38:56.447806+00:00"
   },
   "disposition": {
     "confidence": "HIGH",
@@ -112,7 +117,7 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 35,
+  "generation": 36,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
     "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
@@ -174,14 +179,16 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "eab7f31f00279cffdbd2157445757976f6157965",
+    "canonical_sha": "dc34b82fddbb40f5382b8025c98e5f2b4131d7a2",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json"
     ],
     "integrated": true,
-    "integrated_at": "2026-12-14T20:59:06+07:00",
-    "updated_at": "2026-12-14T21:08:15+07:00"
+    "integrated_at": "2026-12-14T22:34:49+07:00",
+    "updated_at": "2026-12-14T22:40:59+07:00"
   },
   "lifecycle": {
     "current_state": "DEPLOYED",
@@ -236,10 +243,12 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json",
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json",
-        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json"
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json"
       ],
-      "next_action": "Regenerate the story plan for the selected Visual Entertainment concept, then verify that spoken dialogue is present in the storyboard and inspect a playable sample; keep acceptance PARTIAL until authenticated validation passes.",
-      "rationale": "The selected concept spoken-dialogue intent is now preserved and the fix is deployed in generation 990. The saved storyboard predates the fix; regenerate the story plan and inspect authenticated dialogue and a playable sample before acceptance.",
+      "next_action": "Regenerate story-based captions for Visual Entertainment and Tips & Knowledge, then finish authenticated dialogue and playable-sample validation.",
+      "rationale": "The mode-specific caption fix is integrated and deployed, but generated caption quality, dialogue, and the playable sample still require authenticated review.",
       "residual_requirements": [
         "AC-15",
         "AC-16",
@@ -249,7 +258,7 @@
         "REQ-F43A30CE5367",
         "REQ-8E951DC6AB09"
       ],
-      "updated_at": "2026-12-14T21:08:15+07:00"
+      "updated_at": "2026-12-14T22:40:59+07:00"
     },
     "disposition": {
       "confidence": "HIGH",
@@ -1102,7 +1111,7 @@
     "unresolved": 25
   },
   "schema_version": 1,
-  "updated_at": "2026-12-14T14:10:15.420226Z",
+  "updated_at": "2026-12-14T15:42:27.505093Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -1120,14 +1129,16 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json"
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "eab7f31f00279cffdbd2157445757976f6157965",
+    "sha": "dc34b82fddbb40f5382b8025c98e5f2b4131d7a2",
     "status": "PARTIAL",
     "task_regressions": []
   }

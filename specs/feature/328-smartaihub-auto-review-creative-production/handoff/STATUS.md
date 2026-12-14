@@ -5,8 +5,8 @@
 - Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 25 unresolved of 25
-- Next action: Regenerate the story plan for the selected Visual Entertainment concept, then verify that spoken dialogue is present in the storyboard and inspect a playable sample; keep acceptance PARTIAL until authenticated validation passes.
-- Manifest generation: 35
+- Next action: Regenerate story-based captions for Visual Entertainment and Tips & Knowledge, then finish authenticated dialogue and playable-sample validation.
+- Manifest generation: 36
 
 ## Source-declared status and relationship claims
 
