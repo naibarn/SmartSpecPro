@@ -5,8 +5,8 @@
 - Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 25 unresolved of 25
-- Next action: Hard reload the deployed Visual Entertainment setup, switch between Thai and English, generate an authenticated story, and inspect the story-first output and playable creative sample.
-- Manifest generation: 32
+- Next action: Resume run mar_4eee8e827e82a500ec81985ebc6b3b68 from the Visual Entertainment workbench; verify story draft and storyboard generation, then inspect a playable creative sample.
+- Manifest generation: 33
 
 ## Source-declared status and relationship claims
 
