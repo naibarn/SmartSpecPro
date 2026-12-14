@@ -5,8 +5,8 @@
 - Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 25 unresolved of 25
-- Next action: Regenerate story-based captions for Visual Entertainment and Tips & Knowledge, then finish authenticated dialogue and playable-sample validation.
-- Manifest generation: 36
+- Next action: Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.
+- Manifest generation: 38
 
 ## Source-declared status and relationship claims
 

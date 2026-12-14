@@ -46,10 +46,10 @@
     "section-06-surreal-character-attraction": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "session_id": "codex-visual-story-tone-followup-2026-12-14",
-      "next_action": "Have an authenticated user generate and inspect a Visual Entertainment story to confirm story-first output; keep the creative-sample acceptance gap open until then.",
-      "checkpoint_sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
-      "merged_main_sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
+      "session_id": "codex-visual-entertainment-idea-generator-2026-12-14",
+      "next_action": "Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.",
+      "checkpoint_sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
+      "merged_main_sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
       "review_file": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md"
     }
   },
@@ -62,12 +62,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T03:29:55.228284+00:00",
-  "generation": 23,
-  "updated_at": "2026-12-14T09:26:18.120939+00:00",
+  "generation": 25,
+  "updated_at": "2026-12-14T16:31:09.511706+00:00",
   "progress": {
     "active_section": "section-06-surreal-character-attraction",
-    "next_action": "Have an authenticated user generate and inspect a Visual Entertainment story to confirm story-first output; keep the creative-sample acceptance gap open until then.",
-    "merged_main_sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
+    "next_action": "Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.",
+    "merged_main_sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
     "gaps": [
       "AC-05 full rendered-video scan and evidence-backed repair remain unimplemented.",
       "Other AC rows remain partial; complete the publication, disclosure and end-to-end acceptance matrix.",

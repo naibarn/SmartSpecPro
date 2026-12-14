@@ -8,7 +8,8 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-guidance-controls.md",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-language.md",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md"
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md"
     ],
     "required": true,
     "status": "PARTIAL"
@@ -26,14 +27,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "dc34b82fddbb40f5382b8025c98e5f2b4131d7a2",
+    "expected_canonical_sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
     "expected_spec_digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea"
   },
   "continuation": {
-    "next_action": "Regenerate a Visual Entertainment caption and a Tips & Knowledge caption in the authenticated workbench; then continue the pending dialogue and playable-sample validation. Keep acceptance PARTIAL until those checks pass.",
-    "next_ready_workunit": "Regenerate a Visual Entertainment caption and a Tips & Knowledge caption in the authenticated workbench; then continue the pending dialogue and playable-sample validation.",
+    "next_action": "Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.",
+    "next_ready_workunit": "Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.",
     "reactivation_predicate": null,
-    "resume_point": "Caption fix dc34b82fddbb40f5382b8025c98e5f2b4131d7a2 is integrated and deployed to legacy-debian-dev generation 991; Visual Entertainment captions now receive story context and no product prompt facts, while Tips & Knowledge receives topic-first instructions. Existing saved captions are unchanged and must be regenerated. Automated tests and authenticated caption generation remain pending. The selected Visual Entertainment dialogue plan and playable sample also still need authenticated validation.",
+    "resume_point": "The Visual Entertainment idea generator is integrated at 4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537 and deployed to legacy-debian-dev generation 993. The public setup asset contains the Thai/English generator button. The exact canonical build and service health passed. No authenticated idea-generation request or provider-generated story/video sample was run; verify the button, returned ideas, selected cast/creative guidance, and a playable output before closing acceptance.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -58,10 +59,12 @@
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json"
     ],
-    "next_action": "Regenerate story-based captions for Visual Entertainment and Tips & Knowledge, then finish authenticated dialogue and playable-sample validation.",
-    "rationale": "The mode-specific caption fix is integrated and deployed, but generated caption quality, dialogue, and the playable sample still require authenticated review.",
+    "next_action": "Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.",
+    "rationale": "The generator is integrated and deployed, and the public setup asset exposes the Thai/English action. Authenticated generation, cast/guidance propagation, and provider-generated story/video output still need user-session review.",
     "residual_requirements": [
       "AC-15",
       "AC-16",
@@ -71,7 +74,7 @@
       "REQ-F43A30CE5367",
       "REQ-8E951DC6AB09"
     ],
-    "updated_at": "2026-12-14T22:40:59+07:00"
+    "updated_at": "2026-12-14T16:34:48Z"
   },
   "dependencies": {
     "predicates": [],
@@ -80,7 +83,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:2e28163024a4f5360faf949cc8ad90e21613575614c1b6ce87197d34aa7ba94f",
+    "artifact_digest": "sha256:57da207a2d16f16be8a7d002615f026fa082e9d07440efd8dfc4b9143c2261d1",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
@@ -101,12 +104,14 @@
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json"
     ],
     "required": true,
-    "source_sha": "dc34b82fddbb40f5382b8025c98e5f2b4131d7a2",
+    "source_sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
     "status": "PASS",
-    "updated_at": "2026-12-14T15:38:56.447806+00:00"
+    "updated_at": "2026-12-14T16:26:33.928721Z"
   },
   "disposition": {
     "confidence": "HIGH",
@@ -117,7 +122,7 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 36,
+  "generation": 38,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
     "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
@@ -149,7 +154,9 @@
       "f53aeffaa996c0adc768db2accd68c46f942d9dc",
       "bff9db4bcbc8331f63a6a2e73df0dc175657d484",
       "4fe9b1c9741e6f47ae9f693a02d0de79e35d22df",
-      "d691e8410c49144d177db53a76e0516cfc7482e6"
+      "d691e8410c49144d177db53a76e0516cfc7482e6",
+      "190390be7963a334089b6896061b826af04cca1c",
+      "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537"
     ],
     "mapping": [],
     "source_paths": [
@@ -172,22 +179,28 @@
       "apps/web/client/src/components/marketplaceCapture/MarketplaceAutoReviewJobNavigator.tsx",
       "apps/web/shared/marketplaceAutoReview/emotionalDirection.ts",
       "apps/web/skills/marketplace-auto-review-story-arc/skill.md",
-      "apps/web/skills/product-review-sequential-storyboard/skill.md"
+      "apps/web/skills/product-review-sequential-storyboard/skill.md",
+      "apps/web/server/routers/marketplaceCapture.ts",
+      "apps/web/server/services/visualEntertainmentIdeaGenerator.ts",
+      "apps/web/skills/visual-entertainment-idea-generator/SKILL.md",
+      "apps/web/skills/visual-entertainment-idea-generator/skill.md"
     ],
     "started": true,
     "status": "PARTIAL_INTEGRATED"
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "dc34b82fddbb40f5382b8025c98e5f2b4131d7a2",
+    "canonical_sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json"
     ],
     "integrated": true,
-    "integrated_at": "2026-12-14T22:34:49+07:00",
+    "integrated_at": "2026-12-14T16:29:57+07:00",
     "updated_at": "2026-12-14T22:40:59+07:00"
   },
   "lifecycle": {
@@ -245,10 +258,12 @@
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json",
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
-        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json"
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md",
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json"
       ],
-      "next_action": "Regenerate story-based captions for Visual Entertainment and Tips & Knowledge, then finish authenticated dialogue and playable-sample validation.",
-      "rationale": "The mode-specific caption fix is integrated and deployed, but generated caption quality, dialogue, and the playable sample still require authenticated review.",
+      "next_action": "Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.",
+      "rationale": "The generator is integrated and deployed, and the public setup asset exposes the Thai/English action. Authenticated generation, cast/guidance propagation, and provider-generated story/video output still need user-session review.",
       "residual_requirements": [
         "AC-15",
         "AC-16",
@@ -258,7 +273,7 @@
         "REQ-F43A30CE5367",
         "REQ-8E951DC6AB09"
       ],
-      "updated_at": "2026-12-14T22:40:59+07:00"
+      "updated_at": "2026-12-14T16:34:48Z"
     },
     "disposition": {
       "confidence": "HIGH",
@@ -1111,7 +1126,7 @@
     "unresolved": 25
   },
   "schema_version": 1,
-  "updated_at": "2026-12-14T15:42:27.505093Z",
+  "updated_at": "2026-12-14T16:35:04.995726Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -1131,14 +1146,16 @@
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json"
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "dc34b82fddbb40f5382b8025c98e5f2b4131d7a2",
+    "sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
     "status": "PARTIAL",
     "task_regressions": []
   }

@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `23`
-- Updated (UTC): `2026-12-14T09:26:18.120939+00:00`
+- State generation: `25`
+- Updated (UTC): `2026-12-14T16:31:09.511706+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/328-smartaihub-auto-review-creative-production/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `a36439212dcd8e85ce318d8bb4c5bfecab0a69b5`
+- Latest recorded merged Main SHA: `4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-06-surreal-character-attraction`
-- Next action: Have an authenticated user generate and inspect a Visual Entertainment story to confirm story-first output; keep the creative-sample acceptance gap open until then.
+- Next action: Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.
 
 ## Sections
 
@@ -22,7 +22,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-03-fidelity-and-creative | checkpointed | — | — | 7a59a7149 | aa5c776e629c431919a565e0348fbc58a1fdad7f | Implement remaining SKU, scale, label and full-video claim/evidence scan cases. |
 | section-04-performance-and-dev-proof | checkpointed | — | — | dcbe2ade3a | aa5c776e629c431919a565e0348fbc58a1fdad7f | Continue open SPEC-328 acceptance requirements; start with rendered-video claim/evidence coverage (AC-05). |
 | section-05-entertainment-led-commerce | in_progress | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | — | — | Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing. |
-| section-06-surreal-character-attraction | checkpointed | codex-visual-story-tone-followup-2026-12-14 | /mnt/SmartSpecDev/projects/SmartSpecPro | a36439212dcd8e85ce318d8bb4c5bfecab0a69b5 | a36439212dcd8e85ce318d8bb4c5bfecab0a69b5 | Have an authenticated user generate and inspect a Visual Entertainment story to confirm story-first output; keep the creative-sample acceptance gap open until then. |
+| section-06-surreal-character-attraction | checkpointed | codex-visual-entertainment-idea-generator-2026-12-14 | /mnt/SmartSpecDev/projects/SmartSpecPro | 4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537 | 4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537 | Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
