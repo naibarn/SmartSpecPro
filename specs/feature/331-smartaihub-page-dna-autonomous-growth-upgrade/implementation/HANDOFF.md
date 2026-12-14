@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `32`
-- Updated (UTC): `2026-12-13T19:55:35.132679+00:00`
+- State generation: `33`
+- Updated (UTC): `2026-12-13T23:59:19.149192+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `e3718e8e8ff6a712393d2ad74f7e60a163c95284`
+- Latest recorded merged Main SHA: `b5b7d6d3795fd1339b784b5fabfdded20b665ec4`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-06-growth-ui-dev-release-and-acceptance`
-- Next action: In an authenticated session for the selected Page, submit the supplied CSV through Social Growth and verify persisted rows/report output, then reconcile imported metrics with Meta API observations and verified production metadata.
+- Next action: In an authenticated Social Growth session for the selected Page, retry the supplied CSV import; verify 227 persisted rows and database-backed report output, then reconcile imported metrics against Meta API observations and verified production metadata.
 
 ## Sections
 
@@ -22,7 +22,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-03-strategy-dna-and-performance | checkpointed | — | — | 1513c54de9d466b8d7e42896338ca31358a38a76 | 1513c54de9d466b8d7e42896338ca31358a38a76 | Start Section 04: separate product search keywords, content/knowledge topics, publishing hashtags, audience interest and external trends; rank opportunities using compatible performance evidence, never hashtag frequency as audience demand. |
 | section-04-keyword-and-product-opportunities | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 | 72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1 | Continue Section 04 by auditing reusable commerce, audience-interest, and Drama Universe evidence, then integrate only sourced facts and add regression coverage before proceeding to Section 05. |
 | section-05-page-centric-planning-and-learning | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | 2613382e5360bed12b6db46b93b09c8e8e8fdf48 | 2613382e5360bed12b6db46b93b09c8e8e8fdf48 | Implement Section06: finish Growth UI and focused acceptance evidence, validate legacy-debian-dev target mapping, then release only the exact integrated revision and verify runtime health; retain authenticated Page/session gaps if unavailable. |
-| section-06-growth-ui-dev-release-and-acceptance | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | e3718e8e8ff6a712393d2ad74f7e60a163c95284 | e3718e8e8ff6a712393d2ad74f7e60a163c95284 | In an authenticated session for the selected Page, submit the supplied CSV through Social Growth and verify persisted rows/report output, then reconcile imported metrics with Meta API observations and verified production metadata. |
+| section-06-growth-ui-dev-release-and-acceptance | checkpointed | — | /mnt/SmartSpecDev/projects/SmartSpecPro | b5b7d6d3795fd1339b784b5fabfdded20b665ec4 | b5b7d6d3795fd1339b784b5fabfdded20b665ec4 | In an authenticated Social Growth session for the selected Page, retry the supplied CSV import; verify 227 persisted rows and database-backed report output, then reconcile imported metrics against Meta API observations and verified production metadata. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 

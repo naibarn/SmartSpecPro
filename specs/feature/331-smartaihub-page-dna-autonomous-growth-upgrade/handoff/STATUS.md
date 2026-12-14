@@ -5,8 +5,8 @@
 - Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 1 pass / 26 unresolved of 27
-- Next action: Complete authenticated target-Page CSV import/persistence and Meta API/verified production-metadata acceptance against e3718e8e8ff6a712393d2ad74f7e60a163c95284; preserve unsupported audience, retention, and commerce dimensions as Unknown.
-- Manifest generation: 32
+- Next action: In an authenticated Social Growth session for the selected Page, retry the supplied CSV import and verify 227 persisted rows plus database-backed report output; then reconcile persisted metrics against Meta API observations and verified production metadata. Keep unsupported audience, retention, and commerce dimensions Unknown.
+- Manifest generation: 35
 
 ## Source-declared status and relationship claims
 

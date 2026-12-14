@@ -1,5 +1,5 @@
 {
-  "generation": 11,
+  "generation": 12,
   "reconciliation_version": 3,
   "requirements": [
     {
@@ -436,17 +436,16 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284",
+      "evidence_sha": "b5b7d6d3795fd1339b784b5fabfdded20b665ec4",
       "final_state": "PASS",
       "implementation_evidence": [
         "apps/web/server/services/socialAnalyticsCsvImport.ts",
         "apps/web/server/services/socialAnalyticsService.ts",
-        "apps/web/client/src/pages/SocialGrowth.tsx",
-        "apps/web/server/services/socialGrowth/performanceWindows.ts",
+        "apps/web/server/services/__tests__/socialAnalyticsCsvImportService.test.ts",
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
       "implementation_status": "IMPLEMENTED",
-      "next_action": "No further implementation action for the deterministic Meta CSV parser, guarded page identity reconciliation, deduplication, provenance and performance report. Authenticated persistence and API/production-metadata reconciliation remain tracked by REQ-D438C511F617.",
+      "next_action": "No further implementation action for CSV parsing, guarded page identity reconciliation, transactional import provenance and report generation. Authenticated persistence and API/verified production-metadata reconciliation remain tracked by REQ-D438C511F617.",
       "requirement_digest": "ab7498fe67086e8335ea2beea05f3c2e2fbc7162823fb2455f8991a686d60c45",
       "requirement_id": "REQ-E90BE2958D2A",
       "requirement_text": "- The system SHALL support import and reconciliation of Facebook Professional Dashboard or Meta Business Suite CSV exports with stable identity matching, deduplication, import provenance, metric period, and original timezone; unlike metric definitions SHALL remain separate.",
@@ -455,7 +454,7 @@
       "verification_evidence": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
-      "verification_method": "On exact canonical SHA e3718e8e8ff6a712393d2ad74f7e60a163c95284, 48 focused CSV import, service and UI tests passed. The complete supplied export was parsed and reconciled locally: 227/227 matched using the guarded exact Page Name fallback for one consistent CSV Page ID; the downstream report produced 227 post rows. The source supports identity precedence, deduplication, provenance, metric periods and original timezone. This local report exercise does not claim authenticated database persistence."
+      "verification_method": "On exact canonical SHA b5b7d6d3795fd1339b784b5fabfdded20b665ec4, 49 focused CSV import, service and UI tests passed. The service-level regression test exercises the one-consistent-CSV-Page-ID plus exact-selected-Page-Name fallback through transactional import and checks selected provider Page provenance; it reproduced the prior ownedPage ReferenceError before the fix. The complete supplied export was also parsed/reconciled locally: 227/227 matched and the report builder emitted 227 rows. The authenticated production import and database persistence remain unverified."
     },
     {
       "applicability": "APPLICABLE",
@@ -775,18 +774,14 @@
       "blocker": null,
       "current_relevance": "CURRENT",
       "evidence_freshness": "FRESH",
-      "evidence_sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284",
+      "evidence_sha": "b5b7d6d3795fd1339b784b5fabfdded20b665ec4",
       "final_state": "PARTIAL",
       "implementation_evidence": [
-        "Section 06 is deployed to the registered legacy-debian-dev target only; the immutable controller verified the web and worker runtime revisions, target health, and anonymous diagnostics denial. No social content was published and no paid media was created.",
-        "The latest UI visibility release and its runtime checks are recorded in specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-ui-visibility-runtime-2026-12-13.json.",
-        "apps/web/client/src/pages/SocialGrowth.tsx",
-        "apps/web/server/services/socialAnalyticsCsvImport.ts",
-        "apps/web/server/services/socialGrowthService.ts",
+        "The import mutation fix is integrated at b5b7d6d3795fd1339b784b5fabfdded20b665ec4 and deployed to the mapped legacy-debian-dev target; deployment receipt and runtime revisions are captured in the linked evidence.",
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
       "implementation_status": "PARTIAL",
-      "next_action": "In an authenticated session for the selected Page, submit the supplied CSV through Social Growth and verify saved row count/report output, then reconcile persisted metrics with Meta API observations and verified production metadata. Keep unsupported audience, retention and commerce dimensions Unknown.",
+      "next_action": "In an authenticated Social Growth session for the selected Page, retry the supplied CSV import and verify 227 persisted rows and the database-backed report; then reconcile persisted metrics against Meta API observations and verified production metadata.",
       "requirement_digest": "881761d64e9064d5f6f74288bda06b4a6d27f9acb6d08b04b3aae4d9b9d3c735",
       "requirement_id": "REQ-D438C511F617",
       "requirement_text": "- DEV acceptance SHALL reconcile source API data, available CSV exports, and verified production metadata for the target Page; implementation SHALL be tested and deployed only to the mapped `legacy-debian-dev` environment and SHALL NOT publish social content or create paid media to test.",
@@ -795,7 +790,7 @@
       "verification_evidence": [
         "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json"
       ],
-      "verification_method": "Exact mapped legacy-debian-dev release at e3718e8e8ff6a712393d2ad74f7e60a163c95284 is DEPLOYED_VERIFIED with web and worker runtime revisions matching and health HTTP 200. The complete user-provided CSV was exercised offline through parser, identity reconciliation and report generation, yielding 227/227 matched. The authenticated browser import, persisted database rows, and Meta API/verified production-metadata reconciliation were not exercised; no social content or paid media was published."
+      "verification_method": "Revision b5b7d6d3795fd1339b784b5fabfdded20b665ec4 is deployed to legacy-debian-dev with web and worker runtime revisions matching and health HTTP 200. Focused service tests cover the previously failing transactional import code path, and the supplied full CSV reconciles locally to 227/227. The authenticated post-deploy import, persisted database rows, and Meta API/verified production-metadata reconciliation have not been exercised; no social content or paid media was published."
     }
   ],
   "schema_version": 1,

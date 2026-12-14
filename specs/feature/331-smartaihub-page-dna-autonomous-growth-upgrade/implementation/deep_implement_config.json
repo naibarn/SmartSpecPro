@@ -50,9 +50,9 @@
     "section-06-growth-ui-dev-release-and-acceptance": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
-      "next_action": "In an authenticated session for the selected Page, submit the supplied CSV through Social Growth and verify persisted rows/report output, then reconcile imported metrics with Meta API observations and verified production metadata.",
-      "checkpoint_sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284",
-      "merged_main_sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284"
+      "next_action": "In an authenticated Social Growth session for the selected Page, retry the supplied CSV import; verify 227 persisted rows and database-backed report output, then reconcile imported metrics against Meta API observations and verified production metadata.",
+      "checkpoint_sha": "b5b7d6d3795fd1339b784b5fabfdded20b665ec4",
+      "merged_main_sha": "b5b7d6d3795fd1339b784b5fabfdded20b665ec4"
     }
   },
   "pre_commit": {
@@ -64,12 +64,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-13T01:23:57.338833+00:00",
-  "generation": 32,
-  "updated_at": "2026-12-13T19:55:35.132679+00:00",
+  "generation": 33,
+  "updated_at": "2026-12-13T23:59:19.149192+00:00",
   "progress": {
     "active_section": "section-06-growth-ui-dev-release-and-acceptance",
-    "next_action": "In an authenticated session for the selected Page, submit the supplied CSV through Social Growth and verify persisted rows/report output, then reconcile imported metrics with Meta API observations and verified production metadata.",
-    "merged_main_sha": "e3718e8e8ff6a712393d2ad74f7e60a163c95284",
+    "next_action": "In an authenticated Social Growth session for the selected Page, retry the supplied CSV import; verify 227 persisted rows and database-backed report output, then reconcile imported metrics against Meta API observations and verified production metadata.",
+    "merged_main_sha": "b5b7d6d3795fd1339b784b5fabfdded20b665ec4",
     "gaps": [
       "Live token outcomes and actual post/video coverage, including any 95% target, remain unverified until a configured Page sync is observed.",
       "Retention-graph and Scene Timeline sources are not joined for Social Growth; the targeted source audit found no Page Growth retention observation or post-bound scene timeline read model.",
