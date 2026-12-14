@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { libraryItems, marketplaceAutoReviewRuns, marketplaceProducts, marketplaceProductAffiliateLinks, socialPosts, workerArtifacts, workerJobs } from "../../../drizzle/schema";
+import {
+  REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+  REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+} from "../../../shared/workerRuntime";
 import { defaultJobExecutorRegistry } from "../jobExecutorRegistry";
 import {
   composeFacebookReelsDescription,
@@ -10,6 +14,7 @@ import {
   retryTransientMediaStorageRead,
   marketplaceAutoReviewReelsWorkerInputSchema,
   resolveUnstartedReelsPublicationStatus,
+  resolveMarketplaceReelsCompositionContractVersion,
   selectExecutableFfprobe,
   startMarketplaceAutoReviewReelsPublish,
 } from "../marketplaceAutoReviewReelsService";
@@ -247,6 +252,15 @@ describe("Auto Review Reel publishing from the final render", () => {
 });
 
 describe("Marketplace Auto Review Facebook Reels contract", () => {
+  it("uses the object-position contract exactly when the composition contains that image field", () => {
+    expect(resolveMarketplaceReelsCompositionContractVersion(true)).toBe(
+      REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+    );
+    expect(resolveMarketplaceReelsCompositionContractVersion(false)).toBe(
+      REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+    );
+  });
+
   it("retries a TLS stream abort once before returning the staged video", async () => {
     const sleep = vi.fn().mockResolvedValue(undefined);
     const operation = vi.fn(async (attempt: number) => {

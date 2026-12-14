@@ -214,6 +214,12 @@ export function hashFacebookReelsContentSnapshot(value: unknown): string {
   return hashJson(value);
 }
 
+export function resolveMarketplaceReelsCompositionContractVersion(usesImageObjectPosition: boolean) {
+  return usesImageObjectPosition
+    ? REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION
+    : REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION;
+}
+
 function fail(code: string, message: string, status: "PRECONDITION_FAILED" | "NOT_FOUND" | "BAD_REQUEST" | "INTERNAL_SERVER_ERROR" = "PRECONDITION_FAILED"): never {
   throw new TRPCError({ code: status, message: `${code}: ${message}` });
 }
@@ -755,14 +761,14 @@ async function enqueueDesktopReelsComposition(input: {
         },
       ],
     });
+    const usesImageObjectPosition = template.layers.some(
+      layer => layer.type === "image" && Boolean(layer.objectPosition),
+    );
     const traceId = `marketplace-reels-compose:${input.source.run.id}:${input.source.inputFingerprint}:a${input.attempt}`;
     const workerInput: RemotionRenderVideoWorkerInput = {
       kind: "remotion_render_video",
       schemaVersion: 1,
-      platformContractVersion:
-        compositionMode === "video_ad_overlay"
-          ? REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION
-          : REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+      platformContractVersion: resolveMarketplaceReelsCompositionContractVersion(usesImageObjectPosition),
       rendererPolicyVersion: REMOTION_RENDER_VIDEO_RENDERER_POLICY_VERSION,
       videoProjectId: desktopCompositionProjectId({
         inputFingerprint: input.source.inputFingerprint,
