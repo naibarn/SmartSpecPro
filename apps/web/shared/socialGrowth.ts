@@ -285,10 +285,28 @@ export const socialGrowthAutomationSettingsSchema = z
     }
   });
 
+export const socialGrowthAutoReviewContentModeSchema = z.enum([
+  "product_review",
+  "tips_knowledge_commerce",
+  "visual_entertainment",
+]);
+export const socialGrowthAutoReviewToneSchema = z.enum([
+  "warm_honest",
+  "funny_light",
+  "irritated_problem",
+  "energetic_excited",
+  "empathetic_soft",
+  "expert_confident",
+  "straight_serious",
+  "product_sales_direct",
+]);
+
 export const socialGrowthCreativeDirectionSchema = z.object({
   angle: z.string().trim().max(240).nullable().default(null),
   contentMode: z.string().trim().max(64).nullable().default(null),
   emotionalTone: z.string().trim().max(64).nullable().default(null),
+  autoReviewContentMode: socialGrowthAutoReviewContentModeSchema.default("product_review"),
+  autoReviewTone: socialGrowthAutoReviewToneSchema.default("warm_honest"),
   reviewFormat: z.string().trim().max(64).nullable().default(null),
   storyStructure: z.string().trim().max(80).nullable().default(null),
   characterReferences: z
@@ -314,6 +332,23 @@ export const socialGrowthAutoReviewContextSchema = z.object({
   contentObjective: socialGrowthContentObjectiveSchema,
   contentKeywords: z.array(z.string().trim().min(1).max(160)).max(12),
   creativeDirection: socialGrowthCreativeDirectionSchema,
+  channelSeries: z.object({
+    seriesId: z.string().trim().min(1).max(32),
+    title: z.string().trim().min(1).max(255),
+    genre: z.string().trim().max(100).nullable(),
+    tone: z.string().trim().max(100).nullable(),
+    characters: z.array(z.object({
+      characterId: z.string().trim().min(1).max(32),
+      name: z.string().trim().min(1).max(160),
+      role: z.string().trim().max(80).nullable(),
+      narrativeRole: z.string().trim().max(80).nullable(),
+      occupation: z.string().trim().max(120).nullable(),
+      description: z.string().trim().max(1000).nullable(),
+      ageRange: z.string().trim().max(80).nullable(),
+      portraitUrl: z.string().trim().max(2000).nullable(),
+      portraitAssetId: z.string().trim().max(32).nullable(),
+    })).max(100),
+  }).nullable().optional(),
   pageStrategy: socialGrowthStrategySchema.optional(),
 });
 
@@ -375,6 +410,12 @@ export type SocialGrowthContentObjective = z.infer<
 >;
 export type SocialGrowthCreativeDirection = z.infer<
   typeof socialGrowthCreativeDirectionSchema
+>;
+export type SocialGrowthAutoReviewContentMode = z.infer<
+  typeof socialGrowthAutoReviewContentModeSchema
+>;
+export type SocialGrowthAutoReviewTone = z.infer<
+  typeof socialGrowthAutoReviewToneSchema
 >;
 export type SocialGrowthAutoReviewContext = z.infer<
   typeof socialGrowthAutoReviewContextSchema
@@ -826,6 +867,8 @@ export type SocialGrowthDailyActionDraft = {
   contentAngle: string | null;
   contentMode: string | null;
   emotionalTone: string | null;
+  autoReviewContentMode: SocialGrowthAutoReviewContentMode;
+  autoReviewTone: SocialGrowthAutoReviewTone;
   reviewFormat: string | null;
   storyStructure: string | null;
   characterReferences: string[];

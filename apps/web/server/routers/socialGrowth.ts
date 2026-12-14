@@ -161,6 +161,7 @@ export const socialGrowthRouter = router({
       resolveSocialGrowthAutoReviewContext({
         tenantId: ctx.tenantId,
         userId: ctx.user.id,
+        allowRecommended: true,
         ...input,
       })
     ),

@@ -18,6 +18,7 @@ vi.mock("./productIntelligence", () => ({
 
 import {
   generateSocialGrowthDailyPlan,
+  getLatestSocialGrowthDailyPlan,
   linkSocialGrowthPreparedAutoReviewRun,
   updateSocialGrowthDailyAction,
 } from "./dailyPlanning";
@@ -429,7 +430,55 @@ describe("Social Growth daily planning service", () => {
     expect(result.actions.filter(action => action.productId)).toHaveLength(5);
   });
 
-  it("fills the configured product target while preserving prior growth items and strategy", async () => {
+  it("caps legacy plan recommendations at the saved daily target when linked work occupies a slot", async () => {
+    const plan = {
+      id: "plan-legacy-over-target",
+      tenantId: "tenant-a",
+      pageId: 7,
+      requestedByUserId: 21,
+      startDate: coverageDay.date,
+      horizonDays: 0,
+      timezone: "Asia/Bangkok",
+      timezoneSource: "connection",
+      sourceFreshnessJson: {
+        targetPostsPerDay: 5,
+        coverage: [coverageDay],
+      },
+      sourceDigest: "digest-legacy-over-target",
+      requestId: "request-legacy-over-target",
+      generatedAt: new Date("2026-12-10T17:30:00.000Z"),
+    };
+    const linkedWork = actionRow({
+      id: "linked-work",
+      actionType: "continue_existing_work",
+      state: "continue_existing_work",
+      recommendedContentJson: {
+        ...actionContent,
+        contentObjective: "continue_existing_work",
+      },
+      sourceRefsJson: [{ sourceType: "auto_review_run", sourceId: "run-1", productId: "product-1" }],
+    });
+    const legacyRecommendations = Array.from({ length: 5 }, (_, index) =>
+      actionRow({
+        id: `legacy-recommendation-${index + 1}`,
+        productId: `product-${index + 1}`,
+      })
+    );
+    mocks.getDb.mockReturnValue(createDb([[plan], [linkedWork, ...legacyRecommendations]]));
+
+    const result = await getLatestSocialGrowthDailyPlan({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+    });
+
+    expect(result?.sourceFreshness.targetPostsPerDay).toBe(5);
+    expect(result?.actions).toHaveLength(5);
+    expect(result?.actions.filter(action => action.actionType === "create_content")).toHaveLength(4);
+    expect(result?.actions.some(action => action.actionType === "continue_existing_work")).toBe(true);
+  });
+
+  it("replaces prior product-free recommendations and fills the configured product target", async () => {
     const days = ["2026-12-11", "2026-12-12", "2026-12-13"].map(date => ({
       ...coverageDay,
       date,
@@ -545,7 +594,9 @@ describe("Social Growth daily planning service", () => {
         id: "plan-growth-2",
         planId: "plan-mixed",
         localDate: days[2]!.date,
-        productId: null,
+        // Some old imports stored a placeholder product id alongside this
+        // objective; the objective still must not make it a product post.
+        productId: "legacy-product-free-marker",
         recommendedContentJson: {
           ...actionContent,
           contentObjective: "product_free_growth_content",
@@ -564,6 +615,34 @@ describe("Social Growth daily planning service", () => {
         },
         evidenceJson: [{ source: "page_growth_strategy", origin: "user_edited" }],
       }),
+      actionRow({
+        id: "legacy-accepted-product-free",
+        planId: "plan-mixed",
+        localDate: days[1]!.date,
+        productId: null,
+        state: "accepted",
+        recommendedContentJson: {
+          ...actionContent,
+          productName: null,
+          contentObjective: "product_free_growth_content",
+        },
+      }),
+    ];
+    const planReadActions = [
+      actionRows[0]!,
+      actionRows[3]!,
+      actionRow({
+        id: "created-growth-1",
+        planId: "plan-mixed",
+        localDate: days[1]!.date,
+        recommendedContentJson: { ...actionContent, contentObjective: "new_product_test" },
+      }),
+      actionRow({
+        id: "created-growth-2",
+        planId: "plan-mixed",
+        localDate: days[2]!.date,
+        recommendedContentJson: { ...actionContent, contentObjective: "new_product_test" },
+      }),
     ];
     const db = createDb(
       [
@@ -573,10 +652,11 @@ describe("Social Growth daily planning service", () => {
         [],
         [],
         [],
-        [],
         actionRows,
+        planReadActions,
       ],
-      [[plan], [{ id: "created-product" }], [], [{ id: "created-growth-1" }], [], [{ id: "created-growth-2" }], [], []]
+      [[plan], [{ id: "created-growth-1" }], [], [{ id: "created-growth-2" }], [], []],
+      [[], [], []]
     );
     mocks.getDb.mockReturnValue(db);
 
@@ -591,7 +671,7 @@ describe("Social Growth daily planning service", () => {
     const persistedActions = db.insertedValues.filter(value =>
       (value as Record<string, unknown>).actionType === "create_content"
     ) as Array<Record<string, unknown>>;
-    expect(persistedActions).toHaveLength(3);
+    expect(persistedActions).toHaveLength(2);
     expect(persistedActions.every(action => Boolean(action.productId))).toBe(true);
     expect(result.sourceFreshness.targetPostsPerDay).toBe(1);
     expect(persistedActions[0]?.recommendedContentJson).toMatchObject({
@@ -604,12 +684,11 @@ describe("Social Growth daily planning service", () => {
         experiment: { checkpoints: ["24h", "72h", "7d"] },
       },
     });
-    expect(persistedActions.flatMap(action => action.evidenceJson as Array<Record<string, unknown>>)).toContainEqual(expect.objectContaining({
-      source: "age_matched_page_performance",
-      checkpoint: "72h",
-      sampleCount: 3,
-    }));
-    expect(result.actions.filter(action => action.contentObjective === "product_free_growth_content")).toHaveLength(2);
+    expect(result.actions).toHaveLength(3);
+    expect(result.actions.every(action => action.actionType === "create_content" && Boolean(action.productId))).toBe(true);
+    expect(db.updatedValues.filter(value =>
+      (value as Record<string, unknown>).reason === "Superseded by daily target and product-only plan"
+    )).toHaveLength(2);
   });
 
   it("fills remaining daily product slots when a prior plan already has one active item", async () => {
@@ -675,6 +754,91 @@ describe("Social Growth daily planning service", () => {
     expect(result.id).toBe("plan-2");
   });
 
+  it("supersedes one stale recommendation when linked work already occupies one of five daily slots", async () => {
+    const currentCoverage = { ...coverageDay, planned: 1, production: 1 };
+    const products = Array.from({ length: 6 }, (_, index) => ({
+      ...product,
+      productId: `quota-product-${index + 1}`,
+      productName: `Quota product ${index + 1}`,
+      pageState: "previously_produced",
+      recommendation: "rotate_content_angle",
+    }));
+    const linkedWork = actionRow({
+      id: "quota-linked-work",
+      productId: "quota-product-1",
+      actionType: "continue_existing_work",
+      state: "continue_existing_work",
+      recommendedContentJson: {
+        ...actionContent,
+        contentObjective: "continue_existing_work",
+      },
+      sourceRefsJson: [{ sourceType: "auto_review_run", sourceId: "run-1", productId: "quota-product-1" }],
+    });
+    const recommendations = products.slice(0, 5).map((item, index) =>
+      actionRow({
+        id: `quota-recommendation-${index + 1}`,
+        productId: item.productId,
+        recommendedContentJson: {
+          ...actionContent,
+          productName: item.productName,
+        },
+      })
+    );
+    const activeActions = [linkedWork, ...recommendations];
+    const plan = {
+      id: "plan-quota-reconciliation",
+      tenantId: "tenant-a",
+      pageId: 7,
+      requestedByUserId: 21,
+      startDate: currentCoverage.date,
+      horizonDays: 0,
+      timezone: "Asia/Bangkok",
+      timezoneSource: "connection",
+      sourceFreshnessJson: { targetPostsPerDay: 5, coverage: [currentCoverage] },
+      sourceDigest: "digest-quota-reconciliation",
+      requestId: "request-quota-reconciliation",
+      generatedAt: new Date("2026-12-10T17:30:00.000Z"),
+    };
+    const db = createDb(
+      [
+        [],
+        [{ maxPreparationsPerDay: 5 }],
+        [], // keyword evidence
+        [], // active tracked keywords
+        [], // scheduled posts
+        [], // active Auto Review runs
+        activeActions,
+        activeActions, // plan read model
+      ],
+      [[plan], [], []],
+      [[recommendations[4]]]
+    );
+    mocks.getDb.mockReturnValue(db);
+    mocks.getPage.mockResolvedValue({
+      ...pageResult(),
+      coverage: [currentCoverage],
+      contentMemory: { items: [] },
+    });
+    mocks.listProductOpportunities.mockResolvedValue(products);
+
+    const result = await generateSocialGrowthDailyPlan({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+      requestId: "request-quota-reconciliation",
+      horizonDays: 0,
+    });
+
+    expect(db.updatedValues).toContainEqual({
+      state: "skipped",
+      reason: "Superseded by daily target and product-only plan",
+      changedByUserId: null,
+      updatedAt: expect.any(Date),
+    });
+    expect(result.actions).toHaveLength(5);
+    expect(result.actions.filter(action => action.actionType === "create_content")).toHaveLength(4);
+  });
+
   it("records an accepted action with actor and source audit fields and replays the same request idempotently", async () => {
     const current = actionRow();
     const updated = actionRow({
@@ -738,7 +902,7 @@ describe("Social Growth daily planning service", () => {
     });
   });
 
-  it("allows accepting a product-free growth recommendation without product lookup", async () => {
+  it("rejects accepting a product-free growth recommendation", async () => {
     const current = actionRow({
       productId: null,
       recommendedContentJson: {
@@ -747,40 +911,22 @@ describe("Social Growth daily planning service", () => {
         productName: null,
       },
     });
-    const updated = actionRow({
-      productId: null,
-      state: "accepted",
-      acceptedAt: new Date("2026-12-10T17:30:00.000Z"),
-      updatedAt: new Date("2026-12-10T17:30:00.001Z"),
-      recommendedContentJson: {
-        ...actionContent,
-        contentObjective: "product_free_growth_content",
-        productName: null,
-      },
-    });
     const db = createDb(
-      [[{ pageId: 7 }], [current], []],
-      [[], []],
-      [[updated]]
+      [[{ pageId: 7 }], [current]]
     );
     mocks.getDb.mockReturnValue(db);
 
-    const result = await updateSocialGrowthDailyAction({
+    await expect(updateSocialGrowthDailyAction({
       tenantId: "tenant-a",
       userId: 21,
       actionId: "action-1",
       requestId: "accept-product-free-1",
       decision: "accepted",
       expectedUpdatedAt: current.updatedAt.toISOString(),
-    });
+    })).rejects.toMatchObject<Partial<TRPCError>>({ code: "PRECONDITION_FAILED" });
 
-    expect(result).toMatchObject({
-      state: "accepted",
-      productId: null,
-      contentObjective: "product_free_growth_content",
-    });
     expect(mocks.listProductOpportunities).not.toHaveBeenCalled();
-    expect(db.updatedValues[0]).toMatchObject({ state: "accepted", productId: null });
+    expect(db.updatedValues).toEqual([]);
   });
 
   it("rejects reuse of an action request id when the decision payload changes", async () => {
@@ -818,7 +964,7 @@ describe("Social Growth daily planning service", () => {
       updatedAt: new Date("2026-12-10T17:30:00.001Z"),
       recommendedContentJson: {
         ...actionContent,
-        contentObjective: "rotate_content_angle",
+        contentObjective: "product_angle_rotation",
         contentKeywords: ["new moisturizer review"],
         contentAngle: "before and after demo",
       },
@@ -847,7 +993,7 @@ describe("Social Growth daily planning service", () => {
       expectedUpdatedAt: current.updatedAt.toISOString(),
       override: {
         productId: "product-2",
-        contentObjective: "rotate_content_angle",
+        contentObjective: "product_angle_rotation",
         contentKeywords: ["new moisturizer review"],
         creativeDirection: { angle: "before and after demo" },
       },
@@ -856,7 +1002,7 @@ describe("Social Growth daily planning service", () => {
     expect(result).toMatchObject({
       state: "overridden",
       productId: "product-2",
-      contentObjective: "rotate_content_angle",
+      contentObjective: "product_angle_rotation",
       contentKeywords: ["new moisturizer review"],
       contentAngle: "before and after demo",
     });

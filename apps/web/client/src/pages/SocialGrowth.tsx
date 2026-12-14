@@ -35,6 +35,8 @@ import {
   socialGrowthStrategySchema,
   type SocialGrowthCsvMetricName,
   type SocialGrowthDiagnosticEvidence,
+  type SocialGrowthAutoReviewContentMode,
+  type SocialGrowthAutoReviewTone,
   type SocialGrowthProductOpportunity,
   type SocialGrowthStrategy,
 } from "@shared/socialGrowth";
@@ -301,12 +303,14 @@ export default function SocialGrowth() {
   const [selectedDiscoveryId, setSelectedDiscoveryId] = useState("");
   const [productActionMessage, setProductActionMessage] = useState("");
   const [selectedPlanActionId, setSelectedPlanActionId] = useState("");
-  const [overrideProductId, setOverrideProductId] = useState("");
   const [overrideObjective, setOverrideObjective] = useState("coverage_gap");
   const [overrideKeywordsText, setOverrideKeywordsText] = useState("");
   const [overrideAngle, setOverrideAngle] = useState("");
   const [overrideMode, setOverrideMode] = useState("");
-  const [overrideTone, setOverrideTone] = useState("");
+  const [overrideTone, setOverrideTone] =
+    useState<SocialGrowthAutoReviewTone>("warm_honest");
+  const [overrideAutoReviewContentMode, setOverrideAutoReviewContentMode] =
+    useState<SocialGrowthAutoReviewContentMode>("product_review");
   const [overrideReviewFormat, setOverrideReviewFormat] = useState("");
   const [overrideStoryStructure, setOverrideStoryStructure] = useState("");
   const [overrideCharacterReferencesText, setOverrideCharacterReferencesText] =
@@ -696,6 +700,13 @@ export default function SocialGrowth() {
 
   const dailyPlan = dailyPlanQuery.data;
   const planActions = dailyPlan?.actions ?? [];
+  const isDailyPlanProductTarget = (
+    action: (typeof planActions)[number]
+  ) => Boolean(action.productId) && (
+    action.actionType === "continue_existing_work" ||
+    (action.actionType === "create_content" &&
+      !["product_free_growth_content", "coverage_gap"].includes(action.contentObjective))
+  );
   const isDailyPlanActionApprovable = (
     action: (typeof planActions)[number]
   ) => {
@@ -779,7 +790,23 @@ export default function SocialGrowth() {
   ]);
   const selectedPlanAction =
     planActions.find(action => action.id === selectedPlanActionId) ??
+    planActions.find(action => action.actionType === "create_content") ??
     planActions[0];
+  const selectedAutoReviewContextQuery =
+    trpc.socialGrowth.autoReviewContext.useQuery(
+      {
+        dailyActionId: selectedPlanAction?.id ?? "",
+        productId: selectedPlanAction?.productId ?? "",
+      },
+      {
+        enabled: Boolean(
+          selectedPlanAction?.actionType === "create_content" &&
+          selectedPlanAction.productId
+        ),
+        retry: false,
+        staleTime: 0,
+      }
+    );
 
   useEffect(() => {
     if (!planActions.length) {
@@ -787,24 +814,60 @@ export default function SocialGrowth() {
       return;
     }
     if (!planActions.some(action => action.id === selectedPlanActionId)) {
-      setSelectedPlanActionId(planActions[0].id);
+      setSelectedPlanActionId(
+        (planActions.find(action => action.actionType === "create_content") ??
+          planActions[0]).id
+      );
     }
   }, [planActions, selectedPlanActionId]);
 
   useEffect(() => {
     if (!selectedPlanAction) return;
-    setOverrideProductId(selectedPlanAction.productId ?? "");
-    setOverrideObjective(selectedPlanAction.contentObjective);
+    setOverrideObjective(
+      ["new_product_test", "product_angle_rotation"].includes(selectedPlanAction.contentObjective)
+        ? selectedPlanAction.contentObjective
+        : "product_angle_rotation"
+    );
     setOverrideKeywordsText(selectedPlanAction.contentKeywords.join(", "));
     setOverrideAngle(selectedPlanAction.contentAngle ?? "");
     setOverrideMode(selectedPlanAction.contentMode ?? "");
-    setOverrideTone(selectedPlanAction.emotionalTone ?? "");
+    setOverrideTone(selectedPlanAction.autoReviewTone ?? "warm_honest");
+    setOverrideAutoReviewContentMode(
+      selectedPlanAction.autoReviewContentMode ?? "product_review"
+    );
     setOverrideReviewFormat(selectedPlanAction.reviewFormat ?? "");
     setOverrideStoryStructure(selectedPlanAction.storyStructure ?? "");
     setOverrideCharacterReferencesText(
       selectedPlanAction.characterReferences.join(", ")
     );
   }, [selectedPlanAction?.id]);
+
+  useEffect(() => {
+    const context = selectedAutoReviewContextQuery.data;
+    const series = context?.channelSeries;
+    if (
+      !selectedPlanAction ||
+      context?.dailyActionId !== selectedPlanAction.id ||
+      !series?.characters.length
+    ) return;
+    const preferred = new Set(
+      splitValues(overrideCharacterReferencesText).map(value => value.toLocaleLowerCase())
+    );
+    const matchingIds = series.characters
+      .filter(character =>
+        preferred.has(character.characterId.toLocaleLowerCase()) ||
+        preferred.has(character.name.toLocaleLowerCase())
+      )
+      .map(character => character.characterId);
+    const defaultIds = matchingIds.length
+      ? matchingIds
+      : series.characters.slice(0, 2).map(character => character.characterId);
+    setOverrideCharacterReferencesText(defaultIds.join(", "));
+  }, [
+    selectedPlanAction?.id,
+    selectedAutoReviewContextQuery.data?.dailyActionId,
+    selectedAutoReviewContextQuery.data?.channelSeries?.seriesId,
+  ]);
 
   const overviewRows = useMemo(
     () =>
@@ -1169,27 +1232,35 @@ export default function SocialGrowth() {
       ...(decision === "snoozed"
         ? { snoozedUntil: new Date(Date.now() + 86_400_000).toISOString() }
         : {}),
-      ...(decision === "overridden"
+      ...(["accepted", "overridden"].includes(decision)
         ? {
             override: {
-              productId: overrideProductId || null,
-              contentObjective: overrideObjective as
-                | "new_product_test"
-                | "product_angle_rotation"
-                | "product_free_growth_content"
-                | "coverage_gap"
-                | "continue_existing_work"
-                | "reconcile_existing_work",
-              contentKeywords: splitValues(overrideKeywordsText),
+              ...(decision === "overridden"
+                ? {
+                    contentObjective: overrideObjective as
+                      | "new_product_test"
+                      | "product_angle_rotation"
+                      | "product_free_growth_content"
+                      | "coverage_gap"
+                      | "continue_existing_work"
+                      | "reconcile_existing_work",
+                    contentKeywords: splitValues(overrideKeywordsText),
+                  }
+                : {}),
               creativeDirection: {
                 angle: overrideAngle.trim() || null,
                 contentMode: overrideMode.trim() || null,
                 emotionalTone: overrideTone.trim() || null,
+                autoReviewContentMode: overrideAutoReviewContentMode,
+                autoReviewTone: overrideTone,
                 reviewFormat: overrideReviewFormat.trim() || null,
                 storyStructure: overrideStoryStructure.trim() || null,
                 characterReferences: splitValues(
                   overrideCharacterReferencesText
                 ),
+                seriesPreferences: selectedAutoReviewContextQuery.data?.channelSeries
+                  ? [selectedAutoReviewContextQuery.data.channelSeries.title]
+                  : selectedPlanAction.seriesPreferences,
               },
             },
           }
@@ -1300,11 +1371,28 @@ export default function SocialGrowth() {
           : t("growth.performance.noMetric"),
       }));
   })();
-  const csvTopPostRows = importedCsvPosts.slice(0, 30).map(post => ({
+  const csvTopPostRows = importedCsvPosts.map(post => ({
     postId: post.providerPostId,
     title: post.title || post.permalink || post.providerPostId,
+    titleSortValue: post.title || post.permalink || post.providerPostId,
     contentType: post.contentType || t("growth.performance.unknown"),
+    contentTypeSortValue: post.contentType || "",
     published: formatDate(post.publishedAt),
+    publishedSortValue: post.publishedAt ?? "",
+    viewsSortValue: post.metrics.views?.value ?? null,
+    reachSortValue: post.metrics.reach?.value ?? null,
+    impressionsSortValue: post.metrics.impressions?.value ?? null,
+    engagementsSortValue: post.metrics.engagements?.value ?? null,
+    likesSortValue: post.metrics.reactions?.value ?? null,
+    commentsSortValue: post.metrics.comments?.value ?? null,
+    sharesSortValue: post.metrics.shares?.value ?? null,
+    savesSortValue: post.metrics.saves?.value ?? null,
+    followsSortValue: post.metrics.follows?.value ?? null,
+    averageWatchTimeSortValue: post.metrics.average_watch_time?.value ?? null,
+    watchTimeSortValue: post.metrics.watch_time?.value ?? null,
+    revenueSortValue: post.metrics.revenue?.value ?? null,
+    contentMonetizationRevenueSortValue:
+      post.metrics.content_monetization_revenue?.value ?? null,
     views:
       post.metrics.views?.value === null || !post.metrics.views
         ? t("growth.performance.noMetric")
@@ -1424,6 +1512,14 @@ export default function SocialGrowth() {
     defaultSort: [{ sortKey: "posts", direction: "descending" }],
   });
   const csvHashtagSortPlugin = useTableSortable(csvHashtagSortConfig);
+  const {
+    sortedData: sortedCsvTopPosts,
+    sortConfig: csvTopPostsSortConfig,
+  } = useTableSortableState({
+    data: csvTopPostRows,
+    defaultSort: [{ sortKey: "viewsSortValue", direction: "descending" }],
+  });
+  const csvTopPostsSortPlugin = useTableSortable(csvTopPostsSortConfig);
   const inventory = pageData?.productInventory;
   const pageKeywords = pageData?.pageKeywords;
   const pageKeywordTerms = pageKeywords?.terms ?? [];
@@ -3508,89 +3604,108 @@ export default function SocialGrowth() {
                           </Heading>
                           <Text type="supporting">
                             {t("growth.performance.topPostsDescription", {
-                              shown: csvTopPostRows.length,
+                              shown: Math.min(30, csvTopPostRows.length),
                               total: csvReport.importedPosts,
                             })}
                           </Text>
                           <Table
-                            data={csvTopPostRows}
+                            data={sortedCsvTopPosts.slice(0, 30)}
                             idKey="postId"
                             density="compact"
                             textOverflow="truncate"
+                            plugins={{ sort: csvTopPostsSortPlugin }}
                             columns={[
                               {
                                 key: "title",
                                 header: t("growth.performance.post"),
+                                sortable: { sortKey: "titleSortValue" },
                               },
                               {
                                 key: "published",
                                 header: t("growth.performance.published"),
+                                sortable: { sortKey: "publishedSortValue" },
                               },
                               {
                                 key: "contentType",
                                 header: t("growth.performance.contentType"),
+                                sortable: { sortKey: "contentTypeSortValue" },
                               },
                               {
                                 key: "views",
                                 header: t("growth.performance.metric.views"),
+                                sortable: { sortKey: "viewsSortValue" },
                               },
                               {
                                 key: "reach",
                                 header: t("growth.performance.metric.reach"),
+                                sortable: { sortKey: "reachSortValue" },
                               },
                               {
                                 key: "impressions",
                                 header: t(
                                   "growth.performance.metric.impressions"
                                 ),
+                                sortable: { sortKey: "impressionsSortValue" },
                               },
                               {
                                 key: "engagements",
                                 header: t(
                                   "growth.performance.metric.engagements"
                                 ),
+                                sortable: { sortKey: "engagementsSortValue" },
                               },
                               {
                                 key: "likes",
                                 header: t(
                                   "growth.performance.metric.reactions"
                                 ),
+                                sortable: { sortKey: "likesSortValue" },
                               },
                               {
                                 key: "comments",
                                 header: t("growth.performance.metric.comments"),
+                                sortable: { sortKey: "commentsSortValue" },
                               },
                               {
                                 key: "shares",
                                 header: t("growth.performance.metric.shares"),
+                                sortable: { sortKey: "sharesSortValue" },
                               },
                               {
                                 key: "saves",
                                 header: t("growth.performance.metric.saves"),
+                                sortable: { sortKey: "savesSortValue" },
                               },
                               {
                                 key: "follows",
                                 header: t("growth.performance.metric.follows"),
+                                sortable: { sortKey: "followsSortValue" },
                               },
                               {
                                 key: "averageWatchTime",
                                 header: t(
                                   "growth.performance.metric.average_watch_time"
                                 ),
+                                sortable: { sortKey: "averageWatchTimeSortValue" },
                               },
                               {
                                 key: "watchTime",
                                 header: t("growth.performance.metric.watch_time"),
+                                sortable: { sortKey: "watchTimeSortValue" },
                               },
                               {
                                 key: "revenue",
                                 header: t("growth.performance.metric.revenue"),
+                                sortable: { sortKey: "revenueSortValue" },
                               },
                               {
                                 key: "contentMonetizationRevenue",
                                 header: t(
                                   "growth.performance.metric.content_monetization_revenue"
                                 ),
+                                sortable: {
+                                  sortKey: "contentMonetizationRevenueSortValue",
+                                },
                               },
                               {
                                 key: "source",
@@ -3800,9 +3915,7 @@ export default function SocialGrowth() {
                                   action => action.localDate === day.date
                                 );
                                 const productCount = dayActions.filter(
-                                  action =>
-                                    Boolean(action.productId) &&
-                                    action.contentObjective !== "coverage_gap"
+                                  isDailyPlanProductTarget
                                 ).length;
                                 const targetPostsPerDay =
                                   dailyPlan.sourceFreshness.targetPostsPerDay ??
@@ -3890,9 +4003,7 @@ export default function SocialGrowth() {
                                     new Set(
                                       planActions
                                         .filter(
-                                          action =>
-                                            action.actionType ===
-                                            "create_content"
+                                          isDailyPlanProductTarget
                                         )
                                         .map(action => action.localDate)
                                     )
@@ -3900,7 +4011,7 @@ export default function SocialGrowth() {
                                     const dayActions = planActions.filter(
                                       action =>
                                         action.localDate === localDate &&
-                                        action.actionType === "create_content"
+                                        isDailyPlanProductTarget(action)
                                     );
                                     const linked = dayActions.filter(action =>
                                       action.sourceRefs.some(
@@ -3920,6 +4031,7 @@ export default function SocialGrowth() {
                                     const needsReview =
                                       dayActions.filter(
                                         action =>
+                                          action.actionType === "create_content" &&
                                           (action.productId ||
                                             action.contentObjective ===
                                               "product_free_growth_content") &&
@@ -4088,6 +4200,7 @@ export default function SocialGrowth() {
                                 <Table
                                   data={planActions.map(action => ({
                                     id: action.id,
+                                    active: action.id === selectedPlanAction?.id,
                                     selectable:
                                       isDailyPlanActionApprovable(action),
                                     selected: selectedDailyPlanActionIds.has(
@@ -4236,6 +4349,13 @@ export default function SocialGrowth() {
                                     {
                                       key: "product",
                                       header: t("growth.inventory.product"),
+                                      renderCell: row => (
+                                        <Button
+                                          label={row.product}
+                                          variant={row.active ? "primary" : "secondary"}
+                                          onClick={() => setSelectedPlanActionId(row.id)}
+                                        />
+                                      ),
                                     },
                                     {
                                       key: "objective",
@@ -4275,15 +4395,6 @@ export default function SocialGrowth() {
                                     },
                                   ]}
                                 />
-                                <Selector
-                                  label={t("growth.dailyPlan.selectAction")}
-                                  value={selectedPlanAction?.id ?? ""}
-                                  options={planActions.map(action => ({
-                                    value: action.id,
-                                    label: `${formatDate(action.localDate)} · ${action.productName || (action.contentObjective === "product_free_growth_content" ? t("growth.dailyPlan.productFree") : action.contentObjective === "coverage_gap" ? t("growth.dailyPlan.noMatchingProduct") : t("growth.valueUnknown"))} · ${t(`growth.dailyPlan.actionState.${action.state}`)}`,
-                                  }))}
-                                  onChange={setSelectedPlanActionId}
-                                />
                                 {selectedPlanAction ? (
                                   <VStack gap={3}>
                                     <Text type="supporting">
@@ -4298,6 +4409,48 @@ export default function SocialGrowth() {
                                           })
                                         : t("growth.dailyPlan.noLinkedWork")}
                                     </Text>
+                                    {selectedPlanAction.productId ? (
+                                      <VStack gap={2}>
+                                        <Text type="supporting">
+                                          {selectedAutoReviewContextQuery.isFetching
+                                            ? t("growth.dailyPlan.loadingAutoReviewContext")
+                                            : selectedAutoReviewContextQuery.isError
+                                              ? t("growth.dailyPlan.autoReviewContextFailed")
+                                              : selectedAutoReviewContextQuery.data?.channelSeries
+                                                ? t("growth.dailyPlan.boundSeries", {
+                                                    series: selectedAutoReviewContextQuery.data.channelSeries.title,
+                                                  })
+                                                : t("growth.dailyPlan.noBoundSeries")}
+                                        </Text>
+                                        {selectedAutoReviewContextQuery.data?.channelSeries?.characters.length ? (
+                                          <VStack gap={1}>
+                                            <Text type="supporting">
+                                              {t("growth.dailyPlan.selectSeriesCharacters")}
+                                            </Text>
+                                            {selectedAutoReviewContextQuery.data.channelSeries.characters.map(character => {
+                                              const selectedCharacterIds = splitValues(overrideCharacterReferencesText);
+                                              return (
+                                                <CheckboxInput
+                                                  key={character.characterId}
+                                                  label={character.name}
+                                                  description={[character.role, character.narrativeRole, character.occupation]
+                                                    .filter(Boolean)
+                                                    .join(" · ") || undefined}
+                                                  value={selectedCharacterIds.includes(character.characterId)}
+                                                  size="sm"
+                                                  onChange={checked => {
+                                                    const next = new Set(selectedCharacterIds);
+                                                    if (checked) next.add(character.characterId);
+                                                    else next.delete(character.characterId);
+                                                    setOverrideCharacterReferencesText(Array.from(next).join(", "));
+                                                  }}
+                                                />
+                                              );
+                                            })}
+                                          </VStack>
+                                        ) : null}
+                                      </VStack>
+                                    ) : null}
                                     {(() => {
                                       const linkedRun =
                                         selectedPlanAction.sourceRefs.find(
@@ -4336,7 +4489,12 @@ export default function SocialGrowth() {
                                               "growth.dailyPlan.prepareAutoReview"
                                             )}
                                             variant="primary"
-                                            isDisabled={!accepted}
+                                            isDisabled={
+                                              !accepted ||
+                                              selectedAutoReviewContextQuery.isFetching ||
+                                              selectedAutoReviewContextQuery.isError ||
+                                              !selectedAutoReviewContextQuery.data
+                                            }
                                             onClick={() =>
                                               setLocation(
                                                 `/marketplace/auto-review/new/${encodeURIComponent(selectedPlanAction.productId!)}?socialGrowthActionId=${encodeURIComponent(selectedPlanAction.id)}`
@@ -4399,53 +4557,10 @@ export default function SocialGrowth() {
                                     >
                                       <Selector
                                         label={t(
-                                          "growth.dailyPlan.overrideProduct"
-                                        )}
-                                        value={overrideProductId}
-                                        options={[
-                                          {
-                                            value: "",
-                                            label: t(
-                                              "growth.dailyPlan.noProduct"
-                                            ),
-                                          },
-                                          ...(
-                                            productOpportunitiesQuery.data ?? []
-                                          )
-                                            .filter(
-                                              item =>
-                                                item.control.state ===
-                                                  "active" &&
-                                                item.suitability ===
-                                                  "strong_match" &&
-                                                (item.matchingPageTerms
-                                                  ?.length ?? 0) > 0 &&
-                                                ![
-                                                  "active_production",
-                                                  "video_ready",
-                                                  "ready_to_publish",
-                                                ].includes(item.pageState)
-                                            )
-                                            .map(item => ({
-                                              value: item.productId,
-                                              label: item.productName,
-                                            })),
-                                        ]}
-                                        onChange={setOverrideProductId}
-                                      />
-                                      <Selector
-                                        label={t(
                                           "growth.dailyPlan.overrideObjective"
                                         )}
                                         value={overrideObjective}
-                                        options={[
-                                          "new_product_test",
-                                          "product_angle_rotation",
-                                          "product_free_growth_content",
-                                          "coverage_gap",
-                                          "continue_existing_work",
-                                          "reconcile_existing_work",
-                                        ].map(value => ({
+                                        options={["new_product_test", "product_angle_rotation"].map(value => ({
                                           value,
                                           label: t(
                                             `growth.dailyPlan.objective.${value}`
@@ -4467,12 +4582,55 @@ export default function SocialGrowth() {
                                         value={overrideMode}
                                         onChange={setOverrideMode}
                                       />
-                                      <TextInput
+                                      <Selector
                                         label={t(
-                                          "growth.dailyPlan.overrideTone"
+                                          "growth.dailyPlan.autoReviewContentMode"
+                                        )}
+                                        value={overrideAutoReviewContentMode}
+                                        options={[
+                                          "product_review",
+                                          "tips_knowledge_commerce",
+                                          "visual_entertainment",
+                                        ].map(value => ({
+                                          value,
+                                          label: t(`growth.dailyPlan.autoReviewMode.${value}`),
+                                        }))}
+                                        onChange={value =>
+                                          {
+                                            const nextMode = value as SocialGrowthAutoReviewContentMode;
+                                            setOverrideAutoReviewContentMode(nextMode);
+                                            if (
+                                              nextMode === "visual_entertainment" &&
+                                              overrideTone === "product_sales_direct"
+                                            ) {
+                                              setOverrideTone("warm_honest");
+                                            }
+                                          }
+                                        }
+                                      />
+                                      <Selector
+                                        label={t(
+                                          "growth.dailyPlan.autoReviewTone"
                                         )}
                                         value={overrideTone}
-                                        onChange={setOverrideTone}
+                                        options={[
+                                          "warm_honest",
+                                          "funny_light",
+                                          "irritated_problem",
+                                          "energetic_excited",
+                                          "empathetic_soft",
+                                          "expert_confident",
+                                          "straight_serious",
+                                          ...(overrideAutoReviewContentMode === "visual_entertainment"
+                                            ? []
+                                            : ["product_sales_direct"]),
+                                        ].map(value => ({
+                                          value,
+                                          label: t(`growth.dailyPlan.autoReviewToneOption.${value}`),
+                                        }))}
+                                        onChange={value =>
+                                          setOverrideTone(value as SocialGrowthAutoReviewTone)
+                                        }
                                       />
                                       <TextInput
                                         label={t(
@@ -4488,15 +4646,6 @@ export default function SocialGrowth() {
                                         value={overrideStoryStructure}
                                         onChange={setOverrideStoryStructure}
                                       />
-                                      <TextInput
-                                        label={t(
-                                          "growth.dailyPlan.overrideCharacterReferences"
-                                        )}
-                                        value={overrideCharacterReferencesText}
-                                        onChange={
-                                          setOverrideCharacterReferencesText
-                                        }
-                                      />
                                     </Grid>
                                     <HStack gap={2} wrap="wrap">
                                       <Button
@@ -4505,6 +4654,11 @@ export default function SocialGrowth() {
                                         isDisabled={
                                           selectedPlanAction.state !==
                                             "recommended" ||
+                                          selectedPlanAction.actionType !== "create_content" ||
+                                          !selectedPlanAction.productId ||
+                                          selectedAutoReviewContextQuery.isFetching ||
+                                          selectedAutoReviewContextQuery.isError ||
+                                          !selectedAutoReviewContextQuery.data ||
                                           updateDailyActionMutation.isPending
                                         }
                                         onClick={() =>
@@ -4518,6 +4672,11 @@ export default function SocialGrowth() {
                                           ["completed", "skipped"].includes(
                                             selectedPlanAction.state
                                           ) ||
+                                          selectedPlanAction.actionType !== "create_content" ||
+                                          !selectedPlanAction.productId ||
+                                          selectedAutoReviewContextQuery.isFetching ||
+                                          selectedAutoReviewContextQuery.isError ||
+                                          !selectedAutoReviewContextQuery.data ||
                                           updateDailyActionMutation.isPending
                                         }
                                         onClick={() =>

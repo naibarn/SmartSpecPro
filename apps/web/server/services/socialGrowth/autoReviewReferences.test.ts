@@ -14,6 +14,8 @@ const context = {
     angle: "morning routine",
     contentMode: "product_inspired",
     emotionalTone: "warm_honest",
+    autoReviewContentMode: "product_review" as const,
+    autoReviewTone: "warm_honest" as const,
     reviewFormat: "drama_tie_in",
     storyStructure: "problem_struggle_solution_transformation",
     characterReferences: [],
@@ -39,7 +41,7 @@ describe("Social Growth Auto Review reference anchors", () => {
       lockPolicy: { product: "preserve" },
       reviewFormat: "drama_tie_in",
       reviewTone: "warm_honest",
-      contentMode: "product_inspired",
+      contentMode: "product_review",
       storytellingStructure: "problem_struggle_solution_transformation",
       auditMetadata: {
         source: "marketplace",

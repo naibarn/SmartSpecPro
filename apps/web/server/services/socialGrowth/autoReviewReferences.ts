@@ -21,11 +21,11 @@ export function mergeSocialGrowthAutoReviewReferenceAnchors(input: {
     reviewTone:
       provided.reviewTone !== undefined
         ? provided.reviewTone
-        : (direction.emotionalTone ?? productDefaults.reviewTone),
+        : (direction.autoReviewTone ?? productDefaults.reviewTone),
     contentMode:
       provided.contentMode !== undefined
         ? provided.contentMode
-        : (direction.contentMode ?? productDefaults.contentMode),
+        : (direction.autoReviewContentMode ?? productDefaults.contentMode),
     storytellingStructure:
       provided.storytellingStructure !== undefined
         ? provided.storytellingStructure

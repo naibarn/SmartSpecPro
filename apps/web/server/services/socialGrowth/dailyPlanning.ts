@@ -38,6 +38,8 @@ const ACTIVE_ACTION_STATES = [
   "snoozed",
   "continue_existing_work",
 ] as const;
+const SUPERSEDED_DAILY_ACTION_REASON =
+  "Superseded by daily target and product-only plan";
 const ACTIVE_WORKER_STATES = [
   "pending",
   "queued",
@@ -123,6 +125,12 @@ function actionView(row: ActionRow): SocialGrowthDailyAction {
     contentAngle: typeof content.contentAngle === "string" ? content.contentAngle : null,
     contentMode: typeof content.contentMode === "string" ? content.contentMode : null,
     emotionalTone: typeof content.emotionalTone === "string" ? content.emotionalTone : null,
+    autoReviewContentMode: ["product_review", "tips_knowledge_commerce", "visual_entertainment"].includes(String(content.autoReviewContentMode))
+      ? content.autoReviewContentMode as SocialGrowthDailyAction["autoReviewContentMode"]
+      : "product_review",
+    autoReviewTone: ["warm_honest", "funny_light", "irritated_problem", "energetic_excited", "empathetic_soft", "expert_confident", "straight_serious", "product_sales_direct"].includes(String(content.autoReviewTone))
+      ? content.autoReviewTone as SocialGrowthDailyAction["autoReviewTone"]
+      : "warm_honest",
     reviewFormat: typeof content.reviewFormat === "string" ? content.reviewFormat : null,
     storyStructure: typeof content.storyStructure === "string" ? content.storyStructure : null,
     characterReferences: Array.isArray(content.characterReferences)
@@ -186,12 +194,66 @@ async function readPlan(input: {
       ),
     )
     .orderBy(socialGrowthDailyActions.localDate, socialGrowthDailyActions.createdAt);
+  // Superseded or over-target recommendations remain in the audit history,
+  // but are not part of the current user-facing plan.
+  const eligibleRows = rows.filter(
+    row => row.reason !== SUPERSEDED_DAILY_ACTION_REASON &&
+      row.reason !== "Superseded by product-only daily plan" &&
+      !(row.actionType === "create_content" && (
+        !row.productId ||
+        ["product_free_growth_content", "coverage_gap"].includes(
+          String(object(row.recommendedContentJson).contentObjective ?? "")
+        )
+      )) &&
+      !(row.actionType === "continue_existing_work" && !row.productId)
+  );
   const freshness = object(input.plan.sourceFreshnessJson);
+  const targetPostsPerDay = typeof freshness.targetPostsPerDay === "number"
+    ? Math.max(1, Math.min(10, Math.floor(freshness.targetPostsPerDay)))
+    : null;
+  const visibleRows = targetPostsPerDay === null
+    ? eligibleRows
+    : eligibleRows.filter(row => {
+        if (row.state !== "recommended" || row.actionType !== "create_content") {
+          return true;
+        }
+        const content = object(row.recommendedContentJson);
+        const productBound = Boolean(row.productId) &&
+          !["product_free_growth_content", "coverage_gap"].includes(
+            String(content.contentObjective ?? "")
+          );
+        if (!productBound) return false;
+        const sameDayRows = eligibleRows.filter(candidate => candidate.localDate === row.localDate);
+        const committedSlots = sameDayRows.filter(candidate => {
+          if (candidate.actionType === "continue_existing_work") {
+            return Boolean(candidate.productId) && candidate.state !== "skipped";
+          }
+          return candidate.actionType === "create_content" &&
+            candidate.state !== "recommended" &&
+            candidate.state !== "skipped" &&
+            Boolean(candidate.productId) &&
+            !["product_free_growth_content", "coverage_gap"].includes(
+              String(object(candidate.recommendedContentJson).contentObjective ?? "")
+            );
+        }).length;
+        const recommendedRows = sameDayRows.filter(candidate =>
+          candidate.actionType === "create_content" &&
+          candidate.state === "recommended" &&
+          Boolean(candidate.productId) &&
+          !["product_free_growth_content", "coverage_gap"].includes(
+            String(object(candidate.recommendedContentJson).contentObjective ?? "")
+          )
+        );
+        const allowedRecommendations = Math.max(0, targetPostsPerDay - committedSlots);
+        return recommendedRows
+          .slice(0, allowedRecommendations)
+          .some(candidate => candidate.id === row.id);
+      });
   const snapshotCoverage = Array.isArray(freshness.coverage)
     ? freshness.coverage as SocialGrowthDailyPlan["coverage"]
     : [];
   const activeAccepted = new Map<string, number>();
-  for (const action of rows) {
+  for (const action of visibleRows) {
     if (["accepted", "overridden"].includes(action.state)) {
       activeAccepted.set(action.localDate, (activeAccepted.get(action.localDate) ?? 0) + 1);
     }
@@ -218,7 +280,7 @@ async function readPlan(input: {
         : {}),
     },
     coverage,
-    actions: rows.map(actionView),
+    actions: visibleRows.map(actionView),
   } satisfies SocialGrowthDailyPlan;
 }
 
@@ -552,6 +614,8 @@ function actionContent(draft: ReturnType<typeof buildSocialGrowthDailyActionDraf
     contentAngle: draft.contentAngle,
     contentMode: draft.contentMode,
     emotionalTone: draft.emotionalTone,
+    autoReviewContentMode: draft.autoReviewContentMode,
+    autoReviewTone: draft.autoReviewTone,
     reviewFormat: draft.reviewFormat,
     storyStructure: draft.storyStructure,
     characterReferences: draft.characterReferences,
@@ -658,6 +722,82 @@ export async function generateSocialGrowthDailyPlan(input: {
         inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
       ),
     );
+  const supersededActionIds = new Set<string>();
+  const activeActionsByDate = new Map<string, typeof activeActions>();
+  for (const action of activeActions) {
+    const rowsForDate = activeActionsByDate.get(action.localDate) ?? [];
+    rowsForDate.push(action);
+    activeActionsByDate.set(action.localDate, rowsForDate);
+  }
+  for (const rowsForDate of activeActionsByDate.values()) {
+    const eligibleProductIds = new Set(productResult.map(product => product.productId));
+    const occupiedByCommittedWork = rowsForDate.filter(action =>
+      action.actionType === "continue_existing_work" && Boolean(action.productId)
+    ).length;
+    const committedProductPosts = rowsForDate.filter(action =>
+      action.state !== "recommended" &&
+      action.actionType === "create_content" &&
+      Boolean(action.productId) &&
+      !["product_free_growth_content", "coverage_gap"].includes(
+        String(object(action.recommendedContentJson).contentObjective ?? "")
+      )
+    ).length;
+    const recommendationSlots = Math.max(
+      0,
+      targetPostsPerDay - occupiedByCommittedWork - committedProductPosts
+    );
+    const recommendations = rowsForDate
+      .filter(action => action.state === "recommended")
+      .sort((left, right) => {
+        const priority = (action: (typeof rowsForDate)[number]) => {
+          const content = object(action.recommendedContentJson);
+          const hasLinkedWork = Array.isArray(action.sourceRefsJson) &&
+            action.sourceRefsJson.some(ref =>
+              Boolean(ref && typeof ref === "object" && "productId" in ref && ref.productId)
+            );
+          if (action.actionType === "continue_existing_work" && hasLinkedWork) return 0;
+          if (
+            action.actionType === "create_content" &&
+            action.productId &&
+            !["product_free_growth_content", "coverage_gap"].includes(
+              String(object(action.recommendedContentJson).contentObjective ?? "")
+            ) &&
+            eligibleProductIds.has(action.productId)
+          ) {
+            return content.contentObjective === "product_angle_rotation" ? 1 : 2;
+          }
+          return 3;
+        };
+        return priority(left) - priority(right) ||
+          left.createdAt.getTime() - right.createdAt.getTime();
+      });
+    let keptProductRecommendations = 0;
+    for (const action of recommendations) {
+      const productBoundContent =
+        action.actionType === "create_content" &&
+        Boolean(action.productId) &&
+        !["product_free_growth_content", "coverage_gap"].includes(
+          String(object(action.recommendedContentJson).contentObjective ?? "")
+        ) &&
+        eligibleProductIds.has(action.productId!);
+      const linkedWork =
+        action.actionType === "continue_existing_work" &&
+        Array.isArray(action.sourceRefsJson) &&
+        action.sourceRefsJson.some(ref =>
+          Boolean(ref && typeof ref === "object" && "productId" in ref && ref.productId)
+        );
+      if (!productBoundContent && !linkedWork) {
+        supersededActionIds.add(action.id);
+        continue;
+      }
+      if (linkedWork) continue;
+      if (keptProductRecommendations >= recommendationSlots) {
+        supersededActionIds.add(action.id);
+        continue;
+      }
+      keptProductRecommendations += 1;
+    }
+  }
   const keywordDigest = Object.entries(keywordData.evidenceByProduct).map(([productId, rows]) => [productId, rows.map(row => row.id)]);
   const catalogTimestamp = productResult
     .map(product => product.catalogUpdatedAt)
@@ -703,17 +843,28 @@ export async function generateSocialGrowthDailyPlan(input: {
     timezone,
     coverage,
     products: productResult,
-    // Older product recommendations are migrated into the new snapshot below,
-    // so they count toward its product target. Product-free ideas and gap
-    // markers do not consume product slots.
+    // Active actions are carried into the new snapshot and count toward the
+    // daily item limit. Obsolete product-free suggestions are superseded
+    // below and excluded from this quota.
     existingPlanActions: activeActions
       .filter(action => {
-        const content = object(action.recommendedContentJson);
-        return action.actionType === "create_content" &&
-          Boolean(action.productId) &&
-          content.contentObjective !== "coverage_gap";
+        if (supersededActionIds.has(action.id)) return false;
+        if (action.actionType !== "create_content") return true;
+        const objective = object(action.recommendedContentJson).contentObjective;
+        return Boolean(action.productId) &&
+          !["product_free_growth_content", "coverage_gap"].includes(String(objective ?? ""));
       })
-      .map(action => ({ localDate: action.localDate, productId: action.productId })),
+      .map(action => ({
+        localDate: action.localDate,
+        productId: action.productId,
+        actionType: action.actionType as "create_content" | "continue_existing_work",
+        contentAngle: typeof object(action.recommendedContentJson).contentAngle === "string"
+          ? String(object(action.recommendedContentJson).contentAngle)
+          : null,
+        contentObjective: typeof object(action.recommendedContentJson).contentObjective === "string"
+          ? String(object(action.recommendedContentJson).contentObjective)
+          : null,
+      })),
     existingWork,
     modeDistribution: page.growthStrategy.strategy.contentModeDistribution,
     recentContent: page.contentMemory.items.map(item => ({
@@ -782,6 +933,38 @@ export async function generateSocialGrowthDailyPlan(input: {
     }
     if (!createdPlan) return savedPlan;
 
+    const supersededActions = activeActions.filter(action =>
+      supersededActionIds.has(action.id)
+    );
+    for (const action of supersededActions) {
+      const [updated] = await tx
+        .update(socialGrowthDailyActions)
+        .set({
+          state: "skipped",
+          reason: SUPERSEDED_DAILY_ACTION_REASON,
+          changedByUserId: null,
+          updatedAt: nextSocialGrowthActionUpdatedAt(action.updatedAt, now),
+        })
+        .where(and(
+          eq(socialGrowthDailyActions.id, action.id),
+          eq(socialGrowthDailyActions.tenantId, input.tenantId),
+          eq(socialGrowthDailyActions.state, "recommended"),
+        ))
+        .returning();
+      if (!updated) continue;
+      await tx.insert(socialGrowthDailyActionEvents).values({
+        tenantId: input.tenantId,
+        actionId: action.id,
+        actorType: "system",
+        eventType: "superseded",
+        fromState: "recommended",
+        toState: "skipped",
+        reason: SUPERSEDED_DAILY_ACTION_REASON,
+        idempotencyKey: `superseded:${savedPlan.id}:${action.id}`,
+        payloadJson: { replacementPlanId: savedPlan.id },
+      }).onConflictDoNothing();
+    }
+
     if (activeActions.length) {
       await tx
         .update(socialGrowthDailyActions)
@@ -825,6 +1008,7 @@ export async function generateSocialGrowthDailyPlan(input: {
             eq(socialGrowthDailyActions.tenantId, input.tenantId),
             eq(socialGrowthDailyActions.pageId, input.pageId),
             eq(socialGrowthDailyActions.localDate, draft.localDate),
+            eq(socialGrowthDailyActions.actionKey, draft.actionKey),
             inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
           ),
         )
@@ -976,18 +1160,15 @@ export async function updateSocialGrowthDailyAction(input: {
     }
     if (["accepted", "overridden"].includes(input.decision) && row.actionType === "create_content") {
       if (!productId) {
-        if (effectiveObjective !== "product_free_growth_content") {
-          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "A product-free recommendation is required before accepting content without a product." });
-        }
-      } else {
-        const opportunities = await listSocialGrowthProductOpportunities({ tenantId: input.tenantId, userId: input.userId, pageId: page.page.pageId });
-        const candidate = opportunities.find(item => item.productId === productId);
-        if (!candidate || candidate.control.state !== "active" || candidate.suitability !== "strong_match" || !candidate.matchingPageTerms?.length || ["active_production", "video_ready", "ready_to_publish"].includes(candidate.pageState)) {
-          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This product does not have a verified Page keyword match or already has active work." });
-        }
-        if (effectiveObjective === "coverage_gap") {
-          throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This is a plan coverage gap. Find a matching product before accepting it." });
-        }
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Choose a verified product before accepting this content recommendation." });
+      }
+      if (!["new_product_test", "product_angle_rotation"].includes(effectiveObjective)) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Choose a product-focused content objective before accepting this recommendation." });
+      }
+      const opportunities = await listSocialGrowthProductOpportunities({ tenantId: input.tenantId, userId: input.userId, pageId: page.page.pageId });
+      const candidate = opportunities.find(item => item.productId === productId);
+      if (!candidate || candidate.control.state !== "active" || candidate.suitability !== "strong_match" || !candidate.matchingPageTerms?.length || ["active_production", "video_ready", "ready_to_publish"].includes(candidate.pageState)) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This product does not have a verified Page keyword match or already has active work." });
       }
     }
     if (input.decision === "snoozed") {
@@ -996,11 +1177,15 @@ export async function updateSocialGrowthDailyAction(input: {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a snooze time in the future" });
       }
     }
-    const override = input.decision === "overridden" ? input.override : undefined;
+    // Accepting a recommendation may save the user's creative choices while
+    // leaving the recommended product and objective untouched.
+    const override = input.override;
     const creativeDirection = {
       angle: content.contentAngle ?? null,
       contentMode: content.contentMode ?? null,
       emotionalTone: content.emotionalTone ?? null,
+      autoReviewContentMode: content.autoReviewContentMode ?? "product_review",
+      autoReviewTone: content.autoReviewTone ?? "warm_honest",
       reviewFormat: content.reviewFormat ?? null,
       storyStructure: content.storyStructure ?? null,
       characterReferences: Array.isArray(content.characterReferences) ? content.characterReferences : [],
@@ -1010,12 +1195,18 @@ export async function updateSocialGrowthDailyAction(input: {
     };
     const nextContent = {
       ...content,
-      ...(override?.contentObjective ? { contentObjective: override.contentObjective } : {}),
-      ...(override?.contentKeywords ? { contentKeywords: override.contentKeywords } : {}),
+      ...(input.decision === "overridden" && override?.contentObjective
+        ? { contentObjective: override.contentObjective }
+        : {}),
+      ...(input.decision === "overridden" && override?.contentKeywords
+        ? { contentKeywords: override.contentKeywords }
+        : {}),
       ...(override?.creativeDirection ? {
         contentAngle: creativeDirection.angle,
         contentMode: creativeDirection.contentMode,
         emotionalTone: creativeDirection.emotionalTone,
+        autoReviewContentMode: creativeDirection.autoReviewContentMode,
+        autoReviewTone: creativeDirection.autoReviewTone,
         reviewFormat: creativeDirection.reviewFormat,
         storyStructure: creativeDirection.storyStructure,
         characterReferences: creativeDirection.characterReferences,

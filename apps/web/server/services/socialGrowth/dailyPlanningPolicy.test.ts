@@ -62,6 +62,17 @@ describe("social growth daily planning policy", () => {
           lastActivityAt: null,
         },
         {
+          productId: "reduce-output-product",
+          productName: "Reduce output product",
+          pageState: "previously_produced",
+          recommendation: "reduce_category_output",
+          suitability: "strong_match",
+          matchingPageTerms: ["travel mug review"],
+          control: { state: "active" },
+          catalogStatus: "active",
+          lastActivityAt: null,
+        },
+        {
           productId: "eligible-product",
           productName: "Eligible product",
           pageState: "previously_produced",
@@ -128,6 +139,51 @@ describe("social growth daily planning policy", () => {
     });
     expect(actions[0].contentAngle).not.toBe("hands_on_demo");
     expect(actions[0].productId).not.toBe("excluded-product");
+    expect(actions[0].productId).not.toBe("reduce-output-product");
+  });
+
+  it("fills the configured five daily posts with product-linked items even when only one product qualifies", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: [{
+        date: "2026-12-10",
+        planned: 0,
+        production: 0,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 1,
+        unknown: 0,
+      }],
+      products: [{
+        productId: "only-eligible-product",
+        productName: "Only eligible product",
+        pageState: "previously_produced",
+        recommendation: "rotate_content_angle",
+        suitability: "strong_match",
+        matchingPageTerms: ["Page A"],
+        catalogStatus: "active",
+        control: { state: "active" },
+      }],
+      existingWork: [],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "fresh",
+      targetPostsPerDay: 5,
+    });
+
+    expect(actions).toHaveLength(5);
+    expect(actions.every(action =>
+      action.actionType === "create_content" &&
+      action.productId === "only-eligible-product"
+    )).toBe(true);
+    expect(new Set(actions.map(action => action.contentAngle)).size).toBe(5);
   });
 
   it("links existing production work instead of proposing a duplicate", () => {
@@ -185,6 +241,103 @@ describe("social growth daily planning policy", () => {
     expect(actions[0].sourceRefs).toHaveLength(1);
   });
 
+  it("keeps a five item daily target when linked production work is included", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: [{
+        date: "2026-12-10",
+        planned: 1,
+        production: 1,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 0,
+        unknown: 0,
+      }],
+      products: Array.from({ length: 6 }, (_, index) => ({
+        productId: `product-${index + 1}`,
+        productName: `Product ${index + 1}`,
+        pageState: "previously_produced",
+        recommendation: "rotate_content_angle",
+        suitability: "strong_match",
+        matchingPageTerms: ["Page A"],
+        catalogStatus: "active",
+      })),
+      existingWork: [{
+        localDate: "2026-12-10",
+        sourceType: "auto_review_run",
+        sourceId: "run-1",
+        productId: "product-1",
+        status: "running",
+      }],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "fresh",
+      targetPostsPerDay: 5,
+    });
+
+    expect(actions).toHaveLength(5);
+    expect(actions.filter(action => action.actionType === "create_content")).toHaveLength(4);
+    expect(actions.filter(action => action.actionType === "continue_existing_work")).toHaveLength(1);
+    expect(actions.every(action => Boolean(action.productId))).toBe(true);
+  });
+
+  it("does not add a sixth row when five product recommendations already coexist with linked production work", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: [{
+        date: "2026-12-10",
+        planned: 1,
+        production: 1,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 0,
+        unknown: 0,
+      }],
+      products: [{
+        productId: "product-1",
+        productName: "Product 1",
+        pageState: "previously_produced",
+        recommendation: "rotate_content_angle",
+        suitability: "strong_match",
+        matchingPageTerms: ["Page A"],
+        catalogStatus: "active",
+      }],
+      existingPlanActions: [
+        ...Array.from({ length: 5 }, (_, index) => ({
+          localDate: "2026-12-10",
+          productId: `product-${index + 1}`,
+          actionType: "create_content",
+        })),
+        {
+          localDate: "2026-12-10",
+          productId: "product-1",
+          actionType: "continue_existing_work",
+        },
+      ],
+      existingWork: [],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "fresh",
+      targetPostsPerDay: 5,
+    });
+
+    expect(actions).toHaveLength(0);
+  });
+
   it("counts each draft, Auto Review run, worker, scheduled post, and published post once", () => {
     if (!policy.buildSocialGrowthDailyActionDrafts) return;
     const repeatedWork = [
@@ -209,7 +362,7 @@ describe("social growth daily planning policy", () => {
         sourceId: "published-1",
         status: "published",
       },
-    ].map(item => ({ localDate: "2026-12-10", ...item }));
+    ].map(item => ({ localDate: "2026-12-10", productId: "product-1", ...item }));
 
     const actions = policy.buildSocialGrowthDailyActionDrafts({
       pageId: 10,
@@ -246,7 +399,7 @@ describe("social growth daily planning policy", () => {
     ).toBe(5);
   });
 
-  it("keeps verified scheduled posts actionable and directs unlinked work to reconciliation", () => {
+  it("does not add non-product work items to the product post plan", () => {
     if (!policy.buildSocialGrowthDailyActionDrafts) return;
     const scheduled = policy.buildSocialGrowthDailyActionDrafts({
       pageId: 10,
@@ -280,11 +433,7 @@ describe("social growth daily planning policy", () => {
       keywordsByProduct: {},
       analyticsFreshness: "fresh",
     });
-    expect(scheduled[0]).toMatchObject({
-      actionType: "continue_existing_work",
-      sourceRefs: [{ sourceType: "social_post", sourceId: "post-1" }],
-      nextSteps: ["continue_linked_work"],
-    });
+    expect(scheduled).toEqual([]);
 
     const unlinked = policy.buildSocialGrowthDailyActionDrafts({
       pageId: 10,
@@ -311,11 +460,7 @@ describe("social growth daily planning policy", () => {
       keywordsByProduct: {},
       analyticsFreshness: "unknown",
     });
-    expect(unlinked[0]).toMatchObject({
-      actionType: "continue_existing_work",
-      sourceRefs: [],
-      nextSteps: ["reconcile_source_status"],
-    });
+    expect(unlinked).toEqual([]);
   });
 
   it("rotates products and content angles across uncovered days", () => {
@@ -433,6 +578,103 @@ describe("social growth daily planning policy", () => {
     expect(actions[1].contentKeywords).toEqual(["ตกแต่งบ้าน"]);
   });
 
+  it("fills five daily slots from one eligible product with distinct product angles", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Home Decor",
+      timezone: "Asia/Bangkok",
+      coverage: [{
+        date: "2026-12-11",
+        planned: 0,
+        production: 0,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 1,
+        unknown: 0,
+      }],
+      products: [{
+        productId: "matched-product",
+        productName: "Matched product",
+        pageState: "previously_produced",
+        recommendation: "rotate_content_angle",
+        suitability: "strong_match",
+        matchingPageTerms: ["ดูแลบ้าน"],
+        catalogStatus: "active",
+      }],
+      existingWork: [],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: { "matched-product": ["ดูแลบ้าน"] },
+      analyticsFreshness: "fresh",
+      targetPostsPerDay: 5,
+    });
+
+    expect(actions).toHaveLength(5);
+    expect(actions.every(action =>
+      action.actionType === "create_content" && action.productId === "matched-product"
+    )).toBe(true);
+    expect(new Set(actions.map(action => action.contentAngle)).size).toBe(5);
+    expect(actions.map(action => action.contentObjective)).toEqual([
+      "product_angle_rotation",
+      "product_angle_rotation",
+      "product_angle_rotation",
+      "product_angle_rotation",
+      "product_angle_rotation",
+    ]);
+    expect(actions.every(action =>
+      action.autoReviewContentMode === "product_review" &&
+      action.autoReviewTone === "warm_honest"
+    )).toBe(true);
+  });
+
+  it("does not let legacy product-free content consume the configured product slots", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Home Decor",
+      timezone: "Asia/Bangkok",
+      coverage: [{
+        date: "2026-12-11",
+        planned: 0,
+        production: 0,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 1,
+        unknown: 0,
+      }],
+      products: [{
+        productId: "matched-product",
+        productName: "Matched product",
+        pageState: "previously_produced",
+        recommendation: "rotate_content_angle",
+        suitability: "strong_match",
+        matchingPageTerms: ["ดูแลบ้าน"],
+        catalogStatus: "active",
+      }],
+      existingPlanActions: Array.from({ length: 4 }, () => ({
+        localDate: "2026-12-11",
+        productId: null,
+        actionType: "create_content" as const,
+      })),
+      existingWork: [],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "fresh",
+      targetPostsPerDay: 5,
+    });
+
+    expect(actions).toHaveLength(5);
+    expect(actions.every(action => action.productId === "matched-product")).toBe(true);
+  });
+
   it("tops up a day to the configured product count without subtracting post history", () => {
     if (!policy.buildSocialGrowthDailyActionDrafts) return;
     const products = Array.from({ length: 10 }, (_, index) => ({
@@ -461,7 +703,11 @@ describe("social growth daily planning policy", () => {
         unknown: 0,
       }],
       products,
-      existingPlanActions: [{ localDate: "2026-12-11", productId: "decor-1" }],
+      existingPlanActions: [{
+        localDate: "2026-12-11",
+        productId: "decor-1",
+        actionType: "create_content",
+      }],
       existingWork: [{
         localDate: "2026-12-11",
         sourceType: "social_post",
@@ -484,7 +730,7 @@ describe("social growth daily planning policy", () => {
     expect(new Set(productActions.map(action => action.productId)).size).toBe(9);
   });
 
-  it("keeps a product-free growth suggestion actionable when no product matches", () => {
+  it("does not create product-free recommendations when no product matches", () => {
     if (!policy.buildSocialGrowthDailyActionDrafts) return;
     const actions = policy.buildSocialGrowthDailyActionDrafts({
       pageId: 10,
@@ -519,29 +765,7 @@ describe("social growth daily planning policy", () => {
       targetPostsPerDay: 2,
     });
 
-    const freeActions = actions.filter(
-      action => action.contentObjective === "product_free_growth_content"
-    );
-    const gapAction = actions.find(action => action.contentObjective === "coverage_gap");
-    expect(actions).toHaveLength(3);
-    expect(freeActions).toHaveLength(2);
-    expect(actions.every(action => action.productId === null)).toBe(true);
-    expect(freeActions[0]).toMatchObject({
-      actionType: "create_content",
-      productId: null,
-      productName: null,
-      contentObjective: "product_free_growth_content",
-      contentKeywords: [],
-      confidence: "low",
-      nextSteps: ["review_recommendation", "create_content_manually"],
-    });
-    expect(freeActions[0].contentKeywords).not.toContain("ตกแต่งบ้าน");
-    expect(gapAction?.evidence).toContainEqual(expect.objectContaining({
-      source: "page_keyword_coverage_gap",
-      missingPosts: 2,
-      targetPostsPerDay: 2,
-      matchedProducts: 0,
-    }));
+    expect(actions).toEqual([]);
   });
 
   it("keeps each configured product slot and applies declared creative strategy", () => {

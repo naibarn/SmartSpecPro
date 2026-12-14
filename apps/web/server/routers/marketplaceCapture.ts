@@ -1462,40 +1462,31 @@ export const marketplaceCaptureRouter = router({
       const { socialGrowthContext, ...startInput } = input;
       let effectiveInput = startInput;
       if (socialGrowthContext) {
-        let verifiedContext: typeof socialGrowthContext | undefined;
-        try {
-          if (!auth.tenantId) {
-            throw new TRPCError({ code: "FORBIDDEN", message: "Tenant context is required for Social Growth preparation." });
-          }
-          verifiedContext = await resolveSocialGrowthAutoReviewContext({
-            tenantId: auth.tenantId,
-            userId: auth.userId,
-            dailyActionId: socialGrowthContext.dailyActionId,
-            productId: input.productId,
-          });
-        } catch (error) {
-          console.warn("[SocialGrowth] Optional Auto Review context omitted", {
-            reason: error instanceof TRPCError ? error.code : "unavailable",
-          });
+        if (!auth.tenantId) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Tenant context is required for Social Growth preparation." });
         }
-        if (verifiedContext) {
-          const anchors = startInput.referenceAnchors ?? {};
-          effectiveInput = {
-            ...startInput,
-            idempotencyKey: `social-growth:${verifiedContext.dailyActionId}`,
-            additionalIdeaGuidance: [
-              startInput.additionalIdeaGuidance?.trim(),
-              formatSocialGrowthAutoReviewGuidance(verifiedContext),
-            ].filter(Boolean).join("\n\n").slice(0, 4000),
-            referenceAnchors: {
-              ...anchors,
-              auditMetadata: {
-                ...(anchors.auditMetadata ?? {}),
-                socialGrowth: verifiedContext,
-              },
+        const verifiedContext = await resolveSocialGrowthAutoReviewContext({
+          tenantId: auth.tenantId,
+          userId: auth.userId,
+          dailyActionId: socialGrowthContext.dailyActionId,
+          productId: input.productId,
+        });
+        const anchors = startInput.referenceAnchors ?? {};
+        effectiveInput = {
+          ...startInput,
+          idempotencyKey: `social-growth:${verifiedContext.dailyActionId}`,
+          additionalIdeaGuidance: [
+            startInput.additionalIdeaGuidance?.trim(),
+            formatSocialGrowthAutoReviewGuidance(verifiedContext),
+          ].filter(Boolean).join("\n\n").slice(0, 4000),
+          referenceAnchors: {
+            ...anchors,
+            auditMetadata: {
+              ...(anchors.auditMetadata ?? {}),
+              socialGrowth: verifiedContext,
             },
-          };
-        }
+          },
+        };
       }
       return enqueueMarketplaceAutoReviewRun(
         effectiveInput,
@@ -1543,38 +1534,29 @@ export const marketplaceCaptureRouter = router({
         | typeof input.socialGrowthContext
         | undefined;
       if (input.socialGrowthContext) {
-        let verifiedContext: typeof input.socialGrowthContext | undefined;
-        try {
-          if (!auth.tenantId) {
-            throw new TRPCError({ code: "FORBIDDEN", message: "Tenant context is required for Social Growth preparation." });
-          }
-          verifiedContext = await resolveSocialGrowthAutoReviewContext({
-            tenantId: auth.tenantId,
-            userId: auth.userId,
-            dailyActionId: input.socialGrowthContext.dailyActionId,
-            productId: input.productId,
-          });
-        } catch (error) {
-          console.warn("[SocialGrowth] Optional Auto Review context omitted", {
-            reason: error instanceof TRPCError ? error.code : "unavailable",
-          });
+        if (!auth.tenantId) {
+          throw new TRPCError({ code: "FORBIDDEN", message: "Tenant context is required for Social Growth preparation." });
         }
-        if (verifiedContext) {
-          resolvedSocialGrowthContext = verifiedContext;
-          const anchors = referenceAnchors ?? {};
-          referenceAnchors = {
-            ...anchors,
-            auditMetadata: {
-              ...(anchors.auditMetadata ?? {}),
-              socialGrowth: verifiedContext,
-            },
-          };
-          idempotencyKey = `social-growth:${verifiedContext.dailyActionId}`;
-          additionalIdeaGuidance = [
-            input.additionalIdeaGuidance?.trim(),
-            formatSocialGrowthAutoReviewGuidance(verifiedContext),
-          ].filter(Boolean).join("\n\n").slice(0, 4000);
-        }
+        const verifiedContext = await resolveSocialGrowthAutoReviewContext({
+          tenantId: auth.tenantId,
+          userId: auth.userId,
+          dailyActionId: input.socialGrowthContext.dailyActionId,
+          productId: input.productId,
+        });
+        resolvedSocialGrowthContext = verifiedContext;
+        const anchors = referenceAnchors ?? {};
+        referenceAnchors = {
+          ...anchors,
+          auditMetadata: {
+            ...(anchors.auditMetadata ?? {}),
+            socialGrowth: verifiedContext,
+          },
+        };
+        idempotencyKey = `social-growth:${verifiedContext.dailyActionId}`;
+        additionalIdeaGuidance = [
+          input.additionalIdeaGuidance?.trim(),
+          formatSocialGrowthAutoReviewGuidance(verifiedContext),
+        ].filter(Boolean).join("\n\n").slice(0, 4000);
       }
       return startAutoStoryboardReviewForApi({
         productId: input.productId,

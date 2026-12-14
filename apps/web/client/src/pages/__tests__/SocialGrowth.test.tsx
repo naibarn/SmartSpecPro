@@ -24,6 +24,7 @@ const apiState = vi.hoisted(() => ({
   saveTrackedProductKeywordsMutation: vi.fn(),
   setTrackedProductKeywordStateMutation: vi.fn(),
   dailyPlanQuery: vi.fn(),
+  autoReviewContextQuery: vi.fn(),
   automationSettingsQuery: vi.fn(),
   saveAutomationSettingsMutation: vi.fn(),
   generateDailyPlanMutation: vi.fn(),
@@ -59,6 +60,7 @@ vi.mock("@/lib/trpc", () => ({
       saveStrategy: { useMutation: apiState.saveMutation },
       productOpportunities: { useQuery: apiState.productOpportunitiesQuery },
       dailyPlan: { useQuery: apiState.dailyPlanQuery },
+      autoReviewContext: { useQuery: apiState.autoReviewContextQuery },
       automationSettings: { useQuery: apiState.automationSettingsQuery },
       saveAutomationSettings: {
         useMutation: apiState.saveAutomationSettingsMutation,
@@ -497,6 +499,35 @@ describe("Social Growth page", () => {
     apiState.productOpportunitiesQuery.mockReturnValue({
       data: [],
       isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiState.autoReviewContextQuery.mockReturnValue({
+      data: {
+        schemaVersion: 1,
+        dailyActionId: "00000000-0000-4000-8000-000000000001",
+        pageId: 10,
+        productId: "product-1",
+        pageDnaSnapshotId: null,
+        contentObjective: "product_angle_rotation",
+        contentKeywords: ["tea maker"],
+        creativeDirection: {
+          angle: "problem_solution",
+          contentMode: "product_inspired",
+          emotionalTone: null,
+          autoReviewContentMode: "product_review",
+          autoReviewTone: "warm_honest",
+          reviewFormat: "drama_tie_in",
+          storyStructure: "problem_solution",
+          characterReferences: ["character-123", "reference-456"],
+          seriesPreferences: [],
+          characterPreferences: [],
+        },
+        channelSeries: null,
+        pageStrategy: undefined,
+      },
+      isLoading: false,
+      isFetching: false,
       isError: false,
       refetch: vi.fn(),
     });
@@ -1270,6 +1301,35 @@ describe("Social Growth page", () => {
     ).toBeTruthy();
   });
 
+  it("selects an Auto Review action by clicking its product in the plan row", () => {
+    const secondAction = {
+      ...apiState.planAction,
+      id: "00000000-0000-4000-8000-000000000002",
+      productId: "product-2",
+      productName: "Tea kettle",
+    };
+    const currentPlan = apiState.dailyPlanQuery();
+    apiState.dailyPlanQuery.mockReturnValue({
+      ...currentPlan,
+      data: {
+        ...currentPlan.data,
+        actions: [apiState.planAction, secondAction],
+      },
+    });
+
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
+    fireEvent.click(screen.getByRole("button", { name: "Tea kettle" }));
+
+    expect(apiState.autoReviewContextQuery).toHaveBeenLastCalledWith(
+      {
+        dailyActionId: secondAction.id,
+        productId: "product-2",
+      },
+      { enabled: true, retry: false, staleTime: 0 }
+    );
+  });
+
   it("approves a plan day and submits only current Page keyword matches", () => {
     const mutate = vi.fn();
     apiState.approveDailyPlanDayMutation.mockReturnValue({
@@ -1444,6 +1504,8 @@ describe("Social Growth page", () => {
             reviewFormat: "drama_tie_in",
             storyStructure: "problem_solution",
             characterReferences: ["character-123", "reference-456"],
+            autoReviewContentMode: "product_review",
+            autoReviewTone: "warm_honest",
           }),
         }),
       })

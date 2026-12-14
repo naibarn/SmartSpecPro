@@ -2730,10 +2730,18 @@ export default function MarketplaceCaptureProductDetail() {
     ? new URLSearchParams(window.location.search).get("socialGrowthActionId")
     : null;
   const socialGrowthContextQuery = trpc.socialGrowth.autoReviewContext.useQuery(
-    { dailyActionId: socialGrowthActionId ?? "", productId },
-    { enabled: Boolean(socialGrowthActionId && productId), retry: false, staleTime: 0 }
+    {
+      dailyActionId: socialGrowthActionId ?? "",
+      productId,
+    },
+    {
+      enabled: Boolean(socialGrowthActionId && productId),
+      retry: false,
+      staleTime: 0,
+    }
   );
   const socialGrowthContext = socialGrowthContextQuery.data;
+  const appliedSocialGrowthContextIdRef = useRef("");
   const [panelTab, setPanelTab] = useState<ProductPanelTab>("product");
   const [mediaTab, setMediaTab] = useState<ProductMediaTab>("image");
   const [productFilterEnabled, setProductFilterEnabled] = useState(true);
@@ -3104,6 +3112,72 @@ export default function MarketplaceCaptureProductDetail() {
     );
     setConceptSelectionRunId("");
   }, [productId, isProductlessAutoReview]);
+  useEffect(() => {
+    if (
+      !socialGrowthActionId ||
+      !socialGrowthContext ||
+      socialGrowthContext.dailyActionId !== socialGrowthActionId ||
+      appliedSocialGrowthContextIdRef.current === socialGrowthContext.dailyActionId
+    ) return;
+
+    const direction = socialGrowthContext.creativeDirection;
+    appliedSocialGrowthContextIdRef.current = socialGrowthContext.dailyActionId;
+    setAutoReviewContentMode(direction.autoReviewContentMode);
+    setAutoReviewTone(direction.autoReviewTone);
+    setAutoReviewEmotionalDirection(undefined);
+    setAutoReviewFormat(
+      direction.reviewFormat === "drama_tie_in" ? "drama_tie_in" : ""
+    );
+    setAutoReviewStorytellingStructure(
+      AUTO_REVIEW_STORYTELLING_STRUCTURES.some(item => item.id === direction.storyStructure)
+        ? direction.storyStructure as AutoReviewStorytellingStructure
+        : ""
+    );
+
+    const series = socialGrowthContext.channelSeries;
+    const characters = series?.characters ?? [];
+    const preferredNames = [
+      ...direction.characterReferences,
+      ...direction.characterPreferences,
+    ].map(value => value.trim().toLocaleLowerCase()).filter(Boolean);
+    const selectedCharacters = characters
+      .map((character, index) => ({
+        character,
+        index,
+        score: preferredNames.some(preference => [
+          character.characterId,
+          character.name,
+          character.role ?? "",
+          character.narrativeRole ?? "",
+        ].some(value => value.trim().toLocaleLowerCase() === preference)) ? 1 : 0,
+      }))
+      .sort((left, right) => right.score - left.score || left.index - right.index)
+      .slice(0, 2)
+      .map(({ character }, index) => ({
+        role: "character",
+        label: character.name,
+        characterName: character.name,
+        characterRole: index === 0 ? "host" : "guest",
+        active: true,
+        vdCharacterId: character.characterId,
+        vdSeriesId: series!.seriesId,
+        ...(character.portraitUrl ? { url: character.portraitUrl } : {}),
+        ...(character.portraitAssetId ? { portraitAssetId: character.portraitAssetId } : {}),
+        ...(character.ageRange ? { ageRange: character.ageRange } : {}),
+        ...([character.role, character.narrativeRole, character.occupation, character.description]
+          .filter((value): value is string => Boolean(value?.trim()))
+          .length
+          ? { descriptor: [character.role, character.narrativeRole, character.occupation, character.description]
+              .filter((value): value is string => Boolean(value?.trim()))
+              .join(" · ") }
+          : {}),
+      } as ReferenceManifestItem));
+    setAutoReviewCharacterCast(selectedCharacters);
+    setAutoReviewCharacterMode(selectedCharacters.length ? "uploaded_reference" : "product_only");
+    if (direction.reviewFormat === "drama_tie_in" && selectedCharacters.length < 2) {
+      setAutoReviewFormat("");
+    }
+  }, [socialGrowthActionId, socialGrowthContext]);
   // Feature 136 (section 02) — selected multi-angle product reference
   // images; default empty. Section 11 owns the picker UI (chips/meter) that
   // populates this via `setAutoReviewProductAngleLabels`; this exact state
@@ -6385,7 +6459,7 @@ export default function MarketplaceCaptureProductDetail() {
       // fire-and-forget pipeline.
       if (!isAutoReviewJobSetupRoute) {
         setLocation(
-          `/marketplace/auto-review/new/${encodeURIComponent(productId)}`
+          `/marketplace/auto-review/new/${encodeURIComponent(productId)}${socialGrowthActionId ? `?socialGrowthActionId=${encodeURIComponent(socialGrowthActionId)}` : ""}`
         );
         toast.info(
           "เปิด Job Workbench แล้ว กรุณาตรวจ Prompt และผลลัพธ์รายช็อตก่อนใช้เครดิต"

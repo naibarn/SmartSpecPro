@@ -37,6 +37,9 @@ type ExistingWorkInput = {
 type ExistingPlanActionInput = {
   localDate: string;
   productId: string | null;
+  actionType: "create_content" | "continue_existing_work";
+  contentAngle?: string | null;
+  contentObjective?: string | null;
 };
 
 type RecentContentInput = {
@@ -107,6 +110,19 @@ type DailyActionDraft = {
   contentAngle: string | null;
   contentMode: string | null;
   emotionalTone: string | null;
+  autoReviewContentMode:
+    | "product_review"
+    | "tips_knowledge_commerce"
+    | "visual_entertainment";
+  autoReviewTone:
+    | "warm_honest"
+    | "funny_light"
+    | "irritated_problem"
+    | "energetic_excited"
+    | "empathetic_soft"
+    | "expert_confident"
+    | "straight_serious"
+    | "product_sales_direct";
   reviewFormat: string | null;
   storyStructure: string | null;
   characterReferences: string[];
@@ -152,6 +168,12 @@ const ANGLE_ROTATION = [
   "objection_answer",
   "daily_routine",
   "benefit_proof",
+  "before_after",
+  "ingredient_explainer",
+  "audience_fit",
+  "common_mistake",
+  "usage_tips",
+  "value_for_money",
 ];
 
 const ACTION_TRANSITIONS: Record<string, ReadonlySet<string>> = {
@@ -302,6 +324,9 @@ function eligibleProducts(products: ProductInput[]) {
       product =>
         product.suitability === "strong_match" &&
         Boolean(product.matchingPageTerms?.length) &&
+      ["try_new_product", "rotate_content_angle"].includes(
+        product.recommendation
+      ) &&
         product.control?.state !== "excluded" &&
         product.control?.state !== "paused" &&
         product.recommendation !== "excluded" &&
@@ -360,7 +385,11 @@ function mostRecentCharacterReferences(
   ).slice(0, 30);
 }
 
-function nextAngle(entries: RecentContentInput[], productId: string | null) {
+function nextAngle(
+  entries: RecentContentInput[],
+  productId: string | null,
+  reservedAngles: string[] = [],
+) {
   const recentAngles = entries
     .filter(entry => !productId || entry.productId === productId)
     .map(entry => entry.contentAngle)
@@ -369,17 +398,21 @@ function nextAngle(entries: RecentContentInput[], productId: string | null) {
         typeof value === "string" && Boolean(value.trim())
     )
     .slice(-ANGLE_ROTATION.length);
-  const used = new Set(recentAngles);
+  const used = new Set([...recentAngles, ...reservedAngles]);
   return (
     ANGLE_ROTATION.find(angle => !used.has(angle)) ??
-    ANGLE_ROTATION[recentAngles.length % ANGLE_ROTATION.length]
+    ANGLE_ROTATION[(recentAngles.length + reservedAngles.length) % ANGLE_ROTATION.length]
   );
 }
 
-function sourceRefsForDate(work: ExistingWorkInput[], localDate: string) {
+function sourceRefsForDate(
+  work: ExistingWorkInput[],
+  localDate: string,
+  includeUndated: boolean,
+) {
   const seen = new Set<string>();
   return work
-    .filter(item => item.localDate === localDate || item.localDate === null)
+    .filter(item => item.localDate === localDate || (includeUndated && item.localDate === null))
     .filter(item => {
       const key = `${item.sourceType}\u001f${item.sourceId}`;
       if (seen.has(key)) return false;
@@ -423,22 +456,31 @@ export function buildSocialGrowthDailyActionDrafts(input: {
   // The Page read model returns recent posts first; keep planning history chronological.
   const plannedContent: RecentContentInput[] = [...input.recentContent].reverse();
   let rotationCursor = 0;
-  const declaredTopics = [
-    ...(input.strategy?.primaryContentCategories ?? []),
-    ...(input.strategy?.expansionCategories ?? []),
-    ...(input.strategy?.contentObjectives ?? []),
-  ].map(value => value.trim()).filter(Boolean);
-  const freeTopics = Array.from(new Set([...(input.verifiedContentTopics ?? []), ...declaredTopics]));
-
-  for (const day of input.coverage) {
-    const sourceRefs = sourceRefsForDate(input.existingWork, day.date);
-    const knownWorkCount = day.planned + day.production + day.scheduledVerified +
-      day.readyToPublish + day.videoReady + day.published;
+  for (const [dayIndex, day] of input.coverage.entries()) {
+    // Work without a reliable scheduled date belongs to the first day as a
+    // single reconciliation item. Repeating it on every date consumed the
+    // configured daily product target over and over.
+    const sourceRefs = sourceRefsForDate(input.existingWork, day.date, dayIndex === 0);
     const hasUnverifiedWork = day.scheduledUnverified > 0 || day.unknown > 0;
-    const hasExistingWork = knownWorkCount > 0 || hasUnverifiedWork || sourceRefs.length > 0;
-    if (hasExistingWork) {
+    const existingPlanActions = (input.existingPlanActions ?? []).filter(
+      action => action.localDate === day.date
+    );
+    const hasExistingWorkAction = existingPlanActions.some(
+      action => action.actionType === "continue_existing_work"
+    );
+    const hasWorkAction = sourceRefs.length > 0 || hasUnverifiedWork;
+    const linkedProductRef = sourceRefs.find(ref => Boolean(ref.productId));
+    const shouldAddWorkAction =
+      hasWorkAction &&
+      Boolean(linkedProductRef) &&
+      !hasExistingWorkAction &&
+      !existingPlanActions.some(action =>
+        action.actionType === "create_content" &&
+        action.productId === linkedProductRef?.productId
+      );
+    if (shouldAddWorkAction) {
       const hasUnknownWork = day.unknown > 0 || day.scheduledUnverified > 0;
-      const linkedProductId = sourceRefs[0]?.productId ?? null;
+      const linkedProductId = linkedProductRef?.productId ?? null;
       actions.push({
         actionKey: stableActionKey([
           input.pageId,
@@ -482,26 +524,20 @@ export function buildSocialGrowthDailyActionDrafts(input: {
           hasUnknownWork ? "reconcile_source_status" : "continue_linked_work",
         ],
       });
-      if (hasUnverifiedWork) continue;
     }
-    // The configured target counts product actions. Historical and scheduled
-    // Page posts remain coverage context; only existing product actions and
-    // linked product work consume product slots.
-    const existingPlanActions = (input.existingPlanActions ?? []).filter(
-      action => action.localDate === day.date
-    );
-    const existingPlanProductIds = new Set(
-      existingPlanActions.map(action => action.productId).filter((value): value is string => Boolean(value))
-    );
-    const linkedWorkSlots = new Set(sourceRefs
-      .filter(ref => !ref.productId || !existingPlanProductIds.has(ref.productId))
-      .map(ref => ref.productId
-        ? `product:${ref.productId}`
-        : `${ref.sourceType}:${ref.sourceId}`
-      )).size;
+    // Every visible plan row consumes one configured product slot. A linked
+    // production action is already one of the Page's planned posts, so do not
+    // add a full target of new posts beside it.
+    const existingPostCount = existingPlanActions.filter(
+      action => action.actionType === "create_content" && Boolean(action.productId) &&
+        !["product_free_growth_content", "coverage_gap"].includes(action.contentObjective ?? "")
+    ).length;
+    const linkedWorkCount = existingPlanActions.some(
+      action => action.actionType === "continue_existing_work" && Boolean(action.productId)
+    ) || shouldAddWorkAction ? 1 : 0;
     const remainingSlots = Math.max(
       0,
-      targetPostsPerDay - existingPlanActions.length - linkedWorkSlots
+      targetPostsPerDay - existingPostCount - linkedWorkCount
     );
     if (remainingSlots === 0) continue;
 
@@ -514,112 +550,45 @@ export function buildSocialGrowthDailyActionDrafts(input: {
     const analyticsKnown =
       input.analyticsFreshness === "fresh" ||
       input.analyticsFreshness === "stale";
-    let created = 0;
     let createdProducts = 0;
-    // A saved daily target is a product target. Do not silently replace
-    // unfilled product slots with product-free ideas when some matches exist.
-    // Keep growth-only ideas as a fallback when the Page has no eligible
-    // product matches, and report the product shortage separately below.
-    const plannedFreeActions = candidates.length === 0 ? remainingSlots : 0;
-    for (let index = 0; index < plannedFreeActions; index += 1) {
-      const mode = recommendMode(input.modeDistribution, plannedContent);
-      const topic = nextPreferred(
-        freeTopics,
-        plannedContent.map(item => item.contentTopic)
-      ) ?? input.strategy?.positioning ?? input.strategy?.channelConcept ?? null;
-      const contentType = nextPreferred(
-        Object.entries(input.strategy?.contentMixPreferences ?? {})
-          .filter(([, weight]) => Number.isFinite(weight) && weight > 0)
-        .filter(([key]) => /knowledge|education|drama|story|lifestyle|community|general|growth|character|companion|entertainment/iu.test(key) && !/product_tie|direct_review|commerce|product_inspired/iu.test(key))
-          .sort((left, right) => right[1] - left[1])
-          .map(([key]) => key),
-        plannedContent.map(item => item.contentType)
-      ) ?? null;
-      const presentationStyle = nextPreferred(
-        input.strategy?.preferredPresentationStyles ?? [],
-        plannedContent.map(item => item.presentationStyle)
-      );
-      const narrativeApproach = nextPreferred(
-        input.strategy?.preferredContentTypes ?? [],
-        plannedContent.map(item => item.narrativeApproach)
-      );
-      const viewsEvidence = matchingPerformanceEvidence(mode, input.performanceCohorts ?? []);
-      const experimentPercent = input.strategy?.origin === "user_edited"
-        ? input.strategy.experimentalContentAllocationPercent
-        : null;
-      const experiment = typeof experimentPercent === "number" && experimentPercent > 0
-        ? {
-            id: stableActionKey([input.pageId, "experiment", topic, mode]),
-            hypothesis: `Test whether ${presentationStyle ?? mode ?? "this format"} can grow reach while preserving the Page's declared identity.`,
-            allocationPercent: experimentPercent,
-            checkpoints: ["24h", "72h", "7d"] as Array<"24h" | "72h" | "7d">,
-          }
-        : null;
-      const durationSeconds = medianKnown(plannedContent.slice(-12).map(item => item.durationSeconds));
-      const publishHourLocal = medianKnown(plannedContent.slice(-12).map(item => item.publishHourLocal), true);
-      const actionKey = stableActionKey([input.pageId, day.date, "product_free_growth_content", topic, mode, index]);
-      const creativePlan = {
-        contentType,
-        topic,
-        presentationStyle,
-        narrativeApproach,
-        hook: topic ? `Open with a question about ${topic}.` : null,
-        dramaUniverse: input.strategy?.dramaUniverse ?? null,
-        durationSeconds,
-        publishHourLocal,
-        experiment,
-      };
-      actions.push({
-        actionKey,
-        pageId: input.pageId,
-        localDate: day.date,
-        timezone: input.timezone,
-        actionType: "create_content",
-        status: "recommended",
-        productId: null,
-        productName: null,
-        contentObjective: "product_free_growth_content",
-        contentKeywords: topic ? [topic] : [],
-        contentAngle: "Create an identity-aligned growth post without requiring a product.",
-        contentMode: mode,
-        emotionalTone: mostRecentKnown(plannedContent, null, "emotionalTone"),
-        reviewFormat: null,
-        storyStructure: null,
-        characterReferences: [],
-        seriesPreferences: (input.seriesPreferences ?? []).slice(0, 30),
-        characterPreferences: (input.characterPreferences ?? []).slice(0, 30),
-        creativePlan,
-        sourceRefs: [],
-        evidence: [
-          { source: "social_growth_coverage", coverage: day },
-          ...(input.strategy?.origin === "user_edited" ? [{ source: "page_growth_strategy", origin: input.strategy.origin, pageIdentity: input.strategy.pageIdentity ?? null, channelConcept: input.strategy.channelConcept ?? null, positioning: input.strategy.positioning ?? null, growthCommerceWeighting: input.strategy.growthCommerceWeighting ?? null, contentObjectives: input.strategy.contentObjectives ?? [], preferredContentTypes: input.strategy.preferredContentTypes ?? [], preferredPresentationStyles: input.strategy.preferredPresentationStyles ?? [], dramaUniverse: input.strategy.dramaUniverse ?? null, topic, contentType }] : []),
-          ...(topic && input.verifiedContentTopics?.includes(topic) && (input.verifiedContentTopicEvidence ?? []).some(item => item.topic === topic)
-            ? [{ source: "verified_page_content_topic", topic, ...(input.verifiedContentTopicEvidence ?? []).find(item => item.topic === topic)! }]
-            : []),
-          { source: "page_analytics", freshness: input.analyticsFreshness, ageCheckpoints: ["24h", "72h", "7d"] },
-          ...viewsEvidence,
-          { source: "content_experiment", status: experiment ? "hypothesis" : "not_configured", allocationPercent: experimentPercent ?? null, checkpoints: experiment?.checkpoints ?? [] },
-        ],
-        confidence: viewsEvidence.length ? "medium" : "low",
-        estimatedCost: { amount: null, currency: null, availability: "unknown" },
-        nextSteps: ["review_recommendation", "create_content_manually"],
-      });
-      plannedContent.push({ productId: null, contentType, contentTopic: topic, contentMode: mode, presentationStyle, narrativeApproach, durationSeconds, publishHourLocal });
-      created += 1;
-    }
     const candidateOrder = candidates.length
       ? candidates.map((_, index) => candidates[(rotationCursor + index) % candidates.length]!)
       : [];
-    for (const selectedProduct of candidateOrder) {
-      if (created >= remainingSlots) break;
-      if (usedProductIds.has(selectedProduct.productId)) continue;
+    const firstUseCandidates = candidateOrder.filter(product => !usedProductIds.has(product.productId));
+    const fillCandidates = candidateOrder.length
+      ? [
+          ...firstUseCandidates,
+          ...Array.from(
+            { length: Math.max(0, remainingSlots - firstUseCandidates.length) },
+            (_, index) => candidateOrder[index % candidateOrder.length]!,
+          ),
+        ]
+      : [];
+    const reservedAnglesByProduct = new Map<string, string[]>();
+    for (const action of existingPlanActions) {
+      if (!action.productId || !action.contentAngle?.trim()) continue;
+      const reserved = reservedAnglesByProduct.get(action.productId) ?? [];
+      reserved.push(action.contentAngle);
+      reservedAnglesByProduct.set(action.productId, reserved);
+    }
+    for (const selectedProduct of fillCandidates) {
+      if (createdProducts >= remainingSlots) break;
+      const isFirstUse = !usedProductIds.has(selectedProduct.productId);
       usedProductIds.add(selectedProduct.productId);
       rotationCursor = (candidates.findIndex(product => product.productId === selectedProduct.productId) + 1) % candidates.length;
       const productId = selectedProduct.productId;
       const recentContent = plannedContent;
-      const contentAngle = nextAngle(recentContent, productId);
+      const contentAngle = nextAngle(
+        recentContent,
+        productId,
+        reservedAnglesByProduct.get(productId) ?? [],
+      );
+      reservedAnglesByProduct.set(productId, [
+        ...(reservedAnglesByProduct.get(productId) ?? []),
+        contentAngle,
+      ]);
       const mode = recommendMode(input.modeDistribution, recentContent);
-      const objective = selectedProduct.pageState === "new_to_page"
+      const objective = selectedProduct.pageState === "new_to_page" && isFirstUse
         ? "new_product_test"
         : "product_angle_rotation";
       const contentKeywords = Array.from(new Set([
@@ -667,6 +636,8 @@ export function buildSocialGrowthDailyActionDrafts(input: {
         contentAngle,
         contentMode: mode,
         emotionalTone: mostRecentKnown(recentContent, productId, "emotionalTone"),
+        autoReviewContentMode: "product_review",
+        autoReviewTone: "warm_honest",
         reviewFormat: mostRecentKnown(recentContent, productId, "reviewFormat"),
         storyStructure: mostRecentKnown(recentContent, productId, "storyStructure"),
         characterReferences: mostRecentCharacterReferences(recentContent, productId),
@@ -701,39 +672,7 @@ export function buildSocialGrowthDailyActionDrafts(input: {
         durationSeconds: creativePlan.durationSeconds,
         publishHourLocal: creativePlan.publishHourLocal,
       });
-      created += 1;
       createdProducts += 1;
-    }
-
-    const missingPosts = remainingSlots - createdProducts;
-    if (missingPosts > 0) {
-      const pageTerms = (input.pageHashtags ?? []).map(term => term.replace(/^#+/u, "").trim()).filter(Boolean).slice(0, 10);
-      actions.push({
-        actionKey: stableActionKey([input.pageId, day.date, "coverage_gap", missingPosts, pageTerms.join(",")]),
-        pageId: input.pageId,
-        localDate: day.date,
-        timezone: input.timezone,
-        actionType: "create_content",
-        status: "recommended",
-        productId: null,
-        productName: null,
-        contentObjective: "coverage_gap",
-        contentKeywords: pageTerms,
-        contentAngle: null,
-        contentMode: null,
-        emotionalTone: null,
-        reviewFormat: null,
-        storyStructure: null,
-        characterReferences: [],
-        seriesPreferences: [],
-        characterPreferences: [],
-        creativePlan: { contentType: null, topic: null, presentationStyle: null, narrativeApproach: null, hook: null, dramaUniverse: input.strategy?.dramaUniverse ?? null, durationSeconds: null, publishHourLocal: null, experiment: null },
-        sourceRefs: [],
-        evidence: [{ source: "social_growth_coverage", coverage: day }, { source: "page_keyword_coverage_gap", missingPosts, targetPostsPerDay, matchedProducts: createdProducts, pageHashtags: pageTerms }],
-        confidence: "low",
-        estimatedCost: { amount: null, currency: null, availability: "unknown" },
-        nextSteps: ["search_matching_products"],
-      });
     }
   }
   return actions;
