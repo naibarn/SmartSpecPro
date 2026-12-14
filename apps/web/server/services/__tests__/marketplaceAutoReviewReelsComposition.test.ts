@@ -54,5 +54,8 @@ describe("Marketplace Reels adaptive split-screen panel", () => {
       height: 5.555555555555557,
       content: "ดูรายละเอียดเพิ่มเติมในแคปชัน",
     });
+    for (const layer of template.layers.filter(layer => layer.type === "text")) {
+      expect(layer).not.toHaveProperty("animation");
+    }
   });
 });

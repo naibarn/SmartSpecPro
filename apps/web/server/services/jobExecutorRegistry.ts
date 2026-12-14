@@ -73,9 +73,9 @@ import {
 import {
   executeMarketplaceAutoReviewReelsComposition,
   executeMarketplaceAutoReviewReelsPublish,
-  MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE,
   marketplaceAutoReviewReelsWorkerInputSchema,
 } from "./marketplaceAutoReviewReelsService";
+import { MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE } from "./marketplaceAutoReviewReelsJobContract";
 import {
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,

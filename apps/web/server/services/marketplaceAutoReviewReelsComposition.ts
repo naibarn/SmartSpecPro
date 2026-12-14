@@ -91,7 +91,6 @@ export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
       rotationDeg: 0,
       opacity: 1,
       zIndex: 1,
-      animation: "none" as const,
       markup: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 1080" preserveAspectRatio="none"><defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${palette.start}"/><stop offset="1" stop-color="${palette.end}"/></linearGradient></defs><rect width="540" height="1080" fill="url(#${gradientId})"/></svg>`,
     },
     {
@@ -112,7 +111,6 @@ export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
       color: palette.text,
       textAlign: "center" as const,
       fontWeight: "bold" as const,
-      animation: "none" as const,
     },
     {
       id: "split-commerce-footer-copy",
@@ -132,7 +130,6 @@ export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
       color: palette.text,
       textAlign: "center" as const,
       fontWeight: "normal" as const,
-      animation: "none" as const,
     },
   ];
 }

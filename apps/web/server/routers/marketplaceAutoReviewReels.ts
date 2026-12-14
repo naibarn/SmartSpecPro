@@ -15,8 +15,8 @@ import {
   saveMarketplaceAutoReviewReelsDraft,
   startMarketplaceAutoReviewReelsPublish,
   startMarketplaceAutoReviewReelsComposition,
-  MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE,
 } from "../services/marketplaceAutoReviewReelsService";
+import { MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE } from "../services/marketplaceAutoReviewReelsJobContract";
 import { marketplaceAutoReviewReelsCompositionInputSchema } from "../services/marketplaceAutoReviewReelsComposition";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
 import { getDb } from "../db";

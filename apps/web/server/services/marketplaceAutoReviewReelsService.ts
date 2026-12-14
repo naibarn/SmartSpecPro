@@ -42,6 +42,7 @@ import {
 import { queueMarketplaceAutoReviewAffiliateCommentAfterPublish } from "./marketplaceAutoReviewAffiliateCommentJob";
 import { buildMarketplaceAutoReviewCreativeAttribution } from "./marketplaceAutoReviewCreativeAttribution";
 import { resolveFacebookPageScheduledAt } from "./facebookPageSchedule";
+import { MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE } from "./marketplaceAutoReviewReelsJobContract";
 import { assertR2StorageActive, storagePutFromPath, storageStreamFile } from "../storage";
 import { resolveExternalMediaReferenceUrls } from "./mediaGenerationService";
 import { queueRemotionRenderVideoJob } from "./workerSchedulerService";
@@ -77,7 +78,7 @@ import {
   resolveMarketplaceAutoReviewVideoOverlayVariant,
 } from "./marketplaceAutoReviewPhotoPostService";
 
-export const MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE = "social.facebook.reels.publish";
+export { MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE } from "./marketplaceAutoReviewReelsJobContract";
 const MARKETPLACE_REELS_CONTRACT_VERSION = "feature-186-v1";
 const MAX_REELS_BYTES = 1024 * 1024 * 1024;
 const MAX_REELS_DURATION_SECONDS = 90;
