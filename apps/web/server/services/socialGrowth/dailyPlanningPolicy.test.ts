@@ -6,6 +6,10 @@ const policy = policyModule as unknown as {
   buildSocialGrowthDailyActionDrafts?: (
     input: Record<string, unknown>
   ) => Array<Record<string, unknown>>;
+  limitProductTargetActionRows?: (
+    rows: Array<Record<string, unknown>>,
+    targetPostsPerDay: number | null
+  ) => Array<Record<string, unknown>>;
   canTransitionSocialGrowthAction?: (from: string, to: string) => boolean;
   isSocialGrowthActionOpen?: (
     state: string,
@@ -320,11 +324,13 @@ describe("social growth daily planning policy", () => {
           localDate: "2026-12-10",
           productId: `product-${index + 1}`,
           actionType: "create_content",
+          contentObjective: "product_angle_rotation",
         })),
         {
           localDate: "2026-12-10",
           productId: "product-1",
           actionType: "continue_existing_work",
+          contentObjective: "continue_existing_work",
         },
       ],
       existingWork: [],
@@ -675,6 +681,100 @@ describe("social growth daily planning policy", () => {
     expect(actions.every(action => action.productId === "matched-product")).toBe(true);
   });
 
+  it("does not exceed the daily target when multiple linked work items already occupy slots", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Home Decor",
+      timezone: "Asia/Bangkok",
+      coverage: [{
+        date: "2026-12-14",
+        planned: 0,
+        production: 0,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 0,
+        unknown: 0,
+      }],
+      products: Array.from({ length: 6 }, (_, index) => ({
+        productId: `product-${index + 1}`,
+        productName: `Product ${index + 1}`,
+        pageState: "previously_produced",
+        recommendation: "rotate_content_angle",
+        suitability: "strong_match",
+        matchingPageTerms: ["Page theme"],
+        catalogStatus: "active",
+      })),
+      existingPlanActions: [
+        ...[1, 2].map(index => ({
+          localDate: "2026-12-14",
+          productId: `product-${index}`,
+          actionType: "continue_existing_work" as const,
+          contentObjective: "continue_existing_work",
+        })),
+        ...[1, 2, 3].map(index => ({
+          localDate: "2026-12-14",
+          productId: `product-${index}`,
+          actionType: "create_content" as const,
+          contentObjective: "product_angle_rotation",
+        })),
+      ],
+      existingWork: [],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "fresh",
+      targetPostsPerDay: 5,
+    });
+
+    expect(actions).toHaveLength(0);
+  });
+
+  it("shows only product-linked rows up to the target, including linked work rows", () => {
+    expect(typeof policy.limitProductTargetActionRows).toBe("function");
+    if (!policy.limitProductTargetActionRows) return;
+    const actions = policy.limitProductTargetActionRows([
+      ...[1, 2].map(index => ({
+        id: `work-${index}`,
+        localDate: "2026-12-14",
+        actionType: "continue_existing_work",
+        state: "recommended",
+        productId: `product-${index}`,
+        contentObjective: "continue_existing_work",
+        createdAt: new Date(`2026-12-14T0${index}:00:00.000Z`),
+      })),
+      ...[1, 2, 3, 4].map(index => ({
+        id: `product-${index}`,
+        localDate: "2026-12-14",
+        actionType: "create_content",
+        state: "recommended",
+        productId: `product-${index}`,
+        contentObjective: "product_angle_rotation",
+        createdAt: new Date(`2026-12-14T1${index}:00:00.000Z`),
+      })),
+      {
+        id: "unlinked",
+        localDate: "2026-12-14",
+        actionType: "create_content",
+        state: "recommended",
+        productId: null,
+        contentObjective: "product_free_growth_content",
+        createdAt: new Date("2026-12-14T20:00:00.000Z"),
+      },
+    ], 5);
+
+    expect(actions.map(action => action.id)).toEqual([
+      "work-1",
+      "work-2",
+      "product-1",
+      "product-2",
+      "product-3",
+    ]);
+  });
+
   it("tops up a day to the configured product count without subtracting post history", () => {
     if (!policy.buildSocialGrowthDailyActionDrafts) return;
     const products = Array.from({ length: 10 }, (_, index) => ({
@@ -707,6 +807,7 @@ describe("social growth daily planning policy", () => {
         localDate: "2026-12-11",
         productId: "decor-1",
         actionType: "create_content",
+        contentObjective: "new_product_test",
       }],
       existingWork: [{
         localDate: "2026-12-11",

@@ -42,6 +42,76 @@ type ExistingPlanActionInput = {
   contentObjective?: string | null;
 };
 
+type ProductTargetActionRow = {
+  id: string;
+  localDate: string;
+  actionType: string;
+  state: string;
+  productId: string | null;
+  contentObjective: string;
+  createdAt: Date | string | number;
+};
+
+function isProductTargetAction(action: ProductTargetActionRow) {
+  if (!action.productId) return false;
+  if (action.actionType === "create_content") {
+    return ["new_product_test", "product_angle_rotation"].includes(
+      action.contentObjective
+    );
+  }
+  return action.actionType === "continue_existing_work" &&
+    ["continue_existing_work", "reconcile_existing_work"].includes(
+      action.contentObjective
+    );
+}
+
+function createdAtMs(value: ProductTargetActionRow["createdAt"]) {
+  const timestamp = value instanceof Date
+    ? value.getTime()
+    : typeof value === "number"
+      ? value
+      : Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+export function limitProductTargetActionRows<T extends ProductTargetActionRow>(
+  rows: T[],
+  targetPostsPerDay: number | null,
+) {
+  const eligible = rows.filter(isProductTargetAction);
+  if (targetPostsPerDay === null) return eligible;
+
+  const target = Math.max(0, Math.floor(targetPostsPerDay));
+  const rowsByDate = new Map<string, T[]>();
+  for (const row of eligible) {
+    const dayRows = rowsByDate.get(row.localDate) ?? [];
+    dayRows.push(row);
+    rowsByDate.set(row.localDate, dayRows);
+  }
+
+  const includedIds = new Set<string>();
+  for (const dayRows of rowsByDate.values()) {
+    const committed = dayRows.filter(
+      row => row.state !== "recommended" && row.state !== "skipped"
+    );
+    const recommendations = dayRows
+      .filter(row => row.state === "recommended")
+      .sort((left, right) => {
+        const priority = (row: T) =>
+          row.actionType === "continue_existing_work" ? 0 : 1;
+        return priority(left) - priority(right) ||
+          createdAtMs(left.createdAt) - createdAtMs(right.createdAt);
+      });
+    const skipped = dayRows.filter(row => row.state === "skipped");
+    const remainingSlots = Math.max(0, target - committed.length);
+    for (const row of [...committed, ...recommendations.slice(0, remainingSlots), ...skipped]) {
+      includedIds.add(row.id);
+    }
+  }
+
+  return eligible.filter(row => includedIds.has(row.id));
+}
+
 type RecentContentInput = {
   productId?: string | null;
   contentType?: string | null;
@@ -530,11 +600,12 @@ export function buildSocialGrowthDailyActionDrafts(input: {
     // add a full target of new posts beside it.
     const existingPostCount = existingPlanActions.filter(
       action => action.actionType === "create_content" && Boolean(action.productId) &&
-        !["product_free_growth_content", "coverage_gap"].includes(action.contentObjective ?? "")
+        ["new_product_test", "product_angle_rotation"].includes(action.contentObjective ?? "")
     ).length;
-    const linkedWorkCount = existingPlanActions.some(
-      action => action.actionType === "continue_existing_work" && Boolean(action.productId)
-    ) || shouldAddWorkAction ? 1 : 0;
+    const linkedWorkCount = existingPlanActions.filter(
+      action => action.actionType === "continue_existing_work" && Boolean(action.productId) &&
+        ["continue_existing_work", "reconcile_existing_work"].includes(action.contentObjective ?? "")
+    ).length + (shouldAddWorkAction ? 1 : 0);
     const remainingSlots = Math.max(
       0,
       targetPostsPerDay - existingPostCount - linkedWorkCount

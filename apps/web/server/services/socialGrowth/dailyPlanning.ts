@@ -26,6 +26,7 @@ import {
   buildSocialGrowthDailyActionDrafts,
   canTransitionSocialGrowthAction,
   isSocialGrowthActionOpen,
+  limitProductTargetActionRows,
   nextSocialGrowthActionUpdatedAt,
 } from "./dailyPlanningPolicy";
 import { getSocialGrowthPage, isVideoReadyStage } from "../socialGrowthService";
@@ -38,6 +39,7 @@ const ACTIVE_ACTION_STATES = [
   "snoozed",
   "continue_existing_work",
 ] as const;
+const DAILY_PLAN_CAPACITY_STATES = [...ACTIVE_ACTION_STATES, "completed"] as const;
 const SUPERSEDED_DAILY_ACTION_REASON =
   "Superseded by daily target and product-only plan";
 const ACTIVE_WORKER_STATES = [
@@ -194,61 +196,20 @@ async function readPlan(input: {
       ),
     )
     .orderBy(socialGrowthDailyActions.localDate, socialGrowthDailyActions.createdAt);
-  // Superseded or over-target recommendations remain in the audit history,
-  // but are not part of the current user-facing plan.
-  const eligibleRows = rows.filter(
-    row => row.reason !== SUPERSEDED_DAILY_ACTION_REASON &&
-      row.reason !== "Superseded by product-only daily plan" &&
-      !(row.actionType === "create_content" && (
-        !row.productId ||
-        ["product_free_growth_content", "coverage_gap"].includes(
-          String(object(row.recommendedContentJson).contentObjective ?? "")
-        )
-      )) &&
-      !(row.actionType === "continue_existing_work" && !row.productId)
-  );
+  // Superseded, product-free and over-target recommendations remain in the
+  // audit history, but are not part of the current user-facing product plan.
   const freshness = object(input.plan.sourceFreshnessJson);
   const targetPostsPerDay = typeof freshness.targetPostsPerDay === "number"
     ? Math.max(1, Math.min(10, Math.floor(freshness.targetPostsPerDay)))
     : null;
-  const visibleRows = targetPostsPerDay === null
-    ? eligibleRows
-    : eligibleRows.filter(row => {
-        if (row.state !== "recommended" || row.actionType !== "create_content") {
-          return true;
-        }
-        const content = object(row.recommendedContentJson);
-        const productBound = Boolean(row.productId) &&
-          !["product_free_growth_content", "coverage_gap"].includes(
-            String(content.contentObjective ?? "")
-          );
-        if (!productBound) return false;
-        const sameDayRows = eligibleRows.filter(candidate => candidate.localDate === row.localDate);
-        const committedSlots = sameDayRows.filter(candidate => {
-          if (candidate.actionType === "continue_existing_work") {
-            return Boolean(candidate.productId) && candidate.state !== "skipped";
-          }
-          return candidate.actionType === "create_content" &&
-            candidate.state !== "recommended" &&
-            candidate.state !== "skipped" &&
-            Boolean(candidate.productId) &&
-            !["product_free_growth_content", "coverage_gap"].includes(
-              String(object(candidate.recommendedContentJson).contentObjective ?? "")
-            );
-        }).length;
-        const recommendedRows = sameDayRows.filter(candidate =>
-          candidate.actionType === "create_content" &&
-          candidate.state === "recommended" &&
-          Boolean(candidate.productId) &&
-          !["product_free_growth_content", "coverage_gap"].includes(
-            String(object(candidate.recommendedContentJson).contentObjective ?? "")
-          )
-        );
-        const allowedRecommendations = Math.max(0, targetPostsPerDay - committedSlots);
-        return recommendedRows
-          .slice(0, allowedRecommendations)
-          .some(candidate => candidate.id === row.id);
-      });
+  const planRows = rows
+    .filter(row => row.reason !== SUPERSEDED_DAILY_ACTION_REASON &&
+      row.reason !== "Superseded by product-only daily plan")
+    .map(row => ({
+      ...row,
+      contentObjective: String(object(row.recommendedContentJson).contentObjective ?? "coverage_gap"),
+    }));
+  const visibleRows = limitProductTargetActionRows(planRows, targetPostsPerDay);
   const snapshotCoverage = Array.isArray(freshness.coverage)
     ? freshness.coverage as SocialGrowthDailyPlan["coverage"]
     : [];
@@ -710,7 +671,7 @@ export async function generateSocialGrowthDailyPlan(input: {
     startDate,
     endDate,
   });
-  const activeActions = await db
+  const capacityActions = await db
     .select()
     .from(socialGrowthDailyActions)
     .where(
@@ -719,12 +680,12 @@ export async function generateSocialGrowthDailyPlan(input: {
         eq(socialGrowthDailyActions.pageId, input.pageId),
         gte(socialGrowthDailyActions.localDate, startDate),
         lte(socialGrowthDailyActions.localDate, endDate),
-        inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
+        inArray(socialGrowthDailyActions.state, [...DAILY_PLAN_CAPACITY_STATES]),
       ),
     );
   const supersededActionIds = new Set<string>();
-  const activeActionsByDate = new Map<string, typeof activeActions>();
-  for (const action of activeActions) {
+  const activeActionsByDate = new Map<string, typeof capacityActions>();
+  for (const action of capacityActions) {
     const rowsForDate = activeActionsByDate.get(action.localDate) ?? [];
     rowsForDate.push(action);
     activeActionsByDate.set(action.localDate, rowsForDate);
@@ -732,13 +693,21 @@ export async function generateSocialGrowthDailyPlan(input: {
   for (const rowsForDate of activeActionsByDate.values()) {
     const eligibleProductIds = new Set(productResult.map(product => product.productId));
     const occupiedByCommittedWork = rowsForDate.filter(action =>
-      action.actionType === "continue_existing_work" && Boolean(action.productId)
+      action.actionType === "continue_existing_work" &&
+      Boolean(action.productId) &&
+      ["continue_existing_work", "reconcile_existing_work"].includes(
+        String(object(action.recommendedContentJson).contentObjective ?? "")
+      ) &&
+      Array.isArray(action.sourceRefsJson) &&
+      action.sourceRefsJson.some(ref =>
+        Boolean(ref && typeof ref === "object" && "productId" in ref && ref.productId)
+      )
     ).length;
     const committedProductPosts = rowsForDate.filter(action =>
       action.state !== "recommended" &&
       action.actionType === "create_content" &&
       Boolean(action.productId) &&
-      !["product_free_growth_content", "coverage_gap"].includes(
+      ["new_product_test", "product_angle_rotation"].includes(
         String(object(action.recommendedContentJson).contentObjective ?? "")
       )
     ).length;
@@ -755,11 +724,18 @@ export async function generateSocialGrowthDailyPlan(input: {
             action.sourceRefsJson.some(ref =>
               Boolean(ref && typeof ref === "object" && "productId" in ref && ref.productId)
             );
-          if (action.actionType === "continue_existing_work" && hasLinkedWork) return 0;
+          if (
+            action.actionType === "continue_existing_work" &&
+            Boolean(action.productId) &&
+            ["continue_existing_work", "reconcile_existing_work"].includes(
+              String(content.contentObjective ?? "")
+            ) &&
+            hasLinkedWork
+          ) return 0;
           if (
             action.actionType === "create_content" &&
             action.productId &&
-            !["product_free_growth_content", "coverage_gap"].includes(
+            ["new_product_test", "product_angle_rotation"].includes(
               String(object(action.recommendedContentJson).contentObjective ?? "")
             ) &&
             eligibleProductIds.has(action.productId)
@@ -776,12 +752,16 @@ export async function generateSocialGrowthDailyPlan(input: {
       const productBoundContent =
         action.actionType === "create_content" &&
         Boolean(action.productId) &&
-        !["product_free_growth_content", "coverage_gap"].includes(
+        ["new_product_test", "product_angle_rotation"].includes(
           String(object(action.recommendedContentJson).contentObjective ?? "")
         ) &&
         eligibleProductIds.has(action.productId!);
       const linkedWork =
         action.actionType === "continue_existing_work" &&
+        Boolean(action.productId) &&
+        ["continue_existing_work", "reconcile_existing_work"].includes(
+          String(object(action.recommendedContentJson).contentObjective ?? "")
+        ) &&
         Array.isArray(action.sourceRefsJson) &&
         action.sourceRefsJson.some(ref =>
           Boolean(ref && typeof ref === "object" && "productId" in ref && ref.productId)
@@ -834,7 +814,7 @@ export async function generateSocialGrowthDailyPlan(input: {
     coverage,
     products: productResult.map(({ productId, pageState, recommendation, suitability, control, catalogUpdatedAt }) => ({ productId, pageState, recommendation, suitability, control, catalogUpdatedAt })),
     keywords: keywordDigest,
-    actions: activeActions.map(action => [action.id, action.state, action.updatedAt.toISOString()]),
+    actions: capacityActions.map(action => [action.id, action.state, action.updatedAt.toISOString()]),
     recentContent: page.contentMemory.items.slice(0, 40).map(item => [item.socialPostId, item.productId, item.contentAngle, item.contentMode, item.emotionalTone, item.reviewFormat, item.storyStructure, item.characterReferences]),
   });
   const drafts = buildSocialGrowthDailyActionDrafts({
@@ -846,13 +826,16 @@ export async function generateSocialGrowthDailyPlan(input: {
     // Active actions are carried into the new snapshot and count toward the
     // daily item limit. Obsolete product-free suggestions are superseded
     // below and excluded from this quota.
-    existingPlanActions: activeActions
+    existingPlanActions: capacityActions
       .filter(action => {
         if (supersededActionIds.has(action.id)) return false;
-        if (action.actionType !== "create_content") return true;
         const objective = object(action.recommendedContentJson).contentObjective;
-        return Boolean(action.productId) &&
-          !["product_free_growth_content", "coverage_gap"].includes(String(objective ?? ""));
+        if (action.actionType === "create_content") {
+          return Boolean(action.productId) &&
+            ["new_product_test", "product_angle_rotation"].includes(String(objective ?? ""));
+        }
+        return action.actionType === "continue_existing_work" && Boolean(action.productId) &&
+          ["continue_existing_work", "reconcile_existing_work"].includes(String(objective ?? ""));
       })
       .map(action => ({
         localDate: action.localDate,
@@ -933,7 +916,7 @@ export async function generateSocialGrowthDailyPlan(input: {
     }
     if (!createdPlan) return savedPlan;
 
-    const supersededActions = activeActions.filter(action =>
+    const supersededActions = capacityActions.filter(action =>
       supersededActionIds.has(action.id)
     );
     for (const action of supersededActions) {
@@ -965,15 +948,15 @@ export async function generateSocialGrowthDailyPlan(input: {
       }).onConflictDoNothing();
     }
 
-    if (activeActions.length) {
+    if (capacityActions.length) {
       await tx
         .update(socialGrowthDailyActions)
         .set({ planId: savedPlan.id })
         .where(
           and(
             eq(socialGrowthDailyActions.tenantId, input.tenantId),
-            inArray(socialGrowthDailyActions.id, activeActions.map(action => action.id)),
-            inArray(socialGrowthDailyActions.state, [...ACTIVE_ACTION_STATES]),
+            inArray(socialGrowthDailyActions.id, capacityActions.map(action => action.id)),
+            inArray(socialGrowthDailyActions.state, [...DAILY_PLAN_CAPACITY_STATES]),
           ),
         );
     }
