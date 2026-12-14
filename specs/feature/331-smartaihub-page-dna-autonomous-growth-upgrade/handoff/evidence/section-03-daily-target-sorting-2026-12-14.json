@@ -1,0 +1,87 @@
+{
+  "captured_at": "2026-12-14T01:02:51Z",
+  "spec_id": "331-smartaihub-page-dna-autonomous-growth-upgrade",
+  "feature_commit": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+  "canonical_revision": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+  "implementation": {
+    "summary": "Added interactive sorting to every CSV hashtag performance column, using numeric values for views, follows, and follow rate. Daily product recommendations now use the saved posts-per-day target, select distinct eligible products for each target slot, account for already planned product items, and state the remaining shortfall when eligible inventory is insufficient.",
+    "source_files": [
+      "apps/web/client/src/pages/SocialGrowth.tsx",
+      "apps/web/client/src/locales/en/social.json",
+      "apps/web/client/src/locales/th/social.json",
+      "apps/web/server/services/socialGrowth/dailyPlanning.ts",
+      "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+      "apps/web/shared/socialGrowth.ts"
+    ],
+    "constraints": [
+      "Product recommendations are limited by distinct eligible products; the planner reports a shortfall instead of duplicating a product or claiming the target was met.",
+      "Product-free growth suggestions remain available when no products match and are reported separately from the configured product count."
+    ]
+  },
+  "verification": {
+    "source_sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+    "profile": "quick",
+    "command": "pnpm --filter @smartspec/web exec vitest run server/services/__tests__/socialAnalyticsCsvImport.test.ts server/services/__tests__/socialAnalyticsCsvImportService.test.ts server/services/__tests__/socialAnalyticsService.test.ts client/src/pages/__tests__/SocialGrowth.test.tsx server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts",
+    "result": "74 passed across 6 files; exit 0; Vitest duration 21.57 seconds; elapsed 22.31 seconds",
+    "observed_at_local": "2026-12-14T08:01:43+07:00",
+    "resource_evidence": {
+      "collector": "Python /proc process-tree VmRSS sampler at 100ms",
+      "peak_process_tree_rss_kb": 850492
+    },
+    "notes": [
+      "Vitest emitted CSS parser warnings while loading theme styles; all six test files and 74 tests passed. Theme files were outside this change and were left untouched.",
+      "git diff --check passed and Thai/English social locale JSON parsed successfully."
+    ]
+  },
+  "build": {
+    "source_sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+    "profile": "package",
+    "command": "pnpm run release:web:linux -- --target legacy-debian-dev --required-integrated-revision 8a855fd820a678b5569e41ee164c88a39eed5e43",
+    "result": "BUILD_PASSED; immutable Linux artifact promoted as DEPLOYED_VERIFIED",
+    "target_id": "legacy-debian-dev",
+    "artifact_digest": "sha256:a58d72b0a485aa3d67215d34e5bedecb1c910c1ae1c92bd2f405c3ec8336f384",
+    "public_artifact_digest": "sha256:dc34abc1d1fc09d5f229d435f8ae423b8745ca110e8135f7775a7e7f643aa8d5",
+    "resource_evidence": {
+      "collector": "canonical build atomic resource preflight",
+      "host_available_kb": 25478804,
+      "memory_psi_some_avg10": 0.28,
+      "user_slice_memory_current": "about 18.66 GB",
+      "user_slice_reclaimable": "about 11.61 GB",
+      "user_slice_effective_available": "about 7.05 GB",
+      "user_slice_memory_limit": "20 GiB",
+      "swap_current": "about 478 MB",
+      "swap_limit": "6 GiB"
+    }
+  },
+  "deployment": {
+    "target_id": "legacy-debian-dev",
+    "domain": "smartaihub.app",
+    "runtime": "Debian systemd",
+    "web_service": "smartspec-web.service",
+    "worker_service": "smartspec-node-worker.service",
+    "port": 3000,
+    "release_source_sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+    "release_id": "smartspec-web-8a855fd820a678b5569e41ee164c88a39eed5e43-c66a0eed908c",
+    "generation": 967,
+    "artifact_digest": "sha256:a58d72b0a485aa3d67215d34e5bedecb1c910c1ae1c92bd2f405c3ec8336f384",
+    "deployed_at": "2026-12-14T00:52:42.223225Z",
+    "runtime_status": "HEALTHY",
+    "health_http": 200,
+    "web_runtime_revision": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+    "worker_runtime_revision": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+    "public_probe": {
+      "url": "https://smartaihub.app/social/growth",
+      "http": 200,
+      "application_js_and_css_assets": "all 8 first-party assets returned HTTP 200"
+    }
+  },
+  "acceptance": {
+    "status": "PARTIAL",
+    "pending": [
+      "Authenticated end-to-end CSV import was not submitted from this workspace; verify the expected 227 persisted rows and database-backed report in the logged-in Social Growth session.",
+      "Reconcile persisted CSV metrics with Meta API observations and verified Page metadata.",
+      "Verify the authenticated UI interaction: click hashtag headers to change sort order and generate a daily plan at configured targets such as 5 and 10, including the insufficient-inventory case."
+    ],
+    "side_effects": "No social content was published and no paid media was created for testing."
+  }
+}
