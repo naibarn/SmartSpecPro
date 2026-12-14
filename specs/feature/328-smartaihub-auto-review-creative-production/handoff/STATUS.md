@@ -6,7 +6,7 @@
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 25 unresolved of 25
 - Next action: Resume run mar_4eee8e827e82a500ec81985ebc6b3b68 from the Visual Entertainment workbench; verify story draft and storyboard generation, then inspect a playable creative sample.
-- Manifest generation: 33
+- Manifest generation: 34
 
 ## Source-declared status and relationship claims
 

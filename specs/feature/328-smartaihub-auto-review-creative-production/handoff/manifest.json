@@ -25,14 +25,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "4fe9b1c9741e6f47ae9f693a02d0de79e35d22df",
+    "expected_canonical_sha": "d691e8410c49144d177db53a76e0516cfc7482e6",
     "expected_spec_digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea"
   },
   "continuation": {
     "next_action": "Resume run mar_4eee8e827e82a500ec81985ebc6b3b68 from the Visual Entertainment workbench; verify story draft and storyboard generation, then inspect a playable creative sample.",
     "next_ready_workunit": "Resume run mar_4eee8e827e82a500ec81985ebc6b3b68 from the Visual Entertainment workbench; verify story draft and storyboard generation, then inspect a playable creative sample.",
     "reactivation_predicate": null,
-    "resume_point": "Run mar_4eee8e827e82a500ec81985ebc6b3b68 failed because cast-2 (guest/lead) was emitted as a supporting beat. The planner now drops known lead IDs from supportingBeats while preserving castInShot and retaining fail-closed validation for unknown IDs. Fix 4fe9b1c9741e6f47ae9f693a02d0de79e35d22df is integrated and deployed to legacy-debian-dev generation 987; web and Node worker report the revision, and public homepage/health return HTTP 200. The failed run has not been retried and authenticated story/sample inspection is pending; keep acceptance PARTIAL.",
+    "resume_point": "Run mar_4eee8e827e82a500ec81985ebc6b3b68 failed because cast-2 (guest/lead) was emitted as a supporting beat. The planner now drops known lead IDs from supportingBeats while preserving castInShot and fail-closed validation for unknown IDs. Fix 4fe9b1c9741e6f47ae9f693a02d0de79e35d22df is integrated. Current legacy-debian-dev generation 988 serves revision d691e8410c49144d177db53a76e0516cfc7482e6, which contains the fix; web/worker and public health are healthy. The failed run has not been retried and authenticated story/sample inspection remains pending; keep acceptance PARTIAL.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -53,10 +53,11 @@
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/bff9db4bcbc8331f63a6a2e73df0dc175657d484-b8fe637e-bab6-4806-9150-fb8f73e02c20.json",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-bff9db4bcbc8331f63a6a2e73df0dc175657d484-bb9b1c684f01-985.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json"
     ],
     "next_action": "Resume run mar_4eee8e827e82a500ec81985ebc6b3b68 from the Visual Entertainment workbench; verify story draft and storyboard generation, then inspect a playable creative sample.",
-    "rationale": "The story-draft cast validation failure is fixed and deployed. Retry the existing run and inspect authenticated story output and a playable creative sample before acceptance.",
+    "rationale": "The story-draft cast validation failure is fixed and present in the currently healthy generation 988 runtime. Retry the existing run and inspect authenticated story output and a playable creative sample before acceptance.",
     "residual_requirements": [
       "AC-15",
       "AC-16",
@@ -75,7 +76,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:84ef60b32f48bbb979329f3e7c4b0f844418f425b737b3258ab8614cb41cae06",
+    "artifact_digest": "sha256:0ddc702e16fa1db22494c721a21f5aa98962fd70536ed628d2004e1a9e989d50",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
@@ -92,12 +93,13 @@
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/bff9db4bcbc8331f63a6a2e73df0dc175657d484-b8fe637e-bab6-4806-9150-fb8f73e02c20.json",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-bff9db4bcbc8331f63a6a2e73df0dc175657d484-bb9b1c684f01-985.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json"
     ],
     "required": true,
-    "source_sha": "4fe9b1c9741e6f47ae9f693a02d0de79e35d22df",
+    "source_sha": "d691e8410c49144d177db53a76e0516cfc7482e6",
     "status": "PASS",
-    "updated_at": "2026-12-14T12:56:13.294583+00:00"
+    "updated_at": "2026-12-14T13:08:39.976437+00:00"
   },
   "disposition": {
     "confidence": "HIGH",
@@ -108,7 +110,7 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 33,
+  "generation": 34,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
     "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
@@ -139,7 +141,8 @@
       "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
       "f53aeffaa996c0adc768db2accd68c46f942d9dc",
       "bff9db4bcbc8331f63a6a2e73df0dc175657d484",
-      "4fe9b1c9741e6f47ae9f693a02d0de79e35d22df"
+      "4fe9b1c9741e6f47ae9f693a02d0de79e35d22df",
+      "d691e8410c49144d177db53a76e0516cfc7482e6"
     ],
     "mapping": [],
     "source_paths": [
@@ -169,9 +172,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "4fe9b1c9741e6f47ae9f693a02d0de79e35d22df",
+    "canonical_sha": "d691e8410c49144d177db53a76e0516cfc7482e6",
     "integrated": true,
-    "integrated_at": "2026-12-14T19:52:02+07:00"
+    "integrated_at": "2026-12-14T20:01:25+07:00"
   },
   "lifecycle": {
     "current_state": "DEPLOYED",
@@ -189,7 +192,8 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-language.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-bff9db4bcbc8331f63a6a2e73df0dc175657d484-bb9b1c684f01-985.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json"
     ],
     "updated_at": "2026-12-14T19:23:59+07:00"
   },
@@ -223,10 +227,11 @@
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/bff9db4bcbc8331f63a6a2e73df0dc175657d484-b8fe637e-bab6-4806-9150-fb8f73e02c20.json",
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-bff9db4bcbc8331f63a6a2e73df0dc175657d484-bb9b1c684f01-985.json",
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
-        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json"
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json",
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json"
       ],
       "next_action": "Resume run mar_4eee8e827e82a500ec81985ebc6b3b68 from the Visual Entertainment workbench; verify story draft and storyboard generation, then inspect a playable creative sample.",
-      "rationale": "The story-draft cast validation failure is fixed and deployed. Retry the existing run and inspect authenticated story output and a playable creative sample before acceptance.",
+      "rationale": "The story-draft cast validation failure is fixed and present in the currently healthy generation 988 runtime. Retry the existing run and inspect authenticated story output and a playable creative sample before acceptance.",
       "residual_requirements": [
         "AC-15",
         "AC-16",
@@ -263,7 +268,8 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-language.md",
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-bff9db4bcbc8331f63a6a2e73df0dc175657d484-bb9b1c684f01-985.json",
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
-        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json"
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json",
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json"
       ],
       "updated_at": "2026-12-14T19:23:59+07:00"
     },
@@ -1088,7 +1094,7 @@
     "unresolved": 25
   },
   "schema_version": 1,
-  "updated_at": "2026-12-14T13:00:36.174425Z",
+  "updated_at": "2026-12-14T13:12:12.395328Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -1104,14 +1110,15 @@
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/bff9db4bcbc8331f63a6a2e73df0dc175657d484-b8fe637e-bab6-4806-9150-fb8f73e02c20.json",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-bff9db4bcbc8331f63a6a2e73df0dc175657d484-bb9b1c684f01-985.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4fe9b1c9741e6f47ae9f693a02d0de79e35d22df-314ee6b64046-987.json",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-d691e8410c49144d177db53a76e0516cfc7482e6-3b578e415a88-988.json"
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "4fe9b1c9741e6f47ae9f693a02d0de79e35d22df",
+    "sha": "d691e8410c49144d177db53a76e0516cfc7482e6",
     "status": "PARTIAL",
     "task_regressions": []
   }
