@@ -54,6 +54,7 @@ import {
   LOCAL_FOLDER_INGEST_FAILURE_CODES,
   LOCAL_FOLDER_INGEST_PROGRESS_STAGES,
   remotionRenderVideoClaimCapabilityForContract,
+  remotionRenderVideoCapabilityHintsSupportContract,
   REMOTION_RENDER_VIDEO_FAILURE_CODES,
   REMOTION_RENDER_VIDEO_PROGRESS_STAGES,
   VIDEO_ASSEMBLY_FAILURE_CODES,
@@ -2769,15 +2770,18 @@ export async function claimWorkerJob(
         const candidatePayload = isPlainObject(candidate.inputJson)
           ? candidate.inputJson
           : {};
-        const requiredRemotionCapability =
+        const candidateContractVersion =
           typeof candidatePayload.platformContractVersion === "string"
-            ? remotionRenderVideoClaimCapabilityForContract(
-                candidatePayload.platformContractVersion
-              )
-            : null;
+            ? candidatePayload.platformContractVersion
+            : "";
+        const requiredRemotionCapability =
+          remotionRenderVideoClaimCapabilityForContract(candidateContractVersion);
         if (
           !requiredRemotionCapability ||
-          !input.payload.capabilityHints.includes(requiredRemotionCapability)
+          !remotionRenderVideoCapabilityHintsSupportContract(
+            candidateContractVersion,
+            input.payload.capabilityHints,
+          )
         ) {
           continue;
         }

@@ -46,6 +46,7 @@ import {
   REMOTION_RENDER_VIDEO_RETRY_BACKOFF_MS,
   REMOTION_RENDER_VIDEO_ATTEMPT_TIMEOUT_MS,
   remotionRenderVideoClaimCapabilityForContract,
+  remotionRenderVideoCapabilityHintsSupportContract,
   REMOTION_RENDER_VIDEO_PROGRESS_STAGES,
   VERTICAL_DRAMA_FFMPEG_ASSEMBLY_CAPABILITY_FAMILIES,
   VERTICAL_DRAMA_FFMPEG_ASSEMBLY_JOB_TYPE,
@@ -589,7 +590,10 @@ export function workerJobMatchesSelection(
     if (!payloadClaimCapability || (requiredClaimCapability && requiredClaimCapability !== payloadClaimCapability)) {
       return false;
     }
-    return capabilityHints.includes(payloadClaimCapability);
+    return remotionRenderVideoCapabilityHintsSupportContract(
+      payloadContractVersion,
+      capabilityHints,
+    );
   }
 
   if (requiredClaimCapability) {

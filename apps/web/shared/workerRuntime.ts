@@ -9,6 +9,11 @@ import {
   remotionExecutionTargetResolutionSchema,
   remotionExecutorRuntimePackManifestSchema,
   REMOTION_EXECUTOR_RUNTIME_PACK_IDS,
+  REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY,
+  REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY,
+  REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+  REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY,
+  remotionRenderVideoClaimCapabilityForContract,
 } from "@smartspec/remotion-render/render-video-schema";
 import {
   HYPERFRAMES_FINAL_COMPOSITE_MAX_SEC,
@@ -2051,6 +2056,34 @@ export {
   remotionRenderVideoCapabilityFamilySchema,
   remotionRenderVideoWorkerInputSchema,
 } from "@smartspec/remotion-render/render-video-schema";
+
+/**
+ * A renderer that explicitly advertises a newer Remotion contract can still
+ * accept the base payload shape. Older Worker App builds may advertise only
+ * their active contract token instead of the full supported-contract list.
+ * Keep feature-bearing payloads exact: silence-trim and object-position have
+ * separate schema/runtime requirements and are not interchangeable.
+ */
+export function remotionRenderVideoCapabilityHintsSupportContract(
+  contractVersion: string,
+  capabilityHints: readonly string[],
+): boolean {
+  const requiredCapability =
+    remotionRenderVideoClaimCapabilityForContract(contractVersion);
+  if (!requiredCapability) return false;
+  if (capabilityHints.includes(requiredCapability)) return true;
+  if (
+    requiredCapability !== REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY ||
+    contractVersion !== REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION
+  ) {
+    return false;
+  }
+  return (
+    capabilityHints.includes(REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY) ||
+    capabilityHints.includes(REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY)
+  );
+}
+
 export type {
   RemotionRenderVideoProgressStage,
   RemotionRenderVideoFailureCode,
