@@ -65,7 +65,9 @@ import { useTenantFeatureFlags } from "@/hooks/useTenantFeatureFlag";
 import { Selector } from "@astryxdesign/core/Selector";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
 import { VStack } from "@astryxdesign/core/VStack";
 import {
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
@@ -710,6 +712,71 @@ const VISUAL_ENTERTAINMENT_PRESET_FAMILIES = new Set<AutoReviewCreativePresetFam
   "audio_preset",
   "segment_structure_preset",
 ]);
+const VISUAL_ENTERTAINMENT_CREATIVE_FORMATS = [
+  "Surreal Comedy",
+  "Absurd Storytelling",
+  "Sci-fi Comedy",
+  "Fantasy Adventure",
+  "Everyday Fantasy",
+  "Culture Clash",
+  "Character Contrast Comedy",
+  "Unexpected Ending",
+  "Wholesome Comedy",
+  "Recurring Character Series",
+  "Narrator-driven Comedy",
+  "Custom AI-generated Format",
+] as const;
+const VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS = [
+  "Unexpected Hook",
+  "Curiosity Gap",
+  "Character Contrast",
+  "Incongruity Comedy",
+  "Escalating Events",
+  "Running Gag",
+  "Unexpected Reveal",
+  "Plot Reversal",
+  "Emotional Shift",
+  "Narrative Surprise",
+  "Visual Payoff",
+  "Comic Payoff",
+  "Optional Cliffhanger",
+  "Series Continuation",
+] as const;
+
+function buildAutoReviewIdeaGuidance(input: {
+  additionalIdeaGuidance?: string;
+  contentMode: MarketplaceAutoReviewContentMode;
+  topic: string;
+  creativeFormats: string[];
+  narrativeDynamics: string[];
+  additionalCreativeGuidance: string;
+}): string {
+  const visualGuidance =
+    input.contentMode === "visual_entertainment"
+      ? [
+          input.topic.trim()
+            ? `Optional story topic or premise: ${input.topic.trim()}`
+            : "",
+          input.creativeFormats.length > 0
+            ? `Creative format inspiration (optional): ${input.creativeFormats.join(", ")}`
+            : "",
+          input.narrativeDynamics.length > 0
+            ? `Narrative dynamics inspiration (optional): ${input.narrativeDynamics.join(", ")}`
+            : "",
+          input.additionalCreativeGuidance.trim()
+            ? `Additional open-ended creative guidance: ${input.additionalCreativeGuidance.trim()}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "";
+
+  return [input.additionalIdeaGuidance?.trim(), visualGuidance]
+    .filter(Boolean)
+    .join("\n\n")
+    .slice(0, 4000);
+}
+
 const AUTO_REVIEW_CREATIVE_PRESET_OPTIONS: AutoReviewCreativePresetChoice[] =
   AUTO_REVIEW_CREATIVE_PRESETS.map(preset => ({
     id: preset.id,
@@ -3092,6 +3159,14 @@ export default function MarketplaceCaptureProductDetail() {
     useState<MarketplaceAutoReviewTipsKnowledgeConfig>(
       DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG
     );
+  const [visualEntertainmentStoryTopic, setVisualEntertainmentStoryTopic] =
+    useState("");
+  const [visualEntertainmentSelectedFormats, setVisualEntertainmentSelectedFormats] =
+    useState<string[]>([]);
+  const [visualEntertainmentSelectedDynamics, setVisualEntertainmentSelectedDynamics] =
+    useState<string[]>([]);
+  const [visualEntertainmentAdditionalGuidance, setVisualEntertainmentAdditionalGuidance] =
+    useState("");
   const [autoReviewFormat, setAutoReviewFormat] =
     useState<AutoReviewFormat>("");
   const [autoReviewStorytellingStructure, setAutoReviewStorytellingStructure] =
@@ -3111,6 +3186,10 @@ export default function MarketplaceCaptureProductDetail() {
     setAutoReviewCharacterMode(
       isProductlessAutoReview ? "described_character" : "uploaded_reference"
     );
+    setVisualEntertainmentStoryTopic("");
+    setVisualEntertainmentSelectedFormats([]);
+    setVisualEntertainmentSelectedDynamics([]);
+    setVisualEntertainmentAdditionalGuidance("");
     setConceptSelectionRunId("");
   }, [productId, isProductlessAutoReview]);
   useEffect(() => {
@@ -6465,6 +6544,14 @@ export default function MarketplaceCaptureProductDetail() {
         : "ส่งคำสั่งเริ่ม Auto Storyboard Review แล้ว กำลังรอ backend สร้าง run ใหม่"
     );
     void autoReviewRuns.refetch();
+    const submittedIdeaGuidance = buildAutoReviewIdeaGuidance({
+      additionalIdeaGuidance,
+      contentMode: autoReviewContentMode,
+      topic: visualEntertainmentStoryTopic,
+      creativeFormats: visualEntertainmentSelectedFormats,
+      narrativeDynamics: visualEntertainmentSelectedDynamics,
+      additionalCreativeGuidance: visualEntertainmentAdditionalGuidance,
+    });
     startAutoStoryboardReviewMutation.mutate({
       productId,
       expectedPlanHash: autoStoryboardPlan.planHash,
@@ -6483,8 +6570,8 @@ export default function MarketplaceCaptureProductDetail() {
       summaryLanguage: autoReviewLanguagePlan.summaryLanguage,
       dialogueLanguage: autoReviewLanguagePlan.dialogueLanguage,
       promptLanguage: autoReviewLanguagePlan.promptLanguage,
-      ...(isAutoReviewJobSetupRoute && additionalIdeaGuidance?.trim()
-        ? { additionalIdeaGuidance: additionalIdeaGuidance.trim() }
+      ...(isAutoReviewJobSetupRoute && submittedIdeaGuidance
+        ? { additionalIdeaGuidance: submittedIdeaGuidance }
         : {}),
       ...(isAutoReviewJobSetupRoute
         ? { workflowMode: "job_workbench" as const }
@@ -7405,12 +7492,15 @@ export default function MarketplaceCaptureProductDetail() {
           {[
             `โหมดเนื้อหา: ${selectedAutoReviewContentMode}`,
             autoReviewContentMode === "visual_entertainment"
-              ? "Creative Format: ให้ AI เลือกหรือคิดขึ้นใหม่"
+              ? `Creative Format: ${visualEntertainmentSelectedFormats.length > 0 ? `${visualEntertainmentSelectedFormats.length} แนวทาง` : "ให้ AI เลือกหรือคิดขึ้นใหม่"}`
               : selectedReviewFormat?.label || "รีวิวทั่วไป",
-            selectedEmotionLabel ||
-              (autoReviewContentMode === "visual_entertainment"
-                ? "Auto"
-                : selectedReviewTone?.label || "Auto"),
+            autoReviewContentMode === "visual_entertainment"
+              ? `อารมณ์เรื่อง: ${selectedEmotionLabel || "Auto"}`
+              : selectedEmotionLabel || selectedReviewTone?.label || "Auto",
+            ...(autoReviewContentMode === "visual_entertainment" &&
+            visualEntertainmentSelectedDynamics.length > 0
+              ? [`Narrative Dynamics: ${visualEntertainmentSelectedDynamics.length} แนวทาง`]
+              : []),
             ...(autoReviewContentMode === "visual_entertainment"
               ? []
               : [selectedStorytellingStructure?.label || "Auto"]),
@@ -7420,33 +7510,78 @@ export default function MarketplaceCaptureProductDetail() {
       <div className="mt-4 grid gap-4">
         {autoReviewContentMode === "visual_entertainment" ? (
           <Card variant="cyan" padding={3}>
-            <VStack gap={2}>
-              <Text type="supporting">
-                <strong>
-                  Creative Formats เป็นแนวทาง ไม่ใช่รายการบังคับ:
-                </strong>{" "}
-                Surreal Comedy, Absurd Storytelling, Sci-fi Comedy, Fantasy
-                Adventure, Everyday Fantasy, Culture Clash, Character Contrast
-                Comedy, Unexpected Ending, Wholesome Comedy, Recurring Character
-                Series, Narrator-driven Comedy และ Custom AI-generated Format
-                รวมถึงรูปแบบอื่นที่ AI คิดขึ้นให้เหมาะกับเรื่อง
+            <VStack gap={3}>
+              <TextArea
+                label="หัวข้อหรือประกายเรื่อง (ไม่บังคับ)"
+                description="ระบุหัวข้อ เหตุการณ์ตั้งต้น โลกของเรื่อง หรือสิ่งที่อยากให้ผู้ชมติดตาม"
+                placeholder="เช่น มนุษย์ต่างดาวเปิดร้านซ่อมฝันในตลาดกลางคืน แล้วลูกค้าคนแรกกลับจำเจ้าของร้านได้"
+                value={visualEntertainmentStoryTopic}
+                onChange={value => setVisualEntertainmentStoryTopic(value)}
+                rows={3}
+                maxLength={1200}
+                isOptional
+              />
+              <Text type="label">
+                Creative Formats — เลือกเป็นแรงบันดาลใจได้หลายข้อ
               </Text>
-              <Text type="supporting">
-                <strong>
-                  Narrative Dynamics เลือกใช้ตามความเหมาะสม:
-                </strong>{" "}
-                Unexpected Hook, Curiosity Gap, Character Contrast, Incongruity
-                Comedy, Escalating Events, Running Gag, Unexpected Reveal, Plot
-                Reversal, Emotional Shift, Narrative Surprise, Visual Payoff,
-                Comic Payoff, Optional Cliffhanger และ Series Continuation
-                เรื่องอาจเปลี่ยนทิศทางหลายครั้งได้ โดยไม่กำหนดจำนวนเหตุการณ์
-                หรือ Plot Twist
+              <Grid columns={{ minWidth: 220, max: 3 }} gap={2}>
+                {VISUAL_ENTERTAINMENT_CREATIVE_FORMATS.map(format => (
+                  <CheckboxInput
+                    key={format}
+                    label={format}
+                    size="sm"
+                    value={visualEntertainmentSelectedFormats.includes(format)}
+                    onChange={checked =>
+                      setVisualEntertainmentSelectedFormats(current =>
+                        checked
+                          ? current.includes(format)
+                            ? current
+                            : [...current, format]
+                          : current.filter(item => item !== format)
+                      )
+                    }
+                  />
+                ))}
+              </Grid>
+              <Text type="label">
+                Narrative Dynamics — เลือกจังหวะหรือเหตุการณ์ที่อยากให้พิจารณา
               </Text>
+              <Grid columns={{ minWidth: 220, max: 3 }} gap={2}>
+                {VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS.map(dynamic => (
+                  <CheckboxInput
+                    key={dynamic}
+                    label={dynamic}
+                    size="sm"
+                    value={visualEntertainmentSelectedDynamics.includes(dynamic)}
+                    onChange={checked =>
+                      setVisualEntertainmentSelectedDynamics(current =>
+                        checked
+                          ? current.includes(dynamic)
+                            ? current
+                            : [...current, dynamic]
+                          : current.filter(item => item !== dynamic)
+                      )
+                    }
+                  />
+                ))}
+              </Grid>
+              <TextArea
+                label="แนวเรื่องหรือลูกเล่นอื่นที่ต้องการ (ไม่บังคับ)"
+                description="พิมพ์ Creative Format, Narrative Dynamic, ตัวละคร หรือไอเดียใหม่ได้อย่างอิสระ"
+                placeholder="AI สามารถผสมแนวทาง ข้ามตัวอย่าง หรือคิดรูปแบบใหม่ให้เหมาะกับเรื่องได้"
+                value={visualEntertainmentAdditionalGuidance}
+                onChange={value => setVisualEntertainmentAdditionalGuidance(value)}
+                rows={3}
+                maxLength={2000}
+                isOptional
+              />
               <Text type="supporting">
-                ใช้ตัวละครจาก Character Management หรือ Drama Universe ได้
-                ทั้งตัวละครหลักและสมทบ รวมถึงตัวละครแฟนตาซี หุ่นยนต์
-                มนุษย์ต่างดาว สัตว์พูดได้ หรือตัวละครใหม่ที่ AI สร้าง เลือกบทพูด
-                ผู้บรรยาย หรือเล่าด้วยภาพอย่างเดียวตามเรื่อง
+                ตัวเลือกทั้งหมดเป็นแนวทางสร้างสรรค์ ไม่ใช่ template บังคับ
+                ระบบอาจผสม เปลี่ยนทิศทาง หรือสร้างรูปแบบอื่นได้ตามเรื่อง
+                โดยไม่กำหนดจำนวนเหตุการณ์หรือ Plot Twist ใช้ตัวละครหลักและสมทบ
+                จาก Character Management หรือ Drama Universe รวมถึงตัวละครใหม่
+                หุ่นยนต์ มนุษย์ต่างดาว และสัตว์พูดได้ พร้อมเลือกบทพูด ผู้บรรยาย
+                หรือการเล่าด้วยภาพตามความเหมาะสม
               </Text>
             </VStack>
           </Card>
@@ -7697,7 +7832,17 @@ export default function MarketplaceCaptureProductDetail() {
         selectedCreativePresetLabels.length > 0
           ? compactStringList([
               autoReviewContentMode === "visual_entertainment"
-                ? "Creative Format: ให้ AI เลือกหรือคิดขึ้นใหม่"
+                ? visualEntertainmentSelectedFormats.length > 0
+                  ? `Creative Format: ${visualEntertainmentSelectedFormats.join(", ")}`
+                  : "Creative Format: ให้ AI เลือกหรือคิดขึ้นใหม่"
+                : null,
+              autoReviewContentMode === "visual_entertainment" &&
+              visualEntertainmentSelectedDynamics.length > 0
+                ? `Narrative Dynamics: ${visualEntertainmentSelectedDynamics.join(", ")}`
+                : null,
+              autoReviewContentMode === "visual_entertainment" &&
+              visualEntertainmentStoryTopic.trim()
+                ? `หัวข้อ: ${visualEntertainmentStoryTopic.trim().slice(0, 120)}`
                 : null,
               autoReviewContentMode !== "visual_entertainment" && autoReviewFormat
                 ? `Format: ${selectedReviewFormat?.label ?? autoReviewFormat}`
