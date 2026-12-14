@@ -67,7 +67,7 @@ import {
   buildMarketplaceReelsSplitScreenVisualLayers,
   marketplaceAutoReviewReelsCompositionInputSchema,
   marketplaceReelsOverlayLayerGeometry,
-  marketplaceReelsSplitPanelLayout,
+  marketplaceReelsSplitImageLayerGeometry,
   type MarketplaceSocialPostAspectRatio,
   type MarketplaceAutoReviewReelsCompositionInput,
   type MarketplaceReelsOverlayPosition,
@@ -218,6 +218,23 @@ export function resolveMarketplaceReelsCompositionContractVersion(usesImageObjec
   return usesImageObjectPosition
     ? REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION
     : REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION;
+}
+
+export function isMarketplaceReelsCompositionWorkerInputCompatible(
+  workerInputValue: unknown,
+  compositionMode: MarketplaceAutoReviewReelsCompositionInput["compositionMode"],
+) {
+  const workerInput = record(workerInputValue);
+  const template = record(workerInput.remotionTemplate);
+  const layers = Array.isArray(template.layers) ? template.layers.map(record) : [];
+  const usesImageObjectPosition = layers.some(
+    layer => layer.type === "image" && layer.objectPosition !== undefined,
+  );
+  const expectedContract = resolveMarketplaceReelsCompositionContractVersion(
+    compositionMode === "video_ad_overlay",
+  );
+  return workerInput.platformContractVersion === expectedContract &&
+    resolveMarketplaceReelsCompositionContractVersion(usesImageObjectPosition) === expectedContract;
 }
 
 function fail(code: string, message: string, status: "PRECONDITION_FAILED" | "NOT_FOUND" | "BAD_REQUEST" | "INTERNAL_SERVER_ERROR" = "PRECONDITION_FAILED"): never {
@@ -707,21 +724,16 @@ async function enqueueDesktopReelsComposition(input: {
     const videoLayer = compositionMode === "video_ad_overlay"
       ? { x: 0, y: 0, width: 100, height: 100 }
       : { x: 0, y: 0, width: 50, height: 100 };
-    const splitPanelLayout = marketplaceReelsSplitPanelLayout(input.source.imageAspectRatio);
-    // Reserve the letterbox area above the poster for product copy, and anchor
-    // the original image to the bottom so both 4:5 and 9:16 assets meet the edge.
+    const splitImageLayer = marketplaceReelsSplitImageLayerGeometry(input.source.imageAspectRatio);
+    // The split poster viewport uses the source image's exact aspect ratio;
+    // the remaining height above it is reserved for product copy.
     const imageLayer = compositionMode === "video_ad_overlay"
       ? {
           ...marketplaceReelsOverlayLayerGeometry({ position: overlayPosition, scalePercent: overlayScalePercent }),
           fit: "cover" as const,
         }
       : {
-          x: 50,
-          y: splitPanelLayout.imageYPercent,
-          width: 50,
-          height: splitPanelLayout.imageHeightPercent,
-          fit: "contain" as const,
-          objectPosition: "center bottom" as const,
+          ...splitImageLayer,
         };
     const template = RemotionTemplateConfigSchema.parse({
       id: `marketplace-reels-${compositionMode}-${input.source.inputFingerprint.slice(0, 16)}`,
@@ -843,6 +855,13 @@ async function getDesktopReelsCompositionState(input: {
     })}`,
   )).orderBy(desc(workerJobs.createdAt)).limit(10);
 
+  const compatibleJobs = jobs.filter(job =>
+    isMarketplaceReelsCompositionWorkerInputCompatible(
+      job.inputJson,
+      input.source.compositionMode,
+    ),
+  );
+
   for (const job of jobs.filter(item => ["completed", "succeeded"].includes(String(item.status)))) {
     const output = record(job.outputJson);
     const outputRef = record(output.outputArtifactRef);
@@ -893,7 +912,7 @@ async function getDesktopReelsCompositionState(input: {
     };
   }
 
-  const active = jobs.find(job => isActiveRemotionJobStatus(job.status));
+  const active = compatibleJobs.find(job => isActiveRemotionJobStatus(job.status));
   if (active) {
     const progress = record(active.progressJson);
     return {
@@ -907,12 +926,16 @@ async function getDesktopReelsCompositionState(input: {
       workerId: active.workerId,
     };
   }
-  const latest = jobs[0];
+  const latest = compatibleJobs[0] ?? jobs[0];
   if (!latest) return null;
   return {
     state: "failed" as const,
     jobId: latest.id,
-    errorCode: nonemptyString(latest.errorCode) ?? "REELS_COMPOSITION_FAILED",
+    errorCode: nonemptyString(latest.errorCode) ?? (
+      compatibleJobs.includes(latest)
+        ? "REELS_COMPOSITION_FAILED"
+        : "REELS_COMPOSITION_RUNTIME_CONTRACT_UNSUPPORTED"
+    ),
     failureReason: nonemptyString(latest.failureReason),
     imageVariant: input.source.image.variant,
     compositionMode: input.source.compositionMode,

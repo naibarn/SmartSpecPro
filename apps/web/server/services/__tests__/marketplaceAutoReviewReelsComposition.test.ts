@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { RemotionTemplateConfigSchema } from "../../../shared/remotion/layerTemplateSchemas";
 import {
   buildMarketplaceReelsSplitScreenVisualLayers,
+  marketplaceReelsSplitImageLayerGeometry,
   marketplaceReelsSplitPanelLayout,
 } from "../marketplaceAutoReviewReelsComposition";
 
@@ -18,6 +19,17 @@ describe("Marketplace Reels adaptive split-screen product panel", () => {
     expect(layout.headerHeightPercent).toBeCloseTo(headerHeightPercent);
     expect(layout.imageYPercent).toBe(layout.headerHeightPercent);
     expect(layout.footerHeightPercent).toBe(0);
+  });
+
+  it.each([
+    ["1:1", 1],
+    ["4:5", 4 / 5],
+    ["9:16", 9 / 16],
+  ] as const)("fits %s posters exactly without a Remotion object-position override", (aspectRatio, expectedAspectRatio) => {
+    const geometry = marketplaceReelsSplitImageLayerGeometry(aspectRatio);
+
+    expect(geometry).not.toHaveProperty("objectPosition");
+    expect(geometry.width / geometry.height).toBeCloseTo(expectedAspectRatio);
   });
 
   it("builds a schema-valid Remotion commerce panel with the product name in the top band", () => {

@@ -10,6 +10,7 @@ import {
   composeFacebookReelsDescription,
   getMarketplaceAutoReviewReelsReadiness,
   hashFacebookReelsContentSnapshot,
+  isMarketplaceReelsCompositionWorkerInputCompatible,
   isFacebookReelPublished,
   retryTransientMediaStorageRead,
   marketplaceAutoReviewReelsWorkerInputSchema,
@@ -259,6 +260,21 @@ describe("Marketplace Auto Review Facebook Reels contract", () => {
     expect(resolveMarketplaceReelsCompositionContractVersion(false)).toBe(
       REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
     );
+  });
+
+  it("treats split-screen jobs with the newer object-position contract as stale and keeps overlay jobs compatible", () => {
+    const baseSplitInput = {
+      platformContractVersion: REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION,
+      remotionTemplate: { layers: [{ type: "image" }] },
+    };
+    const objectPositionInput = {
+      platformContractVersion: REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+      remotionTemplate: { layers: [{ type: "image", objectPosition: "center bottom" }] },
+    };
+
+    expect(isMarketplaceReelsCompositionWorkerInputCompatible(baseSplitInput, "split_screen")).toBe(true);
+    expect(isMarketplaceReelsCompositionWorkerInputCompatible(objectPositionInput, "split_screen")).toBe(false);
+    expect(isMarketplaceReelsCompositionWorkerInputCompatible(objectPositionInput, "video_ad_overlay")).toBe(true);
   });
 
   it("retries a TLS stream abort once before returning the staged video", async () => {

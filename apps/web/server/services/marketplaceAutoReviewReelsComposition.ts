@@ -50,6 +50,19 @@ export function marketplaceReelsSplitPanelLayout(imageAspectRatio: MarketplaceSo
   };
 }
 
+export function marketplaceReelsSplitImageLayerGeometry(
+  imageAspectRatio: MarketplaceSocialPostAspectRatio,
+) {
+  const layout = marketplaceReelsSplitPanelLayout(imageAspectRatio);
+  return {
+    x: 50,
+    y: layout.imageYPercent,
+    width: 50,
+    height: layout.imageHeightPercent,
+    fit: "contain" as const,
+  };
+}
+
 export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
   durationInFrames: number;
   imageAspectRatio: MarketplaceSocialPostAspectRatio;
