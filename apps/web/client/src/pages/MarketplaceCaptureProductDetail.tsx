@@ -71,6 +71,7 @@ import {
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
   DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG,
+  isMarketplaceAutoReviewEmotionAllowedForMode,
   resolveMarketplaceAutoReviewStorytellingStructure,
   type MarketplaceAutoReviewContentMode,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
@@ -5387,8 +5388,18 @@ export default function MarketplaceCaptureProductDetail() {
   const selectedReviewTone = AUTO_REVIEW_REVIEW_TONES.find(
     option => option.id === autoReviewTone
   );
+  const visualEmotionPrimaryValue =
+    autoReviewEmotionalDirection?.primaryEmotion &&
+    isMarketplaceAutoReviewEmotionAllowedForMode(
+      autoReviewEmotionalDirection.primaryEmotion,
+      "visual_entertainment"
+    )
+      ? autoReviewEmotionalDirection.primaryEmotion
+      : "auto";
   const selectedEmotionLabel = getMarketplaceAutoReviewEmotionDisplayLabel(
-    autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone,
+    autoReviewContentMode === "visual_entertainment"
+      ? visualEmotionPrimaryValue
+      : autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone,
     autoReviewContentMode
   );
   const selectedAutoReviewContentMode =
@@ -6032,6 +6043,36 @@ export default function MarketplaceCaptureProductDetail() {
         )
       );
 
+      const visualEmotionalDirection = autoReviewEmotionalDirection
+        ? { ...autoReviewEmotionalDirection }
+        : undefined;
+      if (visualEmotionalDirection) {
+        if (
+          visualEmotionalDirection.primaryEmotion &&
+          visualEmotionalDirection.primaryEmotion !== "auto" &&
+          !isMarketplaceAutoReviewEmotionAllowedForMode(
+            visualEmotionalDirection.primaryEmotion,
+            "visual_entertainment"
+          )
+        ) {
+          visualEmotionalDirection.primaryEmotion = "auto";
+        }
+        if (
+          visualEmotionalDirection.secondaryEmotion &&
+          visualEmotionalDirection.secondaryEmotion !== "auto" &&
+          !isMarketplaceAutoReviewEmotionAllowedForMode(
+            visualEmotionalDirection.secondaryEmotion,
+            "visual_entertainment"
+          )
+        ) {
+          delete visualEmotionalDirection.secondaryEmotion;
+        }
+      }
+      const emotionalDirectionForAnchors =
+        autoReviewContentMode === "visual_entertainment"
+          ? visualEmotionalDirection
+          : autoReviewEmotionalDirection;
+
       return {
         schemaVersion: 2,
         creationIntent,
@@ -6049,9 +6090,11 @@ export default function MarketplaceCaptureProductDetail() {
         ...(autoReviewContentMode !== "visual_entertainment" && autoReviewFormat
           ? { reviewFormat: autoReviewFormat }
           : {}),
-        ...(autoReviewTone ? { reviewTone: autoReviewTone } : {}),
-        ...(autoReviewEmotionalDirection
-          ? { emotionalDirection: autoReviewEmotionalDirection }
+        ...(autoReviewContentMode !== "visual_entertainment" && autoReviewTone
+          ? { reviewTone: autoReviewTone }
+          : {}),
+        ...(emotionalDirectionForAnchors
+          ? { emotionalDirection: emotionalDirectionForAnchors }
           : {}),
         ...(autoReviewContentMode !== "visual_entertainment" &&
         autoReviewStorytellingStructure
@@ -7364,7 +7407,10 @@ export default function MarketplaceCaptureProductDetail() {
             autoReviewContentMode === "visual_entertainment"
               ? "Creative Format: ให้ AI เลือกหรือคิดขึ้นใหม่"
               : selectedReviewFormat?.label || "รีวิวทั่วไป",
-            selectedEmotionLabel || selectedReviewTone?.label || "Auto",
+            selectedEmotionLabel ||
+              (autoReviewContentMode === "visual_entertainment"
+                ? "Auto"
+                : selectedReviewTone?.label || "Auto"),
             ...(autoReviewContentMode === "visual_entertainment"
               ? []
               : [selectedStorytellingStructure?.label || "Auto"]),
@@ -7435,7 +7481,11 @@ export default function MarketplaceCaptureProductDetail() {
           </>
         )}
         <MarketplaceAutoReviewEmotionalDirectionControls
-          primaryValue={autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone ?? "auto"}
+          primaryValue={
+            autoReviewContentMode === "visual_entertainment"
+              ? visualEmotionPrimaryValue
+              : autoReviewEmotionalDirection?.primaryEmotion ?? autoReviewTone ?? "auto"
+          }
           contentMode={autoReviewContentMode}
           config={autoReviewEmotionalDirection}
           tipsKnowledgeConfig={autoReviewTipsKnowledgeConfig}
@@ -7463,14 +7513,21 @@ export default function MarketplaceCaptureProductDetail() {
             }
           }}
           onPrimaryChange={value => {
-            persistStoredAutoReviewTone(value);
+            const isVisualEntertainment =
+              autoReviewContentMode === "visual_entertainment";
+            if (!isVisualEntertainment) persistStoredAutoReviewTone(value);
             const selectingDirectSales =
               value === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE;
             const replacingDirectSales =
               autoReviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE &&
               autoReviewStorytellingStructure ===
                 MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE;
-            if (value === "auto") {
+            if (isVisualEntertainment) {
+              setAutoReviewEmotionalDirection(current => ({
+                ...(current ?? {}),
+                primaryEmotion: value as MarketplaceAutoReviewEmotionalDirectionConfig["primaryEmotion"],
+              }));
+            } else if (value === "auto") {
               setAutoReviewTone("");
               setAutoReviewEmotionalDirection(current => ({ ...(current ?? {}), primaryEmotion: "auto" }));
             } else if (LEGACY_EMOTIONS.has(value)) {
@@ -7635,7 +7692,7 @@ export default function MarketplaceCaptureProductDetail() {
       <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
         {autoReviewContentMode === "visual_entertainment" ||
         autoReviewFormat ||
-        autoReviewTone ||
+        (autoReviewContentMode !== "visual_entertainment" && autoReviewTone) ||
         autoReviewStorytellingStructure ||
         selectedCreativePresetLabels.length > 0
           ? compactStringList([
@@ -7645,7 +7702,7 @@ export default function MarketplaceCaptureProductDetail() {
               autoReviewContentMode !== "visual_entertainment" && autoReviewFormat
                 ? `Format: ${selectedReviewFormat?.label ?? autoReviewFormat}`
                 : null,
-              autoReviewTone
+              autoReviewContentMode !== "visual_entertainment" && autoReviewTone
                 ? `Tone: ${selectedEmotionLabel ?? selectedReviewTone?.label ?? autoReviewTone}`
                 : null,
               autoReviewContentMode !== "visual_entertainment" &&

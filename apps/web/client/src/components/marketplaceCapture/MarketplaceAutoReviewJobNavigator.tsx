@@ -1400,8 +1400,8 @@ export function MarketplaceAutoReviewJobNavigator({
         >
           <Plus className="h-4 w-4" />
           {isThaiLocale
-            ? "ตั้งค่างานรีวิววิดีโอใหม่"
-            : "Set up a new video review job"}
+            ? "ตั้งค่างานวิดีโอใหม่"
+            : "Set up a new video job"}
         </button>
       </footer>
     </aside>
