@@ -225,10 +225,11 @@ export function FacebookReelsPublishCard(props: {
     retry: false,
     refetchInterval: query => /^(FINAL_VIDEO_NOT_READY|PRIVATE_RENDER_ARTIFACT_UNAVAILABLE):/.test(query.state.data?.reason ?? "") ? 5_000 : false,
   });
+  const hasFinalVideo = Boolean(readiness.data?.finalArtifactId);
   const compositionMode = reelVideoSource === "video_with_ad" ? "video_ad_overlay" : "split_screen";
   const composition = trpc.marketplaceAutoReviewReels.composition.useQuery({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode, overlayPosition, overlayScalePercent }, {
     retry: false,
-    enabled: format === "reel" && reelVideoSource !== "original",
+    enabled: format === "reel" && reelVideoSource !== "original" && hasFinalVideo,
     refetchInterval: query => {
       const data = query.state.data;
       const watchingSubmittedJob = compositionJobToWatch !== null &&
@@ -407,10 +408,10 @@ export function FacebookReelsPublishCard(props: {
   }, [props.runId, props.photoImagesRevision]);
 
   useEffect(() => {
-    if (format === "reel" && reelVideoSource === "video_with_ad" && props.videoOverlaysRevision) {
+    if (format === "reel" && reelVideoSource === "video_with_ad" && hasFinalVideo && props.videoOverlaysRevision) {
       void composition.refetch();
     }
-  }, [composition.refetch, format, props.videoOverlaysRevision, reelVideoSource]);
+  }, [composition.refetch, format, hasFinalVideo, props.videoOverlaysRevision, reelVideoSource]);
 
   const pagesForCurrentFormat = (format === "photo" ? photoReadiness.data?.pages : readiness.data?.pages) ?? [];
   const readyPages = pagesForCurrentFormat.filter(page => page.publishingReady &&
@@ -937,6 +938,11 @@ export function FacebookReelsPublishCard(props: {
         {reelVideoSource === "split_screen" ? (
           <VStack gap={2}>
             <Text type="supporting" color="secondary">วิดีโอแบบแบ่งจอจะเรนเดอร์เป็น 1:1 (1080 × 1080) และเป็นโพสต์เพิ่มเติม วิดีโอรวมเดิมกับภาพทั้งสามใบไม่ถูกแก้ไข Meta แนะนำ 9:16 สำหรับ Reel; วิดีโอ 1:1 อาจไม่เต็มจอหรืออาจไม่รองรับในบางปลายทาง</Text>
+            {!hasFinalVideo ? (
+              <Banner title="ยัง Render Reel แบ่งจอไม่ได้" collapsible={false}>
+                <Text>งานนี้ยังไม่มีไฟล์วิดีโอรวม ต้องสร้างวิดีโอจริงและรอให้ Render วิดีโอรวมเสร็จก่อน หากงานสร้างไว้เฉพาะ Prompt ให้กลับไปสร้างงานโดยเปิดสร้างวิดีโอจริง</Text>
+              </Banner>
+            ) : null}
             {readyPhotoVariants.length ? (
               <RadioList
                 label="เลือกรูปหนึ่งใบไว้ฝั่งขวาของ Reel"
@@ -966,7 +972,7 @@ export function FacebookReelsPublishCard(props: {
               label={composition.data?.state === "running" ? "กำลัง render Reel แบ่งจอ" : composition.data?.state === "completed" ? "Render ใหม่ด้วยรูปที่เลือก" : "Render Reel แบ่งจอ"}
               variant="secondary"
               isLoading={composeReel.isPending || composition.data?.state === "running"}
-              isDisabled={!readyPhotoVariants.some(image => image.variant === compositionImageVariant) || composeReel.isPending || composition.data?.state === "running"}
+              isDisabled={!hasFinalVideo || !readyPhotoVariants.some(image => image.variant === compositionImageVariant) || composeReel.isPending || composition.data?.state === "running"}
               onClick={() => {
                 setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant, compositionMode: "split_screen", overlayPosition, overlayScalePercent });
                 composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode: "split_screen", overlayPosition, overlayScalePercent });
@@ -988,6 +994,11 @@ export function FacebookReelsPublishCard(props: {
             <Text type="supporting" color="secondary">
               เลือกภาพโฆษณาที่สร้างไว้ แล้ว render ซ้อนบนวิดีโอแนวตั้ง 9:16 โดยวิดีโอเดิมอยู่เต็มเฟรม วิดีโอและภาพต้นฉบับไม่ถูกแก้ไข ใช้ได้กับ Facebook Reels และ Instagram Reels
             </Text>
+            {!hasFinalVideo ? (
+              <Banner title="ยัง Render วิดีโอพร้อมโฆษณาไม่ได้" collapsible={false}>
+                <Text>งานนี้ยังไม่มีไฟล์วิดีโอรวม ต้องสร้างวิดีโอจริงและรอให้ Render วิดีโอรวมเสร็จก่อน แล้วจึงนำ PNG มาซ้อนได้</Text>
+              </Banner>
+            ) : null}
             {readyVideoOverlayVariants.length ? (
               <RadioList
                 label="เลือกภาพโฆษณาที่จะซ้อนในวิดีโอ"
@@ -1048,7 +1059,7 @@ export function FacebookReelsPublishCard(props: {
                   : "Render วิดีโอพร้อมโฆษณา"}
               variant="secondary"
               isLoading={composeReel.isPending || composition.data?.state === "running"}
-              isDisabled={!readyVideoOverlayVariants.some(image => image.variant === compositionImageVariant) || composeReel.isPending || composition.data?.state === "running"}
+              isDisabled={!hasFinalVideo || !readyVideoOverlayVariants.some(image => image.variant === compositionImageVariant) || composeReel.isPending || composition.data?.state === "running"}
               onClick={() => {
                 setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant, compositionMode: "video_ad_overlay", overlayPosition, overlayScalePercent });
                 composeReel.mutate({ runId: props.runId, imageVariant: compositionImageVariant, compositionMode: "video_ad_overlay", overlayPosition, overlayScalePercent });

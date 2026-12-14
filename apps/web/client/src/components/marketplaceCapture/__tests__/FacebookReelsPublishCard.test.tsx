@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   refetch: vi.fn(),
+  compositionQueryOptions: null as any,
   advanceRun: vi.fn(),
   readiness: {
     ready: true,
@@ -51,7 +52,10 @@ vi.mock("@/lib/trpc", () => ({
     },
     marketplaceAutoReviewReels: {
       readiness: { useQuery: () => ({ data: mocks.readiness, isLoading: false, isError: false }) },
-      composition: { useQuery: () => ({ data: { state: "idle", artifactId: null }, refetch: mocks.refetch, isLoading: false, isError: false }) },
+      composition: { useQuery: (_input: unknown, options: unknown) => {
+        mocks.compositionQueryOptions = options;
+        return { data: { state: "idle", artifactId: null }, refetch: mocks.refetch, isLoading: false, isError: false };
+      } },
       compose: { useMutation: () => ({ mutate: mocks.mutate, isPending: false }) },
       draft: { useQuery: () => ({ data: mocks.reelDraft, refetch: mocks.refetch }) },
       history: { useQuery: () => ({ data: mocks.history, isLoading: false, isError: mocks.historyError, refetch: mocks.refetch }) },
@@ -113,6 +117,7 @@ import { FacebookReelsPublishCard } from "../FacebookReelsPublishCard";
 describe("FacebookReelsPublishCard", () => {
   beforeEach(() => {
     mocks.mutate.mockReset();
+    mocks.compositionQueryOptions = null;
     mocks.advanceRun.mockReset();
     mocks.history = [];
     mocks.historyError = false;
@@ -177,6 +182,8 @@ describe("FacebookReelsPublishCard", () => {
       runId: "run-1",
       imageVariant: "caption_source",
       compositionMode: "video_ad_overlay",
+      overlayPosition: "bottom_center",
+      overlayScalePercent: 100,
     });
   });
 
@@ -206,6 +213,8 @@ describe("FacebookReelsPublishCard", () => {
       runId: "run-1",
       imageVariant: "caption_source",
       compositionMode: "video_ad_overlay",
+      overlayPosition: "bottom_center",
+      overlayScalePercent: 100,
     });
   });
 
@@ -392,7 +401,7 @@ describe("FacebookReelsPublishCard", () => {
     }));
   });
 
-  it("shows a missing final video and does not advance the review workflow", () => {
+  it("blocks split-screen rendering until a final video exists", () => {
     mocks.readiness = {
       ready: false,
       reason: "FINAL_VIDEO_NOT_READY: ยังไม่มีไฟล์วิดีโอรวมของงานนี้",
@@ -405,6 +414,35 @@ describe("FacebookReelsPublishCard", () => {
     expect(screen.getByRole("button", { name: "เผยแพร่ Reel" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /บันทึกวิดีโอสุดท้ายเข้า Library/ })).not.toBeInTheDocument();
     expect(mocks.advanceRun).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("radio", { name: "วิดีโอแบบแบ่งจอ 1:1" }));
+    const renderButton = screen.getByRole("button", { name: "Render Reel แบ่งจอ" });
+    expect(screen.getByText(/งานนี้ยังไม่มีไฟล์วิดีโอรวม ต้องสร้างวิดีโอจริง/)).toBeInTheDocument();
+    expect(renderButton).toBeDisabled();
+    expect(mocks.compositionQueryOptions.enabled).toBe(false);
+    fireEvent.click(renderButton);
+    expect(mocks.mutate).not.toHaveBeenCalled();
+  });
+
+  it("blocks video-ad rendering until a final video exists", () => {
+    mocks.readiness = { ...mocks.readiness, finalArtifactId: null, finalVideoUrl: null };
+    render(<FacebookReelsPublishCard
+      runId="run-1"
+      initialVideoOverlays={{
+        transparentTopFraction: 0.7,
+        variants: {
+          caption_source: { status: "completed", imageUrl: "/overlay.png", sourceLabel: "Caption overlay", transparentTopFraction: 0.7 },
+        },
+      }}
+    />);
+
+    fireEvent.click(screen.getByRole("radio", { name: "วิดีโอพร้อมโฆษณา" }));
+    const renderButton = screen.getByRole("button", { name: "Render วิดีโอพร้อมโฆษณา" });
+    expect(screen.getByText(/งานนี้ยังไม่มีไฟล์วิดีโอรวม ต้องสร้างวิดีโอจริง/)).toBeInTheDocument();
+    expect(renderButton).toBeDisabled();
+    expect(mocks.compositionQueryOptions.enabled).toBe(false);
+    fireEvent.click(renderButton);
+    expect(mocks.mutate).not.toHaveBeenCalled();
   });
 
   it("sends the selected local schedule instant as an ISO timestamp", () => {
