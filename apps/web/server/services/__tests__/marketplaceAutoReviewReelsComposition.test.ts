@@ -7,37 +7,31 @@ import {
   marketplaceReelsSplitPanelLayout,
 } from "../marketplaceAutoReviewReelsComposition";
 
-describe("Marketplace Reels adaptive split-screen product panel", () => {
-  it.each([
-    ["1:1", 50],
-    ["4:5", 37.5],
-    ["9:16", 11.111111111111114],
-  ] as const)("anchors %s images to the bottom and gives the remaining space to product copy", (aspectRatio, headerHeightPercent) => {
+describe("Marketplace Reels split-screen commerce panel", () => {
+  it.each(["1:1", "4:5", "9:16"] as const)("fills the image viewport for %s without gaps", aspectRatio => {
     const layout = marketplaceReelsSplitPanelLayout(aspectRatio);
 
-    expect(layout.imageHeightPercent + layout.imageYPercent).toBeCloseTo(100);
-    expect(layout.headerHeightPercent).toBeCloseTo(headerHeightPercent);
+    expect(layout.imageHeightPercent).toBe(64);
     expect(layout.imageYPercent).toBe(layout.headerHeightPercent);
-    expect(layout.footerHeightPercent).toBe(0);
+    expect(layout.headerHeightPercent).toBe(16);
+    expect(layout.footerYPercent).toBe(80);
+    expect(layout.footerHeightPercent).toBe(20);
   });
 
-  it.each([
-    ["1:1", 1],
-    ["4:5", 4 / 5],
-    ["9:16", 9 / 16],
-  ] as const)("fits %s posters exactly without a Remotion object-position override", (aspectRatio, expectedAspectRatio) => {
+  it.each(["1:1", "4:5", "9:16"] as const)("covers the full image viewport for %s", aspectRatio => {
     const geometry = marketplaceReelsSplitImageLayerGeometry(aspectRatio);
 
     expect(geometry).not.toHaveProperty("objectPosition");
-    expect(geometry.width / geometry.height).toBeCloseTo(expectedAspectRatio);
+    expect(geometry).toMatchObject({ x: 50, y: 16, width: 50, height: 64, fit: "cover" });
   });
 
-  it("builds a schema-valid Remotion commerce panel with the product name in the top band", () => {
+  it("builds frame-zero commerce copy and a conversion CTA into the color panel", () => {
     const layers = buildMarketplaceReelsSplitScreenVisualLayers({
       durationInFrames: 900,
       imageAspectRatio: "9:16",
       imageVariant: "character_reference",
       language: "th",
+      caption: "เลือกหม้อให้คุ้ม?",
       productName: "ชุดหม้อสแตนเลส",
       brand: "MASTER CAFÉ DIARY",
       productCategory: "เครื่องครัว",
@@ -51,23 +45,15 @@ describe("Marketplace Reels adaptive split-screen product panel", () => {
       durationInFrames: 900,
       layers,
     });
-    const [colorPanel, eyebrow, title] = template.layers;
+    const [colorPanel] = template.layers;
 
+    expect(colorPanel.type).toBe("svg");
+    if (colorPanel.type !== "svg") throw new Error("Expected the commerce color panel to be an SVG layer");
     expect(colorPanel).toMatchObject({ type: "svg", x: 50, width: 50, zIndex: 1 });
-    expect(eyebrow).toMatchObject({
-      type: "text",
-      x: 50,
-      content: "MASTER CAFÉ DIARY · เครื่องครัว",
-      fontFamily: "Sarabun",
-    });
-    expect(title).toMatchObject({
-      type: "text",
-      x: 50,
-      content: "ชุดหม้อสแตนเลส",
-    });
-    expect(title.y).toBeCloseTo(2.555555555555556);
-    for (const layer of template.layers.filter(layer => layer.type === "text")) {
-      expect(layer).not.toHaveProperty("animation");
-    }
+    expect(colorPanel).toMatchObject({ startFrame: 0, opacity: 1 });
+    expect(colorPanel.markup).toContain("MASTER CAFÉ DIARY · เครื่องครัว");
+    expect(colorPanel.markup).toContain("เลือกหม้อให้คุ้ม?");
+    expect(colorPanel.markup).toContain("ชุดหม้อสแตนเลส");
+    expect(colorPanel.markup).toContain("ดูรายละเอียดสินค้าในตะกร้า");
   });
 });

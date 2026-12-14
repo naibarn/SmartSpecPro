@@ -57,10 +57,12 @@ import {
   buildMarketplaceAutoReviewReelsCompositionFfmpegArgs,
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
+  MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
   MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT,
   MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY,
+  MARKETPLACE_REELS_LEGACY_COMMERCE_SPLIT_IMAGE_FIT_POLICY,
   MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY,
   MARKETPLACE_REELS_OVERLAY_POSITIONS,
   MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
@@ -448,8 +450,19 @@ async function loadAuthoritativePackage(input: {
                     ...fingerprintBase,
                     imageAspectRatio: splitImageAspectRatio,
                     copyLanguage: splitCopyLanguage,
+                    splitOverlayCopy: caption,
                   }),
                   visualPolicy: MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
+                },
+                {
+                  fingerprint: compositionInputFingerprint({
+                    ...fingerprintBase,
+                    imageAspectRatio: splitImageAspectRatio,
+                    copyLanguage: splitCopyLanguage,
+                    splitImageFitPolicy: MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY,
+                    compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
+                  }),
+                  visualPolicy: "legacy_commerce_bands_v2",
                 },
                 {
                   fingerprint: compositionInputFingerprint({
@@ -459,9 +472,10 @@ async function loadAuthoritativePackage(input: {
                     productCategory: undefined,
                     imageAspectRatio: splitImageAspectRatio,
                     copyLanguage: splitCopyLanguage,
-                    splitImageFitPolicy: MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY,
+                    splitImageFitPolicy: MARKETPLACE_REELS_LEGACY_COMMERCE_SPLIT_IMAGE_FIT_POLICY,
+                    compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
                   }),
-                  visualPolicy: "legacy_commerce_bands",
+                  visualPolicy: "legacy_commerce_bands_v1",
                 },
                 {
                   fingerprint: compositionInputFingerprint({
@@ -470,6 +484,7 @@ async function loadAuthoritativePackage(input: {
                     productBrand: undefined,
                     productCategory: undefined,
                     splitImageFitPolicy: MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY,
+                    compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
                   }),
                   visualPolicy: "legacy_blur_fill",
                 },
@@ -598,10 +613,12 @@ function compositionInputFingerprint(input: {
   imageStorageKey: string;
   imageAspectRatio?: MarketplaceSocialPostAspectRatio;
   copyLanguage?: "th" | "en";
+  splitOverlayCopy?: string;
   productName?: string;
   productBrand?: string | null;
   productCategory?: string | null;
   splitImageFitPolicy?: string;
+  compositionContract?: string;
   compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
   overlayPosition?: MarketplaceReelsOverlayPosition;
   overlayScalePercent?: number;
@@ -609,7 +626,9 @@ function compositionInputFingerprint(input: {
 }) {
   const mode = input.compositionMode ?? "split_screen";
   return hashJson({
-    version: MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
+    version: input.compositionContract ?? (mode === "split_screen"
+      ? MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT
+      : MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT),
     runId: input.runId,
     sourceVideoArtifactId: input.sourceVideoArtifactId,
     sourceVideoChecksum: input.sourceVideoChecksum,
@@ -619,6 +638,7 @@ function compositionInputFingerprint(input: {
       splitImageFitPolicy: input.splitImageFitPolicy ?? MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
       ...(input.imageAspectRatio ? { splitImageAspectRatio: input.imageAspectRatio } : {}),
       ...(input.copyLanguage ? { splitOverlayCopyLanguage: input.copyLanguage } : {}),
+      ...(input.splitOverlayCopy ? { splitOverlayCopy: input.splitOverlayCopy } : {}),
       ...(input.productName ? {
         productPresentation: {
           productName: input.productName,
@@ -714,6 +734,7 @@ async function enqueueDesktopReelsComposition(input: {
           imageAspectRatio: input.source.imageAspectRatio,
           imageVariant: input.source.image.variant,
           language: input.source.copyLanguage,
+          caption: input.source.caption,
           productName: input.source.product.productName,
           brand: input.source.product.brand,
           productCategory: input.source.product.productCategory,
@@ -992,6 +1013,7 @@ async function loadCompositionSource(input: {
       productName: pkg.product.productName,
       productBrand: pkg.product.brand,
       productCategory: pkg.product.productCategory,
+      ...(compositionMode === "split_screen" ? { splitOverlayCopy: pkg.caption } : {}),
       ...(compositionMode === "split_screen" ? { imageAspectRatio, copyLanguage } : {}),
       ...(compositionMode === "video_ad_overlay" ? { compositionMode, overlayPosition, overlayScalePercent } : {}),
     }),
