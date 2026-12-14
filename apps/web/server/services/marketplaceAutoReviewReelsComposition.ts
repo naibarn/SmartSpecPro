@@ -3,14 +3,18 @@ import { z } from "zod";
 export const MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE =
   "social.facebook.reels.compose";
 export const MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT =
-  "marketplace-reels-split-v3";
+  "marketplace-reels-split-v4";
 export const MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT =
   "marketplace-reels-split-v2";
+export const MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_COMPOSITION_CONTRACT =
+  "marketplace-reels-split-v3";
 export const MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE =
   "marketplace_reels_split_screen_mp4";
 export const MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY =
-  "remotion-commerce-bands-v3";
+  "remotion-commerce-bands-v4";
 export const MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY =
+  "remotion-commerce-bands-v3";
+export const MARKETPLACE_REELS_V2_SPLIT_IMAGE_FIT_POLICY =
   "remotion-commerce-bands-v2";
 export const MARKETPLACE_REELS_LEGACY_COMMERCE_SPLIT_IMAGE_FIT_POLICY =
   "remotion-commerce-bands-v1";
@@ -28,38 +32,35 @@ export const MARKETPLACE_REELS_OVERLAY_POSITIONS = [
 export const MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION = "bottom_center" as const;
 export const MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT = 100;
 export const MARKETPLACE_REELS_OVERLAY_VISIBLE_HEIGHT_PERCENT = 30;
-const MARKETPLACE_REELS_SPLIT_HEADER_HEIGHT_PERCENT = 16;
-const MARKETPLACE_REELS_SPLIT_FOOTER_HEIGHT_PERCENT = 20;
+const MARKETPLACE_REELS_SPLIT_MIN_HEADER_HEIGHT_PERCENT = 23;
 
 export type MarketplaceReelsOverlayPosition = (typeof MARKETPLACE_REELS_OVERLAY_POSITIONS)[number];
 
 const SPLIT_SCREEN_COMMERCE_PALETTES = {
-  caption_source: { start: "#29483f", end: "#152b29", text: "#fff6e7" },
-  character_reference: { start: "#754a3a", end: "#3e2b2c", text: "#fff4e8" },
-  product_reference: { start: "#344765", end: "#1b263c", text: "#f6f0df" },
+  caption_source: { start: "#29483f", end: "#152b29", text: "#fff6e7", accent: "#e8c987" },
+  character_reference: { start: "#754a3a", end: "#3e2b2c", text: "#fff4e8", accent: "#f0c998" },
+  product_reference: { start: "#344765", end: "#1b263c", text: "#f6f0df", accent: "#bed0ee" },
 } as const;
 
-export function marketplaceReelsSplitPanelLayout(_imageAspectRatio: MarketplaceSocialPostAspectRatio) {
-  const imageViewportHeightPercent = Math.max(
-    0,
-    100 - MARKETPLACE_REELS_SPLIT_HEADER_HEIGHT_PERCENT - MARKETPLACE_REELS_SPLIT_FOOTER_HEIGHT_PERCENT,
-  );
-  const imageHeightPercent = imageViewportHeightPercent;
-  const headerHeightPercent = MARKETPLACE_REELS_SPLIT_HEADER_HEIGHT_PERCENT;
-  const footerYPercent = 100 - MARKETPLACE_REELS_SPLIT_FOOTER_HEIGHT_PERCENT;
+export function marketplaceReelsSplitPanelLayout(
+  _imageAspectRatio: MarketplaceSocialPostAspectRatio,
+  requestedHeaderHeightPercent = MARKETPLACE_REELS_SPLIT_MIN_HEADER_HEIGHT_PERCENT,
+) {
+  const headerHeightPercent = Math.min(60, Math.max(MARKETPLACE_REELS_SPLIT_MIN_HEADER_HEIGHT_PERCENT, requestedHeaderHeightPercent));
   return {
-    imageHeightPercent,
+    imageHeightPercent: 100 - headerHeightPercent,
     imageYPercent: headerHeightPercent,
     headerHeightPercent,
-    footerYPercent,
-    footerHeightPercent: MARKETPLACE_REELS_SPLIT_FOOTER_HEIGHT_PERCENT,
+    footerYPercent: 100,
+    footerHeightPercent: 0,
   };
 }
 
 export function marketplaceReelsSplitImageLayerGeometry(
   imageAspectRatio: MarketplaceSocialPostAspectRatio,
+  headerHeightPercent = MARKETPLACE_REELS_SPLIT_MIN_HEADER_HEIGHT_PERCENT,
 ) {
-  const layout = marketplaceReelsSplitPanelLayout(imageAspectRatio);
+  const layout = marketplaceReelsSplitPanelLayout(imageAspectRatio, headerHeightPercent);
   return {
     x: 50,
     y: layout.imageYPercent,
@@ -92,45 +93,43 @@ function svgTextFitAttributes(
     : "";
 }
 
-function splitCommerceCopyLines(
+function wrapCommerceCopyLines(
   value: string,
   language: "th" | "en",
   maxCharacters: number,
-  maxLines: number,
 ) {
   const normalized = value.replace(/\s+/g, " ").trim();
   if (!normalized) return [];
-  const segmenter = new Intl.Segmenter(language, { granularity: "grapheme" });
-  const graphemes = Array.from(segmenter.segment(normalized), item => item.segment);
-  const maxTotal = maxCharacters * maxLines;
-  const truncated = graphemes.length > maxTotal;
-  const limited = graphemes.slice(0, truncated ? maxTotal - 1 : maxTotal);
-  if (truncated) limited.push("…");
-
+  const wordSegmenter = new Intl.Segmenter(language, { granularity: "word" });
+  const graphemeSegmenter = new Intl.Segmenter(language, { granularity: "grapheme" });
+  const graphemeCount = (text: string) => Array.from(graphemeSegmenter.segment(text)).length;
   const lines: string[] = [];
   let current = "";
-  for (const token of limited.join("").split(/(\s+)/u).filter(Boolean)) {
-    if (/^\s+$/u.test(token)) {
-      if (current && !current.endsWith(" ")) current += " ";
+  for (const { segment: token } of wordSegmenter.segment(normalized)) {
+    if (/^[\p{P}\p{S}]+$/u.test(token) && current) {
+      current += token;
       continue;
     }
-    const tokenGraphemes = Array.from(segmenter.segment(token), item => item.segment);
-    for (const grapheme of tokenGraphemes) {
-      const next = `${current}${grapheme}`;
-      if (Array.from(segmenter.segment(next)).length > maxCharacters && current.trim()) {
-        lines.push(current.trim());
-        current = grapheme;
-      } else {
-        current = next;
-      }
-      if (lines.length >= maxLines) break;
+    if (graphemeCount(`${current}${token}`) <= maxCharacters) {
+      current += token;
+      continue;
     }
-    if (lines.length >= maxLines) break;
+
+    if (current.trim()) {
+      lines.push(current.trim());
+      current = "";
+    }
+
+    const tokenGraphemes = Array.from(graphemeSegmenter.segment(token), item => item.segment);
+    for (const grapheme of tokenGraphemes) {
+      if (graphemeCount(`${current}${grapheme}`) > maxCharacters && current.trim()) {
+        lines.push(current.trim());
+        current = "";
+      }
+      current += grapheme;
+    }
   }
-  if (current.trim() && lines.length < maxLines) lines.push(current.trim());
-  if (truncated && lines.length > 0 && !lines[lines.length - 1].endsWith("…")) {
-    lines[lines.length - 1] = `${lines[lines.length - 1].replace(/\s+$/u, "")}…`;
-  }
+  if (current.trim()) lines.push(current.trim());
   return lines;
 }
 
@@ -144,6 +143,81 @@ function firstCaptionSentence(caption: string) {
   return clean.split(/(?<=[.!?。！？])\s*/u).find(Boolean)?.trim() ?? "";
 }
 
+const MARKETPLACE_SPLIT_CATEGORY_LABELS: Record<string, { th: string; en: string }> = {
+  auto: { th: "สินค้าแนะนำ", en: "Featured product" },
+  household_product: { th: "ของใช้ในบ้าน", en: "Home & Living" },
+  computer_laptop: { th: "คอมพิวเตอร์", en: "Computers" },
+  electrical_appliance: { th: "เครื่องใช้ไฟฟ้า", en: "Home Appliances" },
+  food_beverage: { th: "อาหารและเครื่องดื่ม", en: "Food & Drink" },
+  electronics: { th: "อุปกรณ์อิเล็กทรอนิกส์", en: "Electronics" },
+  fashion_clothing: { th: "แฟชั่นและเสื้อผ้า", en: "Fashion & Clothing" },
+  shoes: { th: "รองเท้า", en: "Footwear" },
+  watch_eyewear: { th: "นาฬิกาและแว่นตา", en: "Watches & Eyewear" },
+  mobile_tablet: { th: "มือถือและแท็บเล็ต", en: "Mobile & Tablets" },
+  jewelry: { th: "เครื่องประดับ", en: "Jewelry" },
+  mother_baby: { th: "แม่และเด็ก", en: "Mother & Baby" },
+  pet_supplies: { th: "สินค้าสัตว์เลี้ยง", en: "Pet Supplies" },
+  sports_equipment: { th: "กีฬาและฟิตเนส", en: "Sports & Fitness" },
+  camera_photography: { th: "กล้องและอุปกรณ์ถ่ายภาพ", en: "Cameras & Photography" },
+  gaming_accessories: { th: "อุปกรณ์เกมมิ่ง", en: "Gaming" },
+  automotive: { th: "อุปกรณ์ยานยนต์", en: "Automotive" },
+  stationery: { th: "เครื่องเขียน", en: "Stationery" },
+  books: { th: "หนังสือ", en: "Books" },
+  furniture: { th: "เฟอร์นิเจอร์", en: "Furniture" },
+  cosmetics: { th: "ความงามและเครื่องสำอาง", en: "Beauty & Cosmetics" },
+};
+
+function readableProductCategory(value: string | null | undefined, language: "th" | "en") {
+  const raw = value?.trim();
+  if (!raw) return "";
+  const categoryKey = raw.toLowerCase().replace(/[\s-]+/gu, "_");
+  const knownLabel = MARKETPLACE_SPLIT_CATEGORY_LABELS[categoryKey];
+  if (knownLabel) return knownLabel[language];
+  if (/[\u0e00-\u0e7f]/u.test(raw)) return raw;
+  const words = raw.replace(/[_-]+/gu, " ").trim();
+  return language === "en" ? words.replace(/\b\p{L}/gu, letter => letter.toUpperCase()) : words;
+}
+
+function resolveSplitCommerceHook(input: {
+  caption: string;
+  language: "th" | "en";
+  productName: string;
+  productCategory?: string | null;
+}) {
+  const captionSentence = firstCaptionSentence(input.caption);
+  const captionLength = Array.from(
+    new Intl.Segmenter(input.language, { granularity: "grapheme" }).segment(captionSentence),
+  ).length;
+  if (captionSentence && captionLength <= 96) return captionSentence;
+
+  const category = readableProductCategory(input.productCategory, input.language);
+  if (category) {
+    return input.language === "th"
+      ? `เลือก${category}ที่ใช่สำหรับคุณ`
+      : `Find the right ${category} for you`;
+  }
+  const productName = input.productName.trim();
+  const productNameLength = Array.from(
+    new Intl.Segmenter(input.language, { granularity: "grapheme" }).segment(productName),
+  ).length;
+  return productNameLength <= 96
+    ? productName || (input.language === "th" ? "สินค้าแนะนำ" : "Featured product")
+    : input.language === "th" ? "สินค้าแนะนำ" : "Featured product";
+}
+
+export function marketplaceReelsSplitHeaderHeightPercent(input: {
+  caption: string;
+  language: "th" | "en";
+  productName: string;
+  productCategory?: string | null;
+}) {
+  const hook = resolveSplitCommerceHook(input);
+  const hookLines = wrapCommerceCopyLines(hook, input.language, 22);
+  const ctaY = 112 + hookLines.length * 34 + 10;
+  const headerHeightPx = Math.max(250, ctaY + 40 + 24);
+  return Math.ceil(headerHeightPx / 10.8);
+}
+
 export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
   durationInFrames: number;
   imageAspectRatio: MarketplaceSocialPostAspectRatio;
@@ -153,51 +227,34 @@ export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
   productName: string;
   brand?: string | null;
   productCategory?: string | null;
+  headerHeightPercent?: number;
 }) {
-  const layout = marketplaceReelsSplitPanelLayout(input.imageAspectRatio);
+  const hook = resolveSplitCommerceHook(input);
+  const hookLines = wrapCommerceCopyLines(hook, input.language, 22);
+  const headerHeightPercent = input.headerHeightPercent ?? marketplaceReelsSplitHeaderHeightPercent(input);
+  const layout = marketplaceReelsSplitPanelLayout(input.imageAspectRatio, headerHeightPercent);
   const palette = SPLIT_SCREEN_COMMERCE_PALETTES[input.imageVariant];
-  const eyebrow = [input.brand, input.productCategory]
-    .map(value => value?.trim())
-    .filter((value): value is string => Boolean(value))
-    .join(" · ") || (input.language === "th" ? "นำเสนอสินค้า" : "PRODUCT FEATURE");
-  const footerY = layout.footerYPercent * 10.8;
-  const rawProductName = input.productName.trim() || (input.language === "th" ? "สินค้าแนะนำ" : "Featured product");
-  const hook = firstCaptionSentence(input.caption) || (
-    input.productCategory
-      ? input.language === "th"
-        ? `เลือก${input.productCategory}แบบไหนดี?`
-        : `Which ${input.productCategory} is right for you?`
-      : rawProductName
-  );
-  const supportingCopy = input.language === "th"
-    ? "เลือกให้เหมาะกับการใช้งานของคุณ"
-    : "Find the option that fits your needs";
+  const categoryLabel = readableProductCategory(input.productCategory, input.language);
+  const brandLine = input.brand?.trim() || categoryLabel || (input.language === "th" ? "สินค้าแนะนำ" : "FEATURED PRODUCT");
   const actionCopy = input.language === "th"
-    ? "ดูรายละเอียดสินค้าในตะกร้า"
-    : "VIEW PRODUCT DETAILS";
-  const hookLines = splitCommerceCopyLines(hook, input.language, 22, 2);
-  const brandLine = splitCommerceCopyLines(eyebrow, input.language, 40, 1)[0] ?? "";
-  const productLines = splitCommerceCopyLines(rawProductName, input.language, 28, 1);
-  const supportLine = splitCommerceCopyLines(supportingCopy, input.language, 34, 1)[0] ?? "";
+    ? "ดูรายละเอียดสินค้า"
+    : "VIEW PRODUCT";
+  const headerHeightPx = layout.headerHeightPercent * 10.8;
+  const ctaY = 112 + hookLines.length * 34 + 10;
   const escaped = (value: string) => escapeSvgText(value);
   const headerLineMarkup = hookLines.map((line, index) =>
-    `<tspan x="40"${index === 0 ? "" : " dy=\"42\""}${svgTextFitAttributes(line, 36, 460, input.language)}>${escaped(line)}</tspan>`,
-  ).join("");
-  const productNameMarkup = productLines.map((line, index) =>
-    `<tspan x="40"${index === 0 ? "" : " dy=\"32\""}>${escaped(line)}</tspan>`,
+    `<tspan x="40"${index === 0 ? "" : " dy=\"34\""}${svgTextFitAttributes(line, 26, 460, input.language)}>${escaped(line)}</tspan>`,
   ).join("");
   const gradientId = `split-commerce-${input.imageVariant}`;
   const panelMarkup = [
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 1080" preserveAspectRatio="none">',
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 ${headerHeightPx}" preserveAspectRatio="none">`,
     `<defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${palette.start}"/><stop offset="1" stop-color="${palette.end}"/></linearGradient></defs>`,
-    `<rect width="540" height="1080" fill="url(#${gradientId})"/>`,
-    `<text x="40" y="58" fill="${palette.text}" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="22" font-weight="600"${svgTextFitAttributes(brandLine, 22, 460, input.language)}>${escaped(brandLine)}</text>`,
-    `<text x="40" y="112" fill="${palette.text}" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="36" font-weight="700">${headerLineMarkup}</text>`,
-    `<path d="M40 ${footerY + 8}H500" stroke="${palette.text}" stroke-opacity="0.36" stroke-width="2"/>`,
-    `<text x="40" y="${footerY + 52}" fill="${palette.text}" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="30" font-weight="700"${svgTextFitAttributes(productLines.join(" "), 30, 460, input.language)}>${productNameMarkup}</text>`,
-    `<text x="40" y="${footerY + 88}" fill="${palette.text}" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="19" font-weight="500"${svgTextFitAttributes(supportLine, 19, 460, input.language)}>${escaped(supportLine)}</text>`,
-    `<rect x="40" y="${footerY + 112}" width="460" height="68" rx="18" fill="${palette.text}"/>`,
-    `<text x="270" y="${footerY + 156}" fill="${palette.end}" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="23" font-weight="700" text-anchor="middle"${svgTextFitAttributes(actionCopy, 23, 420, input.language)}>${escaped(actionCopy)}</text>`,
+    `<rect width="540" height="${headerHeightPx}" fill="url(#${gradientId})"/>`,
+    `<rect width="8" height="${headerHeightPx}" fill="${palette.accent}"/>`,
+    `<text x="40" y="54" fill="${palette.accent}" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="18" font-weight="600"${svgTextFitAttributes(brandLine, 18, 460, input.language)}>${escaped(brandLine)}</text>`,
+    `<text x="40" y="112" fill="${palette.text}" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="26" font-weight="700">${headerLineMarkup}</text>`,
+    `<rect x="40" y="${ctaY}" width="220" height="40" rx="20" fill="${palette.accent}"/>`,
+    `<text x="150" y="${ctaY + 26}" fill="${palette.end}" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="17" font-weight="700" text-anchor="middle"${svgTextFitAttributes(actionCopy, 17, 190, input.language)}>${escaped(actionCopy)}</text>`,
     "</svg>",
   ].join("");
 
@@ -210,7 +267,7 @@ export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
       x: 50,
       y: 0,
       width: 50,
-      height: 100,
+      height: layout.headerHeightPercent,
       rotationDeg: 0,
       opacity: 1,
       zIndex: 1,

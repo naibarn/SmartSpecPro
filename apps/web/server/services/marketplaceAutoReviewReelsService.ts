@@ -58,6 +58,7 @@ import {
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
   MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
+  MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_COMPOSITION_CONTRACT,
   MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT,
@@ -66,9 +67,11 @@ import {
   MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY,
   MARKETPLACE_REELS_OVERLAY_POSITIONS,
   MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
+  MARKETPLACE_REELS_V2_SPLIT_IMAGE_FIT_POLICY,
   buildMarketplaceReelsSplitScreenVisualLayers,
   marketplaceAutoReviewReelsCompositionInputSchema,
   marketplaceReelsOverlayLayerGeometry,
+  marketplaceReelsSplitHeaderHeightPercent,
   marketplaceReelsSplitImageLayerGeometry,
   type MarketplaceSocialPostAspectRatio,
   type MarketplaceAutoReviewReelsCompositionInput,
@@ -459,7 +462,18 @@ async function loadAuthoritativePackage(input: {
                     ...fingerprintBase,
                     imageAspectRatio: splitImageAspectRatio,
                     copyLanguage: splitCopyLanguage,
+                    splitOverlayCopy: caption,
                     splitImageFitPolicy: MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY,
+                    compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_COMPOSITION_CONTRACT,
+                  }),
+                  visualPolicy: "legacy_commerce_bands_v3",
+                },
+                {
+                  fingerprint: compositionInputFingerprint({
+                    ...fingerprintBase,
+                    imageAspectRatio: splitImageAspectRatio,
+                    copyLanguage: splitCopyLanguage,
+                    splitImageFitPolicy: MARKETPLACE_REELS_V2_SPLIT_IMAGE_FIT_POLICY,
                     compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
                   }),
                   visualPolicy: "legacy_commerce_bands_v2",
@@ -728,6 +742,12 @@ async function enqueueDesktopReelsComposition(input: {
     const compositionMode = input.source.compositionMode;
     const overlayPosition = input.source.overlayPosition;
     const overlayScalePercent = input.source.overlayScalePercent;
+    const splitHeaderHeightPercent = marketplaceReelsSplitHeaderHeightPercent({
+      caption: input.source.caption,
+      language: input.source.copyLanguage,
+      productName: input.source.product.productName,
+      productCategory: input.source.product.productCategory,
+    });
     const splitVisualLayers = compositionMode === "split_screen"
       ? buildMarketplaceReelsSplitScreenVisualLayers({
           durationInFrames,
@@ -738,6 +758,7 @@ async function enqueueDesktopReelsComposition(input: {
           productName: input.source.product.productName,
           brand: input.source.product.brand,
           productCategory: input.source.product.productCategory,
+          headerHeightPercent: splitHeaderHeightPercent,
         })
       : [];
     const width = 1080;
@@ -745,9 +766,11 @@ async function enqueueDesktopReelsComposition(input: {
     const videoLayer = compositionMode === "video_ad_overlay"
       ? { x: 0, y: 0, width: 100, height: 100 }
       : { x: 0, y: 0, width: 50, height: 100 };
-    const splitImageLayer = marketplaceReelsSplitImageLayerGeometry(input.source.imageAspectRatio);
-    // The split poster viewport uses the source image's exact aspect ratio;
-    // the remaining height above it is reserved for product copy.
+    const splitImageLayer = marketplaceReelsSplitImageLayerGeometry(
+      input.source.imageAspectRatio,
+      splitHeaderHeightPercent,
+    );
+    // Keep the full image panel below the readable top banner and flush to the bottom edge.
     const imageLayer = compositionMode === "video_ad_overlay"
       ? {
           ...marketplaceReelsOverlayLayerGeometry({ position: overlayPosition, scalePercent: overlayScalePercent }),
