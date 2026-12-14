@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `19`
-- Updated (UTC): `2026-12-13T14:22:49.614472+00:00`
+- State generation: `21`
+- Updated (UTC): `2026-12-14T07:30:29.486898+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/feature/328-smartaihub-auto-review-creative-production/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
-- Latest recorded merged Main SHA: `00069aec91b2317aa7e860f5527feeb7bcc63cf4`
+- Latest recorded merged Main SHA: `ffd4c08039c81e13bc4ef020c1303b3e929e6a2b`
 - Outcome: `NOT_ACCEPTED`
 - Active section: `section-06-surreal-character-attraction`
-- Next action: Have an authenticated user verify no-affiliate Reel/Photo publishing and the selected tone in the workbench; then produce and inspect the remaining real rendered-video acceptance samples.
+- Next action: Have an authenticated user verify Visual Entertainment UI/story generation on the deployed N/A path, then produce and inspect the required playable creative samples.
 
 ## Sections
 
@@ -22,7 +22,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-03-fidelity-and-creative | checkpointed | — | — | 7a59a7149 | aa5c776e629c431919a565e0348fbc58a1fdad7f | Implement remaining SKU, scale, label and full-video claim/evidence scan cases. |
 | section-04-performance-and-dev-proof | checkpointed | — | — | dcbe2ade3a | aa5c776e629c431919a565e0348fbc58a1fdad7f | Continue open SPEC-328 acceptance requirements; start with rendered-video claim/evidence coverage (AC-05). |
 | section-05-entertainment-led-commerce | in_progress | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | — | — | Finish final focused checks, preserve unrelated dirty files, and obtain real private render evidence for the seven-format acceptance matrix before checkpointing. |
-| section-06-surreal-character-attraction | checkpointed | codex-section05-2026-12-13 | /mnt/SmartSpecDev/projects/SmartSpecPro | 00069aec91b2317aa7e860f5527feeb7bcc63cf4 | 00069aec91b2317aa7e860f5527feeb7bcc63cf4 | Have an authenticated user verify no-affiliate Reel/Photo publishing and the selected tone in the workbench; then produce and inspect the remaining real rendered-video acceptance samples. |
+| section-06-surreal-character-attraction | checkpointed | codex-visual-entertainment-ui-2026-12-14 | /mnt/SmartSpecDev/projects/SmartSpecPro | ffd4c08039c81e13bc4ef020c1303b3e929e6a2b | ffd4c08039c81e13bc4ef020c1303b3e929e6a2b | Have an authenticated user verify Visual Entertainment UI/story generation on the deployed N/A path, then produce and inspect the required playable creative samples. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
@@ -42,6 +42,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 2. Check current Git HEAD, actual commits, worktree ownership and PR merge status.
 3. Recover any committed-but-unrecorded or merged-but-unrecorded work before replaying.
 4. Continue the next incomplete step; do not reset dirty files or re-open merged PRs.
+
 ## 2026-12-13 — concept confirmation and auto-continuation follow-up
 
 - Source baseline before this follow-up: `8aebac646d4183cf5c223a743a9a4da8556d7e43`.
@@ -84,3 +85,13 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Focused no-affiliate UI tests passed (2/2); both Reel and Photo Post service suites passed. The wider three-file run had 82 passing tests and two pre-existing UI overlay-composition expectation failures unrelated to affiliate publishing. `git diff --check` passed.
 - Integrated source: `00069aec91b2317aa7e860f5527feeb7bcc63cf4`. Deployed to `legacy-debian-dev` as release `smartspec-web-00069aec91b2317aa7e860f5527feeb7bcc63cf4-ad85f72c8e11`; receipt `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-00069aec91b2317aa7e860f5527feeb7bcc63cf4-ad85f72c8e11-951.json`. Controller reported `DEPLOYED_VERIFIED`; web and Node worker run the integrated revision and health is HTTP 200. Public Auto Review route and delivered JS bundle returned HTTP 200 and contain the no-affiliate selector and copy.
 - Authenticated end-to-end publish verification is pending; refresh the workbench before trying the deployed UI.
+
+
+## 2026-12-14 — Visual Entertainment UI and story-first prompts
+
+- Replaced the visible review-format controls with open-ended Creative Formats and Narrative Dynamics guidance in Visual Entertainment; story, emotion, presets, and character controls now use mode-specific copy and payloads.
+- The planner and staged prompt router now prioritize Visual Entertainment story intent, keep product presence optional, support model-created and Drama Universe characters, and avoid fixed event or twist counts.
+- Integrated source: `ffd4c08039c81e13bc4ef020c1303b3e929e6a2b`. Deployed to `legacy-debian-dev` as release `smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268`; receipt `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json`.
+- TypeScript syntax transpile passed for 7 source files; `git diff --check` passed. No automated tests, authenticated UI flow, or provider-generated creative sample review was run.
+- Runtime controller reported `DEPLOYED_VERIFIED`; web and Node worker report revision `ffd4c08039c81e13bc4ef020c1303b3e929e6a2b`, service health is HTTP 200, and public `/health` and `/` returned HTTP 200.
+- Authenticated UI/story verification and the playable creative sample matrix remain pending; keep SPEC acceptance partial.
