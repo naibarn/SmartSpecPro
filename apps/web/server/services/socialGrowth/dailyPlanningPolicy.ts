@@ -20,6 +20,10 @@ type ProductInput = {
   recommendation: string;
   suitability: string;
   matchingPageTerms?: string[];
+  productionSignal?: {
+    matchedTermPostOccurrences: number;
+    terms: Array<{ term: string; postCount: number }>;
+  };
   control?: { state?: string };
   catalogStatus?: string | null;
   lastActivityAt?: string | null;
@@ -417,8 +421,13 @@ function eligibleProducts(products: ProductInput[]) {
         value === "strong_match" ? 0 : value === "possible_match" ? 1 : 2;
       const freshness = (value: string | null | undefined) =>
         value ? Date.parse(value) : 0;
+      const productionEvidence = (product: ProductInput) =>
+        product.productionSignal?.matchedTermPostOccurrences ?? 0;
       return (
         suitability(left.suitability) - suitability(right.suitability) ||
+        productionEvidence(right) - productionEvidence(left) ||
+        (right.matchingPageTerms?.length ?? 0) -
+          (left.matchingPageTerms?.length ?? 0) ||
         freshness(left.lastActivityAt) - freshness(right.lastActivityAt) ||
         left.productId.localeCompare(right.productId)
       );

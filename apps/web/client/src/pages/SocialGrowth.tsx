@@ -699,14 +699,18 @@ export default function SocialGrowth() {
     });
 
   const dailyPlan = dailyPlanQuery.data;
-  const planActions = dailyPlan?.actions ?? [];
+  const rawPlanActions = dailyPlan?.actions ?? [];
   const isDailyPlanProductTarget = (
-    action: (typeof planActions)[number]
+    action: (typeof rawPlanActions)[number]
   ) => Boolean(action.productId) && (
-    action.actionType === "continue_existing_work" ||
+    (action.actionType === "continue_existing_work" &&
+      ["continue_existing_work", "reconcile_existing_work"].includes(action.contentObjective)) ||
     (action.actionType === "create_content" &&
-      !["product_free_growth_content", "coverage_gap"].includes(action.contentObjective))
+      ["new_product_test", "product_angle_rotation"].includes(action.contentObjective))
   );
+  // Cached plans created before product-only planning may still contain filler
+  // rows. Never present those as slots in the current daily target.
+  const planActions = rawPlanActions.filter(isDailyPlanProductTarget);
   const isDailyPlanActionApprovable = (
     action: (typeof planActions)[number]
   ) => {

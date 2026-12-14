@@ -1288,6 +1288,24 @@ describe("Social Growth page", () => {
   });
 
   it("shows daily actions with separate planned and ready-to-publish coverage", () => {
+    const currentPlan = apiState.dailyPlanQuery();
+    apiState.dailyPlanQuery.mockReturnValue({
+      ...currentPlan,
+      data: {
+        ...currentPlan.data,
+        actions: [
+          apiState.planAction,
+          {
+            ...apiState.planAction,
+            id: "legacy-filler",
+            productId: null,
+            productName: "Legacy filler",
+            contentObjective: "product_free_growth_content",
+            contentKeywords: [],
+          },
+        ],
+      },
+    });
     render(<SocialGrowth />);
     selectGrowthTab("growth.tabs.plan");
 
@@ -1299,6 +1317,7 @@ describe("Social Growth page", () => {
     expect(
       screen.getByText("growth.dailyPlan.actionState.recommended")
     ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Legacy filler" })).toBeNull();
   });
 
   it("selects an Auto Review action by clicking its product in the plan row", () => {

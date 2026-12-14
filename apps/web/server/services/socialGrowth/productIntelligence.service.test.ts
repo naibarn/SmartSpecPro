@@ -325,6 +325,55 @@ describe("Social Growth product intelligence service", () => {
     );
   });
 
+  it("matches products from hashtags observed in published Page captions without claiming audience interest", async () => {
+    mocks.getPage.mockResolvedValue({
+      ...page,
+      pageKeywords: {
+        topHashtags: [{ keyword: "#สบู่เหลวเด็ก", postCount: 5 }],
+        terms: [{
+          id: "publishing_hashtag:สบู่เหลวเด็ก",
+          keyword: "#สบู่เหลวเด็ก",
+          normalizedKeyword: "สบู่เหลวเด็ก",
+          kind: "hashtag",
+          termType: "publishing_hashtag",
+          source: "caption_hashtag",
+          postCount: 5,
+          agePerformance: [],
+          agePerformanceByContentType: [],
+        }],
+      },
+    });
+    const db = createDb([[
+      {
+        id: "baby-wash",
+        productName: "สบู่เหลวเด็ก สูตรอ่อนโยน",
+        productCategory: "Baby care",
+        brand: "Kodomo",
+        status: "active",
+        updatedAt: new Date("2026-12-13T10:00:00.000Z"),
+      },
+    ], [], []]);
+    mocks.getDb.mockReturnValue(db);
+
+    const result = await listSocialGrowthProductOpportunities({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+    });
+
+    expect(result[0]).toEqual(expect.objectContaining({
+      productId: "baby-wash",
+      suitability: "strong_match",
+      recommendation: "try_new_product",
+      matchingPageTerms: ["สบู่เหลวเด็ก"],
+      productionSignal: {
+        matchedTermPostOccurrences: 5,
+        terms: [{ term: "#สบู่เหลวเด็ก", postCount: 5 }],
+      },
+      audienceInterest: { status: "unknown", source: null },
+    }));
+  });
+
   it("uses CSV hashtag performance in Page keyword research with declared strategy", async () => {
     const researchPage = {
       ...page,

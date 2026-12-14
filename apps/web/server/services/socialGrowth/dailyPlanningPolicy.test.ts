@@ -190,6 +190,65 @@ describe("social growth daily planning policy", () => {
     expect(new Set(actions.map(action => action.contentAngle)).size).toBe(5);
   });
 
+  it("prioritizes products supported by stronger observed Page production signals", () => {
+    if (!policy.buildSocialGrowthDailyActionDrafts) return;
+    const actions = policy.buildSocialGrowthDailyActionDrafts({
+      pageId: 10,
+      pageName: "Page A",
+      timezone: "Asia/Bangkok",
+      coverage: [{
+        date: "2026-12-14",
+        planned: 0,
+        production: 0,
+        scheduledVerified: 0,
+        scheduledUnverified: 0,
+        readyToPublish: 0,
+        videoReady: 0,
+        published: 0,
+        missing: 1,
+        unknown: 0,
+      }],
+      products: [
+        {
+          productId: "a-weak-signal",
+          productName: "Weakly matched item",
+          pageState: "new_to_page",
+          recommendation: "try_new_product",
+          suitability: "strong_match",
+          matchingPageTerms: ["เด็ก"],
+          productionSignal: {
+            matchedTermPostOccurrences: 2,
+            terms: [{ term: "เด็ก", postCount: 2 }],
+          },
+        },
+        {
+          productId: "z-strong-signal",
+          productName: "Frequently covered item",
+          pageState: "new_to_page",
+          recommendation: "try_new_product",
+          suitability: "strong_match",
+          matchingPageTerms: ["แชมพูเด็ก", "สบู่เหลวเด็ก"],
+          productionSignal: {
+            matchedTermPostOccurrences: 49,
+            terms: [
+              { term: "แชมพูเด็ก", postCount: 37 },
+              { term: "สบู่เหลวเด็ก", postCount: 12 },
+            ],
+          },
+        },
+      ],
+      existingWork: [],
+      modeDistribution: {},
+      recentContent: [],
+      keywordsByProduct: {},
+      analyticsFreshness: "fresh",
+      targetPostsPerDay: 1,
+    });
+
+    expect(actions).toHaveLength(1);
+    expect(actions[0]?.productId).toBe("z-strong-signal");
+  });
+
   it("links existing production work instead of proposing a duplicate", () => {
     expect(typeof policy.buildSocialGrowthDailyActionDrafts).toBe("function");
     if (!policy.buildSocialGrowthDailyActionDrafts) return;

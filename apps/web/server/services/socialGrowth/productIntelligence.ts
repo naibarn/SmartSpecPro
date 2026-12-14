@@ -529,8 +529,11 @@ export async function listSocialGrowthProductOpportunities(input: {
   ];
   const pageTerms = page.pageKeywords.terms.filter(
     term =>
-      term.termType === "content_topic" &&
-      term.source === "verified_content_keyword"
+      (term.termType === "content_topic" &&
+        term.source === "verified_content_keyword") ||
+      (term.termType === "publishing_hashtag" &&
+        term.source === "caption_hashtag" &&
+        term.postCount > 0)
   );
   const trackedRows = products.length
     ? await db
