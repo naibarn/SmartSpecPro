@@ -79,7 +79,8 @@ export function limitProductTargetActionRows<T extends ProductTargetActionRow>(
   targetPostsPerDay: number | null,
 ) {
   const eligible = rows.filter(isProductTargetAction);
-  if (targetPostsPerDay === null) return eligible;
+  const plannedRows = eligible.filter(row => row.state !== "skipped");
+  if (targetPostsPerDay === null) return plannedRows;
 
   const target = Math.max(0, Math.floor(targetPostsPerDay));
   const rowsByDate = new Map<string, T[]>();
@@ -91,9 +92,9 @@ export function limitProductTargetActionRows<T extends ProductTargetActionRow>(
 
   const includedIds = new Set<string>();
   for (const dayRows of rowsByDate.values()) {
-    const committed = dayRows.filter(
-      row => row.state !== "recommended" && row.state !== "skipped"
-    );
+    const committed = dayRows
+      .filter(row => row.state !== "recommended" && row.state !== "skipped")
+      .sort((left, right) => createdAtMs(left.createdAt) - createdAtMs(right.createdAt));
     const recommendations = dayRows
       .filter(row => row.state === "recommended")
       .sort((left, right) => {
@@ -102,14 +103,14 @@ export function limitProductTargetActionRows<T extends ProductTargetActionRow>(
         return priority(left) - priority(right) ||
           createdAtMs(left.createdAt) - createdAtMs(right.createdAt);
       });
-    const skipped = dayRows.filter(row => row.state === "skipped");
-    const remainingSlots = Math.max(0, target - committed.length);
-    for (const row of [...committed, ...recommendations.slice(0, remainingSlots), ...skipped]) {
+    const visibleCommitted = committed.slice(0, target);
+    const remainingSlots = Math.max(0, target - visibleCommitted.length);
+    for (const row of [...visibleCommitted, ...recommendations.slice(0, remainingSlots)]) {
       includedIds.add(row.id);
     }
   }
 
-  return eligible.filter(row => includedIds.has(row.id));
+  return plannedRows.filter(row => includedIds.has(row.id));
 }
 
 type RecentContentInput = {

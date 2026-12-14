@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import SocialGrowth from "../SocialGrowth";
@@ -1512,18 +1512,41 @@ describe("Social Growth page", () => {
     );
   });
 
-  it("opens the existing Auto Review setup with the accepted action reference", () => {
-    apiState.planAction.state = "accepted";
+  it("saves the selected creative direction before opening Auto Review", async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    apiState.updateDailyActionMutation.mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync,
+      isPending: false,
+      isError: false,
+    });
     render(<SocialGrowth />);
     selectGrowthTab("growth.tabs.plan");
 
     fireEvent.click(
-      screen.getByRole("button", { name: "growth.dailyPlan.prepareAutoReview" })
+      screen.getByRole("button", {
+        name: "growth.dailyPlan.saveAndPrepareAutoReview",
+      })
     );
 
-    expect(apiState.setLocation).toHaveBeenCalledWith(
-      "/marketplace/auto-review/new/product-1?socialGrowthActionId=00000000-0000-4000-8000-000000000001"
-    );
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actionId: "00000000-0000-4000-8000-000000000001",
+          decision: "overridden",
+          override: expect.objectContaining({
+            creativeDirection: expect.objectContaining({
+              autoReviewContentMode: "product_review",
+              autoReviewTone: "warm_honest",
+              characterReferences: ["character-123", "reference-456"],
+            }),
+          }),
+        })
+      );
+      expect(apiState.setLocation).toHaveBeenCalledWith(
+        "/marketplace/auto-review/new/product-1?socialGrowthActionId=00000000-0000-4000-8000-000000000001"
+      );
+    });
   });
 
   it("opens linked Auto Review jobs and Social Publishing from an existing action", () => {

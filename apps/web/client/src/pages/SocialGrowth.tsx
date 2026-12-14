@@ -1213,7 +1213,7 @@ export default function SocialGrowth() {
     });
   }
 
-  function updateDailyAction(
+  function buildDailyActionUpdateInput(
     decision:
       | "accepted"
       | "overridden"
@@ -1221,10 +1221,10 @@ export default function SocialGrowth() {
       | "snoozed"
       | "continue_existing_work"
       | "completed"
-  ) {
-    if (!selectedPlanAction) return;
+  ): Parameters<typeof updateDailyActionMutation.mutate>[0] | null {
+    if (!selectedPlanAction) return null;
     setDailyPlanMessage("");
-    updateDailyActionMutation.mutate({
+    return {
       actionId: selectedPlanAction.id,
       requestId: window.crypto.randomUUID(),
       decision,
@@ -1265,7 +1265,43 @@ export default function SocialGrowth() {
             },
           }
         : {}),
-    });
+    };
+  }
+
+  function updateDailyAction(
+    decision:
+      | "accepted"
+      | "overridden"
+      | "skipped"
+      | "snoozed"
+      | "continue_existing_work"
+      | "completed"
+  ) {
+    const input = buildDailyActionUpdateInput(decision);
+    if (input) updateDailyActionMutation.mutate(input);
+  }
+
+  async function saveAndPrepareAutoReview() {
+    if (
+      !selectedPlanAction?.productId ||
+      !selectedAutoReviewContextQuery.data ||
+      !["recommended", "accepted", "overridden"].includes(selectedPlanAction.state)
+    ) return;
+
+    const decision = selectedPlanAction.state === "overridden"
+      ? "accepted"
+      : "overridden";
+    const input = buildDailyActionUpdateInput(decision);
+    if (!input) return;
+
+    try {
+      await updateDailyActionMutation.mutateAsync(input);
+      setLocation(
+        `/marketplace/auto-review/new/${encodeURIComponent(selectedPlanAction.productId)}?socialGrowthActionId=${encodeURIComponent(selectedPlanAction.id)}`
+      );
+    } catch {
+      // The mutation reports a localized error; keep the user on this form.
+    }
   }
 
   const title = t("growth.title");
@@ -4478,38 +4514,7 @@ export default function SocialGrowth() {
                                         !selectedPlanAction.productId
                                       )
                                         return null;
-                                      const accepted = [
-                                        "accepted",
-                                        "overridden",
-                                      ].includes(selectedPlanAction.state);
-                                      return (
-                                        <VStack gap={1}>
-                                          <Button
-                                            label={t(
-                                              "growth.dailyPlan.prepareAutoReview"
-                                            )}
-                                            variant="primary"
-                                            isDisabled={
-                                              !accepted ||
-                                              selectedAutoReviewContextQuery.isFetching ||
-                                              selectedAutoReviewContextQuery.isError ||
-                                              !selectedAutoReviewContextQuery.data
-                                            }
-                                            onClick={() =>
-                                              setLocation(
-                                                `/marketplace/auto-review/new/${encodeURIComponent(selectedPlanAction.productId!)}?socialGrowthActionId=${encodeURIComponent(selectedPlanAction.id)}`
-                                              )
-                                            }
-                                          />
-                                          {!accepted ? (
-                                            <Text type="supporting">
-                                              {t(
-                                                "growth.dailyPlan.acceptBeforePrepare"
-                                              )}
-                                            </Text>
-                                          ) : null}
-                                        </VStack>
-                                      );
+                                      return null;
                                     })()}
                                     {selectedPlanAction.sourceRefs.some(
                                       ref => ref.sourceType === "social_post"
@@ -4648,6 +4653,25 @@ export default function SocialGrowth() {
                                       />
                                     </Grid>
                                     <HStack gap={2} wrap="wrap">
+                                      <Button
+                                        label={t(
+                                          "growth.dailyPlan.saveAndPrepareAutoReview"
+                                        )}
+                                        variant="primary"
+                                        isLoading={updateDailyActionMutation.isPending}
+                                        isDisabled={
+                                          selectedPlanAction.actionType !== "create_content" ||
+                                          !selectedPlanAction.productId ||
+                                          !["recommended", "accepted", "overridden"].includes(selectedPlanAction.state) ||
+                                          selectedAutoReviewContextQuery.isFetching ||
+                                          selectedAutoReviewContextQuery.isError ||
+                                          !selectedAutoReviewContextQuery.data ||
+                                          updateDailyActionMutation.isPending
+                                        }
+                                        onClick={() => {
+                                          void saveAndPrepareAutoReview();
+                                        }}
+                                      />
                                       <Button
                                         label={t("growth.dailyPlan.accept")}
                                         variant="primary"

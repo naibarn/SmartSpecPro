@@ -775,6 +775,47 @@ describe("social growth daily planning policy", () => {
     ]);
   });
 
+  it("keeps the visible daily plan at its target when accepted and skipped rows overlap recommendations", () => {
+    if (!policy.limitProductTargetActionRows) return;
+    const actions = policy.limitProductTargetActionRows([
+      {
+        id: "accepted-work",
+        localDate: "2026-12-14",
+        actionType: "continue_existing_work",
+        state: "accepted",
+        productId: "product-work",
+        contentObjective: "continue_existing_work",
+        createdAt: new Date("2026-12-14T08:00:00.000Z"),
+      },
+      ...[1, 2, 3, 4, 5].map(index => ({
+        id: `product-${index}`,
+        localDate: "2026-12-14",
+        actionType: "create_content",
+        state: "recommended",
+        productId: `product-${index}`,
+        contentObjective: "product_angle_rotation",
+        createdAt: new Date(`2026-12-14T0${index}:00:00.000Z`),
+      })),
+      {
+        id: "skipped",
+        localDate: "2026-12-14",
+        actionType: "create_content",
+        state: "skipped",
+        productId: "product-skipped",
+        contentObjective: "new_product_test",
+        createdAt: new Date("2026-12-14T09:00:00.000Z"),
+      },
+    ], 5);
+
+    expect(actions.map(action => action.id)).toEqual([
+      "accepted-work",
+      "product-1",
+      "product-2",
+      "product-3",
+      "product-4",
+    ]);
+  });
+
   it("tops up a day to the configured product count without subtracting post history", () => {
     if (!policy.buildSocialGrowthDailyActionDrafts) return;
     const products = Array.from({ length: 10 }, (_, index) => ({

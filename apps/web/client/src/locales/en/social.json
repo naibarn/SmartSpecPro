@@ -857,6 +857,7 @@
   "growth.dailyPlan.linkedWork": "Linked work: {{refs}}",
   "growth.dailyPlan.noLinkedWork": "No confirmed Job or post is linked to this action.",
   "growth.dailyPlan.prepareAutoReview": "Prepare in Auto Review",
+  "growth.dailyPlan.saveAndPrepareAutoReview": "Save choices and continue to Auto Review",
   "growth.dailyPlan.openExistingAutoReview": "Open existing Auto Review job",
   "growth.dailyPlan.openAutoReviewJobs": "Review Auto Review jobs",
   "growth.dailyPlan.openPublishing": "Open Social Publishing",

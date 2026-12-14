@@ -857,6 +857,7 @@
   "growth.dailyPlan.linkedWork": "งานที่เชื่อมโยง: {{refs}}",
   "growth.dailyPlan.noLinkedWork": "ยังไม่มี Job หรือโพสต์ที่ยืนยันว่าเชื่อมกับรายการนี้",
   "growth.dailyPlan.prepareAutoReview": "เตรียมงานใน Auto Review",
+  "growth.dailyPlan.saveAndPrepareAutoReview": "บันทึกตัวเลือกแล้วไป Auto Review",
   "growth.dailyPlan.openExistingAutoReview": "เปิดงาน Auto Review เดิม",
   "growth.dailyPlan.openAutoReviewJobs": "ตรวจงาน Auto Review",
   "growth.dailyPlan.openPublishing": "เปิดหน้าจัดการโพสต์",
