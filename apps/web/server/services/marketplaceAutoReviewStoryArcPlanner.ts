@@ -426,12 +426,29 @@ function normalizeStagedSupportingBeatInputs(params: {
   beats: StagedSupportingBeat[];
   castInShot?: string[];
   droppedAmbiguousBeatCount: number;
+  droppedNonSupportingCastIds: string[];
 } {
   const supportIds = new Set(
     selectStagedSupportingCast(params.cast).map(member => member.castId)
   );
+  const knownCastIds = new Set(params.cast.map(member => member.castId));
   const explicitBeats = params.beats.filter(
     (beat): beat is StagedSupportingBeat => typeof beat !== "string"
+  );
+  const droppedNonSupportingCastIds = Array.from(
+    new Set(
+      explicitBeats
+        .filter(
+          beat => knownCastIds.has(beat.castId) && !supportIds.has(beat.castId)
+        )
+        .map(beat => beat.castId)
+    )
+  );
+  // Leads can appear in castInShot, but supportingBeats are reserved for the
+  // non-speaking tier. A misclassified lead beat should not invalidate the
+  // entire story draft; unknown cast IDs remain intact for roster validation.
+  const validExplicitBeats = explicitBeats.filter(
+    beat => !knownCastIds.has(beat.castId) || supportIds.has(beat.castId)
   );
   const shorthandActions = params.beats
     .filter((beat): beat is string => typeof beat === "string")
@@ -485,7 +502,7 @@ function normalizeStagedSupportingBeatInputs(params: {
   const canMapByShotOrder =
     shorthandActions.length > 0 &&
     shorthandActions.length === unassignedVisibleSupportIds.length;
-  const beats = [...explicitBeats];
+  const beats = [...validExplicitBeats];
   if (canMapByShotOrder) {
     shorthandActions.forEach((action, index) => {
       const castId = unassignedVisibleSupportIds[index];
@@ -510,6 +527,7 @@ function normalizeStagedSupportingBeatInputs(params: {
     beats,
     ...(normalizedCastInShot ? { castInShot: normalizedCastInShot } : {}),
     droppedAmbiguousBeatCount,
+    droppedNonSupportingCastIds,
   };
 }
 
@@ -3242,6 +3260,16 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
               runId: input.runId,
               shotId,
               droppedBeatCount: normalizedSupporting.droppedAmbiguousBeatCount,
+            }
+          );
+        }
+        if (normalizedSupporting.droppedNonSupportingCastIds.length > 0) {
+          console.warn(
+            "[generateStagedStoryArcPlanWithLLM] omitted supporting beats assigned to lead cast",
+            {
+              runId: input.runId,
+              shotId,
+              castIds: normalizedSupporting.droppedNonSupportingCastIds,
             }
           );
         }
