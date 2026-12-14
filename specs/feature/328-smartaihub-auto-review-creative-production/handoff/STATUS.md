@@ -5,8 +5,8 @@
 - Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 25 unresolved of 25
-- Next action: Have an authenticated user generate and inspect a Visual Entertainment story; then continue the playable creative acceptance matrix.
-- Manifest generation: 29
+- Next action: Hard reload the deployed Visual Entertainment setup, generate an authenticated story, and inspect the story-first output and playable creative sample.
+- Manifest generation: 31
 
 ## Source-declared status and relationship claims
 

@@ -103,3 +103,10 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Integrated source: `eedb99cc149a14d51b0fd652db379fced7e5ca71`. Deployed to `legacy-debian-dev` as release `smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5`; receipt `/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json`.
 - TypeScript syntax transpile passed for three files; `git diff --check` passed. No automated tests or authenticated UI/story run was performed. Controller reports `DEPLOYED_VERIFIED`, current canonical source, and HTTP 200 health; deployed JS chunks contain the new story-tone labels.
 - Authenticated UI review and generated creative samples remain pending; keep SPEC acceptance partial.
+
+## 2026-12-14 — Actual Visual Entertainment story guidance controls
+
+- The remaining UI gap was that Creative Formats and Narrative Dynamics were only described in static guidance, so users had no story-topic or format/dynamic inputs to pass to the planner.
+- Added visible optional topic/premise, Creative Format multi-select, Narrative Dynamics multi-select, and open-ended creative guidance fields. Their values flow through `additionalIdeaGuidance` into idea generation and staged story planning/redrafts. The planner treats them as optional inspiration and can change direction without a fixed event or twist count.
+- Integrated as `f53aeffaa996c0adc768db2accd68c46f942d9dc`; deployed to `legacy-debian-dev` as generation 982. The delivered client asset contains the controls and the health endpoint returns HTTP 200.
+- Authenticated generated-story and playable-sample inspection remain pending; keep acceptance partial.
