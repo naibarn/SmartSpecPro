@@ -103,7 +103,8 @@ function AffiliateLinkRow(props: { url: string; index: number }) {
 }
 
 function captionSourceOptions(
-  state: StagedReviewState | undefined
+  state: StagedReviewState | undefined,
+  preferStoryImages = false
 ): CaptionSourceOption[] {
   const productImages = (state?.referenceManifest ?? [])
     .filter(
@@ -126,7 +127,9 @@ function captionSourceOptions(
       sourceType: "shot" as const,
       shotId: shot.shotId,
     }));
-  return [...productImages, ...shotImages];
+  return preferStoryImages
+    ? [...shotImages, ...productImages]
+    : [...productImages, ...shotImages];
 }
 
 export function StagedSocialCaptionComposer(props: {
@@ -143,9 +146,13 @@ export function StagedSocialCaptionComposer(props: {
     useState<SocialPostAspectRatio>("4:5");
   const hasChosenAspectRatio = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const contentMode = props.state?.storyPlan?.contentMode ?? "product_review";
+  const storyFocused =
+    contentMode === "visual_entertainment" ||
+    contentMode === "tips_knowledge_commerce";
   const sourceOptions = useMemo(
-    () => captionSourceOptions(props.state ?? undefined),
-    [props.state?.referenceManifest, props.state?.shots]
+    () => captionSourceOptions(props.state ?? undefined, storyFocused),
+    [props.state?.referenceManifest, props.state?.shots, storyFocused]
   );
   const selectedOption = sourceOptions.find(
     option => option.value === selectedSource
@@ -374,12 +381,15 @@ export function StagedSocialCaptionComposer(props: {
         ? `product:${saved.referenceIndex}`
         : `shot:${saved.shotId}`
       : "";
+    const canReuseSavedSource =
+      !storyFocused || saved?.sourceType === "shot";
     setSelectedSource(
-      sourceOptions.some(option => option.value === savedSource)
+      canReuseSavedSource &&
+        sourceOptions.some(option => option.value === savedSource)
         ? savedSource
         : (sourceOptions[0]?.value ?? "")
     );
-  }, [props.state?.socialCaption, selectedSource, sourceOptions]);
+  }, [props.state?.socialCaption, selectedSource, sourceOptions, storyFocused]);
 
   useEffect(() => {
     if (
@@ -521,33 +531,44 @@ export function StagedSocialCaptionComposer(props: {
     <Card>
       <VStack gap={3}>
         <MarketplaceAutoReviewContentModeNotice
-          contentMode={props.state.storyPlan?.contentMode ?? "product_review"}
+          contentMode={contentMode}
           tone={props.state.reviewTone}
         />
         <Heading level={3}>Caption สำหรับโพสต์โซเชียล</Heading>
         <Text type="supporting" color="secondary">
-          ส่งรายละเอียดสินค้าและภาพที่เลือกให้ Skill สร้าง Caption พร้อม Hashtag
-          ที่ได้รับความนิยมและเกี่ยวข้อง สูงสุด 5 รายการ
+          {contentMode === "visual_entertainment"
+            ? "ใช้เรื่องย่อ ตัวละคร เหตุการณ์ และภาพฉากที่เลือก เพื่อสร้าง Caption กับ Hashtag ที่เกี่ยวกับเนื้อเรื่อง"
+            : contentMode === "tips_knowledge_commerce"
+              ? "ใช้หัวข้อความรู้ ประเด็นสำคัญ และภาพที่เลือก เพื่อสร้าง Caption กับ Hashtag ที่ตรงกับสิ่งที่ผู้ชมจะได้เรียนรู้"
+              : "ส่งรายละเอียดสินค้าและภาพที่เลือกให้ Skill สร้าง Caption พร้อม Hashtag ที่เกี่ยวข้อง สูงสุด 5 รายการ"}
         </Text>
         <Selector
-          label="ภาพต้นทางสำหรับสร้าง Caption"
+          label={
+            storyFocused
+              ? "ภาพอ้างอิงสำหรับสร้าง Caption"
+              : "ภาพต้นทางสำหรับสร้าง Caption"
+          }
           options={sourceOptions.map(option => ({
             value: option.value,
             label: option.label,
           }))}
           value={selectedSource}
           onChange={setSelectedSource}
-          placeholder="เลือกภาพสินค้า หรือภาพเริ่มต้นของช็อต"
+          placeholder={
+            storyFocused
+              ? "เลือกภาพเริ่มต้นของช็อต หรือภาพอ้างอิง"
+              : "เลือกภาพสินค้า หรือภาพเริ่มต้นของช็อต"
+          }
           hasSearch={sourceOptions.length > 8}
-          searchPlaceholder="ค้นหารูปสินค้าหรือช็อต"
-          emptyText="ยังไม่มีภาพสินค้า"
+          searchPlaceholder="ค้นหาภาพอ้างอิงหรือช็อต"
+          emptyText="ยังไม่มีภาพอ้างอิง"
           isDisabled={sourceOptions.length === 0 || activeCaptionJob}
           width="100%"
         />
         {sourceOptions.length === 0 ? (
           <Text type="supporting" color="secondary">
-            ยังไม่มีภาพสินค้า หรือภาพเริ่มต้นของช็อตที่พร้อมใช้
-            กรุณาเพิ่มภาพสินค้า หรือสร้างภาพของช็อตก่อน
+            ยังไม่มีภาพอ้างอิงหรือภาพเริ่มต้นของช็อตที่พร้อมใช้
+            กรุณาเพิ่มภาพอ้างอิง หรือสร้างภาพของช็อตก่อน
           </Text>
         ) : null}
         <HStack hAlign="end" wrap="wrap">

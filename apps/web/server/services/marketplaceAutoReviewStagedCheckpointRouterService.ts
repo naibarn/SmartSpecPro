@@ -5773,41 +5773,120 @@ function resolveStagedSocialCaptionContext(
   const selectedConcept = conceptOptions.find(
     concept => stagedTextOrEmpty(concept.conceptId) === selectedConceptId
   );
-  const contentContext =
-    contentMode === "tips_knowledge_commerce"
+  const storyCharacters = (Array.isArray(base.customReferenceManifest)
+    ? base.customReferenceManifest
+    : [])
+    .map(record)
+    .filter(item => item.active === true && item.role === "character")
+    .map(item =>
+      stagedTextOrEmpty(item.characterName) || stagedTextOrEmpty(item.label)
+    )
+    .filter(Boolean)
+    .slice(0, 8);
+  const creativeMetadata = record(plan.creativeMetadata);
+  const textList = (value: unknown): string[] => {
+    const values = Array.isArray(value)
+      ? value
+      : typeof value === "string"
+        ? value.split(/[,;\n]/u)
+        : [];
+    return values
+      .filter((item): item is string => typeof item === "string")
+      .map(item => item.trim().slice(0, 240))
+      .filter(Boolean)
+      .slice(0, 12);
+  };
+  const visualEntertainmentContext = {
+    contentMode,
+    ...(stagedTextOrEmpty(selectedConcept?.title) || stagedTextOrEmpty(plan.title)
       ? {
-          contentMode,
-          tipsKnowledge: normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
-            plan.tipsKnowledge ?? anchors.tipsKnowledge
-          ),
-          ...(stagedTextOrEmpty(selectedConcept?.title)
-            ? {
-                selectedTopicTitle: stagedTextOrEmpty(
-                  selectedConcept?.title
-                ).slice(0, 240),
-              }
-            : {}),
-          ...(stagedTextOrEmpty(selectedConcept?.storySummary) ||
-          stagedTextOrEmpty(plan.storySummary)
-            ? {
-                selectedTopicSummary: (
-                  stagedTextOrEmpty(selectedConcept?.storySummary) ||
-                  stagedTextOrEmpty(plan.storySummary)
-                ).slice(0, 1200),
-              }
-            : {}),
-          ...(stagedTextOrEmpty(anchors.pageDna)
-            ? { pageDna: stagedTextOrEmpty(anchors.pageDna).slice(0, 2400) }
-            : {}),
-          ...(stagedTextOrEmpty(anchors.targetAudience)
-            ? {
-                targetAudience: stagedTextOrEmpty(
-                  anchors.targetAudience
-                ).slice(0, 1200),
-              }
-            : {}),
+          storyTitle: (
+            stagedTextOrEmpty(selectedConcept?.title) ||
+            stagedTextOrEmpty(plan.title)
+          ).slice(0, 240),
         }
-      : undefined;
+      : {}),
+    ...(stagedTextOrEmpty(selectedConcept?.storySummary) ||
+    stagedTextOrEmpty(plan.storySummary)
+      ? {
+          storySummary: (
+            stagedTextOrEmpty(selectedConcept?.storySummary) ||
+            stagedTextOrEmpty(plan.storySummary)
+          ).slice(0, 1600),
+        }
+      : {}),
+    ...(stagedTextOrEmpty(selectedConcept?.angle)
+      ? { storyAngle: stagedTextOrEmpty(selectedConcept?.angle).slice(0, 500) }
+      : {}),
+    ...(stagedTextOrEmpty(selectedConcept?.storyDraft)
+      ? { storyDraft: stagedTextOrEmpty(selectedConcept?.storyDraft).slice(0, 1800) }
+      : {}),
+    creativeFormats: [
+      stagedTextOrEmpty(creativeMetadata.creativeFormat),
+      stagedTextOrEmpty(creativeMetadata.visualEntertainmentFormat),
+    ].filter(Boolean).slice(0, 4),
+    narrativeDynamics: textList(creativeMetadata.narrativeDynamics),
+    visualEvents: [
+      ...textList(creativeMetadata.visualEventTypes),
+      ...textList(creativeMetadata.visualEvents),
+    ].slice(0, 12),
+    ...(storyCharacters.length > 0 ? { characters: storyCharacters } : {}),
+    storyBeats: (Array.isArray(plan.shots) ? plan.shots : [])
+      .slice(0, 8)
+      .map((value: unknown) => {
+        const shot = record(value);
+        return [
+          stagedTextOrEmpty(shot.title),
+          stagedTextOrEmpty(shot.storySummary) ||
+            stagedTextOrEmpty(shot.visualSummary),
+          stagedTextOrEmpty(shot.dialogue),
+        ]
+          .filter(Boolean)
+          .join(" — ")
+          .slice(0, 360);
+      })
+      .filter(Boolean),
+  };
+  const tipsKnowledgeContext = {
+    contentMode,
+    tipsKnowledge: normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
+      plan.tipsKnowledge ?? anchors.tipsKnowledge
+    ),
+    ...(stagedTextOrEmpty(selectedConcept?.title)
+      ? {
+          selectedTopicTitle: stagedTextOrEmpty(selectedConcept?.title).slice(
+            0,
+            240
+          ),
+        }
+      : {}),
+    ...(stagedTextOrEmpty(selectedConcept?.storySummary) ||
+    stagedTextOrEmpty(plan.storySummary)
+      ? {
+          selectedTopicSummary: (
+            stagedTextOrEmpty(selectedConcept?.storySummary) ||
+            stagedTextOrEmpty(plan.storySummary)
+          ).slice(0, 1200),
+        }
+      : {}),
+    ...(stagedTextOrEmpty(anchors.pageDna)
+      ? { pageDna: stagedTextOrEmpty(anchors.pageDna).slice(0, 2400) }
+      : {}),
+    ...(stagedTextOrEmpty(anchors.targetAudience)
+      ? {
+          targetAudience: stagedTextOrEmpty(anchors.targetAudience).slice(
+            0,
+            1200
+          ),
+        }
+      : {}),
+  };
+  const contentContext =
+    contentMode === "visual_entertainment"
+      ? visualEntertainmentContext
+      : contentMode === "tips_knowledge_commerce"
+        ? tipsKnowledgeContext
+        : undefined;
 
   let source: {
     type: "product" | "shot";
