@@ -11,7 +11,11 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack, VStack } from "@astryxdesign/core/Layout";
 import { Selector } from "@astryxdesign/core/Selector";
-import { Table } from "@astryxdesign/core/Table";
+import {
+  Table,
+  useTableSortable,
+  useTableSortableState,
+} from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
@@ -1374,12 +1378,35 @@ export default function SocialGrowth() {
             )
             .join(" / ")
         : t("growth.performance.noMetric");
+    const metricSortValue = (
+      groups: Array<{
+        median: number | null;
+        period: string;
+        sampleCount: number;
+        coverage: number | null;
+      }>
+    ) => {
+      const available = groups.filter(group => group.median !== null);
+      return (
+        available.find(group => group.period.toLowerCase() === "lifetime")
+          ?.median ??
+        [...available].sort(
+          (left, right) =>
+            right.sampleCount - left.sampleCount ||
+            (right.coverage ?? 0) - (left.coverage ?? 0)
+        )[0]?.median ??
+        null
+      );
+    };
     return {
       hashtag: `#${cohort.hashtag}`,
-      posts: formatNumber(cohort.postCount),
+      posts: cohort.postCount,
       views: describe(cohort.metrics.views ?? []),
+      viewsSortValue: metricSortValue(cohort.metrics.views ?? []),
       follows: describe(cohort.metrics.follows ?? []),
+      followsSortValue: metricSortValue(cohort.metrics.follows ?? []),
       followRate: describe(cohort.followsPer1000Views),
+      followRateSortValue: metricSortValue(cohort.followsPer1000Views),
       contentTypes:
         cohort.contentTypeCohorts
           .map(
@@ -1389,6 +1416,14 @@ export default function SocialGrowth() {
           .join(" / ") || t("growth.performance.noMetric"),
     };
   });
+  const {
+    sortedData: sortedCsvHashtagRows,
+    sortConfig: csvHashtagSortConfig,
+  } = useTableSortableState({
+    data: csvHashtagRows,
+    defaultSort: [{ sortKey: "posts", direction: "descending" }],
+  });
+  const csvHashtagSortPlugin = useTableSortable(csvHashtagSortConfig);
   const inventory = pageData?.productInventory;
   const pageKeywords = pageData?.pageKeywords;
   const pageKeywordTerms = pageKeywords?.terms ?? [];
@@ -3383,38 +3418,46 @@ export default function SocialGrowth() {
                           </Text>
                           {csvHashtagRows.length ? (
                             <Table
-                              data={csvHashtagRows}
+                              data={sortedCsvHashtagRows}
                               idKey="hashtag"
                               density="compact"
                               textOverflow="truncate"
+                              plugins={{ sort: csvHashtagSortPlugin }}
                               columns={[
                                 {
                                   key: "hashtag",
                                   header: t("growth.pageKeywords.hashtag"),
+                                  sortable: true,
                                 },
                                 {
                                   key: "posts",
                                   header: t("growth.performance.posts"),
+                                  sortable: true,
+                                  renderCell: row => formatNumber(row.posts),
                                 },
                                 {
                                   key: "contentTypes",
                                   header: t("growth.performance.contentType"),
+                                  sortable: true,
                                 },
                                 {
                                   key: "views",
                                   header: t("growth.performance.metric.views"),
+                                  sortable: { sortKey: "viewsSortValue" },
                                 },
                                 {
                                   key: "follows",
                                   header: t(
                                     "growth.performance.metric.follows"
                                   ),
+                                  sortable: { sortKey: "followsSortValue" },
                                 },
                                 {
                                   key: "followRate",
                                   header: t(
                                     "growth.performance.followsPer1000Views"
                                   ),
+                                  sortable: { sortKey: "followRateSortValue" },
                                 },
                               ]}
                             />
@@ -3752,25 +3795,50 @@ export default function SocialGrowth() {
                               </Text>
                             ) : null}
                             <Table
-                              data={dailyPlan.coverage.map(day => ({
-                                date: formatDate(day.date),
-                                planned: formatNumber(day.planned),
-                                acceptedPlan: formatNumber(
-                                  day.acceptedPlanActions
-                                ),
-                                production: formatNumber(day.production),
-                                ready: formatNumber(day.readyToPublish),
-                                scheduled: formatNumber(
-                                  day.scheduledVerified +
-                                    day.scheduledUnverified
-                                ),
-                                videoReady: formatNumber(day.videoReady),
-                                missing: day.missing
-                                  ? t("growth.overview.missing")
-                                  : day.unknown
-                                    ? t("growth.coverage.unknown")
-                                    : t("growth.overview.ok"),
-                              }))}
+                              data={dailyPlan.coverage.map(day => {
+                                const dayActions = planActions.filter(
+                                  action => action.localDate === day.date
+                                );
+                                const productCount = dayActions.filter(
+                                  action =>
+                                    Boolean(action.productId) &&
+                                    action.contentObjective !== "coverage_gap"
+                                ).length;
+                                const targetPostsPerDay =
+                                  dailyPlan.sourceFreshness.targetPostsPerDay ??
+                                  (automationSettingsQuery.data?.maxPreparationsPerDay || 0);
+                                const missingProducts = Math.max(
+                                  0,
+                                  targetPostsPerDay - productCount
+                                );
+                                return {
+                                  date: formatDate(day.date),
+                                  productsOfTarget: t(
+                                    "growth.dailyPlan.productsOfTarget",
+                                    {
+                                      products: formatNumber(productCount),
+                                      target: formatNumber(targetPostsPerDay),
+                                      missing: formatNumber(missingProducts),
+                                    }
+                                  ),
+                                  planned: formatNumber(day.planned),
+                                  acceptedPlan: formatNumber(
+                                    day.acceptedPlanActions
+                                  ),
+                                  production: formatNumber(day.production),
+                                  ready: formatNumber(day.readyToPublish),
+                                  scheduled: formatNumber(
+                                    day.scheduledVerified +
+                                      day.scheduledUnverified
+                                  ),
+                                  videoReady: formatNumber(day.videoReady),
+                                  missing: day.missing
+                                    ? t("growth.overview.missing")
+                                    : day.unknown
+                                      ? t("growth.coverage.unknown")
+                                      : t("growth.overview.ok"),
+                                };
+                              })}
                               idKey="date"
                               density="compact"
                               textOverflow="truncate"
@@ -3778,6 +3846,12 @@ export default function SocialGrowth() {
                                 {
                                   key: "date",
                                   header: t("growth.coverage.date"),
+                                },
+                                {
+                                  key: "productsOfTarget",
+                                  header: t(
+                                    "growth.dailyPlan.productsOfTargetHeader"
+                                  ),
                                 },
                                 {
                                   key: "planned",

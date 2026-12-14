@@ -267,23 +267,6 @@ function medianKnown(values: Array<number | null | undefined>, allowZero = false
   return sorted.length % 2 ? sorted[middle]! : Math.round((sorted[middle - 1]! + sorted[middle]!) / 2);
 }
 
-function nonCommerceShare(strategy: PageStrategyInput | undefined) {
-  if (strategy?.origin !== "user_edited") return 0;
-  const mix = Object.entries(strategy.contentMixPreferences ?? {}).filter(([, weight]) => Number.isFinite(weight) && weight > 0);
-  const growthTypes = /knowledge|education|drama|story|lifestyle|community|general|character|companion|entertainment/iu;
-  const commerceTypes = /product_tie|direct_review|commerce|product_inspired/iu;
-  const growthMix = mix.filter(([key]) => growthTypes.test(key) && !commerceTypes.test(key));
-  const mixTotal = mix.reduce((sum, [, weight]) => sum + weight, 0);
-  if (growthMix.length && mixTotal > 0) {
-    return Math.min(1, growthMix.reduce((sum, [, weight]) => sum + weight, 0) / mixTotal);
-  }
-  const growth = strategy.growthCommerceWeighting?.growth;
-  const commerce = strategy.growthCommerceWeighting?.commerce;
-  return typeof growth === "number" && typeof commerce === "number" && growth + commerce > 0
-    ? Math.min(1, Math.max(0, growth / (growth + commerce)))
-    : 0;
-}
-
 function matchingPerformanceEvidence(mode: string | null, cohorts: PerformanceCohortInput[]) {
   if (!mode) return [];
   return cohorts
@@ -311,10 +294,6 @@ function matchingPerformanceEvidence(mode: string | null, cohorts: PerformanceCo
       provenance: cohort.provenance,
       interpretation: "observational; does not establish causation",
     }));
-}
-
-function productFreeShareByMixSlot(slotIndex: number, share: number) {
-  return Math.floor((slotIndex + 1) * share) - Math.floor(slotIndex * share);
 }
 
 function eligibleProducts(products: ProductInput[]) {
@@ -444,7 +423,6 @@ export function buildSocialGrowthDailyActionDrafts(input: {
   // The Page read model returns recent posts first; keep planning history chronological.
   const plannedContent: RecentContentInput[] = [...input.recentContent].reverse();
   let rotationCursor = 0;
-  const growthShare = nonCommerceShare(input.strategy);
   const declaredTopics = [
     ...(input.strategy?.primaryContentCategories ?? []),
     ...(input.strategy?.expansionCategories ?? []),
@@ -452,7 +430,7 @@ export function buildSocialGrowthDailyActionDrafts(input: {
   ].map(value => value.trim()).filter(Boolean);
   const freeTopics = Array.from(new Set([...(input.verifiedContentTopics ?? []), ...declaredTopics]));
 
-  for (const [dayIndex, day] of input.coverage.entries()) {
+  for (const day of input.coverage) {
     const sourceRefs = sourceRefsForDate(input.existingWork, day.date);
     const knownWorkCount = day.planned + day.production + day.scheduledVerified +
       day.readyToPublish + day.videoReady + day.published;
@@ -507,8 +485,8 @@ export function buildSocialGrowthDailyActionDrafts(input: {
       if (hasUnverifiedWork) continue;
     }
     // The configured target counts product actions. Historical and scheduled
-    // Page posts remain coverage context; active plan items and linked current
-    // work are the only items that consume recommendation slots.
+    // Page posts remain coverage context; only existing product actions and
+    // linked product work consume product slots.
     const existingPlanActions = (input.existingPlanActions ?? []).filter(
       action => action.localDate === day.date
     );
@@ -537,17 +515,12 @@ export function buildSocialGrowthDailyActionDrafts(input: {
       input.analyticsFreshness === "fresh" ||
       input.analyticsFreshness === "stale";
     let created = 0;
-    const mixSlotStart = dayIndex * targetPostsPerDay + existingPlanActions.length + linkedWorkSlots;
-    const requestedGrowthSlots = candidates.length
-      ? Array.from({ length: remainingSlots }, (_, index) =>
-          productFreeShareByMixSlot(mixSlotStart + index, growthShare)
-        ).filter(Boolean).length
-      : remainingSlots;
-    const productCapacity = candidates.filter(candidate => !usedProductIds.has(candidate.productId)).length;
-    const plannedFreeActions = Math.min(
-      remainingSlots,
-      Math.max(requestedGrowthSlots, remainingSlots - productCapacity)
-    );
+    let createdProducts = 0;
+    // A saved daily target is a product target. Do not silently replace
+    // unfilled product slots with product-free ideas when some matches exist.
+    // Keep growth-only ideas as a fallback when the Page has no eligible
+    // product matches, and report the product shortage separately below.
+    const plannedFreeActions = candidates.length === 0 ? remainingSlots : 0;
     for (let index = 0; index < plannedFreeActions; index += 1) {
       const mode = recommendMode(input.modeDistribution, plannedContent);
       const topic = nextPreferred(
@@ -729,10 +702,11 @@ export function buildSocialGrowthDailyActionDrafts(input: {
         publishHourLocal: creativePlan.publishHourLocal,
       });
       created += 1;
+      createdProducts += 1;
     }
 
-    const missingPosts = remainingSlots - created;
-    if (missingPosts > 0 && candidates.length > 0) {
+    const missingPosts = remainingSlots - createdProducts;
+    if (missingPosts > 0) {
       const pageTerms = (input.pageHashtags ?? []).map(term => term.replace(/^#+/u, "").trim()).filter(Boolean).slice(0, 10);
       actions.push({
         actionKey: stableActionKey([input.pageId, day.date, "coverage_gap", missingPosts, pageTerms.join(",")]),
@@ -746,7 +720,7 @@ export function buildSocialGrowthDailyActionDrafts(input: {
         contentObjective: "coverage_gap",
         contentKeywords: pageTerms,
         contentAngle: null,
-        contentMode: mode,
+        contentMode: null,
         emotionalTone: null,
         reviewFormat: null,
         storyStructure: null,
@@ -755,7 +729,7 @@ export function buildSocialGrowthDailyActionDrafts(input: {
         characterPreferences: [],
         creativePlan: { contentType: null, topic: null, presentationStyle: null, narrativeApproach: null, hook: null, dramaUniverse: input.strategy?.dramaUniverse ?? null, durationSeconds: null, publishHourLocal: null, experiment: null },
         sourceRefs: [],
-        evidence: [{ source: "social_growth_coverage", coverage: day }, { source: "page_keyword_coverage_gap", missingPosts, targetPostsPerDay, matchedProducts: created, pageHashtags: pageTerms }],
+        evidence: [{ source: "social_growth_coverage", coverage: day }, { source: "page_keyword_coverage_gap", missingPosts, targetPostsPerDay, matchedProducts: createdProducts, pageHashtags: pageTerms }],
         confidence: "low",
         estimatedCost: { amount: null, currency: null, availability: "unknown" },
         nextSteps: ["search_matching_products"],

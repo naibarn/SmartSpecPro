@@ -213,6 +213,9 @@ async function readPlan(input: {
       analytics: String(freshness.analytics ?? "unknown") as SocialGrowthDailyPlan["sourceFreshness"]["analytics"],
       catalog: String(freshness.catalog ?? "unknown") as SocialGrowthDailyPlan["sourceFreshness"]["catalog"],
       capturedAt: String(freshness.capturedAt ?? input.plan.generatedAt.toISOString()),
+      ...(typeof freshness.targetPostsPerDay === "number"
+        ? { targetPostsPerDay: freshness.targetPostsPerDay }
+        : {}),
     },
     coverage,
     actions: rows.map(actionView),
@@ -665,6 +668,7 @@ export async function generateSocialGrowthDailyPlan(input: {
     analytics: page.page.readiness?.analyticsFreshness ?? "unknown",
     catalog: productResult.length ? freshnessFromTimestamp(catalogTimestamp, now) : "unknown",
     capturedAt: now.toISOString(),
+    targetPostsPerDay,
     coverage: coverage.map(day => ({ ...day })),
   };
   const verifiedContentTopicEvidence = page.contentMemory.items.flatMap(item => {
@@ -699,8 +703,16 @@ export async function generateSocialGrowthDailyPlan(input: {
     timezone,
     coverage,
     products: productResult,
+    // Older product recommendations are migrated into the new snapshot below,
+    // so they count toward its product target. Product-free ideas and gap
+    // markers do not consume product slots.
     existingPlanActions: activeActions
-      .filter(action => action.actionType === "create_content")
+      .filter(action => {
+        const content = object(action.recommendedContentJson);
+        return action.actionType === "create_content" &&
+          Boolean(action.productId) &&
+          content.contentObjective !== "coverage_gap";
+      })
       .map(action => ({ localDate: action.localDate, productId: action.productId })),
     existingWork,
     modeDistribution: page.growthStrategy.strategy.contentModeDistribution,

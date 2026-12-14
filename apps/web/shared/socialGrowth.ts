@@ -883,6 +883,7 @@ export type SocialGrowthDailyPlan = {
     analytics: SocialGrowthFreshness;
     catalog: SocialGrowthFreshness;
     capturedAt: string;
+    targetPostsPerDay?: number;
   };
   coverage: Array<SocialGrowthCoverageDay & { acceptedPlanActions: number }>;
   actions: SocialGrowthDailyAction[];

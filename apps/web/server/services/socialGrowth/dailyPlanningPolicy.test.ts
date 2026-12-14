@@ -393,24 +393,15 @@ describe("social growth daily planning policy", () => {
         unknown: 0,
       }],
       products: [
-        {
-          productId: "decor-1",
-          productName: "Christmas Tree Lights",
-          pageState: "new_to_page",
-          recommendation: "try_new_product",
-          suitability: "strong_match",
-          matchingPageTerms: ["คริสต์มาส", "ไฟคริสต์มาส"],
-          catalogStatus: "active",
-        },
-        {
-          productId: "decor-2",
-          productName: "Solar Garden Decoration",
+        ...Array.from({ length: 5 }, (_, index) => ({
+          productId: `decor-${index + 1}`,
+          productName: `Decor product ${index + 1}`,
           pageState: "new_to_page",
           recommendation: "try_new_product",
           suitability: "strong_match",
           matchingPageTerms: ["ตกแต่งบ้าน"],
           catalogStatus: "active",
-        },
+        })),
         {
           productId: "unrelated-1",
           productName: "Coffee Machine",
@@ -426,13 +417,19 @@ describe("social growth daily planning policy", () => {
       keywordsByProduct: {},
       pageHashtags: ["#ตกแต่งบ้าน", "#คริสต์มาส", "#ไฟคริสต์มาส"],
       analyticsFreshness: "fresh",
-      targetPostsPerDay: 2,
+      targetPostsPerDay: 5,
     });
 
-    expect(actions).toHaveLength(2);
-    expect(actions.map(action => action.productId)).toEqual(["decor-1", "decor-2"]);
+    expect(actions).toHaveLength(5);
+    expect(actions.map(action => action.productId)).toEqual([
+      "decor-1",
+      "decor-2",
+      "decor-3",
+      "decor-4",
+      "decor-5",
+    ]);
     expect(actions.every(action => action.actionType === "create_content")).toBe(true);
-    expect(actions[0].contentKeywords).toEqual(["คริสต์มาส", "ไฟคริสต์มาส"]);
+    expect(actions[0].contentKeywords).toEqual(["ตกแต่งบ้าน"]);
     expect(actions[1].contentKeywords).toEqual(["ตกแต่งบ้าน"]);
   });
 
@@ -522,10 +519,14 @@ describe("social growth daily planning policy", () => {
       targetPostsPerDay: 2,
     });
 
-    expect(actions).toHaveLength(2);
+    const freeActions = actions.filter(
+      action => action.contentObjective === "product_free_growth_content"
+    );
+    const gapAction = actions.find(action => action.contentObjective === "coverage_gap");
+    expect(actions).toHaveLength(3);
+    expect(freeActions).toHaveLength(2);
     expect(actions.every(action => action.productId === null)).toBe(true);
-    expect(actions.every(action => action.contentObjective === "product_free_growth_content")).toBe(true);
-    expect(actions[0]).toMatchObject({
+    expect(freeActions[0]).toMatchObject({
       actionType: "create_content",
       productId: null,
       productName: null,
@@ -534,10 +535,16 @@ describe("social growth daily planning policy", () => {
       confidence: "low",
       nextSteps: ["review_recommendation", "create_content_manually"],
     });
-    expect(actions[0].contentKeywords).not.toContain("ตกแต่งบ้าน");
+    expect(freeActions[0].contentKeywords).not.toContain("ตกแต่งบ้าน");
+    expect(gapAction?.evidence).toContainEqual(expect.objectContaining({
+      source: "page_keyword_coverage_gap",
+      missingPosts: 2,
+      targetPostsPerDay: 2,
+      matchedProducts: 0,
+    }));
   });
 
-  it("mixes declared growth content with product posts and carries age-matched experiments", () => {
+  it("keeps each configured product slot and applies declared creative strategy", () => {
     if (!policy.buildSocialGrowthDailyActionDrafts) return;
     const days = ["2026-12-11", "2026-12-12", "2026-12-13"].map(date => ({
       date,
@@ -616,16 +623,15 @@ describe("social growth daily planning policy", () => {
       analyticsFreshness: "unknown",
     });
 
-    const freeActions = actions.filter(action => action.contentObjective === "product_free_growth_content");
     expect(actions).toHaveLength(3);
-    expect(freeActions).toHaveLength(2);
-    expect(actions.map(action => action.contentMode).filter(Boolean)).toEqual(expect.arrayContaining(["product_inspired", "tips_knowledge"]));
-    expect(freeActions[0]).toMatchObject({
-      productId: null,
-      confidence: "medium",
+    expect(actions.every(action => action.productId === "verified-product")).toBe(true);
+    expect(actions.every(action => action.contentObjective === "new_product_test")).toBe(true);
+    expect(actions[0]).toMatchObject({
+      confidence: "low",
       creativePlan: {
-        topic: "sleep routines",
-        contentType: "general_knowledge",
+        topic: "Verified product",
+        presentationStyle: "mini drama",
+        narrativeApproach: "short story",
         dramaUniverse: "River Town Stories",
         experiment: {
           allocationPercent: 20,
@@ -633,28 +639,12 @@ describe("social growth daily planning policy", () => {
         },
       },
     });
-    expect(freeActions[0].evidence).toContainEqual(expect.objectContaining({
-      source: "verified_page_content_topic",
-      topic: "sleep routines",
-      provenance: "source_fact",
-      sourceId: 42,
-    }));
-    expect(freeActions[0].evidence).toContainEqual(expect.objectContaining({
-      source: "age_matched_page_performance",
-      checkpoint: "24h",
-      medianViews: 60,
-    }));
-    expect(freeActions[0].evidence).toContainEqual(expect.objectContaining({
+    expect(actions.flatMap(action => action.evidence as Array<Record<string, unknown>>)).toContainEqual(expect.objectContaining({
       source: "age_matched_page_performance",
       checkpoint: "72h",
       sampleCount: 3,
       medianViews: 120,
       interpretation: "observational; does not establish causation",
-    }));
-    expect(freeActions[0].evidence).toContainEqual(expect.objectContaining({
-      source: "age_matched_page_performance",
-      checkpoint: "7d",
-      medianViews: 180,
     }));
   });
 

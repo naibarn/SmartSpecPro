@@ -348,7 +348,7 @@ describe("Social Growth daily planning service", () => {
     });
   });
 
-  it("creates a mixed multi-day plan from Page strategy and age-matched performance", async () => {
+  it("fills the configured product target while preserving prior growth items and strategy", async () => {
     const days = ["2026-12-11", "2026-12-12", "2026-12-13"].map(date => ({
       ...coverageDay,
       date,
@@ -366,6 +366,7 @@ describe("Social Growth daily planning service", () => {
         analytics: "fresh",
         catalog: "fresh",
         capturedAt: "2026-12-10T17:30:00.000Z",
+        targetPostsPerDay: 1,
         coverage: days,
       },
       sourceDigest: "digest-mixed",
@@ -510,11 +511,12 @@ describe("Social Growth daily planning service", () => {
       (value as Record<string, unknown>).actionType === "create_content"
     ) as Array<Record<string, unknown>>;
     expect(persistedActions).toHaveLength(3);
-    expect(persistedActions.filter(action => action.productId === null)).toHaveLength(2);
-    expect(persistedActions[1]?.recommendedContentJson).toMatchObject({
-      contentObjective: "product_free_growth_content",
+    expect(persistedActions.every(action => Boolean(action.productId))).toBe(true);
+    expect(result.sourceFreshness.targetPostsPerDay).toBe(1);
+    expect(persistedActions[0]?.recommendedContentJson).toMatchObject({
+      contentObjective: "new_product_test",
       creativePlan: {
-        topic: "daily wellness",
+        topic: "Face cream",
         dramaUniverse: "River Town Stories",
         durationSeconds: 42,
         publishHourLocal: 20,
