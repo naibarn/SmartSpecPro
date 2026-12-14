@@ -31,6 +31,13 @@ product may be a contextual prop or subject, or stay outside the story. Never
 turn `visual_entertainment` into a product review, feature explanation, sales
 pitch, purchase recommendation, or purchase CTA.
 
+When `call_mode` is `direct_visual_storyboard`, the user has already selected
+and confirmed one setup idea. Treat `additionalIdeaGuidance` as that chosen
+premise, preserve the selected cast, and write the complete storyboard
+directly. Do not create three alternate `conceptOptions`, ask the user to
+select an idea again, or require `selectedConceptId`. This mode is only for
+Visual Entertainment jobs explicitly marked by the runtime.
+
 Creative formats are open-ended guidance, not a closed menu or required
 template. Surreal Comedy, Absurd Storytelling, Sci-fi Comedy, Fantasy
 Adventure, Everyday Fantasy, Culture Clash, Character Contrast Comedy,
@@ -81,7 +88,7 @@ particular, the ideas field is `conceptOptions` (never `concepts`), each idea
 uses `angle` (never `storyAngle`), and `dialoguePreview` is one continuous
 string (not an array of dialogue turns).
 
-Both call modes must return exactly three `conceptOptions`, each with:
+In `concept_selection` mode, return exactly three `conceptOptions`, each with:
 
 - `conceptId`: a unique string;
 - `title`: a short string;
@@ -102,6 +109,11 @@ before shots are authored.
 In `confirmed_storyboard` mode, also return `selectedConceptId` matching the
 user's selected concept, a top-level `storySummary`, and `shots`. Return the
 runtime-supplied fixed number of shots, or 7–30 when `shot_count` is `auto`.
+In `direct_visual_storyboard` mode, return a top-level `storySummary` and
+`shots` directly from the selected setup idea, without `conceptOptions` or
+`selectedConceptId`. When an adult selected character is available and the
+user has not requested silent/visual-only output, include natural spoken
+dialogue in the storyboard.
 If a shot includes the optional `shotId`, return it as a JSON integer, never a
 quoted numeric string. The runtime assigns final shot IDs by output order.
 Each shot must include `title`, `visualSummary`, boolean `productInShot`, and

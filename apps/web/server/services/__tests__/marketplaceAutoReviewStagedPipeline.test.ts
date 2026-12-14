@@ -540,6 +540,90 @@ describe("marketplace staged storyboard pipeline contracts", () => {
     });
   });
 
+  it("builds the selected Visual Entertainment story directly without concept options", async () => {
+    const mockCallLLMStructured = vi.mocked(callLLMStructured);
+    const shots = Array.from({ length: 7 }, (_, index) => ({
+      title: `เหตุการณ์ ${index + 1}`,
+      storySummary: `ตัวละครพบความเปลี่ยนแปลงครั้งที่ ${index + 1}`,
+      visualSummary: `ภาพเหตุการณ์แฟนตาซี ${index + 1}`,
+      productInShot: false,
+      movementDirection: "กล้องติดตามการเคลื่อนไหวของตัวละคร",
+    }));
+    mockCallLLMStructured.mockResolvedValueOnce({
+      data: {
+        storySummary: "มนุษย์ต่างดาวตามหาดาวที่หายไปจากแผนที่รถเมล์",
+        shots,
+      },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+      creditsUsed: 1,
+    } as never);
+
+    const selectedIdea =
+      "Selected idea: มนุษย์ต่างดาวตามหาดาวที่หายไปจากแผนที่รถเมล์";
+    const rawRun = {
+      id: "run-visual-selected-idea",
+      userId: 42,
+      tenantId: "tenant-1",
+      productId: "product-demo",
+      metadataJson: {
+        skipConceptSelection: true,
+        additionalIdeaGuidance: selectedIdea,
+        productTruth: {
+          productName: "โคมไฟตัวอย่าง",
+          description: "โคมไฟตั้งโต๊ะ",
+        },
+        productImageUrls: ["https://example.test/img.jpg"],
+        referenceAnchors: {
+          contentMode: "visual_entertainment",
+          shotCount: 7,
+          storyPlanningModel: "gpt-4o",
+        },
+        sequentialStoryboard: {
+          languagePlan: {
+            summaryLanguage: "th",
+            dialogueLanguage: "th",
+            promptLanguage: "th",
+          },
+        },
+        customReferenceManifest: [
+          {
+            index: 1,
+            url: "https://example.test/img.jpg",
+            role: "product",
+            active: true,
+          },
+        ],
+      },
+    };
+
+    const { plan } = await buildStagedPlanAndMetadataForInit(rawRun as any);
+    const plannerCall = mockCallLLMStructured.mock.calls.at(-1)?.[0] as any;
+    const directPlan = { storySummary: "one story", shots };
+
+    expect(plan.contentMode).toBe("visual_entertainment");
+    expect(plan.shots).toHaveLength(7);
+    expect(plan.conceptOptions).toEqual([]);
+    expect(plan).not.toHaveProperty("selectedConceptId");
+    expect(plannerCall.systemPrompt).toContain("DIRECT SELECTED STORY MODE");
+    expect(plannerCall.systemPrompt).toContain(
+      "develop it directly into the full storyboard"
+    );
+    expect(JSON.parse(plannerCall.userMessage)).toMatchObject({
+      contentMode: "visual_entertainment",
+      additionalIdeaGuidance: selectedIdea,
+    });
+    expect(plannerCall.zodSchema.safeParse(directPlan).success).toBe(true);
+    expect(
+      plannerCall.zodSchema.safeParse({
+        ...directPlan,
+        selectedConceptId: "another-concept-step",
+      }).success
+    ).toBe(false);
+    mockCallLLMStructured.mockReset();
+  });
+
+
   it("uses a review plan fixture for contract-level story summary assertions", () => {
     const plan = makeStagedPlanFixture({
       runId: "run-narrative-1",

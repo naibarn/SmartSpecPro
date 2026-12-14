@@ -1677,7 +1677,10 @@ export async function buildStagedPlanAndMetadataForInit(
     shotDurationSeconds,
     shotCount,
     model: storyPlanningModel,
-    conceptsOnly: base.autoContinuationRequested !== true,
+    conceptsOnly:
+      base.autoContinuationRequested !== true &&
+      base.skipConceptSelection !== true,
+    skipConceptSelection: base.skipConceptSelection === true,
     usedReviewConcepts: conceptHistory.usedReviewConcepts,
     priorConceptSuggestions: conceptHistory.priorConceptSuggestions,
   });

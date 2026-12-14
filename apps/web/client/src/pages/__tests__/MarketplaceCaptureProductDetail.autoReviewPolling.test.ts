@@ -87,7 +87,7 @@ describe("MarketplaceCaptureProductDetail auto review polling", () => {
     expect(startMutation).toContain("setOptimisticAutoStoryboardStart(false)");
   });
 
-  it("keeps the setup route open until the user confirms one of the story concepts", () => {
+  it("opens a confirmed Visual Entertainment idea directly while preserving fallback concept selection", () => {
     const startMutation = sourceBetween(
       "const startAutoStoryboardReviewMutation =",
       "const selectAutoReviewImageAttemptMutation ="
@@ -99,12 +99,16 @@ describe("MarketplaceCaptureProductDetail auto review polling", () => {
       "window.location.assign("
     );
 
+    const conceptSelectionFallback = startMutation.indexOf(
+      "setConceptSelectionRunId(startedRunId)"
+    );
     expect(setupRouteBranch).toBeGreaterThanOrEqual(0);
     expect(workbenchNavigation).toBeGreaterThan(setupRouteBranch);
     expect(startMutation.slice(setupRouteBranch, workbenchNavigation)).toContain(
-      "setConceptSelectionRunId(startedRunId)"
+      "variables.useSelectedVisualEntertainmentIdea === true"
     );
     expect(source).toContain("onStoryConceptConfirmed={() => {");
+    expect(conceptSelectionFallback).toBeGreaterThan(workbenchNavigation);
     expect(source).toContain("<StagedCheckpointReviewSurface");
   });
 

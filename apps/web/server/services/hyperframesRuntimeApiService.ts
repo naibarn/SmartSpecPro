@@ -1397,6 +1397,7 @@ export async function startAutoStoryboardReviewForApi(input: {
   dialogueLanguage?: "th" | "en";
   promptLanguage?: "th" | "en";
   additionalIdeaGuidance?: string;
+  useSelectedVisualEntertainmentIdea?: boolean;
   transportMetadata?: Record<string, unknown> | null;
   referenceAnchors?: MarketplaceAutoReviewReferenceAnchorsInput | null;
   runtime?: Record<string, unknown>;
@@ -1509,6 +1510,8 @@ export async function startAutoStoryboardReviewForApi(input: {
       dialogueLanguage: input.dialogueLanguage,
       promptLanguage: input.promptLanguage,
       additionalIdeaGuidance: input.additionalIdeaGuidance,
+      useSelectedVisualEntertainmentIdea:
+        input.useSelectedVisualEntertainmentIdea,
       creativeDirection: input.creativeDirection,
       allowBasicVideoFallback: input.allowBasicVideoFallback,
       ...(input.generateVideo !== undefined

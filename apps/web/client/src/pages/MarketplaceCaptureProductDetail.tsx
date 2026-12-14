@@ -4298,6 +4298,17 @@ export default function MarketplaceCaptureProductDetail() {
         setOptimisticAutoStoryboardStart(false);
         const startedRunId = compactText(result.run?.id);
         if (startedRunId && isAutoReviewJobSetupRoute) {
+          if (variables.useSelectedVisualEntertainmentIdea === true) {
+            toast.success(
+              isThaiLocale
+                ? "รับไอเดียที่เลือกแล้ว กำลังร่าง Storyboard และบทพูด"
+                : "Selected idea confirmed. Drafting the storyboard and dialogue."
+            );
+            window.location.assign(
+              `/marketplace/auto-review/${encodeURIComponent(startedRunId)}`
+            );
+            return;
+          }
           setConceptSelectionRunId(startedRunId);
           toast.success(
             "ได้ Job สำหรับร่างไอเดียแล้ว เลือกและยืนยันแนวคิดด้านล่างก่อนเปิด Storyboard"
@@ -6689,12 +6700,18 @@ export default function MarketplaceCaptureProductDetail() {
       return;
     }
     const tipsTopicCount = 3;
+    const selectedVisualEntertainmentIdea =
+      isAutoReviewJobSetupRoute &&
+      autoReviewContentMode === "visual_entertainment" &&
+      Boolean(visualEntertainmentSelectedIdeaId);
     const confirmed = await confirm({
       title: isAutoReviewJobSetupRoute
         ? autoReviewContentMode === "tips_knowledge_commerce"
           ? `เริ่มสร้างหัวข้อ Tips & Knowledge ${tipsTopicCount} แบบ?`
           : autoReviewContentMode === "visual_entertainment"
-            ? "เริ่มสร้างไอเดีย Visual Entertainment 3 แบบ?"
+            ? selectedVisualEntertainmentIdea
+              ? "ยืนยันใช้ไอเดียนี้และร่างเรื่องต่อ?"
+              : "เริ่มสร้างไอเดีย Visual Entertainment 3 แบบ?"
             : autoReviewContentMode === "product_inspired"
             ? "เริ่มสร้างไอเดีย Content 3 แบบ?"
             : "เริ่มสร้างไอเดียรีวิว 3 แบบ?"
@@ -6703,7 +6720,9 @@ export default function MarketplaceCaptureProductDetail() {
         ? autoReviewContentMode === "tips_knowledge_commerce"
           ? `ระบบจะคิดหัวข้อความรู้ที่สัมพันธ์กับสินค้าที่เลือก ${tipsTopicCount} แบบ คุณเลือกหัวข้อก่อนสร้าง Storyboard ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ`
           : autoReviewContentMode === "visual_entertainment"
-            ? "ระบบจะคิดเรื่องสั้นและเหตุการณ์ภาพยนตร์ที่ดึงดูด โดยเลือกภาพ เสียง และวิธีเล่าให้เหมาะกับตัวละครและเรื่อง ไม่บังคับรีวิวหรือพูดขาย ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ"
+            ? selectedVisualEntertainmentIdea
+              ? "ระบบจะใช้ไอเดียที่คุณเลือกเป็นเรื่องหลัก แล้วร่าง Storyboard และบทพูดให้ตรวจต่อ โดยไม่สร้างไอเดีย 3 แบบซ้ำ ขั้นนี้ยังไม่สร้างภาพหรือวิดีโอ"
+              : "ระบบจะคิดเรื่องสั้นและเหตุการณ์ภาพยนตร์ที่ดึงดูด โดยเลือกภาพ เสียง และวิธีเล่าให้เหมาะกับตัวละครและเรื่อง ไม่บังคับรีวิวหรือพูดขาย ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ"
             : autoReviewContentMode === "product_inspired"
             ? "ระบบจะใช้หมวดสินค้าเป็นแรงบันดาลใจเพื่อร่างไอเดีย Content 3 แบบ โดยไม่บังคับให้รีวิวหรือแสดงสินค้าในทุกฉาก ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ"
             : "ระบบจะอ่านข้อมูลสินค้าและ Product brief เพื่อร่างไอเดียรีวิว 3 แบบใน Job Workbench ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ คุณจะเลือกแนวทาง ตรวจและแก้ Storyboard ก่อนยืนยันสร้างสื่อได้"
@@ -6730,7 +6749,9 @@ export default function MarketplaceCaptureProductDetail() {
     });
     toast.info(
       isAutoReviewJobSetupRoute
-        ? "กำลังร่างไอเดีย 3 แบบ หน้านี้จะยังไม่เปลี่ยนจนกว่าคุณจะเลือกและยืนยันไอเดีย"
+        ? selectedVisualEntertainmentIdea
+          ? "กำลังใช้ไอเดียที่เลือกเพื่อร่าง Storyboard และบทพูด"
+          : "กำลังร่างไอเดีย 3 แบบ หน้านี้จะยังไม่เปลี่ยนจนกว่าคุณจะเลือกและยืนยันไอเดีย"
         : "ส่งคำสั่งเริ่ม Auto Storyboard Review แล้ว กำลังรอ backend สร้าง run ใหม่"
     );
     void autoReviewRuns.refetch();
@@ -6763,6 +6784,9 @@ export default function MarketplaceCaptureProductDetail() {
       promptLanguage: autoReviewLanguagePlan.promptLanguage,
       ...(isAutoReviewJobSetupRoute && submittedIdeaGuidance
         ? { additionalIdeaGuidance: submittedIdeaGuidance }
+        : {}),
+      ...(selectedVisualEntertainmentIdea
+        ? { useSelectedVisualEntertainmentIdea: true }
         : {}),
       ...(isAutoReviewJobSetupRoute
         ? { workflowMode: "job_workbench" as const }

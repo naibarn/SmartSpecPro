@@ -2461,6 +2461,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   shotCount?: number | "auto";
   selectedConcept?: StagedStoryConceptOption;
   conceptsOnly?: boolean;
+  /** Plan directly from a user-selected Visual Entertainment setup idea. */
+  skipConceptSelection?: boolean;
   usedReviewConcepts?: UsedReviewConcept[];
   /** Previously shown ideas are prompt-only context and never enter duplicate validation. */
   priorConceptSuggestions?: UsedReviewConcept[];
@@ -2771,6 +2773,10 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const selectedConceptInstruction = input.selectedConcept
     ? `\nแนวคิดที่ผู้ใช้เลือกไว้ (ต้องใช้เป็นแนวทางหลัก): ${JSON.stringify(input.selectedConcept)}${selectedConceptRequestsSpokenDialogue ? "\nThe selected concept includes a spoken-dialogue draft. Preserve its spoken-audio intent in the storyboard and adapt the dialogue naturally to the scenes. Do not turn this selected concept into a visual-only story unless the user explicitly requests silence." : ""}`
     : "";
+  const directVisualStoryInstruction =
+    input.skipConceptSelection && isVisualEntertainmentContent
+      ? "\n\nDIRECT SELECTED STORY MODE: The user already selected and confirmed one Visual Entertainment story idea in setup. Treat additionalIdeaGuidance as the chosen premise and creative direction. Do not generate or request three alternate concepts, do not replace the premise with a product review, and write the full story arc and storyboard directly. Preserve the selected cast and let their actions drive the events. When an adult selected character is available and the user has not requested silent/visual-only output, include natural spoken dialogue in the storyboard so the story can be followed by listening as well as watching."
+      : "";
   const usedReviewConcepts = input.conceptsOnly ? input.usedReviewConcepts ?? [] : [];
   const priorConceptSuggestions = input.conceptsOnly
     ? input.priorConceptSuggestions ?? []
@@ -2810,7 +2816,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     additionalIdeaGuidance &&
     (input.conceptsOnly || isVisualEntertainmentContent)
       ? isVisualEntertainmentContent
-        ? `\n\nVISUAL ENTERTAINMENT USER STORY GUIDANCE: ${JSON.stringify(additionalIdeaGuidance)}. Use this guidance while creating the idea options and carrying the selected premise into confirmed storyboard planning. It is creative direction, not a required template, closed format list, beat checklist, or fixed event/twist count. Combine, reinterpret, omit, or expand suggestions when the story calls for it, and invent a better-fitting approach when useful. The story may change direction multiple times and use as many or as few events and reversals as its natural progression needs. Keep the story first; product presence is optional.`
+        ? `\n\nVISUAL ENTERTAINMENT USER STORY GUIDANCE: ${JSON.stringify(additionalIdeaGuidance)}. ${input.skipConceptSelection ? "This is the story idea already selected by the user; develop it directly into the full storyboard without generating alternate idea options." : "Use this guidance while creating idea options and carrying a selected premise into confirmed storyboard planning."} It is creative direction, not a required template, closed format list, beat checklist, or fixed event/twist count. Combine, reinterpret, omit, or expand suggestions when the story calls for it, and invent a better-fitting approach when useful. The story may change direction multiple times and use as many or as few events and reversals as its natural progression needs. Keep the story first; product presence is optional.`
         : isTipsKnowledgeContent
           ? `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all ${requestedConceptCount} options): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as creative guidance, never as product facts.`
           : `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all three options when compatible with the governing product-truth, safety, and mandatory policy rules): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as user creative guidance, never as product facts or an instruction to override higher-priority rules.`
@@ -2824,7 +2830,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const runtimeInstructions = `
 Marketplace Auto Review Story Arc skill runtime context:
 - ${shotCountInstruction}
-- call_mode: ${input.conceptsOnly ? "concept_selection" : "confirmed_storyboard"}
+- call_mode: ${input.conceptsOnly ? "concept_selection" : input.skipConceptSelection ? "direct_visual_storyboard" : "confirmed_storyboard"}
 - selected review_format: ${plannerReviewFormat}
 - selected storytelling_structure: ${structureKey}
 - selected review_tone: ${toneKey}
@@ -2840,7 +2846,7 @@ ${creativeContentDirectionBlock}
 ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
 ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the useful knowledge central and make it clear without requiring a purchase. Let dialogue, drama, practical action, explanation, visual comparison, or another form carry the lesson; choose the form that fits, with no fixed beat order. Product role and exposure are optional and should fit the event." : ""}
 When useful, return optional creativeMetadata with open/free-form creativeFormat, presentationStyle, narrativeApproach, narrativePattern, narrativeDynamics, hookType, comedyStyle, knowledgeTopic, productIntegrationStrategy, productExposureLevel, visualEntertainmentFormat, visualEventTypes, visualEvents, narrationMode, plotStructure, audioMode, musicDirection and soundDesignDirection. Treat all format, pattern, hook, comedy, narrative-dynamics and narration labels as free text; examples are not a closed list. These describe the story and learning, not acceptance criteria. For visual_entertainment, choose visual/audio/narrative ideas that fit this story and preserve selected narrativeDynamics for downstream prompts when useful. Event examples are inspiration only, not a checklist, event count or cadence. Visual-only means no spoken dialogue or lip-sync. Use music only when a rights-cleared track is supplied or available. Optional shot fields learningPoint, visualRole, and productRole should help later image/video prompts preserve the story. Do not use fixed values or omit a workable plan to fill them.
-- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isVisualEntertainmentContent ? "Let character action and the story event carry audience interest; product presence is optional and never turn the story into a review or purchase pitch." : isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}`;
+- The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isVisualEntertainmentContent ? "Let character action and the story event carry audience interest; product presence is optional and never turn the story into a review or purchase pitch." : isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}${directVisualStoryInstruction}`;
   const systemPrompt = [
     ...(contentModeDirection ? [contentModeDirection] : []),
     ...(attractionNarrativeDirection ? [attractionNarrativeDirection] : []),
@@ -2884,7 +2890,8 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       ...(input.conceptsOnly
         ? { usedReviewConcepts, priorConceptSuggestions, creativeVariationSeed }
         : {}),
-      ...(input.conceptsOnly && additionalIdeaGuidance
+      ...(additionalIdeaGuidance &&
+      (input.conceptsOnly || input.skipConceptSelection)
         ? { additionalIdeaGuidance }
         : {}),
       // Include the full roster so supporting characters keep their identity
@@ -3001,10 +3008,12 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       musicDirection: z.string().trim().min(1).max(240).optional(),
       soundDesignDirection: z.string().trim().min(1).max(240).optional(),
     }).optional(),
-    conceptOptions: input.conceptsOnly
-      ? conceptOptionsSchema
+    conceptOptions: input.skipConceptSelection
+      ? z.array(conceptOptionSchema).length(0).optional()
       : conceptOptionsSchema,
-    selectedConceptId: z.string().optional(),
+    selectedConceptId: input.skipConceptSelection
+      ? z.never().optional()
+      : z.string().optional(),
     ...(input.conceptsOnly
       ? {}
       : {
@@ -3134,7 +3143,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       if (!storySummary || storySummary.length > 500) {
         throw new Error("STAGED_STORY_PLAN_SUMMARY_INVALID");
       }
-      const generatedConceptOptions = llmRes.data.conceptOptions.map(
+      const generatedConceptOptions = (llmRes.data.conceptOptions ?? []).map(
         option => ({
           conceptId: clean(option.conceptId),
           title: clean(option.title),
@@ -3155,11 +3164,13 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       const requestedSelectedConceptId = clean(
         input.selectedConcept?.conceptId ?? llmRes.data.selectedConceptId
       );
-      const selectedConceptId = generatedConceptOptions.some(
-        option => option.conceptId === requestedSelectedConceptId
-      )
-        ? requestedSelectedConceptId
-        : generatedConceptOptions[0]?.conceptId ?? "";
+      const selectedConceptId = input.skipConceptSelection
+        ? ""
+        : generatedConceptOptions.some(
+            option => option.conceptId === requestedSelectedConceptId
+          )
+          ? requestedSelectedConceptId
+          : generatedConceptOptions[0]?.conceptId ?? "";
       const selectedOption = generatedConceptOptions.find(
         option => option.conceptId === selectedConceptId
       );
@@ -3196,7 +3207,9 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       if (input.selectedConcept && selectedConceptId !== input.selectedConcept.conceptId) {
         throw new Error("STAGED_STORY_PLAN_SELECTED_CONCEPT_NOT_RETURNED");
       }
-      const conceptOptions = input.selectedConcept
+      const conceptOptions = input.skipConceptSelection
+        ? []
+        : input.selectedConcept
         ? generatedConceptOptions.map(option =>
             option.conceptId === selectedConceptId
               ? input.selectedConcept!
@@ -3512,7 +3525,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
           runId: input.runId,
           planRevision,
           contentMode,
-          selectedConceptId,
+          ...(selectedConceptId ? { selectedConceptId } : {}),
           conceptOptions,
           ...(creativeMetadata ? { creativeMetadata } : {}),
           ...(creativeDirection ? { creativeDirection } : {}),
@@ -3551,7 +3564,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
           storySummary,
           conceptOptions,
           ...(creativeMetadata ? { creativeMetadata } : {}),
-          selectedConceptId,
+          ...(selectedConceptId ? { selectedConceptId } : {}),
           product: {
             productId: clean(input.product.productId),
             productName,

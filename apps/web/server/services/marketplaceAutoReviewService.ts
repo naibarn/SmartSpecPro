@@ -24557,6 +24557,7 @@ export type MarketplaceAutoReviewStartInput = {
   dialogueLanguage?: SequentialStoryboardLanguage | null;
   promptLanguage?: SequentialStoryboardLanguage | null;
   additionalIdeaGuidance?: string | null;
+  useSelectedVisualEntertainmentIdea?: boolean;
   creativeBrief?: string | null;
   creativeDirection?: MarketplaceCreativeDirectionRequest;
   allowBasicVideoFallback?: boolean;
@@ -25164,6 +25165,13 @@ export async function startMarketplaceAutoReviewRun(
         : {}),
       ...(isStagedArchitecture && outputMode === "full_video" && input.allowBasicVideoFallback === true
         ? { allowBasicVideoFallback: true }
+        : {}),
+      ...(isStagedArchitecture &&
+      input.workflowMode === "job_workbench" &&
+      requestedContentMode === "visual_entertainment" &&
+      input.useSelectedVisualEntertainmentIdea === true &&
+      Boolean(input.additionalIdeaGuidance?.trim())
+        ? { skipConceptSelection: true }
         : {}),
       generateVideo,
       videoGenerationMode: generateVideo ? "generate_video" : "prompts_only",

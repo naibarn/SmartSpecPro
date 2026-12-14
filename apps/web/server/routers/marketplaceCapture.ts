@@ -1577,6 +1577,8 @@ export const marketplaceCaptureRouter = router({
         dialogueLanguage: input.dialogueLanguage,
         promptLanguage: input.promptLanguage,
         additionalIdeaGuidance,
+        useSelectedVisualEntertainmentIdea:
+          input.useSelectedVisualEntertainmentIdea,
         transportMetadata: input.transportMetadata,
         referenceAnchors,
         socialGrowthContext: resolvedSocialGrowthContext,
