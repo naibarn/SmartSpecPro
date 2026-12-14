@@ -4150,8 +4150,8 @@
     {
       "authority": "ACTIVE_CANONICAL",
       "confidence": "LOW",
-      "declared_claim_count": 6,
-      "next_action": "Run the authenticated end-to-end N/A flow and produce/inspect the required playable creative samples; separately triage the non-green broader legacy Auto Review test suite.",
+      "declared_claim_count": 7,
+      "next_action": "Have an authenticated user generate and inspect a Visual Entertainment story; then continue the playable creative acceptance matrix.",
       "path": "specs/feature/328-smartaihub-auto-review-creative-production",
       "priority": "R4_STATUS_CLAIM",
       "record_key": "canonical:specs/feature/328-smartaihub-auto-review-creative-production",
@@ -5565,7 +5565,7 @@
       "decision": "CONTINUE_REQUIRED",
       "path": "specs/feature/328-smartaihub-auto-review-creative-production",
       "priority": "P1",
-      "rationale": "Run the authenticated end-to-end N/A flow and produce/inspect the required playable creative samples; separately triage the non-green broader legacy Auto Review test suite.",
+      "rationale": "Have an authenticated user generate and inspect a Visual Entertainment story; then continue the playable creative acceptance matrix.",
       "record_key": "canonical:specs/feature/328-smartaihub-auto-review-creative-production",
       "spec_id": "328"
     },

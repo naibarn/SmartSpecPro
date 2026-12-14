@@ -47,9 +47,9 @@
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/SmartSpecPro",
       "session_id": "codex-visual-story-tone-followup-2026-12-14",
-      "next_action": "Have an authenticated user verify the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
-      "checkpoint_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
-      "merged_main_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
+      "next_action": "Have an authenticated user generate and inspect a Visual Entertainment story to confirm story-first output; keep the creative-sample acceptance gap open until then.",
+      "checkpoint_sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
+      "merged_main_sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
       "review_file": "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md"
     }
   },
@@ -62,12 +62,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T03:29:55.228284+00:00",
-  "generation": 22,
-  "updated_at": "2026-12-14T08:38:23.544702+00:00",
+  "generation": 23,
+  "updated_at": "2026-12-14T09:26:18.120939+00:00",
   "progress": {
     "active_section": "section-06-surreal-character-attraction",
-    "next_action": "Have an authenticated user verify the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
-    "merged_main_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
+    "next_action": "Have an authenticated user generate and inspect a Visual Entertainment story to confirm story-first output; keep the creative-sample acceptance gap open until then.",
+    "merged_main_sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
     "gaps": [
       "AC-05 full rendered-video scan and evidence-backed repair remain unimplemented.",
       "Other AC rows remain partial; complete the publication, disclosure and end-to-end acceptance matrix.",

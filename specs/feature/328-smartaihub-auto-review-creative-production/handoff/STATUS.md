@@ -5,8 +5,8 @@
 - Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 25 unresolved of 25
-- Next action: Have an authenticated user review the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.
-- Manifest generation: 27
+- Next action: Have an authenticated user generate and inspect a Visual Entertainment story; then continue the playable creative acceptance matrix.
+- Manifest generation: 29
 
 ## Source-declared status and relationship claims
 

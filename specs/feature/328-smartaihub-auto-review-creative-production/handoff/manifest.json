@@ -3,7 +3,8 @@
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
-      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md"
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-tone-isolation.md"
     ],
     "required": true,
     "status": "PARTIAL"
@@ -21,14 +22,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
+    "expected_canonical_sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
     "expected_spec_digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea"
   },
   "continuation": {
-    "next_action": "Have an authenticated user review the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
-    "next_ready_workunit": "Have an authenticated user review the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
+    "next_action": "Have an authenticated user generate and inspect a Visual Entertainment story to confirm story-first output; keep creative-sample acceptance open until then.",
+    "next_ready_workunit": "Have an authenticated user generate and inspect a Visual Entertainment story to confirm story-first output; keep creative-sample acceptance open until then.",
     "reactivation_predicate": null,
-    "resume_point": "Story-specific tone controls and mode-aware job labels are integrated and deployed on legacy-debian-dev at eedb99cc149a14d51b0fd652db379fced7e5ca71. Authenticated UI/story verification and playable creative samples remain pending.",
+    "resume_point": "Visual Entertainment now omits stale product-review tones from UI state, request anchors, and planner tone resolution; story progression guidance is integrated and deployed at a36439212dcd8e85ce318d8bb4c5bfecab0a69b5. Authenticated generated-story inspection and playable creative samples remain pending.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -40,10 +41,12 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-tone-isolation.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-a36439212dcd8e85ce318d8bb4c5bfecab0a69b5-9c27caef4ba5-978.json"
     ],
-    "next_action": "Have an authenticated user review the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
-    "rationale": "The Visual Entertainment story-tone controls and prompt labels are integrated and deployed on the current canonical main revision. The release controller and public health checks pass, and deployed bundles contain the new labels. Acceptance remains partial because the authenticated UI/story flow and playable provider-generated creative samples have not been reviewed.",
+    "next_action": "Have an authenticated user generate and inspect a Visual Entertainment story; then continue the playable creative acceptance matrix.",
+    "rationale": "The stale review-tone path is removed from Visual Entertainment UI payloads and planner tone selection, story progression guidance is strengthened, and the change is deployed on legacy-debian-dev at a36439212dcd8e85ce318d8bb4c5bfecab0a69b5. Runtime health and current-canonical status pass. Acceptance remains partial because authenticated generated-story quality and playable provider-generated samples were not inspected.",
     "residual_requirements": [
       "AC-15",
       "AC-16",
@@ -52,7 +55,8 @@
       "AC-19",
       "REQ-F43A30CE5367",
       "REQ-8E951DC6AB09"
-    ]
+    ],
+    "updated_at": "2026-12-14T16:30:25+07:00"
   },
   "dependencies": {
     "predicates": [],
@@ -61,7 +65,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:e236458d406e87a7c23cfb2f2165ee899ea63d52b4ab78d5122bf6436dd287c6",
+    "artifact_digest": "sha256:bf4024c20f6ec6efab1786c8b56cdda03e31b60fc78daf3c6d7a117849c9de61",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
@@ -69,11 +73,14 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-tone-isolation.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-a36439212dcd8e85ce318d8bb4c5bfecab0a69b5-9c27caef4ba5-978.json"
     ],
     "required": true,
-    "source_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
-    "status": "PASS"
+    "source_sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
+    "status": "PASS",
+    "updated_at": "2026-12-14T16:30:25+07:00"
   },
   "disposition": {
     "confidence": "HIGH",
@@ -84,7 +91,7 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 27,
+  "generation": 29,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
     "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
@@ -111,7 +118,8 @@
       "1d9e781cf06ee4c0c1663f31e5910bd22e042381",
       "b1f05ca80a6d63a7fe9dc5d6dd4f1c4af6e589b3",
       "ffd4c08039c81e13bc4ef020c1303b3e929e6a2b",
-      "eedb99cc149a14d51b0fd652db379fced7e5ca71"
+      "eedb99cc149a14d51b0fd652db379fced7e5ca71",
+      "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5"
     ],
     "mapping": [],
     "source_paths": [
@@ -141,9 +149,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "eedb99cc149a14d51b0fd652db379fced7e5ca71",
+    "canonical_sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
     "integrated": true,
-    "integrated_at": "2026-12-14T15:31:19+07:00"
+    "integrated_at": "2026-12-14T16:20:02+07:00"
   },
   "lifecycle": {
     "current_state": "DEPLOYED",
@@ -155,9 +163,11 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-tone-isolation.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-a36439212dcd8e85ce318d8bb4c5bfecab0a69b5-9c27caef4ba5-978.json"
     ],
-    "updated_at": "2026-12-14T15:35:15+07:00"
+    "updated_at": "2026-12-14T16:30:25+07:00"
   },
   "manual_decisions": {
     "authority": {
@@ -180,10 +190,12 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
-        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json"
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-tone-isolation.md",
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-a36439212dcd8e85ce318d8bb4c5bfecab0a69b5-9c27caef4ba5-978.json"
       ],
-      "next_action": "Have an authenticated user review the revised Visual Entertainment story-tone controls and generate/inspect a creative sample; then continue the playable creative acceptance matrix.",
-      "rationale": "The Visual Entertainment story-tone controls and prompt labels are integrated and deployed on the current canonical main revision. The release controller and public health checks pass, and deployed bundles contain the new labels. Acceptance remains partial because the authenticated UI/story flow and playable provider-generated creative samples have not been reviewed.",
+      "next_action": "Have an authenticated user generate and inspect a Visual Entertainment story; then continue the playable creative acceptance matrix.",
+      "rationale": "The stale review-tone path is removed from Visual Entertainment UI payloads and planner tone selection, story progression guidance is strengthened, and the change is deployed on legacy-debian-dev at a36439212dcd8e85ce318d8bb4c5bfecab0a69b5. Runtime health and current-canonical status pass. Acceptance remains partial because authenticated generated-story quality and playable provider-generated samples were not inspected.",
       "residual_requirements": [
         "AC-15",
         "AC-16",
@@ -192,7 +204,8 @@
         "AC-19",
         "REQ-F43A30CE5367",
         "REQ-8E951DC6AB09"
-      ]
+      ],
+      "updated_at": "2026-12-14T16:30:25+07:00"
     },
     "disposition": {
       "confidence": "HIGH",
@@ -213,9 +226,11 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-tone-followup.md",
-        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json"
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eedb99cc149a14d51b0fd652db379fced7e5ca71-eb727fb6c9c5-975.json",
+        "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-tone-isolation.md",
+        "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-a36439212dcd8e85ce318d8bb4c5bfecab0a69b5-9c27caef4ba5-978.json"
       ],
-      "updated_at": "2026-12-14T15:35:15+07:00"
+      "updated_at": "2026-12-14T16:30:25+07:00"
     },
     "requirements": {
       "AC-01": {
@@ -1038,20 +1053,22 @@
     "unresolved": 25
   },
   "schema_version": 1,
-  "updated_at": "2026-12-14T08:41:39.528563Z",
+  "updated_at": "2026-12-14T09:30:41.327544Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b1f05ca80a6d63a7fe9dc5d6dd4f1c4af6e589b3-b91c675f19a6-946.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-ui.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-ffd4c08039c81e13bc4ef020c1303b3e929e6a2b-3d4445464268-972.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-tone-isolation.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-a36439212dcd8e85ce318d8bb4c5bfecab0a69b5-9c27caef4ba5-978.json"
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "package"
     ],
-    "sha": "ffd4c08039c81e13bc4ef020c1303b3e929e6a2b",
+    "sha": "a36439212dcd8e85ce318d8bb4c5bfecab0a69b5",
     "status": "PARTIAL",
     "task_regressions": []
   }
