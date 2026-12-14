@@ -61,11 +61,13 @@ import {
   MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT,
   MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY,
+  MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY,
   MARKETPLACE_REELS_OVERLAY_POSITIONS,
   MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
   buildMarketplaceReelsSplitScreenVisualLayers,
   marketplaceAutoReviewReelsCompositionInputSchema,
   marketplaceReelsOverlayLayerGeometry,
+  marketplaceReelsSplitPanelLayout,
   type MarketplaceSocialPostAspectRatio,
   type MarketplaceAutoReviewReelsCompositionInput,
   type MarketplaceReelsOverlayPosition,
@@ -269,7 +271,12 @@ async function loadAuthoritativePackage(input: {
         .slice(0, 20)
         .map((tag: string) => `#${tag.replace(/^#+/, "")}`)
     : [];
-  const [product] = await input.db.select({ id: marketplaceProducts.id })
+  const [product] = await input.db.select({
+    id: marketplaceProducts.id,
+    productName: marketplaceProducts.productName,
+    brand: marketplaceProducts.brand,
+    productCategory: marketplaceProducts.productCategory,
+  })
     .from(marketplaceProducts).where(and(
       eq(marketplaceProducts.id, run.productId),
       eq(marketplaceProducts.userId, input.userId),
@@ -407,6 +414,9 @@ async function loadAuthoritativePackage(input: {
             sourceVideoChecksum: expectedChecksum,
             imageVariant: variant,
             imageStorageKey: image.storageKey,
+            productName: product.productName,
+            productBrand: product.brand,
+            productCategory: product.productCategory,
           };
           const fingerprintCandidates = compositionMode === "split_screen"
             ? [
@@ -421,6 +431,21 @@ async function loadAuthoritativePackage(input: {
                 {
                   fingerprint: compositionInputFingerprint({
                     ...fingerprintBase,
+                    productName: undefined,
+                    productBrand: undefined,
+                    productCategory: undefined,
+                    imageAspectRatio: splitImageAspectRatio,
+                    copyLanguage: splitCopyLanguage,
+                    splitImageFitPolicy: MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY,
+                  }),
+                  visualPolicy: "legacy_commerce_bands",
+                },
+                {
+                  fingerprint: compositionInputFingerprint({
+                    ...fingerprintBase,
+                    productName: undefined,
+                    productBrand: undefined,
+                    productCategory: undefined,
                     splitImageFitPolicy: MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY,
                   }),
                   visualPolicy: "legacy_blur_fill",
@@ -532,7 +557,7 @@ async function loadAuthoritativePackage(input: {
     composition!.compositionMode = compositionMode;
   }
   return {
-    run, caption, hashtags, affiliateUrl, contentMode, renderJob,
+    run, product, caption, hashtags, affiliateUrl, contentMode, renderJob,
     artifact: selectedArtifact,
     expectedChecksum: selectedExpectedChecksum,
     expectedSize: selectedExpectedSize,
@@ -550,6 +575,9 @@ function compositionInputFingerprint(input: {
   imageStorageKey: string;
   imageAspectRatio?: MarketplaceSocialPostAspectRatio;
   copyLanguage?: "th" | "en";
+  productName?: string;
+  productBrand?: string | null;
+  productCategory?: string | null;
   splitImageFitPolicy?: string;
   compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
   overlayPosition?: MarketplaceReelsOverlayPosition;
@@ -568,6 +596,13 @@ function compositionInputFingerprint(input: {
       splitImageFitPolicy: input.splitImageFitPolicy ?? MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
       ...(input.imageAspectRatio ? { splitImageAspectRatio: input.imageAspectRatio } : {}),
       ...(input.copyLanguage ? { splitOverlayCopyLanguage: input.copyLanguage } : {}),
+      ...(input.productName ? {
+        productPresentation: {
+          productName: input.productName,
+          productBrand: input.productBrand ?? null,
+          productCategory: input.productCategory ?? null,
+        },
+      } : {}),
     } : {}),
     ...(mode === "video_ad_overlay" ? {
       compositionMode: mode,
@@ -656,6 +691,9 @@ async function enqueueDesktopReelsComposition(input: {
           imageAspectRatio: input.source.imageAspectRatio,
           imageVariant: input.source.image.variant,
           language: input.source.copyLanguage,
+          productName: input.source.product.productName,
+          brand: input.source.product.brand,
+          productCategory: input.source.product.productCategory,
         })
       : [];
     const width = 1080;
@@ -663,14 +701,22 @@ async function enqueueDesktopReelsComposition(input: {
     const videoLayer = compositionMode === "video_ad_overlay"
       ? { x: 0, y: 0, width: 100, height: 100 }
       : { x: 0, y: 0, width: 50, height: 100 };
-    // Portrait posters can be slightly wider than a half-width split panel.
-    // Preserve the full image so edge copy is never clipped by the render.
+    const splitPanelLayout = marketplaceReelsSplitPanelLayout(input.source.imageAspectRatio);
+    // Reserve the letterbox area above the poster for product copy, and anchor
+    // the original image to the bottom so both 4:5 and 9:16 assets meet the edge.
     const imageLayer = compositionMode === "video_ad_overlay"
       ? {
           ...marketplaceReelsOverlayLayerGeometry({ position: overlayPosition, scalePercent: overlayScalePercent }),
           fit: "cover" as const,
         }
-      : { x: 50, y: 0, width: 50, height: 100, fit: "contain" as const };
+      : {
+          x: 50,
+          y: splitPanelLayout.imageYPercent,
+          width: 50,
+          height: splitPanelLayout.imageHeightPercent,
+          fit: "contain" as const,
+          objectPosition: "center bottom" as const,
+        };
     const template = RemotionTemplateConfigSchema.parse({
       id: `marketplace-reels-${compositionMode}-${input.source.inputFingerprint.slice(0, 16)}`,
       name: compositionMode === "video_ad_overlay" ? "Marketplace Reel with Ad Overlay" : "Marketplace Split-screen Reel",
@@ -914,6 +960,9 @@ async function loadCompositionSource(input: {
       sourceVideoChecksum: pkg.expectedChecksum,
       imageVariant: image.variant,
       imageStorageKey: image.storageKey,
+      productName: pkg.product.productName,
+      productBrand: pkg.product.brand,
+      productCategory: pkg.product.productCategory,
       ...(compositionMode === "split_screen" ? { imageAspectRatio, copyLanguage } : {}),
       ...(compositionMode === "video_ad_overlay" ? { compositionMode, overlayPosition, overlayScalePercent } : {}),
     }),

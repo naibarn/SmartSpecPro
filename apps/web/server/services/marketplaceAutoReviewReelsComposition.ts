@@ -7,6 +7,8 @@ export const MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT =
 export const MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE =
   "marketplace_reels_split_screen_mp4";
 export const MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY =
+  "remotion-commerce-bands-v2";
+export const MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY =
   "remotion-commerce-bands-v1";
 export const MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY =
   "contain-safe-area-v1";
@@ -25,21 +27,6 @@ export const MARKETPLACE_REELS_OVERLAY_VISIBLE_HEIGHT_PERCENT = 30;
 
 export type MarketplaceReelsOverlayPosition = (typeof MARKETPLACE_REELS_OVERLAY_POSITIONS)[number];
 
-const SPLIT_SCREEN_COMMERCE_COPY = {
-  caption_source: {
-    th: "แรงบันดาลใจจากเรื่องราว",
-    en: "A story worth sharing",
-  },
-  character_reference: {
-    th: "เห็นภาพในทุกช่วงเวลา",
-    en: "Made for everyday moments",
-  },
-  product_reference: {
-    th: "รายละเอียดที่มองเห็นชัด",
-    en: "A closer look at the details",
-  },
-} as const;
-
 const SPLIT_SCREEN_COMMERCE_PALETTES = {
   caption_source: { start: "#29483f", end: "#152b29", text: "#fff6e7" },
   character_reference: { start: "#754a3a", end: "#3e2b2c", text: "#fff4e8" },
@@ -53,13 +40,13 @@ export function marketplaceReelsSplitPanelLayout(imageAspectRatio: MarketplaceSo
       ? 4 / 5
       : 9 / 16;
   const imageHeightPercent = Math.min(100, 50 / aspectRatio);
-  const bandHeightPercent = Math.max(0, (100 - imageHeightPercent) / 2);
+  const headerHeightPercent = Math.max(0, 100 - imageHeightPercent);
   return {
     imageHeightPercent,
-    bandHeightPercent,
-    headerHeightPercent: bandHeightPercent,
-    footerYPercent: 100 - bandHeightPercent,
-    footerHeightPercent: bandHeightPercent,
+    imageYPercent: headerHeightPercent,
+    headerHeightPercent,
+    footerYPercent: 100,
+    footerHeightPercent: 0,
   };
 }
 
@@ -68,14 +55,25 @@ export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
   imageAspectRatio: MarketplaceSocialPostAspectRatio;
   imageVariant: "caption_source" | "character_reference" | "product_reference";
   language: "th" | "en";
+  productName: string;
+  brand?: string | null;
+  productCategory?: string | null;
 }) {
   const layout = marketplaceReelsSplitPanelLayout(input.imageAspectRatio);
   const palette = SPLIT_SCREEN_COMMERCE_PALETTES[input.imageVariant];
-  const bandHeightPx = 1080 * layout.bandHeightPercent / 100;
-  const fontSizePx = Math.min(36, Math.max(14, Math.floor(bandHeightPx * 0.3)));
-  const subtitle = input.language === "th"
-    ? "ดูรายละเอียดเพิ่มเติมในแคปชัน"
-    : "See the post caption for details";
+  const headerHeightPx = 1080 * layout.headerHeightPercent / 100;
+  const eyebrow = [input.brand, input.productCategory]
+    .map(value => value?.trim())
+    .filter((value): value is string => Boolean(value))
+    .join(" · ") || (input.language === "th" ? "นำเสนอสินค้า" : "PRODUCT FEATURE");
+  const titleAreaHeightPx = headerHeightPx * 0.74;
+  const eyebrowFontSizePx = Math.min(24, Math.max(14, Math.floor(headerHeightPx * 0.09)));
+  const titleFontSizePx = Math.min(42, Math.max(18, Math.floor(headerHeightPx * 0.22)));
+  const titleCharacterLimit = Math.min(96, Math.max(32, Math.floor((titleAreaHeightPx / titleFontSizePx) * 20)));
+  const rawProductName = input.productName.trim() || (input.language === "th" ? "สินค้าแนะนำ" : "Featured product");
+  const productName = rawProductName.length > titleCharacterLimit
+    ? `${rawProductName.slice(0, titleCharacterLimit - 1).trimEnd()}…`
+    : rawProductName;
   const gradientId = `split-commerce-${input.imageVariant}`;
 
   return [
@@ -94,39 +92,39 @@ export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
       markup: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 1080" preserveAspectRatio="none"><defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${palette.start}"/><stop offset="1" stop-color="${palette.end}"/></linearGradient></defs><rect width="540" height="1080" fill="url(#${gradientId})"/></svg>`,
     },
     {
-      id: "split-commerce-header-copy",
+      id: "split-commerce-product-eyebrow",
       type: "text" as const,
       startFrame: 0,
       durationFrames: input.durationInFrames,
       x: 50,
-      y: 0,
+      y: layout.headerHeightPercent * 0.04,
       width: 50,
-      height: layout.headerHeightPercent,
+      height: layout.headerHeightPercent * 0.2,
       rotationDeg: 0,
       opacity: 1,
       zIndex: 20,
-      content: SPLIT_SCREEN_COMMERCE_COPY[input.imageVariant][input.language],
+      content: eyebrow,
       fontFamily: "Sarabun",
-      fontSizePx,
+      fontSizePx: eyebrowFontSizePx,
       color: palette.text,
       textAlign: "center" as const,
       fontWeight: "bold" as const,
     },
     {
-      id: "split-commerce-footer-copy",
+      id: "split-commerce-product-title",
       type: "text" as const,
       startFrame: 0,
       durationFrames: input.durationInFrames,
       x: 50,
-      y: layout.footerYPercent,
+      y: layout.headerHeightPercent * 0.23,
       width: 50,
-      height: layout.footerHeightPercent,
+      height: layout.headerHeightPercent * 0.74,
       rotationDeg: 0,
       opacity: 1,
       zIndex: 20,
-      content: subtitle,
+      content: productName,
       fontFamily: "Sarabun",
-      fontSizePx: Math.max(14, Math.floor(fontSizePx * 0.72)),
+      fontSizePx: titleFontSizePx,
       color: palette.text,
       textAlign: "center" as const,
       fontWeight: "normal" as const,

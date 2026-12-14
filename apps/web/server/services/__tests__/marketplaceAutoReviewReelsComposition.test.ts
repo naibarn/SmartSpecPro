@@ -6,26 +6,29 @@ import {
   marketplaceReelsSplitPanelLayout,
 } from "../marketplaceAutoReviewReelsComposition";
 
-describe("Marketplace Reels adaptive split-screen panel", () => {
+describe("Marketplace Reels adaptive split-screen product panel", () => {
   it.each([
-    ["1:1", 25],
-    ["4:5", 18.75],
-    ["9:16", 5.555555555555555],
-  ] as const)("fits %s images without stretching or covering their pixels", (aspectRatio, bandHeightPercent) => {
+    ["1:1", 50],
+    ["4:5", 37.5],
+    ["9:16", 11.111111111111114],
+  ] as const)("anchors %s images to the bottom and gives the remaining space to product copy", (aspectRatio, headerHeightPercent) => {
     const layout = marketplaceReelsSplitPanelLayout(aspectRatio);
 
-    expect(layout.imageHeightPercent + layout.headerHeightPercent + layout.footerHeightPercent).toBeCloseTo(100);
-    expect(layout.headerHeightPercent).toBeCloseTo(bandHeightPercent);
-    expect(layout.footerYPercent).toBeCloseTo(100 - bandHeightPercent);
-    expect(layout.footerHeightPercent).toBe(layout.headerHeightPercent);
+    expect(layout.imageHeightPercent + layout.imageYPercent).toBeCloseTo(100);
+    expect(layout.headerHeightPercent).toBeCloseTo(headerHeightPercent);
+    expect(layout.imageYPercent).toBe(layout.headerHeightPercent);
+    expect(layout.footerHeightPercent).toBe(0);
   });
 
-  it("builds a schema-valid Remotion color panel and confines copy to the empty bands", () => {
+  it("builds a schema-valid Remotion commerce panel with the product name in the top band", () => {
     const layers = buildMarketplaceReelsSplitScreenVisualLayers({
       durationInFrames: 900,
       imageAspectRatio: "9:16",
       imageVariant: "character_reference",
       language: "th",
+      productName: "ชุดหม้อสแตนเลส",
+      brand: "MASTER CAFÉ DIARY",
+      productCategory: "เครื่องครัว",
     });
     const template = RemotionTemplateConfigSchema.parse({
       id: "split-commerce-bands",
@@ -36,24 +39,21 @@ describe("Marketplace Reels adaptive split-screen panel", () => {
       durationInFrames: 900,
       layers,
     });
-    const [colorPanel, header, footer] = template.layers;
+    const [colorPanel, eyebrow, title] = template.layers;
 
     expect(colorPanel).toMatchObject({ type: "svg", x: 50, width: 50, zIndex: 1 });
-    expect(header).toMatchObject({
+    expect(eyebrow).toMatchObject({
       type: "text",
       x: 50,
-      y: 0,
-      height: 5.555555555555557,
-      content: "เห็นภาพในทุกช่วงเวลา",
+      content: "MASTER CAFÉ DIARY · เครื่องครัว",
       fontFamily: "Sarabun",
     });
-    expect(footer).toMatchObject({
+    expect(title).toMatchObject({
       type: "text",
       x: 50,
-      y: 94.44444444444444,
-      height: 5.555555555555557,
-      content: "ดูรายละเอียดเพิ่มเติมในแคปชัน",
+      content: "ชุดหม้อสแตนเลส",
     });
+    expect(title.y).toBeCloseTo(2.555555555555556);
     for (const layer of template.layers.filter(layer => layer.type === "text")) {
       expect(layer).not.toHaveProperty("animation");
     }
