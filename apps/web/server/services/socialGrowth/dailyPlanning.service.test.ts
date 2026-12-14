@@ -348,6 +348,87 @@ describe("Social Growth daily planning service", () => {
     });
   });
 
+  it("persists every configured product slot on the same date", async () => {
+    const products = Array.from({ length: 5 }, (_, index) => ({
+      ...product,
+      productId: `daily-product-${index + 1}`,
+      productName: `Daily product ${index + 1}`,
+    }));
+    const plan = {
+      id: "plan-five-daily-products",
+      tenantId: "tenant-a",
+      pageId: 7,
+      requestedByUserId: 21,
+      startDate: coverageDay.date,
+      horizonDays: 0,
+      timezone: "Asia/Bangkok",
+      timezoneSource: "connection",
+      sourceFreshnessJson: {
+        analytics: "fresh",
+        catalog: "fresh",
+        capturedAt: "2026-12-10T17:30:00.000Z",
+        targetPostsPerDay: 5,
+        coverage: [coverageDay],
+      },
+      sourceDigest: "digest-five-daily-products",
+      requestId: "request-five-daily-products",
+      generatedAt: new Date("2026-12-10T17:30:00.000Z"),
+    };
+    const savedActions = products.map((savedProduct, index) =>
+      actionRow({
+        id: `saved-daily-action-${index + 1}`,
+        planId: plan.id,
+        localDate: coverageDay.date,
+        productId: savedProduct.productId,
+        recommendedContentJson: {
+          ...actionContent,
+          productName: savedProduct.productName,
+        },
+      })
+    );
+    const insertRows: unknown[][] = [
+      [plan],
+      ...savedActions.flatMap(action => [[action], []]),
+      [],
+    ];
+    const db = createDb(
+      [
+        [],
+        [{ maxPreparationsPerDay: 5 }],
+        [], // keyword evidence
+        [], // active tracked keywords
+        [], // scheduled posts
+        [], // active Auto Review runs
+        [], // active Social Growth actions
+        savedActions, // plan read model
+      ],
+      insertRows
+    );
+    mocks.getDb.mockReturnValue(db);
+    mocks.getPage.mockResolvedValue({
+      ...pageResult(),
+      contentMemory: { items: [] },
+    });
+    mocks.listProductOpportunities.mockResolvedValue(products);
+
+    const result = await generateSocialGrowthDailyPlan({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+      requestId: plan.requestId,
+      horizonDays: 0,
+    });
+
+    const persistedActions = db.insertedValues.filter(value =>
+      (value as Record<string, unknown>).actionType === "create_content"
+    ) as Array<Record<string, unknown>>;
+    expect(persistedActions).toHaveLength(5);
+    expect(persistedActions.every(action => action.localDate === coverageDay.date)).toBe(true);
+    expect(new Set(persistedActions.map(action => action.productId)).size).toBe(5);
+    expect(result.sourceFreshness.targetPostsPerDay).toBe(5);
+    expect(result.actions.filter(action => action.productId)).toHaveLength(5);
+  });
+
   it("fills the configured product target while preserving prior growth items and strategy", async () => {
     const days = ["2026-12-11", "2026-12-12", "2026-12-13"].map(date => ({
       ...coverageDay,

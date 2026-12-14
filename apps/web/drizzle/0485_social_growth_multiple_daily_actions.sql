@@ -1,0 +1,1 @@
+DROP INDEX "social_growth_daily_actions_active_day_uq";

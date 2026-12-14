@@ -24757,11 +24757,6 @@ export const socialGrowthDailyActions = pgTable(
       t.localDate,
       t.actionKey,
     ),
-    uniqueIndex("social_growth_daily_actions_active_day_uq")
-      .on(t.tenantId, t.pageId, t.localDate)
-      .where(
-        sql`${t.state} IN ('recommended', 'accepted', 'overridden', 'snoozed', 'continue_existing_work')`,
-      ),
     index("social_growth_daily_actions_plan_state_idx").on(
       t.tenantId,
       t.planId,
