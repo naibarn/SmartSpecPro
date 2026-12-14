@@ -41,6 +41,7 @@ import {
 } from "./instagramReelsPublishGateway";
 import { queueMarketplaceAutoReviewAffiliateCommentAfterPublish } from "./marketplaceAutoReviewAffiliateCommentJob";
 import { buildMarketplaceAutoReviewCreativeAttribution } from "./marketplaceAutoReviewCreativeAttribution";
+import { resolveFacebookPageScheduledAt } from "./facebookPageSchedule";
 import { assertR2StorageActive, storagePutFromPath, storageStreamFile } from "../storage";
 import { resolveExternalMediaReferenceUrls } from "./mediaGenerationService";
 import { queueRemotionRenderVideoJob } from "./workerSchedulerService";
@@ -1326,7 +1327,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
 }) {
   const targetPlatform = input.targetPlatform ?? "facebook";
   const snapshot = publishSnapshotSchema.parse(input.snapshot);
-  const scheduledAt = parseMarketplaceAutoReviewScheduledAt(input.scheduledAt);
+  let scheduledAt = parseMarketplaceAutoReviewScheduledAt(input.scheduledAt);
   if (scheduledAt && snapshot.affiliateMode === "manual_native") fail("MANUAL_HANDOFF_CANNOT_BE_SCHEDULED", "Manual Facebook product tagging cannot be scheduled", "BAD_REQUEST");
   if (scheduledAt && scheduledAt.getTime() < Date.now() + 30 * 60_000) {
     fail("SCHEDULED_AT_TOO_SOON", "ตั้งเวลา Reel ล่วงหน้าอย่างน้อย 30 นาที เพื่อให้ Facebook รับไฟล์และจัดคิวได้ทัน", "BAD_REQUEST");
@@ -1361,6 +1362,13 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     .find(page => page.id === input.pageId);
   if (!selectedPageReadiness?.publishingReady || selectedPageReadiness.provider !== "meta") {
     fail("FACEBOOK_PAGE_NOT_READY", selectedPageReadiness?.publishingIssue ?? "Select an active Facebook Page with verified publishing permission");
+  }
+  if (scheduledAt && targetPlatform === "facebook") {
+    scheduledAt = await resolveFacebookPageScheduledAt(db, {
+      tenantId: input.tenantId,
+      pageId: input.pageId,
+      requestedAt: scheduledAt,
+    });
   }
   const affiliateMode = !pkg.affiliateUrl && (
       targetPlatform === "facebook" && pkg.contentMode === "product_inspired" ||

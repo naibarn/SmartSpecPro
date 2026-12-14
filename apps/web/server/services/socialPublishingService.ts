@@ -16,6 +16,7 @@ import { verifyPageAccess } from "./socialAccessService";
 import { publishSocialContentViaPythonBackend, readPythonBackendError } from "./socialPublishGateway";
 import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 import { marketplaceOwnerTenantScope } from "./marketplaceTenantScope";
+import { resolveFacebookPageScheduledAt } from "./facebookPageSchedule";
 
 export type SocialPublishingStatus =
   | "draft"
@@ -1198,12 +1199,21 @@ export async function schedulePublishingPost(params: {
     updatedAt: context.post.updatedAt,
   });
 
-  const scheduledAtDate = parseScheduledAt(params.scheduledAt);
+  let scheduledAtDate = parseScheduledAt(params.scheduledAt);
   const db = await resolveDb();
   if (!db) {
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
       message: "Database not available",
+    });
+  }
+
+  if (context.page.provider === "meta" && targetPlatform === "facebook") {
+    scheduledAtDate = await resolveFacebookPageScheduledAt(db, {
+      tenantId: params.tenantId,
+      pageId: context.page.id,
+      requestedAt: scheduledAtDate,
+      excludePostId: context.post.id,
     });
   }
 

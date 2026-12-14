@@ -714,6 +714,7 @@ export function FacebookReelsPublishCard(props: {
             {scheduleEnabled ? <VStack gap={1}>
               <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={value => setScheduleAt(value ?? "")} min={toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000))} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
               <Text type="supporting" color="secondary">ตั้งเวลาได้ล่วงหน้า {scheduleMinimumMinutes} นาทีถึง 30 วัน ตามเขตเวลาของเครื่องนี้</Text>
+              <Text type="supporting" color="secondary">หากเวลาซ้ำหรือห่างจากโพสต์อื่นใน Facebook Page เดียวกันไม่ถึง 10 นาที ระบบจะเลื่อนเวลาให้อัตโนมัติ และแสดงเวลาจริงในประวัติ</Text>
               <Text type="supporting" color="secondary">Photo Post ใช้ Worker ส่งตามเวลาที่ตั้งไว้</Text>
             </VStack> : null}
             <TextArea label="ข้อความเปิดเผยความสัมพันธ์เชิงพาณิชย์ (ถ้ามี)" value={commercialDisclosure} onChange={setCommercialDisclosure} rows={2} maxLength={500} width="100%" placeholder="เว้นว่างได้ หากระบุไว้ใน Caption แล้วหรือไม่มีข้อความเพิ่มเติม" />
@@ -1109,6 +1110,7 @@ export function FacebookReelsPublishCard(props: {
         {scheduleEnabled ? <VStack gap={1}>
           <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={value => setScheduleAt(value ?? "")} min={toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000))} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
           <Text type="supporting" color="secondary">ตั้งเวลาได้ล่วงหน้า {scheduleMinimumMinutes} นาทีถึง 30 วัน ตามเขตเวลาของเครื่องนี้</Text>
+          <Text type="supporting" color="secondary">ถ้าตั้งเวลาใกล้กับโพสต์อื่นใน Facebook Page เดียวกันไม่ถึง 10 นาที ระบบจะเลื่อนเวลาให้อัตโนมัติ และแสดงเวลาจริงในประวัติ</Text>
           <Text type="supporting" color="secondary">ระบบจะส่งวิดีโอให้ {reelTargetPlatform === "instagram" ? "Instagram" : "Facebook"} จัดคิวเผยแพร่ตามเวลานี้{reelAffiliateMode === "first_comment" ? " และจะใส่ Affiliate Link ในความคิดเห็นแรกเมื่อ Reel เผยแพร่สำเร็จ" : ""}</Text>
         </VStack> : null}
         {reelAffiliateMode === "manual_native" ? (

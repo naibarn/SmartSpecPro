@@ -24,6 +24,7 @@ import { buildMarketplaceAutoReviewPublishJobKeys, parseMarketplaceAutoReviewSch
 import { publishFacebookPagePhoto, readFacebookPagePhoto } from "./facebookPhotoPublishGateway";
 import { queueMarketplaceAutoReviewAffiliateCommentAfterPublish } from "./marketplaceAutoReviewAffiliateCommentJob";
 import { buildMarketplaceAutoReviewCreativeAttribution } from "./marketplaceAutoReviewCreativeAttribution";
+import { resolveFacebookPageScheduledAt } from "./facebookPageSchedule";
 import {
   saveMarketplaceAutoReviewUnpublishedDraft,
 } from "./marketplaceAutoReviewDraftService";
@@ -432,12 +433,19 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
   snapshot: z.infer<typeof snapshotSchema>;
 }) {
   const snapshot = snapshotSchema.parse(input.snapshot);
-  const scheduledAt = parseMarketplaceAutoReviewScheduledAt(input.scheduledAt);
+  let scheduledAt = parseMarketplaceAutoReviewScheduledAt(input.scheduledAt);
   if (scheduledAt && snapshot.affiliateMode === "manual_native") fail("MANUAL_HANDOFF_CANNOT_BE_SCHEDULED", "Manual Facebook product tagging cannot be scheduled", "BAD_REQUEST");
   const db = await resolveDb();
   const pkg = await loadPhotoPackage({ db, tenantId: input.tenantId, userId: input.userId, runId: input.runId });
   const image = resolveMarketplaceAutoReviewPhotoVariant(pkg.runMetadata, { tenantId: input.tenantId, runId: pkg.run.id, variant: snapshot.variant });
   const selectedPage = await verifySelectedPage(input);
+  if (scheduledAt) {
+    scheduledAt = await resolveFacebookPageScheduledAt(db, {
+      tenantId: input.tenantId,
+      pageId: input.pageId,
+      requestedAt: scheduledAt,
+    });
+  }
   const affiliateMode = pkg.contentMode === "product_inspired" && !pkg.affiliateUrl &&
       ["description", "first_comment"].includes(snapshot.affiliateMode)
     ? "none"

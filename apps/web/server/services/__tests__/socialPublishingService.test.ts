@@ -579,6 +579,58 @@ describe("socialPublishingService", () => {
     }));
   });
 
+  it("moves a Facebook post ten minutes after a nearby scheduled post on the same Page", async () => {
+    const requestedAt = new Date(Date.now() + 60 * 60 * 1000);
+    const updateSet = vi.fn(() => ({ where: vi.fn(async () => undefined) }));
+    const db = {
+      select: vi.fn()
+        .mockImplementationOnce(() => createSelectChain([{
+          id: 44,
+          tenantId: "tenant-1",
+          pageId: 7,
+          provider: "meta",
+          providerPostId: null,
+          status: "draft",
+          contentText: "Hello world",
+          contentLink: null,
+          mediaRefs: null,
+          scheduledAt: null,
+          publishedAt: null,
+          errorMessage: null,
+          createdAt: new Date("2026-03-24T12:00:00.000Z"),
+          updatedAt: new Date("2026-03-24T12:00:00.000Z"),
+          pageTenantId: "tenant-1",
+          providerPageId: "page-7",
+          pageName: "Main Page",
+          pageCategory: "Business",
+          pageStatus: "active",
+          selectedForPublishing: true,
+          pageMetadata: { canCreateContent: true },
+          grantedScopes: ["pages_show_list", "pages_manage_posts", "pages_read_engagement"],
+          connectionMetadata: { permissionVerificationStatus: "verified" },
+          encryptedPageAccessToken: "encrypted-token",
+          tokenExpiresAt: null,
+        }]))
+        .mockImplementationOnce(() => createSelectChain([{ scheduledAt: requestedAt }])) ,
+      update: vi.fn(() => ({ set: updateSet })),
+    };
+    mocks.mockGetDb.mockReturnValue(db);
+
+    const result = await schedulePublishingPost({
+      tenantId: "tenant-1",
+      userId: 42,
+      postId: 44,
+      scheduledAt: requestedAt.toISOString(),
+    });
+
+    const actualScheduledAt = new Date(requestedAt.getTime() + 10 * 60 * 1000);
+    expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({ scheduledAt: actualScheduledAt }));
+    expect(result.scheduledAt).toEqual(actualScheduledAt);
+    expect(mocks.mockAuditLog).toHaveBeenCalledWith(expect.objectContaining({
+      metadata: expect.objectContaining({ scheduledAt: actualScheduledAt.toISOString() }),
+    }));
+  });
+
   it("schedulePublishingPost rejects when Facebook Page access is missing", async () => {
     const db = {
       select: vi.fn(() => createSelectChain([
