@@ -59,12 +59,14 @@ import {
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
   MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
   MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_COMPOSITION_CONTRACT,
+  MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_V4_COMPOSITION_CONTRACT,
   MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT,
   MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY,
   MARKETPLACE_REELS_LEGACY_COMMERCE_SPLIT_IMAGE_FIT_POLICY,
   MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY,
+  MARKETPLACE_REELS_PREVIOUS_SPLIT_V4_IMAGE_FIT_POLICY,
   MARKETPLACE_REELS_OVERLAY_POSITIONS,
   MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
   MARKETPLACE_REELS_V2_SPLIT_IMAGE_FIT_POLICY,
@@ -293,6 +295,14 @@ async function loadAuthoritativePackage(input: {
   // The publish form can carry an edited caption even when older runs do not
   // have the social caption copied into stagedPipeline metadata.
   const caption = nonemptyString(savedSocialCaption.caption) ?? "";
+  const reelOverlayData = record(savedSocialCaption.reelOverlay);
+  const reelOverlayHeadline = nonemptyString(reelOverlayData.headline);
+  const reelOverlay = reelOverlayHeadline
+    ? {
+        headline: reelOverlayHeadline.slice(0, 96),
+        detail: nonemptyString(reelOverlayData.detail)?.slice(0, 96) ?? "",
+      }
+    : null;
   const hashtags = Array.isArray(savedSocialCaption.hashtags)
     ? savedSocialCaption.hashtags
         .filter((tag: unknown): tag is string => typeof tag === "string")
@@ -446,16 +456,19 @@ async function loadAuthoritativePackage(input: {
             productBrand: product.brand,
             productCategory: product.productCategory,
           };
-          const fingerprintCandidates = compositionMode === "split_screen"
-            ? [
+          const legacySplitFingerprintCandidates = pkg.reelOverlay
+            ? []
+            : [
                 {
                   fingerprint: compositionInputFingerprint({
                     ...fingerprintBase,
                     imageAspectRatio: splitImageAspectRatio,
                     copyLanguage: splitCopyLanguage,
                     splitOverlayCopy: caption,
+                    splitImageFitPolicy: MARKETPLACE_REELS_PREVIOUS_SPLIT_V4_IMAGE_FIT_POLICY,
+                    compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_V4_COMPOSITION_CONTRACT,
                   }),
-                  visualPolicy: MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
+                  visualPolicy: "legacy_commerce_bands_v4",
                 },
                 {
                   fingerprint: compositionInputFingerprint({
@@ -502,6 +515,20 @@ async function loadAuthoritativePackage(input: {
                   }),
                   visualPolicy: "legacy_blur_fill",
                 },
+              ];
+          const fingerprintCandidates = compositionMode === "split_screen"
+            ? [
+                {
+                  fingerprint: compositionInputFingerprint({
+                    ...fingerprintBase,
+                    imageAspectRatio: splitImageAspectRatio,
+                    copyLanguage: splitCopyLanguage,
+                    splitOverlayCopy: caption,
+                    splitReelOverlayCopy: pkg.reelOverlay ?? undefined,
+                  }),
+                  visualPolicy: MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
+                },
+                ...legacySplitFingerprintCandidates,
               ]
             : [{
             fingerprint: compositionInputFingerprint({
@@ -609,7 +636,7 @@ async function loadAuthoritativePackage(input: {
     composition!.compositionMode = compositionMode;
   }
   return {
-    run, product, caption, hashtags, affiliateUrl, contentMode, renderJob,
+    run, product, caption, reelOverlay, hashtags, affiliateUrl, contentMode, renderJob,
     artifact: selectedArtifact,
     expectedChecksum: selectedExpectedChecksum,
     expectedSize: selectedExpectedSize,
@@ -628,6 +655,7 @@ function compositionInputFingerprint(input: {
   imageAspectRatio?: MarketplaceSocialPostAspectRatio;
   copyLanguage?: "th" | "en";
   splitOverlayCopy?: string;
+  splitReelOverlayCopy?: { headline: string; detail: string };
   productName?: string;
   productBrand?: string | null;
   productCategory?: string | null;
@@ -653,6 +681,7 @@ function compositionInputFingerprint(input: {
       ...(input.imageAspectRatio ? { splitImageAspectRatio: input.imageAspectRatio } : {}),
       ...(input.copyLanguage ? { splitOverlayCopyLanguage: input.copyLanguage } : {}),
       ...(input.splitOverlayCopy ? { splitOverlayCopy: input.splitOverlayCopy } : {}),
+      ...(input.splitReelOverlayCopy ? { splitReelOverlayCopy: input.splitReelOverlayCopy } : {}),
       ...(input.productName ? {
         productPresentation: {
           productName: input.productName,
@@ -747,6 +776,7 @@ async function enqueueDesktopReelsComposition(input: {
       language: input.source.copyLanguage,
       productName: input.source.product.productName,
       productCategory: input.source.product.productCategory,
+      reelOverlayCopy: input.source.reelOverlay,
     });
     const splitVisualLayers = compositionMode === "split_screen"
       ? buildMarketplaceReelsSplitScreenVisualLayers({
@@ -758,6 +788,7 @@ async function enqueueDesktopReelsComposition(input: {
           productName: input.source.product.productName,
           brand: input.source.product.brand,
           productCategory: input.source.product.productCategory,
+          reelOverlayCopy: input.source.reelOverlay,
           headerHeightPercent: splitHeaderHeightPercent,
         })
       : [];
@@ -1037,6 +1068,9 @@ async function loadCompositionSource(input: {
       productBrand: pkg.product.brand,
       productCategory: pkg.product.productCategory,
       ...(compositionMode === "split_screen" ? { splitOverlayCopy: pkg.caption } : {}),
+      ...(compositionMode === "split_screen" && pkg.reelOverlay
+        ? { splitReelOverlayCopy: pkg.reelOverlay }
+        : {}),
       ...(compositionMode === "split_screen" ? { imageAspectRatio, copyLanguage } : {}),
       ...(compositionMode === "video_ad_overlay" ? { compositionMode, overlayPosition, overlayScalePercent } : {}),
     }),

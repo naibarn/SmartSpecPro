@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { RemotionTemplateConfigSchema } from "../../../shared/remotion/layerTemplateSchemas";
 import {
   buildMarketplaceReelsSplitScreenVisualLayers,
+  marketplaceReelsSplitHeaderHeightPercent,
   marketplaceReelsSplitImageLayerGeometry,
   marketplaceReelsSplitPanelLayout,
 } from "../marketplaceAutoReviewReelsComposition";
@@ -11,9 +12,9 @@ describe("Marketplace Reels split-screen commerce panel", () => {
   it.each(["1:1", "4:5", "9:16"] as const)("keeps the image flush to the bottom for %s", aspectRatio => {
     const layout = marketplaceReelsSplitPanelLayout(aspectRatio);
 
-    expect(layout.imageHeightPercent).toBe(77);
+    expect(layout.imageHeightPercent).toBe(84);
     expect(layout.imageYPercent).toBe(layout.headerHeightPercent);
-    expect(layout.headerHeightPercent).toBe(23);
+    expect(layout.headerHeightPercent).toBe(16);
     expect(layout.footerYPercent).toBe(100);
     expect(layout.footerHeightPercent).toBe(0);
   });
@@ -22,19 +23,32 @@ describe("Marketplace Reels split-screen commerce panel", () => {
     const geometry = marketplaceReelsSplitImageLayerGeometry(aspectRatio);
 
     expect(geometry).not.toHaveProperty("objectPosition");
-    expect(geometry).toMatchObject({ x: 50, y: 23, width: 50, height: 77, fit: "cover" });
+    expect(geometry).toMatchObject({ x: 50, y: 16, width: 50, height: 84, fit: "cover" });
   });
 
-  it("keeps the full hook and compact conversion CTA in the top banner", () => {
+  it("keeps the AI product hook and feature in a compact top banner without a CTA button", () => {
+    const reelOverlayCopy = {
+      headline: "เลือกหม้อให้เหมาะกับทุกมื้อ",
+      detail: "มีหลายขนาดให้เลือกใช้ตามเมนู",
+    };
+    const headerHeightPercent = marketplaceReelsSplitHeaderHeightPercent({
+      caption: "รีวิวชุดหม้อสแตนเลส",
+      language: "th",
+      productName: "ชุดหม้อสแตนเลส",
+      productCategory: "เครื่องครัว",
+      reelOverlayCopy,
+    });
     const layers = buildMarketplaceReelsSplitScreenVisualLayers({
       durationInFrames: 900,
       imageAspectRatio: "9:16",
       imageVariant: "character_reference",
       language: "th",
-      caption: "เลือกหม้อให้คุ้ม",
+      caption: "รีวิวชุดหม้อสแตนเลส",
       productName: "ชุดหม้อสแตนเลส",
       brand: "MASTER CAFÉ DIARY",
       productCategory: "เครื่องครัว",
+      reelOverlayCopy,
+      headerHeightPercent,
     });
     const template = RemotionTemplateConfigSchema.parse({
       id: "split-commerce-bands",
@@ -49,12 +63,13 @@ describe("Marketplace Reels split-screen commerce panel", () => {
 
     expect(colorPanel.type).toBe("svg");
     if (colorPanel.type !== "svg") throw new Error("Expected the commerce color panel to be an SVG layer");
-    expect(colorPanel).toMatchObject({ type: "svg", x: 50, width: 50, height: 23, zIndex: 1 });
+    expect(colorPanel).toMatchObject({ type: "svg", x: 50, width: 50, height: 16, zIndex: 1 });
     expect(colorPanel).toMatchObject({ startFrame: 0, opacity: 1 });
     expect(colorPanel.markup).toContain("MASTER CAFÉ DIARY");
-    expect(colorPanel.markup).toContain("เลือกหม้อให้คุ้ม");
-    expect(colorPanel.markup).toContain("ดูรายละเอียดสินค้า");
+    expect(colorPanel.markup).toContain(reelOverlayCopy.headline);
+    expect(colorPanel.markup).toContain(reelOverlayCopy.detail);
     expect(colorPanel.markup).not.toContain("ชุดหม้อสแตนเลส");
-    expect(colorPanel.markup.indexOf("เลือกหม้อให้คุ้ม")).toBeLessThan(colorPanel.markup.indexOf("ดูรายละเอียดสินค้า"));
+    expect(colorPanel.markup).not.toContain("ดูรายละเอียดสินค้า");
+    expect(colorPanel.markup).not.toContain("VIEW PRODUCT");
   });
 });

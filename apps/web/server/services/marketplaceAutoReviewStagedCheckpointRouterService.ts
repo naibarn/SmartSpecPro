@@ -734,9 +734,13 @@ function stagedSocialCaptionProjection(
       ? caption.sourceType
       : null;
   if (!text || hashtags.length === 0 || !sourceType) return null;
+  const generatedOverlay = record(caption.reelOverlay);
+  const reelHeadline = stagedTextOrEmpty(generatedOverlay.headline).slice(0, 96);
+  const reelDetail = stagedTextOrEmpty(generatedOverlay.detail).slice(0, 96);
   return {
     caption: text,
     hashtags,
+    ...(reelHeadline ? { reelOverlay: { headline: reelHeadline, detail: reelDetail } } : {}),
     sourceType,
     referenceIndex:
       Number.isInteger(caption.referenceIndex) && caption.referenceIndex > 0
@@ -2133,6 +2137,7 @@ export async function generateStagedAutoReviewSocialCaption(input: {
         socialCaption: {
           caption: generated.caption,
           hashtags: generated.hashtags,
+          ...(generated.reelOverlay ? { reelOverlay: generated.reelOverlay } : {}),
           sourceType: sourceRef.sourceType,
           ...(sourceRef.sourceType === "product"
             ? { referenceIndex: sourceRef.referenceIndex }
