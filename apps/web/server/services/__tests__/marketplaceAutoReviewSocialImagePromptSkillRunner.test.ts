@@ -215,7 +215,7 @@ describe("marketplace social image prompt runner billing", () => {
     );
     expect(JSON.parse(call.userPromptText)).toMatchObject({
       compositionDirection: expect.stringContaining(
-        "naturally interacting with the referenced product"
+        "natural everyday interaction"
       ),
     });
     expect(call.systemPrompt).toContain("one cohesive scene");

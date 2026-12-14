@@ -132,7 +132,7 @@ describe("staged social post image context and projection", () => {
       contentMode: "tips_knowledge_commerce",
       tipsKnowledge: {
         subTone: "life_hacks",
-        topicCount: 5,
+        topicCount: 3,
         ctaStrategy: "follow_for_more_tips",
       },
       selectedTopicTitle: "ดูแลผิวหลังเล่นกลางแจ้ง",

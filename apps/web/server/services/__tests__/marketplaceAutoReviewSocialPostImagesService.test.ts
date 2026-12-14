@@ -263,6 +263,33 @@ describe("marketplace social post image generation billing", () => {
     expect(mocks.refundCredits).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["caption_source", "ATTRACTION / STORY-LED"],
+    ["character_reference", "DESIRE / LIFESTYLE-LED"],
+    ["product_reference", "CONVERSION / PRODUCT-DETAIL-LED"],
+  ] as const)("still submits the %s image when optional prompt writing is unavailable", async (variant, angle) => {
+    mocks.generateMarketplaceSocialImagePrompt.mockRejectedValueOnce(
+      new Error("prompt model unavailable"),
+    );
+
+    const result = await generateMarketplaceSocialPostImage({
+      ...params,
+      variant,
+    });
+
+    expect(result).toMatchObject({
+      imageStorageKey: "marketplace-auto-review/generated.jpg",
+      promptModel: "social-image-prompt-fallback-v1",
+      promptProvider: "deterministic-fallback",
+    });
+    expect(mocks.generateImageAsync).toHaveBeenCalledOnce();
+    expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(angle);
+    expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(
+      MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE,
+    );
+    expect(mocks.refundCredits).not.toHaveBeenCalled();
+  });
+
   it("submits and records a square social post image when 1:1 is selected", async () => {
     const result = await generateMarketplaceSocialPostImage({
       ...params,

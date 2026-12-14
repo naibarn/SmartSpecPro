@@ -31,8 +31,14 @@
       "next_action": "Verify placement and scale controls with a desktop-rendered video; outcome remains pending user acceptance."
     },
     "section-04-remotion-commerce-bands": {
+      "status": "checkpointed",
+      "next_action": "Implement and verify differentiated social-image angles plus fail-open prompt generation.",
+      "checkpoint_sha": "10e8674fc",
+      "merged_main_sha": "10e8674fc"
+    },
+    "section-05-social-image-portfolio": {
       "status": "in_progress",
-      "next_action": "Add adaptive Remotion fill and copy layers for split-screen renders, preserving prior artifact binding and FFmpeg fallback."
+      "next_action": "Make post-image variants distinct and fail open to a deterministic prompt when optional prompt authoring fails."
     }
   },
   "pre_commit": {
@@ -44,12 +50,12 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-03T01:55:40.389045+00:00",
-  "generation": 8,
-  "updated_at": "2026-12-14T02:11:13.285007+00:00",
+  "generation": 10,
+  "updated_at": "2026-12-14T02:21:27.425336+00:00",
   "progress": {
-    "active_section": "section-04-remotion-commerce-bands",
-    "next_action": "Add adaptive Remotion fill and copy layers for split-screen renders, preserving prior artifact binding and FFmpeg fallback.",
-    "merged_main_sha": "fb9f0d047958fff35f5e78a5623e4525081187d9",
+    "active_section": "section-05-social-image-portfolio",
+    "next_action": "Make post-image variants distinct and fail open to a deterministic prompt when optional prompt authoring fails.",
+    "merged_main_sha": "10e8674fc",
     "gaps": [
       "Live desktop render verification for all overlay placements and scale values remains outstanding.",
       "Desktop-render verification of a fresh 9:16 split-screen image preserving all edge text remains outstanding."
