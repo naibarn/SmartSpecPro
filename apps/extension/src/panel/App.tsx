@@ -105,6 +105,7 @@ interface ReviewDraft {
   evidence: EvidenceSelection;
   selectedImages: Record<string, boolean>;
   heroImageUrl: string;
+  imageSelectionVersion?: number;
   updatedAt: string;
 }
 
@@ -441,10 +442,10 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.162";
-const EXTENSION_BUILD_LABEL = "2026-12-07";
+const EXTENSION_VERSION = "0.1.163";
+const EXTENSION_BUILD_LABEL = "2026-12-14";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
-const MIN_AUTO_SELECTED_IMAGE_SIDE = 100;
+const MIN_IMAGE_SELECTION_SIDE = 100;
 const SMARTAIHUB_DRAG_MEDIA_MIME = "application/x-smartaihub-drag-media-id";
 const SMARTAIHUB_DRAG_MEDIA_PREFIX = "smartaihubDragMedia:";
 let activeProductionDragMediaId: string | null = null;
@@ -1117,7 +1118,7 @@ function toEditableProduct(product: ProductCapturePayload): EditableProduct {
 }
 
 function selectedImagesFromProduct(product: ProductCapturePayload) {
-  return Object.fromEntries(product.imageCandidates.map((img) => [img.url, img.kind === "main" && img.selected !== false && canAutoSelectImage(img)]));
+  return Object.fromEntries(product.imageCandidates.map((img) => [img.url, false]));
 }
 
 function selectedImagesForProduct(product: ProductCapturePayload, selected: Record<string, boolean>) {
@@ -1132,14 +1133,14 @@ function imageDimension(image: ImageCandidate, axis: "width" | "height"): number
   return Number.isFinite(metadataValue) && metadataValue > 0 ? metadataValue : null;
 }
 
-function isBelowAutoSelectResolution(image: ImageCandidate): boolean {
+function isBelowImageSelectionResolution(image: ImageCandidate): boolean {
   const width = imageDimension(image, "width");
   const height = imageDimension(image, "height");
-  return (width != null && width < MIN_AUTO_SELECTED_IMAGE_SIDE) || (height != null && height < MIN_AUTO_SELECTED_IMAGE_SIDE);
+  return (width != null && width < MIN_IMAGE_SELECTION_SIDE) || (height != null && height < MIN_IMAGE_SELECTION_SIDE);
 }
 
-function canAutoSelectImage(image: ImageCandidate): boolean {
-  return !isBelowAutoSelectResolution(image);
+function canSelectImage(image: ImageCandidate): boolean {
+  return !isBelowImageSelectionResolution(image);
 }
 
 function isLowQualityImage(image: ImageCandidate): boolean {
@@ -2819,7 +2820,7 @@ export default function App() {
     setEditable(baseEditable);
     const nextSelectedImages = selectedImagesFromProduct(nextProduct);
     setSelectedImages(nextSelectedImages);
-    setHeroImageUrl(nextProduct.imageCandidates.find((img) => nextSelectedImages[img.url])?.url || "");
+    setHeroImageUrl("");
     loadReviewDraft(nextProduct.sourceUrl)
       .then((draft) => {
         if (!draft || productSourceRef.current !== nextProduct.sourceUrl) return;
@@ -2831,11 +2832,15 @@ export default function App() {
         }
         setEditable(restoredEditable);
         setEvidence(draft.evidence);
-        const restoredSelection = selectedImagesForProduct(nextProduct, { ...nextSelectedImages, ...draft.selectedImages });
+        const draftHasExplicitImageSelection = draft.imageSelectionVersion === 2;
+        const restoredSelection = selectedImagesForProduct(
+          nextProduct,
+          draftHasExplicitImageSelection ? { ...nextSelectedImages, ...draft.selectedImages } : {},
+        );
         setSelectedImages(restoredSelection);
-        const restoredHero = draft.heroImageUrl && nextProduct.imageCandidates.some((img) => img.url === draft.heroImageUrl)
+        const restoredHero = draftHasExplicitImageSelection && draft.heroImageUrl && nextProduct.imageCandidates.some((img) => img.url === draft.heroImageUrl)
           ? draft.heroImageUrl
-          : nextProduct.imageCandidates.find((img) => restoredSelection[img.url])?.url || "";
+          : "";
         setHeroImageUrl(restoredHero);
         setReviewDraftStatus(`Resumed local draft: ${formatDateTime(draft.updatedAt)}`);
       })
@@ -2930,14 +2935,12 @@ export default function App() {
       };
     });
     setSelectedImages((current) => {
-      const hasCurrentSelection = Object.values(current).some(Boolean);
       const next = { ...current };
       for (const image of nextProduct.imageCandidates) {
-        if (next[image.url] == null) next[image.url] = !hasCurrentSelection && image.kind === "main" && image.selected !== false && canAutoSelectImage(image);
+        if (next[image.url] == null) next[image.url] = false;
       }
       return next;
     });
-    setHeroImageUrl((current) => current || nextProduct.imageCandidates.find((img) => img.kind === "main" && img.selected !== false && canAutoSelectImage(img))?.url || nextProduct.imageCandidates.find((img) => img.kind === "main" && canAutoSelectImage(img))?.url || "");
   }
 
   function clearDetectedState(options: { keepCandidates?: boolean } = {}) {
@@ -3214,6 +3217,7 @@ export default function App() {
         evidence,
         selectedImages,
         heroImageUrl,
+        imageSelectionVersion: 2,
         updatedAt: new Date().toISOString(),
       })
         .then(() => {
@@ -7646,9 +7650,9 @@ export default function App() {
               <button className="button" onClick={() => run(mergeVisibleProductImages)}>Merge visible images</button>
             </div>
             <div className="row" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
-              <button className="button" onClick={() => setSelectedImages(Object.fromEntries(product.imageCandidates.map((img) => [img.url, img.kind === "main" && canAutoSelectImage(img)])))}>Select main</button>
-              <button className="button" onClick={() => setSelectedImages(Object.fromEntries(product.imageCandidates.map((img) => [img.url, img.kind === "review" && canAutoSelectImage(img)])))}>Select review</button>
-              <button className="button" onClick={() => setSelectedImages(Object.fromEntries(visibleProductImages.map((img) => [img.url, canAutoSelectImage(img)])))}>Select visible filter</button>
+              <button className="button" onClick={() => setSelectedImages(Object.fromEntries(product.imageCandidates.map((img) => [img.url, img.kind === "main" && canSelectImage(img)])))}>Select main</button>
+              <button className="button" onClick={() => setSelectedImages(Object.fromEntries(product.imageCandidates.map((img) => [img.url, img.kind === "review" && canSelectImage(img)])))}>Select review</button>
+              <button className="button" onClick={() => setSelectedImages(Object.fromEntries(visibleProductImages.map((img) => [img.url, canSelectImage(img)])))}>Select visible filter</button>
             </div>
           </div>
           {visibleProductImages.length > displayedProductImages.length ? (
@@ -7657,7 +7661,11 @@ export default function App() {
           <div className="image-picker-grid">
             {displayedProductImages.map((img) => (
               <label className={`image-option ${selectedImages[img.url] ? "selected" : ""}`} key={img.url}>
-                <input className="image-checkbox" type="checkbox" aria-label={`Select ${img.kind} image ${img.position ?? ""}`} checked={Boolean(selectedImages[img.url])} onChange={(e) => setSelectedImages((current) => ({ ...current, [img.url]: e.target.checked }))} />
+                <input className="image-checkbox" type="checkbox" aria-label={`Select ${img.kind} image ${img.position ?? ""}`} checked={Boolean(selectedImages[img.url])} onChange={(e) => {
+                  const checked = e.target.checked;
+                  setSelectedImages((current) => ({ ...current, [img.url]: checked }));
+                  if (!checked && heroImageUrl === img.url) setHeroImageUrl("");
+                }} />
                 {draggableProductImage({
                   url: img.url,
                   className: "image-thumb",

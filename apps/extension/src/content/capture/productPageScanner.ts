@@ -67,18 +67,6 @@ function imageQuality(width?: number, height?: number): ImageCandidate["quality"
   return "high";
 }
 
-function canAutoSelectImage(width?: number, height?: number): boolean {
-  return (width == null || width >= 100) && (height == null || height >= 100);
-}
-
-function tinyMainImageWarning(candidate: ImageCandidate | undefined): string | undefined {
-  if (!candidate || candidate.kind !== "main" || !candidate.selected) return undefined;
-  if (candidate.width != null && candidate.height != null && (candidate.width < 300 || candidate.height < 300)) {
-    return `Selected main image is small (${candidate.width}x${candidate.height}).`;
-  }
-  return undefined;
-}
-
 function evidence(text: string | null, source: string, confidence: number, options: Partial<FieldEvidence> = {}): FieldEvidence | undefined {
   if (!text) return undefined;
   return { text, source, confidence, ...options };
@@ -174,7 +162,7 @@ function collectImages(kind: ImageCandidate["kind"], root: ParentNode = document
         position,
         width: image?.width,
         height: image?.height,
-        selected: kind === "main" && position < 8 && canAutoSelectImage(image?.width, image?.height),
+        selected: false,
         metadata: {
           alt: image?.alt || undefined,
           warning: kind === "main" && position === 0 && image?.width != null && image.height != null && (image.width < 300 || image.height < 300)
@@ -536,7 +524,7 @@ async function collectThumbnailImages(mainCutoffTop: number): Promise<ImageCandi
         position,
         width: image?.width,
         height: image?.height,
-        selected: position < 8 && canAutoSelectImage(image?.width, image?.height),
+        selected: false,
         metadata: {
           warning: position === 0 && image?.width != null && image.height != null && (image.width < 300 || image.height < 300)
             ? "tiny_main_image"
@@ -602,8 +590,7 @@ export async function scanShopeeProductPage(options: { interactive?: boolean } =
   const ratingScoreValue = parseRatingValue(rating);
   const reviewCountValue = parseSoldCount(reviewCount);
   const soldCountValue = parseSoldCount(sold);
-  const selectedMainImage = imageCandidates.find((candidate) => candidate.kind === "main" && candidate.selected);
-  const fieldWarnings = [tinyMainImageWarning(selectedMainImage)].filter(Boolean) as string[];
+  const fieldWarnings: string[] = [];
   const fieldEvidence = Object.fromEntries(Object.entries({
     productName: evidence(title, "dom:h1", 0.9, { selector: "h1" }),
     priceCurrentText: evidence(price, "text:price_regex", 0.76, { normalized: priceCurrentValue }),

@@ -33,18 +33,6 @@ function imageQuality(width?: number, height?: number): ImageCandidate["quality"
   return "high";
 }
 
-function canAutoSelectImage(width?: number, height?: number): boolean {
-  return (width == null || width >= 100) && (height == null || height >= 100);
-}
-
-function tinyMainImageWarning(candidate: ImageCandidate | undefined): string | undefined {
-  if (!candidate || candidate.kind !== "main" || !candidate.selected) return undefined;
-  if (candidate.width != null && candidate.height != null && (candidate.width < 300 || candidate.height < 300)) {
-    return `Selected main image is small (${candidate.width}x${candidate.height}).`;
-  }
-  return undefined;
-}
-
 function evidence(text: string | null, source: string, confidence: number, options: Partial<FieldEvidence> = {}): FieldEvidence | undefined {
   if (!text) return undefined;
   return { text, source, confidence, ...options };
@@ -173,7 +161,7 @@ function collectTikTokImages() {
       position,
       width,
       height,
-      selected: kind === "main" && position < 12 && canAutoSelectImage(width, height),
+      selected: false,
       metadata: {
         zone: kind,
         top: Math.round(item.rect.top),
@@ -872,8 +860,7 @@ export function scanTikTokShopProductPage(): ProductCapturePayload {
   const ratingScoreValue = parseRatingValue(ratingScoreText);
   const reviewCountValue = parseCompactCount(reviewCountText);
   const soldCountValue = parseCompactCount(soldCountText);
-  const selectedMainImage = imageCandidates.find((candidate) => candidate.kind === "main" && candidate.selected);
-  const fieldWarnings = [tinyMainImageWarning(selectedMainImage)].filter(Boolean) as string[];
+  const fieldWarnings: string[] = [];
   const fieldEvidence = Object.fromEntries(Object.entries({
     productName: evidence(productName.text, productName.source, productName.confidence),
     priceCurrentText: evidence(priceCurrentText, "text:price_regex", 0.72, { normalized: priceCurrentValue }),
