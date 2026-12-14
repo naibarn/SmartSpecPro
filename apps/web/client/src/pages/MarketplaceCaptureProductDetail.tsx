@@ -12617,3 +12617,271 @@ export default function MarketplaceCaptureProductDetail() {
     </main>
   );
 }
+  generatedIdeaGuidance?: string;
+          input.generatedIdeaGuidance?.trim() ?? "",
+type VisualEntertainmentGeneratedIdea = {
+  ideaId: string;
+  title: string;
+  storySpark: string;
+  creativeFormats: string[];
+  narrativeDynamics: string[];
+  creativeDirection: string;
+  viewerAppeal: string;
+};
+
+function matchVisualEntertainmentInspiration(
+  value: string,
+  options: readonly string[],
+  thaiLabels: Record<string, string>
+): string | null {
+  const normalized = value.trim();
+  return (
+    options.find(
+      option => option === normalized || thaiLabels[option] === normalized
+    ) ?? null
+  );
+}
+
+  const [visualEntertainmentGeneratedIdeas, setVisualEntertainmentGeneratedIdeas] =
+    useState<VisualEntertainmentGeneratedIdea[]>([]);
+  const [visualEntertainmentIdeaHistory, setVisualEntertainmentIdeaHistory] =
+    useState<string[]>([]);
+  const [visualEntertainmentSelectedIdeaId, setVisualEntertainmentSelectedIdeaId] =
+    useState("");
+  const [visualEntertainmentGeneratedIdeaGuidance, setVisualEntertainmentGeneratedIdeaGuidance] =
+    useState("");
+    setVisualEntertainmentGeneratedIdeas([]);
+    setVisualEntertainmentIdeaHistory([]);
+    setVisualEntertainmentSelectedIdeaId("");
+    setVisualEntertainmentGeneratedIdeaGuidance("");
+  const generateVisualEntertainmentIdeasMutation =
+    trpc.marketplaceCapture.generateVisualEntertainmentIdeas.useMutation({
+      onSuccess: result => {
+        setVisualEntertainmentGeneratedIdeas(result.ideas);
+        setVisualEntertainmentSelectedIdeaId("");
+        setVisualEntertainmentIdeaHistory(current => {
+          const combined = [...current, ...result.ideas.map(idea => idea.title)];
+          const unique = combined.filter(
+            (title, index) =>
+              combined.findIndex(
+                candidate =>
+                  candidate.trim().toLocaleLowerCase() ===
+                  title.trim().toLocaleLowerCase()
+              ) === index
+          );
+          return unique.slice(-24);
+        });
+        toast.success(
+          isThaiLocale
+            ? "ได้ไอเดีย Visual Entertainment ชุดใหม่แล้ว"
+            : "Fresh Visual Entertainment ideas are ready"
+        );
+      },
+      onError: () => {
+        toast.error(
+          isThaiLocale
+            ? "สร้างไอเดียไม่สำเร็จ กรุณาลองอีกครั้ง"
+            : "Could not generate ideas. Please try again."
+        );
+      },
+    });
+      generatedIdeaGuidance: visualEntertainmentGeneratedIdeaGuidance,
+  const requestFreshVisualEntertainmentIdeas = useCallback(() => {
+    const requestId = `${Date.now().toString(36)}-${Math.random()
+      .toString(36)
+      .slice(2, 14)}`;
+    generateVisualEntertainmentIdeasMutation.mutate({
+      ...(productId && !isProductlessAutoReview ? { productId } : {}),
+      requestId,
+      variationSeed: requestId,
+      language: autoReviewLanguagePlan.summaryLanguage,
+      topic: visualEntertainmentStoryTopic.trim(),
+      creativeFormats: visualEntertainmentSelectedFormats,
+      availableCreativeFormats: [...VISUAL_ENTERTAINMENT_CREATIVE_FORMATS],
+      narrativeDynamics: visualEntertainmentSelectedDynamics,
+      availableNarrativeDynamics: [...VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS],
+      additionalGuidance: [
+        visualEntertainmentAdditionalGuidance.trim(),
+        visualEntertainmentGeneratedIdeaGuidance.trim(),
+      ]
+        .filter(Boolean)
+        .join("\n\n")
+        .slice(0, 3000),
+      priorIdeaTitles: visualEntertainmentIdeaHistory.slice(-24),
+      characters: autoReviewCharacterCastPayload.map(member => ({
+        characterName: member.characterName,
+        ...(member.characterRole ? { characterRole: member.characterRole } : {}),
+        ...(member.descriptor ? { descriptor: member.descriptor } : {}),
+      })),
+    });
+  }, [
+    autoReviewCharacterCastPayload,
+    autoReviewLanguagePlan.summaryLanguage,
+    generateVisualEntertainmentIdeasMutation,
+    isProductlessAutoReview,
+    productId,
+    visualEntertainmentAdditionalGuidance,
+    visualEntertainmentGeneratedIdeaGuidance,
+    visualEntertainmentIdeaHistory,
+    visualEntertainmentSelectedDynamics,
+    visualEntertainmentSelectedFormats,
+    visualEntertainmentStoryTopic,
+  ]);
+
+  const selectVisualEntertainmentIdea = useCallback(
+    (idea: VisualEntertainmentGeneratedIdea) => {
+      const matchedFormats = idea.creativeFormats
+        .map(value =>
+          matchVisualEntertainmentInspiration(
+            value,
+            VISUAL_ENTERTAINMENT_CREATIVE_FORMATS,
+            VISUAL_ENTERTAINMENT_FORMAT_LABELS_TH
+          )
+        )
+        .filter((value): value is string => value !== null);
+      const matchedDynamics = idea.narrativeDynamics
+        .map(value =>
+          matchVisualEntertainmentInspiration(
+            value,
+            VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS,
+            VISUAL_ENTERTAINMENT_DYNAMIC_LABELS_TH
+          )
+        )
+        .filter((value): value is string => value !== null);
+      const customFormats = idea.creativeFormats.filter(
+        value =>
+          !matchVisualEntertainmentInspiration(
+            value,
+            VISUAL_ENTERTAINMENT_CREATIVE_FORMATS,
+            VISUAL_ENTERTAINMENT_FORMAT_LABELS_TH
+          )
+      );
+      const customDynamics = idea.narrativeDynamics.filter(
+        value =>
+          !matchVisualEntertainmentInspiration(
+            value,
+            VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS,
+            VISUAL_ENTERTAINMENT_DYNAMIC_LABELS_TH
+          )
+      );
+
+      setVisualEntertainmentStoryTopic(
+        `${idea.title}\n\n${idea.storySpark}`.slice(0, 1200)
+      );
+      setVisualEntertainmentSelectedFormats([...new Set(matchedFormats)]);
+      setVisualEntertainmentSelectedDynamics([...new Set(matchedDynamics)]);
+      setVisualEntertainmentGeneratedIdeaGuidance(
+        [
+          idea.creativeDirection,
+          `${isThaiLocale ? "จุดดึงดูดผู้ชม" : "Viewer appeal"}: ${idea.viewerAppeal}`,
+          customFormats.length > 0
+            ? `${isThaiLocale ? "รูปแบบใหม่ที่เสนอ" : "New format ideas"}: ${customFormats.join(", ")}`
+            : "",
+          customDynamics.length > 0
+            ? `${isThaiLocale ? "กลไกการเล่าเรื่องที่เสนอ" : "Additional narrative dynamics"}: ${customDynamics.join(", ")}`
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n")
+          .slice(0, 2000)
+      );
+      setVisualEntertainmentSelectedIdeaId(idea.ideaId);
+      toast.success(
+        isThaiLocale
+          ? "ใส่ประกายเรื่องและแนวทางลงในฟอร์มแล้ว คุณแก้ไขต่อได้"
+          : "Story spark and creative guidance added. You can edit them."
+      );
+    },
+    [isThaiLocale]
+  );
+
+              <VStack gap={1}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={generateVisualEntertainmentIdeasMutation.isPending}
+                  onClick={requestFreshVisualEntertainmentIdeas}
+                  data-testid="visual-entertainment-generate-ideas"
+                >
+                  {generateVisualEntertainmentIdeasMutation.isPending ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="mr-2 h-4 w-4" />
+                  )}
+                  {generateVisualEntertainmentIdeasMutation.isPending
+                    ? isThaiLocale
+                      ? "กำลังคิดไอเดียใหม่..."
+                      : "Generating fresh ideas..."
+                    : isThaiLocale
+                      ? "คิดไอเดียเรื่องใหม่ 3 แบบ"
+                      : "Generate 3 fresh story ideas"}
+                </Button>
+                <Text type="supporting">
+                  {isThaiLocale
+                    ? "AI จะอิงหัวข้อ ตัวละคร และแนวทางที่เลือก พร้อมคิดเรื่องใหม่ทุกครั้ง การสร้างแต่ละครั้งอาจใช้เครดิต AI"
+                    : "Uses your topic, cast, and selected inspirations to create fresh options. Each request may use AI credits."}
+                </Text>
+              </VStack>
+              {visualEntertainmentGeneratedIdeas.length > 0 ? (
+                <VStack gap={2}>
+                  <Text type="label">
+                    {isThaiLocale
+                      ? "เลือกไอเดียเพื่อใส่ลงในหัวข้อ รูปแบบ และจังหวะการเล่า"
+                      : "Choose an idea to fill the topic, format, and narrative guidance"}
+                  </Text>
+                  <Grid columns={{ minWidth: 260, max: 3 }} gap={2}>
+                    {visualEntertainmentGeneratedIdeas.map(idea => {
+                      const isSelected =
+                        visualEntertainmentSelectedIdeaId === idea.ideaId;
+                      const formatSummary = idea.creativeFormats
+                        .map(format =>
+                          isThaiLocale
+                            ? VISUAL_ENTERTAINMENT_FORMAT_LABELS_TH[format] ??
+                              format
+                            : format
+                        )
+                        .join(" · ");
+                      const dynamicsSummary = idea.narrativeDynamics
+                        .map(dynamic =>
+                          isThaiLocale
+                            ? VISUAL_ENTERTAINMENT_DYNAMIC_LABELS_TH[dynamic] ??
+                              dynamic
+                            : dynamic
+                        )
+                        .join(" · ");
+
+                      return (
+                        <Button
+                          key={idea.ideaId}
+                          type="button"
+                          variant="outline"
+                          className={`h-full min-h-0 w-full items-start justify-start whitespace-normal p-3 text-left ${isSelected ? "border-sky-500 bg-sky-50" : ""}`}
+                          aria-pressed={isSelected}
+                          onClick={() => selectVisualEntertainmentIdea(idea)}
+                          data-testid="visual-entertainment-idea-option"
+                        >
+                          <VStack gap={2}>
+                            <Text type="label">
+                              {isSelected
+                                ? `${isThaiLocale ? "เลือกแล้ว · " : "Selected · "}${idea.title}`
+                                : idea.title}
+                            </Text>
+                            <Text type="body">{idea.storySpark}</Text>
+                            <Text type="supporting">
+                              {isThaiLocale ? "รูปแบบ" : "Formats"}: {formatSummary || (isThaiLocale ? "ให้ AI เลือก" : "AI choice")}
+                            </Text>
+                            <Text type="supporting">
+                              {isThaiLocale ? "จังหวะเรื่อง" : "Narrative dynamics"}: {dynamicsSummary || (isThaiLocale ? "ให้ AI เลือก" : "AI choice")}
+                            </Text>
+                            <Text type="supporting">
+                              {isThaiLocale ? "จุดชวนติดตาม" : "Viewer appeal"}: {idea.viewerAppeal}
+                            </Text>
+                            <Text type="supporting">{idea.creativeDirection}</Text>
+                          </VStack>
+                        </Button>
+                      );
+                    })}
+                  </Grid>
+                </VStack>
+              ) : null}

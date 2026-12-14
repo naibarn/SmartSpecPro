@@ -12,7 +12,9 @@ import {
   socialGrowthAutoReviewContextSchema,
 } from "@shared/socialGrowth";
 import {
+  MARKETPLACE_CHARACTER_CAST_MAX,
   MARKETPLACE_CHARACTER_CAST_ROLES,
+  MARKETPLACE_CHARACTER_DESCRIPTOR_MAX,
   MarketplaceCharacterCastInputSchema,
 } from "../../shared/hyperframes/characterCast";
 import { MARKETPLACE_START_FRAME_PROMPT_STYLES } from "../../shared/marketplaceCapture/startFramePromptStyle";
@@ -40,6 +42,10 @@ import {
   attachMarketplaceAutoReviewJobPreviews,
   listMarketplaceAutoReviewRunSeries,
 } from "../services/marketplaceAutoReviewJobPreviewService";
+import {
+  generateVisualEntertainmentIdeas,
+  visualEntertainmentIdeaResponseSchema,
+} from "../services/visualEntertainmentIdeaGenerator";
 import { issueMarketplaceExtensionToken } from "../services/marketplaceExtensionAuthService";
 import {
   getMarketplaceCaptureForUser,
@@ -2327,6 +2333,115 @@ export const marketplaceCaptureRouter = router({
         runtime: { publicUrl: ctx.publicUrl },
       })
     ),
+
+  generateVisualEntertainmentIdeas: protectedProcedure
+    .input(
+      z
+        .object({
+          productId: z.string().trim().min(1).max(64).optional(),
+          requestId: z.string().trim().min(8).max(120),
+          variationSeed: z.string().trim().min(8).max(160),
+          language: z.enum(["th", "en"]),
+          topic: z.string().max(1200).default(""),
+          creativeFormats: z
+            .array(z.string().trim().min(1).max(100))
+            .max(24)
+            .default([]),
+          availableCreativeFormats: z
+            .array(z.string().trim().min(1).max(100))
+            .max(24)
+            .default([]),
+          narrativeDynamics: z
+            .array(z.string().trim().min(1).max(100))
+            .max(24)
+            .default([]),
+          availableNarrativeDynamics: z
+            .array(z.string().trim().min(1).max(100))
+            .max(24)
+            .default([]),
+          additionalGuidance: z.string().max(3000).default(""),
+          priorIdeaTitles: z
+            .array(z.string().trim().min(1).max(160))
+            .max(24)
+            .default([]),
+          characters: z
+            .array(
+              z
+                .object({
+                  characterName: z.string().trim().min(1).max(120),
+                  characterRole: z.enum(MARKETPLACE_CHARACTER_CAST_ROLES).optional(),
+                  descriptor: z
+                    .string()
+                    .trim()
+                    .max(MARKETPLACE_CHARACTER_DESCRIPTOR_MAX)
+                    .optional(),
+                })
+                .strict()
+            )
+            .max(MARKETPLACE_CHARACTER_CAST_MAX)
+            .default([]),
+        })
+        .strict()
+    )
+    .output(visualEntertainmentIdeaResponseSchema)
+    .mutation(async ({ input, ctx }) => {
+      const auth = authFromCtx(ctx);
+      const tenantId = auth.tenantId;
+      if (!Number.isSafeInteger(auth.userId) || !tenantId) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Tenant context is required to generate story ideas",
+        });
+      }
+
+      let productContext: {
+        name: string;
+        category?: string | null;
+        description?: string | null;
+      } | null = null;
+      if (input.productId) {
+        let productResult;
+        try {
+          productResult = await getMarketplaceProductWithAccess(
+            input.productId,
+            auth
+          );
+        } catch (error) {
+          if (error instanceof Error && error.message === "Product not found") {
+            throw new TRPCError({
+              code: "NOT_FOUND",
+              message: "Selected product is unavailable",
+            });
+          }
+          throw error;
+        }
+        productContext = {
+          name: productResult.product.productName,
+          category:
+            productResult.product.capturedCategoryText ??
+            productResult.product.productCategory ??
+            null,
+          description: productResult.product.descriptionText ?? null,
+        };
+      }
+
+      return generateVisualEntertainmentIdeas({
+        userId: auth.userId,
+        tenantId,
+        requestId: input.requestId,
+        variationSeed: input.variationSeed,
+        language: input.language,
+        topic: input.topic,
+        creativeFormats: input.creativeFormats,
+        availableCreativeFormats: input.availableCreativeFormats,
+        narrativeDynamics: input.narrativeDynamics,
+        availableNarrativeDynamics: input.availableNarrativeDynamics,
+        additionalGuidance: input.additionalGuidance,
+        priorIdeaTitles: input.priorIdeaTitles,
+        characters: input.characters,
+        product: productContext,
+      });
+    }),
 
   generateStagedAutoReviewSocialPhotoPostCaptions: protectedProcedure
     .input(
