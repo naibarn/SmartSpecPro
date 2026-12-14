@@ -22,12 +22,13 @@ Reels publishing worker remains the publisher for both artifact variants.
    client supplies only `runId` and a photo variant. The server binds the
    request to the current source MP4 checksum and current private PNG checksum,
    derives an idempotency fingerprint, and queues one long Node worker job.
-2. Render an additional private 1080×1920 H.264/AAC MP4 using FFmpeg. Center
-   crop the source video in the left half. On the right, use a blurred/dimmed
-   cover of the selected poster as a fill and overlay the complete poster at
-   contain size. Preserve source duration and audio. Persist a worker artifact
-   with its checksum, dimensions, content type, source run/artifact, image
-   variant/checksum and input fingerprint. Never write to source storage keys.
+2. Render an additional private 1080×1080 H.264/AAC MP4 through the existing
+   Remotion worker. Center crop the source video in the left half. On the right,
+   contain the selected poster over a color panel; use the adaptive empty
+   letterbox bands for short copy. Preserve source duration and audio. Persist
+   a worker artifact with its checksum, dimensions, content type, source
+   run/artifact, image variant/checksum and input fingerprint. Never write to
+   source storage keys. Keep the existing FFmpeg executor as a fallback.
 3. Extend Reels readiness/draft/publish binding with an optional validated
    composition artifact ID. Resolve either the original render artifact or a
    completed split-screen artifact through owner-scoped queries. Include the
@@ -39,6 +40,14 @@ Reels publishing worker remains the publisher for both artifact variants.
    of the rendered output and the same Reel caption/Page/publish controls. The
    split option cannot publish until its render is ready. Existing Photo Post
    branch stays unchanged.
+5. Extend the Remotion split-screen template with a color-backed right panel
+   and short, variant-specific copy placed only in the letterbox bands. Derive
+   the band height from the selected image ratio and preserve the contained
+   source image.
+6. Give each social-post image variant a distinct story, lifestyle, or
+   product-detail marketing direction. If optional prompt-authoring assistance
+   fails, use a deterministic reference-grounded prompt so image generation
+   can continue.
 
 ## Data and interfaces
 
@@ -80,6 +89,12 @@ Reels publishing worker remains the publisher for both artifact variants.
   Reels; each has independent intent hash, status and history entry.
 - Existing Photo Post behavior is unchanged.
 - Unowned, stale, wrong-run or wrong-tenant artifact references are rejected.
+- Remotion fills only empty letterbox bands with color and short copy; it does
+  not cover source-image pixels or stretch the selected image.
+- The three generated social images use distinct marketing angles and remain
+  independently available to Facebook Photo Post and split-screen rendering.
+- Failure of optional prompt-authoring assistance does not prevent image
+  provider submission; image brand and claim guardrails remain in place.
 
 ## Rollout and rollback
 

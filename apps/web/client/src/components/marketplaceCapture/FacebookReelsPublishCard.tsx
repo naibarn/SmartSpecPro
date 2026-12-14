@@ -927,7 +927,7 @@ export function FacebookReelsPublishCard(props: {
           orientation="horizontal"
         >
           <RadioListItem value="original" label="วิดีโอ" description="โพสต์วิดีโอรวมของทุกช็อต" />
-          <RadioListItem value="split_screen" label="วิดีโอแบบแบ่งจอ 1:1" description="สร้างโพสต์วิดีโอเพิ่มแบบสี่เหลี่ยม โดยวางวิดีโอซ้ายและภาพที่เลือกขวา" />
+          <RadioListItem value="split_screen" label="วิดีโอแบบแบ่งจอ 1:1" description="สร้างโพสต์วิดีโอเพิ่มแบบสี่เหลี่ยม วางวิดีโอซ้ายและภาพที่เลือกขวา พร้อมเติมสีและข้อความในขอบว่างโดยไม่ยืดภาพ" />
           <RadioListItem value="video_with_ad" label="วิดีโอพร้อมโฆษณา" description="ซ้อน PNG โปร่งใสด้านล่างบนวิดีโอแนวตั้ง 9:16" />
         </RadioList>
         {reelVideoSource === "original" && readiness.data?.finalVideoUrl ? (

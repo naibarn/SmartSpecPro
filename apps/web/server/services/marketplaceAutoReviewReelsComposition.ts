@@ -6,6 +6,11 @@ export const MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT =
   "marketplace-reels-split-v2";
 export const MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE =
   "marketplace_reels_split_screen_mp4";
+export const MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY =
+  "remotion-commerce-bands-v1";
+export const MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY =
+  "contain-safe-area-v1";
+export type MarketplaceSocialPostAspectRatio = "1:1" | "4:5" | "9:16";
 export const MARKETPLACE_REELS_OVERLAY_POSITIONS = [
   "bottom_center",
   "bottom_left",
@@ -19,6 +24,118 @@ export const MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT = 100;
 export const MARKETPLACE_REELS_OVERLAY_VISIBLE_HEIGHT_PERCENT = 30;
 
 export type MarketplaceReelsOverlayPosition = (typeof MARKETPLACE_REELS_OVERLAY_POSITIONS)[number];
+
+const SPLIT_SCREEN_COMMERCE_COPY = {
+  caption_source: {
+    th: "แรงบันดาลใจจากเรื่องราว",
+    en: "A story worth sharing",
+  },
+  character_reference: {
+    th: "เห็นภาพในทุกช่วงเวลา",
+    en: "Made for everyday moments",
+  },
+  product_reference: {
+    th: "รายละเอียดที่มองเห็นชัด",
+    en: "A closer look at the details",
+  },
+} as const;
+
+const SPLIT_SCREEN_COMMERCE_PALETTES = {
+  caption_source: { start: "#29483f", end: "#152b29", text: "#fff6e7" },
+  character_reference: { start: "#754a3a", end: "#3e2b2c", text: "#fff4e8" },
+  product_reference: { start: "#344765", end: "#1b263c", text: "#f6f0df" },
+} as const;
+
+export function marketplaceReelsSplitPanelLayout(imageAspectRatio: MarketplaceSocialPostAspectRatio) {
+  const aspectRatio = imageAspectRatio === "1:1"
+    ? 1
+    : imageAspectRatio === "4:5"
+      ? 4 / 5
+      : 9 / 16;
+  const imageHeightPercent = Math.min(100, 50 / aspectRatio);
+  const bandHeightPercent = Math.max(0, (100 - imageHeightPercent) / 2);
+  return {
+    imageHeightPercent,
+    bandHeightPercent,
+    headerHeightPercent: bandHeightPercent,
+    footerYPercent: 100 - bandHeightPercent,
+    footerHeightPercent: bandHeightPercent,
+  };
+}
+
+export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
+  durationInFrames: number;
+  imageAspectRatio: MarketplaceSocialPostAspectRatio;
+  imageVariant: "caption_source" | "character_reference" | "product_reference";
+  language: "th" | "en";
+}) {
+  const layout = marketplaceReelsSplitPanelLayout(input.imageAspectRatio);
+  const palette = SPLIT_SCREEN_COMMERCE_PALETTES[input.imageVariant];
+  const bandHeightPx = 1080 * layout.bandHeightPercent / 100;
+  const fontSizePx = Math.min(36, Math.max(14, Math.floor(bandHeightPx * 0.3)));
+  const subtitle = input.language === "th"
+    ? "ดูรายละเอียดเพิ่มเติมในแคปชัน"
+    : "See the post caption for details";
+  const gradientId = `split-commerce-${input.imageVariant}`;
+
+  return [
+    {
+      id: "split-commerce-color-panel",
+      type: "svg" as const,
+      startFrame: 0,
+      durationFrames: input.durationInFrames,
+      x: 50,
+      y: 0,
+      width: 50,
+      height: 100,
+      rotationDeg: 0,
+      opacity: 1,
+      zIndex: 1,
+      animation: "none" as const,
+      markup: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 1080" preserveAspectRatio="none"><defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${palette.start}"/><stop offset="1" stop-color="${palette.end}"/></linearGradient></defs><rect width="540" height="1080" fill="url(#${gradientId})"/></svg>`,
+    },
+    {
+      id: "split-commerce-header-copy",
+      type: "text" as const,
+      startFrame: 0,
+      durationFrames: input.durationInFrames,
+      x: 50,
+      y: 0,
+      width: 50,
+      height: layout.headerHeightPercent,
+      rotationDeg: 0,
+      opacity: 1,
+      zIndex: 20,
+      content: SPLIT_SCREEN_COMMERCE_COPY[input.imageVariant][input.language],
+      fontFamily: "Sarabun",
+      fontSizePx,
+      color: palette.text,
+      textAlign: "center" as const,
+      fontWeight: "bold" as const,
+      animation: "none" as const,
+    },
+    {
+      id: "split-commerce-footer-copy",
+      type: "text" as const,
+      startFrame: 0,
+      durationFrames: input.durationInFrames,
+      x: 50,
+      y: layout.footerYPercent,
+      width: 50,
+      height: layout.footerHeightPercent,
+      rotationDeg: 0,
+      opacity: 1,
+      zIndex: 20,
+      content: subtitle,
+      fontFamily: "Sarabun",
+      fontSizePx: Math.max(14, Math.floor(fontSizePx * 0.72)),
+      color: palette.text,
+      textAlign: "center" as const,
+      fontWeight: "normal" as const,
+      animation: "none" as const,
+    },
+  ];
+}
 
 export function marketplaceReelsOverlayLayerGeometry(input: {
   position: MarketplaceReelsOverlayPosition;

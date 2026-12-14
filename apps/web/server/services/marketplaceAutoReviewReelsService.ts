@@ -58,9 +58,13 @@ import {
   MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT,
+  MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY,
   MARKETPLACE_REELS_OVERLAY_POSITIONS,
+  MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
+  buildMarketplaceReelsSplitScreenVisualLayers,
   marketplaceAutoReviewReelsCompositionInputSchema,
   marketplaceReelsOverlayLayerGeometry,
+  type MarketplaceSocialPostAspectRatio,
   type MarketplaceAutoReviewReelsCompositionInput,
   type MarketplaceReelsOverlayPosition,
 } from "./marketplaceAutoReviewReelsComposition";
@@ -77,7 +81,6 @@ const MARKETPLACE_REELS_CONTRACT_VERSION = "feature-186-v1";
 const MAX_REELS_BYTES = 1024 * 1024 * 1024;
 const MAX_REELS_DURATION_SECONDS = 90;
 const MAX_REELS_COMPOSITION_SOURCE_DURATION_SECONDS = MAX_REELS_DURATION_SECONDS + 5;
-const MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY = "contain-safe-area-v1";
 const ACTIVE_JOB_STATUSES = ["pending", "queued", "leased", "claimed", "preparing", "running", "waiting_external", "retry_scheduled", "uploading", "publishing", "indexing"] as const;
 const affiliateModeSchema = z.enum(["description", "first_comment", "manual_native", "none"]);
 const ACTIVE_REELS_PUBLISH_STATES = new Set([
@@ -171,6 +174,25 @@ function nonemptyString(value: unknown): string | null {
 
 function hashJson(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+function resolveSocialImageAspectRatio(
+  metadataValue: unknown,
+  compositionMode: MarketplaceAutoReviewReelsCompositionInput["compositionMode"],
+): MarketplaceSocialPostAspectRatio {
+  const staged = record(record(metadataValue).stagedPipeline);
+  const socialCaption = record(staged.socialCaption);
+  const imageSet = compositionMode === "video_ad_overlay"
+    ? record(socialCaption.videoOverlays)
+    : record(socialCaption.postImages);
+  const value = imageSet.aspectRatio;
+  return value === "1:1" || value === "4:5" || value === "9:16"
+    ? value
+    : "4:5";
+}
+
+function resolveOverlayCopyLanguage(caption: string): "th" | "en" {
+  return /[\u0e00-\u0e7f]/.test(caption) ? "th" : "en";
 }
 
 export function composeFacebookReelsDescription(snapshot: {
@@ -363,37 +385,70 @@ async function loadAuthoritativePackage(input: {
       const overlayPosition = parsedProjectId?.overlayPosition;
       const overlayScalePercent = parsedProjectId?.overlayScalePercent;
       const variants = ["caption_source", "character_reference", "product_reference"] as const;
+      const splitImageAspectRatio = resolveSocialImageAspectRatio(run.metadataJson, compositionMode);
+      const splitCopyLanguage = resolveOverlayCopyLanguage(caption);
       let matchedVariant: typeof variants[number] | null = null;
       let matchedImage:
         | ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>
         | ReturnType<typeof resolveMarketplaceAutoReviewVideoOverlayVariant>
         | null = null;
+      let matchedInputFingerprint: string | null = null;
+      let matchedSplitVisualPolicy = "legacy_blur_fill";
       for (const variant of variants) {
         try {
           const image = compositionMode === "video_ad_overlay"
             ? resolveMarketplaceAutoReviewVideoOverlayVariant(run.metadataJson, { tenantId: input.tenantId, runId: run.id, variant })
             : resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, { tenantId: input.tenantId, runId: run.id, variant });
-          const fingerprint = compositionInputFingerprint({
+          const fingerprintBase = {
             runId: run.id,
             sourceVideoArtifactId: artifact.id,
             sourceVideoChecksum: expectedChecksum,
             imageVariant: variant,
             imageStorageKey: image.storageKey,
-            ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
+          };
+          const fingerprintCandidates = compositionMode === "split_screen"
+            ? [
+                {
+                  fingerprint: compositionInputFingerprint({
+                    ...fingerprintBase,
+                    imageAspectRatio: splitImageAspectRatio,
+                    copyLanguage: splitCopyLanguage,
+                  }),
+                  visualPolicy: MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
+                },
+                {
+                  fingerprint: compositionInputFingerprint({
+                    ...fingerprintBase,
+                    splitImageFitPolicy: MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY,
+                  }),
+                  visualPolicy: "legacy_blur_fill",
+                },
+              ]
+            : [{
+            fingerprint: compositionInputFingerprint({
+              ...fingerprintBase,
+              compositionMode,
             ...(compositionMode === "video_ad_overlay" && overlayPosition && overlayScalePercent !== undefined
               ? { overlayPosition, overlayScalePercent }
               : {}),
             ...(compositionMode === "video_ad_overlay" && !overlayPosition ? { legacyOverlayLayout: true } : {}),
-          });
-          if (workerInput.videoProjectId === desktopCompositionProjectId({
-            inputFingerprint: fingerprint,
-            compositionMode,
-            imageVariant: variant,
-            overlayPosition,
-            overlayScalePercent,
-          })) {
+            }),
+            visualPolicy: "legacy_blur_fill",
+          }];
+          const matchedFingerprint = fingerprintCandidates.find(candidate =>
+            workerInput.videoProjectId === desktopCompositionProjectId({
+              inputFingerprint: candidate.fingerprint,
+              compositionMode,
+              imageVariant: variant,
+              overlayPosition,
+              overlayScalePercent,
+            })
+          );
+          if (matchedFingerprint) {
             matchedVariant = variant;
             matchedImage = image;
+            matchedInputFingerprint = matchedFingerprint.fingerprint;
+            matchedSplitVisualPolicy = matchedFingerprint.visualPolicy;
             break;
           }
         } catch {
@@ -409,22 +464,11 @@ async function loadAuthoritativePackage(input: {
       const remotionSize = Number(remotionArtifactMetadata.sizeBytes ?? 0);
       const expectedWidth = 1080;
       const expectedHeight = compositionMode === "video_ad_overlay" ? 1920 : 1080;
-      const traceId = `marketplace-reels-compose:${run.id}:${compositionInputFingerprint({
-        runId: run.id,
-        sourceVideoArtifactId: artifact.id,
-        sourceVideoChecksum: expectedChecksum,
-        imageVariant: matchedVariant ?? "",
-        imageStorageKey: matchedImage?.storageKey ?? "",
-        ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
-        ...(compositionMode === "video_ad_overlay" && overlayPosition && overlayScalePercent !== undefined
-          ? { overlayPosition, overlayScalePercent }
-          : {}),
-        ...(compositionMode === "video_ad_overlay" && !overlayPosition ? { legacyOverlayLayout: true } : {}),
-      })}:a${String(workerInput.projectRevision ?? "")}`;
+      const traceId = `marketplace-reels-compose:${run.id}:${matchedInputFingerprint ?? ""}:a${String(workerInput.projectRevision ?? "")}`;
       if (
         compositionJob.jobType !== "remotion_render_video" ||
         nonemptyString(record(compositionJob.outputJson).outputArtifactRef && record(record(compositionJob.outputJson).outputArtifactRef).artifactId) !== candidate.id ||
-        !matchedVariant || !matchedImage ||
+        !matchedVariant || !matchedImage || !matchedInputFingerprint ||
         Number(profile.width) !== expectedWidth || Number(profile.height) !== expectedHeight ||
         workerInput.traceId !== traceId ||
         videoSource?.sha256 !== expectedChecksum || !imageSource || !/^[a-f0-9]{64}$/i.test(String(imageSource.sha256 ?? "")) ||
@@ -436,18 +480,8 @@ async function loadAuthoritativePackage(input: {
       currentImage = matchedImage;
       composition = {
         runId: run.id,
-        inputFingerprint: compositionInputFingerprint({
-          runId: run.id,
-          sourceVideoArtifactId: artifact.id,
-          sourceVideoChecksum: expectedChecksum,
-          imageVariant: matchedVariant,
-          imageStorageKey: matchedImage.storageKey,
-          ...(compositionMode === "video_ad_overlay" ? { compositionMode } : {}),
-          ...(compositionMode === "video_ad_overlay" && overlayPosition && overlayScalePercent !== undefined
-            ? { overlayPosition, overlayScalePercent }
-            : {}),
-          ...(compositionMode === "video_ad_overlay" && !overlayPosition ? { legacyOverlayLayout: true } : {}),
-        }),
+        inputFingerprint: matchedInputFingerprint,
+        splitVisualPolicy: matchedSplitVisualPolicy,
         sourceVideoArtifactId: artifact.id,
         sourceVideoChecksum: expectedChecksum,
         sourceRenderWorkerJobId: renderJob.id,
@@ -512,6 +546,9 @@ function compositionInputFingerprint(input: {
   sourceVideoChecksum: string;
   imageVariant: string;
   imageStorageKey: string;
+  imageAspectRatio?: MarketplaceSocialPostAspectRatio;
+  copyLanguage?: "th" | "en";
+  splitImageFitPolicy?: string;
   compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
   overlayPosition?: MarketplaceReelsOverlayPosition;
   overlayScalePercent?: number;
@@ -525,7 +562,11 @@ function compositionInputFingerprint(input: {
     sourceVideoChecksum: input.sourceVideoChecksum,
     imageVariant: input.imageVariant,
     imageStorageKey: input.imageStorageKey,
-    ...(mode === "split_screen" ? { splitImageFitPolicy: MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY } : {}),
+    ...(mode === "split_screen" ? {
+      splitImageFitPolicy: input.splitImageFitPolicy ?? MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
+      ...(input.imageAspectRatio ? { splitImageAspectRatio: input.imageAspectRatio } : {}),
+      ...(input.copyLanguage ? { splitOverlayCopyLanguage: input.copyLanguage } : {}),
+    } : {}),
     ...(mode === "video_ad_overlay" ? {
       compositionMode: mode,
       ...(!input.legacyOverlayLayout ? {
@@ -607,6 +648,14 @@ async function enqueueDesktopReelsComposition(input: {
     const compositionMode = input.source.compositionMode;
     const overlayPosition = input.source.overlayPosition;
     const overlayScalePercent = input.source.overlayScalePercent;
+    const splitVisualLayers = compositionMode === "split_screen"
+      ? buildMarketplaceReelsSplitScreenVisualLayers({
+          durationInFrames,
+          imageAspectRatio: input.source.imageAspectRatio,
+          imageVariant: input.source.image.variant,
+          language: input.source.copyLanguage,
+        })
+      : [];
     const width = 1080;
     const height = compositionMode === "video_ad_overlay" ? 1920 : 1080;
     const videoLayer = compositionMode === "video_ad_overlay"
@@ -642,6 +691,7 @@ async function enqueueDesktopReelsComposition(input: {
           volume: 1,
           muted: false,
         },
+        ...splitVisualLayers,
         {
           id: "advertising-image",
           type: "image",
@@ -849,15 +899,20 @@ async function loadCompositionSource(input: {
   } catch {
     fail("REELS_COMPOSITION_IMAGE_NOT_READY", "เลือกรูปที่สร้างเสร็จแล้วก่อนเรนเดอร์วิดีโอโฆษณา", "PRECONDITION_FAILED");
   }
+  const imageAspectRatio = resolveSocialImageAspectRatio(pkg.run.metadataJson, compositionMode);
+  const copyLanguage = resolveOverlayCopyLanguage(pkg.caption);
   return {
     ...pkg,
     image,
+    imageAspectRatio,
+    copyLanguage,
     inputFingerprint: compositionInputFingerprint({
       runId: pkg.run.id,
       sourceVideoArtifactId: pkg.artifact.id,
       sourceVideoChecksum: pkg.expectedChecksum,
       imageVariant: image.variant,
       imageStorageKey: image.storageKey,
+      ...(compositionMode === "split_screen" ? { imageAspectRatio, copyLanguage } : {}),
       ...(compositionMode === "video_ad_overlay" ? { compositionMode, overlayPosition, overlayScalePercent } : {}),
     }),
     compositionMode,

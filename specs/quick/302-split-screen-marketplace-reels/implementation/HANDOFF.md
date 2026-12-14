@@ -3,15 +3,15 @@
 Generated from `deep_implement_config.json`. Read this at any time;
 on resume, reconcile recorded SHA values with Git/PR state.
 
-- State generation: `7`
-- Updated (UTC): `2026-12-09T07:58:56.648940+00:00`
+- State generation: `8`
+- Updated (UTC): `2026-12-14T02:11:13.285007+00:00`
 - Sections source: `/mnt/SmartSpecDev/projects/SmartSpecPro/specs/quick/302-split-screen-marketplace-reels/sections`
 - Target checkout: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Worktree: `/mnt/SmartSpecDev/projects/SmartSpecPro`
 - Latest recorded merged Main SHA: `fb9f0d047958fff35f5e78a5623e4525081187d9`
 - Outcome: `NOT_ACCEPTED`
-- Active section: `section-01-split-screen-render-worker`
-- Next action: Render a fresh 9:16 image in split-screen mode and confirm all edge text remains visible; verify the fit-policy fingerprint creates a new artifact.
+- Active section: `section-04-remotion-commerce-bands`
+- Next action: Add adaptive Remotion fill and copy layers for split-screen renders, preserving prior artifact binding and FFmpeg fallback.
 
 ## Sections
 
@@ -20,6 +20,7 @@ on resume, reconcile recorded SHA values with Git/PR state.
 | section-01-split-screen-render-worker | checkpointed | — | — | fb9f0d047958fff35f5e78a5623e4525081187d9 | fb9f0d047958fff35f5e78a5623e4525081187d9 | Render a fresh 9:16 image in split-screen mode and confirm all edge text remains visible; verify the fit-policy fingerprint creates a new artifact. |
 | section-02-reel-artifact-binding | checkpointed | — | — | a0fc3b618de2022beb61c47715aedb72bbc863de | a0fc3b618de2022beb61c47715aedb72bbc863de | Original and split-screen artifact bindings are independently publishable and integrated. |
 | section-03-publish-card-ui | checkpointed | — | — | de6e1e9215afd8f798e897eef400f20e7ee6d831 | de6e1e9215afd8f798e897eef400f20e7ee6d831 | Verify placement and scale controls with a desktop-rendered video; outcome remains pending user acceptance. |
+| section-04-remotion-commerce-bands | in_progress | — | — | — | — | Add adaptive Remotion fill and copy layers for split-screen renders, preserving prior artifact binding and FFmpeg fallback. |
 
 ## Open gaps / blockers (not automatic merge blockers)
 
