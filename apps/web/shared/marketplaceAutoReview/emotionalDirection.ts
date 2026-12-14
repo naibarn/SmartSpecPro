@@ -44,6 +44,77 @@ export type MarketplaceAutoReviewContentMode =
   | "tips_knowledge_commerce"
   | "visual_entertainment";
 
+export const MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS: ReadonlyArray<{
+  title: string;
+  options: ReadonlyArray<{
+    id: MarketplaceAutoReviewEmotionId;
+    label: string;
+    description: string;
+  }>;
+}> = [
+  {
+    title: "ตลกและความขี้เล่น",
+    options: [
+      { id: "funny_light", label: "ตลกขำขัน", description: "ใช้จังหวะมุกกับสถานการณ์และความต่างของตัวละคร" },
+      { id: "playful", label: "ขี้เล่น มีจังหวะ", description: "ให้ตัวละครและเหตุการณ์มีพลังสนุกอย่างเป็นธรรมชาติ" },
+    ],
+  },
+  {
+    title: "ปริศนาและความพลิกผัน",
+    options: [
+      { id: "curiosity", label: "ชวนสงสัย", description: "เปิดคำถามจากเหตุการณ์ แล้วค่อยเผยคำตอบตามเรื่อง" },
+      { id: "intriguing", label: "ลึกลับ ชวนติดตาม", description: "ค่อย ๆ เผยข้อมูลและเบาะแสในเรื่อง" },
+      { id: "unexpected_discovery", label: "พลิกความคาดหมาย", description: "สร้างจังหวะพบสิ่งที่ตัวละครหรือผู้ชมคาดไม่ถึง" },
+    ],
+  },
+  {
+    title: "ผจญภัยและความตึงเครียด",
+    options: [
+      { id: "energetic_excited", label: "ตื่นเต้นแบบผจญภัย", description: "เพิ่มพลังให้การเคลื่อนไหวและเหตุการณ์สำคัญ" },
+      { id: "straight_serious", label: "จริงจังและลุ้นระทึก", description: "เน้นแรงกดดันและผลของการตัดสินใจในเรื่อง" },
+    ],
+  },
+  {
+    title: "อบอุ่นและความผูกพัน",
+    options: [
+      { id: "warm_honest", label: "อบอุ่นเป็นธรรมชาติ", description: "ให้บทสนทนาและความสัมพันธ์ดูจริงใจ" },
+      { id: "empathetic_soft", label: "อ่อนโยนและเห็นอกเห็นใจ", description: "เข้าใจความรู้สึกและสถานการณ์ของตัวละคร" },
+      { id: "relatable", label: "ใกล้ตัวและเชื่อมโยงได้", description: "เชื่อมเหตุการณ์กับชีวิตประจำวันโดยไม่บังคับ" },
+      { id: "relief", label: "คลี่คลายชวนโล่งใจ", description: "พาอารมณ์จากความติดขัดไปสู่จังหวะคลี่คลาย" },
+      { id: "delight", label: "มหัศจรรย์และชวนประทับใจ", description: "สร้างความรู้สึกอบอุ่นหรือประทับใจจากเหตุการณ์" },
+    ],
+  },
+  {
+    title: "ชวนคิด",
+    options: [
+      { id: "thought_provoking", label: "ชวนคิด", description: "เปิดมุมมองหรือคำถามจากเรื่องโดยไม่ฝืนสร้างดราม่า" },
+    ],
+  },
+];
+
+export function getMarketplaceAutoReviewEmotionLabelForMode(
+  emotionId: string,
+  contentMode: MarketplaceAutoReviewContentMode,
+): string | undefined {
+  if (contentMode === "visual_entertainment") {
+    return MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS
+      .flatMap(group => group.options)
+      .find(option => option.id === emotionId)?.label;
+  }
+  return MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === emotionId)?.label;
+}
+
+export function isMarketplaceAutoReviewEmotionAllowedForMode(
+  emotionId: string,
+  contentMode: MarketplaceAutoReviewContentMode,
+): boolean {
+  if (contentMode !== "visual_entertainment") {
+    return EMOTION_IDS.has(emotionId);
+  }
+  return MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS
+    .some(group => group.options.some(option => option.id === emotionId));
+}
+
 export const MARKETPLACE_AUTO_REVIEW_TIPS_SUBTONES = [
   "auto",
   "life_hacks",
@@ -236,7 +307,14 @@ function guessAutoEmotion(input: {
     return ids[hash % ids.length]!;
   };
   if (input.contentMode === "visual_entertainment") {
-    return choose(["curiosity", "unexpected_discovery", "playful", "intriguing", "fascinated"]);
+    return choose([
+      "curiosity",
+      "unexpected_discovery",
+      "playful",
+      "intriguing",
+      "funny_light",
+      "energetic_excited",
+    ]);
   }
   if (/น้ำหอม|perfume|fragrance/.test(source)) return choose(["sophisticated", "intriguing", "fascinated"]);
   if (/เครื่องประดับ|jewelry|นาฬิกา|watch/.test(source)) return choose(["sophisticated", "fascinated", "admiration"]);
@@ -265,14 +343,38 @@ export function resolveEmotionalDirectionBestEffort(input: {
   try {
     const config = normalizeEmotionalDirectionConfig(input.config);
     if (!config) return undefined;
-    const contentMode = normalizeMarketplaceAutoReviewContentMode(input.contentMode);
+    const contentMode = resolveMarketplaceAutoReviewContentMode({
+      contentMode: input.contentMode,
+      legacyEmotionalDirection: input.config,
+    });
+    const allowedPrimaryEmotion =
+      config.primaryEmotion &&
+      config.primaryEmotion !== "auto" &&
+      isMarketplaceAutoReviewEmotionAllowedForMode(
+        config.primaryEmotion,
+        contentMode,
+      )
+        ? config.primaryEmotion
+        : undefined;
     const primaryEmotion = config.primaryEmotion && config.primaryEmotion !== "auto"
-      ? config.primaryEmotion
+      ? allowedPrimaryEmotion ?? guessAutoEmotion({ ...input, contentMode })
       : guessAutoEmotion({ ...input, contentMode });
-    return {
+    const resolved = {
       ...config,
       primaryEmotion,
     };
+    if (
+      contentMode === "visual_entertainment" &&
+      config.secondaryEmotion &&
+      config.secondaryEmotion !== "auto" &&
+      !isMarketplaceAutoReviewEmotionAllowedForMode(
+        config.secondaryEmotion,
+        contentMode,
+      )
+    ) {
+      delete resolved.secondaryEmotion;
+    }
+    return resolved;
   } catch {
     return undefined;
   }
@@ -328,7 +430,11 @@ export function assignSceneEmotionalDirectionsBestEffort(input: {
         (role === "cta" ||
           (isVisualEntertainment && index === input.shots.length - 1))
       ) emotion = secondary;
-      const emotionLabel = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === emotion)?.label ?? emotion;
+      const emotionLabel =
+        getMarketplaceAutoReviewEmotionLabelForMode(
+          emotion,
+          isVisualEntertainment ? "visual_entertainment" : "product_review",
+        ) ?? emotion;
       const progress = input.shots.length <= 1 ? 0 : index / (input.shots.length - 1);
       const arcIntensity = arc === "build"
         ? Math.round(45 + progress * 30)
@@ -381,11 +487,11 @@ export function buildEmotionalDirectionStoryHintBestEffort(input: {
       contentMode !== "product_inspired" &&
       contentMode !== "visual_entertainment"
     ) return undefined;
-    const primary = direction
-      ? MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === direction.primaryEmotion)
+    const primaryLabel = direction
+      ? getMarketplaceAutoReviewEmotionLabelForMode(direction.primaryEmotion ?? "", contentMode)
       : undefined;
-    const secondary = direction
-      ? MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(item => item.id === direction.secondaryEmotion)
+    const secondaryLabel = direction?.secondaryEmotion
+      ? getMarketplaceAutoReviewEmotionLabelForMode(direction.secondaryEmotion, contentMode)
       : undefined;
     const parts = [
       ...(contentMode === "product_inspired"
@@ -394,8 +500,8 @@ export function buildEmotionalDirectionStoryHintBestEffort(input: {
       ...(contentMode === "visual_entertainment"
         ? ["visual entertainment: character- and event-led story; product presence is optional and is never the reason for the story"]
         : []),
-      ...(direction ? [`optional emotional direction: primary=${primary?.label ?? "natural"}`] : []),
-      ...(secondary ? [`secondary=${secondary.label}`] : []),
+      ...(direction ? [`optional emotional direction: primary=${primaryLabel ?? "natural"}`] : []),
+      ...(secondaryLabel ? [`secondary=${secondaryLabel}`] : []),
       ...(direction?.deliveryStyle ? [`delivery=${direction.deliveryStyle}`] : []),
       ...(typeof direction?.intensity === "number" ? [`intensity=${direction.intensity}/100`] : []),
       ...(input.storytellingStructure ? [`fit the existing story structure (${input.storytellingStructure})`] : []),

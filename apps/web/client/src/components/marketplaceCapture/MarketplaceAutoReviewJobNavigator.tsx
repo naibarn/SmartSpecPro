@@ -30,7 +30,9 @@ import {
 } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
+  getMarketplaceAutoReviewEmotionLabelForMode,
   resolveMarketplaceAutoReviewContentMode,
+  type MarketplaceAutoReviewContentMode,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
 import { useMarketplaceAutoReviewVideoPoster } from "./useMarketplaceAutoReviewVideoPoster";
 
@@ -88,6 +90,7 @@ function text(...values: unknown[]): string {
 }
 
 function runContentModePresentation(run: MarketplaceAutoReviewJobSummary): {
+  mode: MarketplaceAutoReviewContentMode;
   label: string;
   color: "purple" | "cyan" | "green";
 } {
@@ -105,13 +108,13 @@ function runContentModePresentation(run: MarketplaceAutoReviewJobSummary): {
   });
   switch (mode) {
     case "product_inspired":
-      return { label: "โหมด Content จากสินค้า", color: "cyan" };
+      return { mode, label: "โหมด Content จากสินค้า", color: "cyan" };
     case "tips_knowledge_commerce":
-      return { label: "โหมด Tips & Knowledge", color: "green" };
+      return { mode, label: "โหมด Tips & Knowledge", color: "green" };
     case "visual_entertainment":
-      return { label: "Visual Entertainment", color: "cyan" };
+      return { mode, label: "Visual Entertainment", color: "cyan" };
     default:
-      return { label: "โหมดรีวิวสินค้า", color: "purple" };
+      return { mode, label: "โหมดรีวิวสินค้า", color: "purple" };
   }
 }
 
@@ -138,12 +141,30 @@ function runTonePresentation(run: MarketplaceAutoReviewJobSummary): {
       : typeof referenceAnchors.reviewTone === "string"
         ? referenceAnchors.reviewTone
         : "";
+  const contentMode = runContentModePresentation(run).mode;
 
   if (tone === "auto") {
-    return { label: "โทน: ให้ระบบเลือก", color: "gray" };
+    return {
+      label: contentMode === "visual_entertainment" ? "โทนเรื่อง: ให้ AI เลือก" : "โทน: ให้ระบบเลือก",
+      color: "gray",
+    };
   }
   if (!tone) {
-    return { label: "โทน: ไม่ได้ระบุ", color: "gray" };
+    return {
+      label: contentMode === "visual_entertainment" ? "โทนเรื่อง: ให้ AI เลือก" : "โทน: ไม่ได้ระบุ",
+      color: "gray",
+    };
+  }
+
+  if (contentMode === "visual_entertainment") {
+    const storyToneLabel = getMarketplaceAutoReviewEmotionLabelForMode(
+      tone,
+      contentMode,
+    );
+    return {
+      label: storyToneLabel ? `โทนอารมณ์: ${storyToneLabel}` : "โทนเรื่อง: ให้ AI เลือก",
+      color: storyToneLabel ? "blue" : "gray",
+    };
   }
 
   const toneLabel =
@@ -569,14 +590,19 @@ function shortRunId(runId: string): string {
 }
 
 function jobTitle(run: MarketplaceAutoReviewJobSummary): string {
-  return (
-    text(
-      run.name,
-      run.title,
-      run.metadataJson?.jobName,
-      run.metadataJson?.title
-    ) || "Job Review"
+  const title = text(
+    run.name,
+    run.title,
+    run.metadataJson?.jobName,
+    run.metadataJson?.title
   );
+  if (
+    runContentModePresentation(run).mode === "visual_entertainment" &&
+    (!title || title === "Job Review" || title === "Auto Review")
+  ) {
+    return "Visual Entertainment";
+  }
+  return title || "Job Review";
 }
 
 function MarketplaceAutoReviewVideoPreview({

@@ -6,8 +6,9 @@ import { VStack } from "@astryxdesign/core/VStack";
 import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE,
+  MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS,
+  getMarketplaceAutoReviewEmotionLabelForMode,
   type MarketplaceAutoReviewContentMode,
-  type MarketplaceAutoReviewEmotionId,
   type MarketplaceAutoReviewEmotionalDirectionConfig,
   type MarketplaceAutoReviewTipsKnowledgeConfig,
   type MarketplaceAutoReviewTipsSubtone,
@@ -88,101 +89,49 @@ const arcOptions = [
   { value: "open_strong_then_soften", label: "เปิดแรงแล้วค่อยผ่อนลง" },
 ];
 
-const visualEntertainmentEmotionDescriptions: Partial<
-  Record<MarketplaceAutoReviewEmotionId, string>
-> = {
-  warm_honest: "เล่าด้วยความจริงใจและเป็นธรรมชาติ เหมาะกับตัวละครและเหตุการณ์",
-  funny_light: "ใช้จังหวะสนุกพอดี โดยไม่ให้มุกกลบเรื่องราว",
-  irritated_problem: "เริ่มจากอุปสรรคหรือความหงุดหงิดของตัวละคร",
-  energetic_excited: "มีพลังและจังหวะชัดให้เข้ากับฉาก",
-  empathetic_soft: "เข้าใจสถานการณ์ของตัวละครและเล่าอย่างอ่อนโยน",
-  expert_confident: "ถ่ายทอดอย่างมั่นใจโดยยึดรายละเอียดที่เรื่องรองรับ",
-  straight_serious: "สื่อสารตรงประเด็น ไม่เติมอารมณ์เกินจำเป็น",
-  curiosity: "เปิดคำถามเกี่ยวกับเหตุการณ์แล้วค่อยเผยคำตอบ",
-  unexpected_discovery: "เผยรายละเอียดหรือเหตุการณ์ที่เกินคาด",
-  discovery: "ชวนสังเกตรายละเอียดสำคัญที่อาจถูกมองข้าม",
-  skeptical: "ตั้งคำถามกับเหตุการณ์หรือกฎของโลกในเรื่อง",
-  insider_recommendation: "เล่าอย่างเป็นกันเองเหมือนบอกเรื่องให้เพื่อนฟัง",
-  fascinated: "ใส่ใจรายละเอียดของตัวละคร ฉาก และสิ่งที่เกิดขึ้น",
-  playful: "สนุกแบบมีจังหวะและมีเสน่ห์",
-  thought_provoking: "เปิดประเด็นให้คิดโดยไม่สร้างดราม่าปลอม",
-  relatable: "สะท้อนสถานการณ์ประจำวันที่เชื่อมโยงกับตัวละคร",
-  relief: "พาอารมณ์จากความติดขัดไปสู่จังหวะคลี่คลาย",
-  sophisticated: "ใช้จังหวะเรียบและเน้นรายละเอียดที่ปรากฏจริง",
-  delight: "สื่อความประทับใจหรือความอบอุ่นอย่างพอดี",
-  intriguing: "เผยปริศนาหรือข้อมูลเป็นลำดับโดยไม่ใช้ clickbait ที่ไม่เกี่ยวข้อง",
-  challenge: "ชวนติดตามว่าตัวละครจะรับมือกับเหตุการณ์อย่างไร",
-  admiration: "ชื่นชมตัวละครหรือรายละเอียดที่ปรากฏในเรื่อง",
-};
-const visualEntertainmentEmotionLabels: Partial<
-  Record<MarketplaceAutoReviewEmotionId, string>
-> = {
-  warm_honest: "จริงใจและเป็นธรรมชาติ",
-  funny_light: "ตลกขำเบา ๆ",
-  irritated_problem: "ติดขัดและหงุดหงิด",
-  energetic_excited: "ตื่นเต้น พลังสูง",
-  empathetic_soft: "อบอุ่นและเข้าใจ",
-  expert_confident: "มั่นใจ",
-  straight_serious: "จริงจัง",
-  curiosity: "สงสัยใคร่รู้",
-  unexpected_discovery: "ประหลาดใจเกินคาด",
-  discovery: "พบสิ่งน่าสนใจ",
-  skeptical: "สงสัยและตั้งคำถาม",
-  insider_recommendation: "เล่าให้เพื่อนฟัง",
-  fascinated: "หลงใหลในรายละเอียด",
-  playful: "ขี้เล่น มีเสน่ห์",
-  thought_provoking: "ชวนคิด",
-  relatable: "เชื่อมโยงกับชีวิตประจำวัน",
-  relief: "โล่งใจเมื่อคลี่คลาย",
-  sophisticated: "สุขุมและละเมียด",
-  delight: "ชื่นใจและอบอุ่น",
-  intriguing: "น่าค้นหา มีปริศนา",
-  challenge: "ท้าทายให้ตัวละครรับมือ",
-  admiration: "ชื่นชมอย่างมีรสนิยม",
-};
-const visualEntertainmentEmotionGroups: Record<string, string> = {
-  "ธรรมชาติ": "เป็นธรรมชาติ",
-  "พลังและความสนุก": "พลังและความสนุก",
-  "สร้างความรู้สึกร่วม": "อารมณ์และความรู้สึกร่วม",
-  "พิสูจน์และวิเคราะห์": "สงสัยและค้นพบ",
-  "สุขุมและพรีเมียม": "สุขุมและละเมียด",
-  "ชวนสนใจ": "ชวนติดตาม",
-};
+const visualEntertainmentDeliveryOptions = [
+  { value: "auto", label: "ให้ AI เลือกตามตัวละครและฉาก" },
+  { value: "natural", label: "บทสนทนาธรรมชาติ" },
+  { value: "friend", label: "ตัวละครคุยกันเป็นกันเอง" },
+  { value: "storyteller", label: "ผู้บรรยายเล่าเรื่อง" },
+  { value: "professional_host", label: "ผู้บรรยายชัดเจน" },
+  { value: "creator_energy", label: "จังหวะสดใสและมีพลัง" },
+  { value: "premium_calm", label: "ผู้บรรยายสุขุมแบบภาพยนตร์" },
+];
+
+const visualEntertainmentArcOptions = [
+  { value: "auto", label: "ให้ AI ปรับตามเรื่อง" },
+  { value: "single", label: "คุมอารมณ์หลักให้ต่อเนื่อง" },
+  { value: "scene_based", label: "เปลี่ยนอารมณ์ตามฉาก" },
+  { value: "build", label: "ค่อย ๆ เพิ่มแรงลุ้น" },
+  { value: "open_strong_then_soften", label: "เปิดด้วยเหตุการณ์เด่นแล้วผ่อนลง" },
+];
 
 const visualEntertainmentEmotionAutoDescription =
-  "เลือกอารมณ์และวิธีเล่าจากเรื่อง ตัวละคร และเหตุการณ์";
+  "ให้ AI เลือกอารมณ์ตามตัวละคร เหตุการณ์ และจังหวะเรื่อง";
 
-function adaptVisualEntertainmentEmotionOptions<
-  T extends { value: string; label: string; description?: string },
->(
-  options: T[]
-): Array<Omit<T, "label" | "description"> & { label: string; description: string }> {
-  return options.map(option => ({
-    ...option,
-    label:
-      visualEntertainmentEmotionLabels[
-        option.value as MarketplaceAutoReviewEmotionId
-      ] ?? option.label,
-    description:
-      option.value === "auto"
-        ? visualEntertainmentEmotionAutoDescription
-        : visualEntertainmentEmotionDescriptions[
-            option.value as MarketplaceAutoReviewEmotionId
-          ] ?? option.description ?? "",
-  }));
-}
+const visualEntertainmentEmotionOptions = [
+  {
+    type: "section" as const,
+    title: "อัตโนมัติ",
+    options: [{ value: "auto", label: "ให้ AI เลือก", description: visualEntertainmentEmotionAutoDescription }],
+  },
+  ...MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS.map(group => ({
+    type: "section" as const,
+    title: group.title,
+    options: group.options.map(option => ({
+      value: option.id,
+      label: option.label,
+      description: option.description,
+    })),
+  })),
+];
 
 export function getMarketplaceAutoReviewEmotionDisplayLabel(
   emotionId: string,
   contentMode: MarketplaceAutoReviewContentMode
 ): string | undefined {
-  const selected = MARKETPLACE_AUTO_REVIEW_EMOTIONS.find(
-    item => item.id === emotionId
-  );
-  if (!selected) return undefined;
-  return contentMode === "visual_entertainment"
-    ? visualEntertainmentEmotionLabels[selected.id] ?? selected.label
-    : selected.label;
+  return getMarketplaceAutoReviewEmotionLabelForMode(emotionId, contentMode);
 }
 
 export type MarketplaceAutoReviewEmotionalDirectionControlsProps = {
@@ -214,25 +163,15 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
     primaryValue,
     contentMode
   );
-  const visibleEmotionOptions = isProductInspired || isVisualEntertainment
+  const visibleEmotionOptions = isVisualEntertainment
+    ? visualEntertainmentEmotionOptions
+    : isProductInspired
     ? emotionOptions
         .map(section => {
           const options = section.options.filter(
             option => option.value !== MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
           );
-          return {
-            ...section,
-            ...(isVisualEntertainment
-              ? {
-                  title:
-                    visualEntertainmentEmotionGroups[section.title] ??
-                    section.title,
-                }
-              : {}),
-            options: isVisualEntertainment
-              ? adaptVisualEntertainmentEmotionOptions(options)
-              : options,
-          };
+          return { ...section, options };
         })
         .filter(section => section.options.length > 0)
     : emotionOptions;
@@ -245,18 +184,18 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
       ),
     })),
   ].filter(section => section.options.length > 0);
+  const visualEntertainmentSecondaryOptions = [
+    { type: "section" as const, title: "ตัวเลือก", options: [{ value: "", label: "ไม่มี" }, { value: "auto", label: "ให้ AI เลือก" }] },
+    ...visualEntertainmentEmotionOptions.slice(1),
+  ];
   const visibleSecondaryOptions = isVisualEntertainment
-    ? secondaryOptions.map(section => ({
-        ...section,
-        ...(section.type === "section"
-          ? {
-              title:
-                visualEntertainmentEmotionGroups[section.title] ?? section.title,
-              options: adaptVisualEntertainmentEmotionOptions(section.options),
-            }
-          : {}),
-      }))
+    ? visualEntertainmentSecondaryOptions
     : secondaryOptions;
+  const visiblePrimaryValue = isVisualEntertainment
+    ? selectedLabel
+      ? primaryValue
+      : "auto"
+    : primaryValue;
   const patchConfig = (patch: Partial<MarketplaceAutoReviewEmotionalDirectionConfig>) => {
     const next = { ...(config ?? {}), ...patch };
     if (Object.values(next).every(value => value === undefined)) onConfigChange(undefined);
@@ -314,17 +253,21 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
         </Text>
       ) : null}
       <Selector
-        label="อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)"
-        description="เลือกวิธีพูดแยกจากแนวเนื้อหา โดยไม่เปลี่ยนโหมดที่เลือก"
-        value={primaryValue}
+        label={isVisualEntertainment ? "โทนอารมณ์ของเรื่อง (ไม่บังคับ)" : "อารมณ์ / โทนการพูด (ใช้ร่วมกับทุกโหมดเนื้อหา)"}
+        description={isVisualEntertainment ? "เป็นแนวทางประกอบการเล่า AI ปรับอารมณ์ตามตัวละครและเหตุการณ์ได้" : "เลือกวิธีพูดแยกจากแนวเนื้อหา โดยไม่เปลี่ยนโหมดที่เลือก"}
+        value={visiblePrimaryValue}
         options={visibleEmotionOptions}
         hasSearch
-        searchPlaceholder="ค้นหาอารมณ์"
+        searchPlaceholder={isVisualEntertainment ? "ค้นหาโทนอารมณ์ของเรื่อง" : "ค้นหาอารมณ์"}
         presentation="adaptive"
         onChange={value => onPrimaryChange(value)}
       />
       <Text type="supporting">
-        {isProductInspired || isVisualEntertainment
+        {isVisualEntertainment
+          ? selectedLabel
+            ? `ใช้ “${selectedLabel}” เป็นแนวทางเท่านั้น; AI ปรับจังหวะและอารมณ์ตามเรื่องได้`
+            : "ให้ AI เลือกอารมณ์ตามตัวละครและเหตุการณ์ แล้วปรับเปลี่ยนได้ตามเรื่อง"
+          : isProductInspired
           ? selected
             ? `ใช้โทน “${selectedLabel}” กับเนื้อหาและตัวละคร โดยคงแนวทางการเล่าโดยไม่บังคับขายสินค้า`
             : "ระบบเลือกอารมณ์ให้เข้ากับเรื่อง โดยคง Content mode แยกจากโทนการพูด"
@@ -333,14 +276,14 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
           ? " · ตัวอย่างแนวทาง: ‘จุดนี้น่าสนใจตรงที่ [คุณสมบัติที่ระบุไว้]’"
           : ""}
       </Text>
-      <Collapsible trigger="ปรับทิศทางอารมณ์เพิ่มเติม (ไม่บังคับ)" defaultIsOpen={false}>
+      <Collapsible trigger={isVisualEntertainment ? "กำหนดจังหวะการเล่าเพิ่มเติม (ไม่บังคับ)" : "ปรับทิศทางอารมณ์เพิ่มเติม (ไม่บังคับ)"} defaultIsOpen={false}>
         <VStack gap={3}>
           <Selector
-            label="อารมณ์รอง"
+            label={isVisualEntertainment ? "โทนอารมณ์เสริม" : "อารมณ์รอง"}
             value={config?.secondaryEmotion ?? ""}
             options={visibleSecondaryOptions}
             hasSearch
-            searchPlaceholder="ค้นหาอารมณ์รอง"
+            searchPlaceholder={isVisualEntertainment ? "ค้นหาโทนอารมณ์เสริม" : "ค้นหาอารมณ์รอง"}
             presentation="adaptive"
             onChange={value => patchConfig({ secondaryEmotion: value ? value as MarketplaceAutoReviewEmotionalDirectionConfig["secondaryEmotion"] : null })}
           />
@@ -364,15 +307,15 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
             />
           ) : null}
           <Selector
-            label="ลักษณะการสื่อสาร"
+            label={isVisualEntertainment ? "วิธีเล่าเรื่อง" : "ลักษณะการสื่อสาร"}
             value={config?.deliveryStyle ?? "auto"}
-            options={deliveryOptions}
+            options={isVisualEntertainment ? visualEntertainmentDeliveryOptions : deliveryOptions}
             onChange={value => patchConfig({ deliveryStyle: value === "auto" ? undefined : value as MarketplaceAutoReviewEmotionalDirectionConfig["deliveryStyle"] })}
           />
           <Selector
-            label="เส้นอารมณ์"
+            label={isVisualEntertainment ? "จังหวะอารมณ์ของเรื่อง" : "เส้นอารมณ์"}
             value={config?.emotionalArc ?? "auto"}
-            options={arcOptions}
+            options={isVisualEntertainment ? visualEntertainmentArcOptions : arcOptions}
             onChange={value => patchConfig({ emotionalArc: value as MarketplaceAutoReviewEmotionalDirectionConfig["emotionalArc"] })}
           />
           <Text type="supporting">ทุกค่าเป็นตัวเลือกเสริม หากไม่พร้อม ระบบสร้างต่อด้วยโทนและ prompt เดิม</Text>
