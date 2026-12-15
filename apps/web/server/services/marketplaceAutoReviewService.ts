@@ -24404,7 +24404,10 @@ export async function listMarketplaceAutoReviewRunProducts(auth: AuthContext) {
         tenantAccessClause(auth)
       )
     );
-  const productIds = rows.map(row => row.productId);
+  const hasProductlessRuns = rows.some(row => row.productId === null);
+  const productIds = rows
+    .map(row => row.productId)
+    .filter((productId): productId is string => Boolean(productId));
   const productRows = productIds.length
     ? await db
         .select({
@@ -24431,13 +24434,13 @@ export async function listMarketplaceAutoReviewRunProducts(auth: AuthContext) {
   const options = productIds.map(productId => ({
     productId,
     productName: productNameById.get(productId) ?? null,
+  }));
   if (hasProductlessRuns) {
     options.push({
       productId: MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
       productName: "ไม่มีสินค้า",
     });
   }
-  }));
   return options.sort((left, right) =>
     (left.productName ?? left.productId).localeCompare(right.productName ?? right.productId)
   );

@@ -17,6 +17,7 @@ import { MarketplaceAutoReviewLegacyDetails } from "@/components/marketplaceCapt
 import { trpc } from "@/lib/trpc";
 import { savedMarketplaceAiCategoryLabel } from "@/lib/marketplaceSavedAiCategory";
 import { projectSequentialShotCards } from "@/lib/marketplaceSequentialStoryboardUi";
+import { isMarketplaceAutoReviewNoProductId } from "@shared/marketplaceAutoReview/productContext";
 
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
 
@@ -166,6 +167,9 @@ export default function MarketplaceAutoReviewWorkflowPage() {
         ? metadata.creditSummary
         : {};
   const productId = typeof run?.productId === "string" ? run.productId : "";
+  const hasMarketplaceProduct =
+    Boolean(productId) && !isMarketplaceAutoReviewNoProductId(productId);
+  const isProductlessRun = Boolean(run) && !hasMarketplaceProduct;
   const hasLegacyShots = projectSequentialShotCards(run?.metadataJson).length > 0;
   const [selectedProductFilter, setSelectedProductFilter] =
     useState("__all_products__");
@@ -232,12 +236,12 @@ export default function MarketplaceAutoReviewWorkflowPage() {
 
   const productQuery = trpc.marketplaceCapture.getProduct.useQuery(
     { productId },
-    { enabled: Boolean(productId), retry: false, staleTime: 60_000 }
+    { enabled: hasMarketplaceProduct, retry: false, staleTime: 60_000 }
   );
   const productComplianceProfile =
     trpc.marketplaceCapture.getProductComplianceProfile.useQuery(
       { productId },
-      { enabled: Boolean(productId), retry: false, staleTime: 60_000 }
+      { enabled: hasMarketplaceProduct, retry: false, staleTime: 60_000 }
     );
   const product = (productQuery.data as any)?.product ?? productQuery.data;
   const productTitle =
@@ -248,10 +252,13 @@ export default function MarketplaceAutoReviewWorkflowPage() {
         : typeof product?.name === "string" && product.name.trim()
           ? product.name.trim()
           : "";
-  const productName = productTitle || "Marketplace product";
-  const productDetailHref = productId
+  const productName = isProductlessRun
+    ? "ไม่มีสินค้า (N/A)"
+    : productTitle || "Marketplace product";
+  const productDetailHref = hasMarketplaceProduct
     ? `/marketplace-capture/products/${encodeURIComponent(productId)}`
     : null;
+  const backHref = productDetailHref ?? "/marketplace/auto-review";
   const outputLinks = safeOutputLinks(run);
   const storyboardLink =
     outputLinks.find((link: any) => link.kind === "storyboard_review") ?? null;
@@ -452,18 +459,18 @@ export default function MarketplaceAutoReviewWorkflowPage() {
             Marketplace Capture
           </button>
           <span aria-hidden="true">/</span>
-          {productId ? (
+          {hasMarketplaceProduct ? (
             <button
               type="button"
               className="max-w-[15rem] truncate transition hover:text-slate-950"
               onClick={() =>
-                setLocation(productDetailHref ?? "/marketplace-capture")
+                setLocation(backHref)
               }
             >
               {productName}
             </button>
           ) : null}
-          {productId ? <span aria-hidden="true">/</span> : null}
+          {hasMarketplaceProduct ? <span aria-hidden="true">/</span> : null}
           <span className="font-medium text-slate-700">Job Workbench</span>
         </nav>
 
@@ -503,12 +510,13 @@ export default function MarketplaceAutoReviewWorkflowPage() {
                     type="button"
                     className="inline-flex min-h-11 items-center rounded-lg text-xs text-slate-300 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
                     onClick={() =>
-                      setLocation(
-                        productDetailHref ?? "/marketplace-capture"
-                      )
+                      setLocation(backHref)
                     }
                   >
-                    <ArrowLeft className="mr-1.5 h-4 w-4" /> กลับไปหน้าสินค้า
+                    <ArrowLeft className="mr-1.5 h-4 w-4" />
+                    {hasMarketplaceProduct
+                      ? "กลับไปหน้าสินค้า"
+                      : "กลับไปงาน Auto Review"}
                   </button>
                   <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
@@ -548,7 +556,7 @@ export default function MarketplaceAutoReviewWorkflowPage() {
                         productName
                       )}
                     </HStack>
-                    {productId ? (
+                    {hasMarketplaceProduct ? (
                       <span
                         className="max-w-[18rem] truncate rounded-full border border-white/10 bg-white/10 px-2.5 py-1"
                         title={productId}

@@ -117,4 +117,14 @@ describe("Marketplace staged auto-review workflow page wiring", () => {
       "หน้านี้คือรายละเอียดของงานที่เลือก: ใช้ตรวจ Prompt และผลลัพธ์"
     );
   });
+
+  it("does not load marketplace product data for an N/A workbench run", () => {
+    expect(workflowSource).toContain(
+      "isMarketplaceAutoReviewNoProductId(productId)"
+    );
+    expect(
+      workflowSource.match(/enabled: hasMarketplaceProduct/g)
+    ).toHaveLength(2);
+    expect(workflowSource).toContain('"ไม่มีสินค้า (N/A)"');
+  });
 });
