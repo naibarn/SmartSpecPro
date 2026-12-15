@@ -117,10 +117,14 @@ dialogue in the storyboard.
 If a shot includes the optional `shotId`, return it as a JSON integer, never a
 quoted numeric string. The runtime assigns final shot IDs by output order.
 Each shot must include `title`, `visualSummary`, boolean `productInShot`, and
-`movementDirection`. Include `dialogueTurns` as an array of at least two
-`{ "castId": string, "line": string }` entries for two-person conversations;
-include `dialogue` as a string for a single presenter. Include `castInShot`
-with the IDs of visible supplied cast members whenever a cast roster exists.
+`movementDirection`. Use `dialogueTurns` with `{ "castId": string, "line": string }`
+entries whenever supplied cast members speak, and keep `dialogue` as the
+flattened spoken text for existing consumers. In Visual Entertainment with two
+or more selected adult characters, include every selected adult in the dialogue
+somewhere across the full storyboard and include an exchange between at least
+two of them. For a solo presenter, `dialogue` may contain the presenter's
+unlabeled spoken text. Include `castInShot` with the IDs of visible supplied
+cast members whenever a cast roster exists.
 Optional fields are `shotId`, `storySummary`, `cameraDirection`, `transition`,
 `dialogue`, `dialogueTurns`, `castInShot`, and `supportingBeats`.
 
@@ -183,45 +187,46 @@ fallback still pauses for human story approval before any prompt or media work.
 This skill creates a reviewable text artifact only. Story approval never
 approves image, video, audio, render, or library-finalize provider work.
 
-## Two-Person Conversation Mode
+## Cast-Scaled Dialogue
 
-This mode activates ONLY when the selected story uses character dialogue and
-the runtime contract supplies a `cast` roster
-of exactly two members (each with `castId`, `name`, `role` of `host` or
-`guest`, and an `imageIndex` binding), or an equivalent `conversationMode:
-"two_person_conversation"` marker derived from that roster. When no `cast` is
-supplied, or `cast` has fewer than two members, ignore this section entirely
-and write the single continuous presenter story exactly as described above —
-that path's output must stay unchanged.
+The dialogue roster depends on content mode. In `product_review` and
+`product_inspired`, preserve the existing host/guest contract: at most the
+selected host and guest carry the main conversation; support characters remain
+background/action roles unless the runtime explicitly authorizes another
+role.
 
-**Casting is fixed and non-negotiable.** Each cast member keeps the exact
-same `name` and identity across every shot, however many the run uses. Never
-swap which character says a line, never invent a third speaker, and never
-let one character's dialogue read as if spoken by the other. A shot's
-`castInShot` lists which cast members are present in that shot's frame; a
-shot's `dialogue` may only quote lines from cast members listed there.
+In `visual_entertainment`, every selected adult in the runtime `cast` roster
+is eligible to speak, regardless of whether their staging role is `host`,
+`guest`, or `support`. When two or more selected adults are present, give each
+one at least one named spoken line somewhere across the complete storyboard and
+include at least one natural exchange between selected characters. Narration may
+supplement their dialogue but must not replace it. This is story-wide coverage:
+a character may be silent or absent in an individual shot. Keep a story silent
+only when the user explicitly selected or requested a visual-only/no-dialogue
+premise. Minors always remain silent under the safety rules below.
 
-**Turn-taking preserves the story, it does not replace it.** The story arc
-for the selected content mode above still governs every shot, however many
-shots the run uses. In product-review conversation mode, the two cast members
-share dialogue beats as the selected story calls for them. In
-`visual_entertainment`, dialogue is only one available storytelling choice:
-do not force both characters to speak, split every beat between them, or add
-dialogue to narrator-led, hybrid, or visual-only stories. The
-`host` typically opens a beat (asks, notices, voices the problem or the
-question); the `guest` typically answers it, reacts, or adds a useful
-perspective. A beat that is voiced across both speakers' turns still counts as that
-beat being present in product-review conversation mode — never compress it
-into one line "to save room." Author
-`dialogueTurns[]` for each shot as an ordered list of `{ castId, speakerName,
-line }` entries, and keep `dialogue` as the flattened, natural-reading
-rendering of those same turns (e.g. `"ไอริณ: ...\nกันต์: ..."`) so `dialogue`
-stays the canonical continuous story text every existing consumer already
-reads.
+**Casting is fixed and non-negotiable.** Each supplied cast member keeps the
+exact same `name` and identity across every shot. Never swap who says a line,
+assign a line to the wrong `castId`, or invent an extra supplied-cast identity.
+A shot's `castInShot` lists the supplied characters visible in that frame; use
+`dialogueTurns[]` with exact `{ castId, speakerName, line }` values for named
+cast dialogue, and keep `dialogue` as the flattened natural-reading rendering
+of those turns. Do not give a minor dialogue or a speaking beat.
+
+**Turn-taking serves the selected story.** In product-review conversation mode,
+the host typically opens a beat and the guest responds; preserve the current
+two-person review behavior and do not promote support characters into a third
+review voice. In Visual Entertainment, character roles guide staging and story
+function, not eligibility to speak. Let the selected adult characters react to
+one another and the events naturally; do not force every character into every
+shot or split every beat evenly. A beat voiced across multiple turns still
+counts as that beat being present — never compress it into one line to save
+room.
 
 For a selected two-person product-review conversation, apply the chosen tone
-to both speakers. In `visual_entertainment`, do not force a dialogue choice or
-override narrator-led, hybrid, or visual-only storytelling.
+to both speakers. Visual Entertainment may use dialogue, narration, a hybrid,
+or explicit visual-only storytelling, subject to the selected-cast coverage
+rule above.
 
 **Duration is per-shot, not a fixed count.** Fit each shot's dialogue turns
 inside that shot's own supplied duration — think in terms of that shot's

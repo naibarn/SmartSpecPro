@@ -2581,6 +2581,51 @@ describe("StagedCheckpointReviewPanel", () => {
       vi.clearAllMocks();
     });
 
+    it("counts selected adult Visual Entertainment characters regardless of support role", () => {
+      const input = props();
+      input.state = {
+        ...input.state,
+        storyPlan: {
+          ...input.state.storyPlan,
+          contentMode: "visual_entertainment",
+        },
+        referenceManifest: [
+          {
+            index: 1,
+            role: "character",
+            url: "https://example.com/char1.png",
+            label: "หนึ่ง",
+            characterRole: "support",
+            depictsMinor: false,
+            active: true,
+          },
+          {
+            index: 2,
+            role: "character",
+            url: "https://example.com/char2.png",
+            label: "สอง",
+            characterRole: "support",
+            depictsMinor: false,
+            active: true,
+          },
+          {
+            index: 3,
+            role: "character",
+            url: "https://example.com/char3.png",
+            label: "เด็ก",
+            characterRole: "support",
+            ageRange: "12 ปี",
+            active: true,
+          },
+        ],
+      };
+      render(<StagedCheckpointReviewPanel {...input} />);
+
+      expect(screen.getByText("👥 บทพูด 2 คน")).toBeTruthy();
+      expect(screen.queryByText("🎤 พูดคนเดียว")).toBeNull();
+      expect(screen.queryByText(/\+ ตัวประกอบ 3/)).toBeNull();
+    });
+
     it("warns inline on an uploaded character card with no name once conversation mode is active (2 characters)", () => {
       const input = props();
       input.state = {

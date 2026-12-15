@@ -263,12 +263,9 @@ export type StagedStoryArcProduct = {
   imageUrls: string[];
 };
 
-// A single uploaded/selected cast member.
-//
-// The roster holds up to `MARKETPLACE_CHARACTER_CAST_MAX` (5) people, but only the two LEADS
-// (`host`/`guest`) own dialogue turns — `support` members are in the frame to
-// carry a story beat, never to become a third conversational voice. That split
-// is what let the roster grow without rewriting the two-person dialogue engine.
+// A single uploaded/selected cast member. Cast roles control story function
+// and staging. In Visual Entertainment, every selected adult is eligible to
+// speak regardless of role; product-review flows keep the host/guest contract.
 export type StagedCastMember = {
   castId: string; // "cast-1" .. "cast-5"
   name: string; // spoken name in the script
@@ -343,14 +340,14 @@ export function removeStagedMinorDialogueLines(
     .join("\n");
 }
 
-export type StagedConversationMode = "solo" | "two_person_conversation";
+export type StagedConversationMode =
+  | "solo"
+  | "two_person_conversation"
+  | "multi_person_conversation";
 
-/**
- * The cast members that own dialogue: at most one host and one guest, in that
- * order. Every consumer that used to write `cast.slice(0, 2)` to mean "the
- * speakers" must call this instead — with a 5-person roster the first two
- * entries are no longer necessarily the leads.
- */
+/** Product-review dialogue leads: at most one host and one guest, in that
+ * order. Visual Entertainment uses `selectStagedDialogueCast` to include all
+ * selected adults regardless of staging role. */
 export function selectStagedLeadCast(
   cast: StagedCastMember[] | null | undefined
 ): StagedCastMember[] {
@@ -360,7 +357,31 @@ export function selectStagedLeadCast(
   return [host, guest].filter((member): member is StagedCastMember => !!member);
 }
 
-/** The non-speaking tier — present for atmosphere/story beats. */
+/** Resolve the dialogue roster for a content mode. Visual Entertainment uses
+ * the selected adult cast count as the voice count; other staged content keeps
+ * the existing host/guest product-review contract. */
+export function selectStagedDialogueCast(
+  cast: StagedCastMember[] | null | undefined,
+  contentMode: MarketplaceAutoReviewContentMode = "product_review"
+): StagedCastMember[] {
+  if (contentMode === "visual_entertainment") {
+    return (cast ?? []).filter(member => !isStagedCastMemberMinor(member));
+  }
+  return selectStagedLeadCast(cast);
+}
+
+export function requiresStagedCastDialogueCoverage(
+  cast: StagedCastMember[] | null | undefined,
+  contentMode: MarketplaceAutoReviewContentMode,
+  explicitlyRequestsSilence = false
+): boolean {
+  return contentMode === "visual_entertainment" &&
+    !explicitlyRequestsSilence &&
+    selectStagedDialogueCast(cast, contentMode).length >= 2;
+}
+
+/** Cast whose staging role is supportive or minor. Adult support members may
+ * speak in Visual Entertainment; minors remain non-speaking. */
 export function selectStagedSupportingCast(
   cast: StagedCastMember[] | null | undefined
 ): StagedCastMember[] {
@@ -370,7 +391,7 @@ export function selectStagedSupportingCast(
   );
 }
 
-/** Resolve transcript speakers, falling back to the sole eligible adult lead
+/** Resolve transcript speakers, falling back to the sole eligible adult speaker
  * for legacy solo-narration transcripts that store plain text without labels.
  * A non-empty solo narration still needs a visual speaker binding before a
  * video prompt can be treated as ready. */
@@ -405,11 +426,11 @@ export function getStagedDialogueSpeakerLabels(
     if (adultsInShot.length === 1) return [adultsInShot[0]!.name.trim()];
     return [];
   }
-  const leads = selectStagedLeadCast(cast);
-  return leads.length === 1 &&
-    leads[0]!.name.trim() &&
-    (!castInShot?.length || castInShot.includes(leads[0]!.castId))
-    ? [leads[0]!.name.trim()]
+  const dialogueRoster = selectStagedDialogueCast(cast);
+  return dialogueRoster.length === 1 &&
+    dialogueRoster[0]!.name.trim() &&
+    (!castInShot?.length || castInShot.includes(dialogueRoster[0]!.castId))
+    ? [dialogueRoster[0]!.name.trim()]
     : [];
 }
 
@@ -803,24 +824,18 @@ export function resolveStagedCastDescriptor(
 }
 
 /**
- * Derive the conversation mode from the SPEAKING LEADS, never from the roster
- * size. Still the single source of truth so `cast` and `conversationMode`
- * cannot drift out of sync.
- *
- * This used to read `cast.length >= 2`. Once the roster can hold 4 people
- * (`planning/marketplace-four-character-cast/plan.md`), roster size stops
- * being a proxy for "how many voices": one host plus three supporting
- * characters is still a SOLO narration with three people in frame. Counting
- * leads keeps every existing solo/two-person run resolving byte-identically —
- * a legacy 2-entry roster is host + guest, so it still returns
- * `two_person_conversation`.
+ * Derive the conversation mode from the content-specific dialogue roster.
+ * Product-review flows retain host/guest leads; Visual Entertainment counts
+ * every selected adult, including support-role characters.
  */
 export function resolveStagedConversationMode(
-  cast: StagedCastMember[] | null | undefined
+  cast: StagedCastMember[] | null | undefined,
+  contentMode: MarketplaceAutoReviewContentMode = "product_review"
 ): StagedConversationMode {
-  return selectStagedLeadCast(cast).length >= 2
-    ? "two_person_conversation"
-    : "solo";
+  const speakerCount = selectStagedDialogueCast(cast, contentMode).length;
+  if (speakerCount >= 3) return "multi_person_conversation";
+  if (speakerCount === 2) return "two_person_conversation";
+  return "solo";
 }
 
 /**
@@ -887,6 +902,31 @@ export function parseStagedDialogueTurns(
     : undefined;
 }
 
+/** Find selected dialogue cast members who never speak anywhere in the story.
+ * Coverage is story-wide: a character can be silent in an individual shot. */
+export function getMissingStagedDialogueSpeakerIds(
+  shots: readonly Pick<StagedStoryArcShot, "dialogue" | "dialogueTurns">[],
+  speakerCast: readonly StagedCastMember[],
+  cast: readonly StagedCastMember[]
+): string[] {
+  const spokenCastIds = new Set<string>();
+  for (const shot of shots) {
+    for (const turn of shot.dialogueTurns ?? []) {
+      if (speakerCast.some(member => member.castId === turn.castId)) {
+        spokenCastIds.add(turn.castId);
+      }
+    }
+    for (const turn of parseStagedDialogueTurns(shot.dialogue ?? "", cast) ?? []) {
+      if (speakerCast.some(member => member.castId === turn.castId)) {
+        spokenCastIds.add(turn.castId);
+      }
+    }
+  }
+  return speakerCast
+    .filter(member => !spokenCastIds.has(member.castId))
+    .map(member => member.castId);
+}
+
 export type StagedStoryArcShot = {
   shotId: number;
   title: string;
@@ -909,8 +949,8 @@ export type StagedStoryArcShot = {
   productRole?: string;
   dialogue: string;
   durationSeconds: number;
-  // Additive (opt-in): only populated when `conversationMode ===
-  // "two_person_conversation"`. Absent shots stay exactly as they were.
+  // Additive (opt-in): populated when the plan uses cast dialogue. Absent
+  // turns stay exactly as they were for legacy and solo-narration plans.
   dialogueTurns?: StagedDialogueTurn[];
   castInShot?: string[];
   /** Per-shot business for the supporting tier. See `StagedSupportingBeat`. */
@@ -1079,7 +1119,7 @@ export function applyStagedDialogueQcReviews(
       );
     }
 
-    if (conversationMode === "two_person_conversation") {
+    if (conversationMode !== "solo") {
       const originalTurns = shot.dialogueTurns;
       const revisedTurns = review.dialogueTurns;
       if (
@@ -1285,7 +1325,7 @@ function normalizeStagedDialogueQcReviewEnvelope(
   conversationMode: StagedConversationMode,
   cast: StagedCastMember[]
 ): StagedDialogueQcReview[] {
-  if (conversationMode !== "two_person_conversation") return reviews;
+  if (conversationMode === "solo") return reviews;
 
   const shotById = new Map(shots.map(shot => [shot.shotId, shot] as const));
   return reviews.map(review => {
@@ -1997,14 +2037,15 @@ export function buildStagedVideoPrompt(input: {
   const emotionalHint = composeSceneEmotionHintBestEffort(
     promptSceneDirectionBestEffort(input.plan, input.shot)
   );
-
-  const isConversation = input.plan.conversationMode === "two_person_conversation";
+  const cast = input.plan.cast ?? [];
+  const conversationMode = input.plan.conversationMode ??
+    resolveStagedConversationMode(cast, contentMode);
+  const isConversation = conversationMode !== "solo";
   // `dialogue` is the editable, hashed source of truth. `dialogueTurns` is a
   // derived cache and can be stale on older runs, so never append both forms
   // to a prompt. Vertical Drama uses the same pattern: resolve each spoken
   // name against labeled character portraits, then bind it to the matching
   // face in the accepted start frame.
-  const cast = input.plan.cast ?? [];
   const safeDialogue = removeStagedMinorDialogueLines(input.shot.dialogue, cast);
   const namedDialogue = parseSpeakerNamedDialogue(safeDialogue);
   const minorCast = cast.filter(isStagedCastMemberMinor);
@@ -2404,7 +2445,8 @@ export function assessStagedPlanAdherence(
   const structureKey = clean(options.storytellingStructure);
   const toneKey = clean(options.reviewTone);
   const conversationMode =
-    options.conversationMode ?? resolveStagedConversationMode(plan.cast ?? []);
+    options.conversationMode ??
+    resolveStagedConversationMode(plan.cast ?? [], stagedPlanContentMode(plan));
   if (!Array.isArray(plan.shots) || plan.shots.length === 0) {
     throw new Error("STAGED_PLAN_SHOTS_REQUIRED_FOR_ADHERENCE_CHECK");
   }
@@ -2670,11 +2712,23 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     throw new Error("STAGED_STORY_PLAN_REVISION_NOTES_TOO_LONG");
   }
 
-  // The DIALOGUE roster is the leads only — supporting characters are handed
-  // to the model separately (they carry beats, not conversational turns), so
-  // this block's two-voice contract stays exactly as it was.
-  const activeCast = selectStagedLeadCast(input.cast);
-  const conversationMode = resolveStagedConversationMode(input.cast);
+  // Visual Entertainment treats every selected adult as a speaker, including
+  // support-role characters. Other modes retain host/guest dialogue behavior.
+  const activeCast = selectStagedDialogueCast(input.cast, contentMode);
+  const conversationMode = resolveStagedConversationMode(input.cast, contentMode);
+  const selectedStoryExplicitlyRequestsSilence = [
+    input.additionalIdeaGuidance,
+    input.selectedConcept?.dialoguePreview,
+    input.selectedConcept?.storySummary,
+    input.selectedConcept?.storyDraft,
+    input.previousStorySummary,
+  ].some(explicitlyRequestsVisualOnlyStory);
+  const requireSelectedCastDialogueCoverage =
+    requiresStagedCastDialogueCoverage(
+      input.cast,
+      contentMode,
+      selectedStoryExplicitlyRequestsSilence
+    );
   const isDramaTieIn = clean(input.reviewFormat) === "drama_tie_in";
   const plannerReviewFormat = isVisualEntertainmentContent
     ? "not_applicable_visual_entertainment"
@@ -2690,14 +2744,18 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const dialogueStyleDirection =
     dialogueLanguage === "th"
       ? isVisualEntertainmentContent
-        ? "บทพูดภาษาไทยถ้ามีให้เป็นธรรมชาติและเข้ากับตัวละครกับเหตุการณ์ ไม่จำเป็นต้องพูดถึงหรืออธิบายสินค้า และสามารถใช้ผู้บรรยายหรือเล่าด้วยภาพโดยไม่มีบทพูดได้"
+        ? requireSelectedCastDialogueCoverage
+          ? "บทพูดภาษาไทยต้องเป็นบทสนทนาธรรมชาติที่ขับเคลื่อนด้วยตัวละครที่ผู้ใช้เลือกทุกคน แต่ละคนต้องมีบทพูดอย่างน้อยหนึ่งครั้งตลอดเรื่อง และมีช่วงโต้ตอบกันระหว่างตัวละครอย่างน้อยสองคน ผู้บรรยายใช้เสริมได้แต่ห้ามแทนบทพูดของตัวละคร ไม่จำเป็นต้องพูดถึงหรืออธิบายสินค้า"
+          : "บทพูดภาษาไทยถ้ามีให้เป็นธรรมชาติและเข้ากับตัวละครกับเหตุการณ์ ไม่จำเป็นต้องพูดถึงหรืออธิบายสินค้า และสามารถใช้ผู้บรรยายหรือเล่าด้วยภาพโดยไม่มีบทพูดได้"
         : isProductInspiredContent
         ? "บทพูดภาษาไทยต้องฟังเหมือนคนคุยกันจริง ใช้คำพูดติดปากตามสถานการณ์ ไม่ใช้สำนวนภาษาเขียน ภาษาฉลากสินค้า หรือประโยคแนะนำแบบโฆษณา ให้แต่ละประโยคตอบกับสิ่งที่อีกคนพูดหรือทำ"
         : isTipsKnowledgeContent
           ? "บทพูดภาษาไทยต้องฟังเหมือนคนอธิบายเคล็ดลับให้เข้าใจง่ายและเป็นกันเอง เน้นสาระหรือวิธีทำที่นำไปใช้ได้ เชื่อมสินค้าเมื่อเกี่ยวข้องโดยไม่ขายตรง และให้แต่ละประโยคตอบกับสิ่งที่อีกคนพูดหรือทำ"
         : "บทพูดภาษาไทยต้องฟังเหมือนคนคุยกันจริง ใช้คำพูดติดปากตามสถานการณ์ ไม่ใช้สำนวนภาษาเขียน ภาษาฉลากสินค้า หรือคำโฆษณาสำเร็จรูป แต่แนะนำสินค้าอย่างเป็นธรรมชาติและชัดเจนได้เมื่อมีข้อมูลรองรับ ให้แต่ละประโยคตอบกับสิ่งที่อีกคนพูดหรือทำ"
       : isVisualEntertainmentContent
-        ? "Dialogue, when useful, should sound natural for the character and story event. Product explanation is optional; narrator-led, hybrid, and visual-only storytelling are all valid."
+        ? requireSelectedCastDialogueCoverage
+          ? "Use natural character dialogue driven by every adult character the user selected. Every selected adult must speak at least once across the full story, and include at least one natural exchange between two or more selected characters. Narration may supplement dialogue but must not replace the selected characters' lines. Product explanation is optional."
+          : "Dialogue, when useful, should sound natural for the character and story event. Product explanation is optional; narrator-led, hybrid, and visual-only storytelling are all valid."
         : isProductInspiredContent
         ? "Dialogue must sound like spontaneous conversation in the selected scene, not written copy, label language, or generic advertising advice. Each line should respond to what the other person said or did."
         : isTipsKnowledgeContent
@@ -2705,8 +2763,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
         : "Dialogue must sound like spontaneous conversation in the selected scene, not written copy, label language, or generic ad copy. Natural spoken recommendations are allowed when supported by product facts. Each line should respond to what the other person said or did.";
 
   const castRosterBlock =
-    conversationMode === "two_person_conversation"
-      ? `\n\nนักแสดงสองคนในคลิปนี้ (Cast Roster):\n${activeCast
+    conversationMode !== "solo"
+      ? `\n\nตัวละครผู้พูดที่เลือกในคลิปนี้ (Cast Roster):\n${activeCast
           .map(
             member =>
               `- castId "${member.castId}": ${member.name} (${member.role} — ${resolveStagedCastDescriptor(
@@ -2716,7 +2774,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           )
           .join(
             "\n"
-          )}\n\nRoster facts: host/guest roles and cast IDs are user-selected. Every selected lead must be visibly present in at least one shot across the full storyboard, though a lead may be silent or absent from individual shots. Choose who speaks and who is visible according to each event; a scene may have one speaker, a voice-over, or no dialogue. Provide "dialogueTurns" only when speaker identity is useful, and "castInShot" for the characters actually visible (use an empty array for a character-free shot). Every supplied castId must match this roster; the server builds "dialogue" from turns when present. Each line contains only spoken words, never a speaker-name prefix.`
+          )}\n\nRoster facts: speaker identities and cast IDs are user-selected. Every selected speaker must be visibly present in at least one shot across the full storyboard, though a character may be silent or absent from individual shots. Choose which selected character speaks and who is visible according to each event; a scene may have one speaker, a voice-over, or no dialogue. When a selected character speaks, provide "dialogueTurns" with the exact speaker identity, and "castInShot" for the characters actually visible (use an empty array for a character-free shot). Every supplied castId must match this roster; the server builds "dialogue" from turns when present. Each line contains only spoken words, never a speaker-name prefix.`
       : activeCast.length === 1
         ? // Gap fix (flexible-shots/creation-casting audit 2026-07-30): a SOLO
           // named cast member (e.g. one Drama Series character picked at
@@ -2733,9 +2791,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           }\nหากตัวละครนี้พูด ให้ใช้เสียงและวิธีพูดที่สอดคล้องกับตัวตนเดิม โดย ${structureDirection} และ ${toneDirection}; ตัวละครที่เลือกต้องปรากฏให้เห็นอย่างน้อยหนึ่งช็อตตลอดเรื่อง แต่ไม่จำเป็นต้องอยู่หรือพูดในทุกช็อต และสามารถใช้เสียงบรรยายนอกจอหรือช็อตที่ไม่มีตัวละครได้ ให้ส่ง castInShot ตามคนที่เห็นจริงในช็อต`
         : "";
 
-  /* Supporting tier (`planning/marketplace-four-character-cast/plan.md` §3).
-     The model chooses a story-appropriate beat, and every selected supporting
-     character must earn at least one appearance. */
+  /* Supporting role affects staging and story beats. In Visual Entertainment
+     it does not make an adult character ineligible to speak. */
   const supportingCast = selectStagedSupportingCast(input.cast);
   const supportingCastExampleAction =
     dialogueLanguage === "en"
@@ -2743,7 +2800,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       : "ทำกิจกรรมที่เกี่ยวข้องกับเหตุการณ์ในฉาก";
   const supportingCastBlock =
     supportingCast.length > 0
-      ? `\n\nตัวประกอบในคลิปนี้ (Supporting Cast — ไม่ใช่ผู้พูดหลัก):\n${supportingCast
+      ? `\n\nตัวละครบทบาทสนับสนุนในภาพ (Supporting Cast):\n${supportingCast
           .map(
             member =>
               `- castId "${member.castId}": ${member.name}${
@@ -2752,7 +2809,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           )
           .join(
             "\n"
-          )}\n\nEvery selected supporting character must be visible in at least one suitable shot across this storyboard. They do not need to appear in every shot. Whenever one is visible, include a meaningful silent action in supportingBeats using ${JSON.stringify({ castId: "cast-3", action: supportingCastExampleAction })}; never leave them idle. For a minor, show only a silent action with mouth closed, adult supervision in the same frame, and no touching or use of the product. Keep all minor-speech safety rules.`
+          )}\n\nEvery selected supporting character must be visible in at least one suitable shot across this storyboard. They do not need to appear in every shot. Whenever one is visible, include a meaningful physical action in supportingBeats using ${JSON.stringify({ castId: "cast-3", action: supportingCastExampleAction })}; never leave them idle. In Visual Entertainment, this action may accompany dialogue in another shot. For a minor, show only a silent action with mouth closed, adult supervision in the same frame, and no touching or use of the product. Keep all minor-speech safety rules.`
       : "";
   const minorCast = (input.cast ?? []).filter(isStagedCastMemberMinor);
   const minorSilenceLock = minorCast.length
@@ -3021,6 +3078,23 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
             ? z.array(shotObjectSchema).min(2).max(18)
             : z.array(shotObjectSchema).length(fixedShotCount ?? 9),
         }),
+  }).superRefine((data, context) => {
+    if (!requireSelectedCastDialogueCoverage || input.conceptsOnly) return;
+    const candidateShots = (
+      data as { shots?: Array<Pick<StagedStoryArcShot, "dialogue" | "dialogueTurns">> }
+    ).shots;
+    const missingSpeakerIds = getMissingStagedDialogueSpeakerIds(
+      candidateShots ?? [],
+      activeCast,
+      input.cast ?? []
+    );
+    if (missingSpeakerIds.length > 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["shots"],
+        message: `Every selected adult character must speak in the story; missing cast IDs: ${missingSpeakerIds.join(", ")}`,
+      });
+    }
   });
 
   try {
@@ -3193,7 +3267,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
         selectedOptionDialogueDraft ||
         (selectedOptionPreviewTurns?.length ? selectedOptionDialoguePreview : "");
       const selectedCreativeMetadata =
-        preserveSelectedSpokenDialogue &&
+        (preserveSelectedSpokenDialogue || requireSelectedCastDialogueCoverage) &&
         isVisualOnlyNarration(normalizedCreativeMetadata?.narrationMode)
           ? { ...normalizedCreativeMetadata, narrationMode: "character_dialogue" }
           : normalizedCreativeMetadata;
@@ -3226,7 +3300,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
 
         if (isVisualOnlyNarration(creativeMetadata?.narrationMode)) {
           dialogue = "";
-        } else if (conversationMode === "two_person_conversation") {
+        } else if (conversationMode !== "solo") {
           const authoredTurns = Array.isArray(shot.dialogueTurns)
             ? shot.dialogueTurns
             : parseStagedDialogueTurns(clean(shot.dialogue ?? ""), input.cast);

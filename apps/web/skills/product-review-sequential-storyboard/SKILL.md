@@ -57,9 +57,16 @@ continuation may be used, changed, repeated, combined, or omitted as the story
 needs. Never impose a fixed event count, twist count, or visual cadence.
 Character dialogue, narrator-led, hybrid, and visual-only approaches are all
 valid; preserve supplied character identity and keep intentionally silent
-characters silent. Existing character/Drama Universe references and original
-LLM-created fantasy characters, robots, aliens, and talking animals are valid
-when supported by the approved story.
+characters silent. In Visual Entertainment, when two or more selected adult
+characters are supplied, selected-character count determines the dialogue
+roster regardless of host, guest, or support staging role: include at least one
+natural exchange between selected characters and give every selected adult a
+spoken line somewhere across the full story. A particular shot may have one
+speaker or remain silent; narration may supplement but must not replace the
+selected characters' lines. An explicitly selected visual-only premise remains
+silent, and minors always remain silent. Existing character/Drama Universe
+references and original LLM-created fantasy characters, robots, aliens, and
+talking animals are valid when supported by the approved story.
 
 Universal evidence, exact reference identity, child-safety, tenant/security,
 and output-schema requirements remain in force. Product claims may be used
@@ -270,80 +277,55 @@ override the legacy Thai examples in this file. Write `visual_summary` in
 `prompt_language`. `target_language` is only a backward-compatible alias for
 `dialogue_language`; never use it to overwrite the other two selections.
 
-## Two-Person Conversation Mode
+## Cast Dialogue and Speaker Binding
 
-Everything in Phases D-K is written for a single presenter and stays the
-default. This section activates ONLY when `reference_manifest` carries
-exactly two character/presenter reference entries — each flagged with a role
-that identifies it as a character reference (e.g. `character_reference`) and
-each carrying its own `characterName` and `characterRole` (`host` or
-`guest`) attribute supplied by the runner. When fewer than two such entries
-are present, or they carry no name/role attribution, ignore this section
-entirely and produce the single-presenter output exactly as specified
-elsewhere in this contract — this section must never change that path's
-behavior or output.
+The selected content mode determines who may speak. Product-review flows keep
+the existing conversation contract: when the runner supplies two named leads
+with `host` and `guest` roles, bind their identities throughout the run;
+support entries remain supporting presence and do not become a third review
+voice. When fewer than two product-review leads are supplied, preserve the
+existing single-presenter behavior.
 
-**Lead casting is fixed per run; supporting presence is per shot.** Bind each
-character reference's `@ImageN` tag to exactly one `characterName` for the
-entire run while authoring image and storyboard prompts. This portrait mapping
-is prompt-authoring context; it is not the final video's speaker locator. See
-Phase G for the required frame-grounded speaker map in each video prompt.
-Never render one character's face on the other character's
-`@ImageN` tag, never invent a speaker who is not in the manifest, and never
-let a later shot silently swap who is who. The two LEADS (`character_role`
-`host` and `guest`) are the conversation and are fixed for the whole run;
-`support` entries are covered by the Supporting Cast section below and are
-present only in the shots where the runner says they are. Both leads' faces
-must be visible and identifiable in every shot that stages the
-conversation, at a medium two-shot or over-the-shoulder framing that
-keeps both in frame; the character who is speaking in that shot carries the
-visual emphasis (slightly favored framing, sharper focus, more open body
-language) while the other listens and reacts. When a shot's
-`demonstration_type` is `feature_closeup` or otherwise depends on a
-product-critical close-up to demonstrate its feature, and its shot contract
-sets `product_in_shot: true`, product visibility from Phase F takes precedence
-over this two-shot staging — narrow the framing enough to keep the demonstrated
-product detail clearly visible, even if that means one or both characters are
-partially out of frame for that shot. If `product_in_shot: false`, keep the
-product out of frame and stage the problem/prop action instead.
+In `visual_entertainment`, every selected adult character is eligible to speak
+regardless of `host`, `guest`, or `support` role. When two or more selected
+adults are present, every one must have at least one spoken line across the
+complete story, and the story must include a natural exchange between selected
+characters. A character may be absent or silent in an individual shot; do not
+force all characters into every frame. Narration may supplement their dialogue
+but must not replace it. Keep a visual-only story silent only when the user
+explicitly selected or requested that direction. Minors never speak or
+lip-sync.
 
-**Turn-taking splits each beat, it never skips one.** The nine-beat
-narrative structure from Phase D still governs every shot. The two
-characters SPLIT each beat's storytelling function between them across the
-shot(s) that carry it — they never replace a beat with generic back-and-forth
-chatter and never let one character deliver the entire story alone. The
-`host` character typically opens a beat (notices the situation, asks the
-question, voices the problem); the `guest` character typically answers it
-(reviews the product, demonstrates it, resolves the problem). A beat that is
-voiced across both characters' lines still counts as that beat being
-present — never compress it into a single flat line "to save room." Write
-each shot's `dialogue` as the natural back-and-forth for that beat (e.g.
-attributed lines such as `"ไอริณ: ...\nกันต์: ..."` when the run needs
-per-line speaker attribution downstream), while keeping the whole nine-shot
-dialogue reading as ONE continuous, connected conversation exactly as
-Phase E requires for a single presenter.
+**Casting is fixed per run.** Bind each selected character reference's
+`@ImageN` tag to exactly one `characterName` for the entire run while authoring
+image and storyboard prompts. This portrait mapping is prompt-authoring context;
+it is not the final video's speaker locator. See Phase G for the required
+frame-grounded speaker map in each video prompt. Never render one character's
+face on another character's `@ImageN` tag, invent an extra speaker, or silently
+swap identities between shots. For each shot, `castInShot` lists the supplied
+characters actually visible there. Keep each named dialogue line assigned to
+the correct character; a speaker may be offscreen only when the shot contract
+explicitly calls for voice-over.
 
-**Tone must be voiced by both characters, not just one.** The
-`tone_preset_adhered` criterion (Phase E, below) applies identically here: a
-tone of หงุดหงิดกับปัญหา is not satisfied unless the frustration is actually
-spoken — by either or both characters — before the product resolves it; a
-playful tone requires both characters' lines to carry it, not one flat
-narrator and one expressive guest.
+**Turn-taking serves the selected story.** In two-person product-review mode,
+the host typically opens a beat and the guest responds; preserve that flow and
+keep the chosen story beats intact. In Visual Entertainment, let selected adult
+characters react naturally to one another and to the events. Do not replace
+their dialogue with one narrator, but do not split every beat evenly or add
+lines where a shot is stronger in silence. Keep the whole story coherent across
+shots and preserve the canonical approved dialogue exactly.
 
-**Video and lip-sync.** In every `video_prompt` for a shot that stages both
-characters, the speaking character's mouth motion must match their line and
-the other character is visibly listening and reacting — nodding, holding eye
-contact, a small responsive expression — never idle and never mouthing the
-other character's line. Direct two clearly distinct voice qualities (one per
-`characterName`) and hold each one constant across every shot of the run;
-never collapse to a single narrator voice when two characters are present.
-Use the shot-specific speaker map above to bind each line to the visible
-person. The map and repeated cue must describe the accepted image itself; do
-not assume the final video renderer receives the separate portrait images or
-understands cast IDs.
-Use the shot's own `duration_seconds` to pace the exchange across its
-opening/middle/closing thirds — never assume every shot runs the same fixed
-length when timing who speaks when.
+**Tone must be audible in the approved speakers.** When character dialogue is
+present, apply the selected voice and tone to the characters who speak; never
+collapse an approved multi-character exchange into a single narrator voice.
+
+**Video and lip-sync.** For every `video_prompt` that contains approved dialogue,
+map each line to the exact named speaker using the accepted frame-grounded
+speaker map. Only the character assigned a line may move their mouth for that
+line; other visible characters listen or react without mouthing it. Keep each
+speaker's voice consistent across the run and speak only the approved lines.
+Use shot-specific framing that keeps the relevant action and speaker legible;
+never force every cast member into a shot just to show the full roster.
 
 ## Supporting Cast
 
@@ -353,12 +335,11 @@ two leads (four characters total). When no `support` entry is present, ignore
 this section entirely — the single-presenter and two-person paths above are
 unchanged.
 
-**A supporting character is not a third voice.** The conversation still belongs
-to `host` and `guest`. A supporting character may carry at most ONE short line
-in a shot, and many of them should carry none at all. Never split a beat across
-a supporting character, never let one answer the host's question in place of the
-guest, and never promote one into the turn-taking structure of the section
-above.
+For product-review modes, supporting cast do not replace host/guest leads and
+may carry at most one short line in a shot. In Visual Entertainment, selected
+adult support characters are eligible speakers and follow the story-wide
+dialogue coverage rule above; the support role controls staging only. Minors
+remain silent.
 
 **A supporting character must earn the frame.** This is the hard rule of this
 section: whenever a supporting character appears in a shot, they must be doing

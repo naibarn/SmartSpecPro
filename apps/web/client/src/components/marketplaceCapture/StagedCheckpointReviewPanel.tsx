@@ -117,8 +117,8 @@ export type ReferenceManifestItem = {
    *  character name and is rendered read-only (VD is the source of truth). */
   characterName?: string;
   /** "host" = opens the scene / asks questions, "guest" = answers / reviews,
-   *  "support" = in the frame to carry a story beat, never a third voice.
-   *  Purely descriptive for the story planner's turn-taking — optional. */
+   *  "support" = helps carry a story beat. In Visual Entertainment this role
+   *  affects staging, not adult dialogue eligibility. */
   characterRole?: MarketplaceCharacterCastRole;
   /** Present only when this character was picked via the Vertical Drama
    *  character picker (marketplaceCapture.listDramaCharactersForPicker) —
@@ -145,6 +145,26 @@ export type ReferenceManifestItem = {
   portraitAssetId?: string;
   ageRange?: string | null;
 };
+
+function isReferenceManifestCharacterMinor(
+  item: Pick<ReferenceManifestItem, "depictsMinor" | "ageRange">
+): boolean {
+  if (item.depictsMinor === true) return true;
+  const age = String(item.ageRange ?? "")
+    .slice(0, 80)
+    .normalize("NFKC")
+    .toLocaleLowerCase();
+  if (
+    /\b(?:minor|child|children|kid|teen|teenager|underage|under\s*18|below\s*18|younger\s+than\s+18)\b|<\s*18|เด็ก|เยาวชน|วัยรุ่น|ผู้เยาว์|ต่ำกว่า\s*18/.test(
+      age
+    ) || /\b(?:late|mid|early)\s+teens\b/.test(age)
+  ) {
+    return true;
+  }
+  return Array.from(age.matchAll(/\d+(?:\.\d+)?/g), match => Number(match[0]))
+    .filter(Number.isFinite)
+    .some(value => value < 18);
+}
 
 type StagedSocialImageSet = {
   batchId: string;
@@ -1513,6 +1533,8 @@ export function StagedCheckpointReviewPanel(props: {
     () => rawManifest.filter(item => item.role === "character"),
     [rawManifest]
   );
+  const isVisualEntertainmentContent =
+    props.state?.storyPlan?.contentMode === "visual_entertainment";
   const productManifest = useMemo(
     () => rawManifest.filter(item => item.role !== "character"),
     [rawManifest]
@@ -1522,20 +1544,12 @@ export function StagedCheckpointReviewPanel(props: {
     productManifest.find(isStagedProductReference) ??
     productManifest[0];
   const productReferenceChangePending = props.pendingAction === "update-manifest";
-  // Two-character-conversation cap (planning/marketplace-two-character-
-  // conversation/plan.md §3.8): the backend derives `conversationMode` from
-  // `cast.length >= 2` off exactly these `role === "character"` manifest
-  // entries (capped at the first 2) — so the UI's own cap/badge must read
-  // the SAME `characterManifest.length`, uploaded or Vertical-Drama-picked,
-  // never a separately-tracked "active" flag (character cards have no
-  // active/inactive toggle, unlike product images).
-  // Roster widened to `MARKETPLACE_CHARACTER_CAST_MAX`
-  // (`planning/marketplace-four-character-cast/plan.md` P1).
+  // Character cast entries are positional and shared with the backend. Keep
+  // the same manifest-derived roster for uploaded and Drama Universe cast.
   const characterManifestCapReached =
     characterManifest.length >= MARKETPLACE_CHARACTER_CAST_MAX;
-  // The conversation badge tracks the SPEAKING LEADS, mirroring the server's
-  // `resolveStagedConversationMode` — a host plus two supporting characters is
-  // still a solo narration with three people in frame, not a conversation.
+  // Visual Entertainment follows the selected adult cast count, regardless of
+  // staging role. Product review retains its host/guest speaker contract.
   const leadCharacterCount = characterManifest.filter(item =>
     isMarketplaceCastLeadRole(item.characterRole)
   ).length;
@@ -1545,15 +1559,19 @@ export function StagedCheckpointReviewPanel(props: {
   const unassignedCharacterCount = characterManifest.filter(
     item => !item.characterRole
   ).length;
-  const conversationModeActive =
-    Math.min(
-      MARKETPLACE_CHARACTER_CAST_MAX_LEADS,
-      leadCharacterCount + unassignedCharacterCount
-    ) >= 2;
-  // Two characters explicitly sharing one LEAD role is very likely an accident
-  // (informational nudge only, never blocking). `support` is not a lead, so
-  // any number of supporting characters is fine.
-  const duplicateLeadRole = (["host", "guest"] as const).some(
+  const visualEntertainmentSpeakerCount = characterManifest.filter(
+    item => !isReferenceManifestCharacterMinor(item)
+  ).length;
+  const conversationSpeakerCount = isVisualEntertainmentContent
+    ? visualEntertainmentSpeakerCount
+    : Math.min(
+        MARKETPLACE_CHARACTER_CAST_MAX_LEADS,
+        leadCharacterCount + unassignedCharacterCount
+      );
+  const conversationModeActive = conversationSpeakerCount >= 2;
+  // Duplicate lead roles are only a possible setup issue in product-review
+  // modes; this informational nudge never blocks selection.
+  const duplicateLeadRole = !isVisualEntertainmentContent && (["host", "guest"] as const).some(
     role =>
       characterManifest.filter(item => item.characterRole === role).length > 1
   );
@@ -2379,8 +2397,6 @@ export function StagedCheckpointReviewPanel(props: {
     props.state?.storyPlan?.contentMode === "product_inspired";
   const isTipsKnowledgeContent =
     props.state?.storyPlan?.contentMode === "tips_knowledge_commerce";
-  const isVisualEntertainmentContent =
-    props.state?.storyPlan?.contentMode === "visual_entertainment";
   const bulkVideoPromptWillSupersedeMedia = bulkVideoPromptTargets.some(
     target => {
       const shot = props.state?.shots.find(
@@ -4137,11 +4153,9 @@ export function StagedCheckpointReviewPanel(props: {
                     <span className="text-[11px] text-violet-700 font-medium">
                       {characterManifest.length} ภาพแนบ
                     </span>
-                    {/* Conversation-mode badge — informational only, derived
-                      client-side from the SPEAKING LEADS, matching the
-                      backend's `resolveStagedConversationMode`. Supporting
-                      characters add people to the frame without turning a
-                      solo narration into a conversation. */}
+                    {/* Informational dialogue roster badge. Visual
+                      Entertainment follows selected adult cast count; product
+                      review follows host/guest leads. */}
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         conversationModeActive
@@ -4149,11 +4163,17 @@ export function StagedCheckpointReviewPanel(props: {
                           : "bg-slate-100 text-slate-600"
                       }`}
                     >
-                      {conversationModeActive
-                        ? "👥 โหมดสนทนา 2 คน"
-                        : "🎤 พูดคนเดียว"}
+                      {isVisualEntertainmentContent
+                        ? conversationSpeakerCount >= 2
+                          ? `👥 บทพูด ${conversationSpeakerCount} คน`
+                          : conversationSpeakerCount === 1
+                            ? "🎤 พูดคนเดียว"
+                            : "🔇 ไม่มีผู้พูดจากตัวละคร"
+                        : conversationModeActive
+                          ? "👥 โหมดสนทนา 2 คน"
+                          : "🎤 พูดคนเดียว"}
                     </span>
-                    {supportCharacterCount > 0 ? (
+                    {!isVisualEntertainmentContent && supportCharacterCount > 0 ? (
                       <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-800">
                         + ตัวประกอบ {supportCharacterCount}
                       </span>
@@ -4163,9 +4183,10 @@ export function StagedCheckpointReviewPanel(props: {
                 <p className="text-[11px] text-slate-600 leading-normal">
                   แนบภาพตัวละคร (เด็ก, ผู้ใหญ่, พรีเซนเตอร์) ได้สูงสุด{" "}
                   {MARKETPLACE_CHARACTER_CAST_MAX} คน (เลือกจาก Drama Series
-                  ผสมกับที่อัปโหลดเองได้ นับรวมกัน) — 2 คนแรกเป็นผู้พูดหลัก
-                  ส่วนที่เหลือตั้งเป็น "ตัวประกอบ"
-                  ซึ่งจะปรากฏเฉพาะช็อตที่มีบทบาทช่วยเล่าเรื่อง
+                  ผสมกับที่อัปโหลดเองได้ นับรวมกัน) —{" "}
+                  {isVisualEntertainmentContent
+                    ? "ตัวละครผู้ใหญ่ทุกคนมีบทพูดอย่างน้อยหนึ่งครั้งในเรื่อง ไม่ว่าตั้งบทบาทเป็นตัวประกอบหรือไม่; ตัวละครเด็กไม่มีบทพูด"
+                    : '2 คนแรกเป็นผู้พูดหลัก ส่วนที่เหลือตั้งเป็น "ตัวประกอบ" ซึ่งจะปรากฏเฉพาะช็อตที่มีบทบาทช่วยเล่าเรื่อง'}
                 </p>
 
                 {/* Character Images Grid */}
@@ -4700,7 +4721,7 @@ export function StagedCheckpointReviewPanel(props: {
                     </div>
                     <div className="flex flex-col items-end gap-1.5">
                       {/* Compact repeat of the Character Assets section's own
-                        "โหมดสนทนา 2 คน" / "พูดคนเดียว" badge, placed right
+                        dialogue roster badge, placed right
                         next to the credit-spending approve action so it's
                         the last thing the user sees before committing
                         credits (it's DOM-distant from the badge above). */}
@@ -4711,7 +4732,15 @@ export function StagedCheckpointReviewPanel(props: {
                             : "bg-slate-100 text-slate-600"
                         }`}
                       >
-                        {conversationModeActive ? "👥 2 คน" : "🎤 เดี่ยว"}
+                        {isVisualEntertainmentContent
+                          ? conversationSpeakerCount >= 2
+                            ? `👥 ${conversationSpeakerCount} คน`
+                            : conversationSpeakerCount === 1
+                              ? "🎤 เดี่ยว"
+                              : "🔇 ไม่มีผู้พูดจากตัวละคร"
+                          : conversationModeActive
+                            ? "👥 2 คน"
+                            : "🎤 เดี่ยว"}
                       </span>
                       {action(
                         "approve-story",
