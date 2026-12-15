@@ -918,6 +918,65 @@ function matchVisualEntertainmentInspiration(
   );
 }
 
+function getVisualEntertainmentIdeaSelection(
+  idea: VisualEntertainmentGeneratedIdea,
+  isThaiLocale: boolean
+) {
+  const matchedFormats = idea.creativeFormats
+    .map(value =>
+      matchVisualEntertainmentInspiration(
+        value,
+        VISUAL_ENTERTAINMENT_CREATIVE_FORMATS,
+        VISUAL_ENTERTAINMENT_FORMAT_LABELS_TH
+      )
+    )
+    .filter((value): value is string => value !== null);
+  const matchedDynamics = idea.narrativeDynamics
+    .map(value =>
+      matchVisualEntertainmentInspiration(
+        value,
+        VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS,
+        VISUAL_ENTERTAINMENT_DYNAMIC_LABELS_TH
+      )
+    )
+    .filter((value): value is string => value !== null);
+  const customFormats = idea.creativeFormats.filter(
+    value =>
+      !matchVisualEntertainmentInspiration(
+        value,
+        VISUAL_ENTERTAINMENT_CREATIVE_FORMATS,
+        VISUAL_ENTERTAINMENT_FORMAT_LABELS_TH
+      )
+  );
+  const customDynamics = idea.narrativeDynamics.filter(
+    value =>
+      !matchVisualEntertainmentInspiration(
+        value,
+        VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS,
+        VISUAL_ENTERTAINMENT_DYNAMIC_LABELS_TH
+      )
+  );
+
+  return {
+    topic: `${idea.title}\n\n${idea.storySpark}`.slice(0, 1200),
+    creativeFormats: [...new Set(matchedFormats)],
+    narrativeDynamics: [...new Set(matchedDynamics)],
+    generatedIdeaGuidance: [
+      idea.creativeDirection,
+      `${isThaiLocale ? "จุดดึงดูดผู้ชม" : "Viewer appeal"}: ${idea.viewerAppeal}`,
+      customFormats.length > 0
+        ? `${isThaiLocale ? "รูปแบบใหม่ที่เสนอ" : "New format ideas"}: ${customFormats.join(", ")}`
+        : "",
+      customDynamics.length > 0
+        ? `${isThaiLocale ? "กลไกการเล่าเรื่องที่เสนอ" : "Additional narrative dynamics"}: ${customDynamics.join(", ")}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n")
+      .slice(0, 2000),
+  };
+}
+
 const AUTO_REVIEW_CREATIVE_PRESET_OPTIONS: AutoReviewCreativePresetChoice[] =
   AUTO_REVIEW_CREATIVE_PRESETS.map(preset => ({
     id: preset.id,
@@ -6589,7 +6648,10 @@ export default function MarketplaceCaptureProductDetail() {
   // mutation input. Deliberately NOT folded into `autoStoryboardOverrides`
   // state itself so resetting plan overrides never silently drops a cast the
   // user explicitly picked.
-  async function startAutoStoryboardReview(additionalIdeaGuidance?: string) {
+  async function startAutoStoryboardReview(
+    additionalIdeaGuidance?: string,
+    selectedStoryIdea?: VisualEntertainmentGeneratedIdea
+  ) {
     if (!productId || !autoStoryboardPlan) return;
     if (
       autoStoryboardPlanQuery.isFetching &&
@@ -6656,7 +6718,15 @@ export default function MarketplaceCaptureProductDetail() {
       toast.error("กรุณาเลือก MCP account สำหรับโมเดลนี้ก่อนเริ่มงาน");
       return;
     }
+    const selectedStoryIdeaValues = selectedStoryIdea
+      ? getVisualEntertainmentIdeaSelection(selectedStoryIdea, isThaiLocale)
+      : undefined;
+    const selectedVisualEntertainmentIdea =
+      isAutoReviewJobSetupRoute &&
+      autoReviewContentMode === "visual_entertainment" &&
+      (Boolean(selectedStoryIdea) || Boolean(visualEntertainmentSelectedIdeaId));
     if (
+      !selectedVisualEntertainmentIdea &&
       autoStoryboardPlan.primaryAction.actionId ===
         "resume_auto_storyboard_review" &&
       autoStoryboardPlan.activeRunId
@@ -6700,10 +6770,6 @@ export default function MarketplaceCaptureProductDetail() {
       return;
     }
     const tipsTopicCount = 3;
-    const selectedVisualEntertainmentIdea =
-      isAutoReviewJobSetupRoute &&
-      autoReviewContentMode === "visual_entertainment" &&
-      Boolean(visualEntertainmentSelectedIdeaId);
     const confirmed = await confirm({
       title: isAutoReviewJobSetupRoute
         ? autoReviewContentMode === "tips_knowledge_commerce"
@@ -6758,11 +6824,18 @@ export default function MarketplaceCaptureProductDetail() {
     const submittedIdeaGuidance = buildAutoReviewIdeaGuidance({
       additionalIdeaGuidance,
       contentMode: autoReviewContentMode,
-      topic: visualEntertainmentStoryTopic,
-      creativeFormats: visualEntertainmentSelectedFormats,
-      narrativeDynamics: visualEntertainmentSelectedDynamics,
+      topic:
+        selectedStoryIdeaValues?.topic ?? visualEntertainmentStoryTopic,
+      creativeFormats:
+        selectedStoryIdeaValues?.creativeFormats ??
+        visualEntertainmentSelectedFormats,
+      narrativeDynamics:
+        selectedStoryIdeaValues?.narrativeDynamics ??
+        visualEntertainmentSelectedDynamics,
       additionalCreativeGuidance: visualEntertainmentAdditionalGuidance,
-      generatedIdeaGuidance: visualEntertainmentGeneratedIdeaGuidance,
+      generatedIdeaGuidance:
+        selectedStoryIdeaValues?.generatedIdeaGuidance ??
+        visualEntertainmentGeneratedIdeaGuidance,
     });
     startAutoStoryboardReviewMutation.mutate({
       productId,
@@ -6998,71 +7071,24 @@ export default function MarketplaceCaptureProductDetail() {
 
   const selectVisualEntertainmentIdea = useCallback(
     (idea: VisualEntertainmentGeneratedIdea) => {
-      const matchedFormats = idea.creativeFormats
-        .map(value =>
-          matchVisualEntertainmentInspiration(
-            value,
-            VISUAL_ENTERTAINMENT_CREATIVE_FORMATS,
-            VISUAL_ENTERTAINMENT_FORMAT_LABELS_TH
-          )
-        )
-        .filter((value): value is string => value !== null);
-      const matchedDynamics = idea.narrativeDynamics
-        .map(value =>
-          matchVisualEntertainmentInspiration(
-            value,
-            VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS,
-            VISUAL_ENTERTAINMENT_DYNAMIC_LABELS_TH
-          )
-        )
-        .filter((value): value is string => value !== null);
-      const customFormats = idea.creativeFormats.filter(
-        value =>
-          !matchVisualEntertainmentInspiration(
-            value,
-            VISUAL_ENTERTAINMENT_CREATIVE_FORMATS,
-            VISUAL_ENTERTAINMENT_FORMAT_LABELS_TH
-          )
-      );
-      const customDynamics = idea.narrativeDynamics.filter(
-        value =>
-          !matchVisualEntertainmentInspiration(
-            value,
-            VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS,
-            VISUAL_ENTERTAINMENT_DYNAMIC_LABELS_TH
-          )
-      );
+      const selection = getVisualEntertainmentIdeaSelection(idea, isThaiLocale);
 
-      setVisualEntertainmentStoryTopic(
-        `${idea.title}\n\n${idea.storySpark}`.slice(0, 1200)
-      );
-      setVisualEntertainmentSelectedFormats([...new Set(matchedFormats)]);
-      setVisualEntertainmentSelectedDynamics([...new Set(matchedDynamics)]);
+      setVisualEntertainmentStoryTopic(selection.topic);
+      setVisualEntertainmentSelectedFormats(selection.creativeFormats);
+      setVisualEntertainmentSelectedDynamics(selection.narrativeDynamics);
       setVisualEntertainmentGeneratedIdeaGuidance(
-        [
-          idea.creativeDirection,
-          `${isThaiLocale ? "จุดดึงดูดผู้ชม" : "Viewer appeal"}: ${idea.viewerAppeal}`,
-          customFormats.length > 0
-            ? `${isThaiLocale ? "รูปแบบใหม่ที่เสนอ" : "New format ideas"}: ${customFormats.join(", ")}`
-            : "",
-          customDynamics.length > 0
-            ? `${isThaiLocale ? "กลไกการเล่าเรื่องที่เสนอ" : "Additional narrative dynamics"}: ${customDynamics.join(", ")}`
-            : "",
-        ]
-          .filter(Boolean)
-          .join("\n")
-          .slice(0, 2000)
+        selection.generatedIdeaGuidance
       );
       setVisualEntertainmentSelectedIdeaId(idea.ideaId);
       toast.success(
         isThaiLocale
-          ? "ใส่ประกายเรื่องและแนวทางลงในฟอร์มแล้ว คุณแก้ไขต่อได้"
-          : "Story spark and creative guidance added. You can edit them."
+          ? "เลือกไอเดียแล้ว โปรดยืนยันเพื่อสร้าง Storyboard และบทพูดต่อ"
+          : "Story idea selected. Confirm to continue with its storyboard and dialogue."
       );
+      void startAutoStoryboardReview(undefined, idea);
     },
-    [isThaiLocale]
+    [isThaiLocale, startAutoStoryboardReview]
   );
-
   // Feature 136 (section 11, §6.8) — multi-angle product reference picker +
   // capacity meter + evidence review. `autoReviewProductAngleLabels` /
   // `setAutoReviewProductAngleLabels` (section 02) stay the single source
@@ -8432,6 +8458,11 @@ export default function MarketplaceCaptureProductDetail() {
               onUseStandard={() => setAutoReviewLaunchMode("standard_order")}
               showStandardAction={!isAutoReviewJobSetupRoute}
               workbenchMode={isAutoReviewJobSetupRoute}
+              selectedVisualEntertainmentIdea={Boolean(
+                isAutoReviewJobSetupRoute &&
+                  autoReviewContentMode === "visual_entertainment" &&
+                  visualEntertainmentSelectedIdeaId
+              )}
               hasSelectedMinorCharacter={autoReviewHasSelectedMinorCharacter}
               showActiveRunStatus={!isAutoReviewJobSetupRoute}
               onResetToAuto={() => {

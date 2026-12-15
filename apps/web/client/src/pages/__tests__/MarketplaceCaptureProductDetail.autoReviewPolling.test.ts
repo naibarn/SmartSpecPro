@@ -102,6 +102,14 @@ describe("MarketplaceCaptureProductDetail auto review polling", () => {
     const conceptSelectionFallback = startMutation.indexOf(
       "setConceptSelectionRunId(startedRunId)"
     );
+    const ideaSelection = sourceBetween(
+      "const selectVisualEntertainmentIdea = useCallback(",
+      "// Feature 136"
+    );
+    const startFlow = sourceBetween(
+      "async function startAutoStoryboardReview(",
+      "const startAutoReview = useCallback("
+    );
     expect(setupRouteBranch).toBeGreaterThanOrEqual(0);
     expect(workbenchNavigation).toBeGreaterThan(setupRouteBranch);
     expect(startMutation.slice(setupRouteBranch, workbenchNavigation)).toContain(
@@ -110,6 +118,16 @@ describe("MarketplaceCaptureProductDetail auto review polling", () => {
     expect(source).toContain("onStoryConceptConfirmed={() => {");
     expect(conceptSelectionFallback).toBeGreaterThan(workbenchNavigation);
     expect(source).toContain("<StagedCheckpointReviewSurface");
+    expect(ideaSelection).toContain(
+      "void startAutoStoryboardReview(undefined, idea)"
+    );
+    expect(startFlow).toContain(
+      "selectedStoryIdea?: VisualEntertainmentGeneratedIdea"
+    );
+    expect(startFlow).toContain(
+      "getVisualEntertainmentIdeaSelection(selectedStoryIdea, isThaiLocale)"
+    );
+    expect(startFlow).toContain("selectedStoryIdeaValues?.topic");
   });
 
   it("surfaces a Marketplace Intelligence bridge from product detail", () => {

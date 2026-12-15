@@ -184,4 +184,31 @@ describe("AutoStoryboardReviewPlanSummary", () => {
     expect(screen.getByRole("button", { name: /สร้าง Auto Storyboard Review/i }))
       .toBeTruthy();
   });
+
+  it("offers the selected story continuation instead of review idea controls", () => {
+    const onStart = vi.fn();
+    render(
+      <AutoStoryboardReviewPlanSummary
+        plan={readyPlan()}
+        locale="th"
+        workbenchMode
+        selectedVisualEntertainmentIdea
+        onStart={onStart}
+        onUseStandard={vi.fn()}
+      />
+    );
+
+    const continueButton = screen.getByRole("button", {
+      name: "ยืนยันใช้ไอเดียนี้และดำเนินการต่อ",
+    });
+    expect(
+      screen.queryByLabelText("คำสำคัญที่อยากเน้นในไอเดีย (ไม่บังคับ)")
+    ).toBeNull();
+    expect(
+      screen.getByLabelText("ข้อกำกับเพิ่มเติมสำหรับเรื่องที่เลือก")
+    ).toBeTruthy();
+
+    fireEvent.click(continueButton);
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
 });

@@ -28,6 +28,7 @@ interface AutoStoryboardReviewPlanSummaryProps {
   onUseStandard: () => void;
   showStandardAction?: boolean;
   workbenchMode?: boolean;
+  selectedVisualEntertainmentIdea?: boolean;
   hasSelectedMinorCharacter?: boolean;
   onResetToAuto?: () => void;
   /** Hide legacy active-run polling copy when this card is embedded in the
@@ -96,6 +97,7 @@ export function AutoStoryboardReviewPlanSummary({
   onUseStandard,
   showStandardAction = true,
   workbenchMode = false,
+  selectedVisualEntertainmentIdea = false,
   hasSelectedMinorCharacter = false,
   onResetToAuto,
   showActiveRunStatus = true,
@@ -128,6 +130,7 @@ export function AutoStoryboardReviewPlanSummary({
     });
   }, [hasSelectedMinorCharacter]);
   const copy = getMarketplaceHyperframesUiCopy(locale);
+  const thai = copy.locale === "th";
   const blockers = plan?.blockers ?? [];
   const planNotices = [...blockers, ...(plan?.warnings ?? [])];
   const ready = Boolean(plan?.canStart && blockers.length === 0);
@@ -141,7 +144,9 @@ export function AutoStoryboardReviewPlanSummary({
     !ideaGuidanceState.userEdited &&
     guidance === MINOR_CHARACTER_IDEA_GUIDANCE_DEFAULT;
   const keywordInstruction = primaryUsesStart
-    ? buildIdeaKeywordInstruction(ideaKeywordsState)
+    ? selectedVisualEntertainmentIdea
+      ? ""
+      : buildIdeaKeywordInstruction(ideaKeywordsState)
     : "";
   const userGuidance = omitSuggestedMinorGuidance ? "" : guidance;
   const additionalIdeaGuidance = [keywordInstruction, userGuidance]
@@ -162,7 +167,11 @@ export function AutoStoryboardReviewPlanSummary({
           : true) ||
     (primaryUsesStart && ideaGuidanceOverLimit);
   const primaryLabel =
-    primaryActionId === "start_auto_storyboard_review"
+    selectedVisualEntertainmentIdea
+      ? thai
+        ? "ยืนยันใช้ไอเดียนี้และดำเนินการต่อ"
+        : "Continue with selected story idea"
+      : primaryActionId === "start_auto_storyboard_review"
       ? workbenchMode
         ? copy.createAutoReview
         : copy.createAutoReviewGeneric
@@ -190,7 +199,6 @@ export function AutoStoryboardReviewPlanSummary({
   // `frameStrategy` can be `"auto"` before the backend resolves a concrete
   // strategy; `frameStrategyLabels` only covers the three concrete values.
   const frameStrategy = plan?.defaults.frameStrategy;
-  const thai = copy.locale === "th";
   const selectedShotCountLabel =
     stagedShotCount === "auto"
       ? thai
@@ -252,7 +260,13 @@ export function AutoStoryboardReviewPlanSummary({
             {summary}
           </p>
           <p className="mt-2 max-w-4xl text-xs leading-5 text-sky-800 dark:text-sky-100/80">
-            {workbenchMode ? copy.autoPlanPurpose : copy.autoPlanPurposeGeneric}
+            {selectedVisualEntertainmentIdea
+              ? thai
+                ? "ระบบจะใช้ไอเดีย Visual Entertainment ที่เลือกเป็นเรื่องหลัก แล้วสร้าง Storyboard และบทพูดให้ตรวจต่อ"
+                : "The selected Visual Entertainment idea becomes the story source for its storyboard and dialogue."
+              : workbenchMode
+                ? copy.autoPlanPurpose
+                : copy.autoPlanPurposeGeneric}
           </p>
           {starting ? (
             <p className="mt-2 flex items-center gap-2 text-xs text-sky-900 dark:text-sky-100/90">
@@ -322,7 +336,7 @@ export function AutoStoryboardReviewPlanSummary({
         </div>
       </div>
 
-      {workbenchMode && primaryUsesStart ? (
+      {workbenchMode && primaryUsesStart && !selectedVisualEntertainmentIdea ? (
         <TextInput
           label={
             thai
@@ -354,14 +368,22 @@ export function AutoStoryboardReviewPlanSummary({
       {workbenchMode && primaryUsesStart ? (
         <label className="mt-4 block">
           <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            {thai
-              ? "ข้อความกำกับเพิ่มเติมสำหรับไอเดียรีวิว"
-              : "Additional guidance for review ideas"}
+            {selectedVisualEntertainmentIdea
+              ? thai
+                ? "ข้อกำกับเพิ่มเติมสำหรับเรื่องที่เลือก"
+                : "Additional guidance for the selected story"
+              : thai
+                ? "ข้อความกำกับเพิ่มเติมสำหรับไอเดียรีวิว"
+                : "Additional guidance for review ideas"}
           </span>
           <span className="mt-1 block text-xs leading-5 text-slate-600 dark:text-slate-300">
-            {thai
-              ? "ระบบจะส่งข้อความนี้ให้ AI ใช้พิจารณาไอเดียทั้ง 3 แบบ คุณแก้ไขหรือลบข้อความได้ตามต้องการ"
-              : "The AI will use this text when drafting all three ideas. You can edit or clear it."}
+            {selectedVisualEntertainmentIdea
+              ? thai
+                ? "ระบบจะส่งข้อความนี้ไปพร้อมไอเดียที่เลือก คุณแก้ไขหรือลบข้อความได้ตามต้องการ"
+                : "This text is sent with the selected story idea. You can edit or clear it."
+              : thai
+                ? "ระบบจะส่งข้อความนี้ให้ AI ใช้พิจารณาไอเดียทั้ง 3 แบบ คุณแก้ไขหรือลบข้อความได้ตามต้องการ"
+                : "The AI will use this text when drafting all three ideas. You can edit or clear it."}
           </span>
           <Textarea
             value={ideaGuidanceState.value}
@@ -375,9 +397,13 @@ export function AutoStoryboardReviewPlanSummary({
             rows={3}
             className="mt-2 resize-y bg-white text-sm dark:bg-slate-950"
             aria-label={
-              thai
-                ? "ข้อความกำกับเพิ่มเติมสำหรับไอเดียรีวิว"
-                : "Additional guidance for review ideas"
+              selectedVisualEntertainmentIdea
+                ? thai
+                  ? "ข้อกำกับเพิ่มเติมสำหรับเรื่องที่เลือก"
+                  : "Additional guidance for the selected story"
+                : thai
+                  ? "ข้อความกำกับเพิ่มเติมสำหรับไอเดียรีวิว"
+                  : "Additional guidance for review ideas"
             }
             data-testid="auto-review-idea-guidance"
           />
