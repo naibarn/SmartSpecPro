@@ -82,4 +82,47 @@ describe("normalizeVisualEntertainmentIdeaResponse", () => {
     ]);
     expect(result.ideas[0].viewerAppeal).toContain("ติดตาม");
   });
+
+  it("keeps generated format and narrative labels inside the user's selections", () => {
+    const result = normalizeVisualEntertainmentIdeaResponse(
+      {
+        ideas: [
+          {
+            title: "Unexpected label one",
+            storySpark: "A mirror keeps changing the room's season.",
+            creativeFormats: ["Absurd Storytelling", "Fantasy Adventure"],
+            narrativeDynamics: ["Running Gag", "Unexpected Hook"],
+          },
+          {
+            title: "Unexpected label two",
+            storySpark: "A robot mistakes a mailbox for a stage.",
+            creativeFormats: ["Sci-fi Comedy"],
+            narrativeDynamics: ["Curiosity Gap"],
+          },
+          {
+            title: "Unexpected label three",
+            storySpark: "Two friends race a shadow to the bus stop.",
+            creativeFormats: ["Surreal Comedy"],
+            narrativeDynamics: ["Plot Reversal"],
+          },
+        ],
+      },
+      {
+        language: "en",
+        creativeFormats: ["Absurd Storytelling", "Surreal Comedy"],
+        narrativeDynamics: ["Running Gag", "Plot Reversal"],
+      }
+    );
+
+    expect(result.ideas.map(idea => idea.creativeFormats)).toEqual([
+      ["Absurd Storytelling"],
+      ["Absurd Storytelling", "Surreal Comedy"],
+      ["Surreal Comedy"],
+    ]);
+    expect(result.ideas.map(idea => idea.narrativeDynamics)).toEqual([
+      ["Running Gag"],
+      ["Running Gag", "Plot Reversal"],
+      ["Plot Reversal"],
+    ]);
+  });
 });

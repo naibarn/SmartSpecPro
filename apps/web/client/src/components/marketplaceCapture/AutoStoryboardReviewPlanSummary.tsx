@@ -29,6 +29,9 @@ interface AutoStoryboardReviewPlanSummaryProps {
   showStandardAction?: boolean;
   workbenchMode?: boolean;
   selectedVisualEntertainmentIdea?: boolean;
+  visualEntertainmentIdeaGeneration?: boolean;
+  generatingVisualEntertainmentIdeas?: boolean;
+  onGenerateVisualEntertainmentIdeas?: () => void;
   hasSelectedMinorCharacter?: boolean;
   onResetToAuto?: () => void;
   /** Hide legacy active-run polling copy when this card is embedded in the
@@ -98,6 +101,9 @@ export function AutoStoryboardReviewPlanSummary({
   showStandardAction = true,
   workbenchMode = false,
   selectedVisualEntertainmentIdea = false,
+  visualEntertainmentIdeaGeneration = false,
+  generatingVisualEntertainmentIdeas = false,
+  onGenerateVisualEntertainmentIdeas,
   hasSelectedMinorCharacter = false,
   onResetToAuto,
   showActiveRunStatus = true,
@@ -137,6 +143,11 @@ export function AutoStoryboardReviewPlanSummary({
   const primaryActionId = plan?.primaryAction.actionId;
   const primaryUsesStart = primaryActionId === "start_auto_storyboard_review";
   const primaryUsesResume = primaryActionId === "resume_auto_storyboard_review";
+  const generateVisualEntertainmentIdeas =
+    workbenchMode &&
+    visualEntertainmentIdeaGeneration &&
+    !selectedVisualEntertainmentIdea &&
+    !primaryUsesResume;
   const guidance = ideaGuidanceState.value.trim();
   const omitSuggestedMinorGuidance =
     primaryUsesStart &&
@@ -155,19 +166,28 @@ export function AutoStoryboardReviewPlanSummary({
   const ideaGuidanceOverLimit =
     additionalIdeaGuidance.length > MAX_IDEA_GUIDANCE_LENGTH;
   const primaryUsesStandard = primaryActionId === "use_standard_order";
-  const primaryReady = ready || primaryUsesResume || primaryUsesStandard;
-  const primaryDisabled =
-    Boolean(loading || starting || updating || plan?.primaryAction.disabled) ||
-    (primaryUsesStart
-      ? !ready
-      : primaryUsesResume
-        ? !plan?.activeRunId
-        : primaryUsesStandard
-          ? !plan?.standardOrderAvailable
-          : true) ||
-    (primaryUsesStart && ideaGuidanceOverLimit);
+  const primaryReady =
+    generateVisualEntertainmentIdeas ||
+    ready ||
+    primaryUsesResume ||
+    primaryUsesStandard;
+  const primaryDisabled = generateVisualEntertainmentIdeas
+    ? Boolean(generatingVisualEntertainmentIdeas || starting || updating)
+    : Boolean(loading || starting || updating || plan?.primaryAction.disabled) ||
+      (primaryUsesStart
+        ? !ready
+        : primaryUsesResume
+          ? !plan?.activeRunId
+          : primaryUsesStandard
+            ? !plan?.standardOrderAvailable
+            : true) ||
+      (primaryUsesStart && ideaGuidanceOverLimit);
   const primaryLabel =
-    selectedVisualEntertainmentIdea
+    generateVisualEntertainmentIdeas
+      ? thai
+        ? "คิดไอเดียเรื่องใหม่ 3 แบบ"
+        : "Generate 3 story ideas"
+      : selectedVisualEntertainmentIdea
       ? thai
         ? "ยืนยันใช้ไอเดียนี้และดำเนินการต่อ"
         : "Continue with selected story idea"
@@ -188,6 +208,10 @@ export function AutoStoryboardReviewPlanSummary({
       ? copy.autoReviewFallbackSummary
       : (plan?.display.summary ?? copy.autoReviewFallbackSummary);
   const handlePrimaryAction = () => {
+    if (generateVisualEntertainmentIdeas) {
+      onGenerateVisualEntertainmentIdeas?.();
+      return;
+    }
     if (primaryActionId === "use_standard_order") {
       onUseStandard();
       return;
@@ -260,14 +284,28 @@ export function AutoStoryboardReviewPlanSummary({
             {summary}
           </p>
           <p className="mt-2 max-w-4xl text-xs leading-5 text-sky-800 dark:text-sky-100/80">
-            {selectedVisualEntertainmentIdea
+            {generateVisualEntertainmentIdeas
               ? thai
-                ? "ระบบจะใช้ไอเดีย Visual Entertainment ที่เลือกเป็นเรื่องหลัก แล้วสร้าง Storyboard และบทพูดให้ตรวจต่อ"
-                : "The selected Visual Entertainment idea becomes the story source for its storyboard and dialogue."
-              : workbenchMode
+                ? "ไอเดียทั้ง 3 แบบจะยึดกรอบรูปแบบและจังหวะเรื่องที่เลือกไว้ หากไม่เลือก ระบบจะให้ AI คิดแนวทางเอง"
+                : "All three ideas follow the selected story formats and dynamics. If none are selected, the AI chooses its own direction."
+              : selectedVisualEntertainmentIdea
+                ? thai
+                  ? "ระบบจะใช้ไอเดียที่เลือก ทำภาพ Storyboard และ Prompt วิดีโอครบทุกช็อตอัตโนมัติ แล้วหยุดก่อนสร้างคลิปจริง"
+                  : "The selected idea automatically continues through storyboard images and video prompts for every shot, then stops before rendering clips."
+                : workbenchMode
                 ? copy.autoPlanPurpose
                 : copy.autoPlanPurposeGeneric}
           </p>
+          {generatingVisualEntertainmentIdeas ? (
+            <p
+              className="mt-2 flex items-center gap-2 text-xs text-sky-900 dark:text-sky-100/90"
+              role="status"
+              aria-live="polite"
+            >
+              <Loader2 className="h-3 w-3 animate-spin text-sky-700 dark:text-sky-200" />
+              {thai ? "กำลังคิดไอเดียเรื่องใหม่..." : "Generating fresh story ideas..."}
+            </p>
+          ) : null}
           {starting ? (
             <p className="mt-2 flex items-center gap-2 text-xs text-sky-900 dark:text-sky-100/90">
               <Loader2 className="h-3 w-3 animate-spin text-sky-700 dark:text-sky-200" />
@@ -323,20 +361,40 @@ export function AutoStoryboardReviewPlanSummary({
             onClick={handlePrimaryAction}
             disabled={primaryDisabled}
             className="bg-sky-700 text-white hover:bg-sky-800 disabled:opacity-90"
+            data-testid={
+              generateVisualEntertainmentIdeas
+                ? "auto-review-generate-ideas"
+                : "auto-review-primary-action"
+            }
           >
-            {starting || updating ? (
+            {generateVisualEntertainmentIdeas ? (
+              generatingVisualEntertainmentIdeas ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="mr-2 h-4 w-4" />
+              )
+            ) : starting || updating ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : primaryReady ? (
               <CheckCircle2 className="mr-2 h-4 w-4" />
             ) : (
               <AlertTriangle className="mr-2 h-4 w-4" />
             )}
-            {updating ? copy.autoPlanUpdating : primaryLabel}
+            {generateVisualEntertainmentIdeas && generatingVisualEntertainmentIdeas
+              ? thai
+                ? "กำลังคิดไอเดียใหม่..."
+                : "Generating fresh ideas..."
+              : updating
+                ? copy.autoPlanUpdating
+                : primaryLabel}
           </Button>
         </div>
       </div>
 
-      {workbenchMode && primaryUsesStart && !selectedVisualEntertainmentIdea ? (
+      {workbenchMode &&
+      primaryUsesStart &&
+      !selectedVisualEntertainmentIdea &&
+      !generateVisualEntertainmentIdeas ? (
         <TextInput
           label={
             thai
@@ -365,7 +423,7 @@ export function AutoStoryboardReviewPlanSummary({
         />
       ) : null}
 
-      {workbenchMode && primaryUsesStart ? (
+      {workbenchMode && primaryUsesStart && !generateVisualEntertainmentIdeas ? (
         <label className="mt-4 block">
           <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
             {selectedVisualEntertainmentIdea

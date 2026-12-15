@@ -61,6 +61,20 @@ function textList(
   ].slice(0, maxItems);
 }
 
+function applySelectedLabelConstraints(
+  values: string[],
+  selectedValues: string[],
+  maxItems: number
+): string[] {
+  if (selectedValues.length === 0) return values.slice(0, maxItems);
+
+  const allowed = new Set(selectedValues);
+  const matching = values.filter(value => allowed.has(value)).slice(0, maxItems);
+  return matching.length > 0
+    ? matching
+    : selectedValues.slice(0, maxItems);
+}
+
 export function normalizeVisualEntertainmentIdeaResponse(
   raw: unknown,
   fallback: {
@@ -73,6 +87,8 @@ export function normalizeVisualEntertainmentIdeaResponse(
   if (!Array.isArray(response.ideas) || response.ideas.length !== 3) {
     throw new Error("VISUAL_ENTERTAINMENT_IDEA_COUNT_INVALID");
   }
+  const selectedFormats = textList(fallback.creativeFormats, 100, 6);
+  const selectedDynamics = textList(fallback.narrativeDynamics, 100, 8);
 
   const ideas = response.ideas.map((item, index) => {
     const source = asRecord(item);
@@ -120,14 +136,16 @@ export function normalizeVisualEntertainmentIdeaResponse(
     return visualEntertainmentIdeaSchema.parse({
       title,
       storySpark: storyText || title,
-      creativeFormats:
-        normalizedFormats.length > 0
-          ? normalizedFormats
-          : fallback.creativeFormats.slice(0, 6),
-      narrativeDynamics:
-        narrativeDynamics.length > 0
-          ? narrativeDynamics
-          : fallback.narrativeDynamics.slice(0, 8),
+      creativeFormats: applySelectedLabelConstraints(
+        normalizedFormats,
+        selectedFormats,
+        6
+      ),
+      narrativeDynamics: applySelectedLabelConstraints(
+        narrativeDynamics,
+        selectedDynamics,
+        8
+      ),
       creativeDirection: direction,
       viewerAppeal:
         text(source.viewerAppeal ?? source.audienceHook, 420) ||
@@ -181,10 +199,12 @@ export async function generateVisualEntertainmentIdeas(input: {
     task: "Create three fresh story ideas for the Visual Entertainment setup fields.",
     language: input.language,
     topicOrSpark: input.topic,
-    selectedCreativeFormatInspirations: input.creativeFormats,
+    selectedCreativeFormatConstraints: input.creativeFormats,
     availableCreativeFormatLabels: input.availableCreativeFormats,
-    selectedNarrativeDynamics: input.narrativeDynamics,
+    selectedNarrativeDynamicConstraints: input.narrativeDynamics,
     availableNarrativeDynamicLabels: input.availableNarrativeDynamics,
+    selectionPolicy:
+      "When a selected constraints array is non-empty, each idea may use any fitting subset of only those exact selections. Do not use unselected labels in that category. The selected 'Custom AI-generated Format' option allows an original format description in creativeDirection, while its creativeFormats label remains 'Custom AI-generated Format'. When a category is empty, choose freely from available labels or invent a fitting direction.",
     additionalUserGuidance: input.additionalGuidance,
     selectedCharacters: input.characters,
     optionalProductContext: input.product ?? null,
@@ -208,6 +228,7 @@ export async function generateVisualEntertainmentIdeas(input: {
     systemPrompt:
       `${skillInstructions}\n\n` +
       "You are generating optional, user-editable Visual Entertainment story guidance. " +
+      "Selection guardrails are binding for this request: when selectedCreativeFormatConstraints is non-empty, each story and its creativeFormats labels must stay within that selected set; when selectedNarrativeDynamicConstraints is non-empty, each story and its narrativeDynamics labels must stay within that selected set. You may use a fitting subset and do not have to force every selected item into every idea. Never add an unselected format or dynamic while its category has selections. If 'Custom AI-generated Format' is selected, label it exactly that way and put the specific invented approach in creativeDirection. Only choose or invent directions for a category when that category has no selections. " +
       "Return exactly one JSON object with an ideas array containing three objects. " +
       "Each idea should use title, storySpark, creativeFormats (string array), " +
       "narrativeDynamics (string array), creativeDirection, and viewerAppeal. " +

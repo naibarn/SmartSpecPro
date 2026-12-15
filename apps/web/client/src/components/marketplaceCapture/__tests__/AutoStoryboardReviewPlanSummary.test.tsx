@@ -211,4 +211,70 @@ describe("AutoStoryboardReviewPlanSummary", () => {
     fireEvent.click(continueButton);
     expect(onStart).toHaveBeenCalledTimes(1);
   });
+
+  it("uses the shared primary action for Visual Entertainment story ideas", () => {
+    const plan = readyPlan();
+    plan.canStart = false;
+    plan.blockers.push({
+      code: "worker_disabled",
+      severity: "blocking",
+      copyId: "hyperframes.blocker.worker_disabled",
+      safeMessage: "Worker unavailable",
+      nextAction: "Use Standard Order",
+      userActionRequired: false,
+    });
+    plan.primaryAction = {
+      actionId: "review_blockers",
+      label: "Review blockers",
+      disabled: true,
+      copyId: "hyperframes.action.review_blockers",
+    };
+    const onStart = vi.fn();
+    const onGenerateVisualEntertainmentIdeas = vi.fn();
+
+    render(
+      <AutoStoryboardReviewPlanSummary
+        plan={plan}
+        locale="th"
+        workbenchMode
+        visualEntertainmentIdeaGeneration
+        onGenerateVisualEntertainmentIdeas={onGenerateVisualEntertainmentIdeas}
+        onStart={onStart}
+        onUseStandard={vi.fn()}
+      />
+    );
+
+    const ideaButton = screen.getByRole("button", {
+      name: "คิดไอเดียเรื่องใหม่ 3 แบบ",
+    });
+    expect(ideaButton).not.toBeDisabled();
+    expect(
+      screen.queryByLabelText("คำสำคัญที่อยากเน้นในไอเดีย (ไม่บังคับ)")
+    ).toBeNull();
+    expect(
+      screen.queryByLabelText("ข้อความกำกับเพิ่มเติมสำหรับไอเดียรีวิว")
+    ).toBeNull();
+
+    fireEvent.click(ideaButton);
+    expect(onGenerateVisualEntertainmentIdeas).toHaveBeenCalledTimes(1);
+    expect(onStart).not.toHaveBeenCalled();
+  });
+
+  it("keeps the review idea action in Product Review mode", () => {
+    const onStart = vi.fn();
+    render(
+      <AutoStoryboardReviewPlanSummary
+        plan={readyPlan()}
+        locale="en"
+        workbenchMode
+        onStart={onStart}
+        onUseStandard={vi.fn()}
+      />
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Generate 3 review ideas" })
+    );
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
 });

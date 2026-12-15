@@ -816,7 +816,7 @@ const VISUAL_ENTERTAINMENT_UI_COPY = {
     modeLabel: "บันเทิงด้วยภาพและหนังสั้น",
     panelTitle: "แนวทางสร้างสรรค์และโครงเรื่อง",
     panelDescription:
-      "ให้ตัวละคร เหตุการณ์ และภาพยนตร์สั้นเป็นแกนของเรื่อง รูปแบบและจังหวะเป็นแนวทางให้ AI เลือกหรือคิดขึ้นใหม่",
+      "ให้ตัวละครและเหตุการณ์เป็นแกนของเรื่อง เมื่อเลือกกรอบรูปแบบหรือจังหวะไว้ ไอเดียจะยึดเฉพาะตัวเลือกเหล่านั้น หากไม่เลือก AI จะคิดแนวทางเอง",
     contentModeLabel: "โหมดเนื้อหา",
     formatSummaryLabel: "รูปแบบการเล่า",
     dynamicsSummaryLabel: "จังหวะเรื่อง",
@@ -826,19 +826,19 @@ const VISUAL_ENTERTAINMENT_UI_COPY = {
     topicDescription: "ระบุหัวข้อ เหตุการณ์ตั้งต้น โลกของเรื่อง หรือสิ่งที่อยากให้ผู้ชมติดตาม",
     topicPlaceholder:
       "เช่น มนุษย์ต่างดาวเปิดร้านซ่อมฝันในตลาดกลางคืน แล้วลูกค้าคนแรกกลับจำเจ้าของร้านได้",
-    formatsHeading: "รูปแบบการเล่าเรื่อง — เลือกเป็นแรงบันดาลใจได้หลายข้อ",
-    dynamicsHeading: "จังหวะและกลไกการเล่าเรื่อง — เลือกสิ่งที่อยากให้พิจารณา",
+    formatsHeading: "รูปแบบการเล่าเรื่อง — เลือกกรอบแนวทางได้หลายข้อ",
+    dynamicsHeading: "จังหวะและกลไกการเล่าเรื่อง — เลือกกรอบที่ต้องการ",
     extraGuidanceLabel: "แนวเรื่องหรือลูกเล่นอื่นที่ต้องการ (ไม่บังคับ)",
-    extraGuidanceDescription: "พิมพ์แนวเรื่อง จังหวะ ตัวละคร หรือไอเดียใหม่ได้อย่างอิสระ",
-    extraGuidancePlaceholder: "AI สามารถผสมแนวทาง ข้ามตัวอย่าง หรือคิดรูปแบบใหม่ให้เหมาะกับเรื่องได้",
+    extraGuidanceDescription: "พิมพ์แนวเรื่อง ตัวละคร หรือรายละเอียดเพิ่มเติมได้ โดย AI จะยังยึดตัวเลือกที่ติ๊กไว้",
+    extraGuidancePlaceholder: "AI จะผสมตัวเลือกที่ติ๊กไว้ให้เข้ากับเรื่อง หากไม่ได้เลือกจึงคิดรูปแบบใหม่ได้",
     creativeGuidance:
-      "ตัวเลือกทั้งหมดเป็นแนวทางสร้างสรรค์ ไม่ใช่แม่แบบบังคับ ระบบอาจผสม เปลี่ยนทิศทาง หรือสร้างรูปแบบอื่นตามเรื่อง โดยไม่กำหนดจำนวนเหตุการณ์หรือจุดพลิกผัน ใช้ตัวละครหลักและสมทบจาก Character Management หรือ Drama Universe รวมถึงตัวละครใหม่ หุ่นยนต์ มนุษย์ต่างดาว และสัตว์พูดได้ พร้อมเลือกบทพูด ผู้บรรยาย หรือการเล่าด้วยภาพตามความเหมาะสม",
+      "เมื่อเลือกตัวเลือกไว้ ไอเดียทั้ง 3 แบบจะใช้เฉพาะรูปแบบและกลไกที่เลือก โดยเลือกผสมบางข้อได้ ไม่จำเป็นต้องใช้ครบทุกข้อ หากไม่เลือกในหมวดใด AI เลือกหรือคิดแนวทางใหม่ในหมวดนั้นได้ เรื่องยังเปลี่ยนทิศทางและพลิกผันได้ตามความเหมาะสม ใช้ตัวละครจาก Character Management หรือ Drama Universe หรือตัวละครใหม่ พร้อมเลือกบทพูด ผู้บรรยาย หรือการเล่าด้วยภาพตามความเหมาะสม",
   },
   en: {
     modeLabel: "Visual Entertainment & Cinematic Shorts",
     panelTitle: "Creative direction and story",
     panelDescription:
-      "Let characters, events, and cinematic visuals drive the story. Formats and pacing guide the AI, which may also invent a better fit.",
+      "Let characters and events drive the story. When you select formats or dynamics, ideas stay within those choices; if you leave them blank, the AI chooses its own direction.",
     contentModeLabel: "Content mode",
     formatSummaryLabel: "Creative format",
     dynamicsSummaryLabel: "Narrative dynamics",
@@ -848,14 +848,14 @@ const VISUAL_ENTERTAINMENT_UI_COPY = {
     topicDescription: "Add a topic, inciting event, story world, or something you want viewers to follow.",
     topicPlaceholder:
       "For example: An alien runs a dream-repair stall at a night market, and the first customer recognizes the owner.",
-    formatsHeading: "Creative Formats — choose any as inspiration",
-    dynamicsHeading: "Narrative Dynamics — choose story beats to consider",
+    formatsHeading: "Creative Formats — select the directions to use",
+    dynamicsHeading: "Narrative Dynamics — select the story devices to use",
     extraGuidanceLabel: "Other story direction or device (optional)",
-    extraGuidanceDescription: "Freely add a format, narrative device, character, or new idea.",
+    extraGuidanceDescription: "Add a premise, character, or detail; selected formats and dynamics remain the guardrails.",
     extraGuidancePlaceholder:
-      "The AI may combine ideas, skip examples, or invent a new format that suits the story.",
+      "The AI combines selected options to fit the story. It may invent a format only when none are selected.",
     creativeGuidance:
-      "All choices are creative guidance, not a required template. The AI may combine them, change direction, or invent another approach without a fixed number of events or plot twists. Reuse main and supporting characters from Character Management or Drama Universe, or create new human, fantastical, robotic, alien, or talking-animal characters. Choose dialogue, narration, or visual-only storytelling to fit the story.",
+      "When choices are selected, all three ideas stay within those formats and dynamics, using any fitting subset rather than forcing every choice into every idea. If a category has no selection, the AI may choose or invent a direction for that category. Stories can still change direction and reveal surprises naturally. Reuse characters from Character Management or Drama Universe, or create fitting new characters. Choose dialogue, narration, or visual-only storytelling to fit the story.",
   },
 } as const;
 
@@ -875,10 +875,10 @@ function buildAutoReviewIdeaGuidance(input: {
             ? `Optional story topic or premise: ${input.topic.trim()}`
             : "",
           input.creativeFormats.length > 0
-            ? `Creative format inspiration (optional): ${input.creativeFormats.join(", ")}`
+            ? `Selected creative format constraints (use only these formats): ${input.creativeFormats.join(", ")}`
             : "",
           input.narrativeDynamics.length > 0
-            ? `Narrative dynamics inspiration (optional): ${input.narrativeDynamics.join(", ")}`
+            ? `Selected narrative dynamics constraints (use only these devices): ${input.narrativeDynamics.join(", ")}`
             : "",
           input.additionalCreativeGuidance.trim()
             ? `Additional open-ended creative guidance: ${input.additionalCreativeGuidance.trim()}`
@@ -7880,34 +7880,11 @@ export default function MarketplaceCaptureProductDetail() {
                 rows={3}
                 maxLength={1200}
               />
-              <VStack gap={1}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={generateVisualEntertainmentIdeasMutation.isPending}
-                  onClick={requestFreshVisualEntertainmentIdeas}
-                  data-testid="visual-entertainment-generate-ideas"
-                >
-                  {generateVisualEntertainmentIdeasMutation.isPending ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="mr-2 h-4 w-4" />
-                  )}
-                  {generateVisualEntertainmentIdeasMutation.isPending
-                    ? isThaiLocale
-                      ? "กำลังคิดไอเดียใหม่..."
-                      : "Generating fresh ideas..."
-                    : isThaiLocale
-                      ? "คิดไอเดียเรื่องใหม่ 3 แบบ"
-                      : "Generate 3 fresh story ideas"}
-                </Button>
-                <Text type="supporting">
-                  {isThaiLocale
-                    ? "AI จะอิงหัวข้อ ตัวละคร และแนวทางที่เลือก พร้อมคิดเรื่องใหม่ทุกครั้ง การสร้างแต่ละครั้งอาจใช้เครดิต AI"
-                    : "Uses your topic, cast, and selected inspirations to create fresh options. Each request may use AI credits."}
-                </Text>
-              </VStack>
+              <Text type="supporting">
+                {isThaiLocale
+                  ? "ใช้ปุ่มสร้างไอเดียเพียงปุ่มเดียวด้านบน ระบบจะเลือกวิธีคิดตามโหมดเนื้อหาและใช้กรอบที่คุณติ๊กไว้ การคิดแต่ละครั้งอาจใช้เครดิต AI"
+                  : "Use the single idea button above. It follows the selected content mode and checked directions. Each generation may use AI credits."}
+              </Text>
               {visualEntertainmentGeneratedIdeas.length > 0 ? (
                 <VStack gap={2}>
                   <Text type="label">
@@ -8457,6 +8434,16 @@ export default function MarketplaceCaptureProductDetail() {
               starting={startAutoStoryboardReviewMutation.isPending}
               updating={autoStoryboardPlanRefreshingForOverrides}
               onStart={startAutoStoryboardReview}
+              visualEntertainmentIdeaGeneration={
+                isAutoReviewJobSetupRoute &&
+                autoReviewContentMode === "visual_entertainment"
+              }
+              generatingVisualEntertainmentIdeas={
+                generateVisualEntertainmentIdeasMutation.isPending
+              }
+              onGenerateVisualEntertainmentIdeas={
+                requestFreshVisualEntertainmentIdeas
+              }
               onUseStandard={() => setAutoReviewLaunchMode("standard_order")}
               showStandardAction={!isAutoReviewJobSetupRoute}
               workbenchMode={isAutoReviewJobSetupRoute}
