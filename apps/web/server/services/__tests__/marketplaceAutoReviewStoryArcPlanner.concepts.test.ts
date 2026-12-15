@@ -404,6 +404,73 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     );
   });
 
+  it("uses Drama Universe cast as identity references and prioritizes a clear Visual Entertainment hook", async () => {
+    await generateStagedStoryArcPlanWithLLM({
+      runId: "run-visual-entertainment-identity-only",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-visual-entertainment-identity-only",
+      product: {
+        productId: "N/A",
+        productName: "Visual Entertainment",
+        imageUrls: [],
+      },
+      contentMode: "visual_entertainment",
+      conceptsOnly: true,
+      cast: [{
+        castId: "cast-1",
+        name: "Pimchanok",
+        source: "vd_character",
+        vdCharacterId: "character-1",
+        vdSeriesId: "series-1",
+        role: "host",
+        descriptor: "SOURCE_BACKSTORY_MARKER: she was exiled after a family betrayal",
+        occupation: "SOURCE_OCCUPATION_MARKER: disgraced executive",
+        personality: "SOURCE_PERSONALITY_MARKER: carries guilt about her son",
+        relationshipContext: "SOURCE_RELATIONSHIP_MARKER: must reconcile with her rival",
+        wardrobeContext: "navy pajamas with cream piping",
+        voiceProfile: "SOURCE_VOICE_MARKER: speaks like a guarded heiress",
+        ageRange: "adult",
+        depictsMinor: false,
+        imageIndex: 1,
+      }],
+      dramaUniverseContext: {
+        seriesIds: ["series-1"],
+        seriesContext: "SOURCE_SERIES_PLOT_MARKER: season arc about exposing a corrupt rival and a secret twin",
+        environmentReferences: [{
+          label: "SOURCE_LOCATION_MARKER",
+          description: "SOURCE_LOCATION_PLOT_MARKER",
+        }],
+      },
+    });
+
+    const call = mockCallLLMStructured.mock.calls.at(-1)?.[0] as {
+      systemPrompt: string;
+      userMessage: string;
+    };
+    const userMessage = JSON.parse(call.userMessage);
+
+    expect(call.systemPrompt).toContain("OPEN WITH A CLEAR WOW");
+    expect(call.systemPrompt).toContain("one central unusual idea");
+    expect(call.systemPrompt).toContain("playful, curious, charming, or uplifting");
+    expect(call.systemPrompt).toContain("STANDALONE CAST IDENTITY LOCK");
+    expect(call.systemPrompt).toContain("Use only the selected reference image for appearance");
+    expect(call.systemPrompt).not.toContain("SOURCE_BACKSTORY_MARKER");
+    expect(call.systemPrompt).not.toContain("SOURCE_RELATIONSHIP_MARKER");
+    expect(userMessage.cast).toEqual([{
+      castId: "cast-1",
+      name: "Pimchanok",
+      role: "host",
+      ageRange: "adult",
+      depictsMinor: false,
+      wardrobeContext: "navy pajamas with cream piping",
+      identityReferenceOnly: true,
+    }]);
+    expect(userMessage).not.toHaveProperty("dramaUniverse");
+    expect(JSON.stringify(userMessage)).not.toContain("SOURCE_");
+  });
+
   it("varies concepts by run and asks for complete reviewable story and dialogue drafts", async () => {
     const sharedInput = {
       userId: 7,

@@ -2798,8 +2798,12 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       description: clean(reference.description).slice(0, 400),
     }))
     .filter(reference => reference.label || reference.description);
-  const dramaUniverseSummary = clean(input.dramaUniverseContext?.seriesContext)
-    .slice(0, 2400);
+  // A selected Drama Universe character can anchor a standalone short by
+  // identity and appearance. Its canon, backstory and relationships must not
+  // become the plot in standalone Visual Entertainment mode.
+  const dramaUniverseSummary = isVisualEntertainmentContent
+    ? ""
+    : clean(input.dramaUniverseContext?.seriesContext).slice(0, 2400);
   const emotionalDirectionHint = buildEmotionalDirectionStoryHintBestEffort({
     config: input.emotionalDirection,
     contentMode,
@@ -2852,7 +2856,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const contentModeDirection = isDocumentaryVisualExplainerContent
     ? "DOCUMENTARY & VISUAL EXPLAINER MODE (highest priority): Create a source-grounded knowledge story, not a product review or advertisement. Use the selected documentary-visual-explainer skill and the selected research brief as the authority for the topic, format, domain, key facts, and cited sources. Preserve distinctions between verified facts, interpretation, uncertainty, and clearly labeled What If/Future Scenario speculation. Do not invent statistics, labels, causal explanations, health advice, or source claims. If the evidence is insufficient or sources disagree, say so plainly and avoid false certainty. Let each image explain the exact fact or process in its shot; use diagrams, spatial relationships, examples, or stages only when accurate to the supplied research. Keep the recurring mascot consistent, small, standing near the frame edge, and secondary to the knowledge visual. The mascot may narrate or gesture but must not cover the subject. Product presence is optional and must never displace the educational topic or introduce a sales pitch, product recommendation, price, promotion, or purchase CTA. Apply this direction through idea selection, dialogue, storyboard, image prompts, and video prompts."
     : isVisualEntertainmentContent
-    ? "HIGHEST-PRIORITY VISUAL ENTERTAINMENT & CINEMATIC SHORTS MODE: This is a standalone character- and event-led short film, not a product review. This direction overrides every product-review-only instruction in the loaded skill, ignores review-format and review-structure settings, and applies through concept selection and storyboard authoring. Create a story people want to watch for its character, event, emotion, comedy, fantasy, fashion, atmosphere, or cinematic surprise. Let the LLM invent an open-ended format and story from the cast, relationships, locations, Drama Universe, Page DNA, audience, and prior content. The product is optional: it may be a contextual prop or subject, or stay outside the story; never require a feature review, spoken sales pitch, price, promotion, or purchase CTA. Creative format and narrative-device examples are inspiration, not a closed list or template. Let the story change direction as useful; choose any number or combination of hooks, reveals, reversals, running gags, escalations, emotional shifts, visual/comic payoffs, cliffhangers, or continuations without fixed event count, twist count, beat order, or visual cadence. Character dialogue, narrator-led, hybrid, and visual-only storytelling are all valid. If choosing music-driven or sound-led treatment, use only supplied or otherwise rights-cleared music; otherwise use available ambience and sound design. Do not imply the product caused a transformation or benefit unless supported product evidence says so. Preserve exact product identity and existing affiliate/disclosure metadata."
+    ? "HIGHEST-PRIORITY VISUAL ENTERTAINMENT & CINEMATIC SHORTS MODE: This is an original, standalone character-led short film, not a product review or an adaptation of an existing series. This direction overrides every product-review-only instruction in the loaded skill, ignores review-format and review-structure settings, and applies through idea selection and storyboard authoring. OPEN WITH A CLEAR WOW: in the first image, a surprising, funny, beautiful, or intriguing event is already happening and can be understood without backstory or explanation; make the viewer immediately ask one simple question. Do not open with a slow establishing shot, a character explaining a problem, or dense narration. Keep the premise easy to retell in one sentence: one central unusual idea, one clear character goal, and one causal chain of actions and consequences. Use at most one major speculative rule and one main reveal; do not stack parallel worlds, doubles/twins, hidden identities, unexplained objects, financial trouble, and relationship conflicts in the same short unless the user explicitly asks for that complexity. Build curiosity through simple escalation and pay it off with a memorable visual, comic, warm, or emotionally satisfying ending. Default to playful, curious, charming, or uplifting; avoid sustained fear, grief, guilt, family hardship, financial stress, and therapy-like conflict unless the user specifically requests a serious tone. Selected Drama Universe characters are identity references only: preserve their selected names, reference-image appearance, age/safety facts, and explicitly selected wardrobe, but create a fresh premise. Do not import the series' plot, backstory, relationship map, past events, occupation-driven conflict, canon locations, or season arc. Treat any supplied series notes as unavailable for story decisions. The product is optional and must never turn this into a review, sales pitch, or purchase CTA. Creative format examples are inspiration, not a template. Dialogue, narrator-led, hybrid, and visual-only storytelling are all valid. Use only supplied or otherwise rights-cleared music. Do not imply unsupported product benefits; preserve exact product identity and disclosure metadata if the product appears."
     : isProductInspiredContent
     ? "PRODUCT-INSPIRED CONTENT MODE (this is a standalone CONTENT video, not a product review; this directive overrides every product-review-only narrative instruction in the loaded skill): First identify the broad product category from the clearest product type explicitly present in productName, productDescription, or productSpecs; do not let an adjacent attribute such as a scent replace the category. The broad product category must remain the central topic in every idea, title, angle, story summary, and the story's dialogue or narration. A related attribute such as scent is only a subtopic when tied back to that category; never make the attribute alone the subject. Use the category as a seed for an engaging standalone topic about its everyday use, audience, choices, culture, history, curiosity, or a fictional scenario, not the exact product or a sales review. For body wash, discuss bathing or body-wash choices, such as body-only versus body-and-hair product formats as a general category topic, or how people compare fragrance in body wash; do not drift into generic flower-scent memories or claim this specific product has an unprovided feature. Other examples: how people choose lipstick for occasions, coffee habits across cultures, or a short comedy about a cat meeting a robot vacuum. Do not turn the idea into a review, recommendation, product-fit analysis, product-benefit proof, sales pitch, or purchase CTA. The exact product, brand, or SKU may be mentioned or shown only when it naturally helps the independent story; it is optional in every scene and may be absent from the dialogue, visuals, or whole video. The broad category itself is not optional as the story's topic. Never force the exact product into a shot. If a selected story structure implies a CTA, make it an invitation to follow, discuss, or reflect on the topic. Product facts remain grounded if referenced. Keep the existing schema, factuality, security, and compliance behavior."
     : isTipsKnowledgeContent
@@ -2865,10 +2869,12 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       ? "\n\nEXPLICIT DIRECT-REVIEW SELECTION: The user selected a direct product-review style. Explain and demonstrate only supported product facts, then make a grounded recommendation when appropriate. Keep dialogue natural and avoid inventing claims, urgency, price, promotion, or experience."
       : "\n\nENTERTAINMENT-LED PRODUCT REVIEW: Start by finding a story opportunity or audience-interesting event around the selected product, cast, relationships, setting, Page DNA, audience, and prior content. The viewer should have a reason to watch before deciding to buy. Traditional feature review remains one possible approach, not a required outline. Let the story determine whether the product is a useful prop, a solution, a topic, a gift, a choice, a quiet background element, or absent from a shot. Let the model choose the product integration strategy and exposure level; never force product handling, repeated brand mentions, a feature list, price, promotion, purchase recommendation, or sales CTA. Keep all stated product facts and references accurate. Hooks may begin with a question, event, conflict, relationship, humor, emotion, curiosity, or knowledge.";
   const attractionNarrativeDirection = isVisualEntertainmentContent
-    ? "\n\nOPEN ATTRACTION STORY GUIDANCE: Invent a specific, watchable event that fits the selected characters and channel. Give viewers a compelling reason to keep watching: establish an intriguing situation or question, develop it through character choices and consequential events, and land on a satisfying visual, comic, or emotional payoff when appropriate. The story may change direction more than once when those turns grow naturally from what came before. Do not merely name narrative devices; use them in the actual story progression. Surreal Comedy, Absurd Storytelling, Sci-fi Comedy, Fantasy Adventure, Everyday Fantasy, Culture Clash, Character Contrast Comedy, Unexpected Ending, Wholesome Comedy, Recurring Character Series, Narrator-driven Comedy, and a custom AI-generated format are examples, not a closed menu. Unexpected Hook, Curiosity Gap, Character Contrast, Incongruity Comedy, Escalating Events, Running Gag, Unexpected Reveal, Plot Reversal, Emotional Shift, Narrative Surprise, Visual Payoff, Comic Payoff, Optional Cliffhanger, and Series Continuation are optional story devices. Use, repeat, combine, change, or omit them as the story needs; do not require every device or target a fixed number or order of events or twists. You may invent a different form. Use Character Dialogue, narrator, hybrid, or visual-only storytelling as useful; visual-only means no spoken dialogue or lip-sync. Use existing Character Management and Drama Universe context when supplied. Main cast, supporting cast, fantasy characters, robots, aliens, talking animals, or original LLM-created characters are all valid; preserve supplied character identity and continuity."
+    ? "\n\nOPENING HOOK AND STORY CLARITY: Make the first frame or first action visually arresting and instantly legible. State the hook as a simple question the viewer wants answered, then answer it through visible cause and effect. Every shot must advance the same central premise; remove any beat, twist, side character, or explanation that does not help the viewer understand or enjoy it. Prefer one surprising device with a strong payoff over many unrelated mysteries. Keep dialogue short, concrete, and natural; never use dialogue to explain a complicated backstory. A cliffhanger is optional and only works when the main situation is already clear."
     : "";
   const dramaUniverseDirection = isDramaUniverse
-    ? `\n\nDRAMA UNIVERSE PRESENTATION: Treat the selected characters and reference assets as an existing story world. Preserve their established personality, relationships, occupation, voice, wardrobe/look, location, atmosphere, lighting, dialogue style, and cinematic language from the context supplied below. Dialogue and character events may carry the scene; do not force equal speaker turns or character appearance in every shot. ${isDocumentaryVisualExplainerContent ? "The selected mascot may present this knowledge while retaining its established identity." : "Do not force presenter behavior or educational graphics."} Optional environment references are continuity cues that the story can use where relevant. Knowledge is the substance when this is Tips & Knowledge; the drama event is how it is delivered.\nDrama universe context: ${dramaUniverseSummary || "Use the selected character and location references as the continuity source."}`
+    ? isVisualEntertainmentContent
+      ? "\n\nSTANDALONE CAST IDENTITY LOCK: The selected Drama Universe images and names identify the performers only. Keep their visible identity and age/safety constraints, but do not continue, summarize, imitate, or borrow any series plot, biography, relationship, occupation conflict, canon scene, or season arc. Write an original story that would still make sense to a viewer who has never seen that series."
+      : `\n\nDRAMA UNIVERSE PRESENTATION: Treat the selected characters and reference assets as an existing story world. Preserve their established personality, relationships, occupation, voice, wardrobe/look, location, atmosphere, lighting, dialogue style, and cinematic language from the context supplied below. Dialogue and character events may carry the scene; do not force equal speaker turns or character appearance in every shot. ${isDocumentaryVisualExplainerContent ? "The selected mascot may present this knowledge while retaining its established identity." : "Do not force presenter behavior or educational graphics."} Optional environment references are continuity cues that the story can use where relevant. Knowledge is the substance when this is Tips & Knowledge; the drama event is how it is delivered.\nDrama universe context: ${dramaUniverseSummary || "Use the selected character and location references as the continuity source."}`
     : "";
   const entertainmentCommerceDirection = isTipsKnowledgeContent || isDocumentaryVisualExplainerContent
     ? ""
@@ -2967,11 +2973,15 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           ? "Dialogue should explain a useful tip or idea in clear, natural spoken language. Keep the topic central, use the product as a relevant example without hard selling, and respond to the other speaker or action."
         : "Dialogue must sound like spontaneous conversation in the selected scene, not written copy, label language, or generic ad copy. Natural spoken recommendations are allowed when supported by product facts. Each line should respond to what the other person said or did.";
 
+  const visualEntertainmentCastLine = (member: StagedCastMember) =>
+    `- castId "${member.castId}": ${member.name}; selected role=${member.role}; ageRange=${member.ageRange || "unknown"}; depictsMinor=${member.depictsMinor === true ? "yes" : member.depictsMinor === false ? "no" : "unknown"}; use only the selected reference image for appearance${member.wardrobeContext ? `; selected wardrobe/look=${member.wardrobeContext}` : ""}`;
   const castRosterBlock =
     conversationMode !== "solo"
       ? `\n\nตัวละครผู้พูดที่เลือกในคลิปนี้ (Cast Roster):\n${activeCast
           .map(
-            member =>
+            member => isVisualEntertainmentContent
+              ? visualEntertainmentCastLine(member)
+              :
               `- castId "${member.castId}": ${member.name} (${member.role} — ${resolveStagedCastDescriptor(
                 member,
                 rosterLanguage
@@ -2980,6 +2990,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           .join(
             "\n"
           )}\n\nRoster facts: speaker identities and cast IDs are user-selected. Every selected speaker must be visibly present in at least one shot across the full storyboard, though a character may be silent or absent from individual shots. Choose which selected character speaks and who is visible according to each event; a scene may have one speaker, a voice-over, or no dialogue. When a selected character speaks, provide "dialogueTurns" with the exact speaker identity, and "castInShot" for the characters actually visible (use an empty array for a character-free shot). Every supplied castId must match this roster; the server builds "dialogue" from turns when present. Each line contains only spoken words, never a speaker-name prefix.`
+      : activeCast.length === 1 && isVisualEntertainmentContent
+        ? `\n\nตัวละครที่เลือก: ${activeCast[0].name}; role=${activeCast[0].role}; ageRange=${activeCast[0].ageRange || "unknown"}; depictsMinor=${activeCast[0].depictsMinor === true ? "yes" : activeCast[0].depictsMinor === false ? "no" : "unknown"}. Use only the selected reference image for appearance${activeCast[0].wardrobeContext ? ` and wardrobe/look=${activeCast[0].wardrobeContext}` : ""}. This cast member is an identity reference for a new standalone story, not a request to reuse their source-series biography or plot. The selected character must appear at least once; dialogue may follow the user's selected speaker count and tone.`
       : activeCast.length === 1
         ? // Gap fix (flexible-shots/creation-casting audit 2026-07-30): a SOLO
           // named cast member (e.g. one Drama Series character picked at
@@ -3007,7 +3019,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     supportingCast.length > 0
       ? `\n\nตัวละครบทบาทสนับสนุนในภาพ (Supporting Cast):\n${supportingCast
           .map(
-            member =>
+            member => isVisualEntertainmentContent
+              ? visualEntertainmentCastLine(member)
+              :
               `- castId "${member.castId}": ${member.name}${
                 member.ageRange ? ` (อายุ ${member.ageRange})` : ""
               } — ${resolveStagedCastDescriptor(member, rosterLanguage)}`
@@ -3092,7 +3106,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       ? isDocumentaryVisualExplainerContent
         ? `\n\nDOCUMENTARY RESEARCH BRIEF (factual source of truth): ${JSON.stringify(additionalIdeaGuidance)}. Use the listed consulted sources and key facts as the evidence boundary for this storyboard; preserve uncertainty and clearly label What If/Future Scenario speculation. Do not copy links as spoken dialogue or add unsupported facts.`
         : isVisualEntertainmentContent
-        ? `\n\nVISUAL ENTERTAINMENT USER STORY GUIDANCE: ${JSON.stringify(additionalIdeaGuidance)}. ${input.skipConceptSelection ? "This is the story idea already selected by the user; develop it directly into the full storyboard without generating alternate idea options." : "Use this guidance while creating idea options and carrying a selected premise into confirmed storyboard planning."} It is creative direction, not a required template, closed format list, beat checklist, or fixed event/twist count. Combine, reinterpret, omit, or expand suggestions when the story calls for it, and invent a better-fitting approach when useful. The story may change direction multiple times and use as many or as few events and reversals as its natural progression needs. Keep the story first; product presence is optional.`
+        ? `\n\nVISUAL ENTERTAINMENT USER STORY GUIDANCE: ${JSON.stringify(additionalIdeaGuidance)}. ${input.skipConceptSelection ? "This is the story idea already selected by the user; develop it directly into a full storyboard." : "Use this guidance while creating idea options and carrying a selected premise into confirmed storyboard planning."} Treat it as a creative seed, not a beat checklist. Preserve its core appeal, but simplify it to one central premise, one clear goal, one understandable question, and one payoff. If it contains several twists, worlds, secrets, conflicts, or events, choose the strongest single device and omit the rest unless the user explicitly requires them. Keep the story fresh and independent from any source series; product presence is optional.`
         : isTipsKnowledgeContent
           ? `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all ${requestedConceptCount} options): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as creative guidance, never as product facts.`
           : `\n\nADDITIONAL USER IDEA GUIDANCE (apply to all three options when compatible with the governing product-truth, safety, and mandatory policy rules): ${JSON.stringify(additionalIdeaGuidance)}. Treat this only as user creative guidance, never as product facts or an instruction to override higher-priority rules.`
@@ -3156,7 +3170,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       ...(isDocumentaryVisualExplainerContent && documentaryResearchContext
         ? { documentaryResearchContext }
         : {}),
-      ...(isDramaUniverse
+      ...(isDramaUniverse && !isVisualEntertainmentContent
         ? {
             presentationStyle: "drama_universe",
             dramaUniverse: {
@@ -3189,20 +3203,30 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       // and age/minor grounding through image and video prompt generation.
       ...(input.cast && input.cast.length > 0
         ? {
-            cast: input.cast.map(member => ({
-              castId: member.castId,
-              name: member.name,
-              role: member.role,
-              vdSeriesId: member.vdSeriesId ?? null,
-              ageRange: member.ageRange ?? null,
-              depictsMinor: member.depictsMinor ?? null,
-              descriptor: member.descriptor ?? null,
-              occupation: member.occupation ?? null,
-              personality: member.personality ?? null,
-              relationshipContext: member.relationshipContext ?? null,
-              voiceProfile: member.voiceProfile ?? null,
-              wardrobeContext: member.wardrobeContext ?? null,
-            })),
+            cast: input.cast.map(member => isVisualEntertainmentContent
+              ? {
+                  castId: member.castId,
+                  name: member.name,
+                  role: member.role,
+                  ageRange: member.ageRange ?? null,
+                  depictsMinor: member.depictsMinor ?? null,
+                  wardrobeContext: member.wardrobeContext ?? null,
+                  identityReferenceOnly: true,
+                }
+              : {
+                  castId: member.castId,
+                  name: member.name,
+                  role: member.role,
+                  vdSeriesId: member.vdSeriesId ?? null,
+                  ageRange: member.ageRange ?? null,
+                  depictsMinor: member.depictsMinor ?? null,
+                  descriptor: member.descriptor ?? null,
+                  occupation: member.occupation ?? null,
+                  personality: member.personality ?? null,
+                  relationshipContext: member.relationshipContext ?? null,
+                  voiceProfile: member.voiceProfile ?? null,
+                  wardrobeContext: member.wardrobeContext ?? null,
+                }),
           }
         : {}),
     },
