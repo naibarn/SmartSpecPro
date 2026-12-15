@@ -292,12 +292,23 @@ export type StagedReviewState = {
   storyPlan?: {
     title?: string;
     storySummary?: string;
-    contentMode?: "product_review" | "product_inspired" | "tips_knowledge_commerce" | "visual_entertainment";
+    contentMode?: "product_review" | "product_inspired" | "tips_knowledge_commerce" | "visual_entertainment" | "documentary_visual_explainer";
     source?: "llm_story_arc";
     conceptOptions?: StagedStoryConceptOption[];
     selectedConceptId?: string | null;
     expectedShotCount?: number | "auto";
     planRevision?: number;
+    creativeMetadata?: {
+      documentaryResearch?: {
+        researchScope?: string;
+        sources: Array<{
+          sourceId: string;
+          title: string;
+          url: string;
+          publisher: string;
+        }>;
+      };
+    };
   } | null;
   referenceManifest?: ReferenceManifestItem[];
   productReferenceIssue?: "multiple_products" | "conflicting_angles" | null;
@@ -356,6 +367,8 @@ export type StagedReviewState = {
     state?: string | null;
     title?: string | null;
     visualSummary?: string | null;
+    learningPoint?: string | null;
+    sourceRefs?: string[];
     approvedShotAction?: string | null;
     storySummary: string;
     dialogue: string;
@@ -4686,6 +4699,15 @@ export function StagedCheckpointReviewPanel(props: {
                 </div>
               ) : null}
               <div hidden={conceptSelectionPending}>
+                {props.state.storyPlan?.contentMode ===
+                  "documentary_visual_explainer" &&
+                props.state.storyPlan.creativeMetadata?.documentaryResearch
+                  ?.researchScope ? (
+                  <p className="mt-2 rounded-md bg-cyan-50 p-2 text-sm text-cyan-950">
+                    <span className="font-medium">บริบทการค้นคว้า:</span>{" "}
+                    {props.state.storyPlan.creativeMetadata.documentaryResearch.researchScope}
+                  </p>
+                ) : null}
                 <label className="mt-2 block text-sm font-medium text-slate-800">
                 เรื่องย่อ
                 <textarea
@@ -5529,6 +5551,36 @@ export function StagedCheckpointReviewPanel(props: {
                         </p>
                       </>
                     )}
+                    {props.state?.storyPlan?.contentMode ===
+                      "documentary_visual_explainer" &&
+                    (shot.learningPoint || (shot.sourceRefs?.length ?? 0) > 0) ? (
+                      <section className="mt-3 rounded-lg border border-cyan-100 bg-cyan-50 p-3">
+                        {shot.learningPoint ? (
+                          <p className="text-sm text-cyan-950">
+                            <span className="font-medium">สาระที่อธิบาย:</span>{" "}
+                            {shot.learningPoint}
+                          </p>
+                        ) : null}
+                        {(shot.sourceRefs ?? []).map(sourceId => {
+                          const source =
+                            props.state?.storyPlan?.creativeMetadata
+                              ?.documentaryResearch?.sources.find(
+                                item => item.sourceId === sourceId
+                              );
+                          return source ? (
+                            <a
+                              key={`${shot.shotId}-${source.sourceId}`}
+                              href={source.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-1 block text-xs text-cyan-800 underline"
+                            >
+                              [{source.sourceId}] {source.title} · {source.publisher}
+                            </a>
+                          ) : null;
+                        })}
+                      </section>
+                    ) : null}
                     <div className="mt-4 grid gap-3 lg:grid-cols-2">
                       <div className="block text-sm font-medium text-slate-800">
                         <div className="flex flex-wrap items-center justify-between gap-2">

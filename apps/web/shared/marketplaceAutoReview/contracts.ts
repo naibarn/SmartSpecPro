@@ -253,6 +253,7 @@ export const MarketplaceAutoReviewReferenceAnchorsSchema = z
     // First-class content intent, separate from emotional delivery settings.
     // Parse permissively; malformed optional values fall back to the legacy mode.
     contentMode: z.unknown().optional(),
+    targetAudience: z.string().trim().max(1200).optional(),
     characterImageUrl: NullableStringSchema,
     characterImageRef: NullableStringSchema,
     environmentImageUrl: NullableStringSchema,

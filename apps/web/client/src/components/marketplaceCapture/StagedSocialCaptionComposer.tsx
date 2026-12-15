@@ -149,7 +149,8 @@ export function StagedSocialCaptionComposer(props: {
   const contentMode = props.state?.storyPlan?.contentMode ?? "product_review";
   const storyFocused =
     contentMode === "visual_entertainment" ||
-    contentMode === "tips_knowledge_commerce";
+    contentMode === "tips_knowledge_commerce" ||
+    contentMode === "documentary_visual_explainer";
   const sourceOptions = useMemo(
     () => captionSourceOptions(props.state ?? undefined, storyFocused),
     [props.state?.referenceManifest, props.state?.shots, storyFocused]
@@ -538,6 +539,8 @@ export function StagedSocialCaptionComposer(props: {
         <Text type="supporting" color="secondary">
           {contentMode === "visual_entertainment"
             ? "ใช้เรื่องย่อ ตัวละคร เหตุการณ์ และภาพฉากที่เลือก เพื่อสร้าง Caption กับ Hashtag ที่เกี่ยวกับเนื้อเรื่อง"
+            : contentMode === "documentary_visual_explainer"
+              ? "ใช้หัวข้อความรู้และประเด็นที่ผ่านการตรวจใน Storyboard สร้าง Caption ที่เข้าใจง่าย โดยไม่เพิ่มข้อเท็จจริงใหม่"
             : contentMode === "tips_knowledge_commerce"
               ? "ใช้หัวข้อความรู้ ประเด็นสำคัญ และภาพที่เลือก เพื่อสร้าง Caption กับ Hashtag ที่ตรงกับสิ่งที่ผู้ชมจะได้เรียนรู้"
               : "ส่งรายละเอียดสินค้าและภาพที่เลือกให้ Skill สร้าง Caption พร้อม Hashtag ที่เกี่ยวข้อง สูงสุด 5 รายการ"}

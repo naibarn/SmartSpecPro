@@ -54,6 +54,7 @@ import {
   removeStagedMinorDialogueLines,
   type StagedCastMember,
   type StagedStoryArcPlan,
+  type StagedStoryArcShot,
   type StagedStoryConceptOption,
 } from "./marketplaceAutoReviewStoryArcPlanner";
 import { normalizeStagedDialogueTranscript } from "../../shared/marketplaceAutoReview/stagedDialogue";
@@ -5894,8 +5895,65 @@ function resolveStagedSocialCaptionContext(
         }
       : {}),
   };
+  const documentaryVisualExplainerContext = {
+    contentMode,
+    ...(stagedTextOrEmpty(selectedConcept?.title) || stagedTextOrEmpty(plan.title)
+      ? {
+          selectedTopicTitle: (
+            stagedTextOrEmpty(selectedConcept?.title) ||
+            stagedTextOrEmpty(plan.title)
+          ).slice(0, 240),
+        }
+      : {}),
+    ...(stagedTextOrEmpty(selectedConcept?.storySummary) ||
+    stagedTextOrEmpty(plan.storySummary)
+      ? {
+          selectedTopicSummary: (
+            stagedTextOrEmpty(selectedConcept?.storySummary) ||
+            stagedTextOrEmpty(plan.storySummary)
+          ).slice(0, 1400),
+        }
+      : {}),
+    keyFacts: (Array.isArray(plan.shots) ? plan.shots : [])
+      .map((value: unknown) => {
+        const shot = record(value);
+        return stagedTextOrEmpty(shot.learningPoint);
+      })
+      .filter(Boolean)
+      .slice(0, 12),
+    ...(Array.isArray(creativeMetadata.documentaryResearch?.sources)
+      ? {
+          researchSources: creativeMetadata.documentaryResearch.sources.map(
+            (source: Record<string, unknown>) => ({
+              sourceId: stagedTextOrEmpty(source.sourceId),
+              title: stagedTextOrEmpty(source.title),
+              url: stagedTextOrEmpty(source.url),
+              publisher: stagedTextOrEmpty(source.publisher),
+            })
+          ),
+        }
+      : {}),
+    ...(Array.isArray(plan.shots)
+      ? {
+          shotSourceRefs: plan.shots.flatMap((value: unknown) => {
+            const shot = record(value);
+            return Array.isArray(shot.sourceRefs)
+              ? [{ shotId: Number(shot.shotId), sourceRefs: shot.sourceRefs }]
+              : [];
+          }),
+        }
+      : {}),
+    ...(stagedTextOrEmpty(creativeMetadata.knowledgeTopic)
+      ? { knowledgeTopic: stagedTextOrEmpty(creativeMetadata.knowledgeTopic).slice(0, 240) }
+      : {}),
+    ...(stagedTextOrEmpty(anchors.targetAudience)
+      ? { targetAudience: stagedTextOrEmpty(anchors.targetAudience).slice(0, 1200) }
+      : {}),
+  };
   const contentContext =
-    contentMode === "visual_entertainment"
+    contentMode === "documentary_visual_explainer"
+      ? documentaryVisualExplainerContext
+      : contentMode === "visual_entertainment"
       ? visualEntertainmentContext
       : contentMode === "tips_knowledge_commerce"
         ? tipsKnowledgeContext
@@ -6706,7 +6764,7 @@ export function buildStagedSingleShotRefreshInput(input: {
       message: "staged_invalid_shot_contract",
     });
   }
-  const creativeInstruction = buildStagedCreativePromptInstruction(plan);
+  const creativeInstruction = buildStagedCreativePromptInstruction(plan, planShot);
   const userInstruction = [input.instruction?.trim(), creativeInstruction]
     .filter(Boolean)
     .join("\n\n") || null;
@@ -6919,11 +6977,37 @@ export function buildStagedSingleShotRefreshInput(input: {
 }
 
 function buildStagedCreativePromptInstruction(
-  plan: StagedStoryArcPlan
+  plan: StagedStoryArcPlan,
+  shot?: StagedStoryArcShot
 ): string | null {
-  if (plan.contentMode !== "visual_entertainment") return null;
+  if (
+    plan.contentMode !== "visual_entertainment" &&
+    plan.contentMode !== "documentary_visual_explainer"
+  ) return null;
   const metadata = record(plan.creativeMetadata);
   const thai = plan.languagePlan?.promptLanguage === "th";
+  if (plan.contentMode === "documentary_visual_explainer") {
+    const topic = stagedTextOrEmpty(metadata.knowledgeTopic);
+    const topicDetail = topic ? ` หัวข้อความรู้ที่ยืนยันแล้ว: ${topic}.` : "";
+    const research = record(metadata.documentaryResearch);
+    const sourceIds = Array.isArray(shot?.sourceRefs)
+      ? shot.sourceRefs.filter((sourceId): sourceId is string => typeof sourceId === "string")
+      : [];
+    const sourceDetails = Array.isArray(research.sources)
+      ? research.sources
+          .map((value: unknown) => record(value))
+          .filter(source => sourceIds.includes(stagedTextOrEmpty(source.sourceId)))
+          .map(source =>
+            `[${stagedTextOrEmpty(source.sourceId)}] ${stagedTextOrEmpty(source.title)} (${stagedTextOrEmpty(source.publisher)}): ${stagedTextOrEmpty(source.url)}`
+          )
+      : [];
+    const sourceInstruction = sourceDetails.length
+      ? ` Sources supporting this specific shot: ${sourceDetails.join("; ")}. Use these as factual context; do not render URLs or source labels as image text.`
+      : "";
+    return thai
+      ? `content_mode: documentary_visual_explainer. โหมดสารคดีและภาพอธิบายความรู้: ใช้ข้อเท็จจริงและแนวทางที่อนุมัติใน storyboard เป็นหลัก ภาพแต่ละช็อตต้องอธิบายประเด็นของช็อตนั้นอย่างตรงเนื้อหา รักษาความไม่แน่นอนและแยกสมมติฐานออกจากข้อเท็จจริง คง mascot ตัวเดิมให้เล็ก ยืนบรรยายริมภาพ และห้ามบังวัตถุหรือแผนภาพหลัก ห้ามเพิ่มข้อมูล ตัวเลข หรือคำกล่าวอ้างที่ไม่มีหลักฐาน${topicDetail}${sourceInstruction}`
+      : `content_mode: documentary_visual_explainer. Documentary & Visual Explainer direction: Follow the approved storyboard facts and explanation. Each shot's image must directly clarify its specific knowledge point. Preserve uncertainty and label speculation separately from verified facts. Keep the same mascot small, standing near the frame edge, and never covering the main object or diagram. Do not add unsupported facts, statistics, or claims.${topicDetail}${sourceInstruction}`;
+  }
   const details = [
     metadata.visualEntertainmentFormat
       ? `format: ${String(metadata.visualEntertainmentFormat)}`
@@ -8463,6 +8547,10 @@ export async function redraftStagedAutoReviewPlan(input: {
     tipsKnowledgeConfig: normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
       current.tipsKnowledge ?? anchors.tipsKnowledge
     ),
+    ...(current.contentMode === "documentary_visual_explainer" &&
+    current.creativeMetadata?.documentaryResearch
+      ? { documentaryResearchContext: current.creativeMetadata.documentaryResearch }
+      : {}),
     pageDna: typeof anchors.pageDna === "string" ? anchors.pageDna : undefined,
     pageDnaSnapshotId:
       stagedTextOrEmpty(anchors.pageDnaSnapshotId) ||

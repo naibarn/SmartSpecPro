@@ -28,7 +28,9 @@ function citationId(url: string): string {
  */
 function extractFromOpenAI(response: Record<string, unknown>): ExtractedCitation[] {
   const citations: ExtractedCitation[] = [];
-  const output = response.output as unknown[];
+  const output = (Array.isArray(response.output)
+    ? response.output
+    : response.webSearchOutput) as unknown[];
   if (!Array.isArray(output)) return citations;
 
   for (const item of output) {
@@ -36,8 +38,16 @@ function extractFromOpenAI(response: Record<string, unknown>): ExtractedCitation
     const obj = item as Record<string, unknown>;
 
     // Responses API web_search_call results
-    if (obj.type === "web_search_call" && Array.isArray(obj.sources)) {
-      for (const src of obj.sources as Record<string, unknown>[]) {
+    if (obj.type === "web_search_call") {
+      const action = obj.action && typeof obj.action === "object"
+        ? obj.action as Record<string, unknown>
+        : undefined;
+      const sources = Array.isArray(obj.sources)
+        ? obj.sources
+        : Array.isArray(action?.sources)
+          ? action.sources
+          : [];
+      for (const src of sources as Record<string, unknown>[]) {
         if (src.url && typeof src.url === "string") {
           citations.push({
             citation_id: citationId(src.url),
@@ -47,6 +57,58 @@ function extractFromOpenAI(response: Record<string, unknown>): ExtractedCitation
             snippet: src.snippet ? String(src.snippet) : undefined,
           });
         }
+      }
+    }
+
+    // Responses API also returns URL citations as annotations on message text.
+    if (obj.type === "message" && Array.isArray(obj.content)) {
+      for (const contentPart of obj.content) {
+        if (!contentPart || typeof contentPart !== "object") continue;
+        const annotations = (contentPart as Record<string, unknown>).annotations;
+        if (!Array.isArray(annotations)) continue;
+        for (const value of annotations) {
+          if (!value || typeof value !== "object") continue;
+          const annotation = value as Record<string, unknown>;
+          const citation = (annotation.url_citation && typeof annotation.url_citation === "object"
+            ? annotation.url_citation
+            : annotation) as Record<string, unknown>;
+          if (typeof citation.url !== "string") continue;
+          citations.push({
+            citation_id: citationId(citation.url),
+            title: String(citation.title || ""),
+            url_or_id: citation.url,
+            retrieved_at: new Date().toISOString(),
+          });
+        }
+      }
+    }
+  }
+
+  // Some OpenAI-compatible chat endpoints attach source URLs as message
+  // annotations rather than Responses API web_search_call items.
+  const choices = response.choices as unknown[];
+  if (Array.isArray(choices)) {
+    for (const choice of choices) {
+      if (!choice || typeof choice !== "object") continue;
+      const message = (choice as Record<string, unknown>).message as
+        | Record<string, unknown>
+        | undefined;
+      const annotations = message?.annotations;
+      if (!Array.isArray(annotations)) continue;
+      for (const value of annotations) {
+        if (!value || typeof value !== "object") continue;
+        const annotation = value as Record<string, unknown>;
+        const citation = (annotation.url_citation && typeof annotation.url_citation === "object"
+          ? annotation.url_citation
+          : annotation) as Record<string, unknown>;
+        const url = typeof citation.url === "string" ? citation.url : "";
+        if (!url) continue;
+        citations.push({
+          citation_id: citationId(url),
+          title: String(citation.title || ""),
+          url_or_id: url,
+          retrieved_at: new Date().toISOString(),
+        });
       }
     }
   }

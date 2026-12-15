@@ -30,6 +30,11 @@ const CONTENT_MODE_COPY: Record<
     description:
       "สร้างเรื่องสั้นจากตัวละคร เหตุการณ์ อารมณ์ และภาพยนตร์ โดยสินค้าเป็นตัวเลือก ไม่ใช้โครงรีวิวหรือบังคับขาย",
   },
+  documentary_visual_explainer: {
+    title: "Documentary & Visual Explainer",
+    description:
+      "ค้นคว้าความรู้พร้อมแหล่งอ้างอิง สร้างภาพให้ตรงกับเนื้อหา และมี mascot ตัวเล็กช่วยบรรยาย",
+  },
 };
 
 export function MarketplaceAutoReviewContentModeNotice(props: {

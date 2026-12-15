@@ -80,6 +80,12 @@ import {
   type MarketplaceAutoReviewTipsKnowledgeConfig,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
 import {
+  DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_DOMAINS,
+  DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_FORMATS,
+  getDocumentaryKnowledgeDomainLabel,
+  getDocumentaryKnowledgeFormatLabel,
+} from "@shared/marketplaceAutoReview/documentaryVisualExplainer";
+import {
   decodeMarketplaceAutoReviewProductIdPathSegment,
   isMarketplaceAutoReviewNoProductId,
 } from "@shared/marketplaceAutoReview/productContext";
@@ -862,6 +868,43 @@ const VISUAL_ENTERTAINMENT_UI_COPY = {
   },
 } as const;
 
+const DOCUMENTARY_VISUAL_EXPLAINER_COPY = {
+  th: {
+    title: "Documentary & Visual Explainer",
+    topicLabel: "หัวข้อหรือคำถามที่อยากค้นคว้า (ไม่บังคับ)",
+    topicDescription: "ระบุเรื่องที่สนใจ หรือเว้นว่างให้ AI ค้นคว้าและเสนอหัวข้อใหม่",
+    topicPlaceholder: "เช่น ทำไมเมืองใหญ่จึงเกิดน้ำท่วม",
+    formatHeading: "Knowledge Format — เลือกได้หลายแนว",
+    domainHeading: "หมวดความรู้ — เลือกได้หลายหมวด",
+    researchScopeLabel: "บริบทการค้นคว้า (ไม่บังคับ)",
+    researchScopeDescription: "ระบุกลุ่มผู้ชม พื้นที่ หรือช่วงเวลาที่ต้องการ เช่น เด็กวัยประถมในไทย หรือข้อมูลปัจจุบัน",
+    researchScopePlaceholder: "เช่น ผู้ชมทั่วไป · ประเทศไทย · ข้อมูลช่วงปี 2020–ปัจจุบัน",
+    mascotLabel: "ตัวละคร Mascot ผู้บรรยาย",
+    mascotAuto: "ให้ AI สร้าง Mascot ให้เหมาะกับเรื่อง",
+    mascotHelp: "เลือกตัวละครจากส่วน Character / Presenter ด้านบน หรือให้ AI สร้างตัวเล็กสำหรับยืนบรรยาย",
+    sourceLabel: "แหล่งข้อมูล",
+    generateLabel: "ค้นคว้าและสร้างไอเดีย 3 แบบ",
+    selectedLabel: "ยืนยันไอเดียนี้และสร้าง Storyboard",
+  },
+  en: {
+    title: "Documentary & Visual Explainer",
+    topicLabel: "Topic or research question (optional)",
+    topicDescription: "Enter a subject, or leave it blank for the AI to research fresh ideas.",
+    topicPlaceholder: "For example: Why do large cities flood?",
+    formatHeading: "Knowledge format — choose one or more",
+    domainHeading: "Knowledge area — choose one or more",
+    researchScopeLabel: "Research context (optional)",
+    researchScopeDescription: "Set an audience, region, or timeframe, such as primary-school children in Thailand or current information.",
+    researchScopePlaceholder: "For example: general audience · Thailand · 2020 to present",
+    mascotLabel: "Mascot presenter",
+    mascotAuto: "Let AI create a mascot for this topic",
+    mascotHelp: "Choose a character from Character / Presenter above, or let AI create a small standing narrator.",
+    sourceLabel: "Sources",
+    generateLabel: "Research and generate 3 ideas",
+    selectedLabel: "Continue with this idea and create storyboard",
+  },
+} as const;
+
 function buildAutoReviewIdeaGuidance(input: {
   additionalIdeaGuidance?: string;
   contentMode: MarketplaceAutoReviewContentMode;
@@ -906,6 +949,29 @@ type VisualEntertainmentGeneratedIdea = {
   narrativeDynamics: string[];
   creativeDirection: string;
   viewerAppeal: string;
+};
+
+type DocumentaryVisualExplainerGeneratedIdea = {
+  ideaId: string;
+  title: string;
+  knowledgeFormat: string;
+  knowledgeDomain: string;
+  researchScope: string;
+  summary: string;
+  keyFacts: Array<{ text: string; sourceIds: string[] }>;
+  visualApproach: string;
+  mascotName: string;
+  mascotDescription: string;
+  mascotRole: string;
+  viewerHook: string;
+  sources: Array<{
+    title: string;
+    url: string;
+    publisher: string;
+    supports: string;
+    sourceId: string;
+    retrievedAt?: string;
+  }>;
 };
 
 function matchVisualEntertainmentInspiration(
@@ -978,6 +1044,68 @@ function getVisualEntertainmentIdeaSelection(
       .join("\n")
       .slice(0, 2000),
   };
+}
+
+function buildDocumentaryIdeaGuidance(
+  idea: DocumentaryVisualExplainerGeneratedIdea,
+  mascotName: string,
+  isThaiLocale: boolean,
+  mascotDescriptor?: string,
+  researchScope = ""
+): string {
+  const selectedMascotName = mascotName === "auto" ? idea.mascotName : mascotName;
+  const selectedMascotDescription =
+    mascotName === "auto"
+      ? idea.mascotDescription
+      : mascotDescriptor?.trim() || "preserve the exact selected character reference";
+  const formatLabel = getDocumentaryKnowledgeFormatLabel(
+    idea.knowledgeFormat,
+    isThaiLocale ? "th" : "en"
+  );
+  const sourceLines = idea.sources.slice(0, 3).map(
+    source => `- [${source.sourceId}] ${source.title} (${source.publisher}): ${source.url} — ${source.supports.slice(0, 160)}`
+  );
+  const appliedResearchScope = idea.researchScope || researchScope;
+  const researchContext = {
+    topic: idea.title.slice(0, 180),
+    knowledgeFormat: idea.knowledgeFormat,
+    knowledgeDomain: idea.knowledgeDomain,
+    ...(appliedResearchScope.trim() ? { researchScope: appliedResearchScope.trim().slice(0, 250) } : {}),
+    sources: idea.sources.slice(0, 3).map(source => ({
+      sourceId: source.sourceId,
+      title: source.title.slice(0, 80),
+      url: source.url,
+      publisher: source.publisher.slice(0, 50),
+      supports: source.supports.slice(0, 90),
+    })),
+    facts: idea.keyFacts.slice(0, 4).map(fact => ({
+      text: fact.text.slice(0, 160),
+      sourceIds: fact.sourceIds.slice(0, 3),
+    })),
+  };
+  return [
+    `DOCUMENTARY_RESEARCH_CONTEXT_JSON: ${JSON.stringify(researchContext)}`,
+    `Selected research idea: ${idea.title}`,
+    ...(appliedResearchScope.trim() ? [`Research context: ${appliedResearchScope.trim().slice(0, 500)}`] : []),
+    `Knowledge format: ${formatLabel}`,
+    `Knowledge area: ${getDocumentaryKnowledgeDomainLabel(idea.knowledgeDomain, isThaiLocale ? "th" : "en")}`,
+    `Researched summary: ${idea.summary.slice(0, 520)}`,
+    `Source-grounded facts: ${idea.keyFacts.slice(0, 4).map(fact => `${fact.text} [${fact.sourceIds.join(", ")}]`).join("; ")}`,
+    `Sources consulted:\n${sourceLines.join("\n")}`,
+    `Visual explanation direction: ${idea.visualApproach.slice(0, 320)}`,
+    `Mascot identity and appearance: ${selectedMascotName}; ${selectedMascotDescription}`,
+    `Mascot presenter role: ${idea.mascotRole.slice(0, 160)}`,
+    mascotName === "auto"
+      ? "Mascot rule: use the mascot identity and appearance above consistently in every shot; keep it small, standing near the edge of the frame, and gesturing while narrating."
+      : `Mascot rule: use the selected character “${mascotName}” as the recurring small presenter; preserve the exact character identity and place them standing near the edge of each image.`,
+    `Viewer hook: ${idea.viewerHook.slice(0, 160)}`,
+    isThaiLocale
+      ? "ภาพหลักของทุกช็อตต้องแสดงวัตถุ แผนผัง กระบวนการ สถานที่ หรือหลักฐานที่กำลังอธิบายจริง mascot มีขนาดเล็ก เป็นผู้บรรยายรอง และห้ามบังเนื้อหาหลัก"
+      : "Every main shot must show the real object, diagram, process, place, or evidence being explained. Keep the mascot small and secondary; never let it cover the educational visual.",
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 3800);
 }
 
 const AUTO_REVIEW_CREATIVE_PRESET_OPTIONS: AutoReviewCreativePresetChoice[] =
@@ -2992,6 +3120,9 @@ export default function MarketplaceCaptureProductDetail() {
   const visualEntertainmentCopy = VISUAL_ENTERTAINMENT_UI_COPY[
     isThaiLocale ? "th" : "en"
   ];
+  const documentaryVisualExplainerCopy = DOCUMENTARY_VISUAL_EXPLAINER_COPY[
+    isThaiLocale ? "th" : "en"
+  ];
   const hyperframesCopy = getMarketplaceHyperframesUiCopy();
   const [location, setLocation] = useLocation();
   const isAutoReviewJobSetupRoute = location.startsWith(
@@ -3276,6 +3407,11 @@ export default function MarketplaceCaptureProductDetail() {
   const [autoReviewCharacterCast, setAutoReviewCharacterCast] = useState<
     ReferenceManifestItem[]
   >([]);
+  const [documentaryMascotName, setDocumentaryMascotName] = useState("auto");
+  const [autoReviewContentMode, setAutoReviewContentMode] =
+    useState<MarketplaceAutoReviewContentMode>(
+      isProductlessAutoReview ? "visual_entertainment" : "product_review"
+    );
   const autoReviewModeUsesCast =
     autoReviewCharacterMode === "uploaded_reference";
   // Resolve the selected Drama Series cast before querying the plan so the
@@ -3286,27 +3422,48 @@ export default function MarketplaceCaptureProductDetail() {
         ? []
         : autoReviewCharacterCast
             .slice(0, MARKETPLACE_CHARACTER_CAST_MAX)
-            .map((item, index) => ({
-              characterName:
-                item.characterName || item.label || `Character ${index + 1}`,
-              ...(item.characterRole ? { characterRole: item.characterRole } : {}),
-              ...(item.vdCharacterId ? { vdCharacterId: item.vdCharacterId } : {}),
-              ...(item.vdBaseCharacterId
-                ? { vdBaseCharacterId: item.vdBaseCharacterId }
-                : {}),
-              ...(item.variantLabel ? { variantLabel: item.variantLabel } : {}),
-              ...(typeof item.depictsMinor === "boolean"
-                ? { depictsMinor: item.depictsMinor }
-                : {}),
-              ...(item.vdSeriesId ? { vdSeriesId: item.vdSeriesId } : {}),
-              ...(item.portraitAssetId
-                ? { portraitAssetId: item.portraitAssetId }
-                : {}),
-              ...(item.url ? { url: item.url } : {}),
-              ...(item.ageRange ? { ageRange: item.ageRange } : {}),
-              ...(item.descriptor ? { descriptor: item.descriptor } : {}),
-            })),
-    [autoReviewCharacterCast, autoReviewModeUsesCast]
+            .map((item, index) => {
+              const characterName =
+                item.characterName || item.label || `Character ${index + 1}`;
+              const isDocumentaryMode =
+                autoReviewContentMode === "documentary_visual_explainer";
+              const isSelectedMascot =
+                isDocumentaryMode && characterName === documentaryMascotName;
+              const characterRole = isDocumentaryMode
+                ? isSelectedMascot
+                  ? "host"
+                  : item.characterRole === "host" && documentaryMascotName === "auto"
+                    ? "support"
+                    : item.characterRole
+                : item.characterRole;
+              return {
+                characterName,
+                ...(characterRole ? { characterRole } : {}),
+                ...(item.vdCharacterId
+                  ? { vdCharacterId: item.vdCharacterId }
+                  : {}),
+                ...(item.vdBaseCharacterId
+                  ? { vdBaseCharacterId: item.vdBaseCharacterId }
+                  : {}),
+                ...(item.variantLabel ? { variantLabel: item.variantLabel } : {}),
+                ...(typeof item.depictsMinor === "boolean"
+                  ? { depictsMinor: item.depictsMinor }
+                  : {}),
+                ...(item.vdSeriesId ? { vdSeriesId: item.vdSeriesId } : {}),
+                ...(item.portraitAssetId
+                  ? { portraitAssetId: item.portraitAssetId }
+                  : {}),
+                ...(item.url ? { url: item.url } : {}),
+                ...(item.ageRange ? { ageRange: item.ageRange } : {}),
+                ...(item.descriptor ? { descriptor: item.descriptor } : {}),
+              };
+            }),
+    [
+      autoReviewCharacterCast,
+      autoReviewContentMode,
+      autoReviewModeUsesCast,
+      documentaryMascotName,
+    ]
   );
   const autoReviewHasTieInLeadCast = (["host", "guest"] as const).every(role =>
     autoReviewCharacterCastPayload.some(member => member.characterRole === role)
@@ -3381,6 +3538,22 @@ export default function MarketplaceCaptureProductDetail() {
     useState("");
   const [visualEntertainmentGeneratedIdeaGuidance, setVisualEntertainmentGeneratedIdeaGuidance] =
     useState("");
+  const [documentaryVisualExplainerTopic, setDocumentaryVisualExplainerTopic] =
+    useState("");
+  const [documentaryVisualExplainerResearchScope, setDocumentaryVisualExplainerResearchScope] =
+    useState("");
+  const [documentaryVisualExplainerFormats, setDocumentaryVisualExplainerFormats] =
+    useState<string[]>([]);
+  const [documentaryVisualExplainerDomains, setDocumentaryVisualExplainerDomains] =
+    useState<string[]>([]);
+  const [documentaryVisualExplainerIdeas, setDocumentaryVisualExplainerIdeas] =
+    useState<DocumentaryVisualExplainerGeneratedIdea[]>([]);
+  const [documentaryVisualExplainerIdeaHistory, setDocumentaryVisualExplainerIdeaHistory] =
+    useState<string[]>([]);
+  const [documentaryVisualExplainerSelectedIdeaId, setDocumentaryVisualExplainerSelectedIdeaId] =
+    useState("");
+  const [documentaryVisualExplainerSelectedIdeaGuidance, setDocumentaryVisualExplainerSelectedIdeaGuidance] =
+    useState("");
   const [autoReviewFormat, setAutoReviewFormat] =
     useState<AutoReviewFormat>("");
   const [autoReviewStorytellingStructure, setAutoReviewStorytellingStructure] =
@@ -3408,6 +3581,15 @@ export default function MarketplaceCaptureProductDetail() {
     setVisualEntertainmentIdeaHistory([]);
     setVisualEntertainmentSelectedIdeaId("");
     setVisualEntertainmentGeneratedIdeaGuidance("");
+    setDocumentaryVisualExplainerTopic("");
+    setDocumentaryVisualExplainerResearchScope("");
+    setDocumentaryVisualExplainerFormats([]);
+    setDocumentaryVisualExplainerDomains([]);
+    setDocumentaryVisualExplainerIdeas([]);
+    setDocumentaryVisualExplainerIdeaHistory([]);
+    setDocumentaryVisualExplainerSelectedIdeaId("");
+    setDocumentaryVisualExplainerSelectedIdeaGuidance("");
+    setDocumentaryMascotName("auto");
     setConceptSelectionRunId("");
   }, [productId, isProductlessAutoReview]);
   useEffect(() => {
@@ -3547,6 +3729,51 @@ export default function MarketplaceCaptureProductDetail() {
           isThaiLocale
             ? "สร้างไอเดียไม่สำเร็จ กรุณาลองอีกครั้ง"
             : "Could not generate ideas. Please try again."
+        );
+      },
+    });
+  const generateDocumentaryVisualExplainerIdeasMutation =
+    trpc.marketplaceCapture.generateDocumentaryVisualExplainerIdeas.useMutation({
+      onSuccess: result => {
+        setDocumentaryVisualExplainerIdeas(result.ideas);
+        setDocumentaryVisualExplainerSelectedIdeaId("");
+        setDocumentaryVisualExplainerIdeaHistory(current =>
+          [...current, ...result.ideas.map(idea => idea.title)]
+            .filter(
+              (title, index, all) =>
+                all.findIndex(
+                  candidate =>
+                    candidate.trim().toLocaleLowerCase() ===
+                    title.trim().toLocaleLowerCase()
+                ) === index
+            )
+            .slice(-24)
+        );
+        toast.success(
+          isThaiLocale
+            ? "ค้นคว้าและสร้างไอเดียพร้อมแหล่งอ้างอิงแล้ว"
+            : "Researched ideas with sources are ready"
+        );
+      },
+      onError: error => {
+        const webSearchUnavailable = error.message.includes(
+          "documentary_visual_explainer_web_search_unavailable"
+        );
+        const sourcesUnavailable = error.message.includes(
+          "documentary_visual_explainer_sources_unavailable"
+        );
+        toast.error(
+          webSearchUnavailable
+            ? isThaiLocale
+              ? "ยังไม่มีโมเดลที่ค้นเว็บได้ กรุณาเปิดใช้โมเดลที่รองรับ Web Search ก่อน"
+              : "No web-search model is enabled. Enable a model with web search and try again."
+            : sourcesUnavailable
+              ? isThaiLocale
+                ? "ค้นเว็บแล้วแต่ตรวจสอบแหล่งอ้างอิงไม่ได้ กรุณาลองสร้างไอเดียใหม่อีกครั้ง"
+                : "Search completed without verifiable citations. Please research the ideas again."
+            : isThaiLocale
+              ? "ค้นคว้าไอเดียไม่สำเร็จ กรุณาลองอีกครั้ง"
+              : "Could not research ideas. Please try again."
         );
       },
     });
@@ -5641,7 +5868,9 @@ export default function MarketplaceCaptureProductDetail() {
         creationIntent: "auto_review_video" as const,
         productImageUrl: resolvedProductAnchorImageUrl || undefined,
         creativePresets:
-          autoReviewContentMode === "visual_entertainment"
+          autoReviewContentMode === "documentary_visual_explainer"
+            ? []
+            : autoReviewContentMode === "visual_entertainment"
             ? autoReviewCreativePresets.filter(selection =>
                 VISUAL_ENTERTAINMENT_PRESET_FAMILIES.has(selection.family)
               )
@@ -5745,6 +5974,8 @@ export default function MarketplaceCaptureProductDetail() {
   const selectedAutoReviewContentMode =
     autoReviewContentMode === "visual_entertainment"
       ? visualEntertainmentCopy.modeLabel
+      : autoReviewContentMode === "documentary_visual_explainer"
+        ? documentaryVisualExplainerCopy.title
       : autoReviewContentMode === "product_inspired"
       ? "Content จากสินค้า (ไม่เน้นขาย)"
       : autoReviewContentMode === "tips_knowledge_commerce"
@@ -5759,7 +5990,9 @@ export default function MarketplaceCaptureProductDetail() {
     );
   const creativePresetsForContentMode = useMemo(
     () =>
-      autoReviewContentMode === "visual_entertainment"
+      autoReviewContentMode === "documentary_visual_explainer"
+        ? []
+        : autoReviewContentMode === "visual_entertainment"
         ? autoReviewCreativePresets.filter(selection =>
             VISUAL_ENTERTAINMENT_PRESET_FAMILIES.has(selection.family)
           )
@@ -5831,6 +6064,8 @@ export default function MarketplaceCaptureProductDetail() {
   const autoReviewCharacterBrief = useMemo(() => {
     const isVisualEntertainment =
       autoReviewContentMode === "visual_entertainment";
+    const isDocumentaryVisualExplainer =
+      autoReviewContentMode === "documentary_visual_explainer";
     const genderLabel = optionLabel(
       AUTO_REVIEW_CHARACTER_GENDERS,
       autoReviewCharacterGender
@@ -5881,24 +6116,33 @@ export default function MarketplaceCaptureProductDetail() {
         ? "Invent suitable characters when the story benefits from them."
         : null,
     ]).join(" ");
+    const documentaryMascotSummary = compactStringList([
+      documentaryMascotName === "auto"
+        ? "Create one recurring, friendly mascot presenter suited to the researched topic. Keep the mascot visually consistent, small, and standing near the edge of the frame."
+        : `Use ${documentaryMascotName} as the recurring mascot presenter. Preserve the selected character identity; keep them small, standing near the edge of the frame, and gesturing as they explain.`,
+      primaryCharacterDetails ? `Mascot appearance: ${primaryCharacterDetails}.` : null,
+      propDetails ? `Topic-related scene details: ${propDetails}.` : null,
+    ]).join(" ");
 
     return {
       mode: autoReviewCharacterMode,
-      gender: isVisualEntertainment ? "auto" : autoReviewCharacterGender,
-      genderLabel: isVisualEntertainment ? "Auto" : genderLabel,
-      age: isVisualEntertainment ? "auto" : autoReviewCharacterAge,
-      ageLabel: isVisualEntertainment ? "Auto" : ageLabel,
-      appearance: isVisualEntertainment ? "auto" : autoReviewCharacterAppearance,
-      appearanceLabel: isVisualEntertainment ? "Auto" : appearanceLabel,
-      role: isVisualEntertainment ? "auto" : autoReviewCharacterRole,
-      roleLabel: isVisualEntertainment ? "Auto" : roleLabel,
-      style: isVisualEntertainment ? "auto" : autoReviewCharacterStyle,
-      styleLabel: isVisualEntertainment ? "Auto" : styleLabel,
+      gender: isVisualEntertainment || isDocumentaryVisualExplainer ? "auto" : autoReviewCharacterGender,
+      genderLabel: isVisualEntertainment || isDocumentaryVisualExplainer ? "Auto" : genderLabel,
+      age: isVisualEntertainment || isDocumentaryVisualExplainer ? "auto" : autoReviewCharacterAge,
+      ageLabel: isVisualEntertainment || isDocumentaryVisualExplainer ? "Auto" : ageLabel,
+      appearance: isVisualEntertainment || isDocumentaryVisualExplainer ? "auto" : autoReviewCharacterAppearance,
+      appearanceLabel: isVisualEntertainment || isDocumentaryVisualExplainer ? "Auto" : appearanceLabel,
+      role: isVisualEntertainment || isDocumentaryVisualExplainer ? "auto" : autoReviewCharacterRole,
+      roleLabel: isVisualEntertainment || isDocumentaryVisualExplainer ? "Auto" : roleLabel,
+      style: isVisualEntertainment || isDocumentaryVisualExplainer ? "auto" : autoReviewCharacterStyle,
+      styleLabel: isVisualEntertainment || isDocumentaryVisualExplainer ? "Auto" : styleLabel,
       ...(primaryCharacterDetails ? { primaryCharacterDetails } : {}),
       ...(secondaryCharacterDetails ? { secondaryCharacterDetails } : {}),
       ...(propDetails ? { propDetails } : {}),
       summary:
-        autoReviewCharacterMode === "product_only"
+        isDocumentaryVisualExplainer
+          ? documentaryMascotSummary
+          : autoReviewCharacterMode === "product_only"
           ? isVisualEntertainment
             ? "Do not create a recurring character; tell the story through the setting, objects, and visual events."
             : "Product-only review. Do not generate a visible person."
@@ -5922,6 +6166,7 @@ export default function MarketplaceCaptureProductDetail() {
     autoReviewCharacterRole,
     autoReviewCharacterStyle,
     autoReviewContentMode,
+    documentaryMascotName,
     autoReviewPrimaryCharacterDetails,
     autoReviewPropDetails,
     autoReviewSecondaryCharacterDetails,
@@ -6363,7 +6608,11 @@ export default function MarketplaceCaptureProductDetail() {
         ? []
         : (compactStringList([
             "product",
-            autoReviewCharacterMode === "described_character" ||
+            autoReviewContentMode === "documentary_visual_explainer"
+              ? autoReviewCharacterMode === "uploaded_reference"
+                ? "character"
+                : null
+              : autoReviewCharacterMode === "described_character" ||
             autoReviewCharacterMode === "uploaded_reference"
               ? "character"
               : null,
@@ -6422,24 +6671,23 @@ export default function MarketplaceCaptureProductDetail() {
         requiredRoles,
         contentMode: autoReviewContentMode,
         ...(autoReviewContentMode === "tips_knowledge_commerce"
-          ? {
-              tipsKnowledge: autoReviewTipsKnowledgeConfig,
-              ...(typeof autoStoryboardOverrides.targetAudience === "string" &&
-              autoStoryboardOverrides.targetAudience.trim()
-                ? { targetAudience: autoStoryboardOverrides.targetAudience.trim() }
-                : {}),
-            }
+          ? { tipsKnowledge: autoReviewTipsKnowledgeConfig }
           : {}),
-        ...(autoReviewContentMode !== "visual_entertainment" && autoReviewFormat
+        ...(["tips_knowledge_commerce", "documentary_visual_explainer"].includes(autoReviewContentMode) &&
+        typeof autoStoryboardOverrides.targetAudience === "string" &&
+        autoStoryboardOverrides.targetAudience.trim()
+          ? { targetAudience: autoStoryboardOverrides.targetAudience.trim() }
+          : {}),
+        ...(!["visual_entertainment", "documentary_visual_explainer"].includes(autoReviewContentMode) && autoReviewFormat
           ? { reviewFormat: autoReviewFormat }
           : {}),
-        ...(autoReviewContentMode !== "visual_entertainment" && autoReviewTone
+        ...(!["visual_entertainment", "documentary_visual_explainer"].includes(autoReviewContentMode) && autoReviewTone
           ? { reviewTone: autoReviewTone }
           : {}),
         ...(emotionalDirectionForAnchors
           ? { emotionalDirection: emotionalDirectionForAnchors }
           : {}),
-        ...(autoReviewContentMode !== "visual_entertainment" &&
+        ...(!["visual_entertainment", "documentary_visual_explainer"].includes(autoReviewContentMode) &&
         autoReviewStorytellingStructure
           ? { storytellingStructure: autoReviewStorytellingStructure }
           : {}),
@@ -6654,7 +6902,9 @@ export default function MarketplaceCaptureProductDetail() {
   // user explicitly picked.
   async function startAutoStoryboardReview(
     additionalIdeaGuidance?: string,
-    selectedStoryIdea?: VisualEntertainmentGeneratedIdea
+    selectedStoryIdea?:
+      | VisualEntertainmentGeneratedIdea
+      | DocumentaryVisualExplainerGeneratedIdea
   ) {
     if (!productId || !autoStoryboardPlan) return;
     if (
@@ -6671,7 +6921,7 @@ export default function MarketplaceCaptureProductDetail() {
       return;
     }
     if (
-      autoReviewContentMode !== "visual_entertainment" &&
+      !["visual_entertainment", "documentary_visual_explainer"].includes(autoReviewContentMode) &&
       autoReviewFormat === "drama_tie_in"
     ) {
       if (
@@ -6722,13 +6972,28 @@ export default function MarketplaceCaptureProductDetail() {
       toast.error("กรุณาเลือก MCP account สำหรับโมเดลนี้ก่อนเริ่มงาน");
       return;
     }
-    const selectedStoryIdeaValues = selectedStoryIdea
-      ? getVisualEntertainmentIdeaSelection(selectedStoryIdea, isThaiLocale)
+    const visualEntertainmentSelectedStoryIdea =
+      selectedStoryIdea && "storySpark" in selectedStoryIdea
+        ? selectedStoryIdea
+        : undefined;
+    const documentarySelectedStoryIdea =
+      selectedStoryIdea && "knowledgeFormat" in selectedStoryIdea
+        ? selectedStoryIdea
+        : undefined;
+    const selectedStoryIdeaValues = visualEntertainmentSelectedStoryIdea
+      ? getVisualEntertainmentIdeaSelection(
+          visualEntertainmentSelectedStoryIdea,
+          isThaiLocale
+        )
       : undefined;
     const selectedVisualEntertainmentIdea =
       isAutoReviewJobSetupRoute &&
-      autoReviewContentMode === "visual_entertainment" &&
-      (Boolean(selectedStoryIdea) || Boolean(visualEntertainmentSelectedIdeaId));
+      ((autoReviewContentMode === "visual_entertainment" &&
+        (Boolean(visualEntertainmentSelectedStoryIdea) ||
+          Boolean(visualEntertainmentSelectedIdeaId))) ||
+        (autoReviewContentMode === "documentary_visual_explainer" &&
+          (Boolean(documentarySelectedStoryIdea) ||
+            Boolean(documentaryVisualExplainerSelectedIdeaId))));
     if (
       !selectedVisualEntertainmentIdea &&
       autoStoryboardPlan.primaryAction.actionId ===
@@ -6778,6 +7043,10 @@ export default function MarketplaceCaptureProductDetail() {
       title: isAutoReviewJobSetupRoute
         ? autoReviewContentMode === "tips_knowledge_commerce"
           ? `เริ่มสร้างหัวข้อ Tips & Knowledge ${tipsTopicCount} แบบ?`
+          : autoReviewContentMode === "documentary_visual_explainer"
+            ? documentarySelectedStoryIdea
+              ? "ยืนยันใช้ไอเดียสารคดีนี้และสร้างภาพอธิบายต่อ?"
+              : "ค้นคว้าและเสนอไอเดีย Documentary & Visual Explainer 3 แบบ?"
           : autoReviewContentMode === "visual_entertainment"
             ? selectedVisualEntertainmentIdea
               ? "ยืนยันใช้ไอเดียนี้และร่างเรื่องต่อ?"
@@ -6789,6 +7058,11 @@ export default function MarketplaceCaptureProductDetail() {
       description: isAutoReviewJobSetupRoute
         ? autoReviewContentMode === "tips_knowledge_commerce"
           ? `ระบบจะคิดหัวข้อความรู้ที่สัมพันธ์กับสินค้าที่เลือก ${tipsTopicCount} แบบ คุณเลือกหัวข้อก่อนสร้าง Storyboard ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ`
+          : autoReviewContentMode === "documentary_visual_explainer"
+            ? documentarySelectedStoryIdea ||
+              documentaryVisualExplainerSelectedIdeaId
+              ? "ระบบจะยึดข้อมูลและแหล่งอ้างอิงของไอเดียที่เลือก แล้วสร้าง Storyboard ซึ่งภาพหลักอธิบายเนื้อหา พร้อม mascot ตัวเล็กยืนบรรยาย"
+              : "ระบบจะค้นคว้าหัวข้อจาก Knowledge Format ที่เลือกและแสดงแหล่งอ้างอิงก่อนเริ่มสร้าง Storyboard"
           : autoReviewContentMode === "visual_entertainment"
             ? selectedVisualEntertainmentIdea
               ? "ระบบจะใช้ไอเดียนี้เป็นเรื่องหลัก แล้วทำงานต่ออัตโนมัติจนได้ภาพ Storyboard และ Prompt วิดีโอครบทุกช็อต โดยหยุดก่อนสร้างคลิปจริง"
@@ -6825,7 +7099,33 @@ export default function MarketplaceCaptureProductDetail() {
         : "ส่งคำสั่งเริ่ม Auto Storyboard Review แล้ว กำลังรอ backend สร้าง run ใหม่"
     );
     void autoReviewRuns.refetch();
-    const submittedIdeaGuidance = buildAutoReviewIdeaGuidance({
+    const selectedDocumentaryMascot = autoReviewCharacterCastPayload.find(
+      member => member.characterName === documentaryMascotName
+    );
+    const submittedIdeaGuidance =
+      autoReviewContentMode === "documentary_visual_explainer"
+        ? [
+            documentarySelectedStoryIdea
+              ? buildDocumentaryIdeaGuidance(
+                  documentarySelectedStoryIdea,
+                  documentaryMascotName,
+                  isThaiLocale,
+                  selectedDocumentaryMascot?.descriptor,
+                  documentaryVisualExplainerResearchScope
+                )
+              : documentaryVisualExplainerSelectedIdeaGuidance,
+            additionalIdeaGuidance?.trim(),
+            !documentarySelectedStoryIdea && documentaryVisualExplainerTopic.trim()
+              ? `User topic/question: ${documentaryVisualExplainerTopic.trim()}`
+              : "",
+            !documentarySelectedStoryIdea && documentaryVisualExplainerResearchScope.trim()
+              ? `Research context: ${documentaryVisualExplainerResearchScope.trim().slice(0, 500)}`
+              : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n")
+            .slice(0, 4000)
+        : buildAutoReviewIdeaGuidance({
       additionalIdeaGuidance,
       contentMode: autoReviewContentMode,
       topic:
@@ -7095,6 +7395,77 @@ export default function MarketplaceCaptureProductDetail() {
     },
     [isThaiLocale, startAutoStoryboardReview]
   );
+
+  const requestFreshDocumentaryVisualExplainerIdeas = useCallback(() => {
+    const requestId = `${Date.now().toString(36)}-${Math.random()
+      .toString(36)
+      .slice(2, 14)}`;
+    const selectedMascot = autoReviewCharacterCastPayload.find(
+      member => member.characterName === documentaryMascotName
+    );
+    generateDocumentaryVisualExplainerIdeasMutation.mutate({
+      requestId,
+      language: autoReviewLanguagePlan.summaryLanguage,
+      topic: documentaryVisualExplainerTopic.trim(),
+      researchScope: documentaryVisualExplainerResearchScope.trim(),
+      knowledgeFormats: documentaryVisualExplainerFormats,
+      knowledgeDomains: documentaryVisualExplainerDomains,
+      priorIdeaTitles: documentaryVisualExplainerIdeaHistory.slice(-24),
+      mascot: selectedMascot
+        ? {
+            name: selectedMascot.characterName,
+            ...(selectedMascot.descriptor
+              ? { descriptor: selectedMascot.descriptor }
+              : {}),
+          }
+        : null,
+    });
+  }, [
+    autoReviewCharacterCastPayload,
+    autoReviewLanguagePlan.summaryLanguage,
+    documentaryMascotName,
+    documentaryVisualExplainerDomains,
+    documentaryVisualExplainerFormats,
+    documentaryVisualExplainerIdeaHistory,
+    documentaryVisualExplainerTopic,
+    documentaryVisualExplainerResearchScope,
+    generateDocumentaryVisualExplainerIdeasMutation,
+  ]);
+
+  const selectDocumentaryVisualExplainerIdea = useCallback(
+    (idea: DocumentaryVisualExplainerGeneratedIdea) => {
+      setDocumentaryVisualExplainerTopic(`${idea.title}\n\n${idea.summary}`.slice(0, 1200));
+      setDocumentaryVisualExplainerResearchScope(idea.researchScope);
+      setDocumentaryVisualExplainerFormats([idea.knowledgeFormat]);
+      setDocumentaryVisualExplainerDomains([idea.knowledgeDomain]);
+      setDocumentaryVisualExplainerSelectedIdeaGuidance(
+        buildDocumentaryIdeaGuidance(
+          idea,
+          documentaryMascotName,
+          isThaiLocale,
+          autoReviewCharacterCastPayload.find(
+            member => member.characterName === documentaryMascotName
+          )?.descriptor,
+          documentaryVisualExplainerResearchScope
+        )
+      );
+      setDocumentaryVisualExplainerSelectedIdeaId(idea.ideaId);
+      toast.success(
+        isThaiLocale
+          ? "เลือกไอเดียแล้ว ระบบจะยึดแหล่งอ้างอิงและภาพประกอบตามหัวข้อนี้"
+          : "Idea selected. The storyboard will follow its sources and visual explanation."
+      );
+      void startAutoStoryboardReview(undefined, idea);
+    },
+    [
+      autoReviewCharacterCastPayload,
+      documentaryMascotName,
+      documentaryVisualExplainerResearchScope,
+      isThaiLocale,
+      startAutoStoryboardReview,
+    ]
+  );
+
   // Feature 136 (section 11, §6.8) — multi-angle product reference picker +
   // capacity meter + evidence review. `autoReviewProductAngleLabels` /
   // `setAutoReviewProductAngleLabels` (section 02) stay the single source
@@ -7350,24 +7721,35 @@ export default function MarketplaceCaptureProductDetail() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-slate-900">
-            {autoReviewContentMode === "visual_entertainment"
+            {autoReviewContentMode === "documentary_visual_explainer"
+              ? "Mascot ผู้บรรยาย"
+              : autoReviewContentMode === "visual_entertainment"
               ? "ตัวละครและนักแสดง"
               : "Character / Presenter"}
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            {autoReviewContentMode === "visual_entertainment"
+            {autoReviewContentMode === "documentary_visual_explainer"
+              ? "ให้ AI สร้าง mascot หรือเลือกตัวละครอ้างอิงเพื่อยืนบรรยายความรู้"
+              : autoReviewContentMode === "visual_entertainment"
               ? "ใช้ตัวละครจาก Drama Universe อัปโหลดภาพ หรือให้ AI คิดตัวละครที่เหมาะกับเรื่อง"
               : "เลือกแบบตัวละครด้วยช้อย เพื่อลดการพิมพ์และคุมภาพให้ตรง intent"}
           </p>
         </div>
         <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700">
-          {autoReviewContentMode === "visual_entertainment"
+          {autoReviewContentMode === "documentary_visual_explainer"
+            ? documentaryMascotName === "auto"
+              ? "AI สร้าง mascot"
+              : documentaryMascotName
+            : autoReviewContentMode === "visual_entertainment"
             ? VISUAL_ENTERTAINMENT_CHARACTER_MODE_COPY[autoReviewCharacterMode]?.label ?? autoReviewCharacterMode
             : selectedCharacterMode?.label ?? autoReviewCharacterMode}
         </span>
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {AUTO_REVIEW_CHARACTER_MODES.map(option => (
+        {AUTO_REVIEW_CHARACTER_MODES.filter(option =>
+          autoReviewContentMode !== "documentary_visual_explainer" ||
+          ["described_character", "uploaded_reference"].includes(option.id)
+        ).map(option => (
           <button
             key={option.id}
             type="button"
@@ -7851,12 +8233,18 @@ export default function MarketplaceCaptureProductDetail() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-slate-900">
-            {autoReviewContentMode === "visual_entertainment"
+            {autoReviewContentMode === "documentary_visual_explainer"
+              ? documentaryVisualExplainerCopy.title
+              : autoReviewContentMode === "visual_entertainment"
               ? visualEntertainmentCopy.panelTitle
               : "อารมณ์และโครงเรื่อง"}
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-500">
-            {autoReviewContentMode === "visual_entertainment"
+            {autoReviewContentMode === "documentary_visual_explainer"
+              ? isThaiLocale
+                ? "เลือกหัวข้อ ความรู้ และวิธีแสดงภาพ พร้อมคง mascot ตัวเล็กเป็นผู้บรรยาย"
+                : "Choose the knowledge topic and visual explanation; keep the mascot as a small presenter."
+              : autoReviewContentMode === "visual_entertainment"
               ? visualEntertainmentCopy.panelDescription
               : "เลือกรูปแบบการเล่าแยกจาก tone การพูด แล้วกำหนดโครงเรื่องให้ตรงเจตนา"}
           </p>
@@ -7864,7 +8252,11 @@ export default function MarketplaceCaptureProductDetail() {
         <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-700">
           {[
             `${autoReviewContentMode === "visual_entertainment" ? visualEntertainmentCopy.contentModeLabel : "โหมดเนื้อหา"}: ${selectedAutoReviewContentMode}`,
-            autoReviewContentMode === "visual_entertainment"
+            autoReviewContentMode === "documentary_visual_explainer"
+              ? isThaiLocale
+                ? "สารคดีความรู้"
+                : "Documentary explainer"
+              : autoReviewContentMode === "visual_entertainment"
               ? `${visualEntertainmentCopy.formatSummaryLabel}: ${visualEntertainmentSelectedFormats.length > 0
                 ? isThaiLocale
                   ? `${visualEntertainmentSelectedFormats.length} แนวทาง`
@@ -7873,7 +8265,9 @@ export default function MarketplaceCaptureProductDetail() {
                   ? "ให้ AI เลือกหรือคิดขึ้นใหม่"
                   : "AI chooses or invents"}`
               : selectedReviewFormat?.label || "รีวิวทั่วไป",
-            autoReviewContentMode === "visual_entertainment"
+            autoReviewContentMode === "documentary_visual_explainer"
+              ? selectedEmotionLabel || "Auto"
+              : autoReviewContentMode === "visual_entertainment"
               ? `${visualEntertainmentCopy.emotionSummaryLabel}: ${selectedEmotionLabel || visualEntertainmentCopy.auto}`
               : selectedEmotionLabel || selectedReviewTone?.label || "Auto",
             ...(autoReviewContentMode === "visual_entertainment" &&
@@ -7882,7 +8276,7 @@ export default function MarketplaceCaptureProductDetail() {
                 ? `${visualEntertainmentSelectedDynamics.length} แนวทาง`
                 : `${visualEntertainmentSelectedDynamics.length} ${visualEntertainmentSelectedDynamics.length === 1 ? "dynamic" : "dynamics"} selected`}`]
               : []),
-            ...(autoReviewContentMode === "visual_entertainment"
+            ...(["visual_entertainment", "documentary_visual_explainer"].includes(autoReviewContentMode)
               ? []
               : [selectedStorytellingStructure?.label || "Auto"]),
           ].join(" / ")}
@@ -8034,6 +8428,173 @@ export default function MarketplaceCaptureProductDetail() {
               </Text>
             </VStack>
           </Card>
+        ) : autoReviewContentMode === "documentary_visual_explainer" ? (
+          <Card variant="cyan" padding={3}>
+            <VStack gap={3}>
+              <TextArea
+                label={documentaryVisualExplainerCopy.topicLabel}
+                description={documentaryVisualExplainerCopy.topicDescription}
+                placeholder={documentaryVisualExplainerCopy.topicPlaceholder}
+                value={documentaryVisualExplainerTopic}
+                onChange={value => setDocumentaryVisualExplainerTopic(value)}
+                rows={3}
+                maxLength={1200}
+              />
+              <TextArea
+                label={documentaryVisualExplainerCopy.researchScopeLabel}
+                description={documentaryVisualExplainerCopy.researchScopeDescription}
+                placeholder={documentaryVisualExplainerCopy.researchScopePlaceholder}
+                value={documentaryVisualExplainerResearchScope}
+                onChange={value => setDocumentaryVisualExplainerResearchScope(value)}
+                rows={2}
+                maxLength={500}
+              />
+              <Text type="label">{documentaryVisualExplainerCopy.formatHeading}</Text>
+              <Grid columns={{ minWidth: 220, max: 3 }} gap={2}>
+                {DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_FORMATS.map(format => (
+                  <CheckboxInput
+                    key={format.id}
+                    label={isThaiLocale ? format.labelTh : format.label}
+                    size="sm"
+                    value={documentaryVisualExplainerFormats.includes(format.id)}
+                    onChange={checked =>
+                      setDocumentaryVisualExplainerFormats(current =>
+                        checked
+                          ? current.includes(format.id)
+                            ? current
+                            : [...current, format.id]
+                          : current.filter(item => item !== format.id)
+                      )
+                    }
+                  />
+                ))}
+              </Grid>
+              <Text type="label">{documentaryVisualExplainerCopy.domainHeading}</Text>
+              <Grid columns={{ minWidth: 220, max: 3 }} gap={2}>
+                {DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_DOMAINS.map(domain => (
+                  <CheckboxInput
+                    key={domain.id}
+                    label={isThaiLocale ? domain.labelTh : domain.label}
+                    size="sm"
+                    value={documentaryVisualExplainerDomains.includes(domain.id)}
+                    onChange={checked =>
+                      setDocumentaryVisualExplainerDomains(current =>
+                        checked
+                          ? current.includes(domain.id)
+                            ? current
+                            : [...current, domain.id]
+                          : current.filter(item => item !== domain.id)
+                      )
+                    }
+                  />
+                ))}
+              </Grid>
+              <Selector
+                label={documentaryVisualExplainerCopy.mascotLabel}
+                description={documentaryVisualExplainerCopy.mascotHelp}
+                value={documentaryMascotName}
+                options={[
+                  {
+                    value: "auto",
+                    label: documentaryVisualExplainerCopy.mascotAuto,
+                  },
+                  ...autoReviewCharacterCastPayload.map(member => ({
+                    value: member.characterName,
+                    label: member.characterName,
+                  })),
+                ]}
+                onChange={setDocumentaryMascotName}
+              />
+              {documentaryVisualExplainerIdeas.length > 0 ? (
+                <VStack gap={2}>
+                  <Text type="label">
+                    {isThaiLocale
+                      ? "เลือกไอเดียที่ค้นคว้าพร้อมแหล่งอ้างอิง"
+                      : "Choose a researched idea with its sources"}
+                  </Text>
+                  <Grid columns={{ minWidth: 260, max: 3 }} gap={2}>
+                    {documentaryVisualExplainerIdeas.map(idea => {
+                      const isSelected =
+                        documentaryVisualExplainerSelectedIdeaId === idea.ideaId;
+                      return (
+                        <Card
+                          key={idea.ideaId}
+                          variant={isSelected ? "green" : "neutral"}
+                          padding={2}
+                        >
+                          <VStack gap={2}>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="h-full w-full whitespace-normal text-left"
+                              aria-pressed={isSelected}
+                              onClick={() =>
+                                selectDocumentaryVisualExplainerIdea(idea)
+                              }
+                              data-testid="documentary-visual-explainer-idea-option"
+                            >
+                              <VStack gap={2}>
+                                <Text type="label">{idea.title}</Text>
+                                <Text type="supporting">
+                                  {getDocumentaryKnowledgeFormatLabel(
+                                    idea.knowledgeFormat,
+                                    isThaiLocale ? "th" : "en"
+                                  )}
+                                </Text>
+                                <Text type="supporting">
+                                  {getDocumentaryKnowledgeDomainLabel(
+                                    idea.knowledgeDomain,
+                                    isThaiLocale ? "th" : "en"
+                                  )}
+                                </Text>
+                                <Text type="body">{idea.summary}</Text>
+                                {idea.keyFacts.map((fact, index) => (
+                                  <Text key={`${idea.ideaId}-fact-${index}`} type="supporting">
+                                    • {fact.text} [{fact.sourceIds.join(", ")}]
+                                  </Text>
+                                ))}
+                                <Text type="supporting">
+                                  {idea.visualApproach}
+                                </Text>
+                                <Text type="supporting">
+                                  Mascot {idea.mascotName}: {idea.mascotDescription} · {idea.mascotRole}
+                                </Text>
+                                <Text type="supporting">{idea.viewerHook}</Text>
+                              </VStack>
+                            </Button>
+                            <Text type="label">
+                              {documentaryVisualExplainerCopy.sourceLabel}
+                            </Text>
+                            {idea.sources.map((source, index) => (
+                              <Text
+                                key={`${idea.ideaId}-source-${index}`}
+                                type="supporting"
+                              >
+                                <a
+                                  href={source.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  [{source.sourceId}] {source.title} · {source.publisher}
+                                </a>
+                                <br />
+                                {source.supports}
+                              </Text>
+                            ))}
+                          </VStack>
+                        </Card>
+                      );
+                    })}
+                  </Grid>
+                </VStack>
+              ) : null}
+              <Text type="supporting">
+                {isThaiLocale
+                  ? "ระบบค้นข้อมูลจากเว็บและแสดงแหล่งอ้างอิงก่อนใช้ไอเดียสร้างภาพ ภาพแต่ละช็อตจะอธิบายหัวข้อ ส่วน mascot ยืนบรรยายขนาดเล็กโดยไม่บังเนื้อหา"
+                  : "The AI researches the web and shows sources before you use an idea. Each shot explains the topic while the small standing mascot narrates without covering it."}
+              </Text>
+            </VStack>
+          </Card>
         ) : (
           <>
             {renderCharacterChoiceGroup(
@@ -8078,7 +8639,13 @@ export default function MarketplaceCaptureProductDetail() {
           onContentModeChange={value => {
             setAutoReviewContentMode(value);
             if (
-              value === "visual_entertainment" &&
+              value === "documentary_visual_explainer" &&
+              ["hands_only", "product_only"].includes(autoReviewCharacterMode)
+            ) {
+              setAutoReviewCharacterMode("described_character");
+            }
+            if (
+                ["visual_entertainment", "documentary_visual_explainer"].includes(value) &&
               autoReviewCharacterMode === "uploaded_reference" &&
               !characterAnchorUrl &&
               autoReviewCharacterCast.length === 0
@@ -8086,7 +8653,7 @@ export default function MarketplaceCaptureProductDetail() {
               setAutoReviewCharacterMode("described_character");
             }
             if (
-              ["product_inspired", "visual_entertainment"].includes(value) &&
+              ["product_inspired", "visual_entertainment", "documentary_visual_explainer"].includes(value) &&
               autoReviewTone === MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_TONE
             ) {
               setAutoReviewTone("");
@@ -8143,7 +8710,7 @@ export default function MarketplaceCaptureProductDetail() {
           }}
           onConfigChange={setAutoReviewEmotionalDirection}
         />
-        {autoReviewContentMode !== "visual_entertainment" ? (
+        {!['visual_entertainment', 'documentary_visual_explainer'].includes(autoReviewContentMode) ? (
           <>
             {renderCharacterChoiceGroup(
               "โครงสร้างการเล่าเรื่อง",
@@ -8162,7 +8729,9 @@ export default function MarketplaceCaptureProductDetail() {
             </p>
           </>
         ) : null}
-        {(autoReviewContentMode === "visual_entertainment"
+        {(autoReviewContentMode === "documentary_visual_explainer"
+          ? []
+          : autoReviewContentMode === "visual_entertainment"
           ? AUTO_REVIEW_CREATIVE_PRESET_GROUPS.filter(group =>
               VISUAL_ENTERTAINMENT_PRESET_FAMILIES.has(group.family)
             ).map(group => ({
@@ -8220,7 +8789,7 @@ export default function MarketplaceCaptureProductDetail() {
         ) : null}
         {isAutoReviewJobSetupRoute &&
         !isProductlessAutoReview &&
-        autoReviewContentMode !== "visual_entertainment" &&
+        !["visual_entertainment", "documentary_visual_explainer"].includes(autoReviewContentMode) &&
         creativeMode !== "legacy" ? (
           <Selector
             label="รูปแบบการนำเสนอสินค้า"
@@ -8240,7 +8809,7 @@ export default function MarketplaceCaptureProductDetail() {
             onChange={setAllowBasicVideoFallback}
           />
         ) : null}
-        {autoReviewContentMode !== "visual_entertainment" ? (
+        {!['visual_entertainment', 'documentary_visual_explainer'].includes(autoReviewContentMode) ? (
           <CheckboxInput
             label="ไม่ใส่โปรโมชัน ราคา หรือของแถมในไอเดียและเนื้อหารีวิว"
             description={
@@ -8457,21 +9026,44 @@ export default function MarketplaceCaptureProductDetail() {
               onStart={startAutoStoryboardReview}
               visualEntertainmentIdeaGeneration={
                 isAutoReviewJobSetupRoute &&
-                autoReviewContentMode === "visual_entertainment"
+                [
+                  "visual_entertainment",
+                  "documentary_visual_explainer",
+                ].includes(autoReviewContentMode)
               }
               generatingVisualEntertainmentIdeas={
-                generateVisualEntertainmentIdeasMutation.isPending
+                generateVisualEntertainmentIdeasMutation.isPending ||
+                generateDocumentaryVisualExplainerIdeasMutation.isPending
               }
               onGenerateVisualEntertainmentIdeas={
-                requestFreshVisualEntertainmentIdeas
+                autoReviewContentMode === "documentary_visual_explainer"
+                  ? requestFreshDocumentaryVisualExplainerIdeas
+                  : requestFreshVisualEntertainmentIdeas
+              }
+              ideaGenerationCopy={
+                autoReviewContentMode === "documentary_visual_explainer"
+                  ? {
+                      generateLabel: documentaryVisualExplainerCopy.generateLabel,
+                      generatingLabel: isThaiLocale
+                        ? "กำลังค้นคว้าหัวข้อและสร้างไอเดีย..."
+                        : "Researching topics and generating ideas...",
+                      purpose: isThaiLocale
+                        ? "ระบบใช้ skill สารคดีค้นคว้าจากเว็บและแนบแหล่งอ้างอิง ก่อนคุณเลือกไอเดียไปทำภาพอธิบาย"
+                        : "The documentary skill researches the web and cites sources before you choose an idea for visual explanation.",
+                      selectedLabel: documentaryVisualExplainerCopy.selectedLabel,
+                    }
+                  : undefined
               }
               onUseStandard={() => setAutoReviewLaunchMode("standard_order")}
               showStandardAction={!isAutoReviewJobSetupRoute}
               workbenchMode={isAutoReviewJobSetupRoute}
               selectedVisualEntertainmentIdea={Boolean(
                 isAutoReviewJobSetupRoute &&
-                  autoReviewContentMode === "visual_entertainment" &&
-                  visualEntertainmentSelectedIdeaId
+                  ((autoReviewContentMode === "visual_entertainment" &&
+                    visualEntertainmentSelectedIdeaId) ||
+                    (autoReviewContentMode ===
+                      "documentary_visual_explainer" &&
+                      documentaryVisualExplainerSelectedIdeaId))
               )}
               hasSelectedMinorCharacter={autoReviewHasSelectedMinorCharacter}
               showActiveRunStatus={!isAutoReviewJobSetupRoute}

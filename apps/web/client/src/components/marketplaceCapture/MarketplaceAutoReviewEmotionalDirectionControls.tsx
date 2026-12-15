@@ -59,6 +59,11 @@ const contentModeOptions = [
     th: "บันเทิงด้วยภาพและหนังสั้น",
     en: "Visual Entertainment & Cinematic Shorts",
   },
+  {
+    value: "documentary_visual_explainer",
+    th: "สารคดีและภาพอธิบายความรู้",
+    en: "Documentary & Visual Explainer",
+  },
 ];
 
 const tipsSubtoneOptions = [
@@ -263,6 +268,8 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
   const isProductInspired = contentMode === "product_inspired";
   const isTipsKnowledge = contentMode === "tips_knowledge_commerce";
   const isVisualEntertainment = contentMode === "visual_entertainment";
+  const isDocumentaryVisualExplainer =
+    contentMode === "documentary_visual_explainer";
   const selectedLabel = getMarketplaceAutoReviewEmotionDisplayLabel(
     primaryValue,
     contentMode,
@@ -277,7 +284,7 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
     visualEntertainmentEmotionOptionsFor(locale);
   const visibleEmotionOptions = isVisualEntertainment
     ? visualEntertainmentEmotionOptions
-    : isProductInspired
+    : isProductInspired || isDocumentaryVisualExplainer
     ? emotionOptions
         .map(section => {
           const options = section.options.filter(
@@ -379,6 +386,13 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
             : "Create a short story from characters and events. Let AI choose the format, visual and audio pacing, and storytelling approach. Do not use a product-review structure or force sales dialogue or rapid cuts."}
         </Text>
       ) : null}
+      {isDocumentaryVisualExplainer ? (
+        <Text type="supporting">
+          {isThaiLocale
+            ? "ค้นคว้าหัวข้อความรู้พร้อมแหล่งอ้างอิง แล้วเล่าด้วยภาพที่อธิบายเนื้อหาจริง พร้อม mascot ตัวเล็กเป็นผู้บรรยายในฉาก"
+            : "Research source-backed topics and explain them with content-matched visuals, alongside a small mascot presenter."}
+        </Text>
+      ) : null}
       <Selector
         label={isVisualEntertainment
           ? isThaiLocale ? "โทนอารมณ์ของเรื่อง (ไม่บังคับ)" : "Story emotion (optional)"
@@ -406,12 +420,12 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
             : isThaiLocale
               ? "ให้ AI เลือกอารมณ์ตามตัวละครและเหตุการณ์ แล้วปรับเปลี่ยนได้ตามเรื่อง"
               : "Let AI choose an emotion for the characters and events, then adapt it as the story unfolds."
-          : isProductInspired
+          : isProductInspired || isDocumentaryVisualExplainer
           ? selected
             ? `ใช้โทน “${selectedLabel}” กับเนื้อหาและตัวละคร โดยคงแนวทางการเล่าโดยไม่บังคับขายสินค้า`
             : "ระบบเลือกอารมณ์ให้เข้ากับเรื่อง โดยคง Content mode แยกจากโทนการพูด"
           : selected?.description ?? "ระบบจะใช้โทนเดิมหรือเลือกแนวทางตามข้อมูลสินค้าที่มี"}
-        {!isProductInspired && !isVisualEntertainment && selected
+        {!isProductInspired && !isDocumentaryVisualExplainer && !isVisualEntertainment && selected
           ? " · ตัวอย่างแนวทาง: ‘จุดนี้น่าสนใจตรงที่ [คุณสมบัติที่ระบุไว้]’"
           : ""}
       </Text>

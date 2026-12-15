@@ -42,7 +42,8 @@ export type MarketplaceAutoReviewContentMode =
   | "product_review"
   | "product_inspired"
   | "tips_knowledge_commerce"
-  | "visual_entertainment";
+  | "visual_entertainment"
+  | "documentary_visual_explainer";
 
 export const MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS: ReadonlyArray<{
   title: string;
@@ -201,7 +202,8 @@ export function normalizeMarketplaceAutoReviewContentMode(
   return value === "product_review" ||
     value === "product_inspired" ||
     value === "tips_knowledge_commerce" ||
-    value === "visual_entertainment"
+    value === "visual_entertainment" ||
+    value === "documentary_visual_explainer"
     ? value
     : undefined;
 }

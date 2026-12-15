@@ -761,6 +761,15 @@ function normalizeResponsesApiResponseToChatCompletion(rawData: any, requestedMo
       total_tokens: totalTokens,
       ...(rawData?.usage?.cost !== undefined ? { cost: rawData.usage.cost } : {}),
     },
+    // Preserve only native search result metadata for downstream citation
+    // extraction; the full Responses payload can be large and duplicates the
+    // assistant text already normalized above.
+    webSearchOutput: Array.isArray(rawData?.output)
+      ? rawData.output.filter((item: unknown) =>
+          item && typeof item === "object" &&
+          (item as Record<string, unknown>).type === "web_search_call"
+        )
+      : [],
   };
 }
 
@@ -1124,6 +1133,15 @@ export async function executeWithFallback(params: {
             ...(params.temperature != null ? { temperature: params.temperature } : {}),
             ...(params.enableThinking && !isOpenRouter ? { reasoning: { effort: "high" } } : {}),
             ...(openRouterReasoning ? { reasoning: openRouterReasoning.reasoning } : {}),
+            ...(Array.isArray(params.extraBodyParams?.tools)
+              ? { tools: params.extraBodyParams.tools }
+              : {}),
+            ...(params.extraBodyParams?.tool_choice !== undefined
+              ? { tool_choice: params.extraBodyParams.tool_choice }
+              : {}),
+            ...(Array.isArray(params.extraBodyParams?.include)
+              ? { include: params.extraBodyParams.include }
+              : {}),
             ...(() => {
               const incomingText =
                 params.extraBodyParams?.text !== undefined

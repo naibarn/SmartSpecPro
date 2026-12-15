@@ -21,7 +21,12 @@ import { executeSkillLlmWithFallback } from "./skillModelFallback";
 import { settleSkillRun } from "./skillRevenueBilling";
 import { loadEnabledLlmModelRows } from "./enabledLlmModels";
 import { selectBestLlmModel } from "./intelligentModelSelector";
-import { buildWebSearchParams, detectProviderFamily } from "./webSearchToolInjector";
+import {
+  buildWebSearchParams,
+  detectProviderFamily,
+  supportsNativeWebSearch,
+} from "./webSearchToolInjector";
+import { extractCitationsFromResponse } from "./citationExtractor";
 import { getProviderForModel } from "./llmRouter";
 
 type MarketplaceInsightAuth = { userId: number; tenantId?: string };
@@ -349,6 +354,9 @@ async function executeMarketplaceJsonLlm(input: {
   systemPrompt: string;
   userPrompt: string;
   requiresWebSearch?: boolean;
+  strictWebSearch?: boolean;
+  maxTokens?: number;
+  billingMetadata?: Record<string, unknown>;
 }) {
   const requirements = {
     supportsJsonMode: true,
@@ -357,12 +365,50 @@ async function executeMarketplaceJsonLlm(input: {
   const rows = await loadEnabledLlmModelRows();
   const modelId = selectBestLlmModel(requirements, rows);
   if (!modelId) {
-    throw new Error(input.requiresWebSearch ? "no_web_search_model_available" : "no_json_model_available");
+    throw new Error(
+      input.requiresWebSearch
+        ? "no_web_search_model_available"
+        : "no_json_model_available"
+    );
   }
-  const provider = modelId ? await getProviderForModel(modelId, { allowFreeModels: false }) : null;
-  const webSearch = input.requiresWebSearch && provider
-    ? buildWebSearchParams(detectProviderFamily(provider.providerName))
-    : { bodyParams: {}, systemPromptSuffix: "" };
+  const provider = modelId
+    ? await getProviderForModel(modelId, { allowFreeModels: false })
+    : null;
+  if (input.strictWebSearch && !provider) {
+    throw new Error("web_search_provider_unavailable");
+  }
+  const providerFamily = provider
+    ? detectProviderFamily(provider.providerName)
+    : null;
+  if (
+    input.strictWebSearch &&
+    providerFamily &&
+    !supportsNativeWebSearch(providerFamily)
+  ) {
+    throw new Error("native_web_search_not_available");
+  }
+  const configuredWebSearch =
+    input.requiresWebSearch && provider
+      ? buildWebSearchParams(
+          providerFamily ?? detectProviderFamily(provider.providerName)
+        )
+      : { bodyParams: {}, systemPromptSuffix: "" };
+  const webSearch =
+    input.strictWebSearch && providerFamily === "openai"
+      ? provider?.apiStyle === "responses"
+        ? {
+            bodyParams: {
+              tools: [{ type: "web_search" }],
+              tool_choice: "required",
+              include: ["web_search_call.action.sources"],
+            },
+            systemPromptSuffix: configuredWebSearch.systemPromptSuffix ?? "",
+          }
+        : {
+            bodyParams: { web_search_options: {} },
+            systemPromptSuffix: configuredWebSearch.systemPromptSuffix ?? "",
+          }
+      : configuredWebSearch;
   const result = await executeSkillLlmWithFallback({
     skillSlug: input.skillSlug,
     userId: input.userId,
@@ -371,12 +417,22 @@ async function executeMarketplaceJsonLlm(input: {
       allowFreeModels: false,
       modelSource: "requirements_match",
       matchedCapabilities: Object.keys(requirements),
+      ...(input.strictWebSearch && provider
+        ? {
+            preferredProviderId: provider.providerId,
+            strictProviderPin: true,
+          }
+        : {}),
     },
-    maxModelAttempts: 3,
+    maxModelAttempts: input.strictWebSearch ? 1 : 3,
+    maxTokens: input.maxTokens,
     temperature: 0,
     extraBodyParams: webSearch.bodyParams,
     messages: [
-      { role: "system", content: `${input.systemPrompt}${webSearch.systemPromptSuffix ?? ""}` },
+      {
+        role: "system",
+        content: `${input.systemPrompt}${webSearch.systemPromptSuffix ?? ""}`,
+      },
       { role: "user", content: input.userPrompt },
     ],
   });
@@ -406,6 +462,7 @@ async function executeMarketplaceJsonLlm(input: {
         inputTokens: result.inputTokens ?? 0,
         outputTokens: result.outputTokens ?? 0,
         providerCostUsd: providerCostUsd ?? null,
+        ...(input.billingMetadata ?? {}),
       },
     });
   } catch (error) {
@@ -418,6 +475,46 @@ async function executeMarketplaceJsonLlm(input: {
     modelId: result.modelId,
     providerName: result.provider?.providerName,
     creditsUsed: settlement.totalCredits,
+    rawData: result.rawData,
+    providerFamily,
+  };
+}
+
+export async function executeMarketplaceStructuredJsonWithWebSearch<T>(input: {
+  userId: number;
+  tenantId: string;
+  skillSlug: string;
+  systemPrompt: string;
+  userPrompt: string;
+  maxTokens?: number;
+  billingMetadata?: Record<string, unknown>;
+  parse: (value: unknown) => T;
+}): Promise<{
+  data: T;
+  modelId: string | null;
+  providerName: string | null;
+  creditsUsed: number;
+  citations: ReturnType<typeof extractCitationsFromResponse>;
+}> {
+  const { parse, ...request } = input;
+  const result = await executeMarketplaceJsonLlm({
+    ...request,
+    requiresWebSearch: true,
+    strictWebSearch: true,
+  });
+  return {
+    data: parse(parseLlmJson(result.content)),
+    modelId: result.modelId ?? null,
+    providerName: result.providerName ?? null,
+    creditsUsed: result.creditsUsed,
+    citations: ["openai", "gemini", "anthropic", "kimi"].includes(
+      String(result.providerFamily)
+    )
+      ? extractCitationsFromResponse(
+          result.rawData,
+          result.providerFamily as "openai" | "gemini" | "anthropic" | "kimi"
+        )
+      : [],
   };
 }
 

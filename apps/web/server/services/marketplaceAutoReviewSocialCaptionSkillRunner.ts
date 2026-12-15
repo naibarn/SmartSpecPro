@@ -74,6 +74,8 @@ export type GenerateMarketplaceSocialCaptionInput = {
     tipsKnowledge?: MarketplaceAutoReviewTipsKnowledgeConfig;
     selectedTopicTitle?: string;
     selectedTopicSummary?: string;
+    knowledgeTopic?: string;
+    keyFacts?: string[];
     storyTitle?: string;
     storySummary?: string;
     storyAngle?: string;
@@ -108,6 +110,9 @@ export type GenerateMarketplaceSocialCaptionInput = {
 export function buildMarketplaceSocialCaptionContentInstruction(
   context: GenerateMarketplaceSocialCaptionInput["contentContext"]
 ): string {
+  if (context?.contentMode === "documentary_visual_explainer") {
+    return " For Documentary & Visual Explainer, the approved topic summary and key facts are the source of truth. Write an engaging educational caption that explains the selected knowledge point in plain language. Do not add new factual claims, statistics, medical advice, or speculation that is not clearly labeled. Keep the product out unless it is explicitly part of the approved explanation; never turn the caption into a sales pitch. Use hashtags for the knowledge topic and intended audience, not unrelated product terms. Preserve any legally required disclosure.";
+  }
   if (context?.contentMode === "visual_entertainment") {
     return " For Visual Entertainment & Cinematic Shorts, the story context is the source of truth and the product is optional background evidence. Write about the plot, characters, visual moment, emotion, reveal, or payoff that makes the clip worth watching. Do not mention the product, its features, or a sales CTA unless it is genuinely central to the selected story and supported by evidence. Make hashtags about the story genre, characters, premise, or series rather than the product. Do not invent story events beyond the supplied story context. Preserve any legally required disclosure. Use only rights-cleared music if music is mentioned.";
   }
@@ -360,7 +365,9 @@ export async function generateMarketplaceSocialCaption(
         ? `One long Facebook story, target ${input.language === "th" ? "900–1600" : "650–1200"} characters, minimum ${storytellingMinimum}, maximum 2000; do not pad with unsupported product claims.`
         : "One ready-to-post caption, max 2000 characters.",
       hashtags:
-        contentMode === "visual_entertainment"
+        contentMode === "documentary_visual_explainer"
+          ? "One to five distinct hashtags about the verified knowledge topic, format, or intended audience; omit # and do not use product or brand tags."
+          : contentMode === "visual_entertainment"
           ? "One to five distinct hashtags about the story, genre, characters, premise, or series; omit # and do not use product or brand tags unless central to the story."
           : contentMode === "tips_knowledge_commerce"
             ? "One to five distinct hashtags about the useful topic, practical takeaway, or audience; omit # and do not default to product or brand tags."
@@ -382,7 +389,9 @@ export async function generateMarketplaceSocialCaption(
     progress: 15,
     stage: MARKETPLACE_SOCIAL_CAPTION_SKILL,
     message:
-      contentMode === "visual_entertainment"
+      contentMode === "documentary_visual_explainer"
+        ? "กำลังส่งประเด็นความรู้ที่ผ่านการค้นคว้าและภาพฉากให้ Skill สร้าง Caption"
+        : contentMode === "visual_entertainment"
         ? "กำลังส่งเรื่องย่อและภาพฉากให้ Skill สร้าง Caption"
         : contentMode === "tips_knowledge_commerce"
           ? "กำลังส่งหัวข้อความรู้และภาพให้ Skill สร้าง Caption"

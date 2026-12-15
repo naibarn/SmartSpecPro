@@ -46,6 +46,14 @@ import {
   generateVisualEntertainmentIdeas,
   visualEntertainmentIdeaResponseSchema,
 } from "../services/visualEntertainmentIdeaGenerator";
+import {
+  generateDocumentaryVisualExplainerIdeas,
+  documentaryVisualExplainerIdeaResponseSchema,
+} from "../services/documentaryVisualExplainerIdeaGenerator";
+import {
+  DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_DOMAINS,
+  DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_FORMATS,
+} from "../../shared/marketplaceAutoReview/documentaryVisualExplainer";
 import { issueMarketplaceExtensionToken } from "../services/marketplaceExtensionAuthService";
 import {
   getMarketplaceCaptureForUser,
@@ -1303,6 +1311,7 @@ export const marketplaceCaptureRouter = router({
               .optional(),
             reviewFormat: z.enum(["drama_tie_in"]).optional().nullable(),
             contentMode: z.unknown().optional(),
+            targetAudience: z.string().trim().max(1200).optional(),
             reviewTone: z
               .enum([
                 "warm_honest",
@@ -2345,6 +2354,7 @@ export const marketplaceCaptureRouter = router({
           variationSeed: z.string().trim().min(8).max(160),
           language: z.enum(["th", "en"]),
           topic: z.string().max(1200).default(""),
+          researchScope: z.string().trim().max(500).default(""),
           creativeFormats: z
             .array(z.string().trim().min(1).max(100))
             .max(24)
@@ -2443,6 +2453,123 @@ export const marketplaceCaptureRouter = router({
         characters: input.characters,
         product: productContext,
       });
+    }),
+
+  generateDocumentaryVisualExplainerIdeas: protectedProcedure
+    .input(
+      z
+        .object({
+          requestId: z.string().trim().min(8).max(120),
+          language: z.enum(["th", "en"]),
+          topic: z.string().max(1200).default(""),
+          researchScope: z.string().trim().max(500).default(""),
+          knowledgeFormats: z
+            .array(z.string().trim().min(1).max(80))
+            .max(DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_FORMATS.length)
+            .default([]),
+          knowledgeDomains: z
+            .array(z.string().trim().min(1).max(80))
+            .max(DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_DOMAINS.length)
+            .default([]),
+          priorIdeaTitles: z
+            .array(z.string().trim().min(1).max(180))
+            .max(24)
+            .default([]),
+          mascot: z
+            .object({
+              name: z.string().trim().min(1).max(120),
+              descriptor: z.string().trim().max(500).optional(),
+            })
+            .strict()
+            .nullable()
+            .default(null),
+        })
+        .strict()
+        .superRefine((value, context) => {
+          value.knowledgeFormats.forEach((format, index) => {
+            if (!DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_FORMATS.some(item => item.id === format)) {
+              context.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["knowledgeFormats", index],
+                message: "Unsupported documentary knowledge format",
+              });
+            }
+          });
+          value.knowledgeDomains.forEach((domain, index) => {
+            if (!DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_DOMAINS.some(item => item.id === domain)) {
+              context.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["knowledgeDomains", index],
+                message: "Unsupported documentary knowledge domain",
+              });
+            }
+          });
+          if (new Set(value.knowledgeFormats).size !== value.knowledgeFormats.length) {
+            context.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["knowledgeFormats"],
+              message: "Knowledge formats must be unique",
+            });
+          }
+          if (new Set(value.knowledgeDomains).size !== value.knowledgeDomains.length) {
+            context.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["knowledgeDomains"],
+              message: "Knowledge domains must be unique",
+            });
+          }
+        })
+    )
+    .output(documentaryVisualExplainerIdeaResponseSchema)
+    .mutation(async ({ input, ctx }) => {
+      const auth = authFromCtx(ctx);
+      if (!Number.isSafeInteger(auth.userId) || !auth.tenantId) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Tenant context is required to generate explainer ideas",
+        });
+      }
+      try {
+        return await generateDocumentaryVisualExplainerIdeas({
+          userId: auth.userId,
+          tenantId: auth.tenantId,
+          requestId: input.requestId,
+          language: input.language,
+          topic: input.topic,
+          researchScope: input.researchScope,
+          knowledgeFormats: input.knowledgeFormats,
+          knowledgeDomains: input.knowledgeDomains,
+          priorIdeaTitles: input.priorIdeaTitles,
+          mascot: input.mascot,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (
+          [
+            "no_web_search_model_available",
+            "web_search_provider_unavailable",
+            "native_web_search_not_available",
+          ].some(reason => message.includes(reason))
+        ) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "documentary_visual_explainer_web_search_unavailable",
+          });
+        }
+        if (
+          [
+            "DOCUMENTARY_RESEARCH_SOURCES_UNAVAILABLE",
+            "DOCUMENTARY_RESEARCH_SOURCES_UNVERIFIED",
+            "DOCUMENTARY_RESEARCH_FACTS_UNVERIFIED",
+          ].some(reason => message.includes(reason))
+        ) {
+          throw new TRPCError({
+            code: "PRECONDITION_FAILED",
+            message: "documentary_visual_explainer_sources_unavailable",
+          });
+        }
+        throw error;
+      }
     }),
 
   generateStagedAutoReviewSocialPhotoPostCaptions: protectedProcedure

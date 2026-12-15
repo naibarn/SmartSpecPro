@@ -420,6 +420,7 @@ export type MarketplaceAutoReviewReferenceAnchorsInput = {
   reviewFormat?: string | null;
   reviewTone?: string | null;
   contentMode?: unknown;
+  targetAudience?: string | null;
   emotionalDirection?: unknown;
   storytellingStructure?: string | null;
   creativePresets?: AutoReviewCreativePresetSelection[] | null;
@@ -24864,7 +24865,8 @@ export async function startMarketplaceAutoReviewRun(
   });
   const selectedVisualEntertainmentPromptOnlyContinuation = Boolean(
     input.workflowMode === "job_workbench" &&
-      requestedContentMode === "visual_entertainment" &&
+      (requestedContentMode === "visual_entertainment" ||
+        requestedContentMode === "documentary_visual_explainer") &&
       input.useSelectedVisualEntertainmentIdea === true &&
       Boolean(input.additionalIdeaGuidance?.trim()) &&
       outputMode === "full_video"

@@ -291,6 +291,70 @@ export const RUNTIME_SKILL_MANIFEST_SEEDS: Record<
     ownerCodeownersPath: "apps/web/skills/documentary-script-writer/skill.md",
     ownerReviewCadence: "monthly",
   },
+  "documentary-visual-explainer": {
+    manifestSchemaVersion: 1,
+    purpose:
+      "Research and shape source-grounded knowledge stories into structured visual explainer ideas and approved storyboards.",
+    surfaceSupport: ["skill"],
+    supportedOriginSurfaces: ["marketplace_capture"],
+    supportedEntryPoints: ["marketplace_auto_review_stage"],
+    taskTypes: ["research_summary", "script_outline", "storyboard_script"],
+    requiredContext: ["objective_brief"],
+    preferredContext: ["retrieved_sources", "fact_sheet", "scene_constraints"],
+    inputs: {
+      topic: "text",
+      researchScope: "optional audience, region, and timeframe context",
+      knowledgeFormats: "string[]",
+      knowledgeDomains: "string[]",
+      mascot: "optional object",
+    },
+    outputs: {
+      ideas: "source_grounded_idea[]",
+      storyboard: "structured_storyboard",
+    },
+    supportedArtifactTypes: ["script_outline", "storyboard"],
+    evidenceRequired: ["sources", "fact_sheet"],
+    reviewChecklist: [
+      "Every major factual claim is traceable to a consulted source.",
+      "Visual directions explain the approved fact or process accurately.",
+      "Speculation and uncertainty are clearly distinguished from verified facts.",
+    ],
+    failureModes: [
+      "invented_sources",
+      "ungrounded_claims",
+      "generic_visual_direction",
+    ],
+    doNotUseWhen: ["product_review", "visual_prompt_only", "media_generation"],
+    requiredConnectors: ["web_search"],
+    writeScope: [],
+    sideEffectClass: "read_only",
+    dataSensitivity: "internal",
+    executionMode: "llm_only",
+    isReadOnly: true,
+    riskTier: "medium",
+    latencyBudget: "extended",
+    tokenBudget: "large",
+    defaultToolBudget: 4,
+    humanApprovalRequired: false,
+    allowedModelFamilies: [...COMMON_ALLOWED_MODEL_FAMILIES],
+    completionSignals: ["three_cited_ideas_ready", "facts_cross_checked"],
+    selectionSignals: [
+      "documentary",
+      "visual explainer",
+      "research",
+      "knowledge",
+    ],
+    negativeSignals: ["product_review", "sales_copy", "visual_prompt_only"],
+    requiredEvidenceKinds: ["source_note", "fact_sheet"],
+    reviewerProfile: "content_director",
+    repairStrategy:
+      "Replace unsupported ideas, add consulted authoritative sources, and make each visual explanation specific to its evidence.",
+    supportsRepairLoop: true,
+    ownerTeam: "content-platform",
+    ownerCodeownersPath:
+      "apps/web/skills/documentary-visual-explainer/skill.md",
+    ownerReviewCadence: "monthly",
+  },
   "storyboard-writer": {
     manifestSchemaVersion: 1,
     purpose:
@@ -804,7 +868,11 @@ export const INITIAL_SKILL_CAPABILITY_EXPECTATIONS: InitialCoverageExpectation[]
   },
   {
     coverageKey: "research_and_writing",
-    acceptedSkillSlugs: ["general-article-writer", "documentary-script-writer"],
+    acceptedSkillSlugs: [
+      "general-article-writer",
+      "documentary-script-writer",
+      "documentary-visual-explainer",
+    ],
   },
   {
     coverageKey: "storyboard_and_script",
