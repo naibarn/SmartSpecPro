@@ -139,6 +139,7 @@ describe("FacebookReelsPublishCard", () => {
       pages: [{ id: 12, label: "Test Page", publishingReady: true, firstCommentReady: true, publishingIssue: null }],
       savedCaption: "Saved caption",
       savedHashtags: ["#saved"],
+      hasProduct: true,
       hasAffiliateLink: true,
       firstCommentReady: true,
     };
@@ -154,6 +155,7 @@ describe("FacebookReelsPublishCard", () => {
       ],
       savedCaption: "Saved caption",
       savedHashtags: ["#saved"],
+      hasProduct: true,
       hasAffiliateLink: true,
       firstCommentReady: true,
     };
@@ -470,6 +472,21 @@ describe("FacebookReelsPublishCard", () => {
     expect(mocks.mutate.mock.calls[0][0].snapshot).not.toHaveProperty("allowNoAffiliate");
   });
 
+  it("defaults productless Reels to no Affiliate link and lets them publish", () => {
+    mocks.readiness = { ...mocks.readiness, hasProduct: false, hasAffiliateLink: false };
+    render(<FacebookReelsPublishCard runId="run-1" />);
+    fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
+
+    expect(screen.getByLabelText("ตำแหน่ง Affiliate Link เดิม")).toHaveValue("none");
+    expect(screen.getByText(/งานนี้ไม่มีสินค้า ระบบจึงเลือกโพสต์โดยไม่ใส่ Affiliate link ให้อัตโนมัติ/)).toBeInTheDocument();
+    const publish = screen.getByRole("button", { name: "เผยแพร่ Reel" });
+    expect(publish).toBeEnabled();
+    fireEvent.click(publish);
+    expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({
+      snapshot: expect.objectContaining({ affiliateMode: "none" }),
+    }));
+  });
+
   it("publishes product-inspired Reels without an affiliate link or affiliate comment", () => {
     mocks.readiness = { ...mocks.readiness, contentMode: "product_inspired", hasAffiliateLink: false };
     render(<FacebookReelsPublishCard runId="run-1" />);
@@ -718,6 +735,24 @@ describe("FacebookReelsPublishCard", () => {
       snapshot: expect.objectContaining({ affiliateMode: "none", commercialDisclosure: "" }),
     }));
     expect(mocks.photoMutate.mock.calls[0][0].snapshot).not.toHaveProperty("allowNoAffiliate");
+  });
+
+  it("defaults productless Photo Posts to no Affiliate link and lets them publish", () => {
+    mocks.photoReadiness = { ...mocks.photoReadiness, hasProduct: false, hasAffiliateLink: false };
+    render(<FacebookReelsPublishCard runId="run-1" initialPhotoCaptions={{
+      caption_source: { status: "completed", caption: "Productless story", hashtags: ["story"] },
+    }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Facebook Photo Post" }));
+    fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
+
+    expect(screen.getByLabelText("ตำแหน่ง Affiliate Link เดิม")).toHaveValue("none");
+    expect(screen.getByText(/งานนี้ไม่มีสินค้า ระบบจึงเลือกโพสต์โดยไม่ใส่ Affiliate link ให้อัตโนมัติ/)).toBeInTheDocument();
+    const publish = screen.getByRole("button", { name: "เผยแพร่ Photo Post" });
+    expect(publish).toBeEnabled();
+    fireEvent.click(publish);
+    expect(mocks.photoMutate).toHaveBeenCalledWith(expect.objectContaining({
+      snapshot: expect.objectContaining({ affiliateMode: "none" }),
+    }));
   });
 
   it("refreshes Photo Post choices on tab entry and when the gallery changes", () => {

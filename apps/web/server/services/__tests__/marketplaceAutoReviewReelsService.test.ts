@@ -100,7 +100,7 @@ describe("Auto Review Reel publishing from the final render", () => {
       const { from } = mockPackage({ run: { status } });
       await expect(getMarketplaceAutoReviewReelsReadiness(scope)).resolves.toMatchObject({
         ready: true, savedCaption: "Review", savedHashtags: ["#review"], finalArtifactId: artifact.id,
-        hasAffiliateLink: true, pages: [page],
+        hasProduct: true, hasAffiliateLink: true, pages: [page],
       });
       expect(listPublishingPages).toHaveBeenLastCalledWith(scope.tenantId, scope.userId);
       expect(from).not.toHaveBeenCalledWith(libraryItems);
@@ -148,6 +148,35 @@ describe("Auto Review Reel publishing from the final render", () => {
         affiliateLinkStatus: "none",
       }),
       contentLink: null,
+    }));
+  });
+
+  it.each([null, "N/A"])("publishes Reels without a product (%s) with Affiliate disabled by default", async productId => {
+    const run = {
+      productId,
+      metadataJson: {
+        referenceAnchors: { contentMode: "visual_entertainment" },
+        stagedPipeline: { socialCaption: { caption: "Story", hashtags: ["story"] } },
+      },
+    };
+    mockPackage({ run });
+    await expect(getMarketplaceAutoReviewReelsReadiness(scope)).resolves.toMatchObject({
+      ready: true, hasProduct: false, hasAffiliateLink: false, pages: [page],
+    });
+
+    const { inserted } = mockPackage({ run });
+    await expect(startMarketplaceAutoReviewReelsPublish({
+      ...publication,
+      snapshot: { ...publication.snapshot, caption: "Story", affiliateMode: "first_comment" },
+    })).resolves.toMatchObject({ postId: 15, jobId: "publish-job", status: "queued" });
+
+    expect(inserted).toHaveBeenCalledWith(expect.objectContaining({
+      contentLink: null,
+      metadata: expect.objectContaining({
+        productId: null,
+        affiliateLinkStatus: "none",
+        snapshot: expect.objectContaining({ affiliateMode: "none", affiliateUrl: null }),
+      }),
     }));
   });
 

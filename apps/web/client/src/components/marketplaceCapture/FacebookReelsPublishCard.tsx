@@ -485,18 +485,24 @@ export function FacebookReelsPublishCard(props: {
 
   const pages = readiness.data?.pages ?? [];
   const selectedPage = pages.find(page => String(page.id) === pageId);
+  const reelHasNoProduct = readiness.data?.hasProduct === false;
+  const photoHasNoProduct = photoReadiness.data?.hasProduct === false;
   const reelIsProductInspired = reelTargetPlatform === "facebook" && readiness.data?.contentMode === "product_inspired";
   const reelIsTipsKnowledge = readiness.data?.contentMode === "tips_knowledge_commerce";
   const photoIsProductInspired = photoReadiness.data?.contentMode === "product_inspired";
   const photoIsTipsKnowledge = photoReadiness.data?.contentMode === "tips_knowledge_commerce";
-  const reelAffiliateMode: AffiliateMode = reelIsProductInspired && !readiness.data?.hasAffiliateLink &&
+  const reelAffiliateMode: AffiliateMode = reelHasNoProduct
+    ? "none"
+    : reelIsProductInspired && !readiness.data?.hasAffiliateLink &&
       (affiliateMode === "description" || affiliateMode === "first_comment")
     ? "none"
     : reelIsTipsKnowledge && !readiness.data?.hasAffiliateLink &&
         (affiliateMode === "description" || affiliateMode === "first_comment")
       ? "none"
       : affiliateMode;
-  const photoAffiliateMode: AffiliateMode = photoIsProductInspired && !photoReadiness.data?.hasAffiliateLink &&
+  const photoAffiliateMode: AffiliateMode = photoHasNoProduct
+    ? "none"
+    : photoIsProductInspired && !photoReadiness.data?.hasAffiliateLink &&
       (affiliateMode === "description" || affiliateMode === "first_comment")
     ? "none"
     : photoIsTipsKnowledge && !photoReadiness.data?.hasAffiliateLink &&
@@ -701,7 +707,7 @@ export function FacebookReelsPublishCard(props: {
               options={[
                 { value: "description", label: "แนบในคำอธิบายโพสต์", disabled: !photoReadiness.data?.hasAffiliateLink },
                 { value: "first_comment", label: "ใส่ในความคิดเห็นแรก", disabled: !photoReadiness.data?.hasAffiliateLink },
-                { value: "manual_native", label: "นำไปติดแท็กผ่าน Facebook ด้วยตนเอง" },
+                { value: "manual_native", label: "นำไปติดแท็กผ่าน Facebook ด้วยตนเอง", disabled: photoHasNoProduct },
                 { value: "none", label: "ไม่ใส่ Affiliate link" },
               ]}
               width="100%"
@@ -709,7 +715,7 @@ export function FacebookReelsPublishCard(props: {
             <Text type="supporting" color="secondary">
               Affiliate Link เดิม: {photoReadiness.data?.hasAffiliateLink ? "Available" : "Not configured"} · {photoAffiliateMode === "none" ? "โพสต์นี้จะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate" : "ระบบใช้ URL ที่บันทึกไว้และคง tracking เดิม"}
             </Text>
-            {(photoIsProductInspired || photoIsTipsKnowledge) && !photoReadiness.data?.hasAffiliateLink ? <Text type="supporting" color="secondary">โพสต์โหมดนี้ได้แม้ไม่มี Affiliate Link; ระบบจะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate</Text> : null}
+            {photoHasNoProduct ? <Text type="supporting" color="secondary">งานนี้ไม่มีสินค้า ระบบจึงเลือกโพสต์โดยไม่ใส่ Affiliate link ให้อัตโนมัติ</Text> : (photoIsProductInspired || photoIsTipsKnowledge) && !photoReadiness.data?.hasAffiliateLink ? <Text type="supporting" color="secondary">โพสต์โหมดนี้ได้แม้ไม่มี Affiliate Link; ระบบจะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate</Text> : null}
             {photoAffiliateMode === "first_comment" && selectedPhotoPage?.firstCommentReady ? <Text type="supporting" color="secondary">หลังเผยแพร่ภาพแล้ว ระบบจะรอให้ Facebook ประมวลผลเสร็จและสถานะคงที่ก่อน จึงส่ง Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
             {photoAffiliateMode === "first_comment" && selectedPhotoPage && !selectedPhotoPage.firstCommentReady ? <Banner title="ยังส่ง Affiliate Link ในคอมเมนต์อัตโนมัติไม่ได้" collapsible={false}><Text>ภาพยังเผยแพร่ได้ แต่ Facebook Page นี้ต้องมีสิทธิ์ pages_manage_engagement ก่อน ระบบจึงจะส่งลิงก์เป็นความคิดเห็นแรกได้ หลังโพสต์สำเร็จจะมีปุ่มให้ยืนยันส่งอีกครั้ง</Text></Banner> : null}
             <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />
@@ -1121,7 +1127,7 @@ export function FacebookReelsPublishCard(props: {
           options={[
             { value: "description", label: reelTargetPlatform === "instagram" ? "ใส่ URL เป็นข้อความใน Caption" : "ใส่ Affiliate URL ในคำอธิบาย", disabled: !readiness.data?.hasAffiliateLink },
             ...(reelTargetPlatform === "facebook" ? [{ value: "first_comment", label: "ใส่ในความคิดเห็นแรก", disabled: !readiness.data?.hasAffiliateLink }] : []),
-            { value: "manual_native", label: `ติดแท็กสินค้าผ่าน ${reelTargetPlatform === "instagram" ? "Instagram" : "Facebook"} ด้วยตนเอง` },
+            { value: "manual_native", label: `ติดแท็กสินค้าผ่าน ${reelTargetPlatform === "instagram" ? "Instagram" : "Facebook"} ด้วยตนเอง`, disabled: reelHasNoProduct },
             { value: "none", label: "เผยแพร่โดยไม่ใส่ Affiliate link" },
           ]}
           width="100%"
@@ -1129,7 +1135,7 @@ export function FacebookReelsPublishCard(props: {
         <Text type="supporting" color="secondary">
           Affiliate Link: {readiness.data?.hasAffiliateLink ? "Available" : "Not configured"} · {reelAffiliateMode === "none" ? "โพสต์นี้จะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate" : "ใช้ URL ที่บันทึกไว้และคง tracking เดิม"} {reelTargetPlatform === "instagram" ? "URL ใน Caption และความคิดเห็น Instagram เป็นข้อความที่กดไม่ได้ ใช้ Caption ชวนกดลิงก์ใน Bio หรือใช้ Instagram Shopping เพื่อให้เข้าถึงสินค้าได้" : "การคลิกและ Affiliate Attribution ต้องตรวจสอบกับ Meta อีกครั้ง"}
         </Text>
-        {(reelIsProductInspired || reelIsTipsKnowledge) && !readiness.data?.hasAffiliateLink ? <Text type="supporting" color="secondary">โพสต์โหมดนี้ได้แม้ไม่มี Affiliate Link; ระบบจะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate</Text> : null}
+        {reelHasNoProduct ? <Text type="supporting" color="secondary">งานนี้ไม่มีสินค้า ระบบจึงเลือกโพสต์โดยไม่ใส่ Affiliate link ให้อัตโนมัติ</Text> : (reelIsProductInspired || reelIsTipsKnowledge) && !readiness.data?.hasAffiliateLink ? <Text type="supporting" color="secondary">โพสต์โหมดนี้ได้แม้ไม่มี Affiliate Link; ระบบจะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate</Text> : null}
         {reelAffiliateMode === "first_comment" && selectedPage?.firstCommentReady ? <Text type="supporting" color="secondary">หลังเผยแพร่ Reel แล้ว ระบบจะรอให้ Facebook ประมวลผลเสร็จและสถานะคงที่ก่อน จึงส่ง Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
         {reelAffiliateMode === "first_comment" && selectedPage && !selectedPage.firstCommentReady ? <Text type="supporting" color="secondary">Reel ยังเผยแพร่ได้ และระบบจะแยกสถานะการส่ง Affiliate Link ออกจากสถานะวิดีโอ</Text> : null}
         <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />

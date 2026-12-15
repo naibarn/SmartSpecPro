@@ -267,9 +267,9 @@ async function loadAuthoritativePackage(input: {
   if (run.outputMode !== "full_video" || !run.renderJobId) {
     fail("FINAL_VIDEO_NOT_READY", "ยังไม่มีไฟล์วิดีโอรวมของงานนี้");
   }
-  if (!run.productId) {
-    fail("PRODUCT_LINK_REQUIRED", "คลิปนี้ไม่ได้ผูกกับสินค้า จึงไม่มี Product Basket สำหรับเผยแพร่แบบ Affiliate");
-  }
+  const productId = typeof run.productId === "string" && run.productId.trim() && run.productId.trim().toLowerCase() !== "n/a"
+    ? run.productId.trim()
+    : null;
 
   const runMetadata = record(run.metadataJson);
   const referenceAnchors = record(runMetadata.referenceAnchors);
@@ -302,26 +302,26 @@ async function loadAuthoritativePackage(input: {
         .slice(0, 20)
         .map((tag: string) => `#${tag.replace(/^#+/, "")}`)
     : [];
-  const [product] = await input.db.select({
+  const [product] = productId ? await input.db.select({
     id: marketplaceProducts.id,
     productName: marketplaceProducts.productName,
     brand: marketplaceProducts.brand,
     productCategory: marketplaceProducts.productCategory,
   })
     .from(marketplaceProducts).where(and(
-      eq(marketplaceProducts.id, run.productId),
+      eq(marketplaceProducts.id, productId),
       eq(marketplaceProducts.userId, input.userId),
       eq(marketplaceProducts.tenantId, input.tenantId),
-    )).limit(1);
-  if (!product) fail("PRODUCT_OWNERSHIP_MISMATCH", "Product ownership could not be verified");
-  const [affiliate] = await input.db.select({ affiliateUrl: marketplaceProductAffiliateLinks.affiliateUrl })
+    )).limit(1) : [];
+  if (productId && !product) fail("PRODUCT_OWNERSHIP_MISMATCH", "Product ownership could not be verified");
+  const [affiliate] = productId ? await input.db.select({ affiliateUrl: marketplaceProductAffiliateLinks.affiliateUrl })
     .from(marketplaceProductAffiliateLinks).where(and(
-      eq(marketplaceProductAffiliateLinks.productId, run.productId),
+      eq(marketplaceProductAffiliateLinks.productId, productId),
       eq(marketplaceProductAffiliateLinks.userId, input.userId),
       eq(marketplaceProductAffiliateLinks.tenantId, input.tenantId),
       isNotNull(marketplaceProductAffiliateLinks.affiliateUrl),
       sql`length(trim(${marketplaceProductAffiliateLinks.affiliateUrl})) > 0`,
-    )).orderBy(sql`${marketplaceProductAffiliateLinks.updatedAt} DESC`).limit(1);
+    )).orderBy(sql`${marketplaceProductAffiliateLinks.updatedAt} DESC`).limit(1) : [];
   const affiliateUrl = nonemptyString(affiliate?.affiliateUrl);
 
   // The render's own artifact is the publishing source of truth. Storyboard
@@ -459,7 +459,7 @@ async function loadAuthoritativePackage(input: {
     composition!.compositionMode = compositionMode;
   }
   return {
-    run, product, caption, reelOverlay, hashtags, affiliateUrl, contentMode, renderJob,
+    run, product: product ?? null, hasProduct: Boolean(productId), caption, reelOverlay, hashtags, affiliateUrl, contentMode, renderJob,
     artifact: selectedArtifact,
     expectedChecksum: selectedExpectedChecksum,
     expectedSize: selectedExpectedSize,
@@ -890,9 +890,9 @@ async function loadCompositionSource(input: {
       sourceVideoChecksum: pkg.expectedChecksum,
       imageVariant: image.variant,
       imageStorageKey: image.storageKey,
-      productName: pkg.product.productName,
-      productBrand: pkg.product.brand,
-      productCategory: pkg.product.productCategory,
+      productName: pkg.product?.productName,
+      productBrand: pkg.product?.brand,
+      productCategory: pkg.product?.productCategory,
       ...(compositionMode === "split_screen" ? { splitOverlayCopy: pkg.caption } : {}),
       ...(compositionMode === "split_screen" && pkg.reelOverlay
         ? { splitReelOverlayCopy: pkg.reelOverlay }
@@ -1278,6 +1278,7 @@ export async function getMarketplaceAutoReviewReelsReadiness(input: {
     pages,
     savedCaption: pkg.caption,
     savedHashtags: pkg.hashtags,
+    hasProduct: pkg.hasProduct,
     hasAffiliateLink: Boolean(pkg.affiliateUrl),
     contentMode: pkg.contentMode,
     finalArtifactId: pkg.artifact.id,
@@ -1313,7 +1314,6 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
   const targetPlatform = input.targetPlatform ?? "facebook";
   const snapshot = publishSnapshotSchema.parse(input.snapshot);
   let scheduledAt = parseMarketplaceAutoReviewScheduledAt(input.scheduledAt);
-  if (scheduledAt && snapshot.affiliateMode === "manual_native") fail("MANUAL_HANDOFF_CANNOT_BE_SCHEDULED", "Manual Facebook product tagging cannot be scheduled", "BAD_REQUEST");
   if (scheduledAt && scheduledAt.getTime() < Date.now() + 30 * 60_000) {
     fail("SCHEDULED_AT_TOO_SOON", "ตั้งเวลา Reel ล่วงหน้าอย่างน้อย 30 นาที เพื่อให้ Facebook รับไฟล์และจัดคิวได้ทัน", "BAD_REQUEST");
   }
@@ -1326,6 +1326,14 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     compositionOverlayPosition: snapshot.compositionOverlayPosition,
     compositionOverlayScalePercent: snapshot.compositionOverlayScalePercent,
   });
+  const affiliateMode = !pkg.hasProduct ? "none" : !pkg.affiliateUrl && (
+      targetPlatform === "facebook" && pkg.contentMode === "product_inspired" ||
+      pkg.contentMode === "tips_knowledge_commerce"
+    ) &&
+      ["description", "first_comment"].includes(snapshot.affiliateMode)
+    ? "none"
+    : snapshot.affiliateMode;
+  if (scheduledAt && affiliateMode === "manual_native") fail("MANUAL_HANDOFF_CANNOT_BE_SCHEDULED", "Manual Facebook product tagging cannot be scheduled", "BAD_REQUEST");
   const isCombinedVideo =
     !snapshot.compositionArtifactId || snapshot.compositionMode === "video_ad_overlay";
   const manualVideoPostMarker = record(
@@ -1355,13 +1363,6 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
       requestedAt: scheduledAt,
     });
   }
-  const affiliateMode = !pkg.affiliateUrl && (
-      targetPlatform === "facebook" && pkg.contentMode === "product_inspired" ||
-      pkg.contentMode === "tips_knowledge_commerce"
-    ) &&
-      ["description", "first_comment"].includes(snapshot.affiliateMode)
-    ? "none"
-    : snapshot.affiliateMode;
   // First-comment permission is checked after publishing; the user's mode selection authorizes the comment.
   if (["description", "first_comment"].includes(affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
   const sourcePublicationRows = await db.select({
@@ -1422,7 +1423,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     tenantId: input.tenantId,
     userId: input.userId,
     runId: pkg.run.id,
-    productId: pkg.run.productId,
+    productId: pkg.product?.id ?? null,
     finalVideoArtifactId: pkg.artifact.id,
     artifactChecksum: pkg.expectedChecksum,
     renderWorkerJobId: pkg.renderJob.id,
@@ -1497,7 +1498,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
   const newMetadata = {
     source: "marketplace_auto_review_reels",
     autoReviewRunId: pkg.run.id,
-    productId: pkg.run.productId,
+    productId: pkg.product?.id ?? null,
     finalVideoArtifactId: pkg.artifact.id,
     artifactChecksum: pkg.expectedChecksum,
     renderWorkerJobId: pkg.renderJob.id,
@@ -1572,7 +1573,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     const metadata = {
       source: "marketplace_auto_review_reels",
       autoReviewRunId: pkg.run.id,
-      productId: pkg.run.productId,
+      productId: pkg.product?.id ?? null,
       finalVideoArtifactId: pkg.artifact.id,
       artifactChecksum: pkg.expectedChecksum,
       renderWorkerJobId: pkg.renderJob.id,

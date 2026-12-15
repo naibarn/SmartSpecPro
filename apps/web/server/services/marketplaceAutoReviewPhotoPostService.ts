@@ -264,9 +264,9 @@ async function loadPhotoPackage(input: { db: Db; tenantId: string; userId: numbe
   )).limit(1);
   if (!run) fail("AUTO_REVIEW_RUN_NOT_FOUND", "The Auto Review run is unavailable", "NOT_FOUND");
   assertMarketplaceAutoReviewPhotoRunOwnership(run, { tenantId: input.tenantId, userId: input.userId });
-  if (!run.productId) {
-    fail("PRODUCT_LINK_REQUIRED", "คลิปนี้ไม่ได้ผูกกับสินค้า จึงไม่มี Product Basket สำหรับเผยแพร่แบบ Affiliate");
-  }
+  const productId = typeof run.productId === "string" && run.productId.trim() && run.productId.trim().toLowerCase() !== "n/a"
+    ? run.productId.trim()
+    : null;
 
   const metadata = record(run.metadataJson);
   const referenceAnchors = record(metadata.referenceAnchors);
@@ -283,23 +283,24 @@ async function loadPhotoPackage(input: { db: Db; tenantId: string; userId: numbe
     ? socialCaption.hashtags.filter((tag: unknown): tag is string => typeof tag === "string")
       .slice(0, 20).map((tag: string) => `#${tag.replace(/^#+/, "")}`)
     : [];
-  const [product] = await input.db.select({ id: marketplaceProducts.id }).from(marketplaceProducts).where(and(
-    eq(marketplaceProducts.id, run.productId),
+  const [product] = productId ? await input.db.select({ id: marketplaceProducts.id }).from(marketplaceProducts).where(and(
+    eq(marketplaceProducts.id, productId),
     eq(marketplaceProducts.userId, input.userId),
     eq(marketplaceProducts.tenantId, input.tenantId),
-  )).limit(1);
-  if (!product) fail("PRODUCT_OWNERSHIP_MISMATCH", "Product ownership could not be verified", "NOT_FOUND");
-  const [affiliate] = await input.db.select({ affiliateUrl: marketplaceProductAffiliateLinks.affiliateUrl })
+  )).limit(1) : [];
+  if (productId && !product) fail("PRODUCT_OWNERSHIP_MISMATCH", "Product ownership could not be verified", "NOT_FOUND");
+  const [affiliate] = productId ? await input.db.select({ affiliateUrl: marketplaceProductAffiliateLinks.affiliateUrl })
     .from(marketplaceProductAffiliateLinks).where(and(
-      eq(marketplaceProductAffiliateLinks.productId, run.productId),
+      eq(marketplaceProductAffiliateLinks.productId, productId),
       eq(marketplaceProductAffiliateLinks.userId, input.userId),
       eq(marketplaceProductAffiliateLinks.tenantId, input.tenantId),
       isNotNull(marketplaceProductAffiliateLinks.affiliateUrl),
       sql`length(trim(${marketplaceProductAffiliateLinks.affiliateUrl})) > 0`,
-    )).orderBy(desc(marketplaceProductAffiliateLinks.updatedAt)).limit(1);
+    )).orderBy(desc(marketplaceProductAffiliateLinks.updatedAt)).limit(1) : [];
   return {
     run,
     product,
+    hasProduct: Boolean(productId),
     caption,
     hashtags,
     affiliateUrl: text(affiliate?.affiliateUrl),
@@ -357,6 +358,7 @@ export async function getMarketplaceAutoReviewPhotoPostReadiness(input: { tenant
     imageVariants,
     savedCaption: pkg.caption,
     savedHashtags: pkg.hashtags,
+    hasProduct: pkg.hasProduct,
     hasAffiliateLink: Boolean(pkg.affiliateUrl),
     contentMode: pkg.contentMode,
   };
@@ -434,9 +436,16 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
 }) {
   const snapshot = snapshotSchema.parse(input.snapshot);
   let scheduledAt = parseMarketplaceAutoReviewScheduledAt(input.scheduledAt);
-  if (scheduledAt && snapshot.affiliateMode === "manual_native") fail("MANUAL_HANDOFF_CANNOT_BE_SCHEDULED", "Manual Facebook product tagging cannot be scheduled", "BAD_REQUEST");
   const db = await resolveDb();
   const pkg = await loadPhotoPackage({ db, tenantId: input.tenantId, userId: input.userId, runId: input.runId });
+  const affiliateMode = !pkg.hasProduct ? "none" : pkg.contentMode === "product_inspired" && !pkg.affiliateUrl &&
+      ["description", "first_comment"].includes(snapshot.affiliateMode)
+    ? "none"
+    : pkg.contentMode === "tips_knowledge_commerce" && !pkg.affiliateUrl &&
+        ["description", "first_comment"].includes(snapshot.affiliateMode)
+      ? "none"
+      : snapshot.affiliateMode;
+  if (scheduledAt && affiliateMode === "manual_native") fail("MANUAL_HANDOFF_CANNOT_BE_SCHEDULED", "Manual Facebook product tagging cannot be scheduled", "BAD_REQUEST");
   const image = resolveMarketplaceAutoReviewPhotoVariant(pkg.runMetadata, { tenantId: input.tenantId, runId: pkg.run.id, variant: snapshot.variant });
   const selectedPage = await verifySelectedPage(input);
   if (scheduledAt) {
@@ -446,13 +455,6 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
       requestedAt: scheduledAt,
     });
   }
-  const affiliateMode = pkg.contentMode === "product_inspired" && !pkg.affiliateUrl &&
-      ["description", "first_comment"].includes(snapshot.affiliateMode)
-    ? "none"
-    : pkg.contentMode === "tips_knowledge_commerce" && !pkg.affiliateUrl &&
-        ["description", "first_comment"].includes(snapshot.affiliateMode)
-      ? "none"
-      : snapshot.affiliateMode;
   // First-comment permission is checked after publishing; the user's mode selection authorizes the comment.
   const inspected = await readAndInspectPhoto(image.storageKey);
   if (["description", "first_comment"].includes(affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
@@ -462,7 +464,7 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
     tenantId: input.tenantId,
     userId: input.userId,
     runId: pkg.run.id,
-    productId: pkg.run.productId,
+    productId: pkg.product?.id ?? null,
     targetPageId: input.pageId,
     publicationFormat: "facebook_photo_post",
     selectedVariant: snapshot.variant,
@@ -566,7 +568,7 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
   const newMetadata: JsonRecord = {
     source,
     autoReviewRunId: pkg.run.id,
-    productId: pkg.run.productId,
+    productId: pkg.product?.id ?? null,
     publicationFormat: "facebook_photo_post",
     intentHash,
     publishAttempt,
