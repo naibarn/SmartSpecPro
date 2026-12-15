@@ -60,6 +60,18 @@ function buildCreativeConcept(overrides: Record<string, unknown> = {}) {
 }
 
 describe("Marketplace Auto Review Feature 117 contracts", () => {
+  it("projects a productless run with the N/A product sentinel", () => {
+    const projection = buildMarketplaceAutoReviewApiProjection({
+      id: "mar_productless",
+      productId: null,
+      outputMode: "storyboard_images",
+      status: "queued",
+      metadataJson: { productContextMode: "none" },
+    });
+
+    expect(projection.summary.productId).toBe("N/A");
+  });
+
   it("builds a redacted backend-derived timeline projection for old coarse rows", () => {
     const projection = buildMarketplaceAutoReviewTimelineProjection(
       {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ProductionAgentsSdkCapabilityManifestSchema as AgentRuntimeProductionAgentsSdkCapabilityManifestSchema } from "../agentRuntime/types";
+import { MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID } from "./productContext";
 
 export const MARKETPLACE_AUTO_REVIEW_CONTRACT_VERSION =
   "marketplace_auto_review_v2";
@@ -2422,7 +2423,7 @@ const STAGE_LABELS: Record<MarketplaceAutoReviewStageKey, string> = {
 
 type RunLike = {
   id: string;
-  productId: string;
+  productId: string | null;
   outputMode: string;
   status: string;
   currentStage?: string | null;
@@ -3079,7 +3080,7 @@ export function buildMarketplaceAutoReviewApiProjection(
     schemaVersion: MARKETPLACE_AUTO_REVIEW_CONTRACT_VERSION,
     runId: run.id,
     summary: {
-      productId: run.productId,
+      productId: run.productId ?? MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID,
       outputMode:
         run.outputMode === "full_video" ? "full_video" : "storyboard_images",
       status: MarketplaceAutoReviewRunStatusSchema.safeParse(run.status).success
