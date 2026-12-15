@@ -201,6 +201,27 @@ function isHyperframesAutoStoryboardReviewRun(
   ) {
     return true;
   }
+  if (idempotencyKey.startsWith("social-growth:")) {
+    const metadata = recordFromJsonLike(run.metadataJson);
+    const referenceAnchors = recordFromJsonLike(metadata?.referenceAnchors);
+    const sourceMetadata = recordFromJsonLike(referenceAnchors?.sourceMetadata);
+    const auditMetadata =
+      recordFromJsonLike(sourceMetadata?.auditMetadata) ??
+      recordFromJsonLike(referenceAnchors?.auditMetadata);
+    const socialGrowth = recordFromJsonLike(auditMetadata?.socialGrowth);
+    const dailyActionId = compactText(socialGrowth?.dailyActionId);
+    const pageId = Number(socialGrowth?.pageId);
+    if (
+      Number(socialGrowth?.schemaVersion) === 1 &&
+      dailyActionId &&
+      idempotencyKey === `social-growth:${dailyActionId}` &&
+      compactText(socialGrowth?.productId) === compactText(run.productId) &&
+      Number.isSafeInteger(pageId) &&
+      pageId > 0
+    ) {
+      return true;
+    }
+  }
   if (idempotencyKey !== "marketplace-auto-review:legacy") return false;
 
   if (compactText(run.renderJobId)) return true;
