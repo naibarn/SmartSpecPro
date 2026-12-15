@@ -24845,13 +24845,25 @@ export async function startMarketplaceAutoReviewRun(
   const databaseProductId = productless ? null : input.productId;
   await cleanupMarketplaceAutoReviewOperationalRuntimeBeforeStart(db);
   const outputMode = input.outputMode;
-  const generateVideo = input.generateVideo ?? input.workflowMode !== "job_workbench";
   const requestedContentMode = resolveMarketplaceAutoReviewContentMode({
     contentMode:
       input.referenceAnchors?.contentMode ??
       (productless ? "visual_entertainment" : undefined),
     legacyEmotionalDirection: input.referenceAnchors?.emotionalDirection,
   });
+  const selectedVisualEntertainmentPromptOnlyContinuation = Boolean(
+    input.workflowMode === "job_workbench" &&
+      requestedContentMode === "visual_entertainment" &&
+      input.useSelectedVisualEntertainmentIdea === true &&
+      Boolean(input.additionalIdeaGuidance?.trim()) &&
+      outputMode === "full_video"
+  );
+  // Confirming a selected Visual Entertainment idea authorizes the existing
+  // staged pipeline to finish its storyboard images and video prompts. The
+  // workbench path deliberately stops before generating video clips.
+  const generateVideo = selectedVisualEntertainmentPromptOnlyContinuation
+    ? false
+    : input.generateVideo ?? input.workflowMode !== "job_workbench";
   const storyLedContentMode = productless || requestedContentMode !== "product_review";
   const requestedFrameStrategy = resolveFrameStrategy(
     outputMode,
@@ -25167,17 +25179,15 @@ export async function startMarketplaceAutoReviewRun(
         ? { allowBasicVideoFallback: true }
         : {}),
       ...(isStagedArchitecture &&
-      input.workflowMode === "job_workbench" &&
-      requestedContentMode === "visual_entertainment" &&
-      input.useSelectedVisualEntertainmentIdea === true &&
-      Boolean(input.additionalIdeaGuidance?.trim())
+      selectedVisualEntertainmentPromptOnlyContinuation
         ? { skipConceptSelection: true }
         : {}),
       generateVideo,
       videoGenerationMode: generateVideo ? "generate_video" : "prompts_only",
       ...(isStagedArchitecture &&
       outputMode === "full_video" &&
-      input.workflowMode !== "job_workbench"
+      (input.workflowMode !== "job_workbench" ||
+        selectedVisualEntertainmentPromptOnlyContinuation)
         ? { autoContinuationRequested: true }
         : {}),
       productContextMode: productless ? "none" : "linked_product",

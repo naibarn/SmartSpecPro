@@ -17,6 +17,10 @@ describe("Visual Entertainment selected idea handoff", () => {
 
     expect(page).toContain("useSelectedVisualEntertainmentIdea: true");
     expect(page).toContain(
+      "generateVideo: selectedVisualEntertainmentIdea\n        ? false"
+    );
+    expect(page).toContain("Prompt วิดีโอครบทุกช็อต โดยหยุดก่อนสร้างคลิปจริง");
+    expect(page).toContain(
       "variables.useSelectedVisualEntertainmentIdea === true"
     );
     expect(page).toContain("setConceptSelectionRunId(startedRunId)");
@@ -26,6 +30,12 @@ describe("Visual Entertainment selected idea handoff", () => {
   it("persists direct mode only for a selected Visual Entertainment idea in Job Workbench", () => {
     const service = readSource("marketplaceAutoReviewService.ts");
 
+    expect(service).toContain(
+      "const selectedVisualEntertainmentPromptOnlyContinuation = Boolean("
+    );
+    expect(service).toContain(
+      "const generateVideo = selectedVisualEntertainmentPromptOnlyContinuation"
+    );
     expect(service).toContain('input.workflowMode === "job_workbench"');
     expect(service).toContain(
       'requestedContentMode === "visual_entertainment"'
@@ -35,6 +45,9 @@ describe("Visual Entertainment selected idea handoff", () => {
     );
     expect(service).toContain("input.additionalIdeaGuidance?.trim()");
     expect(service).toContain("? { skipConceptSelection: true }");
+    expect(service).toContain(
+      "selectedVisualEntertainmentPromptOnlyContinuation)\n        ? { autoContinuationRequested: true }"
+    );
   });
 
   it("creates a full story plan without another concept selection", () => {

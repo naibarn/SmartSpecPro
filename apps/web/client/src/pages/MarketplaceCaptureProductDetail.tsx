@@ -4360,8 +4360,8 @@ export default function MarketplaceCaptureProductDetail() {
           if (variables.useSelectedVisualEntertainmentIdea === true) {
             toast.success(
               isThaiLocale
-                ? "รับไอเดียที่เลือกแล้ว กำลังร่าง Storyboard และบทพูด"
-                : "Selected idea confirmed. Drafting the storyboard and dialogue."
+                ? "ยืนยันไอเดียแล้ว กำลังทำ Storyboard และ Prompt วิดีโออัตโนมัติ"
+                : "Selected idea confirmed. Automatically preparing the storyboard and video prompts."
             );
             window.location.assign(
               `/marketplace/auto-review/${encodeURIComponent(startedRunId)}`
@@ -6787,7 +6787,7 @@ export default function MarketplaceCaptureProductDetail() {
           ? `ระบบจะคิดหัวข้อความรู้ที่สัมพันธ์กับสินค้าที่เลือก ${tipsTopicCount} แบบ คุณเลือกหัวข้อก่อนสร้าง Storyboard ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ`
           : autoReviewContentMode === "visual_entertainment"
             ? selectedVisualEntertainmentIdea
-              ? "ระบบจะใช้ไอเดียที่คุณเลือกเป็นเรื่องหลัก แล้วร่าง Storyboard และบทพูดให้ตรวจต่อ โดยไม่สร้างไอเดีย 3 แบบซ้ำ ขั้นนี้ยังไม่สร้างภาพหรือวิดีโอ"
+              ? "ระบบจะใช้ไอเดียนี้เป็นเรื่องหลัก แล้วทำงานต่ออัตโนมัติจนได้ภาพ Storyboard และ Prompt วิดีโอครบทุกช็อต โดยหยุดก่อนสร้างคลิปจริง"
               : "ระบบจะคิดเรื่องสั้นและเหตุการณ์ภาพยนตร์ที่ดึงดูด โดยเลือกภาพ เสียง และวิธีเล่าให้เหมาะกับตัวละครและเรื่อง ไม่บังคับรีวิวหรือพูดขาย ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ"
             : autoReviewContentMode === "product_inspired"
             ? "ระบบจะใช้หมวดสินค้าเป็นแรงบันดาลใจเพื่อร่างไอเดีย Content 3 แบบ โดยไม่บังคับให้รีวิวหรือแสดงสินค้าในทุกฉาก ขั้นตอนนี้ยังไม่สร้างภาพหรือวิดีโอ"
@@ -6816,7 +6816,7 @@ export default function MarketplaceCaptureProductDetail() {
     toast.info(
       isAutoReviewJobSetupRoute
         ? selectedVisualEntertainmentIdea
-          ? "กำลังใช้ไอเดียที่เลือกเพื่อร่าง Storyboard และบทพูด"
+          ? "กำลังใช้ไอเดียที่เลือก ทำ Storyboard และ Prompt วิดีโอต่ออัตโนมัติ"
           : "กำลังร่างไอเดีย 3 แบบ หน้านี้จะยังไม่เปลี่ยนจนกว่าคุณจะเลือกและยืนยันไอเดีย"
         : "ส่งคำสั่งเริ่ม Auto Storyboard Review แล้ว กำลังรอ backend สร้าง run ใหม่"
     );
@@ -6844,7 +6844,9 @@ export default function MarketplaceCaptureProductDetail() {
         ? `social-growth:${socialGrowthContext.dailyActionId}`
         : `hf-auto-start:${autoStoryboardPlan.planHash}:${startAttemptKey}`,
       ...(socialGrowthContext ? { socialGrowthContext } : {}),
-      generateVideo: autoReviewGenerateVideo,
+      generateVideo: selectedVisualEntertainmentIdea
+        ? false
+        : autoReviewGenerateVideo,
       ...(creativeMode !== "legacy" ? { creativeDirection: {
         enabled: true as const,
         mode: creativeMode,
