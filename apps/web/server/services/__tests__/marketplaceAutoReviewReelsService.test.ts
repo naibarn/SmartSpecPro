@@ -62,6 +62,7 @@ describe("Auto Review Reel publishing from the final render", () => {
     affiliate?: ReadonlyArray<Record<string, unknown>>;
     render?: ReadonlyArray<Record<string, unknown>>;
     artifacts?: ReadonlyArray<Record<string, unknown>>;
+    posts?: ReadonlyArray<Record<string, unknown>>;
   } = {}) {
     validateLegacyCommercialPublish.mockReset().mockResolvedValue({ commercial: true, checks: [] });
     const rows = new Map<unknown, ReadonlyArray<Record<string, unknown>>>([
@@ -77,7 +78,7 @@ describe("Auto Review Reel publishing from the final render", () => {
       [workerJobs, overrides.render ?? [{ id: "render-1", outputJson: { outputArtifactRef: { artifactId: artifact.id } } }]],
       [workerArtifacts, overrides.artifacts ?? [artifact]],
       [libraryItems, []],
-      [socialPosts, []],
+      [socialPosts, overrides.posts ?? []],
     ]);
     const inserted = vi.fn(() => ({ returning: async () => [{ id: 15 }] }));
     const updated = vi.fn(() => ({ where: async () => undefined }));
@@ -258,7 +259,7 @@ describe("Auto Review Reel publishing from the final render", () => {
     expect(createControlPlaneJob).not.toHaveBeenCalled();
   });
 
-  it("keeps an explicitly private render draft out of Reel and split-Reel publishing until promotion proof is refreshed", async () => {
+  it("allows a verified final video to publish even when its run still has private-draft metadata", async () => {
     mockPackage({ run: {
       metadataJson: {
         stagedPipeline: { socialCaption: { caption: "Review", hashtags: ["review"] } },
@@ -267,16 +268,30 @@ describe("Auto Review Reel publishing from the final render", () => {
     } });
 
     await expect(getMarketplaceAutoReviewReelsReadiness(scope)).resolves.toMatchObject({
-      ready: false,
-      reason: expect.stringContaining("PRIVATE_RENDER_DRAFT_PROMOTION_REQUIRED"),
+      ready: true,
+      finalArtifactId: artifact.id,
     });
+    await expect(startMarketplaceAutoReviewReelsPublish(publication)).resolves.toMatchObject({
+      postId: 15, jobId: "publish-job", status: "queued",
+    });
+    expect(createControlPlaneJob).toHaveBeenCalledTimes(1);
+  });
+
+  it("prevents publishing the same video source again after it was published", async () => {
+    mockPackage({ posts: [{
+      id: 99,
+      status: "published",
+      metadata: {
+        source: "marketplace_auto_review_reels",
+        autoReviewRunId: scope.runId,
+        videoPublicationStatus: "published",
+        snapshot: { targetPlatform: "facebook" },
+      },
+    }] });
+
     await expect(startMarketplaceAutoReviewReelsPublish(publication)).rejects.toThrow(
-      "PRIVATE_RENDER_DRAFT_PROMOTION_REQUIRED",
+      "REEL_SOURCE_ALREADY_PUBLISHED",
     );
-    await expect(startMarketplaceAutoReviewReelsPublish({
-      ...publication,
-      snapshot: { ...publication.snapshot, compositionArtifactId: "11111111-1111-4111-8111-111111111111" },
-    })).rejects.toThrow("PRIVATE_RENDER_DRAFT_PROMOTION_REQUIRED");
     expect(createControlPlaneJob).not.toHaveBeenCalled();
   });
 });

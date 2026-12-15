@@ -277,12 +277,6 @@ async function loadAuthoritativePackage(input: {
     contentMode: referenceAnchors.contentMode,
     legacyEmotionalDirection: referenceAnchors.emotionalDirection,
   });
-  if (Object.keys(record(runMetadata.privateRenderDraft)).length > 0) {
-    fail(
-      "PRIVATE_RENDER_DRAFT_PROMOTION_REQUIRED",
-      "This render is available only as a private draft until its promotion proof is refreshed",
-    );
-  }
   const staged = record(runMetadata.stagedPipeline);
   const savedSocialCaption = record(staged.socialCaption);
   // The publish form can carry an edited caption even when older runs do not
