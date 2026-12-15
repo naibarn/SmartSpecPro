@@ -1127,6 +1127,12 @@ function isProductlessAutoReview(metadata: unknown): boolean {
   return asRecord(metadata).productContextMode === "none";
 }
 
+export function normalizeMarketplaceAutoReviewDatabaseProductId(
+  productId: string
+): string | null {
+  return isMarketplaceAutoReviewNoProductId(productId) ? null : productId;
+}
+
 function buildProductlessProductBundle(auth: AuthContext): ProductAccessBundle {
   const now = new Date(0);
   return {
@@ -24842,7 +24848,9 @@ export async function startMarketplaceAutoReviewRun(
       message: "Database unavailable",
     });
   const productless = isMarketplaceAutoReviewNoProductId(input.productId);
-  const databaseProductId = productless ? null : input.productId;
+  const databaseProductId = normalizeMarketplaceAutoReviewDatabaseProductId(
+    input.productId
+  );
   await cleanupMarketplaceAutoReviewOperationalRuntimeBeforeStart(db);
   const outputMode = input.outputMode;
   const requestedContentMode = resolveMarketplaceAutoReviewContentMode({
@@ -24999,7 +25007,7 @@ export async function startMarketplaceAutoReviewRun(
     : null;
   if (
     existingInitializationRun &&
-    existingInitializationRun.productId !== input.productId
+    existingInitializationRun.productId !== databaseProductId
   ) {
     throw new TRPCError({
       code: "CONFLICT",
@@ -25016,7 +25024,7 @@ export async function startMarketplaceAutoReviewRun(
     db,
     tenantId,
     auth,
-    productId: input.productId,
+    productId: databaseProductId,
   });
   const runId = existingInitializationRun?.id ?? createMarketplaceId("mar");
   const referenceAnchorHash = buildProductionStableHash(
@@ -25338,7 +25346,7 @@ export async function startMarketplaceAutoReviewRun(
         id: runId,
         tenantId: auth.tenantId ?? null,
         userId: auth.userId,
-        productId: input.productId,
+        productId: databaseProductId,
         productionRunId,
         outputMode,
         frameStrategy,
@@ -25382,7 +25390,7 @@ export async function startMarketplaceAutoReviewRun(
           .orderBy(desc(marketplaceAutoReviewRuns.createdAt))
           .limit(1);
         if (conflictingByIdempotency?.id) {
-          if (conflictingByIdempotency.productId !== input.productId) {
+          if (conflictingByIdempotency.productId !== databaseProductId) {
             throw new TRPCError({
               code: "CONFLICT",
               message:

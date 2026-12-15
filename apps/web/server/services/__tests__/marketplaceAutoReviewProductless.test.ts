@@ -5,6 +5,7 @@ import {
 } from "../hyperframesAutoPlanService";
 import {
   approvedProductReferenceUrlsForTest,
+  normalizeMarketplaceAutoReviewDatabaseProductId,
   resolveSequentialReferenceAttachmentPlanForTest,
   resolveMarketplaceAutoReviewReferenceAnchorsForTest,
 } from "../marketplaceAutoReviewService";
@@ -14,6 +15,13 @@ import {
 } from "../marketplaceAutoReviewStagedPipelineService";
 
 describe("productless Auto Review", () => {
+  it("persists the N/A product sentinel as a nullable foreign key", () => {
+    expect(normalizeMarketplaceAutoReviewDatabaseProductId("N/A")).toBeNull();
+    expect(normalizeMarketplaceAutoReviewDatabaseProductId("mp_123")).toBe(
+      "mp_123"
+    );
+  });
+
   it("keeps N/A plans startable without requiring a product reference", () => {
     const productBundle = {
       productContextMode: "none",
