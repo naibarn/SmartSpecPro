@@ -3408,10 +3408,6 @@ export default function MarketplaceCaptureProductDetail() {
     ReferenceManifestItem[]
   >([]);
   const [documentaryMascotName, setDocumentaryMascotName] = useState("auto");
-  const [autoReviewContentMode, setAutoReviewContentMode] =
-    useState<MarketplaceAutoReviewContentMode>(
-      isProductlessAutoReview ? "visual_entertainment" : "product_review"
-    );
   const autoReviewModeUsesCast =
     autoReviewCharacterMode === "uploaded_reference";
   // Resolve the selected Drama Series cast before querying the plan so the
