@@ -3408,6 +3408,10 @@ export default function MarketplaceCaptureProductDetail() {
     ReferenceManifestItem[]
   >([]);
   const [documentaryMascotName, setDocumentaryMascotName] = useState("auto");
+  const [autoReviewContentMode, setAutoReviewContentMode] =
+    useState<MarketplaceAutoReviewContentMode>(
+      isProductlessAutoReview ? "visual_entertainment" : "product_review"
+    );
   const autoReviewModeUsesCast =
     autoReviewCharacterMode === "uploaded_reference";
   // Resolve the selected Drama Series cast before querying the plan so the
@@ -3510,10 +3514,6 @@ export default function MarketplaceCaptureProductDetail() {
         ? { primaryEmotion: storedTone }
         : undefined;
     });
-  const [autoReviewContentMode, setAutoReviewContentMode] =
-    useState<MarketplaceAutoReviewContentMode>(
-      isProductlessAutoReview ? "visual_entertainment" : "product_review"
-    );
   const [autoReviewTipsKnowledgeConfig, setAutoReviewTipsKnowledgeConfig] =
     useState<MarketplaceAutoReviewTipsKnowledgeConfig>(
       DEFAULT_MARKETPLACE_AUTO_REVIEW_TIPS_KNOWLEDGE_CONFIG
