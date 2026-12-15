@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -22,27 +22,6 @@ import { MarketplaceAutoReviewContentModeNotice } from "./MarketplaceAutoReviewC
 import { trpc } from "@/lib/trpc";
 
 type AffiliateMode = "description" | "first_comment" | "manual_native" | "none";
-type ReelPublishRequest = {
-  runId: string;
-  pageId: number;
-  targetPlatform?: "facebook" | "instagram";
-  useSeriesPage?: true;
-  scheduledAt?: string;
-  snapshot: {
-    caption: string;
-    hashtags: string[];
-    affiliateMode: AffiliateMode;
-    aiGenerated: boolean;
-    commercialDisclosure?: string;
-    allowNoAffiliate?: boolean;
-    compositionArtifactId?: string;
-    compositionImageVariant?: PhotoVariant;
-    compositionMode?: "split_screen" | "video_ad_overlay";
-    compositionOverlayPosition?: OverlayPosition;
-    compositionOverlayScalePercent?: number;
-  };
-};
-
 const IN_PROGRESS = new Set([
   "queued", "scheduled", "preflight", "token_check", "uploading", "processing",
   "publish_requested", "reconciling",
@@ -152,7 +131,7 @@ function publishErrorMessage(message: string, minimumScheduleMinutes = 30): stri
     case "REEL_SOURCE_PUBLICATION_IN_PROGRESS":
       return "วิดีโอชนิดนี้มีงานเผยแพร่ค้างอยู่ กรุณาตรวจสถานะงานเดิมก่อนส่งซ้ำ";
     case "REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH":
-      return "ไฟล์ Reel ที่เลือกไม่ตรงกับภาพหรือวิดีโอต้นทางปัจจุบัน กรุณา Render Reel ใหม่แล้วลองเผยแพร่อีกครั้ง";
+      return "ไฟล์ Reel ที่เลือกไม่ใช่วิดีโอของงานนี้";
     case "FINAL_VIDEO_NOT_READY":
     case "PRIVATE_RENDER_ARTIFACT_UNAVAILABLE":
     case "RENDER_ARTIFACT_INTEGRITY_METADATA_MISSING":
@@ -223,8 +202,6 @@ export function FacebookReelsPublishCard(props: {
   const [compositionImageVariant, setCompositionImageVariant] = useState<PhotoVariant>("caption_source");
   const [overlayPosition, setOverlayPosition] = useState<OverlayPosition>("bottom_center");
   const [overlayScalePercent, setOverlayScalePercent] = useState(100);
-  const [publishRetryAfterComposition, setPublishRetryAfterComposition] = useState<ReelPublishRequest | null>(null);
-  const autoCompositionRepairStarted = useRef(false);
   const [compositionJobToWatch, setCompositionJobToWatch] = useState<{
     jobId: string | null;
     imageVariant: PhotoVariant;
@@ -232,7 +209,6 @@ export function FacebookReelsPublishCard(props: {
     overlayPosition: OverlayPosition;
     overlayScalePercent: number;
   } | null>(null);
-  const [compositionInputRevision, setCompositionInputRevision] = useState<string | null>(null);
   const [photoVariant, setPhotoVariant] = useState("caption_source");
   const [photoDrafts, setPhotoDrafts] = useState<
     Partial<Record<PhotoVariant, { caption: string; hashtags: string }>>
@@ -281,13 +257,7 @@ export function FacebookReelsPublishCard(props: {
     },
     onError: error => {
       setCompositionJobToWatch(null);
-      if (autoCompositionRepairStarted.current) {
-        setPublishRetryAfterComposition(null);
-        autoCompositionRepairStarted.current = false;
-        setError(`ระบบสร้าง Reel ใหม่อัตโนมัติไม่สำเร็จ: ${error.message.replace(/^[A-Z0-9_]+:\s*/, "") || "กรุณาลองใหม่"}`);
-      } else {
-        setError(error.message.replace(/^[A-Z0-9_]+:\s*/, "") || "Render วิดีโอไม่สำเร็จ กรุณาลองใหม่");
-      }
+      setError(error.message.replace(/^[A-Z0-9_]+:\s*/, "") || "Render วิดีโอไม่สำเร็จ กรุณาลองใหม่");
     },
   });
   const reelDraftQuery = trpc.marketplaceAutoReviewReels.draft.useQuery({ runId: props.runId }, { retry: false });
@@ -302,31 +272,9 @@ export function FacebookReelsPublishCard(props: {
   const publish = trpc.marketplaceAutoReviewReels.publish.useMutation({
     onSuccess: async () => {
       setError(null);
-      setPublishRetryAfterComposition(null);
-      autoCompositionRepairStarted.current = false;
       await history.refetch();
     },
-    onError: (error, variables) => {
-      if (
-        error.message.includes("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH") &&
-        variables.snapshot.compositionArtifactId &&
-        !autoCompositionRepairStarted.current
-      ) {
-        autoCompositionRepairStarted.current = true;
-        setPublishRetryAfterComposition(variables);
-        setError(null);
-        composeReel.mutate({
-          runId: variables.runId,
-          imageVariant: variables.snapshot.compositionImageVariant ?? compositionImageVariant,
-          compositionMode: variables.snapshot.compositionMode ?? "split_screen",
-          overlayPosition: variables.snapshot.compositionOverlayPosition ?? "bottom_center",
-          overlayScalePercent: variables.snapshot.compositionOverlayScalePercent ?? 100,
-          forceRerender: true,
-        });
-        return;
-      }
-      setPublishRetryAfterComposition(null);
-      autoCompositionRepairStarted.current = false;
+    onError: error => {
       setError(publishErrorMessage(error.message));
       if (error.message === "AUTO_REVIEW_FACEBOOK_SERIES_PAGE_CHANGED") void pagePreference.refetch();
     },
@@ -423,15 +371,6 @@ export function FacebookReelsPublishCard(props: {
   };
   const caption = format === "photo" ? photoDraft.caption : reelCaption;
   const hashtags = format === "photo" ? photoDraft.hashtags : reelHashtags;
-  const currentCompositionInputRevision = JSON.stringify([
-    reelVideoSource,
-    (reelVideoSource === "video_with_ad" ? props.videoOverlaysRevision : props.photoImagesRevision) ?? null,
-    readiness.data?.finalArtifactId ?? null,
-    compositionImageVariant,
-    caption,
-    ...(reelVideoSource === "video_with_ad" ? [overlayPosition, overlayScalePercent] : []),
-  ]);
-
   useEffect(() => {
     setManualPage(null);
     setFormat("reel");
@@ -439,10 +378,7 @@ export function FacebookReelsPublishCard(props: {
     setCompositionImageVariant("caption_source");
     setOverlayPosition("bottom_center");
     setOverlayScalePercent(100);
-    setPublishRetryAfterComposition(null);
-    autoCompositionRepairStarted.current = false;
     setCompositionJobToWatch(null);
-    setCompositionInputRevision(null);
     setPhotoVariant("caption_source");
     setPhotoDrafts({});
     setAffiliateMode("first_comment");
@@ -470,63 +406,6 @@ export function FacebookReelsPublishCard(props: {
   useEffect(() => {
     setPhotoDrafts({});
   }, [props.runId, props.photoImagesRevision]);
-
-  useEffect(() => {
-    if (
-      format !== "reel" || reelVideoSource === "original" || !hasFinalVideo ||
-      publishRetryAfterComposition ||
-      currentCompositionInputRevision === compositionInputRevision
-    ) return;
-    let active = true;
-    void Promise.resolve(composition.refetch()).then(result => {
-      if (!active || result?.error) return;
-      setCompositionInputRevision(currentCompositionInputRevision);
-      if (result?.data?.state === "not_started" || result?.data?.state === "failed") {
-        setCompositionJobToWatch({ jobId: null, imageVariant: compositionImageVariant, compositionMode, overlayPosition, overlayScalePercent });
-        composeReel.mutate({
-          runId: props.runId,
-          imageVariant: compositionImageVariant,
-          compositionMode,
-          overlayPosition,
-          overlayScalePercent,
-        });
-      }
-    });
-    return () => { active = false; };
-  }, [composition.refetch, compositionInputRevision, composeReel.mutate, compositionImageVariant, compositionMode, currentCompositionInputRevision, format, hasFinalVideo, overlayPosition, overlayScalePercent, props.runId, publishRetryAfterComposition, reelVideoSource]);
-
-  useEffect(() => {
-    const retry = publishRetryAfterComposition;
-    const watchedJobId = compositionJobToWatch?.jobId;
-    if (!retry || !watchedJobId || composition.isFetching) return;
-    if (composition.isError) {
-      setPublishRetryAfterComposition(null);
-      autoCompositionRepairStarted.current = false;
-      setError("ตรวจไฟล์ Reel ที่ render ใหม่ไม่สำเร็จ กรุณาลองอีกครั้ง");
-      return;
-    }
-    const rendered = composition.data;
-    if (!rendered || rendered.jobId !== watchedJobId) return;
-    if (rendered.state === "failed") {
-      setPublishRetryAfterComposition(null);
-      autoCompositionRepairStarted.current = false;
-      setError("Render Reel ใหม่ไม่สำเร็จ กรุณาลอง Render อีกครั้ง");
-      return;
-    }
-    if (rendered.state !== "completed") return;
-    if (!rendered.artifactId || rendered.artifactId === retry.snapshot.compositionArtifactId) {
-      setPublishRetryAfterComposition(null);
-      autoCompositionRepairStarted.current = false;
-      setError("Render ใหม่แล้วยังได้ไฟล์ Reel เดิม ระบบจึงหยุดไว้ก่อนส่งซ้ำ");
-      return;
-    }
-    setPublishRetryAfterComposition(null);
-    setError(null);
-    publish.mutate({
-      ...retry,
-      snapshot: { ...retry.snapshot, compositionArtifactId: rendered.artifactId },
-    });
-  }, [composition.data, composition.isError, composition.isFetching, compositionJobToWatch, publish.mutate, publishRetryAfterComposition]);
 
   const pagesForCurrentFormat = (format === "photo" ? photoReadiness.data?.pages : readiness.data?.pages) ?? [];
   const readyPages = pagesForCurrentFormat.filter(page => page.publishingReady &&
@@ -678,14 +557,12 @@ export function FacebookReelsPublishCard(props: {
     readiness.data?.ready && sourceReady && selectedPage?.publishingReady && caption.trim() &&
     caption.length <= 2000 && commercialDisclosure.length <= 500 && !invalidHashtags &&
     (reelAffiliateMode === "description" ? readiness.data?.hasAffiliateLink : reelAffiliateMode === "first_comment" ? readiness.data?.hasAffiliateLink : reelAffiliateMode === "none") &&
-    !activePublication && !selectedSourceAlreadyPublished && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending &&
-    !publishRetryAfterComposition
+    !activePublication && !selectedSourceAlreadyPublished && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending
   );
   const canPrepareManualHandoff = Boolean(
     reelAffiliateMode === "manual_native" && readiness.data?.ready && sourceReady && selectedPage?.publishingReady &&
     caption.trim() && caption.length <= 2000 && commercialDisclosure.length <= 500 && !invalidHashtags &&
-    !activePublication && !selectedSourceAlreadyPublished && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending &&
-    !publishRetryAfterComposition
+    !activePublication && !selectedSourceAlreadyPublished && !history.isLoading && !history.isError && !publish.isPending && !savePagePreference.isPending
   );
   const readyPhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "completed" && image.imageUrl) ?? [];
   const unavailablePhotoVariants = photoReadiness.data?.imageVariants.filter(image => image.status === "failed") ?? [];
@@ -1280,7 +1157,6 @@ export function FacebookReelsPublishCard(props: {
         <Text type="supporting" color="secondary">การระบุ AI แยกจากการเปิดเผยความสัมพันธ์เชิงพาณิชย์</Text>
         {reelDraftQuery.data ? <Banner title="มีฉบับร่าง Reel ที่ยังไม่เผยแพร่" collapsible={false}><Text>บันทึกเมื่อ {formatScheduledAt(reelDraftQuery.data.savedAt) ?? reelDraftQuery.data.savedAt}</Text><Button label="โหลดฉบับร่าง" variant="secondary" onClick={restoreReelDraft} /></Banner> : null}
         {draftSavedAt ? <Banner title="บันทึกฉบับร่างแล้ว" collapsible={false}><Text>ฉบับร่างนี้ยังไม่ถูกส่งไป Facebook</Text></Banner> : null}
-        {publishRetryAfterComposition ? <Banner title="กำลัง Render Reel ใหม่" collapsible={false}><Text>ไฟล์เดิมไม่ตรงกับภาพต้นทาง ระบบกำลังสร้างไฟล์ใหม่และจะส่งคำขอเผยแพร่เดิมต่อให้อัตโนมัติ</Text></Banner> : null}
         {error ? <Banner title="ส่งงานไม่สำเร็จ" collapsible={false}><Text>{error}</Text></Banner> : null}
         <Text type="supporting" color="secondary">
           สถานะของ{selectedVideoSourceLabel}สำหรับ {reelTargetPlatform === "instagram" ? "Instagram account" : "Facebook Page"} ที่เลือก: {history.isLoading ? "กำลังตรวจสอบ" : history.isError ? "ตรวจสอบไม่ได้" : selectedSourceStatus}
@@ -1296,7 +1172,7 @@ export function FacebookReelsPublishCard(props: {
         ) : null}
         <HStack hAlign="end">
           <Button label="บันทึกฉบับร่าง Reel" variant="secondary" isLoading={saveReelDraft.isPending} isDisabled={!caption.trim() || invalidHashtags} onClick={saveReelUnpublishedDraft} />
-          <Button label={publishRetryAfterComposition ? "กำลัง Render Reel ใหม่" : selectedSourceAlreadyPublished ? "เผยแพร่แล้ว" : activePublication ? selectedSourceStatus : reelAffiliateMode === "manual_native" ? "เตรียมส่งต่อให้ติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Reel" : "เผยแพร่ Reel"} variant="primary" isLoading={publish.isPending || Boolean(publishRetryAfterComposition)} isDisabled={(!canPublish && !canPrepareManualHandoff) || (scheduleEnabled && (!scheduleAt || reelAffiliateMode === "manual_native"))} onClick={submit} />
+          <Button label={selectedSourceAlreadyPublished ? "เผยแพร่แล้ว" : activePublication ? selectedSourceStatus : reelAffiliateMode === "manual_native" ? "เตรียมส่งต่อให้ติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Reel" : "เผยแพร่ Reel"} variant="primary" isLoading={publish.isPending} isDisabled={(!canPublish && !canPrepareManualHandoff) || (scheduleEnabled && (!scheduleAt || reelAffiliateMode === "manual_native"))} onClick={submit} />
         </HStack>
         <Heading level={4}>สถานะและประวัติการเผยแพร่</Heading>
         {history.isLoading ? <Text>กำลังโหลดประวัติ</Text> : null}

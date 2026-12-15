@@ -58,18 +58,11 @@ import {
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_CONTRACT,
   MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
   MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
-  MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_COMPOSITION_CONTRACT,
-  MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_V4_COMPOSITION_CONTRACT,
   MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_POSITION,
   MARKETPLACE_REELS_DEFAULT_OVERLAY_SCALE_PERCENT,
-  MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY,
-  MARKETPLACE_REELS_LEGACY_COMMERCE_SPLIT_IMAGE_FIT_POLICY,
-  MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY,
-  MARKETPLACE_REELS_PREVIOUS_SPLIT_V4_IMAGE_FIT_POLICY,
   MARKETPLACE_REELS_OVERLAY_POSITIONS,
   MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
-  MARKETPLACE_REELS_V2_SPLIT_IMAGE_FIT_POLICY,
   buildMarketplaceReelsSplitScreenVisualLayers,
   marketplaceAutoReviewReelsCompositionInputSchema,
   marketplaceReelsOverlayLayerGeometry,
@@ -386,222 +379,65 @@ async function loadAuthoritativePackage(input: {
       compositionJob.requestedByUserId !== input.userId ||
       !["completed", "succeeded"].includes(String(compositionJob.status))
     ) {
-      fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "วิดีโอที่ render ไม่ตรงกับผู้ใช้หรืองานนี้");
+      fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "วิดีโอที่เลือกไม่ใช่ไฟล์ของผู้ใช้หรืองานนี้");
     }
 
-    let currentImage:
-      | ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>
-      | ReturnType<typeof resolveMarketplaceAutoReviewVideoOverlayVariant>;
     if (candidate.artifactType === MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE) {
       composition = record(candidate.metadataJson);
       if (
         compositionJob.jobType !== MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE ||
         nonemptyString(record(compositionJob.outputJson).artifactId) !== candidate.id ||
-        composition.runId !== run.id || composition.sourceVideoArtifactId !== artifact.id ||
-        composition.sourceVideoChecksum !== expectedChecksum || composition.sourceRenderWorkerJobId !== renderJob.id
+        composition.runId !== run.id
       ) {
-        fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "Split-screen Reel ไม่ตรงกับวิดีโอรวมของงานนี้");
+        fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "วิดีโอที่เลือกไม่ได้มาจากงานนี้");
       }
-      const legacyMode = composition.compositionMode === "video_ad_overlay"
-        ? "video_ad_overlay"
-        : "split_screen";
       const legacyVariant = composition.imageVariant;
       if (!["caption_source", "character_reference", "product_reference"].includes(String(legacyVariant))) {
         fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ข้อมูลภาพของ Reel ไม่ถูกต้อง");
       }
-      try {
-        currentImage = legacyMode === "video_ad_overlay"
-          ? resolveMarketplaceAutoReviewVideoOverlayVariant(run.metadataJson, {
-              tenantId: input.tenantId,
-              runId: run.id,
-              variant: legacyVariant as "caption_source" | "character_reference" | "product_reference",
-            })
-          : resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, {
-              tenantId: input.tenantId,
-              runId: run.id,
-              variant: legacyVariant as "caption_source" | "character_reference" | "product_reference",
-            });
-      } catch {
-        fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปที่ใช้สร้างวิดีโอโฆษณาไม่มีแล้ว กรุณา render ใหม่");
-      }
     } else if (candidate.artifactType === "remotion_render_mp4") {
       const workerInput = record(compositionJob.inputJson);
       const profile = record(workerInput.renderProfile);
-      const compositionMode = Number(profile.height) === 1920 ? "video_ad_overlay" : "split_screen";
       const parsedProjectId = parseDesktopReelsCompositionProjectId(workerInput.videoProjectId);
-      const overlayPosition = parsedProjectId?.overlayPosition;
-      const overlayScalePercent = parsedProjectId?.overlayScalePercent;
-      const variants = ["caption_source", "character_reference", "product_reference"] as const;
-      const splitImageAspectRatio = resolveSocialImageAspectRatio(run.metadataJson, compositionMode);
-      const splitCopyLanguage = resolveOverlayCopyLanguage(caption);
-      let matchedVariant: typeof variants[number] | null = null;
-      let matchedImage:
-        | ReturnType<typeof resolveMarketplaceAutoReviewPhotoVariant>
-        | ReturnType<typeof resolveMarketplaceAutoReviewVideoOverlayVariant>
-        | null = null;
-      let matchedInputFingerprint: string | null = null;
-      let matchedSplitVisualPolicy = "legacy_blur_fill";
-      for (const variant of variants) {
-        try {
-          const image = compositionMode === "video_ad_overlay"
-            ? resolveMarketplaceAutoReviewVideoOverlayVariant(run.metadataJson, { tenantId: input.tenantId, runId: run.id, variant })
-            : resolveMarketplaceAutoReviewPhotoVariant(run.metadataJson, { tenantId: input.tenantId, runId: run.id, variant });
-          const fingerprintBase = {
-            runId: run.id,
-            sourceVideoArtifactId: artifact.id,
-            sourceVideoChecksum: expectedChecksum,
-            imageVariant: variant,
-            imageStorageKey: image.storageKey,
-            productName: product.productName,
-            productBrand: product.brand,
-            productCategory: product.productCategory,
-          };
-          const legacySplitFingerprintCandidates = pkg.reelOverlay
-            ? []
-            : [
-                {
-                  fingerprint: compositionInputFingerprint({
-                    ...fingerprintBase,
-                    imageAspectRatio: splitImageAspectRatio,
-                    copyLanguage: splitCopyLanguage,
-                    splitOverlayCopy: caption,
-                    splitImageFitPolicy: MARKETPLACE_REELS_PREVIOUS_SPLIT_V4_IMAGE_FIT_POLICY,
-                    compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_V4_COMPOSITION_CONTRACT,
-                  }),
-                  visualPolicy: "legacy_commerce_bands_v4",
-                },
-                {
-                  fingerprint: compositionInputFingerprint({
-                    ...fingerprintBase,
-                    imageAspectRatio: splitImageAspectRatio,
-                    copyLanguage: splitCopyLanguage,
-                    splitOverlayCopy: caption,
-                    splitImageFitPolicy: MARKETPLACE_REELS_PREVIOUS_SPLIT_IMAGE_FIT_POLICY,
-                    compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_COMPOSITION_CONTRACT,
-                  }),
-                  visualPolicy: "legacy_commerce_bands_v3",
-                },
-                {
-                  fingerprint: compositionInputFingerprint({
-                    ...fingerprintBase,
-                    imageAspectRatio: splitImageAspectRatio,
-                    copyLanguage: splitCopyLanguage,
-                    splitImageFitPolicy: MARKETPLACE_REELS_V2_SPLIT_IMAGE_FIT_POLICY,
-                    compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
-                  }),
-                  visualPolicy: "legacy_commerce_bands_v2",
-                },
-                {
-                  fingerprint: compositionInputFingerprint({
-                    ...fingerprintBase,
-                    productName: undefined,
-                    productBrand: undefined,
-                    productCategory: undefined,
-                    imageAspectRatio: splitImageAspectRatio,
-                    copyLanguage: splitCopyLanguage,
-                    splitImageFitPolicy: MARKETPLACE_REELS_LEGACY_COMMERCE_SPLIT_IMAGE_FIT_POLICY,
-                    compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
-                  }),
-                  visualPolicy: "legacy_commerce_bands_v1",
-                },
-                {
-                  fingerprint: compositionInputFingerprint({
-                    ...fingerprintBase,
-                    productName: undefined,
-                    productBrand: undefined,
-                    productCategory: undefined,
-                    splitImageFitPolicy: MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY,
-                    compositionContract: MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_COMPOSITION_CONTRACT,
-                  }),
-                  visualPolicy: "legacy_blur_fill",
-                },
-              ];
-          const fingerprintCandidates = compositionMode === "split_screen"
-            ? [
-                {
-                  fingerprint: compositionInputFingerprint({
-                    ...fingerprintBase,
-                    imageAspectRatio: splitImageAspectRatio,
-                    copyLanguage: splitCopyLanguage,
-                    splitOverlayCopy: caption,
-                    splitReelOverlayCopy: pkg.reelOverlay ?? undefined,
-                  }),
-                  visualPolicy: MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY,
-                },
-                ...legacySplitFingerprintCandidates,
-              ]
-            : [{
-            fingerprint: compositionInputFingerprint({
-              ...fingerprintBase,
-              compositionMode,
-            ...(compositionMode === "video_ad_overlay" && overlayPosition && overlayScalePercent !== undefined
-              ? { overlayPosition, overlayScalePercent }
-              : {}),
-            ...(compositionMode === "video_ad_overlay" && !overlayPosition ? { legacyOverlayLayout: true } : {}),
-            }),
-            visualPolicy: "legacy_blur_fill",
-          }];
-          const matchedFingerprint = fingerprintCandidates.find(candidate =>
-            workerInput.videoProjectId === desktopCompositionProjectId({
-              inputFingerprint: candidate.fingerprint,
-              compositionMode,
-              imageVariant: variant,
-              overlayPosition,
-              overlayScalePercent,
-            })
-          );
-          if (matchedFingerprint) {
-            matchedVariant = variant;
-            matchedImage = image;
-            matchedInputFingerprint = matchedFingerprint.fingerprint;
-            matchedSplitVisualPolicy = matchedFingerprint.visualPolicy;
-            break;
-          }
-        } catch {
-          // Other variants may be absent; only the one bound to this job matters.
-        }
-      }
-      const manifest = record(workerInput.assetManifest);
-      const sources = Array.isArray(manifest.sources) ? manifest.sources.map(record) : [];
-      const videoSource = sources.find(source => source.role === "video");
-      const imageSource = sources.find(source => source.role === "image");
+      const compositionMode = Number(profile.height) === 1920
+        ? "video_ad_overlay"
+        : Number(profile.height) === 1080 ? "split_screen" : null;
+      const imageVariant = parsedProjectId?.imageVariant ?? input.compositionImageVariant ?? "caption_source";
+      const traceId = nonemptyString(workerInput.traceId);
+      const tracePrefix = parsedProjectId
+        ? `marketplace-reels-compose:${run.id}:${parsedProjectId.inputFingerprint}:a`
+        : "";
+      const attemptText = traceId?.startsWith(tracePrefix) ? traceId.slice(tracePrefix.length) : "";
+      const traceAttempt = Number(attemptText);
+      const outputRef = record(record(compositionJob.outputJson).outputArtifactRef);
       const remotionArtifactMetadata = record(candidate.metadataJson);
       const remotionChecksum = nonemptyString(remotionArtifactMetadata.checksumSha256)?.toLowerCase() ?? "";
       const remotionSize = Number(remotionArtifactMetadata.sizeBytes ?? 0);
-      const expectedWidth = 1080;
-      const expectedHeight = compositionMode === "video_ad_overlay" ? 1920 : 1080;
-      const traceId = `marketplace-reels-compose:${run.id}:${matchedInputFingerprint ?? ""}:a${String(workerInput.projectRevision ?? "")}`;
       if (
         compositionJob.jobType !== "remotion_render_video" ||
-        nonemptyString(record(compositionJob.outputJson).outputArtifactRef && record(record(compositionJob.outputJson).outputArtifactRef).artifactId) !== candidate.id ||
-        !matchedVariant || !matchedImage || !matchedInputFingerprint ||
-        Number(profile.width) !== expectedWidth || Number(profile.height) !== expectedHeight ||
-        workerInput.traceId !== traceId ||
-        videoSource?.sha256 !== expectedChecksum || !imageSource || !/^[a-f0-9]{64}$/i.test(String(imageSource.sha256 ?? "")) ||
+        nonemptyString(outputRef.artifactId) !== candidate.id ||
+        !parsedProjectId || !compositionMode ||
+        !/^\d+$/.test(attemptText) || !Number.isSafeInteger(traceAttempt) ||
+        traceAttempt !== Number(workerInput.projectRevision) ||
+        !["caption_source", "character_reference", "product_reference"].includes(String(imageVariant)) ||
+        Number(profile.width) !== 1080 ||
         !/^[a-f0-9]{64}$/.test(remotionChecksum) || !Number.isSafeInteger(remotionSize) || remotionSize <= 0 || remotionSize > MAX_REELS_BYTES ||
         (remotionArtifactMetadata.contentType ?? remotionArtifactMetadata.mimeType) !== "video/mp4"
       ) {
-        fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "ไฟล์ Desktop render ไม่ตรงกับภาพหรือวิดีโอต้นทางของงานนี้");
+        fail("REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH", "วิดีโอที่เลือกไม่ได้มาจากงานนี้");
       }
-      currentImage = matchedImage;
       composition = {
         runId: run.id,
-        inputFingerprint: matchedInputFingerprint,
-        splitVisualPolicy: matchedSplitVisualPolicy,
-        sourceVideoArtifactId: artifact.id,
-        sourceVideoChecksum: expectedChecksum,
-        sourceRenderWorkerJobId: renderJob.id,
-        imageVariant: matchedVariant,
+        inputFingerprint: parsedProjectId.inputFingerprint,
+        imageVariant,
         compositionMode,
-        ...(overlayPosition ? { overlayPosition } : {}),
-        ...(overlayScalePercent !== undefined ? { overlayScalePercent } : {}),
-        imageStorageKey: matchedImage.storageKey,
-        imageChecksum: imageSource.sha256,
+        ...(parsedProjectId.overlayPosition ? { overlayPosition: parsedProjectId.overlayPosition } : {}),
+        ...(parsedProjectId.overlayScalePercent !== undefined ? { overlayScalePercent: parsedProjectId.overlayScalePercent } : {}),
         checksumSha256: remotionChecksum,
         sizeBytes: remotionSize,
         contentType: "video/mp4",
-        width: expectedWidth,
-        height: expectedHeight,
+        width: Number(profile.width),
+        height: Number(profile.height),
       };
     } else {
       fail("REELS_COMPOSITION_ARTIFACT_NOT_FOUND", "ไฟล์ render สำหรับโพสต์นี้ไม่พร้อมใช้งาน", "NOT_FOUND");
@@ -622,9 +458,6 @@ async function loadAuthoritativePackage(input: {
       input.compositionOverlayScalePercent !== undefined && composition!.overlayScalePercent !== input.compositionOverlayScalePercent
     )) {
       fail("REELS_COMPOSITION_LAYOUT_MISMATCH", "ตำแหน่งหรือขนาดภาพโฆษณาไม่ตรงกับวิดีโอที่ render ไว้");
-    }
-    if (currentImage.storageKey !== composition!.imageStorageKey || !/^[a-f0-9]{64}$/.test(String(composition!.imageChecksum ?? ""))) {
-      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "รูปโพสต์เปลี่ยนไปแล้ว กรุณา render Split-screen Reel ใหม่");
     }
     selectedArtifact = candidate;
     selectedExpectedChecksum = nonemptyString(composition!.checksumSha256)?.toLowerCase() ?? "";
