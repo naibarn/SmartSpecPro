@@ -1177,10 +1177,11 @@ export async function startMarketplaceAutoReviewReelsComposition(input: {
   compositionMode?: MarketplaceAutoReviewReelsCompositionInput["compositionMode"];
   overlayPosition?: MarketplaceReelsOverlayPosition;
   overlayScalePercent?: number;
+  forceRerender?: boolean;
 }) {
   const db = await resolveDb();
   const source = await loadCompositionSource({ db, ...input });
-  const existingState = await getDesktopReelsCompositionState({
+  const existingState = input.forceRerender ? null : await getDesktopReelsCompositionState({
     db,
     tenantId: input.tenantId,
     userId: input.userId,

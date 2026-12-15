@@ -73,6 +73,7 @@ export const marketplaceAutoReviewReelsRouter = router({
     compositionMode: marketplaceAutoReviewReelsCompositionInputSchema.shape.compositionMode,
     overlayPosition: marketplaceAutoReviewReelsCompositionInputSchema.shape.overlayPosition,
     overlayScalePercent: marketplaceAutoReviewReelsCompositionInputSchema.shape.overlayScalePercent,
+    forceRerender: z.boolean().optional(),
   }).strict()).mutation(({ ctx, input }) => startMarketplaceAutoReviewReelsComposition({
     tenantId: ctx.tenantId, userId: ctx.user.id, ...input,
   })),
