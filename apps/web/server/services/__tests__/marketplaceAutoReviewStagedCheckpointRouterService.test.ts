@@ -527,6 +527,53 @@ describe("Fix B — demonstration_type dispatch heuristic (marketplace auto-revi
 });
 
 describe("buildStagedSingleShotRefreshInput — staged single-shot regenerate contract", () => {
+  it("builds an N/A Visual Entertainment prompt context with no reference assets", () => {
+    const basePlan = planFixture();
+    const plan = {
+      ...basePlan,
+      contentMode: "visual_entertainment" as const,
+      product: {
+        productId: "N/A",
+        productName: "Visual Entertainment",
+        description: "",
+        imageUrls: [],
+      },
+      shots: basePlan.shots.map(shot => ({
+        ...shot,
+        productInShot: false,
+        storySummary: "Min and Ren investigate a clock that stops when someone lies.",
+        visualSummary: "Two adults investigate an unusual clock in a repair shop.",
+      })),
+    };
+    const { run: baseRun, metadata } = fixture({ plan: plan as any });
+    const run = { ...baseRun, productId: null };
+    metadata.productContextMode = "none" as any;
+    metadata.productId = "N/A" as any;
+    metadata.customReferenceManifest = [] as any;
+    metadata.stagedPipeline.plan = plan as any;
+
+    const refreshInput = buildStagedSingleShotRefreshInputForTest({
+      run,
+      metadata,
+      shotId: 1,
+    });
+
+    expect(refreshInput.referenceManifest).toEqual([]);
+    expect(refreshInput.skillVisionUrls).toEqual([]);
+    expect(refreshInput.shotContract.product_in_shot).toBe(false);
+  });
+
+  it("still requires references for product-backed prompt contexts", () => {
+    const { run, metadata } = fixture({ plan: planFixture() });
+    metadata.customReferenceManifest = undefined as any;
+
+    expect(() => buildStagedSingleShotRefreshInputForTest({
+      run,
+      metadata,
+      shotId: 1,
+    })).toThrow("STAGED_REFERENCE_MANIFEST_REQUIRED");
+  });
+
   it("keeps a queued shot prompt valid when only another shot's generated prompt changes", () => {
     const plan = planFixture();
     const { run, metadata } = fixture({ plan });

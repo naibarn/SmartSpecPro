@@ -39,6 +39,7 @@ import {
   readCharacterVoiceProfile,
 } from "../../shared/verticalDramaSeries/characterVoiceProfile";
 import { deriveAssemblyDocumentationFromProductTruth } from "../../shared/marketplaceCapture/sequentialEvidencePreview";
+import { isMarketplaceAutoReviewNoProductId } from "../../shared/marketplaceAutoReview/productContext";
 import { deriveStagedCastFromManifest } from "./marketplaceAutoReviewStagedPipelineService";
 import {
   buildStagedCheckpoint,
@@ -5693,6 +5694,12 @@ function requireStagedReferenceManifest(
 ): Array<Record<string, any>> {
   const manifest = metadata.customReferenceManifest;
   if (!Array.isArray(manifest) || manifest.length === 0) {
+    if (
+      metadata.productContextMode === "none" ||
+      isMarketplaceAutoReviewNoProductId(metadata.productId)
+    ) {
+      return [];
+    }
     throw new Error("STAGED_REFERENCE_MANIFEST_REQUIRED");
   }
   return manifest.map((entry: unknown, index: number) => {
