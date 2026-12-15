@@ -862,6 +862,67 @@ describe("marketplace staged storyboard pipeline contracts", () => {
   });
 });
 
+describe("productless Visual Entertainment setup context", () => {
+  it("passes the saved character brief into initial concept planning", async () => {
+    const concepts = Array.from({ length: 3 }, (_, index) => ({
+      conceptId: `idea-${index + 1}`,
+      title: `Clock story ${index + 1}`,
+      angle: `A different character-driven clock mystery ${index + 1}.`,
+      storySummary: `Min and Ren uncover a different clue in the clock shop for idea ${index + 1}.`,
+      dialoguePreview: `Min and Ren discuss the clue and decide what to do next in this complete short story idea ${index + 1}.`,
+    }));
+    vi.mocked(callLLMStructured).mockResolvedValueOnce({
+      data: {
+        storySummary: "A clock shop story about two adults solving a mystery.",
+        conceptOptions: concepts,
+        selectedConceptId: "idea-1",
+        shots: [],
+      },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
+
+    const characterBrief = "Two adult characters, Min and Ren, should both speak naturally.";
+    await buildStagedPlanAndMetadataForInit({
+      id: "run-na-character-brief",
+      userId: 1,
+      tenantId: "tenant-test",
+      productId: "N/A",
+      metadataJson: {
+        productContextMode: "none",
+        productTruth: {
+          productId: "N/A",
+          productName: "Visual Entertainment",
+          description: "",
+          specs: {},
+        },
+        productImageUrls: [],
+        referenceAnchors: {
+          contentMode: "visual_entertainment",
+          characterMode: "described_character",
+          characterBrief,
+          storyPlanningModel: "gpt-4o",
+        },
+        additionalIdeaGuidance: "Min and Ren investigate a clock that stops when someone lies.",
+        sequentialStoryboard: {
+          languagePlan: {
+            summaryLanguage: "th",
+            dialogueLanguage: "th",
+            promptLanguage: "en",
+          },
+        },
+      },
+    } as never);
+
+    const plannerCall = vi.mocked(callLLMStructured).mock.calls[0]?.[0] as {
+      systemPrompt: string;
+      userMessage: string;
+    };
+    expect(plannerCall.systemPrompt).toContain("GENERATED CHARACTER MODE");
+    expect(JSON.parse(plannerCall.userMessage)).toMatchObject({ characterBrief });
+  });
+});
+
 describe("deriveStagedCastFromManifest (via deriveStagedCastFromManifestForTest)", () => {
   it("returns an empty cast when the manifest has zero character-role items", () => {
     const cast = deriveStagedCastFromManifestForTest([

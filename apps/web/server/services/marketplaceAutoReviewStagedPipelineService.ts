@@ -1633,6 +1633,7 @@ export async function buildStagedPlanAndMetadataForInit(
     storyPlanningModel,
     excludePromotionalContent,
     additionalIdeaGuidance,
+    characterBrief,
     cast,
   } = stagedPlanContextFromMetadataBase(base);
   const existingPlan = stagedPlanFromMetadata(base);
@@ -1832,6 +1833,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     storyPlanningModel,
     excludePromotionalContent,
     additionalIdeaGuidance,
+    characterBrief,
     cast,
   } = stagedPlanContextFromMetadataBase(base);
   const current = stagedPlanFromMetadata(base);
