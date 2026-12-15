@@ -79,6 +79,34 @@ describe("extractCitationsFromResponse", () => {
     expect(citations[0].url_or_id).toBe("https://kimi.com/1");
   });
 
+  it("extracts OpenRouter Chat Completions URL annotations", () => {
+    const response = {
+      choices: [
+        {
+          message: {
+            annotations: [
+              {
+                type: "url_citation",
+                url_citation: {
+                  url: "https://openrouter-source.com/article",
+                  title: "OpenRouter Source",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const citations = extractCitationsFromResponse(response, "openrouter");
+    expect(citations).toHaveLength(1);
+    expect(citations[0].title).toBe("OpenRouter Source");
+    expect(citations[0].url_or_id).toBe("https://openrouter-source.com/article");
+    expect(getWebSearchToolForProvider("openrouter")).toEqual({
+      type: "openrouter:web_search",
+    });
+  });
+
   it("returns empty array for empty tool results", () => {
     expect(extractCitationsFromResponse({}, "openai")).toHaveLength(0);
     expect(extractCitationsFromResponse({ output: [] }, "openai")).toHaveLength(0);

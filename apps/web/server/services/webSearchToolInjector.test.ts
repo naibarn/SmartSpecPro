@@ -13,6 +13,10 @@ describe("webSearchToolInjector", () => {
       expect(detectProviderFamily("my-gpt-provider")).toBe("openai");
     });
 
+    it("detects OpenRouter before inspecting the routed model name", () => {
+      expect(detectProviderFamily("OpenRouter")).toBe("openrouter");
+    });
+
     it("detects Gemini/Google variants", () => {
       expect(detectProviderFamily("gemini")).toBe("gemini");
       expect(detectProviderFamily("Google AI")).toBe("gemini");
@@ -39,6 +43,14 @@ describe("webSearchToolInjector", () => {
       const result = buildWebSearchParams("openai");
       expect(result.bodyParams).toEqual({
         tools: [{ type: "web_search_preview" }],
+      });
+      expect(result.systemPromptSuffix).toBeUndefined();
+    });
+
+    it("enables OpenRouter web search through its model-independent plugin", () => {
+      const result = buildWebSearchParams("openrouter");
+      expect(result.bodyParams).toEqual({
+        plugins: [{ id: "web" }],
       });
       expect(result.systemPromptSuffix).toBeUndefined();
     });
@@ -72,6 +84,7 @@ describe("webSearchToolInjector", () => {
   describe("supportsNativeWebSearch", () => {
     it("returns true for supported providers", () => {
       expect(supportsNativeWebSearch("openai")).toBe(true);
+      expect(supportsNativeWebSearch("openrouter")).toBe(true);
       expect(supportsNativeWebSearch("gemini")).toBe(true);
       expect(supportsNativeWebSearch("anthropic")).toBe(true);
       expect(supportsNativeWebSearch("kimi")).toBe(true);

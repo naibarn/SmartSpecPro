@@ -2,7 +2,7 @@
  * Citation Extractor — Spec 038 Section 03
  *
  * Extracts citations from LLM responses with web search grounding.
- * Supports OpenAI, Gemini, Anthropic, and Kimi response formats.
+ * Supports OpenAI-compatible (including OpenRouter), Gemini, Anthropic, and Kimi response formats.
  */
 
 import crypto from "crypto";
@@ -31,9 +31,7 @@ function extractFromOpenAI(response: Record<string, unknown>): ExtractedCitation
   const output = (Array.isArray(response.output)
     ? response.output
     : response.webSearchOutput) as unknown[];
-  if (!Array.isArray(output)) return citations;
-
-  for (const item of output) {
+  for (const item of Array.isArray(output) ? output : []) {
     if (!item || typeof item !== "object") continue;
     const obj = item as Record<string, unknown>;
 
@@ -207,7 +205,7 @@ function deduplicateCitations(citations: ExtractedCitation[]): ExtractedCitation
  */
 export function extractCitationsFromResponse(
   response: unknown,
-  provider: "openai" | "gemini" | "anthropic" | "kimi"
+  provider: "openai" | "openrouter" | "gemini" | "anthropic" | "kimi"
 ): ExtractedCitation[] {
   if (!response || typeof response !== "object") return [];
 
@@ -216,6 +214,7 @@ export function extractCitationsFromResponse(
 
   switch (provider) {
     case "openai":
+    case "openrouter":
     case "kimi": // Kimi uses OpenAI-compatible format
       citations = extractFromOpenAI(resp);
       break;
@@ -249,6 +248,8 @@ export function getWebSearchToolForProvider(provider: string): Record<string, un
   switch (provider) {
     case "openai":
       return { type: "web_search" };
+    case "openrouter":
+      return { type: "openrouter:web_search" };
     case "gemini":
       return { google_search: {} };
     case "anthropic":

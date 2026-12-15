@@ -4638,7 +4638,7 @@ export const skillsRouter = router({
                   const providerObj = await getProviderForModel(visionModel);
                   const family = providerObj ? detectFamily(providerObj.providerName) : "other";
                   if (family !== "other") {
-                    extractedCitations = extractCitationsFromResponse(result.rawResponse, family as "openai" | "gemini" | "anthropic" | "kimi");
+                    extractedCitations = extractCitationsFromResponse(result.rawResponse, family as "openai" | "openrouter" | "gemini" | "anthropic" | "kimi");
                   }
                 } catch { /* non-critical */ }
               }

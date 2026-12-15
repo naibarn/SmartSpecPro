@@ -2,6 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockExecuteSkillLlmWithFallback = vi.fn();
 const mockSettleSkillRun = vi.fn();
+const mockSelectBestLlmModel = vi.fn(
+  (_requirements: Record<string, boolean>, _rows: unknown[]) => "openai/gpt-4o-mini" as string | null,
+);
+const mockBuildWebSearchParams = vi.fn((providerFamily: string) =>
+  providerFamily === "openrouter"
+    ? { bodyParams: { plugins: [{ id: "web" }] }, systemPromptSuffix: "" }
+    : { bodyParams: {}, systemPromptSuffix: "" },
+);
 
 vi.mock("../skillModelFallback", () => ({
   executeSkillLlmWithFallback: (...args: unknown[]) => mockExecuteSkillLlmWithFallback(...args),
@@ -13,17 +21,22 @@ vi.mock("../enabledLlmModels", () => ({
   loadEnabledLlmModelRows: vi.fn(async () => [{}]),
 }));
 vi.mock("../intelligentModelSelector", () => ({
-  selectBestLlmModel: vi.fn(() => "openai/gpt-4o-mini"),
+  selectBestLlmModel: (requirements: Record<string, boolean>, rows: unknown[]) =>
+    mockSelectBestLlmModel(requirements, rows),
 }));
 vi.mock("../webSearchToolInjector", () => ({
-  buildWebSearchParams: vi.fn(() => ({ bodyParams: {}, systemPromptSuffix: "" })),
+  buildWebSearchParams: (...args: unknown[]) => mockBuildWebSearchParams(...args as [string]),
   detectProviderFamily: vi.fn(() => "openrouter"),
+  supportsNativeWebSearch: vi.fn(() => true),
 }));
 vi.mock("../llmRouter", () => ({
-  getProviderForModel: vi.fn(async () => ({ providerName: "openrouter" })),
+  getProviderForModel: vi.fn(async () => ({ providerId: 7, providerName: "openrouter" })),
 }));
 
-import { generateMarketplaceServerInsight } from "../marketplaceInsightService";
+import {
+  executeMarketplaceStructuredJsonWithWebSearch,
+  generateMarketplaceServerInsight,
+} from "../marketplaceInsightService";
 
 function makeSource() {
   return {
@@ -83,6 +96,42 @@ describe("marketplace skill billing", () => {
         outputTokens: 50,
       }),
     }));
+  });
+
+  it("routes strict web-search insight requests through the OpenRouter web plugin", async () => {
+    mockSelectBestLlmModel.mockReturnValueOnce(null).mockReturnValueOnce("openai/gpt-4o-mini");
+
+    await executeMarketplaceStructuredJsonWithWebSearch({
+      userId: 7,
+      tenantId: "tenant-1",
+      skillSlug: "documentary-visual-explainer",
+      systemPrompt: "Research with current sources.",
+      userPrompt: "Find current information.",
+      parse: value => value,
+    });
+
+    expect(mockSelectBestLlmModel).toHaveBeenNthCalledWith(
+      1,
+      { supportsJsonMode: true, supportsWebSearch: true },
+      expect.any(Array),
+    );
+    expect(mockSelectBestLlmModel).toHaveBeenNthCalledWith(
+      2,
+      { supportsWebSearch: true },
+      expect.any(Array),
+    );
+    expect(mockBuildWebSearchParams).toHaveBeenCalledWith("openrouter");
+    expect(mockExecuteSkillLlmWithFallback).toHaveBeenCalledWith(
+      expect.objectContaining({
+        extraBodyParams: { plugins: [{ id: "web" }] },
+        maxModelAttempts: 1,
+        executionPolicy: expect.objectContaining({
+          matchedCapabilities: ["supportsWebSearch"],
+          preferredProviderId: 7,
+          strictProviderPin: true,
+        }),
+      }),
+    );
   });
 
   it("fails closed when tenant billing context is missing instead of returning free LLM output", async () => {

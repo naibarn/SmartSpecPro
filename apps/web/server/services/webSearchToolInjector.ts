@@ -6,13 +6,14 @@
  * this module injects the appropriate tool/parameter for the provider family.
  */
 
-export type ProviderFamily = "openai" | "gemini" | "anthropic" | "kimi" | "other";
+export type ProviderFamily = "openai" | "openrouter" | "gemini" | "anthropic" | "kimi" | "other";
 
 /**
  * Detect provider family from providerName string.
  */
 export function detectProviderFamily(providerName: string): ProviderFamily {
   const name = providerName.toLowerCase();
+  if (name.includes("openrouter")) return "openrouter";
   if (name.includes("openai") || name.includes("gpt") || name.includes("o1") || name.includes("o3") || name.includes("o4")) return "openai";
   if (name.includes("gemini") || name.includes("google")) return "gemini";
   if (name.includes("anthropic") || name.includes("claude")) return "anthropic";
@@ -26,6 +27,7 @@ export function detectProviderFamily(providerName: string): ProviderFamily {
  *
  * Different providers implement web search differently:
  * - OpenAI: `tools: [{ type: "web_search_preview" }]` (Responses API style)
+ * - OpenRouter: `plugins: [{ id: "web" }]` (works with models without tool calling)
  * - Gemini: `tools: [{ google_search: {} }]` (native grounding)
  * - Anthropic: `tools: [{ type: "web_search", name: "web_search" }]`
  * - Kimi: `use_search: true` (Kimi-specific parameter)
@@ -35,6 +37,13 @@ export function buildWebSearchParams(
   providerFamily: ProviderFamily
 ): { bodyParams: Record<string, unknown>; systemPromptSuffix?: string } {
   switch (providerFamily) {
+    case "openrouter":
+      return {
+        bodyParams: {
+          plugins: [{ id: "web" }],
+        },
+      };
+
     case "openai":
       return {
         bodyParams: {
@@ -82,5 +91,5 @@ export function buildWebSearchParams(
  * Check if a provider supports native web search tools.
  */
 export function supportsNativeWebSearch(providerFamily: ProviderFamily): boolean {
-  return ["openai", "gemini", "anthropic", "kimi"].includes(providerFamily);
+  return ["openai", "openrouter", "gemini", "anthropic", "kimi"].includes(providerFamily);
 }

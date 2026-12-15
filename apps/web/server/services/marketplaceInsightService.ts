@@ -363,7 +363,18 @@ async function executeMarketplaceJsonLlm(input: {
     ...(input.requiresWebSearch ? { supportsWebSearch: true } : {}),
   };
   const rows = await loadEnabledLlmModelRows();
-  const modelId = selectBestLlmModel(requirements, rows);
+  let modelId = selectBestLlmModel(requirements, rows);
+  let matchedCapabilities = Object.keys(requirements);
+  if (!modelId && input.requiresWebSearch) {
+    // JSON output is validated by parseLlmJson and the caller's Zod schema.
+    // Some web-search models do not advertise provider JSON mode, and this
+    // request does not send a JSON-mode parameter to the provider.
+    const webSearchOnlyRequirements = { supportsWebSearch: true };
+    modelId = selectBestLlmModel(webSearchOnlyRequirements, rows);
+    if (modelId) {
+      matchedCapabilities = Object.keys(webSearchOnlyRequirements);
+    }
+  }
   if (!modelId) {
     throw new Error(
       input.requiresWebSearch
@@ -416,7 +427,7 @@ async function executeMarketplaceJsonLlm(input: {
       modelId,
       allowFreeModels: false,
       modelSource: "requirements_match",
-      matchedCapabilities: Object.keys(requirements),
+      matchedCapabilities,
       ...(input.strictWebSearch && provider
         ? {
             preferredProviderId: provider.providerId,
@@ -507,12 +518,12 @@ export async function executeMarketplaceStructuredJsonWithWebSearch<T>(input: {
     modelId: result.modelId ?? null,
     providerName: result.providerName ?? null,
     creditsUsed: result.creditsUsed,
-    citations: ["openai", "gemini", "anthropic", "kimi"].includes(
+    citations: ["openai", "openrouter", "gemini", "anthropic", "kimi"].includes(
       String(result.providerFamily)
     )
       ? extractCitationsFromResponse(
           result.rawData,
-          result.providerFamily as "openai" | "gemini" | "anthropic" | "kimi"
+          result.providerFamily as "openai" | "openrouter" | "gemini" | "anthropic" | "kimi"
         )
       : [],
   };
