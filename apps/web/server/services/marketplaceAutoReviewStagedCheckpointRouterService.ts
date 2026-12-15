@@ -1563,18 +1563,19 @@ export async function getStagedAutoReviewCheckpointState(
       plan,
       shotId: shot.shotId,
     });
-    const safeDialogue = removeStagedMinorDialogueLines(shot.dialogue, plan.cast);
+    const planCast = Array.isArray(plan.cast) ? plan.cast : [];
+    const safeDialogue = removeStagedMinorDialogueLines(shot.dialogue, planCast);
     const shotCastInShot = (shot as any).castInShot ?? (detail as any).castInShot;
     const declaredShotCastIds = Array.isArray(shotCastInShot) && shotCastInShot.length > 0
       ? new Set(shotCastInShot)
       : null;
-    const visibleCast = plan.cast.filter(
+    const visibleCast = planCast.filter(
       member => !declaredShotCastIds || declaredShotCastIds.has(member.castId)
     );
     const hasOnlyMinorsInShot = visibleCast.length > 0 && visibleCast.every(isStagedCastMemberMinor);
     const dialogueSpeakers = getStagedDialogueSpeakerLabels(
       safeDialogue,
-      plan.cast,
+      planCast,
       shotCastInShot
     );
     const dialogueDeliveryMode = !safeDialogue.trim()
