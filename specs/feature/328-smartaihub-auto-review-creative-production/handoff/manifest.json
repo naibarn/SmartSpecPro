@@ -27,14 +27,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
+    "expected_canonical_sha": "65cb8ac7278507dc7a79c92ec75533918932be26",
     "expected_spec_digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea"
   },
   "continuation": {
-    "next_action": "Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.",
-    "next_ready_workunit": "Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.",
+    "next_action": "On the deployed site, have an authenticated user select a Visual Entertainment idea and confirm continuation; verify the selected idea and cast/guidance reach storyboard and dialogue, then inspect a playable output.",
+    "next_ready_workunit": "On the deployed site, have an authenticated user select a Visual Entertainment idea and confirm continuation; verify the selected idea and cast/guidance reach storyboard and dialogue, then inspect a playable output.",
     "reactivation_predicate": null,
-    "resume_point": "The Visual Entertainment idea generator is integrated at 4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537 and deployed to legacy-debian-dev generation 993. The public setup asset contains the Thai/English generator button. The exact canonical build and service health passed. No authenticated idea-generation request or provider-generated story/video sample was run; verify the button, returned ideas, selected cast/creative guidance, and a playable output before closing acceptance.",
+    "resume_point": "Integrated selected-story continuation at 65cb8ac7278507dc7a79c92ec75533918932be26. Selecting an idea opens its confirmation directly, and confirmation starts the selected story run without returning to the three review ideas. Focused UI regression checks passed and generation 996 is DEPLOYED_VERIFIED on legacy-debian-dev with HTTP 200 health. Authenticated story generation, selected-cast/guidance inspection, and a playable provider output remain unverified.",
     "waiting_predicate": null
   },
   "continuation_assessment": {
@@ -63,7 +63,7 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json"
     ],
-    "next_action": "Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.",
+    "next_action": "On the deployed site, have an authenticated user select a Visual Entertainment idea and confirm continuation; verify the selected idea and cast/guidance reach storyboard and dialogue, then inspect a playable output.",
     "rationale": "The generator is integrated and deployed, and the public setup asset exposes the Thai/English action. Authenticated generation, cast/guidance propagation, and provider-generated story/video output still need user-session review.",
     "residual_requirements": [
       "AC-15",
@@ -83,7 +83,7 @@
     "specs": []
   },
   "deployment": {
-    "artifact_digest": "sha256:57da207a2d16f16be8a7d002615f026fa082e9d07440efd8dfc4b9143c2261d1",
+    "artifact_digest": "sha256:66f5d0f91f735746170f6bba7f7854c9f1ebc82c918fdcaeb8bc13279a1a81e6",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-13-productless-deployment.md",
@@ -106,12 +106,14 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-15-visual-entertainment-selected-idea-continuation.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-65cb8ac7278507dc7a79c92ec75533918932be26-5b72200d3910-996.json"
     ],
     "required": true,
-    "source_sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
+    "source_sha": "65cb8ac7278507dc7a79c92ec75533918932be26",
     "status": "PASS",
-    "updated_at": "2026-12-14T16:26:33.928721Z"
+    "updated_at": "2026-12-15T00:05:27.673177Z"
   },
   "disposition": {
     "confidence": "HIGH",
@@ -122,7 +124,7 @@
     "rationale": "Owner directed implementation of the normative SPEC-328 improvements; multiple focused changes are integrated on main.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 38,
+  "generation": 40,
   "identity": {
     "canonical_path": "specs/feature/328-smartaihub-auto-review-creative-production/spec.md",
     "digest": "1cbe2d259e2f84c15e7d480c645bc4daf2893165a7e7a723b47b14e2bbb7e3ea",
@@ -156,7 +158,8 @@
       "4fe9b1c9741e6f47ae9f693a02d0de79e35d22df",
       "d691e8410c49144d177db53a76e0516cfc7482e6",
       "190390be7963a334089b6896061b826af04cca1c",
-      "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537"
+      "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
+      "65cb8ac7278507dc7a79c92ec75533918932be26"
     ],
     "mapping": [],
     "source_paths": [
@@ -183,25 +186,30 @@
       "apps/web/server/routers/marketplaceCapture.ts",
       "apps/web/server/services/visualEntertainmentIdeaGenerator.ts",
       "apps/web/skills/visual-entertainment-idea-generator/SKILL.md",
-      "apps/web/skills/visual-entertainment-idea-generator/skill.md"
+      "apps/web/skills/visual-entertainment-idea-generator/skill.md",
+      "apps/web/client/src/components/marketplaceCapture/AutoStoryboardReviewPlanSummary.tsx",
+      "apps/web/client/src/components/marketplaceCapture/__tests__/AutoStoryboardReviewPlanSummary.test.tsx",
+      "apps/web/client/src/pages/__tests__/MarketplaceCaptureProductDetail.autoReviewPolling.test.ts"
     ],
     "started": true,
     "status": "PARTIAL_INTEGRATED"
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
+    "canonical_sha": "65cb8ac7278507dc7a79c92ec75533918932be26",
     "evidence": [
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-story-cast-recovery.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-eab7f31f00279cffdbd2157445757976f6157965-605a3f97f321-990.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-15-visual-entertainment-selected-idea-continuation.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-65cb8ac7278507dc7a79c92ec75533918932be26-5b72200d3910-996.json"
     ],
     "integrated": true,
-    "integrated_at": "2026-12-14T16:29:57+07:00",
-    "updated_at": "2026-12-14T22:40:59+07:00"
+    "integrated_at": "2026-12-15T07:01:07+07:00",
+    "updated_at": "2026-12-15T07:01:07+07:00"
   },
   "lifecycle": {
     "current_state": "DEPLOYED",
@@ -262,7 +270,7 @@
         "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md",
         "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json"
       ],
-      "next_action": "Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.",
+      "next_action": "On the deployed site, have an authenticated user select a Visual Entertainment idea and confirm continuation; verify the selected idea and cast/guidance reach storyboard and dialogue, then inspect a playable output.",
       "rationale": "The generator is integrated and deployed, and the public setup asset exposes the Thai/English action. Authenticated generation, cast/guidance propagation, and provider-generated story/video output still need user-session review.",
       "residual_requirements": [
         "AC-15",
@@ -1126,7 +1134,7 @@
     "unresolved": 25
   },
   "schema_version": 1,
-  "updated_at": "2026-12-14T16:35:04.995726Z",
+  "updated_at": "2026-12-15T00:13:43.596931Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -1148,14 +1156,16 @@
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-story-based-captions.md",
       "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-dc34b82fddbb40f5382b8025c98e5f2b4131d7a2-127b05b0ae87-991.json",
       "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-14-visual-entertainment-idea-generator.md",
-      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json"
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537-df99e13ab0bc-993.json",
+      "specs/feature/328-smartaihub-auto-review-creative-production/implementation/implementation-result-2026-12-15-visual-entertainment-selected-idea-continuation.md",
+      "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-65cb8ac7278507dc7a79c92ec75533918932be26-5b72200d3910-996.json"
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "4b0a1e463cd5e801b4e5ff1c3ded5a11a2cbb537",
+    "sha": "65cb8ac7278507dc7a79c92ec75533918932be26",
     "status": "PARTIAL",
     "task_regressions": []
   }

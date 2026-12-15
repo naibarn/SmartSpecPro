@@ -5,8 +5,8 @@
 - Lifecycle: `DEPLOYED`
 - Continuation: `CONTINUE_REQUIRED` (HIGH)
 - Requirements: 0 pass / 25 unresolved of 25
-- Next action: Have an authenticated user generate and select a Visual Entertainment idea on the deployed setup; verify the selected cast and creative guidance reach story planning, then inspect a playable output.
-- Manifest generation: 38
+- Next action: On the deployed site, have an authenticated user select a Visual Entertainment idea and confirm continuation; verify the selected idea and cast/guidance reach storyboard and dialogue, then inspect a playable output.
+- Manifest generation: 40
 
 ## Source-declared status and relationship claims
 
