@@ -796,6 +796,18 @@ export default function SocialGrowth() {
     planActions.find(action => action.id === selectedPlanActionId) ??
     planActions.find(action => action.actionType === "create_content") ??
     planActions[0];
+  const autoReviewTargetActions = selectedDailyPlanActionIds.size
+    ? planActions.filter(
+        action =>
+          selectedDailyPlanActionIds.has(action.id) &&
+          isDailyPlanActionApprovable(action)
+      )
+    : selectedPlanAction && isDailyPlanActionApprovable(selectedPlanAction)
+      ? [selectedPlanAction]
+      : [];
+  const activeActionIsAutoReviewTarget = autoReviewTargetActions.some(
+    action => action.id === selectedPlanAction?.id
+  );
   const selectedAutoReviewContextQuery =
     trpc.socialGrowth.autoReviewContext.useQuery(
       {
@@ -1224,19 +1236,23 @@ export default function SocialGrowth() {
       | "skipped"
       | "snoozed"
       | "continue_existing_work"
-      | "completed"
+      | "completed",
+    action = selectedPlanAction,
+    options: { preserveRecommendation?: boolean } = {}
   ): Parameters<typeof updateDailyActionMutation.mutate>[0] | null {
-    if (!selectedPlanAction) return null;
-    setDailyPlanMessage("");
+    if (!action) return null;
+    const includeCreativeOverride =
+      ["accepted", "overridden"].includes(decision) &&
+      !options.preserveRecommendation;
     return {
-      actionId: selectedPlanAction.id,
+      actionId: action.id,
       requestId: window.crypto.randomUUID(),
       decision,
-      expectedUpdatedAt: selectedPlanAction.updatedAt,
+      expectedUpdatedAt: action.updatedAt,
       ...(decision === "snoozed"
         ? { snoozedUntil: new Date(Date.now() + 86_400_000).toISOString() }
         : {}),
-      ...(["accepted", "overridden"].includes(decision)
+      ...(includeCreativeOverride
         ? {
             override: {
               ...(decision === "overridden"
@@ -1262,9 +1278,11 @@ export default function SocialGrowth() {
                 characterReferences: splitValues(
                   overrideCharacterReferencesText
                 ),
-                seriesPreferences: selectedAutoReviewContextQuery.data?.channelSeries
-                  ? [selectedAutoReviewContextQuery.data.channelSeries.title]
-                  : selectedPlanAction.seriesPreferences,
+                seriesPreferences:
+                  action.id === selectedPlanAction?.id &&
+                  selectedAutoReviewContextQuery.data?.channelSeries
+                    ? [selectedAutoReviewContextQuery.data.channelSeries.title]
+                    : action.seriesPreferences,
               },
             },
           }
@@ -1287,25 +1305,78 @@ export default function SocialGrowth() {
 
   async function saveAndPrepareAutoReview() {
     if (
-      !selectedPlanAction?.productId ||
-      !selectedAutoReviewContextQuery.data ||
-      !["recommended", "accepted", "overridden"].includes(selectedPlanAction.state)
+      !autoReviewTargetActions.length ||
+      (activeActionIsAutoReviewTarget && !selectedAutoReviewContextQuery.data)
     ) return;
 
-    const decision = selectedPlanAction.state === "overridden"
-      ? "accepted"
-      : "overridden";
-    const input = buildDailyActionUpdateInput(decision);
-    if (!input) return;
+    const targets = autoReviewTargetActions.map(action => {
+      if (action.id === selectedPlanAction?.id) {
+        const decision =
+          action.state === "overridden" ? "accepted" : "overridden";
+        return { action, input: buildDailyActionUpdateInput(decision, action) };
+      }
+      return {
+        action,
+        input:
+          action.state === "recommended"
+            ? buildDailyActionUpdateInput("accepted", action, {
+                preserveRecommendation: true,
+              })
+            : null,
+      };
+    });
 
-    try {
-      await updateDailyActionMutation.mutateAsync(input);
-      setLocation(
-        `/marketplace/auto-review/new/${encodeURIComponent(selectedPlanAction.productId)}?socialGrowthActionId=${encodeURIComponent(selectedPlanAction.id)}`
-      );
-    } catch {
-      // The mutation reports a localized error; keep the user on this form.
+    // Open every tab in the click stack before awaiting mutations so the
+    // browser does not treat later tabs as unsolicited popups.
+    const tabs = targets.map(() => window.open("about:blank", "_blank"));
+    if (tabs.some(tab => !tab)) {
+      tabs.forEach(tab => tab?.close());
+      setDailyPlanMessage(t("growth.dailyPlan.autoReviewPopupsBlocked"));
+      return;
     }
+
+    tabs.forEach(tab => {
+      if (tab) tab.opener = null;
+    });
+
+    let openedCount = 0;
+    let failedCount = 0;
+    const openedActionIds = new Set<string>();
+    for (const [index, target] of targets.entries()) {
+      const tab = tabs[index];
+      const productId = target.action.productId;
+      if (!tab || !productId) {
+        tab?.close();
+        failedCount += 1;
+        continue;
+      }
+      try {
+        if (target.input) {
+          await updateDailyActionMutation.mutateAsync(target.input);
+        }
+        const url = `/marketplace/auto-review/new/${encodeURIComponent(productId)}?socialGrowthActionId=${encodeURIComponent(target.action.id)}`;
+        tab.location.replace(url);
+        openedCount += 1;
+        openedActionIds.add(target.action.id);
+      } catch {
+        tab.close();
+        failedCount += 1;
+      }
+    }
+
+    setSelectedDailyPlanActionIds(current => {
+      const remaining = new Set(current);
+      openedActionIds.forEach(actionId => remaining.delete(actionId));
+      return remaining;
+    });
+    setDailyPlanMessage(
+      failedCount
+        ? t("growth.dailyPlan.autoReviewsPartiallyOpened", {
+            opened: openedCount,
+            failed: failedCount,
+          })
+        : t("growth.dailyPlan.autoReviewsOpened", { count: openedCount })
+    );
   }
 
   const title = t("growth.title");
@@ -4658,18 +4729,27 @@ export default function SocialGrowth() {
                                     </Grid>
                                     <HStack gap={2} wrap="wrap">
                                       <Button
-                                        label={t(
-                                          "growth.dailyPlan.saveAndPrepareAutoReview"
-                                        )}
+                                        label={
+                                          selectedDailyPlanActionIds.size
+                                            ? t(
+                                                "growth.dailyPlan.openSelectedAutoReviews",
+                                                {
+                                                  count:
+                                                    autoReviewTargetActions.length,
+                                                }
+                                              )
+                                            : t(
+                                                "growth.dailyPlan.saveAndPrepareAutoReview"
+                                              )
+                                        }
                                         variant="primary"
                                         isLoading={updateDailyActionMutation.isPending}
                                         isDisabled={
-                                          selectedPlanAction.actionType !== "create_content" ||
-                                          !selectedPlanAction.productId ||
-                                          !["recommended", "accepted", "overridden"].includes(selectedPlanAction.state) ||
-                                          selectedAutoReviewContextQuery.isFetching ||
-                                          selectedAutoReviewContextQuery.isError ||
-                                          !selectedAutoReviewContextQuery.data ||
+                                          !autoReviewTargetActions.length ||
+                                          (activeActionIsAutoReviewTarget &&
+                                            (selectedAutoReviewContextQuery.isFetching ||
+                                              selectedAutoReviewContextQuery.isError ||
+                                              !selectedAutoReviewContextQuery.data)) ||
                                           updateDailyActionMutation.isPending
                                         }
                                         onClick={() => {
