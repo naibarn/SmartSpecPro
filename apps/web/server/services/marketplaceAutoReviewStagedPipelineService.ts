@@ -1245,6 +1245,10 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
       : undefined;
   const excludePromotionalContent =
     anchors.excludePromotionalContent !== false;
+  const characterBrief =
+    typeof anchors.characterBrief === "string"
+      ? anchors.characterBrief.trim().slice(0, 2000)
+      : undefined;
   const cast = deriveStagedCastFromManifest(
     base.customReferenceManifest,
     base.productContextMode === "none"
@@ -1279,6 +1283,7 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
       typeof base.additionalIdeaGuidance === "string"
         ? base.additionalIdeaGuidance
         : undefined,
+    characterBrief: characterBrief || undefined,
     shotDurationSeconds,
     shotCount,
     storyPlanningModel,
@@ -1678,6 +1683,7 @@ export async function buildStagedPlanAndMetadataForInit(
     targetAudience,
     excludePromotionalContent,
     additionalIdeaGuidance,
+    characterBrief,
     cast: dramaContext.cast,
     ...(dramaContext.dramaUniverseContext
       ? { dramaUniverseContext: dramaContext.dramaUniverseContext }
@@ -1861,6 +1867,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     targetAudience,
     excludePromotionalContent,
     additionalIdeaGuidance,
+    characterBrief,
     cast,
     shotDurationSeconds: resolvedShotDurationSeconds,
   };

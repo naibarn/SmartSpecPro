@@ -2514,6 +2514,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   excludePromotionalContent?: boolean;
   /** User guidance for the three generated review ideas; separate from product facts. */
   additionalIdeaGuidance?: string | null;
+  /** User-supplied character guidance for productless Visual Entertainment. */
+  characterBrief?: string | null;
   model?: string | null;
   // Additive (opt-in). See buildStagedStoryArcPlan.
   cast?: StagedCastMember[];
@@ -2926,11 +2928,16 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
 ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the useful knowledge central and make it clear without requiring a purchase. Let dialogue, drama, practical action, explanation, visual comparison, or another form carry the lesson; choose the form that fits, with no fixed beat order. Product role and exposure are optional and should fit the event." : ""}
 When useful, return optional creativeMetadata with open/free-form creativeFormat, presentationStyle, narrativeApproach, narrativePattern, narrativeDynamics, hookType, comedyStyle, knowledgeTopic, productIntegrationStrategy, productExposureLevel, visualEntertainmentFormat, visualEventTypes, visualEvents, narrationMode, plotStructure, audioMode, musicDirection and soundDesignDirection. Treat all format, pattern, hook, comedy, narrative-dynamics and narration labels as free text; examples are not a closed list. These describe the story and learning, not acceptance criteria. For visual_entertainment, choose visual/audio/narrative ideas that fit this story and preserve selected narrativeDynamics for downstream prompts when useful. Event examples are inspiration only, not a checklist, event count or cadence. Visual-only means no spoken dialogue or lip-sync. Use music only when a rights-cleared track is supplied or available. Optional shot fields learningPoint, visualRole, and productRole should help later image/video prompts preserve the story. Do not use fixed values or omit a workable plan to fill them.
 - The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isVisualEntertainmentContent ? "Let character action and the story event carry audience interest; product presence is optional and never turn the story into a review or purchase pitch." : isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}${directVisualStoryInstruction}`;
+  const generatedCharacterDirection =
+    isVisualEntertainmentContent && (input.cast?.length ?? 0) === 0
+      ? `GENERATED CHARACTER MODE: The user did not select reference cast members. Follow the user's character brief and selected story premise; invent consistent adult characters when needed. Write natural spoken lines in dialogue as a speaker-named transcript (for example, "Min: ...\nRen: ..."). Do not emit dialogueTurns, castInShot, or supportingBeats because no reference cast IDs exist.\nCharacter brief: ${JSON.stringify(clean(input.characterBrief).slice(0, 2000) || "Invent characters suited to the story.")}`
+      : "";
   const systemPrompt = [
     ...(contentModeDirection ? [contentModeDirection] : []),
     ...(attractionNarrativeDirection ? [attractionNarrativeDirection] : []),
     skillInstructions,
     runtimeInstructions,
+    ...(generatedCharacterDirection ? [generatedCharacterDirection] : []),
   ].join("\n\n");
 
   const userMessage = JSON.stringify(
@@ -2939,6 +2946,9 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       productDescription: productDescription || undefined,
       productSpecs: input.product.specs,
       contentMode,
+      ...(input.characterBrief?.trim()
+        ? { characterBrief: input.characterBrief.trim().slice(0, 2000) }
+        : {}),
       pageDna: pageDna || undefined,
       targetAudience: targetAudience || undefined,
       ...(isTipsKnowledgeContent
@@ -3342,6 +3352,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       );
       const shots = generatedShots.map((shot: z.infer<typeof shotObjectSchema>, idx: number) => {
         const shotId = idx + 1;
+        const hasReferenceCast = (input.cast?.length ?? 0) > 0;
         let dialogueTurns: StagedDialogueTurn[] | undefined;
         let dialogue: string;
 
@@ -3386,13 +3397,28 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
             ? renderStagedDialogueFromTurns(resolvedTurns)
             : removeStagedMinorDialogueLines(clean(shot.dialogue ?? ""), input.cast);
         } else {
+          const unboundDialogueTurns =
+            !hasReferenceCast && Array.isArray(shot.dialogueTurns)
+              ? shot.dialogueTurns
+                  .map((turn, turnIndex) => {
+                    const idSuffix = turn.castId.match(/(\d+)$/)?.[1];
+                    const speakerNumber = Number(idSuffix) || turnIndex + 1;
+                    const speakerLabel = dialogueLanguage === "en"
+                      ? `Character ${speakerNumber}`
+                      : `ตัวละคร ${speakerNumber}`;
+                    const line = clean(turn.line);
+                    return line ? `${speakerLabel}: ${line}` : "";
+                  })
+                  .filter(Boolean)
+                  .join("\n")
+              : "";
           dialogue = removeStagedMinorDialogueLines(
-            clean(shot.dialogue),
+            clean(shot.dialogue) || unboundDialogueTurns,
             input.cast
           );
         }
 
-        let declaredCastInShot = shot.castInShot;
+        let declaredCastInShot = hasReferenceCast ? shot.castInShot : undefined;
         if (declaredCastInShot) {
           const invalidCastId = declaredCastInShot.find(
             castId => !castById.has(castId)
@@ -3419,7 +3445,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
           ]));
         }
         const normalizedSupporting = normalizeStagedSupportingBeatInputs({
-          beats: shot.supportingBeats ?? [],
+          beats: hasReferenceCast ? shot.supportingBeats ?? [] : [],
           castInShot: declaredCastInShot ?? ((input.cast?.length ?? 0) > 0 ? [] : undefined),
           cast: input.cast ?? [],
         });

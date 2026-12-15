@@ -797,6 +797,69 @@ describe("marketplace staged storyboard pipeline contracts", () => {
     expect(plan.planRevision).toBe(1);
     expect(plan.storySummary).toBeDefined();
   });
+
+  it("keeps generated Visual Entertainment dialogue when no reference cast exists", async () => {
+    vi.mocked(callLLMStructured).mockResolvedValueOnce({
+      data: {
+        storySummary: "Min and Ren discover why the clock stops.",
+        conceptOptions: [],
+        shots: Array.from({ length: 2 }, (_, index) => ({
+          shotId: index + 1,
+          title: `Beat ${index + 1}`,
+          storySummary: `Min and Ren investigate beat ${index + 1}.`,
+          visualSummary: `Min and Ren investigate the clock in beat ${index + 1}.`,
+          productInShot: false,
+          movementDirection: "Min turns the clock dial while Ren watches.",
+          dialogue: `Min: The clock stopped again.\nRen: It only does that when someone lies.`,
+          dialogueTurns: [
+            { castId: "cast-1", line: "The clock stopped again." },
+            { castId: "cast-2", line: "It only does that when someone lies." },
+          ],
+          castInShot: ["cast-1", "cast-2"],
+          supportingBeats: [{ castId: "cast-3", action: "checks the clock" }],
+        })),
+      },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
+    vi.mocked(callLLMStructured).mockResolvedValueOnce({
+      data: {
+        reviews: Array.from({ length: 2 }, (_, index) => ({
+          shotId: index + 1,
+          verdict: "natural",
+          issue: "none",
+        })),
+      },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
+
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-productless-generated-cast",
+      userId: 1,
+      tenantId: "t1",
+      referenceManifestHash: "refs-productless-generated-cast",
+      product: { productId: "N/A", productName: "Visual Entertainment", imageUrls: [] },
+      contentMode: "visual_entertainment",
+      additionalIdeaGuidance: "Min and Ren investigate a clock that stops when someone lies.",
+      characterBrief: "Create original adult characters who fit the selected story.",
+      shotCount: 2,
+      skipConceptSelection: true,
+      model: "gpt-4o",
+    });
+
+    expect(plan.shots).toHaveLength(2);
+    expect(plan.shots[0]?.dialogue).toContain("Min: The clock stopped again.");
+    expect(plan.shots[0]?.dialogue).toContain("Ren: It only does that when someone lies.");
+    expect(plan.shots[0]?.dialogueTurns).toBeUndefined();
+    expect(plan.shots[0]?.castInShot).toBeUndefined();
+    expect(plan.shots[0]?.supportingBeats).toBeUndefined();
+    const plannerPrompts = vi.mocked(callLLMStructured).mock.calls
+      .map(call => String(call[0]?.systemPrompt ?? ""))
+      .join("\n");
+    expect(plannerPrompts).toContain("GENERATED CHARACTER MODE");
+    expect(plannerPrompts).toContain("speaker-named transcript");
+  });
 });
 
 describe("deriveStagedCastFromManifest (via deriveStagedCastFromManifestForTest)", () => {
