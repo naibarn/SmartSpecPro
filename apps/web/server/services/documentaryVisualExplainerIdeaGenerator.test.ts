@@ -91,6 +91,23 @@ describe("Documentary & Visual Explainer research output contract", () => {
   it("requests exact idea fields and returns citation-verified structured ideas", async () => {
     executeResearch.mockImplementation(async (request: {
       parse: (value: unknown) => unknown;
+      responseJsonSchema: {
+        name: string;
+        schema: {
+          properties: {
+            ideas: {
+              items: {
+                properties: {
+                  keyFacts: {
+                    items: { properties: { text: { maxLength: number }; sourceUrls: { items: { maxLength: number } } } };
+                  };
+                  sources: { items: { properties: { url: { maxLength: number } } } };
+                };
+              };
+            };
+          };
+        };
+      };
     }) => ({
       data: request.parse({
         ideas: [1, 2, 3].map(index => ({
@@ -136,6 +153,8 @@ describe("Documentary & Visual Explainer research output contract", () => {
     });
 
     const systemPrompt = executeResearch.mock.calls[0]?.[0].systemPrompt as string;
+    const responseJsonSchema = executeResearch.mock.calls[0]?.[0]
+      .responseJsonSchema as any;
     for (const field of [
       "title", "knowledgeFormat", "knowledgeDomain", "summary", "keyFacts",
       "text", "sourceUrls", "visualApproach", "mascotName", "mascotDescription",
@@ -143,6 +162,33 @@ describe("Documentary & Visual Explainer research output contract", () => {
     ]) {
       expect(systemPrompt).toContain(field);
     }
+    expect(systemPrompt).toContain("at most 220 characters");
+    expect(systemPrompt).toContain("at most 400 characters");
+    expect(responseJsonSchema).toMatchObject({
+      name: "documentary_visual_explainer_ideas_v1",
+      schema: {
+        properties: {
+          ideas: {
+            items: {
+              additionalProperties: false,
+              properties: {
+                keyFacts: {
+                  items: {
+                    properties: {
+                      text: { maxLength: 220 },
+                      sourceUrls: { items: { maxLength: 400 } },
+                    },
+                  },
+                },
+                sources: {
+                  items: { properties: { url: { maxLength: 400 } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
     expect(result.ideas).toHaveLength(3);
     expect(result.ideas[0]).toMatchObject({
       knowledgeFormat: "how_it_works",

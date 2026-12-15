@@ -143,9 +143,7 @@ describe("marketplace skill billing", () => {
   });
 
   it("uses a model's structured-output capability for web research when JSON Mode is off", async () => {
-    mockSelectBestLlmModel
-      .mockReturnValueOnce(null)
-      .mockReturnValueOnce("openai/gpt-6-luna-pro");
+    mockSelectBestLlmModel.mockReturnValueOnce("openai/gpt-6-luna-pro");
 
     await executeMarketplaceStructuredJsonWithWebSearch({
       userId: 7,
@@ -153,16 +151,15 @@ describe("marketplace skill billing", () => {
       skillSlug: "documentary-visual-explainer",
       systemPrompt: "Research with current sources and return the requested object.",
       userPrompt: "Find current information.",
+      responseJsonSchema: {
+        name: "test_research_ideas",
+        schema: { type: "object", properties: { ideas: { type: "array" } } },
+      },
       parse: value => value,
     });
 
     expect(mockSelectBestLlmModel).toHaveBeenNthCalledWith(
       1,
-      { supportsJsonMode: true, supportsWebSearch: true },
-      expect.any(Array),
-    );
-    expect(mockSelectBestLlmModel).toHaveBeenNthCalledWith(
-      2,
       { supportsStructuredOutputs: true, supportsWebSearch: true },
       expect.any(Array),
     );
@@ -170,7 +167,15 @@ describe("marketplace skill billing", () => {
       expect.objectContaining({
         extraBodyParams: {
           plugins: [{ id: "web" }],
-          response_format: { type: "json_object" },
+          provider: { require_parameters: true },
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "test_research_ideas",
+              strict: true,
+              schema: { type: "object", properties: { ideas: { type: "array" } } },
+            },
+          },
         },
         executionPolicy: expect.objectContaining({
           matchedCapabilities: ["supportsStructuredOutputs", "supportsWebSearch"],

@@ -357,21 +357,31 @@ async function executeMarketplaceJsonLlm(input: {
   strictWebSearch?: boolean;
   maxTokens?: number;
   billingMetadata?: Record<string, unknown>;
+  responseJsonSchema?: { name: string; schema: Record<string, unknown> };
 }) {
-  const requirements = {
+  const jsonModeRequirements = {
     supportsJsonMode: true,
     ...(input.requiresWebSearch ? { supportsWebSearch: true } : {}),
   };
+  const structuredOutputRequirements = {
+    supportsStructuredOutputs: true,
+    ...(input.requiresWebSearch ? { supportsWebSearch: true } : {}),
+  };
   const rows = await loadEnabledLlmModelRows();
-  let modelId = selectBestLlmModel(requirements, rows);
-  let matchedCapabilities = Object.keys(requirements);
-  if (!modelId && input.requiresWebSearch) {
-    // Some providers expose structured output support separately from JSON
-    // Mode. Prefer that capability before falling back to unconstrained text.
-    const structuredOutputRequirements = {
-      supportsStructuredOutputs: true,
-      supportsWebSearch: true,
-    };
+  const firstRequirements = input.responseJsonSchema
+    ? structuredOutputRequirements
+    : jsonModeRequirements;
+  let modelId = selectBestLlmModel(firstRequirements, rows);
+  let matchedCapabilities = Object.keys(firstRequirements);
+  if (!modelId && input.responseJsonSchema) {
+    // Keep schema enforcement when possible, but allow JSON mode as a fallback
+    // for providers that do not advertise structured outputs.
+    modelId = selectBestLlmModel(jsonModeRequirements, rows);
+    if (modelId) {
+      matchedCapabilities = Object.keys(jsonModeRequirements);
+    }
+  }
+  if (!modelId && !input.responseJsonSchema && input.requiresWebSearch) {
     modelId = selectBestLlmModel(structuredOutputRequirements, rows);
     if (modelId) {
       matchedCapabilities = Object.keys(structuredOutputRequirements);
@@ -436,9 +446,26 @@ async function executeMarketplaceJsonLlm(input: {
     capability === "supportsJsonMode" ||
     capability === "supportsStructuredOutputs"
   );
-  const responseFormatParams = hasStructuredJsonOutput && provider?.apiStyle !== "messages"
-    ? { response_format: { type: "json_object" } }
-    : {};
+  const supportsStructuredOutputs = matchedCapabilities.includes(
+    "supportsStructuredOutputs"
+  );
+  const responseFormatParams = provider?.apiStyle === "messages"
+    ? {}
+    : input.responseJsonSchema && supportsStructuredOutputs
+      ? {
+          provider: { require_parameters: true },
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: input.responseJsonSchema.name,
+              strict: true,
+              schema: input.responseJsonSchema.schema,
+            },
+          },
+        }
+      : hasStructuredJsonOutput
+        ? { response_format: { type: "json_object" } }
+        : {};
   const result = await executeSkillLlmWithFallback({
     skillSlug: input.skillSlug,
     userId: input.userId,
@@ -518,6 +545,7 @@ export async function executeMarketplaceStructuredJsonWithWebSearch<T>(input: {
   userPrompt: string;
   maxTokens?: number;
   billingMetadata?: Record<string, unknown>;
+  responseJsonSchema?: { name: string; schema: Record<string, unknown> };
   parse: (value: unknown) => T;
 }): Promise<{
   data: T;
