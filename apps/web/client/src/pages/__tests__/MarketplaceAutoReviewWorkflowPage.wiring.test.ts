@@ -65,6 +65,12 @@ describe("Marketplace staged auto-review workflow page wiring", () => {
     expect(jobsPageSource).toContain("Visual Entertainment · ไม่มีสินค้า");
     expect(productSource).toContain("isMarketplaceAutoReviewNoProductId(productId)");
     expect(productSource).toContain(
+      "decodeMarketplaceAutoReviewProductIdPathSegment(encodedProductId)"
+    );
+    expect(productSource).toMatch(
+      /if \(!isProductlessAutoReview\)\s*\{\s*if \(product\.isLoading\)/
+    );
+    expect(productSource).toContain(
       'isProductlessAutoReview ? "visual_entertainment" : "product_review"'
     );
     expect(productSource).toContain("!isProductlessAutoReview && !resolvedProductAnchorImageUrl");

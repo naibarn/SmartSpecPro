@@ -79,7 +79,10 @@ import {
   type MarketplaceAutoReviewEmotionalDirectionConfig,
   type MarketplaceAutoReviewTipsKnowledgeConfig,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
-import { isMarketplaceAutoReviewNoProductId } from "@shared/marketplaceAutoReview/productContext";
+import {
+  decodeMarketplaceAutoReviewProductIdPathSegment,
+  isMarketplaceAutoReviewNoProductId,
+} from "@shared/marketplaceAutoReview/productContext";
 import { MarketplaceInsightsSection } from "@/components/marketplace/MarketplaceInsightsSection";
 import { MarketplaceAutoReviewLaunchModeSwitch } from "@/components/marketplaceCapture/MarketplaceAutoReviewLaunchModeSwitch";
 import { MarketplaceAutoReviewCompliancePanel } from "@/components/marketplaceCapture/MarketplaceAutoReviewCompliancePanel";
@@ -1020,11 +1023,11 @@ const PRODUCT_REFERENCE_CATEGORY_OPTIONS = Object.entries(
 ).map(([id, label]) => ({ id, label }));
 
 function getProductId(pathname: string) {
-  return (
+  const encodedProductId =
     pathname.match(/\/marketplace-capture\/products\/([^/]+)/)?.[1] ??
     pathname.match(/\/marketplace\/auto-review\/new\/([^/]+)/)?.[1] ??
-    ""
-  );
+    "";
+  return decodeMarketplaceAutoReviewProductIdPathSegment(encodedProductId);
 }
 
 function parseCompactCount(
@@ -7231,8 +7234,11 @@ export default function MarketplaceCaptureProductDetail() {
     [autoStoryboardEvidencePreview, characterAnchorUrl]
   );
 
-  if (product.isLoading) return <main className="p-8">Loading product...</main>;
-  if (!product.data) return <main className="p-8">Product not found</main>;
+  if (!isProductlessAutoReview) {
+    if (product.isLoading)
+      return <main className="p-8">Loading product...</main>;
+    if (!product.data) return <main className="p-8">Product not found</main>;
+  }
 
   const panelAssets =
     panelTab === "history"
