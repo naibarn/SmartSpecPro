@@ -6272,6 +6272,7 @@ export default function MarketplaceCaptureProductDetail() {
   const addAutoReviewDramaCharacters = useCallback(
     (items: ReferenceManifestItem[]) => {
       if (items.length === 0) return;
+      setAutoReviewCharacterMode("uploaded_reference");
       setAutoReviewCharacterCast(current => {
         const remaining = Math.max(
           0,
@@ -7401,15 +7402,27 @@ export default function MarketplaceCaptureProductDetail() {
           than hiding the panel
           (`planning/marketplace-four-character-cast/plan.md`). */}
       {tenantFeatureFlags.verticalDramaSeries && !autoReviewModeUsesCast ? (
-        <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-4 text-slate-600">
-          {autoReviewContentMode === "visual_entertainment"
-            ? "🎬 ใช้ตัวละครจาก Drama Universe ได้เมื่อเลือกโหมดตัวละครจากภาพ / Drama Universe; หากไม่เลือก ระบบให้ AI สร้างตัวละครตามเรื่องได้"
-            : '🎬 นักแสดงจาก Drama Series ใช้ได้เฉพาะโหมด "อัปโหลดภาพ / ดึงตัวละครจากซีรีส์" เท่านั้น — เพราะตัวละครที่เลือกคือ identity จากภาพจริง ส่วนโหมดนี้กำหนดตัวละครจากตัวเลือก หรือไม่ใช้คนเลย'}
-          {autoReviewCharacterCast.length > 0
-            ? ` (ตัวละคร ${autoReviewCharacterCast.length} คนที่เลือกไว้ยังถูกเก็บไว้ ` +
-              `สลับไปโหมด "อัปโหลดภาพ / ดึงตัวละครจากซีรีส์" เมื่อไรก็ใช้ได้ทันที)`
-            : ""}
-        </p>
+        <>
+          <p className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-4 text-slate-600">
+            {autoReviewContentMode === "visual_entertainment"
+              ? "🎬 เลือกตัวละครจาก Drama Universe ได้จากปุ่มด้านล่าง หรือเว้นไว้ให้ AI สร้างตัวละครตามเรื่อง"
+              : '🎬 เลือกนักแสดงจาก Drama Series ได้จากปุ่มด้านล่าง เมื่อยืนยันเลือก ระบบจะสลับเป็นโหมด "อัปโหลดภาพ / ดึงตัวละครจากซีรีส์"'}
+            {autoReviewCharacterCast.length > 0
+              ? ` (ยังเก็บตัวละคร ${autoReviewCharacterCast.length} คนไว้ — กดปุ่มด้านล่างเพื่อใช้ต่อ)`
+              : ""}
+          </p>
+          <button
+            type="button"
+            onClick={() => setAutoReviewDramaPickerOpen(true)}
+            disabled={
+              autoReviewCharacterCast.length >= MARKETPLACE_CHARACTER_CAST_MAX
+            }
+            className="mt-2 w-full rounded-lg border border-violet-300 bg-white px-3 py-2 text-xs font-semibold text-violet-800 shadow-2xs transition hover:border-violet-400 hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-60"
+            data-testid="auto-review-drama-series-picker-shortcut"
+          >
+            🎬 ดึงตัวละครจากซีรีส์
+          </button>
+        </>
       ) : null}
       {tenantFeatureFlags.verticalDramaSeries && autoReviewModeUsesCast ? (
         <div className="mt-4 space-y-3 rounded-lg border border-violet-200 bg-violet-50/40 p-3">
@@ -7631,18 +7644,6 @@ export default function MarketplaceCaptureProductDetail() {
             ⚠️ เลือกตัวละคร ลุค และบทบาทให้ครบก่อนกดเริ่มงาน — ระบบจะเขียนเนื้อเรื่องทันทีที่เริ่ม
             ถ้ามาแก้ตัวละครทีหลังจะต้องสั่ง "ร่างเนื้อเรื่องใหม่" และเสียเครดิตรอบสอง
           </p>
-          <MarketplaceDramaCharacterPickerDialog
-            open={autoReviewDramaPickerOpen}
-            onOpenChange={setAutoReviewDramaPickerOpen}
-            maxSelectable={Math.max(
-              0,
-              MARKETPLACE_CHARACTER_CAST_MAX - autoReviewCharacterCast.length
-            )}
-            existingRoles={autoReviewCharacterCast
-              .map(item => item.characterRole)
-              .filter((role): role is MarketplaceCharacterCastRole => !!role)}
-            onConfirm={addAutoReviewDramaCharacters}
-          />
         </div>
       ) : null}
 
@@ -7825,6 +7826,20 @@ export default function MarketplaceCaptureProductDetail() {
               : autoReviewCharacterBrief.summary}
         </p>
       )}
+      {tenantFeatureFlags.verticalDramaSeries ? (
+        <MarketplaceDramaCharacterPickerDialog
+          open={autoReviewDramaPickerOpen}
+          onOpenChange={setAutoReviewDramaPickerOpen}
+          maxSelectable={Math.max(
+            0,
+            MARKETPLACE_CHARACTER_CAST_MAX - autoReviewCharacterCast.length
+          )}
+          existingRoles={autoReviewCharacterCast
+            .map(item => item.characterRole)
+            .filter((role): role is MarketplaceCharacterCastRole => !!role)}
+          onConfirm={addAutoReviewDramaCharacters}
+        />
+      ) : null}
     </section>
   );
 
