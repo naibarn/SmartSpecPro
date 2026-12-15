@@ -449,16 +449,6 @@ async function loadAuthoritativePackage(input: {
     if (input.compositionMode && input.compositionMode !== compositionMode) {
       fail("REELS_COMPOSITION_MODE_MISMATCH", "ชนิดวิดีโอที่เลือกไม่ตรงกับไฟล์ที่ render ไว้");
     }
-    const imageVariant = composition!.imageVariant;
-    if (input.compositionImageVariant && input.compositionImageVariant !== imageVariant) {
-      fail("REELS_COMPOSITION_IMAGE_MISMATCH", "ภาพที่เลือกไม่ตรงกับ Reel ที่ render ไว้");
-    }
-    if (compositionMode === "video_ad_overlay" && (
-      input.compositionOverlayPosition && composition!.overlayPosition !== input.compositionOverlayPosition ||
-      input.compositionOverlayScalePercent !== undefined && composition!.overlayScalePercent !== input.compositionOverlayScalePercent
-    )) {
-      fail("REELS_COMPOSITION_LAYOUT_MISMATCH", "ตำแหน่งหรือขนาดภาพโฆษณาไม่ตรงกับวิดีโอที่ render ไว้");
-    }
     selectedArtifact = candidate;
     selectedExpectedChecksum = nonemptyString(composition!.checksumSha256)?.toLowerCase() ?? "";
     selectedExpectedSize = Number(composition!.sizeBytes ?? 0);
@@ -740,6 +730,7 @@ async function getDesktopReelsCompositionState(input: {
   userId: number;
   source: Awaited<ReturnType<typeof loadCompositionSource>>;
 }) {
+  const runTracePrefix = `marketplace-reels-compose:${input.source.run.id}:`;
   const jobs = await input.db.select({
     id: workerJobs.id,
     status: workerJobs.status,
@@ -754,13 +745,7 @@ async function getDesktopReelsCompositionState(input: {
     eq(workerJobs.tenantId, input.tenantId),
     eq(workerJobs.requestedByUserId, input.userId),
     eq(workerJobs.jobType, "remotion_render_video"),
-    sql`${workerJobs.inputJson}->>'videoProjectId' = ${desktopCompositionProjectId({
-      inputFingerprint: input.source.inputFingerprint,
-      compositionMode: input.source.compositionMode,
-      imageVariant: input.source.image.variant,
-      overlayPosition: input.source.overlayPosition,
-      overlayScalePercent: input.source.overlayScalePercent,
-    })}`,
+    sql`left(${workerJobs.inputJson}->>'traceId', ${runTracePrefix.length}) = ${runTracePrefix}`,
   )).orderBy(desc(workerJobs.createdAt)).limit(10);
 
   const compatibleJobs = jobs.filter(job =>
@@ -784,6 +769,13 @@ async function getDesktopReelsCompositionState(input: {
     const profile = record(workerInput.renderProfile);
     const mode = Number(profile.height) === 1920 ? "video_ad_overlay" : "split_screen";
     const expectedHeight = mode === "video_ad_overlay" ? 1920 : 1080;
+    const parsedProjectId = parseDesktopReelsCompositionProjectId(workerInput.videoProjectId);
+    const traceId = nonemptyString(workerInput.traceId) ?? "";
+    const tracePrefix = parsedProjectId
+      ? `${runTracePrefix}${parsedProjectId.inputFingerprint}:a`
+      : "";
+    const attemptText = traceId.startsWith(tracePrefix) ? traceId.slice(tracePrefix.length) : "";
+    const traceAttempt = Number(attemptText);
     const sources = Array.isArray(record(workerInput.assetManifest).sources)
       ? (record(workerInput.assetManifest).sources as unknown[]).map(record)
       : [];
@@ -791,13 +783,14 @@ async function getDesktopReelsCompositionState(input: {
     const imageSource = sources.find(source => source.role === "image");
     const checksum = nonemptyString(metadata.checksumSha256)?.toLowerCase() ?? "";
     const sizeBytes = Number(metadata.sizeBytes ?? 0);
-    const expectedTraceId = `marketplace-reels-compose:${input.source.run.id}:${input.source.inputFingerprint}:a${String(workerInput.projectRevision ?? "")}`;
     if (
       !artifact?.storageRef || /^https?:\/\//i.test(artifact.storageRef) ||
-      workerInput.traceId !== expectedTraceId ||
+      !parsedProjectId || !/^\d+$/.test(attemptText) || !Number.isSafeInteger(traceAttempt) ||
+      traceAttempt !== Number(workerInput.projectRevision) ||
+      mode !== input.source.compositionMode ||
       Number(profile.width) !== 1080 || Number(profile.height) !== expectedHeight ||
-      videoSource?.sha256 !== input.source.expectedChecksum ||
-      !imageSource || !/^[a-f0-9]{64}$/i.test(String(imageSource.sha256 ?? "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(videoSource?.sha256 ?? "")) ||
+      !/^[a-f0-9]{64}$/i.test(String(imageSource?.sha256 ?? "")) ||
       !/^[a-f0-9]{64}$/.test(checksum) || !Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_REELS_BYTES ||
       (metadata.contentType ?? metadata.mimeType) !== "video/mp4"
     ) continue;
@@ -809,13 +802,13 @@ async function getDesktopReelsCompositionState(input: {
       width: 1080,
       height: expectedHeight,
       durationSeconds: Number(workerInput.durationInFrames) / Math.max(1, Number(profile.fps)),
-      imageVariant: input.source.image.variant,
+      imageVariant: parsedProjectId.imageVariant ?? input.source.image.variant,
       compositionMode: mode,
-      ...(mode === "video_ad_overlay" ? {
-        overlayPosition: input.source.overlayPosition,
-        overlayScalePercent: input.source.overlayScalePercent,
+      ...(mode === "video_ad_overlay" && parsedProjectId.overlayPosition ? {
+        overlayPosition: parsedProjectId.overlayPosition,
+        overlayScalePercent: parsedProjectId.overlayScalePercent,
       } : {}),
-      inputFingerprint: input.source.inputFingerprint,
+      inputFingerprint: parsedProjectId.inputFingerprint,
       workerId: job.workerId,
     };
   }
