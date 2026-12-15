@@ -1367,7 +1367,7 @@ export const marketplaceCaptureRouter = router({
               .array(z.enum(["product", "character", "environment"]))
               .optional(),
             lockPolicy: z.record(z.unknown()).optional(),
-            productImageUrl: z.string().min(1).max(4096),
+            productImageUrl: z.string().min(1).max(4096).optional().nullable(),
             productImageId: z.string().max(160).optional().nullable(),
             productImageRef: z.string().max(512).optional().nullable(),
             productImageSource: z.string().max(128).optional().nullable(),
