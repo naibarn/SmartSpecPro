@@ -1,6 +1,26 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { documentaryIdeaSchema } from "./documentaryVisualExplainerIdeaGenerator";
+const { executeResearch, getSkill, syncSkill } = vi.hoisted(() => ({
+  executeResearch: vi.fn(),
+  getSkill: vi.fn(),
+  syncSkill: vi.fn(),
+}));
+
+vi.mock("./marketplaceInsightService", () => ({
+  executeMarketplaceStructuredJsonWithWebSearch: (...args: unknown[]) => executeResearch(...args),
+}));
+vi.mock("./skillRegistry", () => ({
+  getSkillByIdAsync: (...args: unknown[]) => getSkill(...args),
+  syncSingleSkillIfChanged: (...args: unknown[]) => syncSkill(...args),
+}));
+
+import {
+  documentaryIdeaSchema,
+  generateDocumentaryVisualExplainerIdeas,
+} from "./documentaryVisualExplainerIdeaGenerator";
+
+const sourceA = "https://example.com/rivers";
+const sourceB = "https://example.com/erosion";
 
 function ideaWithKeyFact(keyFact: Record<string, unknown>) {
   return {
@@ -58,5 +78,77 @@ describe("documentary idea key fact schema", () => {
     );
 
     expect(parsed.keyFacts[0]?.text).toBe("Canonical fact.");
+  });
+});
+
+describe("Documentary & Visual Explainer research output contract", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    syncSkill.mockResolvedValue({ error: null });
+    getSkill.mockResolvedValue({ systemPrompt: "Research carefully." });
+  });
+
+  it("requests exact idea fields and returns citation-verified structured ideas", async () => {
+    executeResearch.mockImplementation(async (request: {
+      parse: (value: unknown) => unknown;
+    }) => ({
+      data: request.parse({
+        ideas: [1, 2, 3].map(index => ({
+          title: `แม่น้ำเปลี่ยนภูมิประเทศอย่างไร ${index}`,
+          knowledgeFormat: "how_it_works",
+          knowledgeDomain: "science_nature",
+          summary: "อธิบายการกัดเซาะด้วยข้อมูลจากแหล่งอ้างอิง",
+          keyFacts: [{
+            text: "น้ำที่ไหลสามารถพัดพาตะกอนและเปลี่ยนรูปร่างลำน้ำได้",
+            sourceUrls: [sourceA, sourceB],
+          }],
+          visualApproach: "แสดงลำน้ำและตะกอนที่เคลื่อนผ่านหน้าตัด",
+          mascotName: "น้องหยดน้ำ",
+          mascotDescription: "มาสคอตหยดน้ำสีฟ้าขนาดเล็ก",
+          mascotRole: "ยืนชี้แผนภาพการเคลื่อนที่ของตะกอน",
+          viewerHook: "น้ำเปลี่ยนเส้นทางของแม่น้ำได้อย่างไร",
+          sources: [
+            { title: "Rivers", url: sourceA, publisher: "Example", supports: "อธิบายแม่น้ำ" },
+            { title: "Erosion", url: sourceB, publisher: "Example", supports: "อธิบายการกัดเซาะ" },
+          ],
+        })),
+      }),
+      modelId: "openai/gpt-6-luna-pro",
+      providerName: "openrouter",
+      creditsUsed: 2,
+      citations: [
+        { url_or_id: sourceA, title: "Rivers" },
+        { url_or_id: sourceB, title: "Erosion" },
+      ],
+    }));
+
+    const result = await generateDocumentaryVisualExplainerIdeas({
+      userId: 7,
+      tenantId: "tenant-1",
+      requestId: "request-123456",
+      language: "th",
+      topic: "แม่น้ำเปลี่ยนภูมิประเทศอย่างไร",
+      researchScope: "ประเทศไทย",
+      knowledgeFormats: ["how_it_works"],
+      knowledgeDomains: ["science_nature"],
+      priorIdeaTitles: [],
+      mascot: null,
+    });
+
+    const systemPrompt = executeResearch.mock.calls[0]?.[0].systemPrompt as string;
+    for (const field of [
+      "title", "knowledgeFormat", "knowledgeDomain", "summary", "keyFacts",
+      "text", "sourceUrls", "visualApproach", "mascotName", "mascotDescription",
+      "mascotRole", "viewerHook", "sources", "supports",
+    ]) {
+      expect(systemPrompt).toContain(field);
+    }
+    expect(result.ideas).toHaveLength(3);
+    expect(result.ideas[0]).toMatchObject({
+      knowledgeFormat: "how_it_works",
+      knowledgeDomain: "science_nature",
+      keyFacts: [{ text: expect.any(String), sourceIds: ["S1", "S2"] }],
+      sources: [{ sourceId: "S1" }, { sourceId: "S2" }],
+    });
   });
 });

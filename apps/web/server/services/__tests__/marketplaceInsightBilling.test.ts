@@ -99,7 +99,10 @@ describe("marketplace skill billing", () => {
   });
 
   it("routes strict web-search insight requests through the OpenRouter web plugin", async () => {
-    mockSelectBestLlmModel.mockReturnValueOnce(null).mockReturnValueOnce("openai/gpt-4o-mini");
+    mockSelectBestLlmModel
+      .mockReturnValueOnce(null)
+      .mockReturnValueOnce(null)
+      .mockReturnValueOnce("openai/gpt-4o-mini");
 
     await executeMarketplaceStructuredJsonWithWebSearch({
       userId: 7,
@@ -117,6 +120,11 @@ describe("marketplace skill billing", () => {
     );
     expect(mockSelectBestLlmModel).toHaveBeenNthCalledWith(
       2,
+      { supportsStructuredOutputs: true, supportsWebSearch: true },
+      expect.any(Array),
+    );
+    expect(mockSelectBestLlmModel).toHaveBeenNthCalledWith(
+      3,
       { supportsWebSearch: true },
       expect.any(Array),
     );
@@ -129,6 +137,43 @@ describe("marketplace skill billing", () => {
           matchedCapabilities: ["supportsWebSearch"],
           preferredProviderId: 7,
           strictProviderPin: true,
+        }),
+      }),
+    );
+  });
+
+  it("uses a model's structured-output capability for web research when JSON Mode is off", async () => {
+    mockSelectBestLlmModel
+      .mockReturnValueOnce(null)
+      .mockReturnValueOnce("openai/gpt-6-luna-pro");
+
+    await executeMarketplaceStructuredJsonWithWebSearch({
+      userId: 7,
+      tenantId: "tenant-1",
+      skillSlug: "documentary-visual-explainer",
+      systemPrompt: "Research with current sources and return the requested object.",
+      userPrompt: "Find current information.",
+      parse: value => value,
+    });
+
+    expect(mockSelectBestLlmModel).toHaveBeenNthCalledWith(
+      1,
+      { supportsJsonMode: true, supportsWebSearch: true },
+      expect.any(Array),
+    );
+    expect(mockSelectBestLlmModel).toHaveBeenNthCalledWith(
+      2,
+      { supportsStructuredOutputs: true, supportsWebSearch: true },
+      expect.any(Array),
+    );
+    expect(mockExecuteSkillLlmWithFallback).toHaveBeenCalledWith(
+      expect.objectContaining({
+        extraBodyParams: {
+          plugins: [{ id: "web" }],
+          response_format: { type: "json_object" },
+        },
+        executionPolicy: expect.objectContaining({
+          matchedCapabilities: ["supportsStructuredOutputs", "supportsWebSearch"],
         }),
       }),
     );

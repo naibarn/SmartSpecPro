@@ -366,9 +366,21 @@ async function executeMarketplaceJsonLlm(input: {
   let modelId = selectBestLlmModel(requirements, rows);
   let matchedCapabilities = Object.keys(requirements);
   if (!modelId && input.requiresWebSearch) {
-    // JSON output is validated by parseLlmJson and the caller's Zod schema.
-    // Some web-search models do not advertise provider JSON mode, and this
-    // request does not send a JSON-mode parameter to the provider.
+    // Some providers expose structured output support separately from JSON
+    // Mode. Prefer that capability before falling back to unconstrained text.
+    const structuredOutputRequirements = {
+      supportsStructuredOutputs: true,
+      supportsWebSearch: true,
+    };
+    modelId = selectBestLlmModel(structuredOutputRequirements, rows);
+    if (modelId) {
+      matchedCapabilities = Object.keys(structuredOutputRequirements);
+    }
+  }
+  if (!modelId && input.requiresWebSearch) {
+    // Keep the final fallback for providers that can search but advertise
+    // neither JSON Mode nor Structured Outputs. The caller still validates
+    // the decoded object with its schema.
     const webSearchOnlyRequirements = { supportsWebSearch: true };
     modelId = selectBestLlmModel(webSearchOnlyRequirements, rows);
     if (modelId) {
@@ -420,6 +432,13 @@ async function executeMarketplaceJsonLlm(input: {
             systemPromptSuffix: configuredWebSearch.systemPromptSuffix ?? "",
           }
       : configuredWebSearch;
+  const hasStructuredJsonOutput = matchedCapabilities.some(capability =>
+    capability === "supportsJsonMode" ||
+    capability === "supportsStructuredOutputs"
+  );
+  const responseFormatParams = hasStructuredJsonOutput && provider?.apiStyle !== "messages"
+    ? { response_format: { type: "json_object" } }
+    : {};
   const result = await executeSkillLlmWithFallback({
     skillSlug: input.skillSlug,
     userId: input.userId,
@@ -438,7 +457,7 @@ async function executeMarketplaceJsonLlm(input: {
     maxModelAttempts: input.strictWebSearch ? 1 : 3,
     maxTokens: input.maxTokens,
     temperature: 0,
-    extraBodyParams: webSearch.bodyParams,
+    extraBodyParams: { ...webSearch.bodyParams, ...responseFormatParams },
     messages: [
       {
         role: "system",
