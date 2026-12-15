@@ -270,7 +270,10 @@ export function isCompleteStagedVideoPrompt(
     visualMapStart >= 0
       ? prompt
           .slice(visualMapStart)
-          .split(/\n(?:Approved dialogue|Camera\/action|Pacing|Audio):/i, 1)[0]
+          .split(
+            /\n(?:Approved dialogue|Camera\/action|Pacing|Audio)(?:\s*\([^\n)]*\))?:/i,
+            1
+          )[0]
       : "";
   const visualMapLines = new Map<string, string>();
   for (const line of visualMapText.split(/\r?\n/)) {
@@ -321,8 +324,14 @@ export function isCompleteStagedVideoPrompt(
       anchorPosition - speakerPosition <= 60
     );
   });
+  const promptOutsideSpeakerVisualMap =
+    visualMapStart >= 0
+      ? `${prompt.slice(0, visualMapStart)}${prompt.slice(
+          visualMapStart + visualMapText.length
+        )}`
+      : prompt;
   const containsViewerSideLabel =
-    /\bviewer-(?:left|center|right)\b/i.test(prompt);
+    /\bviewer-(?:left|center|right)\b/i.test(promptOutsideSpeakerVisualMap);
   const containsNoSpeechDirective =
     /use natural ambient sound with no speech|no dialogue is approved/i.test(prompt);
   const hasDialogueSilenceConflict =

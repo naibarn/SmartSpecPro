@@ -371,7 +371,8 @@ export function deriveStagedCastFromManifest(
         depictsMinor?: unknown;
         descriptor?: unknown;
       }>
-    | undefined
+    | undefined,
+  allowProductless = false
 ): StagedCastMember[] {
   if (!Array.isArray(manifest)) {
     throw new Error("STAGED_REFERENCE_MANIFEST_REQUIRED");
@@ -392,7 +393,7 @@ export function deriveStagedCastFromManifest(
   }
   const active = manifest.filter(item => item.active);
   const productCount = active.filter(item => item.role !== "character").length;
-  if (productCount === 0)
+  if (productCount === 0 && !allowProductless)
     throw new Error("STAGED_ACTIVE_PRODUCT_REFERENCE_REQUIRED");
   const characterItems = active.filter(item => item.role === "character");
   if (characterItems.length > MARKETPLACE_CHARACTER_CAST_MAX) {
@@ -4040,9 +4041,10 @@ export function stagedCheckpointExpectationForTest(
 // these pure functions directly instead of only indirectly through
 // `planAndMetadataFromRun`/`handleVideoProvider`.
 export function deriveStagedCastFromManifestForTest(
-  manifest: Parameters<typeof deriveStagedCastFromManifest>[0]
+  manifest: Parameters<typeof deriveStagedCastFromManifest>[0],
+  allowProductless = false
 ): ReturnType<typeof deriveStagedCastFromManifest> {
-  return deriveStagedCastFromManifest(manifest);
+  return deriveStagedCastFromManifest(manifest, allowProductless);
 }
 
 export function resolveStagedVideoDurationForTest(

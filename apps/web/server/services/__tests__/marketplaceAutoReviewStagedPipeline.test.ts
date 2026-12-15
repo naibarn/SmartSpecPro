@@ -134,6 +134,9 @@ function makeInitializationDb(initialRun: Record<string, any>) {
                 async limit() {
                   return [];
                 },
+                async orderBy() {
+                  return [];
+                },
               };
             },
           };
@@ -620,6 +623,106 @@ describe("marketplace staged storyboard pipeline contracts", () => {
         selectedConceptId: "another-concept-step",
       }).success
     ).toBe(false);
+    mockCallLLMStructured.mockReset();
+  });
+
+  it("initializes a selected N/A Visual Entertainment story without product references", async () => {
+    const mockCallLLMStructured = vi.mocked(callLLMStructured);
+    const shots = Array.from({ length: 3 }, (_, index) => ({
+      title: `ฉาก ${index + 1}`,
+      storySummary: `ตัวละครขยับเรื่องในฉาก ${index + 1}`,
+      visualSummary: `ภาพฉาก ${index + 1}`,
+      productInShot: false,
+      movementDirection: "กล้องติดตามตัวละคร",
+    }));
+    mockCallLLMStructured.mockResolvedValueOnce({
+      data: {
+        storySummary: "แมวพูดได้ช่วยเพื่อนหาทางกลับบ้าน",
+        shots,
+      },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+      creditsUsed: 0,
+    } as never);
+
+    const selectedIdea = "Selected idea: แมวพูดได้ช่วยเพื่อนหาทางกลับบ้าน";
+    const run = {
+      id: "run-na-visual-selected-idea",
+      userId: 42,
+      tenantId: "tenant-1",
+      productId: null,
+      status: "queued",
+      currentStage: "concept_story",
+      metadataJson: {
+        productContextMode: "none",
+        skipConceptSelection: true,
+        additionalIdeaGuidance: selectedIdea,
+        productTruth: {
+          productId: "N/A",
+          productName: "Visual Entertainment",
+          description: "",
+          specs: {},
+        },
+        productImageUrls: [],
+        referenceAnchors: {
+          contentMode: "visual_entertainment",
+          shotCount: 3,
+          storyPlanningModel: "gpt-4o",
+        },
+        sequentialStoryboard: {
+          languagePlan: {
+            summaryLanguage: "th",
+            dialogueLanguage: "th",
+            promptLanguage: "en",
+          },
+        },
+        customReferenceManifest: [],
+      },
+    };
+    const initializationDb = makeInitializationDb(run);
+
+    const initialized = await initializeStagedMarketplaceAutoReviewRun({
+      db: initializationDb.db,
+      run: run as any,
+    });
+
+    expect(initialized).toMatchObject({
+      status: "running",
+      currentStage: "concept_story",
+      productId: null,
+    });
+    expect(initialized.metadataJson).toMatchObject({
+      productContextMode: "none",
+      stagedPipeline: {
+        plan: {
+          contentMode: "visual_entertainment",
+          conceptOptions: [],
+          shots: expect.arrayContaining([
+            expect.objectContaining({ title: "ฉาก 1" }),
+          ]),
+        },
+      },
+    });
+    expect(initializationDb.insertedStages[0]).toMatchObject({
+      stageKey: "concept_story",
+      status: "blocked_needs_user",
+      outputJson: {
+        statusDetail: { state: "awaiting_story_plan_review" },
+      },
+    });
+    expect(mockCallLLMStructured).toHaveBeenCalledTimes(1);
+    const plannerInput = JSON.parse(
+      String(
+        (mockCallLLMStructured.mock.calls[0]?.[0] as { userMessage: string })
+          .userMessage
+      )
+    );
+    expect(plannerInput).toMatchObject({
+      contentMode: "visual_entertainment",
+      additionalIdeaGuidance: selectedIdea,
+      productName: "Visual Entertainment",
+    });
+    expect(plannerInput).not.toHaveProperty("productImageUrls");
     mockCallLLMStructured.mockReset();
   });
 
