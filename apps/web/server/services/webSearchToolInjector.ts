@@ -27,7 +27,7 @@ export function detectProviderFamily(providerName: string): ProviderFamily {
  *
  * Different providers implement web search differently:
  * - OpenAI: `tools: [{ type: "web_search_preview" }]` (Responses API style)
- * - OpenRouter: `plugins: [{ id: "web" }]` (works with models without tool calling)
+ * - OpenRouter: `tools: [{ type: "openrouter:web_search" }]`
  * - Gemini: `tools: [{ google_search: {} }]` (native grounding)
  * - Anthropic: `tools: [{ type: "web_search", name: "web_search" }]`
  * - Kimi: `use_search: true` (Kimi-specific parameter)
@@ -40,7 +40,7 @@ export function buildWebSearchParams(
     case "openrouter":
       return {
         bodyParams: {
-          plugins: [{ id: "web" }],
+          tools: [{ type: "openrouter:web_search" }],
         },
       };
 

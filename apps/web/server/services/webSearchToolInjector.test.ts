@@ -47,10 +47,10 @@ describe("webSearchToolInjector", () => {
       expect(result.systemPromptSuffix).toBeUndefined();
     });
 
-    it("enables OpenRouter web search through its model-independent plugin", () => {
+    it("enables OpenRouter web search through its server tool", () => {
       const result = buildWebSearchParams("openrouter");
       expect(result.bodyParams).toEqual({
-        plugins: [{ id: "web" }],
+        tools: [{ type: "openrouter:web_search" }],
       });
       expect(result.systemPromptSuffix).toBeUndefined();
     });

@@ -845,7 +845,6 @@ describe("executeWithFallback", () => {
       maxTokens: 6000,
       disableProviderFallbacks: true,
       extraBodyParams: {
-        provider: { require_parameters: true },
         response_format: {
           type: "json_schema",
           json_schema: {
@@ -878,7 +877,7 @@ describe("executeWithFallback", () => {
       max_tokens: 6000,
       provider: expect.objectContaining({
         allow_fallbacks: false,
-        require_parameters: true,
+        require_parameters: false,
       }),
       response_format: expect.objectContaining({
         type: "json_schema",

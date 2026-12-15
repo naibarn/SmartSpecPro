@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 const mockExecuteSkillLlmWithFallback = vi.fn();
 const mockSettleSkillRun = vi.fn();
@@ -7,7 +8,7 @@ const mockSelectBestLlmModel = vi.fn(
 );
 const mockBuildWebSearchParams = vi.fn((providerFamily: string) =>
   providerFamily === "openrouter"
-    ? { bodyParams: { plugins: [{ id: "web" }] }, systemPromptSuffix: "" }
+    ? { bodyParams: { tools: [{ type: "openrouter:web_search" }] }, systemPromptSuffix: "" }
     : { bodyParams: {}, systemPromptSuffix: "" },
 );
 
@@ -98,7 +99,93 @@ describe("marketplace skill billing", () => {
     }));
   });
 
-  it("routes strict web-search insight requests through the OpenRouter web plugin", async () => {
+  it("repairs malformed web-search JSON with a schema-constrained pass and aggregates charges", async () => {
+    mockExecuteSkillLlmWithFallback.mockResolvedValueOnce({
+      success: true,
+      content: '{"ideas":[',
+      modelId: "openai/gpt-5.4-nano",
+      provider: { providerName: "openrouter" },
+      inputTokens: 100,
+      outputTokens: 25,
+      rawData: {
+        usage: { cost: 0.001 },
+        choices: [{
+          finish_reason: "length",
+          message: { annotations: [
+            { url_citation: { url: "https://example.com/rivers", title: "Rivers" } },
+            { url_citation: { url: "https://example.com/erosion", title: "Erosion" } },
+          ] },
+        }],
+      },
+    }).mockResolvedValueOnce({
+      success: true,
+      content: '{"ideas":[{"keyFacts":[{"sourceUrls":["https://example.com/rivers"]}],"sources":[{"url":"https://example.com/rivers"},{"url":"https://example.com/erosion"}]}]}',
+      modelId: "openai/gpt-4o-mini",
+      provider: { providerName: "openrouter" },
+      inputTokens: 200,
+      outputTokens: 30,
+      rawData: { usage: { cost: 0.001 }, choices: [{ finish_reason: "stop" }] },
+    });
+
+    const result = await executeMarketplaceStructuredJsonWithWebSearch({
+      userId: 7,
+      tenantId: "tenant-1",
+      skillSlug: "documentary-visual-explainer",
+      systemPrompt: "Return structured JSON.",
+      userPrompt: "Create three ideas.",
+      parse: value => z.object({ ideas: z.array(z.any()) }).parse(value),
+      responseJsonSchema: {
+        name: "test_research_ideas",
+        schema: {
+          type: "object",
+          properties: {
+            ideas: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  keyFacts: { type: "array", items: { type: "object", properties: { sourceUrls: { type: "array", items: { type: "string" } } } } },
+                  sources: { type: "array", items: { type: "object", properties: { url: { type: "string" } } } },
+                },
+              },
+            },
+          },
+          required: ["ideas"],
+        },
+      },
+    });
+
+    expect(result.data.ideas[0].sources).toHaveLength(2);
+    expect(result.creditsUsed).toBe(4);
+    expect(result.citations).toHaveLength(2);
+    expect(mockExecuteSkillLlmWithFallback).toHaveBeenCalledTimes(2);
+    expect(mockExecuteSkillLlmWithFallback.mock.calls[0]?.[0].extraBodyParams).toEqual({
+      tools: [{ type: "openrouter:web_search" }],
+      response_format: { type: "json_object" },
+    });
+    expect(mockExecuteSkillLlmWithFallback.mock.calls[1]?.[0].extraBodyParams)
+      .toMatchObject({ response_format: { type: "json_schema" } });
+    expect(mockExecuteSkillLlmWithFallback.mock.calls[1]?.[0].extraBodyParams.response_format.json_schema.schema)
+      .toMatchObject({
+        properties: {
+          ideas: {
+            items: {
+              properties: {
+                sources: { items: { properties: { url: { enum: ["https://example.com/rivers", "https://example.com/erosion"] } } } },
+                keyFacts: { items: { properties: { sourceUrls: { items: { enum: ["https://example.com/rivers", "https://example.com/erosion"] } } } } },
+              },
+            },
+          },
+        },
+      });
+    expect(mockExecuteSkillLlmWithFallback.mock.calls[1]?.[0].extraBodyParams)
+      .not.toHaveProperty("tools");
+    expect(mockExecuteSkillLlmWithFallback.mock.calls[1]?.[0].messages[1]?.content)
+      .toContain("previousResponse");
+    expect(mockSettleSkillRun).toHaveBeenCalledTimes(2);
+  });
+
+  it("routes strict web-search insight requests through the OpenRouter web-search tool", async () => {
     mockSelectBestLlmModel
       .mockReturnValueOnce(null)
       .mockReturnValueOnce(null)
@@ -131,7 +218,10 @@ describe("marketplace skill billing", () => {
     expect(mockBuildWebSearchParams).toHaveBeenCalledWith("openrouter");
     expect(mockExecuteSkillLlmWithFallback).toHaveBeenCalledWith(
       expect.objectContaining({
-        extraBodyParams: { plugins: [{ id: "web" }] },
+        extraBodyParams: {
+          tools: [{ type: "openrouter:web_search" }],
+          response_format: { type: "json_object" },
+        },
         maxModelAttempts: 1,
         executionPolicy: expect.objectContaining({
           matchedCapabilities: ["supportsWebSearch"],
@@ -166,16 +256,8 @@ describe("marketplace skill billing", () => {
     expect(mockExecuteSkillLlmWithFallback).toHaveBeenCalledWith(
       expect.objectContaining({
         extraBodyParams: {
-          plugins: [{ id: "web" }],
-          provider: { require_parameters: true },
-          response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: "test_research_ideas",
-              strict: true,
-              schema: { type: "object", properties: { ideas: { type: "array" } } },
-            },
-          },
+          tools: [{ type: "openrouter:web_search" }],
+          response_format: { type: "json_object" },
         },
         executionPolicy: expect.objectContaining({
           matchedCapabilities: ["supportsStructuredOutputs", "supportsWebSearch"],

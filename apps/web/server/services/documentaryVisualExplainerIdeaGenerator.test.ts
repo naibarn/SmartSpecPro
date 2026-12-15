@@ -18,9 +18,9 @@ import {
   documentaryIdeaSchema,
   generateDocumentaryVisualExplainerIdeas,
 } from "./documentaryVisualExplainerIdeaGenerator";
-
 const sourceA = "https://example.com/rivers";
 const sourceB = "https://example.com/erosion";
+const longTrackingSourceA = `${sourceA}?utm_campaign=${"x".repeat(450)}`;
 
 function ideaWithKeyFact(keyFact: Record<string, unknown>) {
   return {
@@ -116,8 +116,12 @@ describe("Documentary & Visual Explainer research output contract", () => {
           knowledgeDomain: "science_nature",
           summary: "อธิบายการกัดเซาะด้วยข้อมูลจากแหล่งอ้างอิง",
           keyFacts: [{
-            text: "น้ำที่ไหลสามารถพัดพาตะกอนและเปลี่ยนรูปร่างลำน้ำได้",
-            sourceUrls: [sourceA, sourceB],
+            text: index === 1
+              ? "A".repeat(240)
+              : "น้ำที่ไหลสามารถพัดพาตะกอนและเปลี่ยนรูปร่างลำน้ำได้",
+            sourceUrls: index === 1
+              ? [longTrackingSourceA, sourceB]
+              : [sourceA, sourceB],
           }],
           visualApproach: "แสดงลำน้ำและตะกอนที่เคลื่อนผ่านหน้าตัด",
           mascotName: "น้องหยดน้ำ",
@@ -125,7 +129,7 @@ describe("Documentary & Visual Explainer research output contract", () => {
           mascotRole: "ยืนชี้แผนภาพการเคลื่อนที่ของตะกอน",
           viewerHook: "น้ำเปลี่ยนเส้นทางของแม่น้ำได้อย่างไร",
           sources: [
-            { title: "Rivers", url: sourceA, publisher: "Example", supports: "อธิบายแม่น้ำ" },
+            { title: "Rivers", url: index === 1 ? longTrackingSourceA : sourceA, publisher: "Example", supports: "อธิบายแม่น้ำ" },
             { title: "Erosion", url: sourceB, publisher: "Example", supports: "อธิบายการกัดเซาะ" },
           ],
         })),
@@ -155,6 +159,7 @@ describe("Documentary & Visual Explainer research output contract", () => {
     const systemPrompt = executeResearch.mock.calls[0]?.[0].systemPrompt as string;
     const responseJsonSchema = executeResearch.mock.calls[0]?.[0]
       .responseJsonSchema as any;
+    const userPrompt = JSON.parse(executeResearch.mock.calls[0]?.[0].userPrompt);
     for (const field of [
       "title", "knowledgeFormat", "knowledgeDomain", "summary", "keyFacts",
       "text", "sourceUrls", "visualApproach", "mascotName", "mascotDescription",
@@ -164,6 +169,12 @@ describe("Documentary & Visual Explainer research output contract", () => {
     }
     expect(systemPrompt).toContain("at most 220 characters");
     expect(systemPrompt).toContain("at most 400 characters");
+    expect(userPrompt.availableKnowledgeFormats).toEqual([
+      { id: "how_it_works", label: "How It Works", labelTh: "ทำงานอย่างไร" },
+    ]);
+    expect(userPrompt.availableKnowledgeDomains).toEqual([
+      { id: "science_nature", label: "Science & Nature", labelTh: "วิทยาศาสตร์และธรรมชาติ" },
+    ]);
     expect(responseJsonSchema).toMatchObject({
       name: "documentary_visual_explainer_ideas_v1",
       schema: {
@@ -190,6 +201,8 @@ describe("Documentary & Visual Explainer research output contract", () => {
       },
     });
     expect(result.ideas).toHaveLength(3);
+    expect(result.ideas[0]?.keyFacts[0]?.text).toHaveLength(220);
+    expect(result.ideas[0]?.sources[0]?.url).toBe(sourceA);
     expect(result.ideas[0]).toMatchObject({
       knowledgeFormat: "how_it_works",
       knowledgeDomain: "science_nature",
@@ -197,4 +210,5 @@ describe("Documentary & Visual Explainer research output contract", () => {
       sources: [{ sourceId: "S1" }, { sourceId: "S2" }],
     });
   });
+
 });

@@ -255,10 +255,121 @@ function normalizeResearchUrl(value: string): string {
     }
     url.pathname = url.pathname.replace(/\/{2,}/g, "/").replace(/\/$/, "");
     url.searchParams.sort();
-    return url.toString().replace(/\/$/, "");
+    let normalized = url.toString().replace(/\/$/, "");
+    if (normalized.length > DOCUMENTARY_IDEA_FIELD_LIMITS.sourceUrl) {
+      url.search = "";
+      normalized = url.toString().replace(/\/$/, "");
+    }
+    return normalized.length <= DOCUMENTARY_IDEA_FIELD_LIMITS.sourceUrl
+      ? normalized
+      : "";
   } catch {
     return "";
   }
+}
+
+function boundedResearchText(value: unknown, maxLength: number): string {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (trimmed.length <= maxLength) return trimmed;
+  return `${trimmed.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
+function normalizeDocumentaryIdeaPayload(value: unknown): unknown {
+  if (!value || typeof value !== "object" || !Array.isArray((value as any).ideas)) {
+    return value;
+  }
+
+  const ideas = (value as { ideas: unknown[] }).ideas.slice(0, 3);
+  return {
+    ideas: ideas.map(rawIdea => {
+      const idea = rawIdea && typeof rawIdea === "object"
+        ? rawIdea as Record<string, unknown>
+        : {};
+      const keyFacts = Array.isArray(idea.keyFacts)
+        ? idea.keyFacts.slice(0, 4).map(rawFact => {
+            const fact = rawFact && typeof rawFact === "object"
+              ? rawFact as Record<string, unknown>
+              : {};
+            const rawSourceUrls = Array.isArray(fact.sourceUrls)
+              ? fact.sourceUrls
+              : [];
+            const sourceUrls = Array.from(new Set(rawSourceUrls.flatMap(url =>
+              typeof url === "string" ? [normalizeResearchUrl(url)] : []
+            ).filter(Boolean))).slice(0, 3);
+            return {
+              text: boundedResearchText(
+                typeof fact.text === "string" ? fact.text : fact.fact,
+                DOCUMENTARY_IDEA_FIELD_LIMITS.keyFactText
+              ),
+              sourceUrls,
+            };
+          })
+        : [];
+      const sources = Array.isArray(idea.sources)
+        ? idea.sources.slice(0, 3).flatMap(rawSource => {
+            const source = rawSource && typeof rawSource === "object"
+              ? rawSource as Record<string, unknown>
+              : {};
+            const url = typeof source.url === "string"
+              ? normalizeResearchUrl(source.url)
+              : "";
+            if (!url) return [];
+            const sourceHost = new URL(url).hostname;
+            return [{
+              title: boundedResearchText(
+                source.title,
+                DOCUMENTARY_IDEA_FIELD_LIMITS.sourceTitle
+              ) || sourceHost,
+              url,
+              publisher: boundedResearchText(
+                source.publisher,
+                DOCUMENTARY_IDEA_FIELD_LIMITS.sourcePublisher
+              ) || sourceHost,
+              supports: boundedResearchText(
+                source.supports,
+                DOCUMENTARY_IDEA_FIELD_LIMITS.sourceSupports
+              ) || "Supports a key fact in this idea.",
+            }];
+          })
+        : [];
+
+      return {
+        title: boundedResearchText(idea.title, DOCUMENTARY_IDEA_FIELD_LIMITS.title),
+        knowledgeFormat: boundedResearchText(
+          idea.knowledgeFormat,
+          DOCUMENTARY_IDEA_FIELD_LIMITS.knowledgeFormat
+        ),
+        knowledgeDomain: boundedResearchText(
+          idea.knowledgeDomain,
+          DOCUMENTARY_IDEA_FIELD_LIMITS.knowledgeDomain
+        ),
+        summary: boundedResearchText(idea.summary, DOCUMENTARY_IDEA_FIELD_LIMITS.summary),
+        keyFacts,
+        visualApproach: boundedResearchText(
+          idea.visualApproach,
+          DOCUMENTARY_IDEA_FIELD_LIMITS.visualApproach
+        ),
+        mascotName: boundedResearchText(
+          idea.mascotName,
+          DOCUMENTARY_IDEA_FIELD_LIMITS.mascotName
+        ),
+        mascotDescription: boundedResearchText(
+          idea.mascotDescription,
+          DOCUMENTARY_IDEA_FIELD_LIMITS.mascotDescription
+        ),
+        mascotRole: boundedResearchText(
+          idea.mascotRole,
+          DOCUMENTARY_IDEA_FIELD_LIMITS.mascotRole
+        ),
+        viewerHook: boundedResearchText(
+          idea.viewerHook,
+          DOCUMENTARY_IDEA_FIELD_LIMITS.viewerHook
+        ),
+        sources,
+      };
+    }),
+  };
 }
 
 export async function generateDocumentaryVisualExplainerIdeas(input: {
@@ -305,19 +416,23 @@ export async function generateDocumentaryVisualExplainerIdeas(input: {
     topicOrQuestion: input.topic.trim(),
     researchScope: input.researchScope.trim(),
     selectedKnowledgeFormats: selectedFormats,
-    availableKnowledgeFormats: DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_FORMATS,
+    availableKnowledgeFormats: DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_FORMATS
+      .filter(format => selectedFormats.length === 0 || selectedFormats.includes(format.id))
+      .map(format => ({ id: format.id, label: format.label, labelTh: format.labelTh })),
     selectionPolicy:
       selectedFormats.length > 0
         ? "Use only the selected knowledge formats. Each of the three ideas must use one selected format; use different selected formats when possible."
         : "Choose a suitable knowledge format from the available list for each idea, and vary the three formats when possible.",
     selectedKnowledgeDomains: selectedDomains,
-    availableKnowledgeDomains: DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_DOMAINS,
+    availableKnowledgeDomains: DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_DOMAINS
+      .filter(domain => selectedDomains.length === 0 || selectedDomains.includes(domain.id))
+      .map(domain => ({ id: domain.id, label: domain.label, labelTh: domain.labelTh })),
     domainSelectionPolicy:
       selectedDomains.length > 0
         ? "Keep every idea within the selected knowledge domains. Cover different selected domains across the three ideas when possible."
         : "Choose suitable knowledge domains from the available list and vary the three ideas when possible.",
     selectedMascot: input.mascot,
-    recentlyShownIdeaTitles: input.priorIdeaTitles,
+    recentlyShownIdeaTitles: input.priorIdeaTitles.slice(-8).map(title => title.slice(0, 120)),
   });
   const skillInstructions = skill.systemPrompt || skill.skillContent || "";
 
@@ -348,7 +463,7 @@ export async function generateDocumentaryVisualExplainerIdeas(input: {
       operationType: "research_idea_generation",
       requestId: input.requestId,
     },
-    parse: value => ideasSchema.parse(value),
+    parse: value => ideasSchema.parse(normalizeDocumentaryIdeaPayload(value)),
   });
 
   if (result.citations.length === 0) {
@@ -389,7 +504,7 @@ export async function generateDocumentaryVisualExplainerIdeas(input: {
         {
           ...source,
           title: citation.title.trim().slice(0, 140) || source.title,
-          url: citation.url_or_id,
+          url: normalizedUrl,
           publisher: parsedUrl.hostname.slice(0, 90),
           sourceId: `S${sourceIndex + 1}`,
           ...(citation.retrieved_at

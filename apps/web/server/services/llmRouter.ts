@@ -1242,10 +1242,11 @@ export async function executeWithFallback(params: {
                   const provider = openRouterNeedsProviderGuard
                     ? {
                         ...(providerFromRequest ?? {}),
-                        // Preserve an explicit strict structured-output request;
-                        // otherwise keep the historical best-effort routing.
-                        require_parameters:
-                          providerFromRequest?.require_parameters === true,
+                        // OpenRouter may have no endpoint advertising
+                        // json_schema for a model. Do not reject the model at
+                        // routing time; the application validates the JSON
+                        // against its own contract after the response.
+                        require_parameters: false,
                         ...(params.disableProviderFallbacks
                           ? { allow_fallbacks: false }
                           : {}),
