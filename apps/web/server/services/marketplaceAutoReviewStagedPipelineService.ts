@@ -375,7 +375,14 @@ export function deriveStagedCastFromManifest(
   allowProductless = false
 ): StagedCastMember[] {
   if (!Array.isArray(manifest)) {
-    throw new Error("STAGED_REFERENCE_MANIFEST_REQUIRED");
+    if (allowProductless && manifest == null) {
+      // N/A runs can legitimately start without any uploaded or selected
+      // reference assets. Treat an omitted manifest as an empty cast; keep
+      // requiring an explicit manifest for product-backed runs.
+      manifest = [];
+    } else {
+      throw new Error("STAGED_REFERENCE_MANIFEST_REQUIRED");
+    }
   }
   for (const [index, item] of manifest.entries()) {
     if (!item || typeof item !== "object") {

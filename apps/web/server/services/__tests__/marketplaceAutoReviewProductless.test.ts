@@ -89,6 +89,7 @@ describe("productless Auto Review", () => {
 
   it("allows a productless staged story with no product or character references", () => {
     expect(deriveStagedCastFromManifestForTest([], true)).toEqual([]);
+    expect(deriveStagedCastFromManifestForTest(undefined, true)).toEqual([]);
   });
 
   it("keeps product placement out of an N/A legacy story concept", () => {
