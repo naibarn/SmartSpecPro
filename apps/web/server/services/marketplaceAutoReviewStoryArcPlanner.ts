@@ -89,6 +89,28 @@ export async function callStagedStoryPlannerWithCapacityRetry<T>(
   }
 }
 
+function isExactShotCountSchemaMismatch(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const issues = (error as { zodErrors?: { issues?: unknown[] } }).zodErrors
+    ?.issues;
+  if (!Array.isArray(issues)) return false;
+  return issues.some(issue => {
+    if (!issue || typeof issue !== "object") return false;
+    const candidate = issue as {
+      code?: unknown;
+      exact?: unknown;
+      path?: unknown;
+    };
+    return (
+      Array.isArray(candidate.path) &&
+      candidate.path.length === 1 &&
+      candidate.path[0] === "shots" &&
+      (candidate.code === "too_small" || candidate.code === "too_big") &&
+      candidate.exact === true
+    );
+  });
+}
+
 function normalizeStagedCreativeMetadata(value: unknown):
   | StagedStoryArcPlan["creativeMetadata"]
   | undefined {
@@ -3098,7 +3120,7 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
   });
 
   try {
-    const llmRes = await callStagedStoryPlannerWithCapacityRetry({
+    const plannerRequest: CallLLMStructuredParams<z.infer<typeof ZodLLMPlanSchema>> = {
       systemPrompt,
       userMessage,
       model: chosenModel,
@@ -3109,7 +3131,32 @@ When useful, return optional creativeMetadata with open/free-form creativeFormat
       repairCompleteJson: true,
       disableProviderFallbacks: true,
       billingDescription: `Staged Story Arc Plan generation (${chosenModel})`,
-    });
+    };
+    let llmRes: CallLLMStructuredResult<z.infer<typeof ZodLLMPlanSchema>>;
+    try {
+      llmRes = await callStagedStoryPlannerWithCapacityRetry(plannerRequest);
+    } catch (error) {
+      if (
+        input.conceptsOnly ||
+        isAutoShotCount ||
+        fixedShotCount === undefined ||
+        !isExactShotCountSchemaMismatch(error)
+      ) {
+        throw error;
+      }
+      const exactShotCountCorrection = [
+        `The previous storyboard output failed validation because it did not contain exactly ${fixedShotCount} shots.`,
+        `Retry the complete response with exactly ${fixedShotCount} objects in the shots array, numbered sequentially from 1 through ${fixedShotCount}.`,
+        "Do not use the common nine-shot default, omit shots, or repeat a shot. Preserve the selected premise, cast, continuity, and required dialogue behavior.",
+        "Return only the complete corrected JSON object.",
+      ].join(" ");
+      llmRes = await callStagedStoryPlannerWithCapacityRetry({
+        ...plannerRequest,
+        systemPrompt: `${systemPrompt}\n\nMANDATORY SHOT COUNT CORRECTION\n${exactShotCountCorrection}`,
+        userMessage: `${userMessage}\n\nSHOT COUNT CORRECTION\n${exactShotCountCorrection}`,
+        maxRetries: 0,
+      });
+    }
 
     const authoringModel = clean(llmRes.modelId);
     const authoringProvider = clean(llmRes.providerName);

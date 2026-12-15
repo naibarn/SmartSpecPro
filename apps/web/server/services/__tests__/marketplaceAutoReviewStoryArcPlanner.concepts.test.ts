@@ -599,6 +599,69 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     ).toEqual(selectedConcept);
   });
 
+  it("makes one targeted retry when a fixed storyboard shot count fails schema validation", async () => {
+    const schemaError = Object.assign(
+      new Error("LLM response failed schema validation"),
+      {
+        zodErrors: {
+          issues: [
+            {
+              code: "too_small",
+              exact: true,
+              path: ["shots"],
+            },
+          ],
+        },
+      }
+    );
+    const twelveShotPlan = {
+      ...planData,
+      shots: Array.from({ length: 12 }, (_, index) => ({
+        shotId: index + 1,
+        title: `Shot ${index + 1}`,
+        storySummary: `Beat ${index + 1}`,
+        visualSummary: `Visual ${index + 1}`,
+        dialogue: `Line ${index + 1}`,
+      })),
+    };
+    mockCallLLMStructured.mockRejectedValueOnce(schemaError);
+    mockCallLLMStructured.mockResolvedValueOnce({
+      data: twelveShotPlan,
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
+
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-fixed-shot-count-retry",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-fixed-shot-count-retry",
+      shotCount: 12,
+      selectedConcept: concepts[0],
+      product: {
+        productId: "product-1",
+        productName: "Travel bottle",
+        description: "A leak-resistant bottle for commuting.",
+        imageUrls: [],
+      },
+    });
+
+    expect(plan.shots).toHaveLength(12);
+    const retryCall = mockCallLLMStructured.mock.calls[1]?.[0] as {
+      systemPrompt: string;
+      userMessage: string;
+      maxRetries: number;
+    };
+    expect(retryCall.systemPrompt).toContain(
+      "exactly 12 objects in the shots array"
+    );
+    expect(retryCall.userMessage).toContain(
+      "numbered sequentially from 1 through 12"
+    );
+    expect(retryCall.maxRetries).toBe(0);
+  });
+
   it("surfaces the skill error without returning a deterministic plan", async () => {
     mockCallLLMStructured.mockRejectedValueOnce(
       new Error("provider unavailable")
