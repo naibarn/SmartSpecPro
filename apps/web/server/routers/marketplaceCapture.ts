@@ -2275,7 +2275,9 @@ export const marketplaceCaptureRouter = router({
     .input(
       z.object({
         runId: z.string().min(1).max(64),
-        shotId: z.number().int().min(1).max(9).optional(),
+        // The staged service validates this against the run's persisted shots.
+        // Keep the router independent of the legacy 9-shot storyboard limit.
+        shotId: z.number().int().min(1).optional(),
         expectedStateDigest: z.string().min(1).max(256),
         idempotencyKey: z.string().min(8).max(200),
         storySummary: z.string().trim().max(600).optional(),
@@ -2703,7 +2705,8 @@ export const marketplaceCaptureRouter = router({
     .input(
       z.object({
         runId: z.string().min(1).max(64),
-        shotId: z.number().int().min(1).max(9),
+        // The staged service checks that this shot belongs to the project.
+        shotId: z.number().int().min(1),
         stage: z.enum(["image", "video"]),
         autoApprove: z.boolean().optional(),
         model: z.string().trim().min(1).max(200).optional(),
@@ -2749,7 +2752,8 @@ export const marketplaceCaptureRouter = router({
   initStagedAutoReviewShotMediaUpload: protectedProcedure
     .input(z.object({
       runId: z.string().min(1).max(64),
-      shotId: z.number().int().min(1).max(9),
+      // The handler validates this against the run's persisted shot list.
+      shotId: z.number().int().min(1),
       stage: z.enum(["image", "video"]),
       fileName: z.string().min(1).max(255),
       fileType: z.string().min(1).max(100),
@@ -2866,7 +2870,8 @@ export const marketplaceCaptureRouter = router({
       z
         .object({
           runId: z.string().min(1).max(64),
-          shotId: z.number().int().min(1).max(9),
+          // The staged service validates this against the run's persisted shots.
+          shotId: z.number().int().min(1),
           stage: z.enum(["image", "video"]),
           fileName: z.string().min(1).max(255),
           fileType: z.string().min(1).max(100),
