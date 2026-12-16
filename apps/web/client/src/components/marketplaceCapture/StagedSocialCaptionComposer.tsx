@@ -146,6 +146,8 @@ export function StagedSocialCaptionComposer(props: {
     useState<SocialPostAspectRatio>("4:5");
   const hasChosenAspectRatio = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [activePhotoCaptionVariant, setActivePhotoCaptionVariant] =
+    useState<SocialImageVariant | null>(null);
   const contentMode = props.state?.storyPlan?.contentMode ?? "product_review";
   const storyFocused =
     contentMode === "visual_entertainment" ||
@@ -351,10 +353,12 @@ export function StagedSocialCaptionComposer(props: {
     trpc.marketplaceCapture.generateStagedAutoReviewSocialPhotoPostCaptions.useMutation(
       {
         onSuccess: async () => {
+          setActivePhotoCaptionVariant(null);
           setActionError(null);
           await props.onRefresh();
         },
         onError: (error: { message: string }) => {
+          setActivePhotoCaptionVariant(null);
           const message = error.message;
           setActionError(
             message === "staged_state_drift"
@@ -499,10 +503,23 @@ export function StagedSocialCaptionComposer(props: {
     : readyCaptionVariants;
   const generateFacebookPhotoCaptions = () => {
     if (!props.state?.stateDigest || !photoCaptionTargets.length) return;
+    setActivePhotoCaptionVariant(null);
     setActionError(null);
     photoCaptionsMutation.mutate({
       runId: props.runId,
       variants: photoCaptionTargets,
+      expectedStateDigest: props.state.stateDigest,
+      requestIdempotencyKey: crypto.randomUUID(),
+    });
+  };
+
+  const generateFacebookPhotoCaption = (variant: SocialImageVariant) => {
+    if (!props.state?.stateDigest) return;
+    setActivePhotoCaptionVariant(variant);
+    setActionError(null);
+    photoCaptionsMutation.mutate({
+      runId: props.runId,
+      variants: [variant],
       expectedStateDigest: props.state.stateDigest,
       requestIdempotencyKey: crypto.randomUUID(),
     });
@@ -1243,6 +1260,27 @@ export function StagedSocialCaptionComposer(props: {
                               {saved.hashtags.map(tag => `#${tag.replace(/^#+/, "")}`).join(" ")}
                             </Text>
                           ) : null}
+                          <Button
+                            label={
+                              saved?.status === "completed"
+                                ? "สร้าง Caption และ Hashtag ใหม่สำหรับภาพนี้"
+                                : "สร้าง Caption และ Hashtag สำหรับภาพนี้"
+                            }
+                            variant="secondary"
+                            isLoading={
+                              photoCaptionsMutation.isPending &&
+                              activePhotoCaptionVariant === variant.key
+                            }
+                            isDisabled={
+                              !props.state?.stateDigest ||
+                              photoCaptionsMutation.isPending ||
+                              saved?.status === "queued" ||
+                              saved?.status === "running"
+                            }
+                            onClick={() =>
+                              generateFacebookPhotoCaption(variant.key)
+                            }
+                          />
                         </VStack>
                       </Card>
                     );
