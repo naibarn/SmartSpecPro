@@ -49,6 +49,30 @@ const TEMP_RUNTIME_RELEASE_DIR = path.join(
 fs.mkdirSync(TEMP_RUNTIME_RELEASE_DIR, { recursive: true });
 const CONTENT_PROTECTION_GITHUB_WORKFLOW =
   "worker-app-content-protection-runtime-release.yml";
+const WSL_RUNTIME_GITHUB_WORKFLOW = "worker-app-wsl-runtime-release.yml";
+
+type WorkerRuntimeGithubImportSource = {
+  workflow: string;
+  artifactName: string;
+};
+
+export function workerRuntimeGithubImportSource(
+  runtimeId: WorkerRuntimeId
+): WorkerRuntimeGithubImportSource | null {
+  if (runtimeId === "hyperframes-wsl2") {
+    return {
+      workflow: WSL_RUNTIME_GITHUB_WORKFLOW,
+      artifactName: "smartaihub-worker-wsl-runtime",
+    };
+  }
+  if (runtimeId === "content-protection-windows-x64") {
+    return {
+      workflow: CONTENT_PROTECTION_GITHUB_WORKFLOW,
+      artifactName: "smart-ai-hub-content-protection-runtime-windows-x64",
+    };
+  }
+  return null;
+}
 
 type ReleaseRow = typeof workerRuntimeReleases.$inferSelect;
 type ReleaseWithUploader = ReleaseRow & {
@@ -836,11 +860,20 @@ async function extractGithubArtifactRuntimeArchive(
 async function downloadGithubActionsRuntimeArchive(input: {
   repository: string;
   token: string;
+  runtimeId: WorkerRuntimeId;
   workflowRunId?: string;
   expectedName: string;
   destinationPath: string;
 }): Promise<void> {
   const apiBase = githubActionsApiBase(input.repository);
+  const importSource = workerRuntimeGithubImportSource(input.runtimeId);
+  if (!importSource) {
+    throw new WorkerRuntimeReleaseError(
+      "worker_runtime_github_import_unsupported",
+      422,
+      `GitHub Actions import is not configured for ${input.runtimeId}.`
+    );
+  }
   let run: GithubActionsRun | null = null;
   if (input.workflowRunId) {
     const response = await githubActionsFetch(
@@ -850,7 +883,7 @@ async function downloadGithubActionsRuntimeArchive(input: {
     run = (await response.json()) as GithubActionsRun;
   } else {
     const response = await githubActionsFetch(
-      `${apiBase}/actions/workflows/${encodeURIComponent(CONTENT_PROTECTION_GITHUB_WORKFLOW)}/runs?event=workflow_dispatch&per_page=20`,
+      `${apiBase}/actions/workflows/${encodeURIComponent(importSource.workflow)}/runs?event=workflow_dispatch&per_page=20`,
       input.token
     );
     const payload = (await response.json()) as { workflow_runs?: GithubActionsRun[] };
@@ -875,14 +908,13 @@ async function downloadGithubActionsRuntimeArchive(input: {
   }).artifacts ?? [];
   const artifact = artifacts.find(
     candidate =>
-      candidate.name === "smart-ai-hub-content-protection-runtime-windows-x64" &&
-      !candidate.expired
+      candidate.name === importSource.artifactName && !candidate.expired
   );
   if (!artifact) {
     throw new WorkerRuntimeReleaseError(
       "worker_runtime_github_artifact_not_found",
       404,
-      "The successful GitHub Actions run does not contain the Content Protection runtime artifact."
+      `The successful GitHub Actions run does not contain the expected ${input.runtimeId} runtime artifact.`
     );
   }
 
@@ -928,6 +960,13 @@ export async function importGithubActionsWorkerRuntimeRelease(input: {
     );
   }
   const fileName = expectedFileName(input.release.runtimeId, input.release.version);
+  if (!workerRuntimeGithubImportSource(input.release.runtimeId)) {
+    throw new WorkerRuntimeReleaseError(
+      "worker_runtime_github_import_unsupported",
+      422,
+      `GitHub Actions import is not configured for ${input.release.runtimeId}.`
+    );
+  }
   const filePath = path.join(
     TEMP_RUNTIME_RELEASE_DIR,
     `${Date.now()}-${crypto.randomBytes(8).toString("hex")}-${fileName}`
@@ -936,6 +975,7 @@ export async function importGithubActionsWorkerRuntimeRelease(input: {
     await downloadGithubActionsRuntimeArchive({
       repository: config.githubRepository,
       token: config.githubToken,
+      runtimeId: input.release.runtimeId,
       workflowRunId: input.release.workflowRunId,
       expectedName: fileName,
       destinationPath: filePath,

@@ -18,6 +18,7 @@ import {
   listWorkerRuntimeReleaseCatalog,
   presignWorkerRuntimeReleaseUpload,
   publishWorkerRuntimeRelease,
+  workerRuntimeGithubImportSource,
 } from "./workerRuntimeReleaseService";
 
 function release(runtimeId: string, id: number) {
@@ -68,5 +69,32 @@ describe("paused macOS runtime release distribution", () => {
     })).rejects.toMatchObject({ code: "runtime_pack_paused", statusCode: 409 });
     expect(mockPresign).not.toHaveBeenCalled();
     expect(mockGetDb).not.toHaveBeenCalled();
+  });
+});
+
+describe("GitHub Actions runtime import source", () => {
+  it("selects the WSL runtime workflow artifact", () => {
+    expect(workerRuntimeGithubImportSource("hyperframes-wsl2")).toEqual({
+      workflow: "worker-app-wsl-runtime-release.yml",
+      artifactName: "smartaihub-worker-wsl-runtime",
+    });
+  });
+
+  it("selects the Content Protection workflow artifact", () => {
+    expect(
+      workerRuntimeGithubImportSource("content-protection-windows-x64")
+    ).toEqual({
+      workflow: "worker-app-content-protection-runtime-release.yml",
+      artifactName: "smart-ai-hub-content-protection-runtime-windows-x64",
+    });
+  });
+
+  it("does not guess an artifact for runtimes without a GitHub release workflow", () => {
+    expect(
+      workerRuntimeGithubImportSource("hyperframes-windows-x64")
+    ).toBeNull();
+    expect(
+      workerRuntimeGithubImportSource("hyperframes-macos-arm64")
+    ).toBeNull();
   });
 });
