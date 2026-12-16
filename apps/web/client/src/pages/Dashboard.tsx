@@ -561,13 +561,17 @@ export default function Dashboard() {
   const autoReviewCreationSidebarItems = [
     {
       id: "auto-review-visual-entertainment",
-      label: "Virtual Entertainment",
+      label: isThaiLocale
+        ? "คลิปบันเทิง (Virtual Entertainment)"
+        : "Virtual Entertainment",
       icon: Film,
       href: `${productlessAutoReviewPath}?contentMode=visual_entertainment`,
     },
     {
       id: "auto-review-documentary-visual-explainer",
-      label: "Documentary & Visual Explainer",
+      label: isThaiLocale
+        ? "สารคดีและสื่ออธิบายด้วยภาพ"
+        : "Documentary & Visual Explainer",
       icon: FileText,
       href: `${productlessAutoReviewPath}?contentMode=documentary_visual_explainer`,
     },
