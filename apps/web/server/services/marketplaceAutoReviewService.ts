@@ -25444,7 +25444,9 @@ export async function startMarketplaceAutoReviewRun(
                 run: conflictingByIdempotency,
                 auth,
                 jobType: "initialize_run",
-                idempotencyKey: `marketplace-auto-review:${conflictingByIdempotency.id}:initialize:v1`,
+                idempotencyKey:
+                  cleanText(initializationControl.workerJobIdempotencyKey) ||
+                  `marketplace-auto-review:${conflictingByIdempotency.id}:initialize:v1`,
                 priority: 20,
                 maxAttempts: 3,
                 preserveExistingStatus: true,
@@ -38499,7 +38501,9 @@ export async function advanceMarketplaceAutoReviewRun(
       run,
       auth,
       jobType: "initialize_run",
-      idempotencyKey: `marketplace-auto-review:${run.id}:initialize:v1`,
+      idempotencyKey:
+        cleanText(initializationControl.workerJobIdempotencyKey) ||
+        `marketplace-auto-review:${run.id}:initialize:v1`,
       priority: 20,
       maxAttempts: 3,
       preserveExistingStatus: true,

@@ -761,7 +761,11 @@ export async function runMarketplaceAutoReviewJob(
           }
         }
         if (["queued", "running"].includes(String(initialization.status))) {
-          const initializationKey = `marketplace-auto-review:${run.id}:initialize:v1`;
+          const initializationKey =
+            typeof initialization.workerJobIdempotencyKey === "string" &&
+            initialization.workerJobIdempotencyKey.trim()
+              ? initialization.workerJobIdempotencyKey.trim()
+              : `marketplace-auto-review:${run.id}:initialize:v1`;
           const initializationJob =
             await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
               db,

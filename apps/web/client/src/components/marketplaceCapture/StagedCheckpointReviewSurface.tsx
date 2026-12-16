@@ -103,6 +103,22 @@ export function StagedCheckpointReviewSurface(props: {
       }
       return "เตรียมแผนเนื้อเรื่องไม่สำเร็จ — เปิดงานนี้จากรายการ Jobs แล้วตรวจสาเหตุใน Job Workbench ก่อน Retry; หากไม่มีปุ่ม Retry ให้ส่ง Run ID ให้ผู้ดูแลตรวจคิว";
     }
+    if (message === "staged_auto_review_initialization_worker_active") {
+      return "Run นี้มีงานใน Worker กำลังทำอยู่แล้ว ระบบจะตรวจสถานะต่อให้อัตโนมัติ";
+    }
+    if (message === "staged_auto_review_initialization_already_completed") {
+      return "แผนเนื้อเรื่องถูกเตรียมแล้ว กำลังโหลดข้อมูลล่าสุด";
+    }
+    if (message === "staged_auto_review_initialization_retry_limit") {
+      return "Run นี้ลองเตรียมแผนครบจำนวนครั้งที่กำหนดแล้ว กรุณาตรวจสาเหตุใน Job Workbench ก่อนเริ่ม Run ใหม่";
+    }
+    if (
+      message === "staged_auto_review_initialization_job_missing" ||
+      message === "staged_auto_review_initialization_retry_unavailable" ||
+      message === "staged_auto_review_initialization_not_failed"
+    ) {
+      return "สถานะ Run เปลี่ยนหรือข้อมูลเริ่มต้นไม่ครบ ระบบรีเฟรชข้อมูลแล้ว กรุณาตรวจสถานะก่อนลองอีกครั้ง";
+    }
     if (message === "staged_metadata_unavailable_for_terminal_run") {
       return "งานนี้จบแล้วและไม่มีแผนเนื้อเรื่องที่บันทึกไว้ จึงไม่สามารถเปิดหน้าตรวจ checkpoint ได้";
     }
@@ -253,6 +269,28 @@ export function StagedCheckpointReviewSurface(props: {
       }
     },
   };
+  const retryInitializationProcedure = (trpc.marketplaceCapture as any)
+    .retryStagedAutoReviewInitialization;
+  const retryInitializationMutation =
+    retryInitializationProcedure?.useMutation
+      ? retryInitializationProcedure.useMutation({
+          onSuccess: result => {
+            setActionError(null);
+            setActionNotice(
+              `ส่งคำสั่งลองเตรียมแผนจาก Run เดิมแล้ว · ครั้งที่ ${result?.manualRetryAttempt ?? "ใหม่"}`
+            );
+            void stateQuery.refetch();
+          },
+          onError: (error: { message: string }) => {
+            setActionNotice(null);
+            setActionError(friendlyActionError(error.message));
+            void stateQuery.refetch();
+          },
+        })
+      : {
+          isPending: false,
+          mutate: (_input: unknown) => undefined,
+        };
   const resumeAutoContinuationProcedure = (trpc.marketplaceCapture as any)
     .resumeStagedAutoReviewAutomation;
   const resumeAutoContinuationMutation =
@@ -986,6 +1024,12 @@ export function StagedCheckpointReviewSurface(props: {
         status={initializationStatus}
         refreshing={stateQuery.isFetching}
         onRefresh={() => void refresh()}
+        retrying={retryInitializationMutation.isPending}
+        onRetry={
+          initializationStatus?.status === "failed"
+            ? () => retryInitializationMutation.mutate({ runId })
+            : undefined
+        }
       />
       <StagedCheckpointReviewPanel
         runId={runId}

@@ -141,6 +141,7 @@ import {
   generateStagedAutoReviewSocialPostImages,
   generateStagedAutoReviewShotPrompt,
   getStagedAutoReviewCheckpointState,
+  retryStagedAutoReviewInitialization,
   startStagedAutoReviewBulkGeneration,
   rejectStagedAutoReviewCheckpoint,
   redraftStagedAutoReviewPlan,
@@ -2211,6 +2212,16 @@ export const marketplaceCaptureRouter = router({
     .output(z.any())
     .query(async ({ input, ctx }) =>
       getStagedAutoReviewCheckpointState(input.runId, authFromCtx(ctx))
+    ),
+
+  retryStagedAutoReviewInitialization: protectedProcedure
+    .input(z.object({ runId: z.string().min(1).max(64) }).strict())
+    .output(z.any())
+    .mutation(async ({ input, ctx }) =>
+      retryStagedAutoReviewInitialization({
+        runId: input.runId,
+        auth: authFromCtx(ctx),
+      })
     ),
 
   resumeStagedAutoReviewAutomation: protectedProcedure

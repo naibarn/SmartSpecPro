@@ -16,6 +16,8 @@ export type StagedAutoReviewInitializationStatus = {
   maxAttempts: number | null;
   nextRetryAt: string | null;
   lastProgressAt: string | null;
+  manualRetryAttempts?: number;
+  retryAvailable?: boolean;
 };
 
 function formatLocalTime(value: string | null) {
@@ -31,7 +33,9 @@ function formatLocalTime(value: string | null) {
 export function StagedAutoReviewInitializationStatusBanner(props: {
   status: StagedAutoReviewInitializationStatus | null | undefined;
   refreshing?: boolean;
+  retrying?: boolean;
   onRefresh: () => void;
+  onRetry?: () => void;
 }) {
   const status = props.status?.status;
   if (!status) return null;
@@ -85,7 +89,7 @@ export function StagedAutoReviewInitializationStatusBanner(props: {
       tone: "error",
       title: "เตรียมแผนเนื้อเรื่องไม่สำเร็จ",
       description:
-        "งานหยุดแล้ว: 1) เปิดงาน Review นี้จากรายการ Jobs ด้านซ้าย 2) อ่านสาเหตุใน Job Workbench แล้วกด Retry หากมีปุ่มให้ใช้ 3) หาก Retry ไม่ได้ ให้ส่ง Run ID ให้ผู้ดูแลตรวจ Worker ก่อนสร้างงานใหม่ เพื่อป้องกันงานหรือค่าใช้จ่ายซ้ำ",
+        "งานหยุดแล้ว คุณลองเตรียมแผนอีกครั้งจาก Run เดิมได้ ระบบจะตรวจไม่ให้เริ่มซ้ำขณะมี Worker ทำงานอยู่ และการลองใหม่อาจใช้เครดิต AI",
     },
     cancelled: {
       tone: "warning",
@@ -101,7 +105,13 @@ export function StagedAutoReviewInitializationStatusBanner(props: {
     },
   };
   const message = copy[status];
-  const description = [message.description, attemptLabel]
+  const description = [
+    message.description,
+    status === "failed" && props.status?.retryAvailable === false
+      ? "Run นี้ลองใหม่ครบจำนวนครั้งที่กำหนดแล้ว กรุณาตรวจสาเหตุใน Job Workbench ก่อนเริ่ม Run ใหม่"
+      : null,
+    attemptLabel,
+  ]
     .filter(Boolean)
     .join(" · ");
 
@@ -111,13 +121,27 @@ export function StagedAutoReviewInitializationStatusBanner(props: {
       title={message.title}
       description={description}
       endContent={
-        <Button
-          label="ตรวจสถานะอีกครั้ง"
-          variant="secondary"
-          size="sm"
-          isLoading={props.refreshing === true}
-          onClick={props.onRefresh}
-        />
+        <>
+          {status === "failed" &&
+          props.status?.retryAvailable !== false &&
+          props.onRetry ? (
+            <Button
+              label="ลองเตรียมแผนอีกครั้ง"
+              variant="primary"
+              size="sm"
+              isLoading={props.retrying === true}
+              isDisabled={props.retrying === true}
+              onClick={props.onRetry}
+            />
+          ) : null}
+          <Button
+            label="ตรวจสถานะอีกครั้ง"
+            variant="secondary"
+            size="sm"
+            isLoading={props.refreshing === true}
+            onClick={props.onRefresh}
+          />
+        </>
       }
       collapsible={false}
     />

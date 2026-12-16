@@ -42,6 +42,7 @@ import {
   startStagedAutoReviewBulkGeneration,
   removeStagedTasksInvalidatedByPromptForTest,
   redraftStagedAutoReviewPlan,
+  retryStagedAutoReviewInitialization,
 } from "../marketplaceAutoReviewStagedCheckpointRouterService";
 import { stagedMetadataStateDigest } from "../marketplaceAutoReviewStagedCheckpointOperations";
 import { buildSequentialSingleShotRefreshContractForTest } from "../productReviewSequentialStoryboardSkillRunner";
@@ -74,6 +75,141 @@ describe("bulk worker operation projection", () => {
       ])
     ).toBe(false);
     expect(areAllWorkerTargetsPromptOnlyForTest([])).toBe(false);
+  });
+});
+
+describe("staged initialization retry", () => {
+  beforeEach(() => {
+    workerJobMocks.enqueueInTransaction.mockReset();
+    workerJobMocks.enqueueInTransaction.mockResolvedValue({ jobId: "retry-job" });
+    workerJobMocks.findByIdempotencyKey.mockReset();
+    workerJobMocks.findByIdempotencyKey.mockResolvedValue({
+      id: "failed-job",
+      status: "failed",
+    });
+  });
+
+  it("requeues only the failed run using a fresh idempotency key", async () => {
+    const run = {
+      id: "mar-retry-1",
+      userId: 42,
+      tenantId: "tenant-1",
+      productId: "product-1",
+      status: "failed",
+      updatedAt: new Date("2026-12-16T07:00:00.000Z"),
+      metadataJson: {
+        planningArchitecture: "staged_two_skill_v2",
+        initializationControl: {
+          schemaVersion: 1,
+          status: "running",
+          input: { productId: "product-1", outputMode: "full_video" },
+        },
+      },
+    };
+    let selectCall = 0;
+    let updatePatch: Record<string, any> | null = null;
+    const tx: any = {
+      select: () => {
+        const call = selectCall++;
+        return {
+          from: () => ({
+            where: () => ({
+              limit: async () => (call === 0 ? [run] : []),
+            }),
+          }),
+        };
+      },
+      update: () => ({
+        set: (patch: Record<string, any>) => {
+          updatePatch = patch;
+          return {
+            where: () => ({ returning: async () => [{ id: run.id }] }),
+          };
+        },
+      }),
+    };
+    databaseMocks.getDb.mockResolvedValue({
+      transaction: async (callback: (query: any) => Promise<unknown>) =>
+        callback(tx),
+    });
+
+    const result = await retryStagedAutoReviewInitialization({
+      runId: run.id,
+      auth: { userId: 42, tenantId: "tenant-1" },
+    });
+
+    expect(result).toMatchObject({
+      runId: run.id,
+      status: "queued",
+      manualRetryAttempt: 1,
+    });
+    expect(updatePatch).toMatchObject({
+      status: "running",
+      metadataJson: {
+        initializationControl: {
+          status: "queued",
+          manualRetryAttempts: 1,
+          workerJobIdempotencyKey:
+            `marketplace-auto-review:${run.id}:initialize:v1:manual-retry:1`,
+        },
+      },
+    });
+    expect(workerJobMocks.enqueueInTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        admission: expect.objectContaining({
+          runId: run.id,
+          operation: { operation: "initialize_run", runId: run.id },
+          idempotencyKey:
+            `marketplace-auto-review:${run.id}:initialize:v1:manual-retry:1`,
+        }),
+      })
+    );
+  });
+
+  it("does not retry while any Worker job for the run remains active", async () => {
+    const run = {
+      id: "mar-retry-active",
+      userId: 42,
+      tenantId: "tenant-1",
+      productId: "product-1",
+      status: "failed",
+      updatedAt: new Date("2026-12-16T07:00:00.000Z"),
+      metadataJson: {
+        planningArchitecture: "staged_two_skill_v2",
+        initializationControl: {
+          schemaVersion: 1,
+          status: "running",
+          input: { productId: "product-1", outputMode: "full_video" },
+        },
+      },
+    };
+    let selectCall = 0;
+    const tx: any = {
+      select: () => {
+        const call = selectCall++;
+        return {
+          from: () => ({
+            where: () => ({
+              limit: async () =>
+                call === 0 ? [run] : [{ id: "active-job-for-run" }],
+            }),
+          }),
+        };
+      },
+      update: () => ({ set: () => ({ where: () => ({ returning: async () => [] }) }) }),
+    };
+    databaseMocks.getDb.mockResolvedValue({
+      transaction: async (callback: (query: any) => Promise<unknown>) =>
+        callback(tx),
+    });
+
+    await expect(
+      retryStagedAutoReviewInitialization({
+        runId: run.id,
+        auth: { userId: 42, tenantId: "tenant-1" },
+      })
+    ).rejects.toMatchObject({ message: "staged_auto_review_initialization_worker_active" });
+    expect(workerJobMocks.enqueueInTransaction).not.toHaveBeenCalled();
   });
 });
 

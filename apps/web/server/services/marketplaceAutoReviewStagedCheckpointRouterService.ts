@@ -22,6 +22,7 @@ import {
   enqueueMarketplaceAutoReviewWorkerJob,
   enqueueMarketplaceAutoReviewWorkerJobInTransaction,
   findMarketplaceAutoReviewWorkerJobByIdempotencyKey,
+  MARKETPLACE_AUTO_REVIEW_WORKER_JOB_TYPE,
 } from "./marketplaceAutoReviewWorkerJob";
 import {
   StagedSequentialStoryboardMetadataV1Schema,
@@ -533,7 +534,11 @@ async function ensureStagedRunMetadata(
     });
   }
 
-  const baseKey = `marketplace-auto-review:${run.id}:initialize:v1`;
+  const baseKey =
+    typeof initialization.workerJobIdempotencyKey === "string" &&
+    initialization.workerJobIdempotencyKey.trim()
+      ? initialization.workerJobIdempotencyKey.trim()
+      : `marketplace-auto-review:${run.id}:initialize:v1`;
   const existingJob = await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
     db,
     tenantId,
@@ -1196,6 +1201,8 @@ type StagedMetadataInitializationStatus = {
   maxAttempts: number | null;
   nextRetryAt: string | null;
   lastProgressAt: string | null;
+  manualRetryAttempts?: number;
+  retryAvailable?: boolean;
 };
 
 function stagedInitializationTimestamp(value: unknown): string | null {
@@ -1242,24 +1249,40 @@ async function getStagedMetadataInitializationStatus(
     };
   }
 
-  // `initialize:v1` is the idempotency key used by the enqueue and recovery
-  // paths. Also read the earlier key so already-created legacy jobs remain
-  // visible while their metadata is being reconciled.
-  const initializationKeys = [
-    `marketplace-auto-review:${run.id}:initialize:v1`,
-    `marketplace-auto-review:${run.id}:staged-metadata-init:v1`,
-  ];
-  const workerJob =
-    (await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
-      db,
-      tenantId,
-      initializationKeys[0]
-    )) ??
-    (await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
-      db,
-      tenantId,
-      initializationKeys[1]
-    ));
+  // Manual retries get a new durable idempotency key. Read the current key
+  // from the run so status and metadata recovery follow that attempt instead
+  // of continuing to report the first failed job.
+  const initializationControl = record(
+    record(run.metadataJson).initializationControl
+  );
+  const currentInitializationKey =
+    typeof initializationControl.workerJobIdempotencyKey === "string" &&
+    initializationControl.workerJobIdempotencyKey.trim()
+      ? initializationControl.workerJobIdempotencyKey.trim()
+      : null;
+  const manualRetryAttempts = Number(
+    initializationControl.manualRetryAttempts ?? 0
+  );
+  const retryAvailable =
+    Number.isSafeInteger(manualRetryAttempts) &&
+    manualRetryAttempts >= 0 &&
+    manualRetryAttempts < 20;
+  const workerJob = currentInitializationKey
+    ? await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
+        db,
+        tenantId,
+        currentInitializationKey
+      )
+    : (await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
+        db,
+        tenantId,
+        `marketplace-auto-review:${run.id}:initialize:v1`
+      )) ??
+      (await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
+        db,
+        tenantId,
+        `marketplace-auto-review:${run.id}:staged-metadata-init:v1`
+      ));
 
   if (workerJob) {
     const workerStatus = stagedInitializationStatusFromJobStatus(workerJob.status);
@@ -1267,6 +1290,36 @@ async function getStagedMetadataInitializationStatus(
       STAGED_TERMINAL_RUN_STATUSES.has(String(run.status)) &&
       ["dispatch_pending", "queued", "running", "waiting_external", "retrying"].includes(workerStatus)
     ) {
+      return {
+        status: "needs_attention",
+        attempt: Number.isFinite(Number(workerJob.attempt))
+          ? Number(workerJob.attempt)
+          : null,
+        maxAttempts: Number.isFinite(Number(workerJob.maxAttempts))
+          ? Number(workerJob.maxAttempts)
+          : null,
+        nextRetryAt: stagedInitializationTimestamp(workerJob.nextRetryAt),
+        lastProgressAt: stagedInitializationTimestamp(
+          workerJob.heartbeatAt ?? workerJob.startedAt ?? workerJob.scheduledAt ?? workerJob.createdAt
+        ),
+      };
+    }
+    if (String(run.status) === "cancelled") {
+      return {
+        status: "cancelled",
+        attempt: Number.isFinite(Number(workerJob.attempt))
+          ? Number(workerJob.attempt)
+          : null,
+        maxAttempts: Number.isFinite(Number(workerJob.maxAttempts))
+          ? Number(workerJob.maxAttempts)
+          : null,
+        nextRetryAt: stagedInitializationTimestamp(workerJob.nextRetryAt),
+        lastProgressAt: stagedInitializationTimestamp(
+          workerJob.heartbeatAt ?? workerJob.startedAt ?? workerJob.scheduledAt ?? workerJob.createdAt
+        ),
+      };
+    }
+    if (String(run.status) === "completed") {
       return {
         status: "needs_attention",
         attempt: Number.isFinite(Number(workerJob.attempt))
@@ -1319,6 +1372,9 @@ async function getStagedMetadataInitializationStatus(
           : null,
         nextRetryAt,
         lastProgressAt,
+        ...(workerStatus === "failed"
+          ? { manualRetryAttempts, retryAvailable }
+          : {}),
       };
     }
 
@@ -1372,6 +1428,8 @@ async function getStagedMetadataInitializationStatus(
       maxAttempts: null,
       nextRetryAt: null,
       lastProgressAt: stagedInitializationTimestamp(run.updatedAt),
+      manualRetryAttempts,
+      retryAvailable,
     };
   }
   if (String(run.status) === "cancelled" || controlStatus === "cancelled") {
@@ -1408,6 +1466,203 @@ async function getStagedMetadataInitializationStatus(
     nextRetryAt: null,
     lastProgressAt: stagedInitializationTimestamp(run.updatedAt),
   };
+}
+
+const INITIALIZATION_RETRY_ACTIVE_STATUSES = [
+  "pending",
+  "queued",
+  "leased",
+  "claimed",
+  "preparing",
+  "running",
+  "waiting_external",
+  "retry_scheduled",
+  "uploading",
+  "publishing",
+  "indexing",
+] as const;
+
+const INITIALIZATION_RETRY_TERMINAL_STATUSES = new Set([
+  "failed",
+  "expired",
+  "dead_lettered",
+  "cancelled",
+  "canceled",
+]);
+
+/** Retry failed staged story initialization on the same run, with a new queue key. */
+export async function retryStagedAutoReviewInitialization(input: {
+  runId: string;
+  auth: StagedCheckpointAuth;
+}) {
+  const db = await getDb();
+  if (!db) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Database unavailable",
+    });
+  }
+  const tenantId = input.auth.tenantId?.trim();
+  if (!tenantId) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_run_tenant_required",
+    });
+  }
+
+  return db.transaction(async tx => {
+    const [run] = await tx
+      .select()
+      .from(marketplaceAutoReviewRuns)
+      .where(
+        and(
+          eq(marketplaceAutoReviewRuns.id, input.runId),
+          eq(marketplaceAutoReviewRuns.userId, input.auth.userId),
+          eq(marketplaceAutoReviewRuns.tenantId, tenantId)
+        )
+      )
+      .limit(1);
+    if (!run) {
+      throw new TRPCError({ code: "NOT_FOUND", message: "Auto review run not found" });
+    }
+
+    const metadata = record(run.metadataJson);
+    const initialization = record(metadata.initializationControl);
+    if (
+      metadata.planningArchitecture !== "staged_two_skill_v2" ||
+      Number(initialization.schemaVersion) !== 1 ||
+      !record(initialization.input).outputMode
+    ) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "staged_auto_review_initialization_retry_unavailable",
+      });
+    }
+    if (
+      StagedSequentialStoryboardMetadataV1Schema.safeParse(run.metadataJson)
+        .success
+    ) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "staged_auto_review_initialization_already_completed",
+      });
+    }
+    if (!["failed", "running"].includes(String(run.status))) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "staged_auto_review_initialization_not_failed",
+      });
+    }
+
+    const previousRetryCount = Number(initialization.manualRetryAttempts ?? 0);
+    if (
+      !Number.isSafeInteger(previousRetryCount) ||
+      previousRetryCount < 0 ||
+      previousRetryCount >= 20
+    ) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "staged_auto_review_initialization_retry_limit",
+      });
+    }
+
+    const currentKey =
+      typeof initialization.workerJobIdempotencyKey === "string" &&
+      initialization.workerJobIdempotencyKey.trim()
+        ? initialization.workerJobIdempotencyKey.trim()
+        : `marketplace-auto-review:${run.id}:initialize:v1`;
+    const currentJob = await findMarketplaceAutoReviewWorkerJobByIdempotencyKey(
+      tx,
+      tenantId,
+      currentKey
+    );
+    if (
+      !currentJob ||
+      !INITIALIZATION_RETRY_TERMINAL_STATUSES.has(String(currentJob.status))
+    ) {
+      throw new TRPCError({
+        code: currentJob ? "CONFLICT" : "PRECONDITION_FAILED",
+        message: currentJob
+          ? "staged_auto_review_initialization_worker_active"
+          : "staged_auto_review_initialization_job_missing",
+      });
+    }
+
+    const activeJobs = await tx
+      .select({ id: workerJobs.id })
+      .from(workerJobs)
+      .where(
+        and(
+          eq(workerJobs.tenantId, tenantId),
+          eq(workerJobs.jobType, MARKETPLACE_AUTO_REVIEW_WORKER_JOB_TYPE),
+          inArray(workerJobs.status, [...INITIALIZATION_RETRY_ACTIVE_STATUSES] as any),
+          sql`${workerJobs.inputJson}->>'runId' = ${run.id}`
+        )
+      )
+      .limit(1);
+    if (activeJobs.length > 0) {
+      throw new TRPCError({
+        code: "CONFLICT",
+        message: "staged_auto_review_initialization_worker_active",
+      });
+    }
+
+    const nextRetryCount = previousRetryCount + 1;
+    const nextKey = `marketplace-auto-review:${run.id}:initialize:v1:manual-retry:${nextRetryCount}`;
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const nextMetadata = {
+      ...metadata,
+      initializationControl: {
+        ...initialization,
+        schemaVersion: 1,
+        status: "queued",
+        queuedAt: nowIso,
+        manualRetryAttempts: nextRetryCount,
+        lastManualRetryAt: nowIso,
+        workerJobIdempotencyKey: nextKey,
+      },
+    };
+    const [updated] = await tx
+      .update(marketplaceAutoReviewRuns)
+      .set({
+        status: "running",
+        errorMessage: null,
+        completedAt: null,
+        metadataJson: nextMetadata as Record<string, any>,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(marketplaceAutoReviewRuns.id, run.id),
+          eq(marketplaceAutoReviewRuns.userId, input.auth.userId),
+          eq(marketplaceAutoReviewRuns.tenantId, tenantId),
+          eq(marketplaceAutoReviewRuns.status, run.status),
+          eq(marketplaceAutoReviewRuns.updatedAt, run.updatedAt)
+        )
+      )
+      .returning({ id: marketplaceAutoReviewRuns.id });
+    if (!updated) {
+      throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+    }
+
+    await enqueueMarketplaceAutoReviewWorkerJobInTransaction({
+      query: tx,
+      admission: {
+        tenantId,
+        userId: input.auth.userId,
+        runId: run.id,
+        operation: { operation: "initialize_run", runId: run.id },
+        idempotencyKey: nextKey,
+        priority: 20,
+      },
+    });
+    return {
+      runId: run.id,
+      status: "queued" as const,
+      manualRetryAttempt: nextRetryCount,
+    };
+  });
 }
 
 export async function getStagedAutoReviewCheckpointState(
