@@ -83,6 +83,8 @@ const COMMENT_STATUS_LABELS: Record<string, string> = {
   uncertain: "ต้องตรวจ Facebook ก่อนส่งซ้ำ",
   needs_user_action: "รอผู้ใช้ตรวจสอบและยืนยันส่ง",
 };
+
+const REEL_SOURCE_ALREADY_PUBLISHED_MESSAGE = "วิดีโอชนิดนี้เผยแพร่บน Facebook Page ที่เลือกแล้ว ระบบปิดการเผยแพร่ซ้ำไว้ให้แล้ว";
 const REELS_COMPOSITION_STAGE_LABELS: Record<string, string> = {
   queued: "รอ Worker รับงาน",
   pending: "รอ Worker รับงาน",
@@ -171,7 +173,7 @@ function publishErrorMessage(message: string, minimumScheduleMinutes = 30): stri
     case "FACEBOOK_PAGE_NOT_READY":
       return "เพจที่เลือกยังเผยแพร่ไม่ได้ กรุณาตรวจสิทธิ์เผยแพร่ของเพจใน Social Channels หรือเลือกเพจอื่น";
     case "REEL_SOURCE_ALREADY_PUBLISHED":
-      return "วิดีโอชนิดนี้เผยแพร่บน Facebook Page ที่เลือกแล้ว ระบบปิดการเผยแพร่ซ้ำไว้ให้แล้ว";
+      return REEL_SOURCE_ALREADY_PUBLISHED_MESSAGE;
     case "REEL_SOURCE_PUBLICATION_IN_PROGRESS":
       return "วิดีโอชนิดนี้มีงานเผยแพร่ค้างอยู่ กรุณาตรวจสถานะงานเดิมก่อนส่งซ้ำ";
     case "REELS_COMPOSITION_ARTIFACT_SCOPE_MISMATCH":
@@ -318,8 +320,11 @@ export function FacebookReelsPublishCard(props: {
       setError(null);
       await history.refetch();
     },
-    onError: error => {
+    onError: async error => {
       setError(publishErrorMessage(error.message));
+      if (/^REEL_SOURCE_(?:ALREADY_PUBLISHED|PUBLICATION_IN_PROGRESS):/.test(error.message)) {
+        await history.refetch();
+      }
       if (error.message === "AUTO_REVIEW_FACEBOOK_SERIES_PAGE_CHANGED") void pagePreference.refetch();
     },
   });
@@ -1207,7 +1212,7 @@ export function FacebookReelsPublishCard(props: {
         <Text type="supporting" color="secondary">การระบุ AI แยกจากการเปิดเผยความสัมพันธ์เชิงพาณิชย์</Text>
         {reelDraftQuery.data ? <Banner title="มีฉบับร่าง Reel ที่ยังไม่เผยแพร่" collapsible={false}><Text>บันทึกเมื่อ {formatScheduledAt(reelDraftQuery.data.savedAt) ?? reelDraftQuery.data.savedAt}</Text><Button label="โหลดฉบับร่าง" variant="secondary" onClick={restoreReelDraft} /></Banner> : null}
         {draftSavedAt ? <Banner title="บันทึกฉบับร่างแล้ว" collapsible={false}><Text>ฉบับร่างนี้ยังไม่ถูกส่งไป Facebook</Text></Banner> : null}
-        {error ? <Banner title="ส่งงานไม่สำเร็จ" collapsible={false}><Text>{error}</Text></Banner> : null}
+        {error ? <Banner title={error === REEL_SOURCE_ALREADY_PUBLISHED_MESSAGE ? "วิดีโอนี้เผยแพร่แล้ว" : "ส่งงานไม่สำเร็จ"} collapsible={false}><Text>{error}</Text></Banner> : null}
         <Text type="supporting" color="secondary">
           สถานะของ{selectedVideoSourceLabel}สำหรับ {reelTargetPlatform === "instagram" ? "Instagram account" : "Facebook Page"} ที่เลือก: {history.isLoading ? "กำลังตรวจสอบ" : history.isError ? "ตรวจสอบไม่ได้" : selectedSourceStatus}
         </Text>
