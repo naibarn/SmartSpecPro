@@ -225,7 +225,8 @@ export const documentaryVisualExplainerIdeaResponseSchema = z
           ideaId: z.string().trim().min(1).max(140),
         })
       )
-      .length(3),
+      .min(1)
+      .max(3),
     creditsUsed: z.number().finite().min(0),
     modelId: z.string().trim().min(1).nullable(),
   })
@@ -275,6 +276,20 @@ function boundedResearchText(value: unknown, maxLength: number): string {
   return `${trimmed.slice(0, maxLength - 1).trimEnd()}…`;
 }
 
+function normalizeKnowledgeOption(
+  value: unknown,
+  options: readonly { id: string; label: string; labelTh: string }[]
+): string {
+  if (typeof value !== "string") return "";
+  const normalized = value.trim().toLocaleLowerCase();
+  const option = options.find(candidate =>
+    [candidate.id, candidate.label, candidate.labelTh].some(
+      label => label.trim().toLocaleLowerCase() === normalized
+    )
+  );
+  return option?.id ?? value.trim();
+}
+
 function normalizeDocumentaryIdeaPayload(value: unknown): unknown {
   if (!value || typeof value !== "object" || !Array.isArray((value as any).ideas)) {
     return value;
@@ -304,7 +319,7 @@ function normalizeDocumentaryIdeaPayload(value: unknown): unknown {
               ),
               sourceUrls,
             };
-          })
+          }).filter(fact => fact.text.length > 0 && fact.sourceUrls.length > 0)
         : [];
       const sources = Array.isArray(idea.sources)
         ? idea.sources.slice(0, 3).flatMap(rawSource => {
@@ -337,11 +352,17 @@ function normalizeDocumentaryIdeaPayload(value: unknown): unknown {
       return {
         title: boundedResearchText(idea.title, DOCUMENTARY_IDEA_FIELD_LIMITS.title),
         knowledgeFormat: boundedResearchText(
-          idea.knowledgeFormat,
+          normalizeKnowledgeOption(
+            idea.knowledgeFormat,
+            DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_FORMATS
+          ),
           DOCUMENTARY_IDEA_FIELD_LIMITS.knowledgeFormat
         ),
         knowledgeDomain: boundedResearchText(
-          idea.knowledgeDomain,
+          normalizeKnowledgeOption(
+            idea.knowledgeDomain,
+            DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_DOMAINS
+          ),
           DOCUMENTARY_IDEA_FIELD_LIMITS.knowledgeDomain
         ),
         summary: boundedResearchText(idea.summary, DOCUMENTARY_IDEA_FIELD_LIMITS.summary),
@@ -436,9 +457,28 @@ export async function generateDocumentaryVisualExplainerIdeas(input: {
   });
   const skillInstructions = skill.systemPrompt || skill.skillContent || "";
 
-  const ideasSchema = z
-    .object({ ideas: z.array(documentaryIdeaSchema).length(3) })
+  const ideasEnvelopeSchema = z
+    .object({ ideas: z.array(z.unknown()).min(1).max(3) })
     .strict();
+  const parseIdeas = (value: unknown) => {
+    const envelope = ideasEnvelopeSchema.parse(
+      normalizeDocumentaryIdeaPayload(value)
+    );
+    const ideas = envelope.ideas.flatMap(candidate => {
+      const parsed = documentaryIdeaSchema.safeParse(candidate);
+      return parsed.success ? [parsed.data] : [];
+    });
+    if (ideas.length === 0) {
+      throw new z.ZodError([
+        {
+          code: z.ZodIssueCode.custom,
+          path: ["ideas"],
+          message: "No idea passed the documentary content and source shape checks",
+        },
+      ]);
+    }
+    return { ideas };
+  };
   const responseJsonSchema = buildDocumentaryIdeaJsonSchema({
     knowledgeFormats: selectedFormats.length > 0
       ? selectedFormats
@@ -463,7 +503,7 @@ export async function generateDocumentaryVisualExplainerIdeas(input: {
       operationType: "research_idea_generation",
       requestId: input.requestId,
     },
-    parse: value => ideasSchema.parse(normalizeDocumentaryIdeaPayload(value)),
+    parse: parseIdeas,
   });
 
   if (result.citations.length === 0) {
@@ -476,24 +516,26 @@ export async function generateDocumentaryVisualExplainerIdeas(input: {
     })
   );
 
-  const ideas = result.data.ideas.map((idea, index) => {
+  let rejectedForSources = false;
+  let rejectedForFacts = false;
+  const ideas = result.data.ideas.flatMap((idea, index) => {
     if (!allowedFormats.has(idea.knowledgeFormat)) {
-      throw new Error("DOCUMENTARY_IDEA_KNOWLEDGE_FORMAT_INVALID");
+      return [];
     }
     if (
       selectedFormats.length > 0 &&
       !selectedFormats.includes(idea.knowledgeFormat)
     ) {
-      throw new Error("DOCUMENTARY_IDEA_SELECTION_CONSTRAINT_VIOLATED");
+      return [];
     }
     if (!allowedDomains.has(idea.knowledgeDomain)) {
-      throw new Error("DOCUMENTARY_IDEA_KNOWLEDGE_DOMAIN_INVALID");
+      return [];
     }
     if (
       selectedDomains.length > 0 &&
       !selectedDomains.includes(idea.knowledgeDomain)
     ) {
-      throw new Error("DOCUMENTARY_IDEA_DOMAIN_CONSTRAINT_VIOLATED");
+      return [];
     }
     const verifiedSources = idea.sources.flatMap((source, sourceIndex) => {
       const normalizedUrl = normalizeResearchUrl(source.url);
@@ -528,7 +570,8 @@ export async function generateDocumentaryVisualExplainerIdeas(input: {
         sourceId: `S${sourceIndex + 1}`,
       }));
     if (uniqueVerifiedSources.length < 2) {
-      throw new Error("DOCUMENTARY_RESEARCH_SOURCES_UNVERIFIED");
+      rejectedForSources = true;
+      return [];
     }
     const sourceIdByUrl = new Map(
       uniqueVerifiedSources.map(source => [
@@ -551,7 +594,8 @@ export async function generateDocumentaryVisualExplainerIdeas(input: {
       })
       .slice(0, 4);
     if (keyFacts.length === 0) {
-      throw new Error("DOCUMENTARY_RESEARCH_FACTS_UNVERIFIED");
+      rejectedForFacts = true;
+      return [];
     }
     const usedSourceIds = new Set(keyFacts.flatMap(fact => fact.sourceIds));
     const citedSources = uniqueVerifiedSources
@@ -565,9 +609,10 @@ export async function generateDocumentaryVisualExplainerIdeas(input: {
           .slice(0, 220),
       }));
     if (citedSources.length < 2) {
-      throw new Error("DOCUMENTARY_RESEARCH_FACTS_UNVERIFIED");
+      rejectedForFacts = true;
+      return [];
     }
-    return {
+    return [{
       ...idea,
       researchScope: input.researchScope.trim().slice(0, 500),
       keyFacts,
@@ -583,8 +628,18 @@ export async function generateDocumentaryVisualExplainerIdeas(input: {
           }
         : {}),
       ideaId: `${input.requestId}:${index + 1}`,
-    };
+    }];
   });
+
+  if (ideas.length === 0) {
+    throw new Error(
+      rejectedForFacts
+        ? "DOCUMENTARY_RESEARCH_FACTS_UNVERIFIED"
+        : rejectedForSources
+          ? "DOCUMENTARY_RESEARCH_SOURCES_UNVERIFIED"
+          : "DOCUMENTARY_RESEARCH_SOURCES_UNAVAILABLE"
+    );
+  }
 
   return documentaryVisualExplainerIdeaResponseSchema.parse({
     ideas,
