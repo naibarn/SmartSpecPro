@@ -185,6 +185,24 @@ export default function MarketplaceAutoReviewJobsPage() {
                         </Text>
                       </VStack>
                     </CommandItem>
+                    <CommandItem
+                      value="Documentary Visual Explainer ไม่มีสินค้า N/A"
+                      onSelect={() => {
+                        setCreateProductOpen(false);
+                        setLocation(
+                          `/marketplace/auto-review/new/${encodeURIComponent(MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID)}?contentMode=documentary_visual_explainer`
+                        );
+                      }}
+                    >
+                      <VStack gap={0.5} align="start" className="min-w-0">
+                        <Text type="label" maxLines={1} display="block">
+                          Documentary & Visual Explainer · ไม่มีสินค้า
+                        </Text>
+                        <Text type="supporting" maxLines={1} display="block">
+                          Product ID: {MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID}
+                        </Text>
+                      </VStack>
+                    </CommandItem>
                   </CommandGroup>
                   <CommandEmpty>
                     {createProductsQuery.isFetching
@@ -225,7 +243,7 @@ export default function MarketplaceAutoReviewJobsPage() {
               !createProductsQuery.isFetching &&
               (createProductsQuery.data?.items ?? []).length === 0 ? (
                 <p className="border-t px-3 py-2 text-xs text-muted-foreground" role="status">
-                  ไม่พบสินค้าที่ค้นหา · เลือก Visual Entertainment · N/A ด้านบนเพื่อใช้ Auto Review แบบไม่มีสินค้า
+                  ไม่พบสินค้าที่ค้นหา · เลือก Visual Entertainment หรือ Documentary & Visual Explainer · N/A ด้านบนเพื่อสร้างงานแบบไม่มีสินค้า
                 </p>
               ) : null}
               {createProductsQuery.data?.nextCursor ? (

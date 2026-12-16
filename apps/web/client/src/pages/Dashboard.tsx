@@ -21,6 +21,7 @@ import { useTenantFeatureFlags } from "@/hooks/useTenantFeatureFlag";
 import { useDesktopHostStatus } from "@/features/desktop-host/useDesktopHostStatus";
 import { trpc } from "@/lib/trpc";
 import { getSmartSpecWebEndpoint } from "@/lib/webRuntime";
+import { MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID } from "@shared/marketplaceAutoReview/productContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
@@ -232,6 +233,7 @@ const consolidatedAdminOpsIds = new Set([
 
 export default function Dashboard() {
   const { t, locale } = useScopedTranslation(["dashboard", "common", "media"]);
+  const isThaiLocale = locale === "th";
   // Subscribe to nav namespace so sidebar labels re-render on language change
   useScopedTranslation("nav");
   const { user, isLoading, isAuthenticated, logout } = useAuth();
@@ -555,6 +557,21 @@ export default function Dashboard() {
     !hiddenMenuItemIds.has(item.id) &&
     !mainMenuItems.some(menuItem => menuItem.id === item.id)
   );
+  const productlessAutoReviewPath = `/marketplace/auto-review/new/${encodeURIComponent(MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID)}`;
+  const autoReviewCreationSidebarItems = [
+    {
+      id: "auto-review-visual-entertainment",
+      label: "Virtual Entertainment",
+      icon: Film,
+      href: `${productlessAutoReviewPath}?contentMode=visual_entertainment`,
+    },
+    {
+      id: "auto-review-documentary-visual-explainer",
+      label: "Documentary & Visual Explainer",
+      icon: FileText,
+      href: `${productlessAutoReviewPath}?contentMode=documentary_visual_explainer`,
+    },
+  ];
   const mainMenuSectionLabels = {
     documents: t("dashboard:sections.documents"),
     social: t("dashboard:sections.social"),
@@ -1657,6 +1674,30 @@ export default function Dashboard() {
       </button>
     ));
 
+  const renderAutoReviewCreationMenu = (isMobile: boolean) => (
+    <section
+      aria-label={isThaiLocale ? "สร้างคอนเทนต์" : "Content creation"}
+      className="mt-3 border-t border-slate-200 pt-3"
+    >
+      <h2 className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+        {isThaiLocale ? "สร้างคอนเทนต์" : "Content creation"}
+      </h2>
+      {autoReviewCreationSidebarItems.map(item => (
+        <button
+          key={item.id}
+          onClick={() => {
+            setLocation(item.href);
+            if (isMobile) setSidebarOpen(false);
+          }}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm text-slate-600 transition-colors hover:bg-slate-100"
+        >
+          <item.icon className="h-4 w-4 flex-shrink-0" />
+          <span className="truncate font-medium">{item.label}</span>
+        </button>
+      ))}
+    </section>
+  );
+
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-slate-50">
       <div className="pointer-events-none absolute inset-0 hidden bg-[radial-gradient(circle_at_top_left,rgba(59,130,246,0.12),transparent_28%),radial-gradient(circle_at_85%_12%,rgba(14,165,233,0.10),transparent_24%),radial-gradient(circle_at_bottom_right,rgba(15,23,42,0.06),transparent_26%)] xl:block" />
@@ -1713,6 +1754,8 @@ export default function Dashboard() {
                   ))}
                 </div>
               )}
+
+              {renderAutoReviewCreationMenu(true)}
 
               {(adminCommandCenterItem || adminDirectMenuItems.length > 0) && (
                 <div className="pt-3 mt-3 border-t border-slate-200">
@@ -1859,6 +1902,8 @@ export default function Dashboard() {
               ))}
             </div>
           )}
+
+          {renderAutoReviewCreationMenu(false)}
 
           {(adminCommandCenterItem || adminDirectMenuItems.length > 0) && (
             <div className="pt-3 mt-3 border-t border-slate-200">

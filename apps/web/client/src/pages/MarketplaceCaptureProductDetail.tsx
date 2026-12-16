@@ -1158,6 +1158,15 @@ function getProductId(pathname: string) {
   return decodeMarketplaceAutoReviewProductIdPathSegment(encodedProductId);
 }
 
+function productlessAutoReviewContentMode(
+  search: string
+): MarketplaceAutoReviewContentMode {
+  return new URLSearchParams(search).get("contentMode") ===
+    "documentary_visual_explainer"
+    ? "documentary_visual_explainer"
+    : "visual_entertainment";
+}
+
 function parseCompactCount(
   raw: string | number | null | undefined
 ): number | null {
@@ -3131,6 +3140,11 @@ export default function MarketplaceCaptureProductDetail() {
   const productId = getProductId(location);
   const isProductlessAutoReview =
     isAutoReviewJobSetupRoute && isMarketplaceAutoReviewNoProductId(productId);
+  const productlessContentMode = isProductlessAutoReview
+    ? productlessAutoReviewContentMode(
+        typeof window === "undefined" ? "" : window.location.search
+      )
+    : null;
   const socialGrowthActionId = isAutoReviewJobSetupRoute
     ? new URLSearchParams(window.location.search).get("socialGrowthActionId")
     : null;
@@ -3410,7 +3424,7 @@ export default function MarketplaceCaptureProductDetail() {
   const [documentaryMascotName, setDocumentaryMascotName] = useState("auto");
   const [autoReviewContentMode, setAutoReviewContentMode] =
     useState<MarketplaceAutoReviewContentMode>(
-      isProductlessAutoReview ? "visual_entertainment" : "product_review"
+      productlessContentMode ?? "product_review"
     );
   const autoReviewModeUsesCast =
     autoReviewCharacterMode === "uploaded_reference";
@@ -3564,7 +3578,7 @@ export default function MarketplaceCaptureProductDetail() {
   useEffect(() => {
     setAutoReviewExcludePromotionalContent(true);
     setAutoReviewContentMode(
-      isProductlessAutoReview ? "visual_entertainment" : "product_review"
+      productlessContentMode ?? "product_review"
     );
     setAutoReviewCharacterMode(
       isProductlessAutoReview ? "described_character" : "uploaded_reference"
@@ -3587,7 +3601,7 @@ export default function MarketplaceCaptureProductDetail() {
     setDocumentaryVisualExplainerSelectedIdeaGuidance("");
     setDocumentaryMascotName("auto");
     setConceptSelectionRunId("");
-  }, [productId, isProductlessAutoReview]);
+  }, [productId, isProductlessAutoReview, productlessContentMode]);
   useEffect(() => {
     if (
       !socialGrowthActionId ||
@@ -4907,7 +4921,10 @@ export default function MarketplaceCaptureProductDetail() {
   const item = (isProductlessAutoReview
     ? {
         id: productId,
-        productName: "Visual Entertainment · ไม่มีสินค้า",
+        productName:
+          autoReviewContentMode === "documentary_visual_explainer"
+            ? `${documentaryVisualExplainerCopy.title} · ${isThaiLocale ? "ไม่มีสินค้า" : "No product"}`
+            : "Visual Entertainment · ไม่มีสินค้า",
         descriptionText: "เนื้อหานี้ไม่ได้เชื่อมกับสินค้าใน Marketplace",
       }
     : productItem ?? {}) as Record<string, unknown>;
@@ -9355,9 +9372,12 @@ export default function MarketplaceCaptureProductDetail() {
                 </div>
                 <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
                   {isProductlessAutoReview
-                    ? isThaiLocale
-                      ? "สร้างเรื่องบันเทิงด้วยภาพ · N/A"
-                      : "Create Visual Entertainment · N/A"
+                    ? autoReviewContentMode ===
+                      "documentary_visual_explainer"
+                      ? "Documentary & Visual Explainer · N/A"
+                      : isThaiLocale
+                        ? "สร้างเรื่องบันเทิงด้วยภาพ · N/A"
+                        : "Create Visual Entertainment · N/A"
                     : autoReviewContentMode === "visual_entertainment"
                       ? isThaiLocale
                         ? "ตั้งค่าคลิปบันเทิงด้วยภาพ"
@@ -9366,9 +9386,14 @@ export default function MarketplaceCaptureProductDetail() {
                 </h1>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-300">
                   {isProductlessAutoReview
-                    ? isThaiLocale
-                      ? "ใช้ workflow Auto Review เพื่อสร้างเรื่องบันเทิงด้วยภาพโดยไม่ผูกสินค้า แล้วตรวจร่างเรื่องและ storyboard ใน Job Workbench"
-                      : "Create a Visual Entertainment story without a product, then review the story and storyboard draft in Job Workbench."
+                    ? autoReviewContentMode ===
+                      "documentary_visual_explainer"
+                      ? isThaiLocale
+                        ? "ค้นคว้าหัวข้อความรู้และสร้างภาพอธิบายโดยไม่ผูกสินค้า แล้วตรวจร่างใน Job Workbench ก่อนใช้เครดิต"
+                        : "Research a knowledge topic and create visual explainers without a product, then review the draft in Job Workbench before using credits."
+                      : isThaiLocale
+                        ? "ใช้ workflow Auto Review เพื่อสร้างเรื่องบันเทิงด้วยภาพโดยไม่ผูกสินค้า แล้วตรวจร่างเรื่องและ storyboard ใน Job Workbench"
+                        : "Create a Visual Entertainment story without a product, then review the story and storyboard draft in Job Workbench."
                     : autoReviewContentMode === "visual_entertainment"
                       ? isThaiLocale
                         ? "สร้างเรื่องและภาพยนตร์สั้นเป็นหลัก ใช้ข้อมูลหรือภาพสินค้าเมื่อเข้ากับเรื่อง แล้วตรวจร่างใน Job Workbench ก่อนใช้เครดิต"
