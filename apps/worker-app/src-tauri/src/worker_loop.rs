@@ -582,7 +582,13 @@ fn remotion_contract_supported(doctor: &DoctorSummary, required_contract: &str) 
 }
 
 pub fn remotion_render_video_contract_ready(doctor: &DoctorSummary) -> bool {
+    // Newer Remotion runtime contracts are additive. A runtime that reports
+    // only its active silence-trim or object-position contract still supports
+    // the base render payload, even when older manifests omit the full
+    // `remotionSupportedContractVersions` list.
     remotion_contract_supported(doctor, REMOTION_RENDER_VIDEO_PLATFORM_CONTRACT_VERSION)
+        || remotion_render_video_silence_trim_ready(doctor)
+        || remotion_render_video_object_position_ready(doctor)
 }
 
 pub fn remotion_render_video_silence_trim_ready(doctor: &DoctorSummary) -> bool {
@@ -590,7 +596,26 @@ pub fn remotion_render_video_silence_trim_ready(doctor: &DoctorSummary) -> bool 
 }
 
 pub fn remotion_render_video_object_position_ready(doctor: &DoctorSummary) -> bool {
-    remotion_contract_supported(doctor, REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION)
+    remotion_contract_supported(
+        doctor,
+        REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+    )
+}
+
+fn append_remotion_feature_claim_capabilities(
+    hints: &mut Vec<String>,
+    can_claim_render: bool,
+    doctor: &DoctorSummary,
+) {
+    if !can_claim_render {
+        return;
+    }
+    if remotion_render_video_silence_trim_ready(doctor) {
+        hints.push(REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY.to_string());
+    }
+    if remotion_render_video_object_position_ready(doctor) {
+        hints.push(REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY.to_string());
+    }
 }
 
 /// Remotion is compatible with runtime packs that predate the optional
@@ -1608,12 +1633,7 @@ async fn worker_loop_tick(
                     can_claim_speaker_aware,
                     can_claim_editor_media,
                 );
-                if can_claim_render && remotion_render_video_silence_trim_ready(&doctor) {
-                    hints.push(REMOTION_RENDER_VIDEO_SILENCE_TRIM_CLAIM_CAPABILITY.to_string());
-                }
-                if can_claim_render && remotion_render_video_object_position_ready(&doctor) {
-                    hints.push(REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY.to_string());
-                }
+                append_remotion_feature_claim_capabilities(&mut hints, can_claim_render, &doctor);
                 if can_claim_content_protection {
                     hints.push(CONTENT_PROTECTION_CAPABILITY.to_string());
                     hints.push(CONTENT_PROTECTION_JOB_TYPE.to_string());
@@ -10230,6 +10250,40 @@ mod tests {
         assert!(!remotion_render_video_object_position_ready(&stale));
         assert!(remotion_render_video_contract_ready(&current));
         assert!(remotion_render_video_silence_trim_ready(&current));
+    }
+
+    #[test]
+    fn remotion_newer_active_contract_without_supported_list_keeps_base_lane_claimable() {
+        let current = DoctorSummary {
+            status: "ready".into(),
+            checks: vec![crate::runtime_manifest::DoctorCheck {
+                id: "managed_wsl_runtime".into(),
+                status: "ok".into(),
+                message: "managed runtime ready".into(),
+                details_json: json!({
+                    "remotionPlatformContractVersion": REMOTION_RENDER_VIDEO_OBJECT_POSITION_CONTRACT_VERSION,
+                }),
+            }],
+            recommended_actions: vec![],
+            official_hyperframes_runtime: Some(true),
+            runtime_kind: Some("official_hyperframes".into()),
+        };
+
+        assert!(remotion_render_video_contract_ready(&current));
+        assert!(remotion_render_video_object_position_ready(&current));
+
+        let mut hints = build_worker_claim_capability_hints_with_remotion(
+            true,
+            remotion_render_video_contract_ready(&current),
+            false,
+        );
+        append_remotion_feature_claim_capabilities(&mut hints, true, &current);
+        assert!(hints.contains(&REMOTION_RENDER_VIDEO_CLAIM_CAPABILITY.to_string()));
+        assert!(hints.contains(&REMOTION_RENDER_VIDEO_OBJECT_POSITION_CLAIM_CAPABILITY.to_string()));
+        assert!(hints.contains(&REMOTION_RENDER_VIDEO_JOB_TYPE.to_string()));
+        for family in REMOTION_RENDER_VIDEO_CAPABILITY_FAMILIES {
+            assert!(hints.contains(&family.to_string()));
+        }
     }
 
     #[test]
