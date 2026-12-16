@@ -868,6 +868,7 @@
   "growth.dailyPlan.acceptBeforePrepare": "รับหรือแก้คำแนะนำก่อนเปิด Auto Review",
   "growth.dailyPlan.loadingAutoReviewContext": "กำลังโหลดสินค้า ซีรีส์ และตัวละครที่ผูกกับเพจนี้…",
   "growth.dailyPlan.autoReviewContextFailed": "โหลดสินค้าและซีรีส์ของเพจไม่สำเร็จ ให้ลองใหม่ก่อนรับหรือส่งรายการนี้",
+  "growth.dailyPlan.autoReviewContextPartiallyOpened": "เปิด Auto Review ได้ {{opened}} รายการ · ข้าม {{failed}} รายการ เพราะสินค้าไม่พร้อมหรือบัญชีนี้ไม่มีสิทธิ์เข้าถึง",
   "growth.dailyPlan.boundSeries": "ซีรีส์ของเพจ: {{series}}",
   "growth.dailyPlan.noBoundSeries": "เพจนี้ยังไม่มีซีรีส์ละครที่ใช้งานอยู่และผูกไว้",
   "growth.dailyPlan.selectSeriesCharacters": "เลือกตัวละครที่จะส่งต่อไป Auto Review",

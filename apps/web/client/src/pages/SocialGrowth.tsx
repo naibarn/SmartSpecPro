@@ -1304,10 +1304,17 @@ export default function SocialGrowth() {
   }
 
   async function saveAndPrepareAutoReview() {
-    if (
-      !autoReviewTargetActions.length ||
-      (activeActionIsAutoReviewTarget && !selectedAutoReviewContextQuery.data)
-    ) return;
+    if (!autoReviewTargetActions.length) return;
+    if (activeActionIsAutoReviewTarget) {
+      if (selectedAutoReviewContextQuery.isFetching) {
+        setDailyPlanMessage(t("growth.dailyPlan.loadingAutoReviewContext"));
+        return;
+      }
+      if (selectedAutoReviewContextQuery.isError || !selectedAutoReviewContextQuery.data) {
+        setDailyPlanMessage(t("growth.dailyPlan.autoReviewContextFailed"));
+        return;
+      }
+    }
 
     const targets = autoReviewTargetActions.map(action => {
       if (action.id === selectedPlanAction?.id) {
@@ -1341,6 +1348,7 @@ export default function SocialGrowth() {
 
     let openedCount = 0;
     let failedCount = 0;
+    let contextFailureCount = 0;
     const openedActionIds = new Set<string>();
     for (const [index, target] of targets.entries()) {
       const tab = tabs[index];
@@ -1348,6 +1356,17 @@ export default function SocialGrowth() {
       if (!tab || !productId) {
         tab?.close();
         failedCount += 1;
+        continue;
+      }
+      try {
+        await utils.socialGrowth.autoReviewContext.fetch({
+          dailyActionId: target.action.id,
+          productId,
+        });
+      } catch {
+        tab.close();
+        failedCount += 1;
+        contextFailureCount += 1;
         continue;
       }
       try {
@@ -1370,12 +1389,19 @@ export default function SocialGrowth() {
       return remaining;
     });
     setDailyPlanMessage(
-      failedCount
-        ? t("growth.dailyPlan.autoReviewsPartiallyOpened", {
+      contextFailureCount === failedCount && failedCount > 0
+        ? openedCount > 0
+          ? t("growth.dailyPlan.autoReviewContextPartiallyOpened", {
+              opened: openedCount,
+              failed: failedCount,
+            })
+          : t("growth.dailyPlan.autoReviewContextFailed")
+        : failedCount
+          ? t("growth.dailyPlan.autoReviewsPartiallyOpened", {
             opened: openedCount,
             failed: failedCount,
           })
-        : t("growth.dailyPlan.autoReviewsOpened", { count: openedCount })
+          : t("growth.dailyPlan.autoReviewsOpened", { count: openedCount })
     );
   }
 

@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
 import { getDb } from "../db";
 import {
   groupMembers,
@@ -2264,7 +2265,9 @@ export async function getMarketplaceProductWithAccess(productId: string, auth: {
     }
   }
 
-  if (!product) throw new Error("Product not found");
+  if (!product) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Product not found" });
+  }
   const affiliateLinks = await db.select({ affiliateUrl: marketplaceProductAffiliateLinks.affiliateUrl })
     .from(marketplaceProductAffiliateLinks)
     .where(and(

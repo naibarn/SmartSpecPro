@@ -4,8 +4,10 @@ import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 
 import {
   apiAuditEvents,
+  groupMembers,
   marketplaceKeywordDiscoveries,
   marketplaceAutoReviewRuns,
+  marketplaceProductGroupShares,
   marketplaceProducts,
   marketplaceSearchSnapshots,
   socialGrowthCompanionHandoffs,
@@ -15,6 +17,7 @@ import {
   socialPostAnalyticsSnapshots,
   socialPosts,
   workerJobs,
+  userGroups,
 } from "../../../drizzle/schema";
 import type {
   SocialGrowthKeywordEvidenceItem,
@@ -25,6 +28,7 @@ import type {
 } from "../../../shared/socialGrowth";
 import { socialGrowthPageKeywordResearchResultSchema } from "../../../shared/socialGrowth";
 import { getDb } from "../../db";
+import { marketplaceOwnerTenantScope } from "../marketplaceTenantScope";
 import { listSocialAnalyticsPages } from "../socialAnalyticsService";
 import { getSocialGrowthPage } from "../socialGrowthService";
 import { getSkillByIdAsync, syncSingleSkillIfChanged } from "../skillRegistry";
@@ -474,6 +478,22 @@ export async function listSocialGrowthProductOpportunities(input: {
 }) {
   const page = await getSocialGrowthPage(input);
   const db = requireDb();
+  const accessibleGroupProduct = sql`EXISTS (
+    SELECT 1
+    FROM ${marketplaceProductGroupShares}
+    INNER JOIN ${groupMembers}
+      ON ${groupMembers.groupId} = ${marketplaceProductGroupShares.groupId}
+    INNER JOIN ${userGroups}
+      ON ${userGroups.id} = ${groupMembers.groupId}
+    WHERE ${marketplaceProductGroupShares.productId} = ${marketplaceProducts.id}
+      AND ${marketplaceProductGroupShares.tenantId} = ${input.tenantId}
+      AND ${marketplaceOwnerTenantScope(marketplaceProducts.tenantId, input.tenantId)}
+      AND ${groupMembers.userId} = ${input.userId}
+      AND ${groupMembers.status} = 'active'
+      AND ${userGroups.tenantId} = ${input.tenantId}
+      AND ${userGroups.deletedAt} IS NULL
+      AND ${marketplaceProductGroupShares.permission} IN ('read', 'read_update')
+  )`;
   const products = await db
     .select({
       id: marketplaceProducts.id,
@@ -486,11 +506,11 @@ export async function listSocialGrowthProductOpportunities(input: {
     .from(marketplaceProducts)
     .where(
       or(
-        eq(marketplaceProducts.tenantId, input.tenantId),
         and(
           eq(marketplaceProducts.userId, input.userId),
-          isNull(marketplaceProducts.tenantId)
-        )
+          marketplaceOwnerTenantScope(marketplaceProducts.tenantId, input.tenantId),
+        ),
+        accessibleGroupProduct,
       )
     )
     .orderBy(desc(marketplaceProducts.updatedAt))

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TRPCError } from "@trpc/server";
+import { PgDialect } from "drizzle-orm/pg-core";
 
 const mocks = vi.hoisted(() => ({
   getDb: vi.fn(),
@@ -148,6 +149,15 @@ describe("Social Growth product intelligence service", () => {
       userId: 21,
       pageId: 7,
     });
+
+    const productAccessWhere = db.select.mock.results[0]?.value.where.mock
+      .calls[0]?.[0];
+    const productAccessQuery = new PgDialect().sqlToQuery(productAccessWhere);
+    expect(productAccessQuery.sql).toContain("EXISTS");
+    expect(productAccessQuery.sql).toContain('"marketplace_product_group_shares"');
+    expect(productAccessQuery.sql).toContain('"group_members"');
+    expect(productAccessQuery.params).toContain("tenant-a");
+    expect(productAccessQuery.params).toContain(21);
 
     expect(result).toEqual([
       expect.objectContaining({

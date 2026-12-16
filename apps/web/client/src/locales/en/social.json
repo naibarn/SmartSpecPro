@@ -868,6 +868,7 @@
   "growth.dailyPlan.acceptBeforePrepare": "Accept or edit this recommendation before opening Auto Review.",
   "growth.dailyPlan.loadingAutoReviewContext": "Loading this Page's product, series, and cast…",
   "growth.dailyPlan.autoReviewContextFailed": "Could not load the linked product and Page series. Retry before accepting or preparing this item.",
+  "growth.dailyPlan.autoReviewContextPartiallyOpened": "Opened {{opened}} Auto Review items · skipped {{failed}} because their products are unavailable or inaccessible to this account.",
   "growth.dailyPlan.boundSeries": "Page series: {{series}}",
   "growth.dailyPlan.noBoundSeries": "No active drama series is linked to this Page yet.",
   "growth.dailyPlan.selectSeriesCharacters": "Choose characters to carry into Auto Review",

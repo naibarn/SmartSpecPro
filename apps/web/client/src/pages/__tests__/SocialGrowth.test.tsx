@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import SocialGrowth from "../SocialGrowth";
 
@@ -25,6 +25,7 @@ const apiState = vi.hoisted(() => ({
   setTrackedProductKeywordStateMutation: vi.fn(),
   dailyPlanQuery: vi.fn(),
   autoReviewContextQuery: vi.fn(),
+  autoReviewContextFetch: vi.fn(),
   automationSettingsQuery: vi.fn(),
   saveAutomationSettingsMutation: vi.fn(),
   generateDailyPlanMutation: vi.fn(),
@@ -45,7 +46,11 @@ vi.mock("wouter", () => ({
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
-    useUtils: () => ({}),
+    useUtils: () => ({
+      socialGrowth: {
+        autoReviewContext: { fetch: apiState.autoReviewContextFetch },
+      },
+    }),
     socialGrowth: {
       overview: { useQuery: apiState.overviewQuery },
       page: { useQuery: apiState.pageQuery },
@@ -154,7 +159,29 @@ function selectProductTab(label: string) {
   fireEvent.click(screen.getByRole("tab", { name: label }));
 }
 
+function allowProductForGrowth(productId = "product-1") {
+  apiState.productOpportunitiesQuery.mockReturnValue({
+    data: [
+      {
+        productId,
+        productName: "Tea maker",
+        suitability: "strong_match",
+        matchingPageTerms: ["tea maker"],
+        recommendation: "try_new_product",
+        rationale: [],
+        failedProductionRunCount: 0,
+        control: { state: "active" },
+      },
+    ],
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  });
+}
+
 describe("Social Growth page", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   beforeEach(() => {
     apiState.overviewQuery.mockReturnValue({
       data: {
@@ -665,6 +692,7 @@ describe("Social Growth page", () => {
       isPending: false,
       isError: false,
     });
+    apiState.autoReviewContextFetch.mockResolvedValue({});
     apiState.updateDailyActionMutation.mockReturnValue({
       mutate: vi.fn(),
       isPending: false,
@@ -1533,6 +1561,13 @@ describe("Social Growth page", () => {
 
   it("saves the selected creative direction before opening Auto Review", async () => {
     const mutateAsync = vi.fn().mockResolvedValue({});
+    const replace = vi.fn();
+    allowProductForGrowth();
+    vi.spyOn(window, "open").mockReturnValue({
+      location: { replace },
+      close: vi.fn(),
+      opener: null,
+    } as unknown as Window);
     apiState.updateDailyActionMutation.mockReturnValue({
       mutate: vi.fn(),
       mutateAsync,
@@ -1562,10 +1597,48 @@ describe("Social Growth page", () => {
           }),
         })
       );
-      expect(apiState.setLocation).toHaveBeenCalledWith(
+      expect(apiState.autoReviewContextFetch).toHaveBeenCalledWith({
+        dailyActionId: "00000000-0000-4000-8000-000000000001",
+        productId: "product-1",
+      });
+      expect(replace).toHaveBeenCalledWith(
         "/marketplace/auto-review/new/product-1?socialGrowthActionId=00000000-0000-4000-8000-000000000001"
       );
     });
+  });
+
+  it("closes the handoff tab and reports an unavailable Auto Review context", async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({});
+    const replace = vi.fn();
+    const close = vi.fn();
+    allowProductForGrowth();
+    vi.spyOn(window, "open").mockReturnValue({
+      location: { replace },
+      close,
+      opener: null,
+    } as unknown as Window);
+    apiState.autoReviewContextFetch.mockRejectedValue(new Error("Product not found"));
+    apiState.updateDailyActionMutation.mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync,
+      isPending: false,
+      isError: false,
+    });
+
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "growth.dailyPlan.saveAndPrepareAutoReview",
+      })
+    );
+
+    await waitFor(() => {
+      expect(close).toHaveBeenCalledOnce();
+      expect(screen.getByText("growth.dailyPlan.autoReviewContextFailed")).toBeTruthy();
+    });
+    expect(mutateAsync).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("opens linked Auto Review jobs and Social Publishing from an existing action", () => {
