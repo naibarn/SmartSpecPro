@@ -1243,7 +1243,7 @@ export function FacebookReelsPublishCard(props: {
           const status = String(item.status);
           return (
             <VStack key={item.id} gap={1}>
-              <Text type="label">{isInstagram ? "Instagram" : "Facebook"} · {item.videoSource === "video_with_ad" ? "Reel วิดีโอพร้อมโฆษณา" : item.videoSource === "split_screen" ? "Reel แบ่งจอ" : "Reel วิดีโอรวม"} · {STATUS_LABELS[status] ?? status}</Text>
+              <Text type="label">{isInstagram ? "Instagram" : "Facebook"} · {item.videoSource === "video_with_ad" ? "Reel วิดีโอพร้อมโฆษณา" : item.videoSource === "split_screen" ? "Reel แบ่งจอ" : item.videoSource === "unknown_composition" ? "Reel วิดีโอที่สร้างเพิ่ม (ยังระบุรูปแบบไม่ได้)" : "Reel วิดีโอรวม"} · {STATUS_LABELS[status] ?? status}</Text>
               {status === "scheduled" && item.scheduledAt ? <Text type="supporting">กำหนดเผยแพร่ {formatScheduledAt(item.scheduledAt)}</Text> : null}
               <Text type="supporting">Affiliate: {String(item.affiliateLinkStatus)}{item.affiliateCommentStatus ? ` · คอมเมนต์: ${COMMENT_STATUS_LABELS[String(item.affiliateCommentStatus)] ?? String(item.affiliateCommentStatus)}` : ""} · การเปิดเผยเชิงพาณิชย์: {String(item.commercialDisclosureStatus)} · การระบุยอดขาย: {String(item.attributionVerificationStatus)}</Text>
               {!isInstagram && item.affiliateCommentStatus === "waiting_for_facebook" ? <Banner title="รอ Facebook ประมวลผลก่อนส่ง Affiliate Link" collapsible={false}><Text>โพสต์เผยแพร่แล้ว ระบบกำลังตรวจสถานะกับ Facebook และจะส่งลิงก์ในความคิดเห็นแรกเมื่อสถานะพร้อมและคงที่ การรอนี้ไม่เปลี่ยนสถานะการเผยแพร่โพสต์</Text></Banner> : null}

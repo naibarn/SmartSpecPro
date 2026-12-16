@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AUTO_REVIEW_PUBLISH_HASHTAG, AUTO_REVIEW_PUBLISH_MAX_HASHTAGS } from "../../shared/marketplaceAutoReview/publishingHashtags";
 
 import { protectedProcedure, router } from "../_core/trpc";
-import { socialPosts, workerJobs } from "../../drizzle/schema";
+import { socialPosts, workerArtifacts, workerJobs } from "../../drizzle/schema";
 import { getTenantFeatureFlag } from "../services/featureFlags";
 import {
   getMarketplaceAutoReviewReelsReadiness,
@@ -17,7 +17,10 @@ import {
   startMarketplaceAutoReviewReelsComposition,
 } from "../services/marketplaceAutoReviewReelsService";
 import { MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE } from "../services/marketplaceAutoReviewReelsJobContract";
-import { marketplaceAutoReviewReelsCompositionInputSchema } from "../services/marketplaceAutoReviewReelsComposition";
+import {
+  MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE,
+  marketplaceAutoReviewReelsCompositionInputSchema,
+} from "../services/marketplaceAutoReviewReelsComposition";
 import { resolveTenantIdVarchar } from "../services/tenantContext";
 import { getDb } from "../db";
 import { postAffiliateCommentOnPublishedAutoReview } from "../services/marketplaceAutoReviewAffiliateCommentService";
@@ -169,6 +172,22 @@ export const marketplaceAutoReviewReelsRouter = router({
         sql`${socialPosts.metadata}->>'source' = 'marketplace_auto_review_reels'`,
         sql`${socialPosts.metadata}->>'autoReviewRunId' = ${input.runId}`,
       )).orderBy(desc(socialPosts.createdAt));
+      const compositionArtifactIds = rows.flatMap(row => {
+        const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
+        const snapshot = metadata.snapshot && typeof metadata.snapshot === "object" ? metadata.snapshot as Record<string, unknown> : {};
+        return typeof snapshot.compositionArtifactId === "string" ? [snapshot.compositionArtifactId] : [];
+      });
+      const compositionArtifactRows = compositionArtifactIds.length ? await db.select({
+        artifactId: workerArtifacts.id,
+        artifactMetadata: workerArtifacts.metadataJson,
+        compositionJobInput: workerJobs.inputJson,
+      }).from(workerArtifacts).innerJoin(workerJobs, eq(workerArtifacts.workerJobId, workerJobs.id)).where(and(
+        inArray(workerArtifacts.id, compositionArtifactIds),
+        eq(workerJobs.tenantId, ctx.tenantId),
+        eq(workerJobs.requestedByUserId, ctx.user.id),
+        inArray(workerJobs.jobType, [MARKETPLACE_AUTO_REVIEW_REELS_COMPOSITION_JOB_TYPE, "remotion_render_video"]),
+      )) : [];
+      const compositionArtifactById = new Map(compositionArtifactRows.map(artifact => [artifact.artifactId, artifact]));
       const postIds = rows.map(row => String(row.id));
       const linkedJobIds = rows.flatMap(row => {
         const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
@@ -194,6 +213,23 @@ export const marketplaceAutoReviewReelsRouter = router({
       }
       return rows.map(row => {
         const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata as Record<string, unknown> : {};
+        const snapshot = metadata.snapshot && typeof metadata.snapshot === "object" ? metadata.snapshot as Record<string, unknown> : {};
+        const compositionArtifactId = typeof snapshot.compositionArtifactId === "string" ? snapshot.compositionArtifactId : null;
+        const compositionArtifact = compositionArtifactId ? compositionArtifactById.get(compositionArtifactId) : null;
+        const artifactMetadata = compositionArtifact?.artifactMetadata && typeof compositionArtifact.artifactMetadata === "object"
+          ? compositionArtifact.artifactMetadata as Record<string, unknown>
+          : {};
+        const compositionJobInput = compositionArtifact?.compositionJobInput && typeof compositionArtifact.compositionJobInput === "object"
+          ? compositionArtifact.compositionJobInput as Record<string, unknown>
+          : {};
+        const renderProfile = compositionJobInput.renderProfile && typeof compositionJobInput.renderProfile === "object"
+          ? compositionJobInput.renderProfile as Record<string, unknown>
+          : {};
+        const compositionMode = [artifactMetadata.compositionMode, compositionJobInput.compositionMode, snapshot.compositionMode]
+          .find(value => value === "split_screen" || value === "video_ad_overlay") ??
+          (Number(artifactMetadata.height ?? renderProfile.height) === 1920
+            ? "video_ad_overlay"
+            : Number(artifactMetadata.height ?? renderProfile.height) === 1080 ? "split_screen" : null);
         const linkedJob = typeof metadata.publishingWorkerJobId === "string"
           ? jobById.get(metadata.publishingWorkerJobId) ?? jobByPostId.get(String(row.id))
           : jobByPostId.get(String(row.id));
@@ -208,11 +244,13 @@ export const marketplaceAutoReviewReelsRouter = router({
           pageId: row.pageId,
           targetPlatform: (metadata.snapshot as Record<string, unknown> | null)?.targetPlatform === "instagram" ? "instagram" as const : "facebook" as const,
           status: recoveredStatus ?? metadata.videoPublicationStatus ?? row.status,
-          videoSource: (metadata.snapshot as Record<string, unknown> | null)?.compositionMode === "video_ad_overlay"
-            ? "video_with_ad" as const
-            : typeof (metadata.snapshot as Record<string, unknown> | null)?.compositionArtifactId === "string"
-              ? "split_screen" as const
-              : "original" as const,
+          videoSource: !compositionArtifactId
+            ? "original" as const
+            : compositionMode === "video_ad_overlay"
+              ? "video_with_ad" as const
+              : compositionMode === "split_screen"
+                ? "split_screen" as const
+                : "unknown_composition" as const,
           scheduledAt: row.scheduledAt,
           affiliateLinkStatus: metadata.affiliateLinkStatus ?? "unknown",
           affiliateCommentStatus: metadata.affiliateCommentStatus ?? null,
