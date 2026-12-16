@@ -8827,6 +8827,8 @@ export async function redraftStagedAutoReviewPlan(input: {
     shotDurationSeconds,
     model: input.model ?? storyPlanningModel,
     languagePlan,
+    preservedConceptOptions:
+      current.conceptOptions ?? (selectedConcept ? [selectedConcept] : undefined),
     previousStorySummary: input.notes?.trim()
       ? input.notes.trim().slice(0, 500)
       : null,

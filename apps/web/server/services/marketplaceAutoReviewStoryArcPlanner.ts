@@ -2666,6 +2666,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   // `shotDurationSeconds` as the pacing criterion. Omitted defaults to 9.
   shotCount?: number | "auto";
   selectedConcept?: StagedStoryConceptOption;
+  /** Existing options to retain when a selected-concept story draft omits them. */
+  preservedConceptOptions?: StagedStoryConceptOption[];
   conceptsOnly?: boolean;
   /** Plan directly from a user-selected Visual Entertainment setup idea. */
   skipConceptSelection?: boolean;
@@ -3337,6 +3339,8 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
     }).optional(),
     conceptOptions: input.skipConceptSelection
       ? z.array(conceptOptionSchema).length(0).optional()
+      : input.selectedConcept && !input.conceptsOnly
+        ? conceptOptionsSchema.optional()
       : conceptOptionsSchema,
     selectedConceptId: input.skipConceptSelection
       ? z.never().optional()
@@ -3520,8 +3524,11 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       if (!storySummary || storySummary.length > 500) {
         throw new Error("STAGED_STORY_PLAN_SUMMARY_INVALID");
       }
-      const generatedConceptOptions = (llmRes.data.conceptOptions ?? []).map(
-        option => ({
+      const conceptOptionsSource =
+        llmRes.data.conceptOptions ??
+        input.preservedConceptOptions ??
+        (input.selectedConcept ? [input.selectedConcept] : []);
+      const generatedConceptOptions = conceptOptionsSource.map(option => ({
           conceptId: clean(option.conceptId),
           title: clean(option.title),
           angle: clean(option.angle),
@@ -3533,8 +3540,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
           ...(clean(option.dialogueDraft)
             ? { dialogueDraft: clean(option.dialogueDraft) }
             : {}),
-        })
-      );
+        }));
       const normalizedCreativeMetadata = normalizeStagedCreativeMetadata(
         llmRes.data.creativeMetadata
       );

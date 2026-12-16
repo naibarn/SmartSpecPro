@@ -590,6 +590,55 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     expect(plan.shots[0]?.storySummary).toBe("Visual 1");
   });
 
+  it("keeps saved concept options when a selected-story redraft omits them", async () => {
+    const selectedConcept = concepts[1];
+    const storyDraftWithoutConceptOptions = {
+      storySummary: "A complete nine-shot story from the selected concept.",
+      shots: planData.shots.map(({ title, visualSummary, dialogue }) => ({
+        title,
+        visualSummary,
+        productInShot: false,
+        movementDirection: "Hold on the bottle while the presenter gestures.",
+        dialogue,
+      })),
+    };
+    mockCallLLMStructured.mockResolvedValueOnce({
+      data: storyDraftWithoutConceptOptions,
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
+
+    const resultPromise = generateStagedStoryArcPlanWithLLM({
+      runId: "run-selected-story-without-concept-options",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-selected-story-without-options",
+      selectedConcept,
+      preservedConceptOptions: concepts,
+      product: {
+        productId: "product-1",
+        productName: "Travel bottle",
+        imageUrls: [],
+      },
+    }).then(value => ({ value }), error => ({ error }));
+
+    await vi.waitFor(() =>
+      expect(mockCallLLMStructured.mock.calls.length).toBeGreaterThanOrEqual(1)
+    );
+    const call = mockCallLLMStructured.mock.calls[0]?.[0] as {
+      zodSchema: { safeParse: (value: unknown) => { success: boolean } };
+    };
+    expect(call.zodSchema.safeParse(storyDraftWithoutConceptOptions).success).toBe(
+      true
+    );
+
+    const result = await resultPromise;
+    expect(result).not.toHaveProperty("error");
+    expect(result.value?.selectedConceptId).toBe(selectedConcept.conceptId);
+    expect(result.value?.conceptOptions).toEqual(concepts);
+  });
+
   it("bounds long marketplace descriptions to the planner's 500-character contract", async () => {
     const longDescription = "รายละเอียดสินค้า ".repeat(100);
     await generateStagedStoryArcPlanWithLLM({
