@@ -668,19 +668,59 @@ export async function executeMarketplaceStructuredJsonWithWebSearch<T>(input: {
       strictWebSearch: false,
     });
     const repairCitations = getCitations(repairResult);
-    const combinedCitations = [...firstCitations, ...repairCitations].filter(
+    let combinedCitations = [...firstCitations, ...repairCitations].filter(
       (citation, index, all) =>
         all.findIndex(candidate => candidate.url_or_id === citation.url_or_id) === index
     );
     try {
       data = parse(parseLlmJson(repairResult.content));
     } catch (repairError) {
-      throw new MarketplaceStructuredOutputParseError(
+      const repairParseError = new MarketplaceStructuredOutputParseError(
         repairError,
         firstResult.creditsUsed + repairResult.creditsUsed,
         combinedCitations,
         repairResult.content
       );
+      const finalRepairResult = await executeMarketplaceJsonLlm({
+        ...request,
+        systemPrompt: `${request.systemPrompt}\n\nFinal JSON repair: the previous response still failed validation. Do not search again and do not add factual claims. Return exactly the requested JSON structure, repair only the listed validation issues, and use only the verified search URLs supplied in the user message.`,
+        userPrompt: JSON.stringify({
+          task: "Repair the researched response into the exact required JSON structure without adding claims or sources.",
+          originalRequest: request.userPrompt,
+          validationIssues: repairParseError.issues,
+          verifiedSearchSources,
+          previousResponse: repairParseError.content,
+        }),
+        // Give the final repair enough output room and use JSON mode instead
+        // of repeating a schema-constrained call that already failed.
+        maxTokens: Math.max(Number(request.maxTokens ?? 0), 9_000),
+        responseJsonSchema: undefined,
+        requiresWebSearch: false,
+        strictWebSearch: false,
+      });
+      const finalRepairCitations = getCitations(finalRepairResult);
+      combinedCitations = [...combinedCitations, ...finalRepairCitations].filter(
+        (citation, index, all) =>
+          all.findIndex(candidate => candidate.url_or_id === citation.url_or_id) === index
+      );
+      try {
+        data = parse(parseLlmJson(finalRepairResult.content));
+      } catch (finalRepairError) {
+        throw new MarketplaceStructuredOutputParseError(
+          finalRepairError,
+          firstResult.creditsUsed + repairResult.creditsUsed + finalRepairResult.creditsUsed,
+          combinedCitations,
+          finalRepairResult.content
+        );
+      }
+      return {
+        data,
+        modelId: finalRepairResult.modelId ?? null,
+        providerName: finalRepairResult.providerName ?? null,
+        creditsUsed:
+          firstResult.creditsUsed + repairResult.creditsUsed + finalRepairResult.creditsUsed,
+        citations: combinedCitations,
+      };
     }
     return {
       data,
