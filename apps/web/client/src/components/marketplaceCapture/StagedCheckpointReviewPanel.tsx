@@ -299,6 +299,17 @@ export type StagedReviewState = {
     expectedShotCount?: number | "auto";
     planRevision?: number;
     creativeMetadata?: {
+      knowledgeTopic?: string;
+      presentationStyle?: string;
+      creativeFormat?: string;
+      visualEntertainmentFormat?: string;
+      narrativeApproach?: string;
+      narrativePattern?: string;
+      narrativeDynamics?: string;
+      hookType?: string;
+      plotStructure?: string;
+      narrationMode?: string;
+      durationSeconds?: number;
       documentaryResearch?: {
         researchScope?: string;
         sources: Array<{

@@ -534,6 +534,9 @@ export function StagedSocialCaptionComposer(props: {
         <MarketplaceAutoReviewContentModeNotice
           contentMode={contentMode}
           tone={props.state.reviewTone}
+          storytellingStructure={props.state.storytellingStructure}
+          shotCount={props.state.shots.length}
+          storyPlan={props.state.storyPlan}
         />
         <Heading level={3}>Caption สำหรับโพสต์โซเชียล</Heading>
         <Text type="supporting" color="secondary">

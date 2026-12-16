@@ -37,9 +37,64 @@ const CONTENT_MODE_COPY: Record<
   },
 };
 
+const STORY_STRUCTURE_LABELS: Record<string, string> = {
+  hook_problem_insight_proof_cta: "Hook → ปัญหา → Insight → หลักฐาน → CTA",
+  hook_problem_emotion_insight_solution_result_cta:
+    "Hook → ปัญหา → อารมณ์ → Insight → วิธีแก้ → ผลลัพธ์ → CTA",
+  product_review_situation_problem_try_result_fit:
+    "สถานการณ์ → ปัญหา → ทดลองใช้ → ผลลัพธ์ → ความเหมาะสม",
+  before_after_bridge: "ก่อน → หลัง → จุดเปลี่ยน",
+  pas: "PAS: ปัญหา → ขยายปัญหา → วิธีแก้",
+  aida: "AIDA: ดึงความสนใจ → สร้างความสนใจ → ความต้องการ → ลงมือทำ",
+  relatable_story: "เรื่องเล่าที่เข้าถึงได้",
+  problem_struggle_solution_transformation:
+    "ปัญหา → อุปสรรค → วิธีแก้ → การเปลี่ยนแปลง",
+  product_sales_direct_feature_demo_proof_fit_cta:
+    "จุดเด่นสินค้า → สาธิต → พิสูจน์ → ความเหมาะสม → CTA",
+};
+
+function cleanText(...values: unknown[]): string {
+  return (
+    values
+      .find(value => typeof value === "string" && value.trim())
+      ?.toString()
+      .trim() ?? ""
+  );
+}
+
+function uniqueText(values: unknown[]): string[] {
+  return Array.from(
+    new Set(
+      values
+        .filter((value): value is string => typeof value === "string")
+        .map(value => value.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
 export function MarketplaceAutoReviewContentModeNotice(props: {
   contentMode?: MarketplaceAutoReviewContentMode | null;
   tone?: string | null;
+  storytellingStructure?: string | null;
+  shotCount?: number | null;
+  storyPlan?: {
+    title?: string | null;
+    storySummary?: string | null;
+    creativeMetadata?: {
+      knowledgeTopic?: string | null;
+      presentationStyle?: string | null;
+      creativeFormat?: string | null;
+      visualEntertainmentFormat?: string | null;
+      narrativeApproach?: string | null;
+      narrativePattern?: string | null;
+      narrativeDynamics?: string | null;
+      hookType?: string | null;
+      plotStructure?: string | null;
+      narrationMode?: string | null;
+      durationSeconds?: number | null;
+    } | null;
+  } | null;
 }) {
   if (!props.contentMode) return null;
   const copy = CONTENT_MODE_COPY[props.contentMode];
@@ -54,12 +109,74 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
               emotion => emotion.id === tone
             )?.label ?? tone)
           : "ไม่ได้ระบุ";
+  const storyPlan = props.storyPlan;
+  const creativeMetadata = storyPlan?.creativeMetadata;
+  const storyTopic = uniqueText([
+    cleanText(storyPlan?.title),
+    cleanText(creativeMetadata?.knowledgeTopic)
+      ? `หัวข้อความรู้: ${creativeMetadata.knowledgeTopic.trim()}`
+      : "",
+    cleanText(storyPlan?.storySummary),
+  ]).join(" — ");
+  const structure = cleanText(props.storytellingStructure);
+  const structureLabel = structure
+    ? (STORY_STRUCTURE_LABELS[structure] ?? structure.replaceAll("_", " "))
+    : "";
+  const storyFormat = uniqueText([
+    cleanText(creativeMetadata?.creativeFormat),
+    cleanText(creativeMetadata?.visualEntertainmentFormat),
+    cleanText(
+      creativeMetadata?.presentationStyle === "drama_universe"
+        ? "โลกเรื่องแบบซีรีส์ดรามา"
+        : creativeMetadata?.presentationStyle
+    ),
+    cleanText(creativeMetadata?.narrativeApproach),
+    structureLabel,
+  ]).join(" · ");
+  const pacingAndMechanism = uniqueText([
+    cleanText(creativeMetadata?.narrativeDynamics)
+      ? `จังหวะ: ${creativeMetadata.narrativeDynamics.trim()}`
+      : "",
+    cleanText(creativeMetadata?.narrativePattern)
+      ? `รูปแบบดำเนินเรื่อง: ${creativeMetadata.narrativePattern.trim()}`
+      : "",
+    cleanText(creativeMetadata?.hookType)
+      ? `จุดดึงความสนใจ: ${creativeMetadata.hookType.trim()}`
+      : "",
+    cleanText(creativeMetadata?.plotStructure)
+      ? `กลไกพล็อต: ${creativeMetadata.plotStructure.trim()}`
+      : "",
+    cleanText(creativeMetadata?.narrationMode)
+      ? `วิธีถ่ายทอด: ${creativeMetadata.narrationMode.trim()}`
+      : "",
+    typeof props.shotCount === "number" && props.shotCount > 0
+      ? `${props.shotCount} ฉาก${
+          typeof creativeMetadata?.durationSeconds === "number" &&
+          creativeMetadata.durationSeconds > 0
+            ? ` · ประมาณ ${Math.round(creativeMetadata.durationSeconds / props.shotCount)} วินาทีต่อฉาก (${Math.round(creativeMetadata.durationSeconds)} วินาทีรวม)`
+            : ""
+        }`
+      : "",
+  ]).join(" · ");
 
   return (
     <Card variant="cyan" padding={3}>
       <VStack gap={1}>
         <Heading level={3}>{copy.title}</Heading>
         <Text type="supporting">{copy.description}</Text>
+        <Text type="supporting" color="primary">
+          <strong>หัวข้อหรือประกายเรื่อง:</strong>{" "}
+          {storyTopic || "ยังไม่มีสรุปเรื่องที่บันทึกไว้"}
+        </Text>
+        <Text type="supporting" color="primary">
+          <strong>รูปแบบการเล่าเรื่อง:</strong>{" "}
+          {storyFormat || "ระบบกำลังเลือกแนวทางการเล่าเรื่อง"}
+        </Text>
+        <Text type="supporting" color="primary">
+          <strong>จังหวะและกลไกการเล่าเรื่อง:</strong>{" "}
+          {pacingAndMechanism ||
+            "ระบบกำลังปรับจังหวะและโครงเรื่องให้เหมาะกับเนื้อหา"}
+        </Text>
         {props.tone !== undefined ? (
           <Text type="supporting">โทนที่เลือกตอนสร้าง: {toneLabel}</Text>
         ) : null}
