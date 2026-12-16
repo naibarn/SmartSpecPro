@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-16T18:41:15Z",
+  "spec_id": "331-smartaihub-page-dna-autonomous-growth-upgrade",
+  "feature_commit": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+  "canonical_revision": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+  "implementation": {
+    "summary": "Social Growth now offers Auto Review only products the signed-in user can read as owner or through an active tenant-group share, matching Auto Review's product-access rules. Product access misses return NOT_FOUND. Before opening Auto Review, the client resolves every selected action's product context; unavailable items close their placeholder tab and show a visible failure or partial-success message.",
+    "source_files": [
+      "apps/web/server/services/socialGrowth/productIntelligence.ts",
+      "apps/web/server/services/marketplaceProductService.ts",
+      "apps/web/client/src/pages/SocialGrowth.tsx",
+      "apps/web/client/src/locales/en/social.json",
+      "apps/web/client/src/locales/th/social.json",
+      "apps/web/client/src/pages/__tests__/SocialGrowth.test.tsx",
+      "apps/web/server/services/socialGrowth/productIntelligence.service.test.ts"
+    ]
+  },
+  "verification": {
+    "source_sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+    "profile": "quick",
+    "commands": [
+      {
+        "command": "JWT_SECRET=test-jwt-secret-32-chars-minimum-1234567890 pnpm exec vitest run client/src/pages/__tests__/SocialGrowth.test.tsx",
+        "result": "24 passed; exit 0"
+      },
+      {
+        "command": "JWT_SECRET=test-jwt-secret-32-chars-minimum-1234567890 pnpm exec vitest run server/services/socialGrowth/productIntelligence.service.test.ts",
+        "result": "8 passed; exit 0"
+      },
+      {
+        "command": "git diff --check",
+        "result": "passed"
+      }
+    ],
+    "coverage": [
+      "Product opportunities are constrained to products Auto Review can read.",
+      "The selected action's Auto Review context is checked before navigation.",
+      "When context cannot be loaded, the placeholder tab closes, no action mutation is sent, and the user sees an error.",
+      "Successful context loading and redirect to the selected product are covered."
+    ],
+    "authenticated_browser": {
+      "status": "NOT_VERIFIED",
+      "reason": "No authenticated browser interaction was available in this implementation session."
+    }
+  },
+  "build_and_deployment": {
+    "profile": "package",
+    "command": "pnpm run release:web:linux -- --target legacy-debian-dev --required-integrated-revision 53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+    "result": "BUILD_PASSED; DEPLOYED_VERIFIED",
+    "target_id": "legacy-debian-dev",
+    "domain": "smartaihub.app",
+    "runtime": "Debian systemd",
+    "web_service": "smartspec-web.service",
+    "worker_service": "smartspec-node-worker.service",
+    "source_sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+    "release_id": "smartspec-web-53ab5a4ea0d70d484543c489bb9f5c00faf06671-a5549fcde72b",
+    "generation": 1037,
+    "artifact_digest": "sha256:42fe0b211dc815c8572b2c7123fba1bccafe1bcb9a24fe0ab37de981e1fb21b8",
+    "public_artifact_digest": "sha256:b6795f1b1cad0ebaa092c37a45cb9d80ff8a96bfb446921f89458e75658193c0",
+    "runtime_status": "HEALTHY",
+    "health_http": 200,
+    "social_growth_route_http": 200,
+    "web_runtime_revision": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+    "worker_runtime_revision": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+    "deployed_at": "2026-12-16T18:34:28.084504Z",
+    "release_receipt": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-53ab5a4ea0d70d484543c489bb9f5c00faf06671-a5549fcde72b-1037.json"
+  },
+  "acceptance": {
+    "status": "PARTIAL",
+    "pending": [
+      "In an authenticated browser, select one and multiple daily-plan items, save to Auto Review, and verify each opens with the correct product and complete creative context; confirm the job proceeds.",
+      "Verify the account's intended products are owned by the signed-in user or shared with the user through a readable active group; reconcile any product ownership or share configuration that does not meet that access contract."
+    ],
+    "side_effects": "No Auto Review job was submitted and no social content or paid media was published."
+  }
+}

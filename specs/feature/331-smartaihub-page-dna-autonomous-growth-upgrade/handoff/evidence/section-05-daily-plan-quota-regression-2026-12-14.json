@@ -1,0 +1,96 @@
+{
+  "captured_at": "2026-12-14T09:42:11Z",
+  "spec_id": "331-smartaihub-page-dna-autonomous-growth-upgrade",
+  "feature_commit": "97e3c39ac51a241b5c7ef28be9d9bcea40fa7592",
+  "canonical_revision": "b4d8fe95ff612d26d3d98ba5af7d6a773fd41612",
+  "implementation": {
+    "summary": "Fixed daily product target overcounting: all valid product-linked continuation work now consumes one slot per item instead of collapsing to a boolean. Plan generation and reads now exclude product-free or invalid-objective rows from product targets, cap new recommendations by remaining daily slots, and retain completed actions when regenerating a plan.",
+    "root_cause": "buildSocialGrowthDailyActionDrafts used Array.some() for linked work, counting any number of linked work items as one occupied slot. The plan reader also maintained a separate row-cap algorithm, allowing generated and displayed plan counts to diverge.",
+    "source_files": [
+      "apps/web/server/services/socialGrowth/dailyPlanning.ts",
+      "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+      "apps/web/server/services/socialGrowth/dailyPlanningPolicy.test.ts"
+    ],
+    "constraints": [
+      "Existing accepted, active, and completed product actions remain capacity reservations during plan regeneration.",
+      "Product-free suggestions and actions without supported product objectives are excluded from product-target rows.",
+      "The user-visible per-day row count is capped at the saved target for recommendations while committed actions remain visible."
+    ]
+  },
+  "verification": {
+    "source_sha": "b4d8fe95ff612d26d3d98ba5af7d6a773fd41612",
+    "profile": "quick",
+    "command": "pnpm install --offline --frozen-lockfile; pnpm --filter @smartspec/remotion-render build; pnpm --dir apps/web exec vitest run server/services/socialGrowth/dailyPlanningPolicy.test.ts server/services/socialGrowth/dailyPlanning.service.test.ts server/services/__tests__/marketplaceAutoReviewStoryArcPlanner.visualEntertainment.test.ts",
+    "result": "36 passed across 3 files; exit 0; Vitest duration 6.70 seconds",
+    "observed_at": "2026-12-14T09:37:48Z",
+    "execution_workspace": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/f29801373bfd4154c0d8/b4d8fe95ff612d26d3d98ba5af7d6a773fd41612-test",
+    "resource_evidence": {
+      "collector": "/proc/meminfo and /proc/pressure/memory snapshot after focused run",
+      "observed_at": "2026-12-14T09:42:11Z",
+      "available_memory_bytes": 26627866624,
+      "swap_free_bytes": 11449909248,
+      "memory_psi_some_avg10": 0.0,
+      "peak_process_tree_rss": "not sampled"
+    },
+    "notes": [
+      "The clean canonical source did not initially contain the ignored dist output for @smartspec/remotion-render; its checked-in package build script generated that output before the passing run.",
+      "Regression coverage confirms multiple linked continuation items consume separate daily target slots and legacy/product-free rows do not inflate product targets.",
+      "Visual entertainment retains a neutral tone in Auto Review; the targeted planner and tone regression suites passed together.",
+      "No authenticated browser session was available to confirm per-account rows or submit Auto Review work."
+    ]
+  },
+  "build": {
+    "source_sha": "b4d8fe95ff612d26d3d98ba5af7d6a773fd41612",
+    "profile": "package",
+    "command": "pnpm run release:web:linux -- --target legacy-debian-dev --required-integrated-revision b4d8fe95ff612d26d3d98ba5af7d6a773fd41612",
+    "result": "BUILD_PASSED; immutable Linux artifact promoted; DEPLOYED_VERIFIED",
+    "target_id": "legacy-debian-dev",
+    "artifact_digest": "sha256:89b32c054547fc404b7c2896dc663715ddf38b27b0d346b88358b9150e7d8897",
+    "public_artifact_digest": "sha256:d9717d19f1edf15c75b375ffe6fc773f9a44d4e9b875697789395c62106e00a7",
+    "resource_evidence": {
+      "collector": "canonical build atomic resource preflight",
+      "host_available_kb": 26143376,
+      "memory_psi_some_avg10": 0.28,
+      "user_slice_memory_current_bytes": 18703736832,
+      "user_slice_reclaimable_bytes": 16324574280,
+      "user_slice_effective_available_bytes": 2379162552,
+      "user_slice_high_bytes": 19327352832,
+      "user_slice_max_bytes": 21474836480,
+      "swap_current_bytes": 5340663808,
+      "swap_max_bytes": 6442450944
+    }
+  },
+  "deployment": {
+    "target_id": "legacy-debian-dev",
+    "domain": "smartaihub.app",
+    "runtime": "Debian systemd",
+    "web_service": "smartspec-web.service",
+    "worker_service": "smartspec-node-worker.service",
+    "port": 3000,
+    "release_source_sha": "b4d8fe95ff612d26d3d98ba5af7d6a773fd41612",
+    "release_id": "smartspec-web-b4d8fe95ff612d26d3d98ba5af7d6a773fd41612-848a0f4b841c",
+    "generation": 980,
+    "artifact_digest": "sha256:89b32c054547fc404b7c2896dc663715ddf38b27b0d346b88358b9150e7d8897",
+    "public_artifact_digest": "sha256:d9717d19f1edf15c75b375ffe6fc773f9a44d4e9b875697789395c62106e00a7",
+    "deployed_at": "2026-12-14T09:41:06.738197Z",
+    "runtime_status": "HEALTHY",
+    "health_http": 200,
+    "web_runtime_revision": "b4d8fe95ff612d26d3d98ba5af7d6a773fd41612",
+    "worker_runtime_revision": "b4d8fe95ff612d26d3d98ba5af7d6a773fd41612",
+    "public_probe": {
+      "url": "https://smartaihub.app/social/growth",
+      "http": 200,
+      "release_status": "is_current_canonical=true; target_matches_release=true"
+    },
+    "deployment_receipt": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-b4d8fe95ff612d26d3d98ba5af7d6a773fd41612-848a0f4b841c-980.json"
+  },
+  "acceptance": {
+    "status": "PARTIAL",
+    "pending": [
+      "Authenticated browser acceptance: with the selected Page and saved target 5 and then 10, generate plans and confirm each day has no more than the target number of product-bound items, contains no product-free filler, and explicitly reports inventory shortfall.",
+      "Select an item directly from the daily plan and verify product, series/characters, content mode, and tone arrive in Auto Review as a consistent context; submit the handoff and verify the job can proceed.",
+      "Authenticated CSV persistence for the supplied export and reconciliation against Meta API observations and verified Page metadata remain pending."
+    ],
+    "side_effects": "No social content was published and no paid media was created for testing."
+  }
+}

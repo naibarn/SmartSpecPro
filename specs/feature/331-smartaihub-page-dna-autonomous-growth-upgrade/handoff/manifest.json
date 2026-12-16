@@ -2,12 +2,17 @@
   "acceptance": {
     "evidence": [
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
-      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-05-daily-plan-quota-regression-2026-12-14.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-social-growth-plan-handoff-release-2026-12-14.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json"
     ],
     "pending": [
       "In an authenticated Social Growth session, retry the selected Page CSV import and verify the expected 227 persisted rows and database-backed report; the authenticated request has not been submitted from this workspace.",
       "Reconcile persisted CSV metrics with Meta API observations and verified Page metadata.",
-      "Keep audience interests, external trends, retention-to-scene analysis, and click-to-commerce outcomes unknown until their source evidence is connected."
+      "Keep audience interests, external trends, retention-to-scene analysis, and click-to-commerce outcomes unknown until their source evidence is connected.",
+      "Authenticated browser acceptance: with the selected Page and saved target 5 and then 10, generate plans and confirm each day has no more than the target number of product-bound items, contains no product-free filler, and explicitly reports inventory shortfall.",
+      "Select an item directly from the daily plan and verify product, series/characters, content mode, and tone arrive in Auto Review as a consistent context; submit the handoff and verify the job can proceed."
     ],
     "required": true,
     "status": "PARTIAL"
@@ -34,14 +39,14 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+    "expected_canonical_sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
     "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
   },
   "continuation": {
-    "next_action": "In an authenticated Social Growth session, verify the CSV import persists 227 rows and the database-backed report, then exercise hashtag header sorting and generate daily plans at saved targets such as 5 and 10; confirm shortfalls are explicit when eligible product inventory is insufficient.",
+    "next_action": "In an authenticated browser, select one and multiple daily-plan rows and confirm Auto Review loads each correct product and context; then resume target-5/10 plan acceptance and the authenticated CSV persistence/deduplication check.",
     "next_ready_workunit": "social-growth-real-data-acceptance",
     "reactivation_predicate": "Resume when an authenticated session for the selected Page can submit the CSV and inspect persisted import results.",
-    "resume_point": "Revision 8a855fd820a678b5569e41ee164c88a39eed5e43 is integrated and DEPLOYED_VERIFIED on legacy-debian-dev. It adds sorting to each CSV hashtag performance column and makes per-day product recommendations honor the saved target with unique eligible products and explicit inventory gaps. Six focused suites pass (74 tests), including CSV import, Social Growth UI, and planning policy. Authenticated CSV persistence and browser interaction are still pending; see specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json.",
+    "resume_point": "Revision 53ab5a4ea0d70d484543c489bb9f5c00faf06671 is integrated and DEPLOYED_VERIFIED on legacy-debian-dev. Growth product suggestions now follow Auto Review owner/group-share access, and selected items are preflighted with visible failure handling. Focused UI (24) and product-intelligence (8) tests pass; web and worker revisions match, release artifact is healthy, and /social/growth plus /healthz return HTTP 200. Authenticated single/multi-item Auto Review flow, target-5/10 browser acceptance, and persisted CSV import acceptance remain pending. See section-07-auto-review-product-access-release-2026-12-17.json.",
     "waiting_predicate": "Resume when an authenticated Social Growth session for the selected Page can retry the supplied CSV and inspect persisted row/report output."
   },
   "continuation_assessment": {
@@ -80,14 +85,17 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:a58d72b0a485aa3d67215d34e5bedecb1c910c1ae1c92bd2f405c3ec8336f384",
+    "artifact_digest": "sha256:42fe0b211dc815c8572b2c7123fba1bccafe1bcb9a24fe0ab37de981e1fb21b8",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
-      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-05-daily-plan-quota-regression-2026-12-14.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-social-growth-plan-handoff-release-2026-12-14.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json"
     ],
     "required": true,
-    "source_sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+    "source_sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
     "status": "PASS"
   },
   "disposition": {
@@ -106,7 +114,7 @@
     "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 37,
+  "generation": 47,
   "identity": {
     "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
     "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
@@ -133,7 +141,9 @@
       "72ec7b2f2e73ee3dda0c6f138bc75a12df1d85d1",
       "44c0fa977a80d2172a8ac43ec7e30429c519d041",
       "b5b7d6d3795fd1339b784b5fabfdded20b665ec4",
-      "8a855fd820a678b5569e41ee164c88a39eed5e43"
+      "8a855fd820a678b5569e41ee164c88a39eed5e43",
+      "97e3c39ac51a241b5c7ef28be9d9bcea40fa7592",
+      "d1214ac623ecb54e1aad10ea2722c94b1515cee0"
     ],
     "mapping": [],
     "source_paths": [
@@ -172,9 +182,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+    "canonical_sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
     "integrated": true,
-    "integrated_at": "2026-12-14T00:48:41Z"
+    "integrated_at": "2026-12-17T01:30:40+07:00"
   },
   "lifecycle": {
     "current_state": "DEPLOYED",
@@ -283,35 +293,25 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+        "evidence_sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
         "final_state": "PARTIAL",
         "implementation_evidence": [
-          "apps/web/client/src/pages/SocialGrowth.tsx: Strategy & DNA now shows independent status, confidence, evidence windows, coverage, freshness, mapped source/field labels, and separately typed observed facts, hypotheses, and recommendations; strategy view exposes drama/character preferences and experiment allocation.",
-          "apps/web/client/src/locales/en/social.json and apps/web/client/src/locales/th/social.json: navigation, health, diagnostics, and product-free daily plan guidance are localized in English and Thai; internal source names and linked record IDs are not exposed.",
           "apps/web/client/src/pages/SocialGrowth.tsx",
-          "apps/web/client/src/locales/th/social.json",
-          "apps/web/client/src/locales/en/social.json",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
-          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
-          "apps/web/server/services/socialGrowth/dailyPlanning.ts",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
+          "apps/web/server/services/socialGrowth/productIntelligence.ts",
+          "apps/web/server/services/marketplaceProductService.ts",
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "In an authenticated browser session, click each hashtag header and verify ascending/descending order, then inspect daily plan target counts and insufficient-inventory messaging.",
+        "next_action": "In an authenticated browser, verify plan targets 5 and 10, product linkage, and one/multiple direct Auto Review handoffs.",
         "requirement_digest": "5acbed10de71f4e6b507996462ee99d96700f94310759663859652ee2f9b4014",
         "requirement_id": "REQ-1D26F453393E",
         "requirement_text": "- The existing `/social/growth` UI SHALL surface performance, data health, evidence gaps, opportunity rationale, strategy, and actionable daily plans in Thai and English using existing infrastructure.",
         "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
         "successor_mapping": [],
         "verification_evidence": [
-          "quick Vitest: 20 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,385,784 KiB; exit 0; source SHA 89e700504f0d5beae73c0834761dfc0f829ae63d; observed 2026-12-13T06:12:30Z",
-          "quick Vitest: 21 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,362,852 KiB; elapsed 18.62s; exit 0; source SHA 705339389b87a5fecbc92368907f0890d73192e1; observed 2026-12-13T07:16:59Z",
-          "Exact-SHA DEV release is DEPLOYED_VERIFIED on legacy-debian-dev; web and worker runtimes report SHA 705339389b87a5fecbc92368907f0890d73192e1 and are healthy.",
-          "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live.",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json"
         ],
-        "verification_method": "Exact-SHA focused Vitest covers CSV import, Social Growth UI, saved daily targets, unique product slots and shortfall reporting; deployment and first-party route assets are verified in the linked evidence. Authenticated persistence and browser interaction remain acceptance checks."
+        "verification_method": "Exact-SHA Social Growth UI and product-intelligence regressions pass (24 and 8 tests). The live /social/growth route and /healthz return HTTP 200 on the matching deployed web/worker revision. Authenticated plan quotas, product linkage, and direct Auto Review handoff remain acceptance checks."
       },
       "REQ-1FFEFD89C88B": {
         "applicability": "APPLICABLE",
@@ -531,35 +531,25 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+        "evidence_sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
         "final_state": "PARTIAL",
         "implementation_evidence": [
-          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts: deterministic Page-centric actions use declared strategy, available product evidence, creative modes, topic/style history and age-matched performance.",
-          "apps/web/client/src/pages/SocialGrowth.tsx: daily plan exposes generated recommendations and creative brief while keeping product-free actions in the normal manual workflow.",
-          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
-          "apps/web/server/services/socialGrowth/performanceWindows.ts",
+          "apps/web/server/services/socialGrowth/productIntelligence.ts",
+          "apps/web/server/services/marketplaceProductService.ts",
           "apps/web/client/src/pages/SocialGrowth.tsx",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
-          "apps/web/server/services/socialGrowth/dailyPlanning.ts",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Continue validating the remaining Page-centric content modes and authenticated daily-plan interaction; keep unsupported audience and commerce claims unknown.",
+        "next_action": "In an authenticated browser, select one and multiple daily-plan items, verify product and creative context load in Auto Review, and submit to confirm preparation proceeds.",
         "requirement_digest": "072facdd2191dc583a02ebe16f4c98445a5c181cc01083dc2eaf60157c83c7e7",
         "requirement_id": "REQ-44E0B9CB4112",
         "requirement_text": "- Growth diagnostics SHALL distinguish observed facts, hypotheses, and recommendations and cite deterministic analytics values. Daily planning SHALL be Page-centric, support the listed drama, knowledge, entertainment, commerce, review, and generic content modes, and SHALL NOT require every recommendation to include a product.",
         "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
         "successor_mapping": [],
         "verification_evidence": [
-          "quick Vitest: 74 passed across 8 files; peak process-tree RSS 1,750,868 KiB; exit 0; source SHA 2613382e5360bed12b6db46b93b09c8e8e8fdf48; observed 2026-12-13T05:46:04Z",
-          "quick Vitest: 20 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,385,784 KiB; exit 0; source SHA 89e700504f0d5beae73c0834761dfc0f829ae63d; observed 2026-12-13T06:12:30Z",
-          "quick Vitest: 21 passed in client/src/pages/__tests__/SocialGrowth.test.tsx; peak process-tree RSS 1,362,852 KiB; elapsed 18.62s; exit 0; source SHA 705339389b87a5fecbc92368907f0890d73192e1; observed 2026-12-13T07:16:59Z",
-          "Exact-SHA DEV release is DEPLOYED_VERIFIED on legacy-debian-dev; web and worker runtimes report SHA 705339389b87a5fecbc92368907f0890d73192e1 and are healthy.",
-          "The public /social/growth route returned HTTP 200 and the served /assets/social-CN-gHgis.js bundle contains the new Page signal summary marker; this confirms the updated UI bundle is live.",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json"
         ],
-        "verification_method": "Exact-SHA focused Vitest covers CSV import, Social Growth UI, saved daily targets, unique product slots and shortfall reporting; deployment and first-party route assets are verified in the linked evidence. Authenticated persistence and browser interaction remain acceptance checks."
+        "verification_method": "Exact-SHA UI and product-opportunity tests pass (32 tests across two files); owner/group-share access now matches the product authorization contract and the client preflights selected Auto Review contexts before opening tabs. Revision 53ab5a4ea0d70d484543c489bb9f5c00faf06671 is deployed and healthy on legacy-debian-dev. Authenticated single/multi-item context loading and job submission remain unverified."
       },
       "REQ-454D89BA5C17": {
         "applicability": "APPLICABLE",
@@ -967,8 +957,8 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
-        "final_state": "PASS",
+        "evidence_sha": "15a6dce8a1b94b39fc134cbe3455a60943f94c09",
+        "final_state": "PARTIAL",
         "implementation_evidence": [
           "apps/web/server/services/socialAnalyticsCsvImport.ts",
           "apps/web/server/services/socialAnalyticsService.ts",
@@ -978,7 +968,7 @@
           "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "Authenticated acceptance remains tracked by the handoff manifest; verify persisted row count and report after the user submits the import.",
+        "next_action": "In an authenticated session, import the supplied 227-row Meta export and verify persisted rows/report output, then re-import an overlapping date window and confirm records are deduplicated.",
         "requirement_digest": "ab7498fe67086e8335ea2beea05f3c2e2fbc7162823fb2455f8991a686d60c45",
         "requirement_id": "REQ-E90BE2958D2A",
         "requirement_text": "- The system SHALL support import and reconciliation of Facebook Professional Dashboard or Meta Business Suite CSV exports with stable identity matching, deduplication, import provenance, metric period, and original timezone; unlike metric definitions SHALL remain separate.",
@@ -986,9 +976,10 @@
         "successor_mapping": [],
         "verification_evidence": [
           "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json",
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-social-growth-plan-handoff-release-2026-12-14.json"
         ],
-        "verification_method": "Exact-SHA CSV parser, reconciliation, import-service, Social Growth UI and planning tests pass; transactional persistence remains pending authenticated end-to-end acceptance."
+        "verification_method": "Focused CSV parser, identity reconciliation, import service, analytics service and router suites pass on the recorded revision. Authenticated import persistence, report output and deduplication across overlapping export windows remain unverified."
       },
       "REQ-E9E7125C79A5": {
         "applicability": "APPLICABLE",
@@ -1027,28 +1018,25 @@
         "blocker": null,
         "current_relevance": "CURRENT",
         "evidence_freshness": "FRESH",
-        "evidence_sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+        "evidence_sha": "15a6dce8a1b94b39fc134cbe3455a60943f94c09",
         "final_state": "PARTIAL",
         "implementation_evidence": [
-          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
-          "apps/web/server/services/socialGrowth/performanceWindows.ts",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
-          "apps/web/client/src/pages/SocialGrowth.tsx",
           "apps/web/server/services/socialGrowth/dailyPlanning.ts",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
+          "apps/web/server/services/socialGrowth/dailyPlanningPolicy.ts",
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-05-daily-plan-quota-regression-2026-12-14.json"
         ],
         "implementation_status": "IMPLEMENTED",
-        "next_action": "In the authenticated UI, generate a plan from the saved per-day target and confirm the displayed target, distinct product recommendations and inventory shortfall agree with the selected Page data.",
+        "next_action": "In an authenticated UI, generate plans with saved daily targets 5 and 10 and confirm product-linked rows do not exceed each target and inventory shortfalls are explicit.",
         "requirement_digest": "d64b624f59e508200535ee84b9b57f72514ffe38b2bb4c87197b77f61ccc543b",
         "requirement_id": "REQ-EB96B07B6C01",
         "requirement_text": "- สร้างแผนงานที่มีเหตุผลอ้างอิงข้อมูลจริง",
         "source_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
         "successor_mapping": [],
         "verification_evidence": [
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
-          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-social-growth-plan-handoff-release-2026-12-14.json",
+          "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-05-daily-plan-quota-regression-2026-12-14.json"
         ],
-        "verification_method": "Exact-SHA focused Vitest covers CSV import, Social Growth UI, saved daily targets, unique product slots and shortfall reporting; deployment and first-party route assets are verified in the linked evidence. Authenticated persistence and browser interaction remain acceptance checks."
+        "verification_method": "Focused planning regression verifies the configured daily cap and product-linked target rows; exact app revision is DEPLOYED_VERIFIED on legacy-debian-dev. Authenticated target-5/10 generation and inventory-shortfall UI acceptance remain pending."
       },
       "REQ-FCD87B2E35CF": {
         "applicability": "APPLICABLE",
@@ -1156,24 +1144,27 @@
     "blocked_true_external": 0,
     "fail": 0,
     "not_applicable": 0,
-    "pass": 1,
+    "pass": 0,
     "total": 27,
-    "unresolved": 26
+    "unresolved": 27
   },
   "schema_version": 1,
-  "updated_at": "2026-12-14T01:07:12.123150Z",
+  "updated_at": "2026-12-16T18:46:33.945906Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
-      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json"
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-05-daily-plan-quota-regression-2026-12-14.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-social-growth-plan-handoff-release-2026-12-14.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json"
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "8a855fd820a678b5569e41ee164c88a39eed5e43",
+    "sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
     "status": "PASS",
     "task_regressions": []
   }
