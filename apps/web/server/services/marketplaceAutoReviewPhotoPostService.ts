@@ -170,7 +170,14 @@ export function resolveMarketplaceAutoReviewVideoOverlayVariant(
   const socialCaption = record(staged.socialCaption);
   const overlays = record(socialCaption.videoOverlays);
   const image = record(record(overlays.variants)[input.variant]);
-  if (image.status !== "completed" && image.status !== "review_required") {
+  const previousImageAvailableDuringReview =
+    (image.repairRequested === true || image.reviewRequested === true) &&
+    (image.status === "pending" || image.status === "running");
+  if (
+    image.status !== "completed" &&
+    image.status !== "review_required" &&
+    !previousImageAvailableDuringReview
+  ) {
     throw new Error("VIDEO_OVERLAY_VARIANT_NOT_COMPLETED");
   }
   const storageKey = text(image.imageStorageKey);
