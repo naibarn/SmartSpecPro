@@ -54,6 +54,7 @@ import {
   DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_DOMAINS,
   DOCUMENTARY_VISUAL_EXPLAINER_KNOWLEDGE_FORMATS,
 } from "../../shared/marketplaceAutoReview/documentaryVisualExplainer";
+import { MARKETPLACE_AUTO_REVIEW_CONTENT_MODES } from "../../shared/marketplaceAutoReview/emotionalDirection";
 import { issueMarketplaceExtensionToken } from "../services/marketplaceExtensionAuthService";
 import {
   getMarketplaceCaptureForUser,
@@ -1846,6 +1847,7 @@ export const marketplaceCaptureRouter = router({
         .object({
           productId: z.string().min(1).max(64).optional(),
           seriesId: z.string().regex(/^\d+$/).max(20).optional(),
+          contentMode: z.enum(MARKETPLACE_AUTO_REVIEW_CONTENT_MODES).optional(),
           scheduledOnly: z.boolean().optional(),
           limit: z.number().int().min(1).max(50).optional().default(10),
           cursor: z.number().int().min(0).max(1_000_000).optional().default(0),

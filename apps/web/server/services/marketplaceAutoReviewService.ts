@@ -155,6 +155,7 @@ import {
   type SequentialReferenceAngleCandidate,
 } from "../../shared/marketplaceCapture/sequentialEvidencePreview";
 import {
+  MARKETPLACE_AUTO_REVIEW_CONTENT_MODES,
   normalizeEmotionalDirectionConfig,
   resolveMarketplaceAutoReviewStorytellingStructure,
   MARKETPLACE_AUTO_REVIEW_DIRECT_SALES_STRUCTURE,
@@ -24282,6 +24283,7 @@ export async function listMarketplaceAutoReviewRuns(
   input: {
     productId?: string;
     seriesId?: string;
+    contentMode?: MarketplaceAutoReviewContentMode;
     scheduledOnly?: boolean;
     limit?: number;
     cursor?: number;
@@ -24296,6 +24298,10 @@ export async function listMarketplaceAutoReviewRuns(
       message: "Database unavailable",
     });
   const limit = Math.min(Math.max(input.limit ?? 10, 1), 50);
+  const validContentModes = sql.join(
+    MARKETPLACE_AUTO_REVIEW_CONTENT_MODES.map(mode => sql`${mode}`),
+    sql`, `
+  );
   const runs = await db
     .select()
     .from(marketplaceAutoReviewRuns)
@@ -24321,6 +24327,21 @@ export async function listMarketplaceAutoReviewRuns(
               WHERE character_ref.value->>'role' = 'character'
                 AND character_ref.value->>'vdSeriesId' = ${input.seriesId}
             )`
+          : undefined,
+        input.contentMode
+          ? sql`COALESCE(
+              CASE
+                WHEN NULLIF(${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->>'contentMode', '')
+                  IN (${validContentModes})
+                THEN ${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->>'contentMode'
+              END,
+              CASE
+                WHEN NULLIF(${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->'emotionalDirection'->>'contentMode', '')
+                  IN (${validContentModes})
+                THEN ${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->'emotionalDirection'->>'contentMode'
+              END,
+              'product_review'
+            ) = ${input.contentMode}`
           : undefined,
         input.scheduledOnly
           ? exists(

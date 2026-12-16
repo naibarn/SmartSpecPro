@@ -38,12 +38,15 @@ export type MarketplaceAutoReviewEmotionalArc =
   | "scene_based"
   | "build"
   | "open_strong_then_soften";
+export const MARKETPLACE_AUTO_REVIEW_CONTENT_MODES = [
+  "product_review",
+  "product_inspired",
+  "tips_knowledge_commerce",
+  "visual_entertainment",
+  "documentary_visual_explainer",
+] as const;
 export type MarketplaceAutoReviewContentMode =
-  | "product_review"
-  | "product_inspired"
-  | "tips_knowledge_commerce"
-  | "visual_entertainment"
-  | "documentary_visual_explainer";
+  (typeof MARKETPLACE_AUTO_REVIEW_CONTENT_MODES)[number];
 
 export const MARKETPLACE_AUTO_REVIEW_VISUAL_ENTERTAINMENT_EMOTION_GROUPS: ReadonlyArray<{
   title: string;
@@ -199,12 +202,11 @@ const ARC_IDS = new Set<MarketplaceAutoReviewEmotionalArc>([
 export function normalizeMarketplaceAutoReviewContentMode(
   value: unknown,
 ): MarketplaceAutoReviewContentMode | undefined {
-  return value === "product_review" ||
-    value === "product_inspired" ||
-    value === "tips_knowledge_commerce" ||
-    value === "visual_entertainment" ||
-    value === "documentary_visual_explainer"
-    ? value
+  return typeof value === "string" &&
+    MARKETPLACE_AUTO_REVIEW_CONTENT_MODES.includes(
+      value as MarketplaceAutoReviewContentMode
+    )
+    ? (value as MarketplaceAutoReviewContentMode)
     : undefined;
 }
 

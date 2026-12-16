@@ -38,6 +38,14 @@ const jobsPageSource = readFileSync(
   resolve(process.cwd(), "client/src/pages/MarketplaceAutoReviewJobsPage.tsx"),
   "utf8"
 );
+const marketplaceCaptureRouterSource = readFileSync(
+  resolve(process.cwd(), "server/routers/marketplaceCapture.ts"),
+  "utf8"
+);
+const marketplaceAutoReviewServiceSource = readFileSync(
+  resolve(process.cwd(), "server/services/marketplaceAutoReviewService.ts"),
+  "utf8"
+);
 const storyboardSource = readFileSync(
   resolve(process.cwd(), "client/src/pages/StoryboardReviewPage.tsx"),
   "utf8"
@@ -103,6 +111,31 @@ describe("Marketplace staged auto-review workflow page wiring", () => {
     );
     expect(productSource).not.toContain("<StagedCheckpointReviewPanel");
     expect(storyboardSource).not.toContain("<StagedCheckpointReviewPanel");
+  });
+
+  it("filters Auto Review jobs by content mode across server-side pages", () => {
+    expect(jobsPageSource).toContain('id="auto-review-content-mode-filter"');
+    expect(jobsPageSource).toContain("MARKETPLACE_AUTO_REVIEW_CONTENT_MODES.map");
+    expect(jobsPageSource).toContain('product_review: "รีวิวสินค้า"');
+    expect(jobsPageSource).toContain('product_inspired: "Content จากสินค้า"');
+    expect(jobsPageSource).toContain('visual_entertainment: "Visual Entertainment"');
+    expect(jobsPageSource).toContain(
+      'documentary_visual_explainer: "Documentary & Visual Explainer"'
+    );
+    expect(jobsPageSource).toContain("contentMode:");
+    expect(marketplaceCaptureRouterSource).toContain(
+      "contentMode: z.enum(MARKETPLACE_AUTO_REVIEW_CONTENT_MODES).optional()"
+    );
+    expect(marketplaceAutoReviewServiceSource).toMatch(
+      /export async function listMarketplaceAutoReviewRuns\([\s\S]*?input:\s*\{\s*productId\?: string;\s*seriesId\?: string;\s*contentMode\?: MarketplaceAutoReviewContentMode;/
+    );
+    expect(marketplaceAutoReviewServiceSource).toContain(
+      "metadataJson}->'referenceAnchors'->>'contentMode'"
+    );
+    expect(marketplaceAutoReviewServiceSource).toContain(
+      "metadataJson}->'referenceAnchors'->'emotionalDirection'->>'contentMode'"
+    );
+    expect(marketplaceAutoReviewServiceSource).toContain("'product_review'");
   });
 
   it("keeps workbench context compact and opens the related product in a new tab", () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  MARKETPLACE_AUTO_REVIEW_CONTENT_MODES,
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
   appendEmotionalDirectionBestEffort,
   assignSceneEmotionalDirectionsBestEffort,
@@ -45,6 +46,21 @@ describe("optional Auto Review emotional direction", () => {
     expect(normalizeEmotionalDirectionConfig({ contentMode: "unknown" })).toBeUndefined();
     expect(normalizeEmotionalDirectionConfig({ intensity: "many" })).toBeUndefined();
     expect(normalizeEmotionalDirectionConfig(null)).toBeUndefined();
+  });
+
+  it("keeps every content mode accepted by the shared normalizer", () => {
+    expect(MARKETPLACE_AUTO_REVIEW_CONTENT_MODES).toEqual([
+      "product_review",
+      "product_inspired",
+      "tips_knowledge_commerce",
+      "visual_entertainment",
+      "documentary_visual_explainer",
+    ]);
+    for (const contentMode of MARKETPLACE_AUTO_REVIEW_CONTENT_MODES) {
+      expect(resolveMarketplaceAutoReviewContentMode({ contentMode })).toBe(
+        contentMode
+      );
+    }
   });
 
   it("uses a deterministic product-aware Auto suggestion when configured", () => {

@@ -29,11 +29,23 @@ import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/lib/trpc";
 import { MARKETPLACE_AUTO_REVIEW_NO_PRODUCT_ID } from "@shared/marketplaceAutoReview/productContext";
+import {
+  MARKETPLACE_AUTO_REVIEW_CONTENT_MODES,
+  type MarketplaceAutoReviewContentMode,
+} from "@shared/marketplaceAutoReview/emotionalDirection";
 
 const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled"]);
 const PAGE_SIZE = 50;
 const ALL_PRODUCTS = "__all_products__";
 const ALL_SERIES = "__all_series__";
+const ALL_CONTENT_MODES = "__all_content_modes__";
+const CONTENT_MODE_LABELS: Record<MarketplaceAutoReviewContentMode, string> = {
+  product_review: "รีวิวสินค้า",
+  product_inspired: "Content จากสินค้า",
+  tips_knowledge_commerce: "Tips & Knowledge",
+  visual_entertainment: "Visual Entertainment",
+  documentary_visual_explainer: "Documentary & Visual Explainer",
+};
 
 export default function MarketplaceAutoReviewJobsPage() {
   const [, setLocation] = useLocation();
@@ -42,6 +54,9 @@ export default function MarketplaceAutoReviewJobsPage() {
   const [createProductOpen, setCreateProductOpen] = useState(false);
   const [createProductQuery, setCreateProductQuery] = useState("");
   const [selectedSeriesId, setSelectedSeriesId] = useState(ALL_SERIES);
+  const [selectedContentMode, setSelectedContentMode] = useState<
+    MarketplaceAutoReviewContentMode | typeof ALL_CONTENT_MODES
+  >(ALL_CONTENT_MODES);
   const [scheduledOnly, setScheduledOnly] = useState(false);
   const [deletingRunId, setDeletingRunId] = useState<string | null>(null);
   const [markingManualPostKey, setMarkingManualPostKey] = useState<string | null>(null);
@@ -70,6 +85,10 @@ export default function MarketplaceAutoReviewJobsPage() {
       cursor: 0,
       productId: selectedProductId === ALL_PRODUCTS ? undefined : selectedProductId,
       seriesId: selectedSeriesId === ALL_SERIES ? undefined : selectedSeriesId,
+      contentMode:
+        selectedContentMode === ALL_CONTENT_MODES
+          ? undefined
+          : selectedContentMode,
       scheduledOnly: scheduledOnly || undefined,
       summary: true,
     },
@@ -141,7 +160,7 @@ export default function MarketplaceAutoReviewJobsPage() {
   return (
     <AppPage
       title="Marketplace Auto Review"
-      description="รวมงานรีวิวทั้งหมด เรียงจากงานที่สร้างล่าสุด เลือกกรองตามสินค้าและซีรีส์ แล้วเปิดดูรายละเอียดแต่ละงานได้"
+      description="รวมงาน Auto Review เรียงจากงานที่สร้างล่าสุด เลือกกรองตามสินค้า ซีรีส์ และประเภทคอนเทนต์ แล้วเปิดดูรายละเอียดแต่ละงานได้"
       breadcrumbs={[
         { label: "Dashboard", href: "/dashboard" },
         { label: "Marketplace Auto Review" },
@@ -355,6 +374,36 @@ export default function MarketplaceAutoReviewJobsPage() {
               </SelectContent>
             </Select>
           </section>
+          <section className="flex flex-col gap-1">
+            <Label htmlFor="auto-review-content-mode-filter">
+              กรองตามประเภทคอนเทนต์
+            </Label>
+            <Select
+              value={selectedContentMode}
+              onValueChange={value =>
+                setSelectedContentMode(
+                  value as MarketplaceAutoReviewContentMode | typeof ALL_CONTENT_MODES
+                )
+              }
+            >
+              <SelectTrigger
+                id="auto-review-content-mode-filter"
+                className="w-full sm:w-80"
+              >
+                <SelectValue placeholder="ทุกประเภทคอนเทนต์" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_CONTENT_MODES}>
+                  ทุกประเภทคอนเทนต์
+                </SelectItem>
+                {MARKETPLACE_AUTO_REVIEW_CONTENT_MODES.map(contentMode => (
+                  <SelectItem key={contentMode} value={contentMode}>
+                    {CONTENT_MODE_LABELS[contentMode]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </section>
         </section>
       }
       state="ready"
@@ -364,7 +413,7 @@ export default function MarketplaceAutoReviewJobsPage() {
           หน้านี้ใช้ค้นหาและเลือกงาน
         </h2>
         <p className="mt-1 leading-6">
-          งานใหม่อยู่บนสุด เลือกกรองตามสินค้าและซีรีส์ได้ กดการ์ดงานเพื่อเปิด
+          งานใหม่อยู่บนสุด เลือกกรองตามสินค้า ซีรีส์ และประเภทคอนเทนต์ได้ กดการ์ดงานเพื่อเปิด
           Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา
         </p>
       </section>
