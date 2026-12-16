@@ -21,6 +21,7 @@ import {
   socialPosts,
   socialProviderConnections,
   workerArtifacts,
+  workerJobEvents,
   workerJobs,
 } from "../../drizzle/schema";
 import { getDb, type DrizzleDB } from "../db";
@@ -174,6 +175,15 @@ function record(value: unknown): RunMetadata {
 
 function nonemptyString(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function firstFiniteNumber(...values: unknown[]): number | undefined {
+  for (const value of values) {
+    if (typeof value !== "number" && !(typeof value === "string" && value.trim())) continue;
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return undefined;
 }
 
 function hashJson(value: unknown): string {
@@ -561,6 +571,15 @@ function isActiveRemotionJobStatus(status: unknown) {
   return ["pending", "queued", "leased", "claimed", "preparing", "running", "uploading", "publishing", "indexing", "waiting_external", "retry_scheduled"].includes(String(status));
 }
 
+function hasExpiredReelsWorkerLease(job: {
+  status: unknown;
+  workerId: string | null;
+  leaseExpiresAt: Date | null;
+}) {
+  return ["leased", "claimed", "preparing", "running", "uploading", "publishing", "indexing", "waiting_external"].includes(String(job.status))
+    && Boolean(job.workerId && job.leaseExpiresAt && job.leaseExpiresAt.getTime() <= Date.now());
+}
+
 async function enqueueDesktopReelsComposition(input: {
   tenantId: string;
   userId: number;
@@ -734,6 +753,7 @@ async function getDesktopReelsCompositionState(input: {
     errorCode: workerJobs.errorCode,
     failureReason: workerJobs.failureReason,
     workerId: workerJobs.workerId,
+    leaseExpiresAt: workerJobs.leaseExpiresAt,
     createdAt: workerJobs.createdAt,
   }).from(workerJobs).where(and(
     eq(workerJobs.tenantId, input.tenantId),
@@ -810,11 +830,28 @@ async function getDesktopReelsCompositionState(input: {
   const active = compatibleJobs.find(job => isActiveRemotionJobStatus(job.status));
   if (active) {
     const progress = record(active.progressJson);
+    const [latestProgressEvent] = await input.db.select({ payloadJson: workerJobEvents.payloadJson })
+      .from(workerJobEvents)
+      .where(and(
+        eq(workerJobEvents.workerJobId, active.id),
+        eq(workerJobEvents.eventType, "job.progress"),
+      ))
+      .orderBy(desc(workerJobEvents.createdAt))
+      .limit(1);
+    const eventPayload = record(latestProgressEvent?.payloadJson);
+    const progressPercent = firstFiniteNumber(
+      progress.progress,
+      progress.percent,
+      eventPayload.progress,
+      eventPayload.percent,
+    );
     return {
       state: "running" as const,
       jobId: active.id,
-      progress: Math.max(0, Math.min(99, Number(progress.progress ?? progress.percent ?? 0))),
-      stage: nonemptyString(progress.stage) ?? "queued",
+      ...(progressPercent !== undefined ? { progress: Math.max(0, Math.min(99, progressPercent)) } : {}),
+      stage: nonemptyString(eventPayload.stage) ?? nonemptyString(progress.stage) ?? "queued",
+      workerLeaseExpired: hasExpiredReelsWorkerLease(active),
+      workerAssigned: Boolean(active.workerId),
       imageVariant: input.source.image.variant,
       compositionMode: input.source.compositionMode,
       inputFingerprint: input.source.inputFingerprint,
@@ -926,6 +963,8 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
     progressJson: workerJobs.progressJson,
     errorCode: workerJobs.errorCode,
     failureReason: workerJobs.failureReason,
+    workerId: workerJobs.workerId,
+    leaseExpiresAt: workerJobs.leaseExpiresAt,
     createdAt: workerJobs.createdAt,
   }).from(workerJobs).where(and(
     eq(workerJobs.tenantId, input.tenantId),
@@ -969,11 +1008,28 @@ export async function getMarketplaceAutoReviewReelsComposition(input: {
   if (!latest) return { state: "not_started" as const, imageVariant: source.image.variant, compositionMode: source.compositionMode, inputFingerprint: source.inputFingerprint };
   if (["pending", "queued", "leased", "claimed", "preparing", "running", "uploading", "publishing", "indexing", "waiting_external", "retry_scheduled"].includes(String(latest.status))) {
     const progress = record(latest.progressJson);
+    const [latestProgressEvent] = await db.select({ payloadJson: workerJobEvents.payloadJson })
+      .from(workerJobEvents)
+      .where(and(
+        eq(workerJobEvents.workerJobId, latest.id),
+        eq(workerJobEvents.eventType, "job.progress"),
+      ))
+      .orderBy(desc(workerJobEvents.createdAt))
+      .limit(1);
+    const eventPayload = record(latestProgressEvent?.payloadJson);
+    const progressPercent = firstFiniteNumber(
+      progress.progress,
+      progress.percent,
+      eventPayload.progress,
+      eventPayload.percent,
+    );
     return {
       state: "running" as const,
       jobId: latest.id,
-      progress: Math.max(0, Math.min(99, Number(progress.progress ?? 0))),
-      stage: nonemptyString(progress.stage) ?? "queued",
+      ...(progressPercent !== undefined ? { progress: Math.max(0, Math.min(99, progressPercent)) } : {}),
+      stage: nonemptyString(eventPayload.stage) ?? nonemptyString(progress.stage) ?? "queued",
+      workerLeaseExpired: hasExpiredReelsWorkerLease(latest),
+      workerAssigned: Boolean(latest.workerId),
       imageVariant: source.image.variant,
       compositionMode: source.compositionMode,
       inputFingerprint: source.inputFingerprint,

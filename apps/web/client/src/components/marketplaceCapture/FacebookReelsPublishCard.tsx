@@ -83,6 +83,24 @@ const COMMENT_STATUS_LABELS: Record<string, string> = {
   uncertain: "ต้องตรวจ Facebook ก่อนส่งซ้ำ",
   needs_user_action: "รอผู้ใช้ตรวจสอบและยืนยันส่ง",
 };
+const REELS_COMPOSITION_STAGE_LABELS: Record<string, string> = {
+  queued: "รอ Worker รับงาน",
+  pending: "รอ Worker รับงาน",
+  leased: "กำลังจัดสรร Worker",
+  claimed: "Worker รับงานแล้ว",
+  preparing: "กำลังเตรียมงาน",
+  resolve_inputs: "กำลังตรวจสอบไฟล์ต้นทาง",
+  stage_assets: "กำลังโหลดวิดีโอและภาพต้นทาง",
+  bundle_composition: "กำลังเตรียมชุด Render",
+  select_composition: "กำลังเลือกแบบวิดีโอ",
+  render_frames: "กำลัง render วิดีโอ",
+  run_post_passes: "กำลังปรับไฟล์วิดีโอ",
+  verify_outputs: "กำลังตรวจสอบไฟล์วิดีโอ",
+  upload_artifacts: "กำลังอัปโหลดไฟล์ผลลัพธ์",
+  server_verify_artifacts: "กำลังตรวจสอบไฟล์ผลลัพธ์บนระบบ",
+  publish_artifacts: "กำลังบันทึกไฟล์ผลลัพธ์",
+  retry_scheduled: "กำลังรอลองทำงานต่อ",
+};
 
 function normalizedHashtags(value: string): string[] {
   return value.split(/\s+/).filter(Boolean).map(tag => `#${tag.replace(/^#+/, "")}`);
@@ -106,6 +124,32 @@ function isAffiliateMode(value: unknown): value is AffiliateMode {
 
 function isOverlayPosition(value: unknown): value is OverlayPosition {
   return OVERLAY_POSITION_OPTIONS.some(option => option.value === value);
+}
+
+function reelsCompositionProgressText(
+  compositionMode: "split_screen" | "video_ad_overlay",
+  composition: {
+    stage?: string;
+    progress?: number;
+    workerAssigned?: boolean;
+    workerLeaseExpired?: boolean;
+  },
+): string {
+  const taskLabel = compositionMode === "split_screen"
+    ? "กำลังสร้างวิดีโอแบ่งจอ 1:1"
+    : "กำลังสร้างวิดีโอพร้อมโฆษณา 9:16";
+  const stageLabel = REELS_COMPOSITION_STAGE_LABELS[composition.stage ?? ""]
+    ?? (composition.stage ? `กำลังทำงาน (${composition.stage})` : "กำลังทำงาน");
+  const progress = typeof composition.progress === "number" && Number.isFinite(composition.progress)
+    ? ` · ${Math.round(composition.progress)}%`
+    : "";
+  const waitingForWorker = !composition.workerAssigned && ["queued", "pending"].includes(composition.stage ?? "")
+    ? " · ตรวจว่า Worker App เชื่อมต่อและพร้อมรับงาน"
+    : "";
+  const recoveringWorker = composition.workerLeaseExpired
+    ? " · Worker หลุดการเชื่อมต่อ กำลังรอให้รับงานเดิมต่อ"
+    : "";
+  return `${taskLabel} · ${stageLabel}${progress}${waitingForWorker}${recoveringWorker}`;
 }
 
 function publishErrorMessage(message: string, minimumScheduleMinutes = 30): string {
@@ -993,7 +1037,7 @@ export function FacebookReelsPublishCard(props: {
               }}
             />
             {composition.isError ? <Banner title="ตรวจสถานะ Reel แบ่งจอไม่สำเร็จ" collapsible={false}><Text>โหลดสถานะใหม่ก่อนเผยแพร่</Text></Banner> : null}
-            {composition.data?.state === "running" ? <Text>กำลังสร้างวิดีโอแบบแบ่งจอ 1:1 และเก็บเป็นไฟล์แยกจากต้นฉบับ · {composition.data.progress}%</Text> : compositionIsBeingPrepared ? <Text>กำลังเตรียมภาพและวิดีโอต้นทางล่าสุดเพื่อ Render Reel</Text> : null}
+            {composition.data?.state === "running" ? <Text>{reelsCompositionProgressText("split_screen", composition.data)}</Text> : compositionIsBeingPrepared ? <Text>กำลังเตรียมภาพและวิดีโอต้นทางล่าสุดเพื่อ Render Reel</Text> : null}
             {composition.data?.state === "failed" ? <Banner title="Render Reel แบ่งจอไม่สำเร็จ" collapsible={false}><Text>ลอง render ใหม่ได้ โดยวิดีโอรวมเดิมยังพร้อมใช้งาน</Text></Banner> : null}
             {composition.data?.state === "completed" && !compositionIsBeingPrepared ? (
               <VStack gap={1}>
@@ -1087,7 +1131,7 @@ export function FacebookReelsPublishCard(props: {
               }}
             />
             {composition.isError ? <Banner title="ตรวจสถานะวิดีโอพร้อมโฆษณาไม่สำเร็จ" collapsible={false}><Text>โหลดสถานะใหม่ก่อนเผยแพร่</Text></Banner> : null}
-            {composition.data?.state === "running" ? <Text>กำลังซ้อน PNG และ render วิดีโอแนวตั้ง 9:16 · {composition.data.progress}%</Text> : compositionIsBeingPrepared ? <Text>กำลังเตรียม PNG และวิดีโอต้นทางล่าสุดเพื่อ Render Reel</Text> : null}
+            {composition.data?.state === "running" ? <Text>{reelsCompositionProgressText("video_ad_overlay", composition.data)}</Text> : compositionIsBeingPrepared ? <Text>กำลังเตรียม PNG และวิดีโอต้นทางล่าสุดเพื่อ Render Reel</Text> : null}
             {composition.data?.state === "failed" ? <Banner title="Render วิดีโอพร้อมโฆษณาไม่สำเร็จ" collapsible={false}><Text>ลอง render ใหม่ได้ โดยวิดีโอรวมเดิมและ PNG ต้นฉบับยังพร้อมใช้งาน</Text></Banner> : null}
             {composition.data?.state === "completed" && !compositionIsBeingPrepared ? (
               <VStack gap={1}>
