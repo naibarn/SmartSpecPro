@@ -7,8 +7,8 @@
 | Spec ID | `SSIH-SPEC-001` |
 | Product | SmartSIHub |
 | Domain | Native Runner and Computer-use Execution Layer |
-| Status | Proposed |
-| Version | 1.0 |
+| Status | Implementation Ready |
+| Version | 1.1 |
 | Owner | SmartSIHub Platform |
 | Canonical path | `docs/specs/smartsihub/03-runner/SSIH-SPEC-001-interactive-runner.md` |
 | Development test domain | `https://aimarkethubs.com` |
@@ -17,13 +17,15 @@
 
 เอกสารนี้เป็น source of truth สำหรับ Interactive Runner ของระบบใหม่ ส่วน implementation ต้องอยู่ใน repository และ package namespace ของ SmartSIHub การระบุ test domain และ production domain ข้างต้นไม่ได้ยืนยันว่าระบบใหม่ deploy หรือรับ traffic บนโดเมนใดแล้ว
 
+Version 1.1 ปิดการตัดสินใจด้าน runtime, transport, job authority, tenant profile, action approval และ privacy หลังทบทวนโค้ด Runner ที่มีอยู่ใน repository นี้ สถานะ `Implementation Ready` หมายถึงเริ่ม implementation ตาม MVP ได้ ไม่ได้หมายถึงมี code, deploy หรือรับรอง production แล้ว
+
 ## 1. Decision Summary
 
 SmartSIHub จะพัฒนา Interactive Runner เป็น execution layer ของระบบใหม่ โดยให้ SmartSIHub Control Plane จัดการ Mission, Job, Approval, Event, Artifact และ Billing ส่วนการควบคุมหน้าจอ เมาส์ คีย์บอร์ด และแอปบนเครื่องผู้ใช้ทำงานใน Native Runner ซึ่งแยก repository และ process จาก Control Plane
 
 ระบบใหม่ใช้ `https://aimarkethubs.com` สำหรับการทดสอบตาม environment ที่กำหนด และใช้ `https://smartsihub.com` เป็นโดเมน production ในอนาคต ไม่ใช้ `smartaihub.app` เป็น endpoint หลัก
 
-ความสามารถนี้ไม่ใช่การนำระบบ Skydive มาเป็นแกนของ SmartSIHub และไม่ใช่การขยายระบบ `smartaihub.app` เดิมโดยตรง Runner จะมี contract ของ SmartSIHub เอง และเชื่อมต่อกับ model หรือ harness หลายชนิดผ่าน adapter ได้
+ความสามารถนี้ไม่ใช่การนำระบบ Skydive มาเป็นแกนของ SmartSIHub และไม่ใช่การขยายระบบ `smartaihub.app` เดิมโดยตรง Runner จะมี contract ของ SmartSIHub เอง รับเฉพาะคำสั่งที่ผ่าน Control Plane และ local policy แล้ว ส่วน agent/model orchestration จะอยู่ที่ backend runtime หรือ external worker adapter ไม่ทำงานเป็น agent loop ภายใน Runner
 
 ## 2. เป้าหมาย
 
@@ -31,7 +33,7 @@ SmartSIHub จะพัฒนา Interactive Runner เป็น execution layer
 - ให้ Runner สังเกตหน้าจอและทำ desktop action ภายใต้ policy
 - ให้ผู้ใช้หยุด แทรกแซง อนุมัติ หรือเปลี่ยนทิศทางงานระหว่างทำงานได้
 - บันทึก action, approval, error, frame reference และผลลัพธ์เป็น event ที่ตรวจสอบย้อนหลังได้
-- รองรับ Codex, Claude Code, Gemini CLI, MCP, OpenAI-compatible model, local model และ adapter ในอนาคต
+- เชื่อมต่อ OpenAI Agents API ผ่าน backend runtime และรองรับ external workers หรือ MCP ผ่าน adapter ที่แยกจาก Runner core
 - แยก API-first automation ออกจาก computer-use automation เพื่อเลือกวิธีที่ปลอดภัยและประหยัดกว่า
 - ให้ Runner เดียวเชื่อมต่อหลาย tenant ได้โดยไม่เปิดเผย credential ข้าม tenant
 
@@ -98,7 +100,7 @@ Legacy adapter ต้องมีวันหมดอายุหรือเ�
 - Mouse และ keyboard input
 - Local permission
 - Local approval overlay
-- Model หรือ harness adapter
+- Bounded command executor และ local event journal
 
 ### 5.2 API-first, computer-use-second
 
@@ -116,7 +118,24 @@ Legacy adapter ต้องมีวันหมดอายุหรือเ�
 
 ### 5.4 ทุกงานต้องหยุดได้
 
-Runner ต้องมี stop path ที่ไม่พึ่งพา model หรือ network และต้องปล่อย key/button ที่ค้างอยู่เมื่อหยุดงาน
+Runner ต้องมีปุ่ม Stop ใน local overlay และ global stop shortcut ที่ไม่พึ่งพา model หรือ network ต้องหยุดรับ action ใหม่และปล่อย key/button ที่ค้างอยู่ทันที Double-Esc เป็น shortcut เสริม ไม่ใช่ช่องทางหยุดทางเดียว
+
+### 5.5 ขอบเขตความสามารถของ Runner
+
+- Runner เป็น native action executor และ local safety boundary ไม่เลือก model, ไม่วางแผน agent loop และไม่ติดต่อ provider โดยตรง
+- OpenAI Agents API ทำงานใน backend runtime; Codex, Claude Code หรือ external worker เชื่อมผ่าน adapter ที่ platform ควบคุม
+- MCP และ model สร้างได้เพียง action proposal ผ่าน Control Plane ไม่มีสิทธิส่ง input เข้าเครื่องโดยตรง
+- MVP เปิดใช้เฉพาะ observe, focus window, click, type, scroll, keypress, wait, pause, resume และ stop; terminal, clipboard, drag-and-drop, file dialog, upload, voice และ continuous recording อยู่นอก MVP และต้องมี capability/grant เฉพาะก่อนเพิ่ม
+- ทุก platform เป็น capability-gated: Runner ประกาศเฉพาะ OS capability ที่ติดตั้ง permission และผ่าน adapter verification จริง
+
+### 5.6 ผลทบทวนโค้ดปัจจุบัน
+
+- `apps/runner-app` เป็น headless SmartAIHub Runner ที่มี `computer_use.browser` ผ่าน `browser.v1`/Chromium CDP และ external-agent adapter; ยังไม่มี native desktop screen/input adapter ตามสเปกนี้
+- `apps/runner-desktop` เป็น Tauri UI สำหรับ enrollment, connection, readiness และ workspace; ไม่ใช่ Interactive Runner UI และไม่มี mouse/keyboard executor
+- `apps/web/server/services/runnerJobCommandContracts.ts` มีแนวคิด tenant/runner/session binding, capability snapshot, authorization grant, deadline, lease/fencing, idempotency และ durable receipt ซึ่งเป็น reference สำหรับ invariants เท่านั้น ห้ามยก code หรือ legacy contract มาเป็น SmartSIHub contract โดยตรง
+- `apps/runner-app/src/transport.rs` มี outbound WSS พร้อม HTTPS durable fallback และ device proof; ใช้เป็น pattern เปรียบเทียบได้ แต่ SmartSIHub กำหนด route, schema และ credential แยกของตนเอง
+- Control Plane ปัจจุบันใช้ `worker_jobs` พร้อม attempt, event และ outbox เป็น job authority; SmartSIHub ต้องคง invariant นี้ใน platform contract และห้ามสร้าง runner job queue หรือ job status authority ชุดที่สอง
+- การ implement SmartSIHub ต้องอยู่ใน `smartsihub-runner`/`smartsihub-platform` ตามขอบเขตใหม่ โค้ดปัจจุบันใช้เป็นหลักฐานเปรียบเทียบ ไม่ใช่ dependency หรือฐานสำหรับคัดลอก module
 
 ## 6. สถาปัตยกรรมระดับสูง
 
@@ -128,23 +147,24 @@ flowchart TD
     D --> E[Screen and Window Adapter]
     D --> F[Input Adapter]
     D --> G[Local Policy and Approval]
-    D --> H[Model and Harness Adapter]
     D --> I[Local Event Journal]
     C --> J[Event and Artifact Store]
+    B --> H[Backend Agent Runtime]
+    H --> B
 ```
 
 ### 6.1 Control Plane components
 
-- `runner_registry`: ลงทะเบียน node, device, platform, version และ capabilities
-- `runner_gateway`: รับ heartbeat, dispatch, acknowledge, event และ session control
-- `mission_service`: ผูกงานกับ Mission และ tenant context
-- `job_service`: จัดการ Job, Attempt, lifecycle และ retry
+- `runner_registry`: ลงทะเบียน installation/device และ profile ที่ผูกกับ tenant, environment, platform, version และ capability snapshot
+- `runner_gateway`: รับ heartbeat, dispatch, acknowledge, event และ session control ผ่าน authenticated outbound connection
+- `mission_service`: จัดกลุ่มงานและผูก Mission กับ canonical `worker_jobs.id`; Mission ไม่เป็น job lifecycle authority
+- `job_service`: API/facade สำหรับ admit, claim, cancel, retry และ reconcile ผ่าน canonical `worker_jobs`, attempts, events และ outbox เท่านั้น
 - `approval_service`: สร้าง approval request และเก็บผลการอนุมัติ
 - `policy_service`: ประเมิน action ตาม tenant, role, risk class และ environment
-- `event_service`: เก็บ canonical event และ cursor
-- `artifact_service`: เก็บ metadata และ object ใน R2
-- `receipt_service`: สร้างผลสรุปที่ตรวจสอบย้อนหลังได้
-- งานระยะยาวของ skill, LLM, media, agent และ external worker ต้องผ่าน canonical `worker_jobs` และ outbox ก่อน dispatch ไปยัง Runner หรือ worker อื่น
+- `event_service`: ตรวจ event identity/sequence แล้วเขียน canonical `worker_job_events`; ACK หลัง durable write เท่านั้น
+- `artifact_service`: เก็บ metadata และ object ใน tenant-scoped object storage; upload ใช้ grant ที่จำกัด artifact และอายุ
+- `receipt_service`: สร้าง read model จาก job, attempt, events, approvals และ artifact refs
+- งานระยะยาวของ skill, LLM, media, agent และ external worker ต้องผ่าน `worker_jobs` และ `worker_job_outbox` ก่อน dispatch; ไม่มีตารางหรือ broker ชุดที่สองที่เป็นผู้ถือสถานะงาน
 
 ### 6.2 Native Runner components
 
@@ -152,88 +172,198 @@ flowchart TD
 - `session_manager`: เปิด ปิด pause resume และ reconnect session
 - `screen_adapter`: capture ภาพหรือ active window ตาม policy
 - `window_adapter`: อ่าน window bounds, focus และ application identity
-- `input_adapter`: mouse, keyboard, scroll, clipboard และ file dialog ตาม capability
+- `input_adapter`: click, type, scroll และ keypress ตาม capability/grant ใน MVP
 - `overlay`: แสดง target, action preview และ confirmation
 - `local_policy`: ตรวจซ้ำก่อน action ที่มี side effect
-- `model_adapter`: เชื่อม vision model, realtime model, MCP หรือ external harness
-- `event_journal`: บันทึก local event และส่งกลับ cloud เมื่อเชื่อมต่อได้
+- `event_journal`: บันทึก action claim และ redacted event แบบ durable ก่อนทำ side effect แล้วส่งกลับ Control Plane เมื่อเชื่อมต่อได้
 - `kill_switch`: หยุดงานโดยไม่ต้องรอ cloud หรือ model
+
+### 6.3 Job, attempt, session และ transport binding
+
+- `worker_jobs.id` คือ `jobId` เดียวที่ใช้ใน Mission, Runner command, event, receipt และ artifact metadata
+- `worker_job_attempts.attemptId` คือ `attemptId`; หมายเลข `attempt` เป็น business retry ordinal และ Control Plane เป็นผู้เพิ่มเพียงจุดเดียว
+- Mission หนึ่งมีหลาย Job ได้; Mission เป็น grouping/read model ไม่เก็บ status, retry, lease หรือ result ซ้ำจาก Job
+- Authenticated control connection ใช้ `runnerSessionId` และ `connectionGeneration`; reconnect เพิ่ม generation และ invalidate command จาก connection generation เก่า
+- Execution session เป็น projection ที่ต้องผูก `tenantId`, `jobId`, `attemptId`, `runnerId`, `profileId`, `sessionId`, `generation`, `leaseId`, `fencingVersion` และ `controlRevision`
+- หนึ่ง Job attempt มี active execution session ได้ไม่เกินหนึ่ง session; reconnect ใช้ `sessionId` เดิมและเพิ่ม execution `generation`; business retry สร้าง attempt และ execution session ใหม่
+- `job.execute`/`job.cancel` ต้องผูก `tenantId`, `runnerId`, `profileId`, `runnerSessionId`, `connectionGeneration`, `capabilitySnapshotId/revision`, `jobId`, `attemptId`, `sessionId`, `leaseId`, `fencingVersion`, `authorizationGrantRef`, `deadline` และ `idempotencyKey`; Runner ปฏิเสธ command ที่ binding, origin หรือ fence ไม่ตรง
+- ใช้ outbound authenticated WebSocket Secure (WSS) สำหรับ heartbeat, command, control และ realtime progress; ใช้ HTTPS สำหรับ enrollment, capability refresh, durable event sync และ artifact upload
+- WSS เป็น transport เท่านั้น เมื่อขาดการเชื่อมต่อให้ใช้ HTTPS reconciliation กับ event ID เดิม; ห้ามสร้าง job/attempt ใหม่หรือ replay side effect ที่มีผลลัพธ์ไม่ทราบ
+- Artifact upload ใช้ URL/grant อายุสั้นที่ผูก tenant, artifact ID, content type, size limit และ checksum; ห้ามส่ง bearer credential ใน URL หรือ event payload
+
+`runner-command.v1` เป็น envelope กลางของ command โดย `commandType` ใช้ `execute|cancel|pause|resume`:
+
+```json
+{
+  "schemaVersion": "runner-command.v1",
+  "commandId": "cmd_01...",
+  "commandType": "execute",
+  "tenantId": "tenant_01...",
+  "runnerId": "run_01...",
+  "profileId": "rprof_01...",
+  "environment": "development",
+  "runnerSessionId": "rses_01...",
+  "connectionGeneration": 2,
+  "jobId": "wj_01...",
+  "attemptId": "wja_01...",
+  "attempt": 1,
+  "sessionId": "ses_01...",
+  "generation": 1,
+  "leaseId": "lease_01...",
+  "fencingVersion": 4,
+  "capabilitySnapshotId": "caps_01...",
+  "capabilitySnapshotRevision": 3,
+  "controlPlaneOrigin": "https://aimarkethubs.com",
+  "authorizationGrantRef": "grant_01...",
+  "deadline": "2026-12-17T00:00:05Z",
+  "idempotencyKey": "cmd-idem-01",
+  "action": {
+    "schemaVersion": "runner-action.v1",
+    "actionId": "act_01...",
+    "tenantId": "tenant_01...",
+    "runnerId": "run_01...",
+    "jobId": "wj_01...",
+    "attemptId": "wja_01...",
+    "sessionId": "ses_01...",
+    "generation": 1,
+    "actionSequence": 1,
+    "idempotencyKey": "act-idem-01",
+    "type": "observe",
+    "target": null,
+    "payload": { "surface": "active_window" },
+    "expiresAt": "2026-12-17T00:00:05Z"
+  },
+  "actionGrant": null
+}
+```
+
+`execute` ต้องมี `action` และมี `actionGrant` เมื่อ policy กำหนด approval; `cancel` ต้องมี `targetCommandId` และห้ามมี action payload `pause`/`resume` ผูกกับ session เดิมและ control revision ปัจจุบัน Command ที่หมดอายุ, ใช้ capability snapshot เก่า, origin ไม่ตรง หรือ fence ต่ำกว่า current lease ต้อง fail closed
+
+### 6.4 Protocol operations สำหรับ MVP
+
+| Operation | Contract |
+| --- | --- |
+| Enrollment challenge | `POST /api/v1/runner/enrollment-challenges`; Runner ส่ง public device key และ environment origin, รับ `challengeId`, `userCode`, `verificationUrl`, `expiresAt` และ `pollIntervalSeconds` |
+| User approval | ผู้ใช้เปิด `verificationUrl`, authenticate, ตรวจ tenant/origin/device name และอนุมัติ; `userCode` ใช้ครั้งเดียวและหมดอายุภายใน 10 นาที |
+| Enrollment exchange | Runner poll challenge ด้วย device proof ผ่าน HTTPS; หลังอนุมัติรับ profile-bound short-lived access credential และ credential rotation metadata |
+| Control channel | Outbound `GET /api/v1/runner/control` ผ่าน WSS; auth อยู่ใน header + device proof, ห้ามใส่ token ใน query string |
+| Control messages | `runner.heartbeat`, `runner.capabilities.update`, `job.execute`, `job.cancel`, `session.pause`, `session.resume`, `command.ack` และ `event.append` ใช้ versioned JSON envelope; `job.execute` มี action payload และ ActionGrant ที่ผูกกับ payload hash |
+| Durable event sync | `POST /api/v1/runner/events:batch`; รับได้ไม่เกิน 100 events/request, ทุก event idempotent ด้วย `eventId`; ACK ราย event หลัง durable write |
+| Artifact upload | HTTPS PUT ไปยัง signed URL จาก Artifact Service; URL ใช้ได้ครั้งเดียว/อายุสั้นและตรวจ content length, type, checksum, tenant และ artifact binding |
+| Frame preview | `screen.observe` ตอบ compressed still frame ผ่าน WSS binary frame ขนาดไม่เกิน 2 MiB; Control Plane forward ให้ authorized Mission Control viewer ใน memory, TTL ไม่เกิน 60 วินาที, ไม่ persist/log |
+
+Frame preview เป็น still image ที่ผู้ใช้ร้องขอ ไม่ใช่ screen recording หรือ continuous stream; raw frame ห้ามแนบใน event JSON
 
 ## 7. State Model
 
-### 7.1 Runner node
+### 7.1 Runner profile
 
 ```text
-registered -> enrolled -> online -> draining -> offline
+pending_enrollment -> enrolled_offline -> online -> draining -> offline
+                                      └──────────────> revoked
 ```
 
 ### 7.2 Execution session
 
 ```text
-created -> connecting -> active -> paused -> reviewing -> completed
-                                      └──────────────> failed
-active or reviewing -> stopping -> stopped
+provisioning -> starting -> running <-> paused
+                              │            │
+                              ├── disconnected -> recovering -> running | unknown
+                              ├── stopping -> stopped | failed
+                              └── completed
 ```
 
 ### 7.3 กฎสถานะ
 
-- `offline` ห้ามรับ Job ใหม่
-- `paused` ห้ามส่ง input ใหม่จนกว่าจะ resume
-- `reviewing` ต้องรอ local หรือ cloud approval ตาม risk class
-- `stopping` ต้องหยุดรับ action ใหม่และ release input
-- ทุก state transition ต้องมี event
-- การ reconnect ต้องไม่สร้าง session ซ้ำโดยไม่มี idempotency key
+- Job status, attempt, lease และ retry มี `worker_jobs` control plane เป็น authority; session state เป็น projection ที่ผูกกับ Job attempt เท่านั้น
+- `offline`, `draining` หรือ `revoked` ห้ามรับ command ใหม่; `online` ต้องมี heartbeat, credential และ capability snapshot ที่ยังไม่หมดอายุ
+- `paused` ห้ามส่ง input ใหม่; action ที่รออนุมัติเป็น action state ไม่ใช่ session state
+- เมื่อ connection ขาด Runner ต้องหยุด action ใหม่และ release input ที่ค้างทันที จากนั้น sync journal ก่อน reattach
+- Reconnect ใช้ session เดิมและตรวจ attempt, lease, fencing version, generation และ control revision ก่อนกลับ `running`
+- ถ้าไม่ทราบว่า side effect เกิดแล้วหรือไม่ ให้บันทึก `unknown` และห้าม replay อัตโนมัติ; ต้อง observe ใหม่หรือให้ผู้ใช้ตัดสินใจ
+- `stopping` ต้องหยุดรับ action, ยกเลิก action ที่ยังไม่เริ่ม และ release key/button ก่อนส่ง `session.stopped`
+- ทุก state transition มี event ที่ idempotent; Runner sequence กับ canonical job event sequence เป็นคนละค่า
+- การ retry ทาง transport ไม่เพิ่ม business attempt; มีเพียง guarded Control Plane transition ที่สร้าง attempt ใหม่ได้
 
 ## 8. Capability Model
 
-ก่อนรับงาน Runner ต้องประกาศ capability และ permission ที่มี Job ต้องระบุ required capabilities และ Runner ต้องปฏิเสธงานเมื่อ capability หรือ permission ไม่ครบ
+ก่อนรับงาน Runner ส่ง versioned capability snapshot ที่ผูกกับ `runnerId`, tenant profile, environment และ `connectionGeneration` ปัจจุบัน (ไม่ใช่ execution session) Job ระบุ required capability IDs; Control Plane และ Runner ตรวจ snapshot ID, revision, expiry และ permission ก่อน dispatch และก่อน action จริง
 
 ```json
 {
-  "platform": "windows|macos|linux",
-  "runner_version": "semver",
+  "schemaVersion": "runner-capability.v1",
+  "runnerId": "run_01...",
+  "profileId": "rprof_01...",
+  "tenantId": "tenant_01...",
+  "environment": "development",
+  "controlPlaneOrigin": "https://aimarkethubs.com",
+  "connectionGeneration": 1,
+  "runnerVersion": "1.0.0",
+  "platform": { "os": "linux", "osVersion": "...", "displayServer": "x11" },
+  "capabilitySnapshotId": "caps_01...",
+  "revision": 1,
+  "observedAt": "2026-12-17T00:00:00Z",
+  "expiresAt": "2026-12-17T00:05:00Z",
   "capabilities": [
-    "screen.observe",
-    "window.inspect",
-    "input.pointer",
-    "input.keyboard",
-    "browser.control",
-    "terminal.control",
-    "mcp.client",
-    "voice.input",
-    "overlay.confirm"
-  ],
-  "permissions": {
-    "screen_recording": true,
-    "accessibility": true,
-    "microphone": false
-  }
+    { "id": "screen.observe", "version": "1", "state": "available", "permission": "granted", "scope": "active_window" },
+    { "id": "window.inspect", "version": "1", "state": "available", "permission": "granted", "scope": "active_window" },
+    { "id": "input.pointer", "version": "1", "state": "available", "permission": "granted", "scope": "active_window" },
+    { "id": "input.keyboard", "version": "1", "state": "available", "permission": "granted", "scope": "active_window" },
+    { "id": "overlay.confirm", "version": "1", "state": "available", "permission": "granted", "scope": "local" }
+  ]
 }
 ```
+
+`state` ใช้ `available|unavailable`; `permission` ใช้ `granted|denied|not_requested|unsupported` ค่า capability ที่ไม่ probe จริงหรือ permission ไม่ครบต้องไม่ประกาศเป็น `available` การเปลี่ยน tenant, origin, OS permission หรือ runner binary ต้องสร้าง snapshot revision ใหม่
 
 ## 9. Canonical Action Contract
 
-ทุก action ต้องใช้ schema กลางเดียวกัน:
+ทุก ActionProposal ใช้ schema versioned เดียวกัน; Control Plane เป็นผู้ประเมิน risk, จัดการ approval และแนบ ActionGrant ให้ command หลังอนุมัติเท่านั้น Field `riskClass` และ `requiresApproval` ห้ามมาจาก model, Runner หรือ client
 
 ```json
 {
-  "action_id": "act_01...",
-  "session_id": "ses_01...",
-  "type": "observe|click|type|scroll|keypress|wait|focus_window|upload|confirm|stop",
-  "risk_class": "read|reversible|external_side_effect|destructive",
+  "schemaVersion": "runner-action.v1",
+  "actionId": "act_01...",
+  "tenantId": "tenant_01...",
+  "runnerId": "run_01...",
+  "jobId": "wj_01...",
+  "attemptId": "wja_01...",
+  "sessionId": "ses_01...",
+  "generation": 1,
+  "actionSequence": 1,
+  "idempotencyKey": "act-idem-01",
+  "type": "click",
   "target": {
-    "window_id": "optional",
-    "x": 0,
-    "y": 0,
-    "semantic_hint": "optional"
+    "windowId": "win_01...",
+    "observationId": "obs_01...",
+    "screenRevision": 3,
+    "elementRef": "element_01..."
   },
-  "screen_revision": "rev_123",
-  "requires_approval": true,
-  "idempotency_key": "..."
+  "payload": { "button": "left" },
+  "expiresAt": "2026-12-17T00:00:05Z"
 }
 ```
 
-Runner ต้องตรวจ `screen_revision` ก่อน click/type ที่อาศัยพิกัด หาก revision ไม่ตรงเพราะหน้าจอเปลี่ยน ต้องหยุดและ observe ใหม่แทนการใช้พิกัดเดิม
+`type` เป็น enum ไม่ใช่ union string; payload ต้องผ่าน strict schema แยกตาม action:
+
+| Action | Payload สำหรับ MVP |
+| --- | --- |
+| `observe` | `surface: active_window`; full display ต้องมี user selection และ grant |
+| `focus_window` | `target.windowId` ที่อยู่ใน observation ปัจจุบัน |
+| `click` | `button: left|right`; target เป็น `elementRef` หรือ observation-bound point |
+| `type` | `text` ไม่เกิน 8 KiB; ส่งใน memory เท่านั้นและห้ามเขียนลง journal/log |
+| `scroll` | `deltaX`, `deltaY` ที่มีขอบเขต; target ต้องผูกกับ observation |
+| `keypress` | allowlisted key/chord; policy ประเมิน Enter/shortcut ตามผลกระทบ |
+| `wait` | `durationMs` ตั้งแต่ 0 ถึง 5,000 |
+| `pause`, `resume`, `stop` | ไม่มี payload เพิ่มเติม |
+
+Unknown field, enum หรือ payload ที่เกินขอบเขตต้องถูก reject ก่อน action
+
+`observe` ใช้ `target: null` และ capture surface ตาม `payload.surface`; action อื่นต้องอ้าง observation ล่าสุดและ active window และต้องระบุ `elementRef` หรือ `point` อย่างใดอย่างหนึ่งเท่านั้น; `point` เป็นพิกัด normalized 0..1 ภายใน `coordinateSpace` ที่ระบุ ไม่รับพิกัด desktop แบบกำกวม `observationId` ระบุ capture เดียว และ `screenRevision` เป็น monotonic ต่อ execution session โดยเพิ่มเมื่อ active window, bounds, scale, permission state หรือ observed target content เปลี่ยน Action ที่ใช้พิกัดหมดอายุหลัง 2 วินาที; ก่อนส่ง input Runner ต้องตรวจ active window/bounds/scale และ target-region digest เทียบกับ observation ซ้ำ หากไม่ตรงหรือ revalidate ไม่ได้ให้ reject ด้วย `STALE_OBSERVATION` และ observe ใหม่ Action ที่ใช้ `elementRef` ต้อง resolve role/name/reference เดิมได้อีกครั้งก่อนทำ
+
+ทุก action มี stable `actionId`, monotonic per-execution-session `actionSequence` และ unique `idempotencyKey` การใช้ key เดิมกับ payload hash คนละค่าต้องตอบ `IDEMPOTENCY_CONFLICT` ก่อน input ใด ๆ Runner บันทึก action ID, grant ID, sequence, payload hash และ claim state ลง journal ก่อน side effect; ห้ามเก็บ typed text, frame bytes หรือ credential ใน journal/log ถ้า restart แล้วมี claim ที่ไม่มี completion ให้จบเป็น `unknown_outcome` และห้าม replay อัตโนมัติ
+
+`ActionGrant` เป็น contract แยกจาก proposal มี `grantId`, tenant/job/attempt/runner/session/generation binding, `actionId`, hash ของ canonical action payload, `policyRevision`, `expiresAt` และ nonce ใช้ได้ครั้งเดียว Runner ตรวจ grant และ local policy ก่อนทำ action; grant ไม่บรรจุ provider credential
 
 ## 10. Risk and Approval Policy
 
@@ -246,10 +376,14 @@ Runner ต้องตรวจ `screen_revision` ก่อน click/type ที
 
 กฎบังคับ:
 
-- Cloud approval ไม่แทน local confirmation สำหรับ destructive action
-- ผู้ใช้ขยับ mouse หรือกด keyboard จริงต้องทำให้ Runner pause ได้
-- Double-Esc หรือปุ่ม Stop ต้องหยุด action ที่กำลังทำงาน
-- MCP หรือ model ห้าม bypass local confirmation
+- Risk classification มาจาก Control Plane policy โดยพิจารณา action, target surface และผลกระทบ; ค่า risk ที่ส่งมาจาก model/client ถูกละทิ้ง
+- Action ที่จัดชั้นไม่ได้หรือไม่มี policy revision ที่ใช้งานได้ต้องถูกปฏิเสธ
+- `external_side_effect` ต้องมี authenticated human approval และ one-time ActionGrant ที่ผูกกับ exact action hash
+- `destructive` ต้องมี Control Plane approval และ local confirmation แบบ physical/local ทุกครั้ง
+- Local policy ปฏิเสธได้เสมอและห้ามลดระดับความเสี่ยงที่ Control Plane กำหนด
+- Approval ผูก tenant, Job, Attempt, Runner, session generation, action hash และ expiry; แก้ payload, target หรือ observation แล้ว grant ใช้ไม่ได้
+- การกดปุ่มจริงหรือเปลี่ยน active window ระหว่าง action ทำให้ pause ได้ หาก OS adapter แยก physical input จาก synthetic input ไม่ได้ ต้องใช้ global pause shortcut และห้ามอ้าง capability สำหรับ physical takeover
+- Global Stop ต้องหยุด action ที่กำลังทำงานโดยไม่รอ model/network; Double-Esc เป็น shortcut เสริม
 - ต้องมี dry-run mode สำหรับทดสอบ policy
 
 ## 11. Event and Receipt Requirements
@@ -261,6 +395,8 @@ runner.registered
 runner.heartbeat
 session.created
 session.connected
+session.disconnected
+session.recovering
 session.paused
 session.resumed
 screen.observed
@@ -271,41 +407,96 @@ action.rejected
 action.started
 action.completed
 action.failed
+action.unknown_outcome
 session.stopped
 session.completed
 artifact.created
 receipt.issued
 ```
 
-ทุก event ต้องมี:
+Event ใช้ `runner-event.v1` และมี envelope ดังนี้:
 
-- `event_id`
-- `tenant_id`
-- `runner_id`
-- `mission_id`
-- `job_id`
-- `attempt_id`
-- `session_id`
-- `event_type`
-- `occurred_at`
-- `sequence`
-- `payload_version`
-- `correlation_id`
+```json
+{
+  "schemaVersion": "runner-event.v1",
+  "eventId": "evt_01...",
+  "tenantId": "tenant_01...",
+  "runnerId": "run_01...",
+  "eventType": "action.completed",
+  "occurredAt": "2026-12-17T00:00:00Z",
+  "runnerSequence": 42,
+  "correlationId": "corr_01...",
+  "missionId": "mission_01...",
+  "jobId": "wj_01...",
+  "attemptId": "wja_01...",
+  "sessionId": "ses_01...",
+  "payload": {}
+}
+```
 
-Receipt ต้องสรุปว่าเกิดอะไรขึ้น, action ใดสำเร็จ, action ใดถูกปฏิเสธ, artifact อยู่ที่ใด และมี approval ใดเกี่ยวข้อง
+`tenantId`, `runnerId`, `eventId`, `eventType`, `occurredAt`, `runnerSequence` และ `correlationId` จำเป็นทุก event; Mission/Job/Attempt/Session เป็น nullable เฉพาะ enrollment/runner lifecycle event ส่วน event ที่เกี่ยวกับ session/action ต้องระบุ `jobId`, `attemptId` และ `sessionId` ให้ครบ
+
+`runnerSequence` จัดสรรจาก local durable journal ต่อ Runner profile และคง event ID/idempotency key เดิมเมื่อ retry; Control Plane เป็นผู้จัดสรร canonical `jobEventSequence` ภายใต้ transaction ของ `worker_jobs` ห้ามใช้ timestamp, WSS cursor หรือ runner sequence แทน job event sequence WSS ACK เป็น transport ACK; event ถือว่ารับแล้วเมื่อ canonical event write สำเร็จหรือเป็น duplicate ที่ตรงกันเท่านั้น
+
+Receipt ต้องสรุปว่าเกิดอะไรขึ้น, action ใดสำเร็จ/ถูกปฏิเสธ/ไม่ทราบผล, artifact อยู่ที่ใด และมี approval ใดเกี่ยวข้อง Error ใช้ typed safe code; ห้ามส่ง raw stack, screen bytes, token, prompt หรือ secret ใน event
+
+Receipt ใช้ `runner-receipt.v1` และเป็น execution evidence จาก Runner ไม่ใช่การเปลี่ยน Job เป็นสำเร็จด้วยตัวเอง:
+
+```json
+{
+  "schemaVersion": "runner-receipt.v1",
+  "receiptId": "rcpt_01...",
+  "eventId": "evt_01...",
+  "commandId": "cmd_01...",
+  "tenantId": "tenant_01...",
+  "jobId": "wj_01...",
+  "attemptId": "wja_01...",
+  "runnerId": "run_01...",
+  "sessionId": "ses_01...",
+  "runnerSequence": 42,
+  "eventType": "action.completed",
+  "observedAt": "2026-12-17T00:00:00Z",
+  "status": "succeeded",
+  "resultRef": null,
+  "evidenceRefs": [],
+  "errorCode": null,
+  "correlationId": "corr_01..."
+}
+```
+
+Control Plane ตรวจ binding, sequence, idempotency และ Job-specific result/evidence policy ก่อนเปลี่ยน canonical Job status; งานที่ต้อง independent verification จะยังไม่เป็น `succeeded` จาก Runner receipt เพียงอย่างเดียว
+
+Fields ขั้นต่ำที่ต้องมีใน event envelope:
+
+- `eventId`
+- `tenantId`
+- `runnerId`
+- `eventType`
+- `occurredAt`
+- `runnerSequence`
+- `correlationId`
+- `missionId`, `jobId`, `attemptId`, `sessionId` ตามเงื่อนไข scope ข้างต้น
+- `payload` ที่ผ่าน schema version และ redaction
 
 ## 12. Security and Privacy
 
-- Runner credential ต้อง short-lived และ rotate ได้
+- Enrollment สร้าง device signing key ใน OS credential store; ถ้าไม่มี secure store ให้หยุด enrollment แทนการบันทึก private key/token แบบ plaintext
+- Pairing ต้องอนุมัติโดยผู้ใช้ที่ authenticate กับ tenant แล้ว; access credential อายุ 15 นาที และ refresh credential อายุสูงสุด 30 วันแบบ rotate-on-use; ทั้งคู่ผูกกับ tenant, Runner profile, device key, environment/origin และ scope และ revoke ได้; refresh credential เก็บใน OS credential store
+- Runner ใช้ proof-of-possession สำหรับ WSS/HTTPS; ห้ามส่ง credential ใน URL, command line, event journal หรือ diagnostic log
+- `environment` ใช้ `development|production` เป็นค่าแยกที่กำหนดชัดเจน ไม่อนุมานจาก `NODE_ENV`; resolve ไปยัง allowlisted origin เท่านั้น (`aimarkethubs.com` สำหรับ test, `smartsihub.com` สำหรับ production); origin ที่มากับ remote command เปลี่ยน target ไม่ได้ และ credential ข้าม environment ใช้ไม่ได้
+- WSS ต้อง re-authenticate ก่อน access credential หมดอายุ; หากต่ออายุไม่ได้ให้ปิด channel, pause session และ release input
 - ห้ามเก็บ provider secret แบบถาวรใน client log
-- แยก tenant context ในทุก request
-- ส่ง screen frame เท่าที่จำเป็นและตาม policy
-- มี private mode สำหรับไม่ส่ง frame ของหน้าต่างที่กำหนด
+- หนึ่ง Runner installation รองรับหลาย tenant ผ่าน profile แยก credential, journal และ Runner identity; MVP อนุญาต session ที่ active ได้หนึ่ง tenant profile ต่อ process เท่านั้น การทำงานพร้อมกันหลาย tenant ต้องแยก process/credential store และเพิ่ม ADR
+- แยก tenant context ในทุก command, grant, event และ artifact; ตรวจ binding ซ้ำใน Control Plane และ Runner
+- Active window เป็นค่าเริ่มต้น; full display ต้องให้ผู้ใช้เลือกและยินยอมใน session นั้น
+- Frame ใช้ observe-on-demand และอยู่ใน memory เท่าที่จำเป็น; raw frame ไม่ persist หรือส่งเข้า event โดยค่าเริ่มต้น
+- มี private mode/blocklist สำหรับหน้าต่างหรือ application ที่ห้าม capture; application ที่ไม่สามารถป้องกัน sensitive field ได้ต้องปิดการ capture หรือขอผู้ใช้ยืนยันก่อน
+- Action text อาจมีข้อมูลผู้ใช้; เก็บ/ส่งเฉพาะที่จำเป็นต่อ canonical Job execution, จำกัดสิทธิ์ตาม tenant และห้ามทำซ้ำใน event, metrics, diagnostic log หรือ local journal; journal เก็บ hash กับ safe metadata เท่านั้น
 - ไม่เก็บ raw audio หรือ screen recording เป็นค่าเริ่มต้น
 - redact secret, token, password และ personal data ก่อนทำ event log
-- Artifact ต้องมี owner, retention และ access policy
+- Artifact ต้องมี owner/tenant, checksum, content type, retention และ access policy; Frame ที่ผู้ใช้เลือกบันทึกเป็น artifact ต้องแสดง consent และ retention ก่อนบันทึก
 - ทุก privileged action ต้องมี audit trail
-- Runner update ต้องตรวจลายเซ็นหรือ checksum ก่อนติดตั้งใน production
+- Runner update ต้องตรวจลายเซ็นและ checksum ก่อนติดตั้งทุก environment; update ที่ตรวจไม่ผ่านต้องหยุดติดตั้ง
 
 ## 13. Repository Boundary
 
@@ -313,20 +504,23 @@ Receipt ต้องสรุปว่าเกิดอะไรขึ้น, a
 
 ```text
 smartsihub-runner/
+├── Cargo.toml                    # Rust workspace
 ├── apps/
-│   ├── desktop-runner/
-│   └── runner-cli/
-├── crates-or-packages/
+│   ├── desktop-runner/            # Tauri v2 shell
+│   └── runner-cli/                # enroll/status/drain/recovery only
+├── crates/
+│   ├── protocol/
 │   ├── runner-core/
-│   ├── screen-adapter/
-│   ├── input-adapter/
 │   ├── local-policy/
-│   ├── approval-overlay/
-│   ├── model-adapters/
-│   └── protocol/
+│   ├── event-journal/
+│   ├── control-transport/
+│   └── platform/
+│       ├── windows/
+│       ├── macos/
+│       └── linux/
 ├── platform-adapters/
 │   ├── smartsihub/
-│   └── legacy/
+│   └── smartaihub-legacy/         # optional, compatibility only
 ├── schemas/
 ├── tests/
 └── docs/
@@ -340,10 +534,11 @@ smartsihub-platform/
 ├── services/
 │   ├── runner-registry/
 │   ├── runner-gateway/
-│   ├── job-service/
+│   ├── job-control-api/           # facade over canonical worker_jobs/outbox
 │   ├── mission-service/
 │   ├── approval-service/
-│   └── artifact-service/
+│   ├── artifact-service/
+│   └── agent-runtime-python/      # OpenAI Agents API; proposal only
 ├── packages/
 │   ├── contracts/
 │   ├── events/
@@ -351,110 +546,111 @@ smartsihub-platform/
 └── docs/specs/smartsihub/
 ```
 
-### 13.3 Legacy compatibility repository
+### 13.3 Legacy compatibility package
 
 ```text
-smartaihub-legacy-adapter/
-├── README.md
+smartsihub-platform/packages/adapters/smartaihub-legacy/
 ├── contracts/
 ├── translation/
 ├── tests/
 └── deprecation.md
 ```
 
-Legacy adapter เป็น integration boundary ไม่ใช่ที่เก็บ feature หลักของ Interactive Runner
+Legacy adapter อยู่ใน SmartSIHub repository/package namespace และเป็น integration boundary เท่านั้น; contract กับ migration/deprecation note ต้องแยกบันทึกใน `04-interfaces/` ไม่ใช่ที่เก็บ feature หลักของ Interactive Runner
 
 ## 14. Development Phases
 
 ### Phase 0 — Contract and boundary
 
-- สร้าง repository และ package namespace ของระบบใหม่
-- ทบทวนและอนุมัติ `SSIH-SPEC-001`
-- กำหนด Job, Attempt, Event, Runner และ Action contract
-- ระบุ legacy adapter boundary
-- เพิ่ม contract test ที่รันได้โดยไม่ต้องมี desktop จริง
+- สร้าง Rust workspace และ Tauri v2 shell ใน repository ใหม่
+- freeze `runner-capability.v1`, `runner-command.v1`, `runner-action.v1`, `runner-event.v1` และ `runner-receipt.v1` ตามสเปกนี้
+- ผูก job API กับ canonical `worker_jobs`, attempts, events และ outbox; ห้ามสร้าง runner job queue ซ้ำ
+- ระบุ tenant profile, grant binding, state transition และ transport contract
+- เพิ่ม schema/contract tests ที่รันได้โดยไม่ต้องมี desktop จริง
 
 ### Phase 1 — Runner foundation
 
-- Enrollment
-- Heartbeat
-- Capability discovery
-- Session lifecycle
-- Dispatch, acknowledge, cancel และ stop
-- Reconnect และ idempotency
+- Device-key enrollment และ tenant profile isolation
+- Heartbeat และ capability snapshot ที่มี revision/expiry
+- Session projection ที่ผูกกับ Job attempt, lease/fencing และ control revision
+- WSS dispatch/cancel/pause/resume พร้อม HTTPS durable fallback
+- Durable event journal, ACK หลัง canonical write, duplicate/out-of-order handling
+- Reconnect และ `unknown_outcome` โดยไม่ replay action อัตโนมัติ
 
 ### Phase 2 — Safe observation
 
-- Screen observe แบบ on-demand
-- Active window inspection
-- Permission diagnostics
-- Screen revision
-- Frame metadata และ privacy mode
+- Active-window observe แบบ on-demand และ full-display เฉพาะเมื่อผู้ใช้เลือก
+- Window identity, bounds, scale, permission diagnostics และ stable observation ID
+- Stale-observation guard สำหรับ element และ coordinate target
+- Frame metadata/privacy mode; raw frame ไม่ persist โดยค่าเริ่มต้น
 
 ### Phase 3 — Controlled actions
 
-- Pointer และ keyboard action
-- Stale-screen guard
-- Local policy
-- Approval overlay
-- Physical takeover
-- Kill switch
+- MVP action allowlist: click, type, scroll, keypress, wait, focus, pause, resume และ stop
+- Server-side risk classification, exact-action grant และ local policy check ซ้ำ
+- Approval overlay สำหรับ external side effect และ destructive action
+- Physical takeover เมื่อ OS adapter ตรวจได้; global pause shortcut เป็น fallback ที่ต้องมี
+- Local Stop และ held-input release โดยไม่พึ่ง network/model
 
 ### Phase 4 — Mission Control integration
 
 - Live event stream
 - Action timeline
 - Approval panel
-- Latest frame
+- Latest frame แบบ on-demand และไม่ persist โดยค่าเริ่มต้น
 - Receipt และ artifact
-- Renderer-only replay
+- Renderer-only replay จาก event/artifact ที่ได้รับอนุญาต
 
 ### Phase 5 — Model and harness adapters
 
-- MCP adapter
-- Codex adapter
-- OpenAI-compatible adapter
-- Gemini หรือ realtime adapter อื่น
-- Local model adapter
+- OpenAI Agents API ผ่าน backend Python runtime เป็น planner แรก; ส่งได้เพียง ActionProposal
+- MCP ผ่าน Control Plane adapter และไม่สามารถเรียก native input โดยตรง
+- Codex/Claude Code และ external workers เชื่อมแบบ direct adapter ตาม contract เดียวกัน
+- Gemini/OpenAI-compatible/local model ใช้ provider/runtime adapter หลังผ่าน model policy และ tenant credential flow
+- Runner core ไม่โหลด model SDK, provider token หรือ agent loop
 
 ### Phase 6 — Voice and continuous collaboration
 
-- Voice input
-- Interruptible realtime session
-- Spoken response
-- Overlay annotation
-- Cost และ usage accounting
+- Voice input และ realtime audio เป็น capability เพิ่มเติมที่ปิดไว้โดยค่าเริ่มต้น
+- กำหนด consent, retention, interruption และ usage contract ก่อนเปิด capability
+- บันทึก ADR ก่อนเริ่ม Phase 6
 
 ## 15. Acceptance Criteria for MVP
 
 MVP จะถือว่าผ่านเมื่อ:
 
 - Runner ใหม่ enroll กับ SmartSIHub Control Plane ผ่าน endpoint ของ environment ที่กำหนด โดยไม่ใช้ credential ของ legacy
-- Control Plane เห็น online/offline และ capability ของ Runner
-- Mission หนึ่งผูกกับ Job, Attempt และ Session ได้ครบ
-- ส่ง observe job ไปยัง Runner และรับ frame metadata กลับได้
-- ส่ง click หรือ type action ที่เป็น reversible ได้
-- Action ที่เป็น external side effect ถูก pause เพื่อ approval
-- ผู้ใช้หยุดงานจาก local Stop หรือ double-Esc ได้
-- การ stop ปล่อย input ที่ค้างทั้งหมด
-- Event มี cursor, sequence และ correlation ครบ
-- Reconnect ไม่สร้าง action ซ้ำ
+- Runner installation รองรับหลาย tenant ผ่าน profile แยก; MVP ไม่เปิด active session พร้อมกันข้าม tenant
+- Control Plane เห็น online/offline และ capability snapshot ที่มี revision, expiry และ permission จริง
+- Mission อ้าง canonical `worker_jobs.id`; attempt/session เชื่อมกับ canonical attempt และ lease/fencing
+- ทุก detached/long-running Job ถูกบันทึกพร้อม outbox intent ก่อน dispatch และไม่สร้าง job status authority ชุดที่สอง
+- observe active window ทำงาน on-demand; raw frame ไม่ถูกเก็บถาวรโดย default
+- click/type/scroll/keypress ผ่าน action schema, observation freshness check, server policy และ local policy
+- Action ที่เป็น external side effect ต้องมี authenticated approval และ exact one-time grant; destructive action ต้องยืนยันในเครื่องด้วย
+- ผู้ใช้หยุดงานด้วย local Stop/global shortcut โดยไม่พึ่ง network/model และการ stop ปล่อย input ที่ค้างทั้งหมด
+- Event มี schema version, runner sequence, event ID และ correlation; canonical job event sequence จัดสรรโดย Control Plane
+- Canonical event ถูก durable write ก่อน ACK; duplicate event เป็น idempotent และ out-of-order event ถูกปฏิเสธ
+- Reconnect ไม่เพิ่ม business attempt และ action ที่ผลลัพธ์ไม่ทราบไม่ถูก replay อัตโนมัติ
 - Receipt ระบุผลลัพธ์และ artifact ได้
 - Tenant A ไม่สามารถอ่าน session หรือ artifact ของ tenant B ได้
+- ปิด/revoke tenant profile แล้ว credential และ active session ของ profile นั้นใช้ต่อไม่ได้
+- Runner update ตรวจ signature/checksum และไม่มี dependency ที่ต้องใช้ `smartaihub.app`
 - Legacy adapter ไม่จำเป็นต่อการทำงานของระบบใหม่
 
 ## 16. Testing Requirements
 
 - Contract tests สำหรับทุก public schema
 - Unit tests สำหรับ state transition และ risk classification
-- Property tests สำหรับ idempotency และ duplicate event
+- Property tests สำหรับ action idempotency, duplicate event และ command fencing
 - Integration tests ระหว่าง Control Plane กับ fake Runner
 - Desktop tests บน Windows, macOS และ Linux ตาม capability ที่ประกาศ
-- Kill-switch tests ระหว่าง click, type, drag และ upload
-- Approval bypass tests ผ่าน MCP และ malformed payload
-- Reconnect tests ระหว่าง action และหลัง network interruption
+- Kill-switch tests ระหว่าง click, type, scroll และ keypress
+- Approval bypass/tamper tests ผ่าน MCP, malformed payload, stale grant และเปลี่ยน action hash
+- Reconnect tests ก่อน action, ระหว่าง action และหลัง network interruption; ambiguous result ต้องเป็น `unknown_outcome`
+- Physical takeover tests เมื่อ OS adapter ประกาศ capability; global pause/stop shortcut tests บนทุก platform ที่รองรับ
 - Privacy tests สำหรับ password field, private window และ secret redaction
-- Security tests สำหรับ cross-tenant access และ expired credential
+- Security tests สำหรับ cross-tenant profile/session, expired/revoked credential และ control-plane origin mismatch
+- Artifact grant tests สำหรับ wrong tenant, wrong content type/size, expired URL และ checksum mismatch
 
 ## 17. Observability
 
@@ -478,13 +674,13 @@ MVP จะถือว่าผ่านเมื่อ:
 
 งานใน scope นี้จะเสร็จเมื่อ:
 
-1. Code อยู่ใน repository ของระบบใหม่หรือ `smartsihub-runner` เท่านั้น
-2. มี test และ contract version ครบ
-3. มี migration หรือ adapter note หากเกี่ยวข้องกับ legacy
-4. มี audit event และ receipt
-5. ผ่าน cross-tenant security test
-6. ผ่าน stop, pause, approval และ reconnect test
-7. มี runbook สำหรับติดตั้งและถอน Runner
+1. Code อยู่ใน `smartsihub-runner`/`smartsihub-platform` เท่านั้น
+2. มี `runner-capability.v1`, `runner-command.v1`, `runner-action.v1`, `runner-event.v1` และ `runner-receipt.v1` พร้อม contract tests
+3. `worker_jobs`/attempts/events/outbox เป็น job lifecycle authority เดียว
+4. มี audit events, idempotent receipt และ artifact metadata ที่ tenant-bound
+5. ผ่าน cross-tenant profile/session/artifact security tests
+6. ผ่าน stop, pause, stale observation, approval, fencing และ reconnect tests
+7. มี runbook สำหรับ enroll, revoke, upgrade, rollback, install และ uninstall Runner
 8. ไม่มี dependency ที่ต้องใช้ `smartaihub.app` เพื่อให้ระบบใหม่ทำงาน
 
 ## 19. Implementation Backlog
@@ -493,31 +689,38 @@ MVP จะถือว่าผ่านเมื่อ:
 
 | รหัส | งาน |
 | --- | --- |
-| `SSIH-RUN-001` | สร้าง repository ของ Runner และ protocol package |
-| `SSIH-RUN-002` | กำหนด runner node และ capability contract |
-| `SSIH-RUN-003` | Implement enrollment และ heartbeat |
-| `SSIH-RUN-004` | Implement mission-bound execution session |
-| `SSIH-RUN-005` | Implement dispatch, acknowledge, cancel และ stop |
-| `SSIH-RUN-006` | Implement on-demand screen observation |
-| `SSIH-RUN-007` | Implement action schema และ stale-screen guard |
-| `SSIH-RUN-008` | Implement local policy และ approval overlay |
-| `SSIH-RUN-009` | Stream canonical events ไปยัง SmartSIHub |
-| `SSIH-RUN-010` | จัดเก็บ artifacts และออก receipt |
-| `SSIH-RUN-011` | เพิ่ม Interactive Runner view ใน Mission Control |
-| `SSIH-RUN-012` | เพิ่ม legacy adapter เมื่อจำเป็นต่อ compatibility test เท่านั้น |
+| `SSIH-RUN-001` | สร้าง Rust workspace, Tauri v2 shell และ platform crate ใน repository ใหม่ |
+| `SSIH-RUN-002` | Freeze/schema-test capability, command, action, event และ receipt v1 |
+| `SSIH-RUN-003` | Implement device-key enrollment, tenant profile และ revoke |
+| `SSIH-RUN-004` | Implement canonical `worker_jobs`/outbox adapter, attempt binding และ fencing |
+| `SSIH-RUN-005` | Implement WSS control channel, HTTPS fallback และ durable event journal |
+| `SSIH-RUN-006` | Implement capability discovery และ active-window observation แบบ privacy-first |
+| `SSIH-RUN-007` | Implement action claim, idempotency, freshness guard และ unknown-outcome recovery |
+| `SSIH-RUN-008` | Implement server risk policy, one-time ActionGrant และ local approval overlay |
+| `SSIH-RUN-009` | Implement native click/type/scroll/keypress และ local Stop บน OS ที่ประกาศ capability |
+| `SSIH-RUN-010` | Implement tenant-scoped artifact grant, upload และ receipt projection |
+| `SSIH-RUN-011` | เพิ่ม Mission Control timeline, approval panel และ on-demand latest-frame view |
+| `SSIH-RUN-012` | ต่อ OpenAI Agents API backend เป็น planner; Runner รับเฉพาะ approved action command |
+| `SSIH-RUN-013` | เพิ่ม external worker/MCP adapters หลัง MVP ผ่าน contract เดียวกัน |
 
-## 20. Open Decisions
+## 20. Resolved Implementation Decisions
 
-ก่อนเริ่ม Phase 3 ต้องตัดสินใจ:
+| ประเด็น | ข้อสรุปสำหรับ implementation |
+| --- | --- |
+| Native runtime | Rust workspace แยก core/policy/protocol/transport/platform adapters และใช้ Tauri v2 เป็น desktop shell; CLI ใช้ enrollment/status/drain/recovery เท่านั้น |
+| Platform runtime | SmartSIHub Control Plane ใช้ Hono บน Workers; `aimarkethubs.com` เป็น test environment และ `smartsihub.com` เป็น production target แยก authority; WSS/Durable Object เก็บเฉพาะ live connection state, `worker_jobs`/outbox ยังเป็น durable authority |
+| Agent/model runtime | OpenAI Agents API บน Python backend เป็น planner แรก; Runner ไม่รัน agent loop หรือ provider SDK/token; external workers เชื่อมตรงผ่าน platform adapter |
+| Job authority | `worker_jobs` พร้อม attempt, event และ `worker_job_outbox` เป็น lifecycle authority เดียว; Mission/session เป็น projection/binding ไม่สร้าง queue หรือ retry state ซ้ำ |
+| Transport | Outbound WSS สำหรับ realtime control และ HTTPS สำหรับ enrollment, recovery, durable event sync และ artifact grant; ไม่มี inbound listener หรือ WebRTC ใน MVP |
+| Enrollment/auth | Device-key proof + authenticated tenant approval; credential แยก profile/environment และเก็บใน OS credential store; fail closed เมื่อ secure storage ใช้ไม่ได้ |
+| Tenant concurrency | หนึ่ง installation ใช้หลาย tenant profile ได้ แต่ MVP เปิด active session ได้ทีละ profile ต่อ process; simultaneous tenants ต้องแยก process และบันทึก ADR |
+| Screen privacy | Active window เป็น default; full display ต้อง opt-in ต่อ session; capture on-demand; raw frame ไม่ persist โดย default |
+| Approval | Control Plane จัด risk และออก one-time exact-action grant; local policy เช็คซ้ำ; destructive action ต้อง cloud approval และ local confirmation |
+| Policy ownership | Tenant policy เป็น baseline; local policy ทำให้เข้มขึ้นได้แต่ผ่อนลงไม่ได้; ผู้ใช้ต้องให้ OS permission ก่อน capability จะพร้อม |
+| Update | Signed release พร้อม checksum, staged verify และ user-approved install/restart; auto-update ปิดเป็นค่าเริ่มต้น |
+| Platform | Rust core รองรับ Windows/macOS/Linux; แต่ละ OS เปิด capability ได้หลัง native permission probe และ platform tests ผ่านเท่านั้น |
 
-- Native implementation จะใช้ Rust + Tauri หรือ Electron + native sidecar
-- Transport หลักจะใช้ WebSocket, WebRTC หรือ hybrid
-- Frame policy จะ capture full desktop หรือ active window เป็นค่าเริ่มต้น
-- Model adapter ใดจะเป็น provider แรก
-- Runner update จะใช้ signed release, auto-update หรือ manual approval
-- Tenant จะกำหนด local policy เองได้ระดับใด
-
-การตัดสินใจเหล่านี้ต้องบันทึกเป็น `SSIH-ADR-*` ใน `docs/specs/smartsihub/05-adr/` และห้ามแก้ย้อนหลังใน SPEC โดยไม่เพิ่ม version หรือ decision note
+ข้อสรุปเหล่านี้ปิดทางเลือกสำหรับ MVP เพื่อเริ่ม implementation ได้ หากต้องเปลี่ยนขอบเขตหรือ invariant ให้เพิ่ม `SSIH-ADR-*` ใน `docs/specs/smartsihub/05-adr/` และเพิ่ม version/decision note ใน SPEC ก่อนแก้ contract
 
 ## 21. Legacy Boundary
 

@@ -26,7 +26,7 @@
 
 | รหัส | เอกสาร | สถานะ | ขอบเขต |
 | --- | --- | --- | --- |
-| `SSIH-SPEC-001` | [Interactive Runner](03-runner/SSIH-SPEC-001-interactive-runner.md) | Proposed | Native Runner และ computer-use execution layer |
+| `SSIH-SPEC-001` | [Interactive Runner](03-runner/SSIH-SPEC-001-interactive-runner.md) | Implementation Ready · v1.1 | Native Runner และ computer-use execution layer |
 
 ## กฎการแยกจากระบบเดิม
 
