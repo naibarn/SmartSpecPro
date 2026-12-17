@@ -310,6 +310,7 @@ export function FacebookReelsPublishCard(props: {
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [reelDraftOverride, setReelDraftOverride] = useState<{ caption: string; hashtags: string[] } | null>(null);
   const scheduleMinimumMinutes = format === "reel" ? 30 : 10;
+  const scheduleDefaultLeadMinutes = format === "reel" ? 35 : scheduleMinimumMinutes;
   const readiness = trpc.marketplaceAutoReviewReels.readiness.useQuery({ runId: props.runId }, {
     retry: false,
     refetchInterval: query => /^(FINAL_VIDEO_NOT_READY|PRIVATE_RENDER_ARTIFACT_UNAVAILABLE):/.test(query.state.data?.reason ?? "") ? 5_000 : false,
@@ -539,13 +540,13 @@ export function FacebookReelsPublishCard(props: {
       return;
     }
 
-    const initialValue = scheduleAtRef.current || toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000));
+    const initialValue = scheduleAtRef.current || toLocalDateTimeValue(new Date(Date.now() + scheduleDefaultLeadMinutes * 60_000));
     const requestedAt = new Date(initialValue);
     if (!Number.isFinite(requestedAt.getTime())) return;
     if (!scheduleAtRef.current) setScheduleAt(initialValue);
     setScheduleManuallyEdited(false);
     setScheduleSuggestionInput({ pageId: schedulePageId, requestedAt: requestedAt.toISOString(), initialValue });
-  }, [format, pageId, reelTargetPlatform, scheduleEnabled, scheduleMinimumMinutes, schedulePageId]);
+  }, [format, pageId, reelTargetPlatform, scheduleDefaultLeadMinutes, scheduleEnabled, scheduleMinimumMinutes, schedulePageId]);
   useEffect(() => {
     const request = scheduleSuggestionInput;
     const result = activeScheduleSuggestion;
