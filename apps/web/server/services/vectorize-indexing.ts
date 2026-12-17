@@ -66,7 +66,7 @@ export async function indexDocument(params: {
   const namespace = vectorizeNamespaceForTenant(params.tenantId);
 
   for (let i = 0; i < chunks.length; i++) {
-    const embedding = await generateEmbedding(chunks[i]);
+    const embedding = await generateEmbedding(chunks[i], params.tenantId);
     vectors.push({
       id: toVectorizeSafeId(`${params.id}-chunk-${i}`),
       values: embedding,
@@ -109,7 +109,7 @@ export async function indexImage(params: {
   type?: string;
   metadata?: Record<string, string | number | boolean | undefined>;
 }): Promise<VectorizeMutationEvidence> {
-  const description = await generateImageDescription(params.imageUrl);
+  const description = await generateImageDescription(params.imageUrl, params.tenantId);
   return indexImageDescription({
     id: params.id,
     description,
@@ -131,7 +131,8 @@ export async function indexImageBuffer(params: {
   metadata?: Record<string, string | number | boolean | undefined>;
 }) {
   const description = await generateImageDescriptionFromBuffer(
-    params.imageBuffer
+    params.imageBuffer,
+    params.tenantId,
   );
   return indexImageDescription({
     id: params.id,
@@ -163,7 +164,7 @@ async function indexImageDescription(params: {
   ]
     .filter(Boolean)
     .join("\n");
-  const embedding = await generateEmbedding(searchableText);
+  const embedding = await generateEmbedding(searchableText, params.tenantId);
   const providerConfig = await getEffectiveVectorProviderConfig({
     tenantId: params.tenantId,
   });

@@ -74,7 +74,7 @@ export async function searchDocs(params: {
   if (!params.query) return [];
 
   try {
-    const queryEmbedding = await generateEmbedding(params.query);
+    const queryEmbedding = await generateEmbedding(params.query, params.tenantId);
 
     const filter: Record<string, string> = { tenantId: params.tenantId };
     if (params.type) filter.type = params.type;
@@ -126,7 +126,7 @@ export async function searchImages(params: {
   if (!params.query) return [];
 
   try {
-    const queryEmbedding = await generateEmbedding(params.query);
+    const queryEmbedding = await generateEmbedding(params.query, params.tenantId);
     const providerConfig = await getEffectiveVectorProviderConfig({
       tenantId: params.tenantId,
     });
@@ -181,9 +181,10 @@ export async function searchImagesByBuffer(params: {
 
   try {
     const description = await generateImageDescriptionFromBuffer(
-      params.imageBuffer
+      params.imageBuffer,
+      params.tenantId,
     );
-    const queryEmbedding = await generateEmbedding(description);
+    const queryEmbedding = await generateEmbedding(description, params.tenantId);
     const providerConfig = await getEffectiveVectorProviderConfig({
       tenantId: params.tenantId,
     });

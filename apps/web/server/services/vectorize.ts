@@ -6,6 +6,7 @@
  */
 
 import { VECTORIZE_EMBEDDING_DIMENSIONS } from "./vectorizeContract";
+import { getEffectiveVectorProviderConfig } from "./vectorProvider";
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5";
 const SPEC229_DENSE_EVAL_MODEL = "@cf/baai/bge-m3";
@@ -13,16 +14,29 @@ const VISION_MODEL = "@cf/llava-hf/llava-1.5-7b-hf";
 const CHUNK_SIZE = 2000; // ~500 tokens
 const CHUNK_OVERLAP = 200;
 
-function getWorkersAiUrl(model: string, accountIdOverride?: string): string {
-  const accountId = accountIdOverride || process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CF_ACCOUNT_ID;
+type WorkersAiCredentials = { accountId: string; apiKey: string };
+
+function getWorkersAiUrl(model: string, accountId: string): string {
   if (!accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID not set");
   return `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
 }
 
-function getApiKey(apiKeyOverride?: string): string {
-  const key = apiKeyOverride || process.env.CLOUDFLARE_AI_API_KEY;
-  if (!key) throw new Error("CLOUDFLARE_AI_API_KEY not set");
-  return key;
+async function getWorkersAiCredentials(tenantId?: string): Promise<WorkersAiCredentials> {
+  const envAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
+    || process.env.CF_ACCOUNT_ID?.trim();
+  const envApiKey = process.env.CLOUDFLARE_AI_API_KEY?.trim();
+  if (envAccountId && envApiKey) {
+    return { accountId: envAccountId, apiKey: envApiKey };
+  }
+
+  const config = await getEffectiveVectorProviderConfig(
+    tenantId ? { tenantId } : undefined,
+  );
+  const accountId = envAccountId || config.vectorizeAccountId?.trim();
+  const apiKey = envApiKey || config.vectorizeApiToken?.trim();
+  if (!accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID not set");
+  if (!apiKey) throw new Error("CLOUDFLARE_AI_API_KEY not set");
+  return { accountId, apiKey };
 }
 
 /**
@@ -43,8 +57,8 @@ export function chunkDocument(text: string): string[] {
 /**
  * Generate a 768-dimension embedding vector from text using Workers AI.
  */
-export async function generateEmbedding(text: string): Promise<number[]> {
-  return generateEmbeddingForProfile(text, EMBEDDING_MODEL, VECTORIZE_EMBEDDING_DIMENSIONS);
+export async function generateEmbedding(text: string, tenantId?: string): Promise<number[]> {
+  return generateEmbeddingForProfile(text, EMBEDDING_MODEL, VECTORIZE_EMBEDDING_DIMENSIONS, tenantId);
 }
 
 /**
@@ -74,8 +88,9 @@ async function generateEmbeddingForProfile(
   text: string,
   model: string,
   dimensions: number,
+  tenantId?: string,
 ): Promise<number[]> {
-  const [vector] = await generateEmbeddingBatchForProfile([text], model, dimensions);
+  const [vector] = await generateEmbeddingBatchForProfile([text], model, dimensions, undefined, tenantId);
   return vector;
 }
 
@@ -83,12 +98,14 @@ async function generateEmbeddingBatchForProfile(
   texts: string[],
   model: string,
   dimensions: number,
-  credentials?: { accountId: string; apiKey: string },
+  credentials?: WorkersAiCredentials,
+  tenantId?: string,
 ): Promise<number[][]> {
-  const response = await fetch(getWorkersAiUrl(model, credentials?.accountId), {
+  const resolvedCredentials = credentials ?? await getWorkersAiCredentials(tenantId);
+  const response = await fetch(getWorkersAiUrl(model, resolvedCredentials.accountId), {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${getApiKey(credentials?.apiKey)}`,
+      Authorization: `Bearer ${resolvedCredentials.apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ text: texts }),
@@ -125,6 +142,7 @@ async function generateEmbeddingBatchForProfile(
  */
 export async function generateImageDescription(
   imageUrl: string,
+  tenantId?: string,
 ): Promise<string> {
   // Fetch image bytes
   const imgResponse = await fetch(imageUrl);
@@ -134,10 +152,11 @@ export async function generateImageDescription(
   const imageBuffer = await imgResponse.arrayBuffer();
 
   // Call vision model
-  const response = await fetch(getWorkersAiUrl(VISION_MODEL), {
+  const credentials = await getWorkersAiCredentials(tenantId);
+  const response = await fetch(getWorkersAiUrl(VISION_MODEL, credentials.accountId), {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${getApiKey()}`,
+      Authorization: `Bearer ${credentials.apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -164,20 +183,22 @@ export async function generateImageDescription(
 
 export async function generateImageDescriptionFromBuffer(
   imageBuffer: Buffer | Uint8Array,
+  tenantId?: string,
 ): Promise<string> {
   const bytes = imageBuffer instanceof Uint8Array
     ? imageBuffer
     : new Uint8Array(imageBuffer);
+  const credentials = await getWorkersAiCredentials(tenantId);
 
-  const response = await fetch(getWorkersAiUrl(VISION_MODEL), {
+  const response = await fetch(getWorkersAiUrl(VISION_MODEL, credentials.accountId), {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${getApiKey()}`,
+      Authorization: `Bearer ${credentials.apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
       image: Array.from(bytes),
-      prompt: "Describe this product image in 1-2 sentences for visual search.",
+      prompt: "For product matching, describe the visible product itself: package shape, dominant colors, container type, label text or brand if readable, and product type. Ignore people, rooms, counters, and other background details. If the product is small, focus on its visible packaging. Use one concise sentence.",
     }),
   });
 

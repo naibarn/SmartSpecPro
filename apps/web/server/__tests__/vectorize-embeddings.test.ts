@@ -6,6 +6,12 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 // Mock the global fetch
 const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
+const { mockGetEffectiveVectorProviderConfig } = vi.hoisted(() => ({
+  mockGetEffectiveVectorProviderConfig: vi.fn(),
+}));
+vi.mock("../services/vectorProvider", () => ({
+  getEffectiveVectorProviderConfig: mockGetEffectiveVectorProviderConfig,
+}));
 
 // Mock environment
 vi.stubEnv("CLOUDFLARE_AI_API_KEY", "test-api-key");
@@ -14,6 +20,10 @@ vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "test-account-id");
 // Mock fetch for Workers AI API calls
 beforeEach(() => {
   vi.clearAllMocks();
+  mockGetEffectiveVectorProviderConfig.mockReset();
+  vi.stubEnv("CLOUDFLARE_AI_API_KEY", "test-api-key");
+  vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "test-account-id");
+  vi.stubEnv("CF_ACCOUNT_ID", "");
 });
 
 // Import after mocks
@@ -21,6 +31,7 @@ const {
   chunkDocument,
   generateEmbedding,
   generateImageDescription,
+  generateImageDescriptionFromBuffer,
   generateSpec229DenseEvaluationEmbedding,
   generateSpec229DenseEvaluationEmbeddings,
 } =
@@ -130,6 +141,54 @@ describe("Embedding Generation", () => {
     expect(desc.length).toBeGreaterThan(0);
   });
 
+  it("uses the stored Vectorize account and token when runtime AI env vars are absent", async () => {
+    vi.stubEnv("CLOUDFLARE_AI_API_KEY", "");
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "");
+    vi.stubEnv("CF_ACCOUNT_ID", "");
+    mockGetEffectiveVectorProviderConfig.mockResolvedValue({
+      vectorizeAccountId: "stored-account-id",
+      vectorizeApiToken: "stored-vectorize-token",
+    });
+    mockFetch
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ result: { description: "Pink bottle of body wash" }, success: true }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ result: { data: [Array(768).fill(0.1)] }, success: true }),
+      });
+
+    const description = await generateImageDescriptionFromBuffer(
+      Buffer.from("image-bytes"),
+      "tenant-1",
+    );
+
+    expect(description).toBe("Pink bottle of body wash");
+    expect(String(mockFetch.mock.calls[0][0])).toContain(
+      "/accounts/stored-account-id/ai/run/",
+    );
+    expect(mockFetch.mock.calls[0][1]?.headers).toMatchObject({
+      Authorization: "Bearer stored-vectorize-token",
+    });
+    expect(JSON.parse(String(mockFetch.mock.calls[0][1]?.body)).prompt).toContain(
+      "Ignore people, rooms, counters",
+    );
+
+    const embedding = await generateEmbedding("Pink body wash", "tenant-1");
+    expect(embedding).toHaveLength(768);
+    expect(String(mockFetch.mock.calls[1][0])).toContain(
+      "/accounts/stored-account-id/ai/run/",
+    );
+    expect(mockFetch.mock.calls[1][1]?.headers).toMatchObject({
+      Authorization: "Bearer stored-vectorize-token",
+    });
+    expect(mockGetEffectiveVectorProviderConfig).toHaveBeenCalledWith({
+      tenantId: "tenant-1",
+    });
+    expect(mockGetEffectiveVectorProviderConfig).toHaveBeenCalledTimes(2);
+  });
+
   it("throws on API error", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
@@ -155,6 +214,8 @@ describe("Embedding Generation", () => {
   it("rejects Workers AI responses when the account is not configured", async () => {
     vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "");
     vi.stubEnv("CF_ACCOUNT_ID", "");
+    vi.stubEnv("CLOUDFLARE_AI_API_KEY", "");
+    mockGetEffectiveVectorProviderConfig.mockResolvedValueOnce({});
     await expect(generateEmbedding("missing account")).rejects.toThrow(/CLOUDFLARE_ACCOUNT_ID/);
   });
 });

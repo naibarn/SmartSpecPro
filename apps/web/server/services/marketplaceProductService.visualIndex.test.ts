@@ -11,9 +11,28 @@ vi.mock("./vectorize-search", () => ({
 
 vi.mock("./vectorize-indexing", () => ({
   indexImage: vi.fn(),
+  indexImageBuffer: vi.fn(),
 }));
 
-const { isSafeMarketplaceImageIndexUrlForTest } = await import("./marketplaceProductService");
+vi.mock("../storage", () => ({
+  storageReadBuffer: vi.fn(),
+}));
+
+vi.mock("./appRuntimeConfig", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./appRuntimeConfig")>();
+  return {
+    ...actual,
+    getAppRuntimeConfig: vi.fn().mockResolvedValue({ publicUrl: "https://smartaihub.app" }),
+  };
+});
+
+const {
+  indexMarketplaceProductImagesForVisualSearch,
+  isSafeMarketplaceImageIndexUrlForTest,
+} = await import("./marketplaceProductService");
+const { getDb } = await import("../db");
+const { indexImage, indexImageBuffer } = await import("./vectorize-indexing");
+const { storageReadBuffer } = await import("../storage");
 
 describe("marketplace product visual index URL policy", () => {
   afterEach(() => {
@@ -45,5 +64,49 @@ describe("marketplace product visual index URL policy", () => {
     vi.stubEnv("NODE_ENV", "production");
 
     expect(isSafeMarketplaceImageIndexUrlForTest("https://cdn.example.com/product.jpg")).toBe(false);
+  });
+
+  it("reads captured product images through managed storage instead of the session-protected file URL", async () => {
+    const imageBuffer = Buffer.from("captured-image");
+    const assetStorageKey = "marketplace-captures/capture-1/images/product-main.webp";
+    const assetQuery = {
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockResolvedValue([{ id: "asset-1", storageKey: assetStorageKey }]),
+    };
+    const hostQuery = {
+      from: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnValue({
+        limit: vi.fn().mockResolvedValue([{ value: "smartaihub.app", valueJson: null }]),
+      }),
+    };
+    vi.mocked(getDb).mockReturnValue({
+      select: vi.fn()
+        .mockReturnValueOnce(assetQuery)
+        .mockReturnValueOnce(hostQuery),
+    } as never);
+    vi.mocked(storageReadBuffer).mockResolvedValue(imageBuffer);
+    vi.mocked(indexImageBuffer).mockResolvedValue({ mutationIds: [], vectorCount: 1 });
+
+    const result = await indexMarketplaceProductImagesForVisualSearch(
+      [{
+        id: "mpi-1",
+        productId: "mp-1",
+        captureAssetId: "asset-1",
+        type: "main",
+        url: "/api/storage/files/marketplace-captures/capture-1/images/product-main.webp",
+      }],
+      { userId: 1, tenantId: "tenant-1" },
+      { productId: "mp-1", productName: "Pink body wash", platform: "tiktok_shop" },
+    );
+
+    expect(result).toEqual({ attempted: 1, succeeded: 1, failed: 0 });
+    expect(storageReadBuffer).toHaveBeenCalledWith(assetStorageKey);
+    expect(indexImageBuffer).toHaveBeenCalledWith(expect.objectContaining({
+      id: "marketplace-asset-1",
+      imageBuffer,
+      tenantId: "tenant-1",
+      type: "marketplace_image",
+    }));
+    expect(indexImage).not.toHaveBeenCalled();
   });
 });

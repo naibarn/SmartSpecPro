@@ -20,7 +20,8 @@ import {
 import { marketplaceConfirmProductSchema, parseReviewCount, parseSoldCount, productReferenceCategorySchema, type LocalInsightType, type MarketplacePlatform } from "@shared/marketplaceCapture";
 import { createMarketplaceId, getMarketplaceCaptureForUser } from "./marketplaceCaptureService";
 import { searchImages, searchImagesByBuffer } from "./vectorize-search";
-import { indexImage } from "./vectorize-indexing";
+import { indexImage, indexImageBuffer } from "./vectorize-indexing";
+import { storageReadBuffer } from "../storage";
 import { getAppRuntimeConfig } from "./appRuntimeConfig";
 import { marketplaceAssetMediaUrl, marketplaceMediaUrl } from "./marketplaceMediaUrl";
 import { marketplaceOwnerTenantScope } from "./marketplaceTenantScope";
@@ -1137,6 +1138,16 @@ function isSafeMarketplaceImageIndexUrl(rawUrl: string, allowedHosts: string[]):
   }
 }
 
+function safeMarketplaceImageIndexError(error: unknown): string {
+  return String(error instanceof Error ? error.message : error ?? "Unknown error")
+    .replace(/https?:\/\/[^\s"'<>]+/gi, "[url]")
+    .replace(/\bauthorization\s*[:=]\s*bearer\s+[^\s,;]+/gi, "Authorization: [redacted]")
+    .replace(/\bbearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [redacted]")
+    .replace(/\b(token|secret)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+    .replace(/[\r\n]+/g, " ")
+    .slice(0, 240);
+}
+
 export function isSafeMarketplaceImageIndexUrlForTest(rawUrl: string, allowedHosts: string[] = []): boolean {
   return isSafeMarketplaceImageIndexUrl(rawUrl, allowedHosts);
 }
@@ -1155,12 +1166,12 @@ function queueMarketplaceProductImageIndexing(
   void indexMarketplaceProductImagesForVisualSearch(images, auth, product).catch((error) => {
     console.warn("[marketplaceCapture] visual image indexing failed", {
       productId: product.productId,
-      error: error instanceof Error ? error.message : String(error),
+      error: safeMarketplaceImageIndexError(error),
     });
   });
 }
 
-async function indexMarketplaceProductImagesForVisualSearch(
+export async function indexMarketplaceProductImagesForVisualSearch(
   images: MarketplaceImageVectorSource[],
   auth: { userId: number; tenantId?: string },
   product: {
@@ -1172,23 +1183,36 @@ async function indexMarketplaceProductImagesForVisualSearch(
   },
 ) {
   const tenantId = auth.tenantId ?? `user:${auth.userId}`;
+  const assetIds = Array.from(new Set(images.flatMap((image) => image.captureAssetId ? [image.captureAssetId] : [])));
+  const assetRows = assetIds.length > 0
+    ? await getDb().select({
+      id: marketplaceCaptureAssets.id,
+      storageKey: marketplaceCaptureAssets.storageKey,
+    })
+      .from(marketplaceCaptureAssets)
+      .where(and(
+        inArray(marketplaceCaptureAssets.id, assetIds),
+        eq(marketplaceCaptureAssets.userId, auth.userId),
+        marketplaceOwnerTenantScope(marketplaceCaptureAssets.tenantId, auth.tenantId),
+      ))
+    : [];
+  const storageKeyByAssetId = new Map(assetRows.map((asset) => [asset.id, asset.storageKey]));
   const allowedHosts = await getMarketplaceImageIndexAllowedHosts();
   const imagesWithResolvedUrls = await Promise.all(images.map(async (image) => ({
     ...image,
     resolvedUrl: image.url ? await resolveMarketplaceImageIndexUrl(image.url) : "",
   })));
-  const indexableImages = imagesWithResolvedUrls.filter((image) => image.resolvedUrl && isSafeMarketplaceImageIndexUrl(image.resolvedUrl, allowedHosts));
+  const indexableImages = imagesWithResolvedUrls.filter((image) => image.captureAssetId
+    ? true
+    : image.resolvedUrl && isSafeMarketplaceImageIndexUrl(image.resolvedUrl, allowedHosts));
   if (indexableImages.length === 0) return { attempted: 0, succeeded: 0, failed: 0 };
 
-  const results = await Promise.allSettled(indexableImages.map((image) => indexImage({
-    id: image.captureAssetId
+  const results = await Promise.allSettled(indexableImages.map(async (image) => {
+    const id = image.captureAssetId
       ? `marketplace-${image.captureAssetId}`
-      : `marketplace-image-${image.id}`,
-    imageUrl: image.resolvedUrl,
-    tenantId,
-    filename: `${product.productName ?? "Marketplace product"} ${image.type}`,
-    type: "marketplace_image",
-    metadata: {
+      : `marketplace-image-${image.id}`;
+    const filename = `${product.productName ?? "Marketplace product"} ${image.type}`;
+    const metadata = {
       productId: image.productId,
       imageId: image.id,
       captureAssetId: image.captureAssetId ?? undefined,
@@ -1198,14 +1222,42 @@ async function indexMarketplaceProductImagesForVisualSearch(
       productDescription: product.descriptionText ?? undefined,
       productCategory: product.productCategory ?? undefined,
       originalSourceUrl: image.originalSourceUrl ?? undefined,
-    },
-  })));
+    };
+
+    if (image.captureAssetId) {
+      const storageKey = storageKeyByAssetId.get(image.captureAssetId);
+      if (!storageKey) throw new Error("managed_marketplace_image_asset_not_found");
+      const imageBuffer = await storageReadBuffer(storageKey);
+      if (!imageBuffer) throw new Error("managed_marketplace_image_storage_read_failed");
+      return indexImageBuffer({
+        id,
+        imageBuffer,
+        imageUrl: image.resolvedUrl,
+        tenantId,
+        filename,
+        type: "marketplace_image",
+        metadata,
+      });
+    }
+
+    return indexImage({
+      id,
+      imageUrl: image.resolvedUrl,
+      tenantId,
+      filename,
+      type: "marketplace_image",
+      metadata,
+    });
+  }));
   const failed = results.filter((result) => result.status === "rejected");
   if (failed.length > 0) {
     console.warn("[marketplaceCapture] visual image indexing partially failed", {
       attempted: indexableImages.length,
       failed: failed.length,
       productId: product.productId,
+      failures: results.flatMap((result, index) => result.status === "rejected"
+        ? [{ imageId: indexableImages[index]?.id, error: safeMarketplaceImageIndexError(result.reason) }]
+        : []),
     });
   }
   return {
@@ -1477,6 +1529,7 @@ export async function confirmMarketplaceCapture(captureId: string, input: unknow
 export async function backfillMarketplaceProductImageVectors(options: {
   tenantId?: string;
   userId?: number;
+  productId?: string;
   platform?: MarketplacePlatform | "all";
   manualImagesOnly?: boolean;
   limit?: number;
@@ -1499,6 +1552,7 @@ export async function backfillMarketplaceProductImageVectors(options: {
         : sql`${marketplaceProductImages.captureAssetId} IS NOT NULL`,
       options.tenantId ? eq(marketplaceProducts.tenantId, options.tenantId) : undefined,
       options.userId ? eq(marketplaceProducts.userId, options.userId) : undefined,
+      options.productId ? eq(marketplaceProducts.id, options.productId) : undefined,
       platform ? eq(marketplaceProducts.platform, platform) : undefined,
       excludeSyntheticStoryboardProductsWhere(),
     ))
