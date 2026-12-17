@@ -1620,7 +1620,7 @@ export async function listPublishingCalendarPosts(params: {
     .limit(500) : [];
 
   const productReferences = new Set<string>();
-  const videoArtifactJobs = new Map<string, string>();
+  const videoArtifactIds = new Set<string>();
   for (const row of [...nativeRows, ...uploadRows]) {
     const metadata = metadataRecord(row.metadata);
     const annotations = calendarAnnotations(metadata, jsonText(metadata.source), calendarMediaType(jsonText(metadata.source), row.mediaRefs, metadata));
@@ -1629,8 +1629,7 @@ export async function listPublishingCalendarPosts(params: {
     }
     if (metadata.source === "marketplace_auto_review_reels") {
       const artifactId = jsonText(metadata.finalVideoArtifactId);
-      const workerJobId = jsonText(metadata.renderWorkerJobId);
-      if (artifactId && workerJobId) videoArtifactJobs.set(artifactId, workerJobId);
+      if (artifactId) videoArtifactIds.add(artifactId);
     }
   }
   const productNames = new Map<string, string>();
@@ -1647,22 +1646,23 @@ export async function listPublishingCalendarPosts(params: {
   }
 
   const videoPreviewUrls = new Map<string, string>();
-  if (videoArtifactJobs.size > 0) {
+  if (videoArtifactIds.size > 0) {
     const artifacts = await db
-      .select({ id: workerArtifacts.id, workerJobId: workerArtifacts.workerJobId, storageRef: workerArtifacts.storageRef })
+      .select({ id: workerArtifacts.id, storageRef: workerArtifacts.storageRef })
       .from(workerArtifacts)
       .innerJoin(workerJobs, eq(workerArtifacts.workerJobId, workerJobs.id))
       .where(and(
-        inArray(workerArtifacts.id, [...videoArtifactJobs.keys()]),
-        inArray(workerJobs.id, [...new Set(videoArtifactJobs.values())]),
+        inArray(workerArtifacts.id, [...videoArtifactIds]),
         eq(workerArtifacts.artifactType, "remotion_render_mp4"),
         eq(workerJobs.tenantId, params.tenantId),
         eq(workerJobs.requestedByUserId, params.userId),
+        eq(workerJobs.jobType, "remotion_render_video"),
         inArray(workerJobs.status, ["completed", "succeeded"]),
+        sql`${workerJobs.outputJson}->'outputArtifactRef'->>'artifactId' = ${workerArtifacts.id}`,
       ))
       .limit(500);
     for (const artifact of artifacts) {
-      if (!artifact.storageRef || videoArtifactJobs.get(artifact.id) !== artifact.workerJobId) continue;
+      if (!artifact.storageRef) continue;
       const previewUrl = safeCalendarMediaPreviewUrl(
         `/api/storage/files/${artifact.storageRef.split("/").map(encodeURIComponent).join("/")}`,
         "video",

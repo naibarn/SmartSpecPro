@@ -278,6 +278,58 @@ describe("socialPublishingService", () => {
     ]);
   });
 
+  it("previews composed Reels by their final artifact even when it belongs to a different render job", async () => {
+    const artifactId = "composed-video-artifact";
+    const artifactStorageRef = "marketplace-auto-review/tenant-1/run-1/render/composed-video.mp4";
+    const nativeSelect = createSelectChain([{
+      id: 303,
+      pageId: 7,
+      pageName: "Main Page",
+      provider: "meta",
+      pageTenantId: "tenant-1",
+      status: "scheduled",
+      metadata: {
+        source: "marketplace_auto_review_reels",
+        finalVideoArtifactId: artifactId,
+        renderWorkerJobId: "source-render-job",
+        snapshot: { compositionArtifactId: artifactId, compositionMode: "split_screen" },
+      },
+      contentText: "A composed Reel",
+      contentLink: null,
+      mediaRefs: null,
+      scheduledAt: new Date("2026-03-25T09:00:00.000Z"),
+    }]);
+    const artifactSelect = createSelectChain([{
+      id: artifactId,
+      workerJobId: "composed-render-job",
+      storageRef: artifactStorageRef,
+    }]);
+    const db = {
+      select: vi.fn()
+        .mockReturnValueOnce(nativeSelect)
+        .mockReturnValueOnce(artifactSelect),
+    };
+    mocks.mockGetDb.mockReturnValue(db);
+
+    const result = await listPublishingCalendarPosts({
+      tenantId: "tenant-1",
+      userId: 42,
+      pageId: 7,
+      from: new Date("2026-03-23T00:00:00.000Z"),
+      to: new Date("2026-03-30T00:00:00.000Z"),
+    });
+
+    expect(result[0]).toMatchObject({
+      id: 303,
+      mediaType: "video",
+      mediaPreviewUrl: `/api/storage/files/${artifactStorageRef.split("/").map(encodeURIComponent).join("/")}`,
+    });
+    const artifactQuery = new PgDialect().sqlToQuery(artifactSelect.where.mock.calls[0][0]);
+    expect(artifactQuery.sql).toContain('"worker_jobs"."outputJson"');
+    expect(artifactQuery.sql).toContain('"worker_jobs"."jobType"');
+    expect(artifactQuery.params).not.toContain("source-render-job");
+  });
+
   it("rejects invalid dates and timezones before querying history", async () => {
     const db = { execute: vi.fn() };
     mocks.mockGetDb.mockReturnValue(db);
