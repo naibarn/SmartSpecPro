@@ -1568,7 +1568,6 @@ describe("Social Growth page", () => {
 
   it("prepares an editable Auto Review setup and waits for the user to create ideas", async () => {
     const openSpy = vi.spyOn(window, "open");
-    const updateMutateAsync = vi.fn().mockResolvedValue({});
     const approveMutateAsync = vi.fn().mockResolvedValue({
       localDate: "2026-12-10",
       prepared: 1,
@@ -1587,7 +1586,6 @@ describe("Social Growth page", () => {
     allowProductForGrowth();
     apiState.updateDailyActionMutation.mockReturnValue({
       mutate: vi.fn(),
-      mutateAsync: updateMutateAsync,
       isPending: false,
       isError: false,
     });
@@ -1600,26 +1598,28 @@ describe("Social Growth page", () => {
     render(<SocialGrowth />);
     selectGrowthTab("growth.tabs.plan");
 
+    const prepareButton = screen.getByRole("button", {
+      name: "growth.dailyPlan.createSelectedAutoReviewJobs",
+    });
+    expect(prepareButton).toHaveAttribute("aria-disabled", "true");
+    expect(approveMutateAsync).not.toHaveBeenCalled();
+
+    const itemCheckbox = screen.getByRole("checkbox", {
+      name: "growth.dailyPlan.selectForApproval",
+    });
+    fireEvent.click(itemCheckbox);
+    expect(
+      screen.getByRole("button", {
+        name: "growth.dailyPlan.createSelectedAutoReviewJobs",
+      })
+    ).not.toHaveAttribute("aria-disabled", "true");
     fireEvent.click(
       screen.getByRole("button", {
-        name: "growth.dailyPlan.saveAndPrepareAutoReview",
+        name: "growth.dailyPlan.createSelectedAutoReviewJobs",
       })
     );
 
     await waitFor(() => {
-      expect(updateMutateAsync).toHaveBeenCalledWith(
-        expect.objectContaining({
-          actionId: "00000000-0000-4000-8000-000000000001",
-          decision: "overridden",
-          override: expect.objectContaining({
-            creativeDirection: expect.objectContaining({
-              autoReviewContentMode: "product_review",
-              autoReviewTone: "warm_honest",
-              characterReferences: ["character-123", "reference-456"],
-            }),
-          }),
-        })
-      );
       expect(approveMutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({
           pageId: 10,
@@ -1675,6 +1675,7 @@ describe("Social Growth page", () => {
       isError: false,
       refetch: vi.fn(),
     });
+    const dailyPlanRefetch = vi.fn(() => new Promise<never>(() => {}));
     apiState.dailyPlanQuery.mockReturnValue({
       data: {
         id: "plan-1",
@@ -1695,19 +1696,42 @@ describe("Social Growth page", () => {
       },
       isLoading: false,
       isError: false,
-      refetch: vi.fn(),
+      refetch: dailyPlanRefetch,
     });
+    const currentPageQuery = apiState.pageQuery();
+    const pageRefetch = vi.fn(() => new Promise<never>(() => {}));
+    apiState.pageQuery.mockReturnValue({ ...currentPageQuery, refetch: pageRefetch });
+    const updateMutateAsync = vi.fn().mockRejectedValue(
+      new Error("preparation should not update action state")
+    );
     apiState.updateDailyActionMutation.mockReturnValue({
       mutate: vi.fn(),
-      mutateAsync: vi.fn().mockResolvedValue({}),
-      isPending: false,
+      mutateAsync: updateMutateAsync,
+      // A pending edit elsewhere in the plan must not disable the independent
+      // setup-preparation action. Recommended actions are valid server inputs.
+      isPending: true,
       isError: false,
     });
-    apiState.approveDailyPlanDayMutation.mockReturnValue({
+    apiState.approveDailyPlanDayMutation.mockImplementation((options: any) => ({
       mutate: vi.fn(),
-      mutateAsync: approveMutateAsync,
-      isPending: false,
+      mutateAsync: async (input: unknown) => {
+        const result = await approveMutateAsync(input);
+        await options.onSuccess?.(result);
+        return result;
+      },
+      // Selection and job preparation are independent from this mutation's
+      // pending state. A slow day approval must not disable the row controls.
+      isPending: true,
       isError: false,
+    }));
+    // Context is only a preview. A failed preview must not block the server's
+    // authoritative preparation request or prevent creating setup links.
+    apiState.autoReviewContextQuery.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isFetching: false,
+      isError: true,
+      refetch: vi.fn(),
     });
 
     render(<SocialGrowth />);
@@ -1716,12 +1740,20 @@ describe("Social Growth page", () => {
       name: "growth.dailyPlan.selectForApproval",
     });
     expect(checkboxes).toHaveLength(5);
+    const firstProduct = screen.getByRole("button", {
+      name: "Tea product 1",
+    });
+    fireEvent.click(firstProduct);
+    expect(checkboxes[0]).toBeChecked();
+    fireEvent.click(firstProduct);
+    expect(checkboxes[0]).not.toBeChecked();
     checkboxes.forEach(checkbox => fireEvent.click(checkbox));
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: /growth\.dailyPlan\.createSelectedAutoReviewJobs/u,
-      })
-    );
+    checkboxes.forEach(checkbox => expect(checkbox).toBeChecked());
+    const prepareButton = screen.getByRole("button", {
+      name: /growth\.dailyPlan\.createSelectedAutoReviewJobs/u,
+    });
+    expect(prepareButton).toBeEnabled();
+    fireEvent.click(prepareButton);
 
     await waitFor(() => {
       expect(approveMutateAsync).toHaveBeenCalledWith(
@@ -1731,6 +1763,10 @@ describe("Social Growth page", () => {
         screen.getAllByRole("link", { name: "growth.dailyPlan.openSetup" })
       ).toHaveLength(5);
     });
+    expect(dailyPlanRefetch).toHaveBeenCalledOnce();
+    expect(pageRefetch).toHaveBeenCalledOnce();
+    expect(prepareButton).toBeEnabled();
+    expect(updateMutateAsync).not.toHaveBeenCalled();
     expect(openSpy).not.toHaveBeenCalled();
   });
 
@@ -1755,15 +1791,21 @@ describe("Social Growth page", () => {
 
     render(<SocialGrowth />);
     selectGrowthTab("growth.tabs.plan");
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "growth.dailyPlan.saveAndPrepareAutoReview",
-      })
-    );
+    const checkbox = screen.getByRole("checkbox", {
+      name: "growth.dailyPlan.selectForApproval",
+    });
+    fireEvent.click(checkbox);
+    const prepareButton = screen.getByRole("button", {
+      name: /growth\.dailyPlan\.createSelectedAutoReviewJobs/u,
+    });
+    expect(prepareButton).toBeEnabled();
+    fireEvent.click(prepareButton);
 
     await waitFor(() => {
       expect(approveMutateAsync).toHaveBeenCalledTimes(1);
+      expect(prepareButton).toBeEnabled();
     });
+    expect(checkbox).toBeChecked();
     expect(
       screen.queryByRole("link", { name: "growth.dailyPlan.openSetup" })
     ).not.toBeInTheDocument();

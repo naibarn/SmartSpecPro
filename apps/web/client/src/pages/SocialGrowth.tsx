@@ -320,6 +320,7 @@ export default function SocialGrowth() {
   const [selectedDailyPlanActionIds, setSelectedDailyPlanActionIds] = useState<
     Set<string>
   >(() => new Set());
+  const [isPreparingAutoReview, setIsPreparingAutoReview] = useState(false);
   const [dailyPlanApprovalDrafts, setDailyPlanApprovalDrafts] = useState<
     SocialGrowthDailyPlanDayApprovalResult["drafts"]
   >([]);
@@ -527,7 +528,7 @@ export default function SocialGrowth() {
     });
   const approveDailyPlanDayMutation =
     trpc.socialGrowth.approveDailyPlanDay.useMutation({
-      onSuccess: async result => {
+      onSuccess: result => {
         const submittedActionIds = new Set(
           result.drafts.map(draft => draft.actionId)
         );
@@ -550,7 +551,13 @@ export default function SocialGrowth() {
             reasons: reasonSummary,
           })
         );
-        await Promise.all([dailyPlanQuery.refetch(), pageQuery.refetch()]);
+        // Refresh is only for the surrounding dashboard. Do not keep the
+        // preparation mutation pending while those independent queries load;
+        // the user needs the returned setup links immediately.
+        void Promise.allSettled([
+          dailyPlanQuery.refetch(),
+          pageQuery.refetch(),
+        ]);
       },
       onError: error =>
         setDailyPlanMessage(
@@ -741,6 +748,15 @@ export default function SocialGrowth() {
     return true;
   };
 
+  function setDailyPlanActionSelected(actionId: string, selected: boolean) {
+    setSelectedDailyPlanActionIds(current => {
+      const next = new Set(current);
+      if (selected) next.add(actionId);
+      else next.delete(actionId);
+      return next;
+    });
+  }
+
   useEffect(() => {
     const task = pageKeywordResearchTask;
     const result = pageKeywordResearchTaskResultQuery.data;
@@ -797,17 +813,13 @@ export default function SocialGrowth() {
     planActions.find(action => action.id === selectedPlanActionId) ??
     planActions.find(action => action.actionType === "create_content") ??
     planActions[0];
-  const autoReviewTargetActions = selectedDailyPlanActionIds.size
-    ? planActions.filter(
-        action =>
-          selectedDailyPlanActionIds.has(action.id) &&
-          isDailyPlanActionSelectable(action)
-      )
-    : selectedPlanAction && isDailyPlanActionSelectable(selectedPlanAction)
-      ? [selectedPlanAction]
-      : [];
-  const activeActionIsAutoReviewTarget = autoReviewTargetActions.some(
-    action => action.id === selectedPlanAction?.id
+  // Preparing jobs is an explicit bulk action. Never infer a selection from
+  // the currently focused row: doing so makes the button appear actionable
+  // while silently preparing an item the user did not select.
+  const autoReviewTargetActions = planActions.filter(
+    action =>
+      selectedDailyPlanActionIds.has(action.id) &&
+      isDailyPlanActionSelectable(action)
   );
   const selectedAutoReviewContextQuery =
     trpc.socialGrowth.autoReviewContext.useQuery(
@@ -1305,98 +1317,72 @@ export default function SocialGrowth() {
   }
 
   async function saveAndPrepareAutoReview() {
-    if (!dailyPlan || !autoReviewTargetActions.length) return;
-    if (activeActionIsAutoReviewTarget) {
-      if (selectedAutoReviewContextQuery.isFetching) {
-        setDailyPlanMessage(t("growth.dailyPlan.loadingAutoReviewContext"));
-        return;
-      }
-      if (selectedAutoReviewContextQuery.isError || !selectedAutoReviewContextQuery.data) {
-        setDailyPlanMessage(t("growth.dailyPlan.autoReviewContextFailed"));
-        return;
-      }
-    }
+    if (
+      !dailyPlan ||
+      !autoReviewTargetActions.length ||
+      isPreparingAutoReview
+    ) return;
 
     // Results belong to the latest submission only. Clear stale links before
     // creating this batch so a failed request cannot look like a new job.
     setDailyPlanApprovalDrafts([]);
-
-    const targets = autoReviewTargetActions.map(action => {
-      if (action.id === selectedPlanAction?.id) {
-        const decision =
-          action.state === "overridden" ? "accepted" : "overridden";
-        return { action, input: buildDailyActionUpdateInput(decision, action) };
-      }
-      return {
-        action,
-        input:
-          action.state === "recommended"
-            ? buildDailyActionUpdateInput("accepted", action, {
-                preserveRecommendation: true,
-              })
-            : null,
-      };
-    });
+    setIsPreparingAutoReview(true);
 
     try {
-      for (const target of targets) {
-        if (target.input) {
-          await updateDailyActionMutation.mutateAsync(target.input);
+      // Approval accepts recommended actions directly. Do not first update
+      // every row: that mutation refetches the full plan and can leave this
+      // button disabled while the user is only trying to prepare setup links.
+      // Creative edits remain available through the explicit save action.
+      const targetsByDate = new Map<string, typeof autoReviewTargetActions>();
+      for (const action of autoReviewTargetActions) {
+        const dateTargets = targetsByDate.get(action.localDate) ?? [];
+        dateTargets.push(action);
+        targetsByDate.set(action.localDate, dateTargets);
+      }
+
+      const results: SocialGrowthDailyPlanDayApprovalResult[] = [];
+      let failedRequests = 0;
+      for (const [localDate, dateActions] of targetsByDate) {
+        try {
+          results.push(
+            await approveDailyPlanDayMutation.mutateAsync({
+              pageId,
+              planId: dailyPlan.id,
+              localDate,
+              actionIds: dateActions.map(action => action.id),
+              requestId: window.crypto.randomUUID(),
+            })
+          );
+        } catch {
+          failedRequests += dateActions.length;
         }
       }
-    } catch {
-      setDailyPlanMessage(t("growth.dailyPlan.actionUpdateFailed"));
-      return;
-    }
 
-    const targetsByDate = new Map<string, typeof targets>();
-    for (const target of targets) {
-      const dateTargets = targetsByDate.get(target.action.localDate) ?? [];
-      dateTargets.push(target);
-      targetsByDate.set(target.action.localDate, dateTargets);
+      const drafts = results.flatMap(result => result.drafts);
+      const completedActionIds = new Set(drafts.map(draft => draft.actionId));
+      setDailyPlanApprovalDrafts(drafts);
+      setSelectedDailyPlanActionIds(current => {
+        const next = new Set(current);
+        completedActionIds.forEach(actionId => next.delete(actionId));
+        return next;
+      });
+      const blocked = results.flatMap(result => result.blocked);
+      const reasonSummary = blocked
+        .map(
+          item =>
+            `${item.productName ?? t("growth.dailyPlan.noMatchingProduct")}: ${t(`growth.dailyPlan.blockReason.${item.reason}`)}`
+        )
+        .join(" · ");
+      setDailyPlanMessage(
+        `${t("growth.dailyPlan.dayApprovalResult", {
+          prepared: results.reduce((sum, result) => sum + result.prepared, 0),
+          blocked: blocked.length + failedRequests,
+          reasons: reasonSummary,
+        })}${failedRequests ? ` · ${t("growth.dailyPlan.creationRequestFailed", { count: failedRequests })}` : ""}`
+      );
+    } finally {
+      setIsPreparingAutoReview(false);
     }
-
-    const results: SocialGrowthDailyPlanDayApprovalResult[] = [];
-    let failedRequests = 0;
-    for (const [localDate, dateTargets] of targetsByDate) {
-      try {
-        results.push(
-          await approveDailyPlanDayMutation.mutateAsync({
-            pageId,
-            planId: dailyPlan.id,
-            localDate,
-            actionIds: dateTargets.map(target => target.action.id),
-            requestId: window.crypto.randomUUID(),
-          })
-        );
-      } catch {
-        failedRequests += dateTargets.length;
-      }
-    }
-
-    const drafts = results.flatMap(result => result.drafts);
-    const completedActionIds = new Set(drafts.map(draft => draft.actionId));
-    setDailyPlanApprovalDrafts(drafts);
-    setSelectedDailyPlanActionIds(current => {
-      const next = new Set(current);
-      completedActionIds.forEach(actionId => next.delete(actionId));
-      return next;
-    });
-    const blocked = results.flatMap(result => result.blocked);
-    const reasonSummary = blocked
-      .map(
-        item =>
-          `${item.productName ?? t("growth.dailyPlan.noMatchingProduct")}: ${t(`growth.dailyPlan.blockReason.${item.reason}`)}`
-      )
-      .join(" · ");
-    setDailyPlanMessage(
-      `${t("growth.dailyPlan.dayApprovalResult", {
-        prepared: results.reduce((sum, result) => sum + result.prepared, 0),
-        blocked: blocked.length + failedRequests,
-        reasons: reasonSummary,
-      })}${failedRequests ? ` · ${t("growth.dailyPlan.creationRequestFailed", { count: failedRequests })}` : ""}`
-    );
-    await Promise.all([dailyPlanQuery.refetch(), pageQuery.refetch()]);
   }
 
   const title = t("growth.title");
@@ -4492,26 +4478,21 @@ export default function SocialGrowth() {
                                       header: t("growth.dailyPlan.selectItems"),
                                       renderCell: row =>
                                         row.selectable ? (
-                                        <CheckboxInput
-                                          label={row.selectionLabel}
-                                          isLabelHidden
-                                          size="sm"
-                                          value={row.selected}
-                                            isDisabled={
-                                              approveDailyPlanDayMutation.isPending
-                                            }
+                                          <CheckboxInput
+                                            label={t(
+                                              "growth.dailyPlan.selectItems"
+                                            )}
+                                            aria-label={row.selectionLabel}
+                                            size="md"
+                                            value={row.selected}
                                             onChange={checked =>
-                                              setSelectedDailyPlanActionIds(
-                                                current => {
-                                            const next = new Set(current);
-                                            if (checked) next.add(row.id);
-                                            else next.delete(row.id);
-                                            return next;
-                                                }
+                                              setDailyPlanActionSelected(
+                                                row.id,
+                                                checked
                                               )
                                             }
-                                        />
-                                      ) : null,
+                                          />
+                                        ) : null,
                                     },
                                     {
                                       key: "date",
@@ -4522,9 +4503,27 @@ export default function SocialGrowth() {
                                       header: t("growth.inventory.product"),
                                       renderCell: row => (
                                         <Button
-                                          label={row.product}
-                                          variant={row.active ? "primary" : "secondary"}
-                                          onClick={() => setSelectedPlanActionId(row.id)}
+                                          label={
+                                            row.selected
+                                              ? `✓ ${row.product}`
+                                              : row.product
+                                          }
+                                          aria-label={row.product}
+                                          aria-pressed={row.selected}
+                                          variant={
+                                            row.active || row.selected
+                                              ? "primary"
+                                              : "secondary"
+                                          }
+                                          onClick={() => {
+                                            setSelectedPlanActionId(row.id);
+                                            if (row.selectable) {
+                                              setDailyPlanActionSelected(
+                                                row.id,
+                                                !row.selected
+                                              );
+                                            }
+                                          }}
                                         />
                                       ),
                                     },
@@ -4821,27 +4820,19 @@ export default function SocialGrowth() {
                                     <HStack gap={2} wrap="wrap">
                                       <Button
                                         label={
-                                          selectedDailyPlanActionIds.size
-                                            ? t(
-                                                "growth.dailyPlan.createSelectedAutoReviewJobs",
-                                                {
-                                                  count:
-                                                    autoReviewTargetActions.length,
-                                                }
-                                              )
-                                            : t(
-                                                "growth.dailyPlan.saveAndPrepareAutoReview"
-                                              )
+                                          t(
+                                            "growth.dailyPlan.createSelectedAutoReviewJobs",
+                                            {
+                                              count:
+                                                autoReviewTargetActions.length,
+                                            }
+                                          )
                                         }
                                         variant="primary"
-                                        isLoading={updateDailyActionMutation.isPending}
+                                        isLoading={isPreparingAutoReview}
                                         isDisabled={
                                           !autoReviewTargetActions.length ||
-                                          (activeActionIsAutoReviewTarget &&
-                                            (selectedAutoReviewContextQuery.isFetching ||
-                                              selectedAutoReviewContextQuery.isError ||
-                                              !selectedAutoReviewContextQuery.data)) ||
-                                          updateDailyActionMutation.isPending
+                                          isPreparingAutoReview
                                         }
                                         onClick={() => {
                                           void saveAndPrepareAutoReview();
