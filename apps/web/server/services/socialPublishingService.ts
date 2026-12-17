@@ -6,9 +6,9 @@
  */
 
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 
-import { marketplaceProducts, socialPages, socialPosts, socialProviderConnections } from "../../drizzle/schema";
+import { marketplaceProducts, socialPages, socialPosts, socialProviderConnections, uploadPostJobs, uploadPostProfiles, workerArtifacts, workerJobs } from "../../drizzle/schema";
 import { type DrizzleDB, getDb } from "../db";
 import { decrypt } from "./crypto";
 import { auditLogger } from "./auditLogger";
@@ -43,6 +43,105 @@ export interface SocialPublishingReadiness {
   ready: boolean;
   code: SocialPublishingReadinessCode;
   message: string | null;
+}
+
+export interface SocialPublishingCalendarPost {
+  id: number;
+  gateway: "native" | "upload_post";
+  channelId: string;
+  channelName: string;
+  provider: string;
+  status: string;
+  mediaType: SocialPublishingMediaType;
+  contentType: "product_review" | "product_content" | "tip_knowledge" | "visual_entertainment" | "documentary" | "other" | null;
+  mediaFormat: "multi_shot_video" | "split_screen_video" | "video_with_ad" | "video" | "image" | null;
+  productName: string | null;
+  mediaPreviewUrl: string | null;
+  contentText: string | null;
+  contentLink: string | null;
+  scheduledAt: Date;
+}
+
+function metadataRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function metadataString(records: Record<string, unknown>[], keys: string[]): string | null {
+  for (const record of records) {
+    for (const key of keys) {
+      const value = record[key];
+      if (typeof value === "string" && value.trim()) return value.trim().slice(0, 160);
+    }
+  }
+  return null;
+}
+
+function calendarContentType(value: string | null): SocialPublishingCalendarPost["contentType"] {
+  const normalized = value?.toLowerCase().replace(/[\s-]+/g, "_");
+  if (!normalized) return null;
+  if (["product_review", "review", "รีวิวสินค้า"].includes(normalized)) return "product_review";
+  if (["product_content", "product_inspired", "content_from_product", "เนื้อหาจากสินค้า"].includes(normalized)) return "product_content";
+  if (["tip_knowledge", "tips_knowledge", "knowledge", "educational", "ความรู้"].includes(normalized)) return "tip_knowledge";
+  if (["visual_entertainment", "virtual_entertainment", "entertainment"].includes(normalized)) return "visual_entertainment";
+  if (["documentary", "สารคดี"].includes(normalized)) return "documentary";
+  if (["other", "อื่นๆ", "อื่น ๆ"].includes(normalized)) return "other";
+  return null;
+}
+
+function calendarMediaType(source: string | null, mediaRefs: string[] | null, metadata: Record<string, unknown>): SocialPublishingMediaType {
+  if (source === "marketplace_auto_review_reels") return "video";
+  if (source === "marketplace_auto_review_photo_post") return "image";
+  const nested = metadataRecord(metadata.snapshot);
+  const mediaKind = metadataString([metadata, nested], ["mediaType", "mediaKind", "assetType"])?.toLowerCase();
+  if (mediaKind === "video" || mediaKind === "reel") return "video";
+  if (mediaKind === "image" || mediaKind === "photo") return "image";
+  const mime = metadataString([metadata, nested], ["imageContentType", "contentType", "mimeType"])?.toLowerCase();
+  if (mime?.startsWith("video/")) return "video";
+  if (mime?.startsWith("image/")) return "image";
+  for (const reference of mediaRefs ?? []) {
+    const path = reference.split(/[?#]/, 1)[0]?.toLowerCase() ?? "";
+    if (/\.(mp4|mov|m4v|webm)$/.test(path)) return "video";
+    if (/\.(png|jpe?g|webp|gif|avif)$/.test(path)) return "image";
+  }
+  return "other";
+}
+
+function calendarAnnotations(metadataValue: unknown, source: string | null, mediaType: SocialPublishingMediaType) {
+  const metadata = metadataRecord(metadataValue);
+  const snapshot = metadataRecord(metadata.snapshot);
+  const contentTypeValue = metadataString([metadata, snapshot], ["contentType", "contentMode", "creativeType", "contentTypeKey"]);
+  const contentType = calendarContentType(contentTypeValue);
+  const composition = metadataString([metadata, snapshot], ["compositionMode", "mediaFormat", "videoFormat"])?.toLowerCase();
+  const mediaFormat = mediaType === "image"
+    ? "image"
+    : composition === "split_screen" || composition === "split_screen_video"
+      ? "split_screen_video"
+      : composition === "video_ad_overlay" || composition === "video_with_ad"
+        ? "video_with_ad"
+        : mediaType === "video" && (composition === "multi_shot_video" || composition === "multi_shot")
+          ? "multi_shot_video"
+          : mediaType === "video" ? "video" : null;
+  const productName = metadataString([metadata, snapshot], ["productName", "productTitle", "productLabel"]);
+  const productId = metadataString([metadata, snapshot], ["productId", "complianceProductRef"]);
+  return { contentType, mediaFormat, productName, productId };
+}
+
+function safeCalendarMediaPreviewUrl(value: string | null, mediaType: SocialPublishingMediaType): string | null {
+  if (!value || mediaType === "other") return null;
+  const path = value.split(/[?#]/, 1)[0]?.toLowerCase() ?? "";
+  const extensionPattern = mediaType === "image"
+    ? /\.(png|jpe?g|webp|gif|avif)$/
+    : /\.(mp4|mov|m4v|webm)$/;
+  if (!extensionPattern.test(path)) return null;
+  if (value.startsWith("/api/storage/files/")) return value;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 export interface SocialPublishingPageSummary {
@@ -1422,4 +1521,197 @@ export async function listPublishingPosts(params: {
     nextCursor,
     hasMore,
   };
+}
+
+export async function listPublishingCalendarPosts(params: {
+  tenantId: string;
+  userId: number;
+  pageId?: number;
+  from: Date;
+  to: Date;
+}): Promise<SocialPublishingCalendarPost[]> {
+  if (!(params.from instanceof Date) || Number.isNaN(params.from.getTime()) ||
+      !(params.to instanceof Date) || Number.isNaN(params.to.getTime()) ||
+      params.to <= params.from || params.to.getTime() - params.from.getTime() > 32 * 24 * 60 * 60 * 1000) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Choose a valid calendar range of 32 days or less." });
+  }
+
+  const db = await resolveDb();
+  if (!db) {
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Database not available" });
+  }
+
+  const nativeConditions = [
+    eq(socialPosts.tenantId, params.tenantId),
+    eq(socialPages.tenantId, params.tenantId),
+    eq(socialProviderConnections.tenantId, params.tenantId),
+    eq(socialProviderConnections.userId, params.userId),
+    eq(socialPosts.status, "scheduled"),
+    gte(socialPosts.scheduledAt, params.from),
+    lt(socialPosts.scheduledAt, params.to),
+    isNotNull(socialPosts.scheduledAt),
+  ];
+  if (params.pageId !== undefined) nativeConditions.push(eq(socialPosts.pageId, params.pageId));
+
+  const nativeRows = await db
+    .select({
+      id: socialPosts.id,
+      pageId: socialPosts.pageId,
+      pageName: socialPages.pageName,
+      provider: socialProviderConnections.provider,
+      pageTenantId: socialPages.tenantId,
+      status: socialPosts.status,
+      metadata: socialPosts.metadata,
+      contentText: socialPosts.contentText,
+      contentLink: socialPosts.contentLink,
+      mediaRefs: socialPosts.mediaRefs,
+      scheduledAt: socialPosts.scheduledAt,
+    })
+    .from(socialPosts)
+    .innerJoin(socialPages, eq(socialPosts.pageId, socialPages.id))
+    .innerJoin(socialProviderConnections, eq(socialPages.connectionId, socialProviderConnections.id))
+    .where(and(...nativeConditions))
+    .orderBy(asc(socialPosts.scheduledAt), asc(socialPosts.id))
+    .limit(500);
+
+  const uploadRows = params.pageId === undefined ? await db
+    .select({
+      id: uploadPostJobs.id,
+      profileId: uploadPostJobs.profileId,
+      platform: uploadPostJobs.platform,
+      status: uploadPostJobs.status,
+      metadata: uploadPostJobs.metadata,
+      contentText: uploadPostJobs.contentText,
+      contentLink: uploadPostJobs.contentLink,
+      mediaRefs: uploadPostJobs.mediaRefs,
+      scheduledAt: uploadPostJobs.scheduledAt,
+      profileName: uploadPostProfiles.displayName,
+      profilePageId: uploadPostProfiles.platformPageId,
+    })
+    .from(uploadPostJobs)
+    .leftJoin(uploadPostProfiles, and(
+      eq(uploadPostJobs.profileId, uploadPostProfiles.id),
+      eq(uploadPostProfiles.tenantId, params.tenantId),
+      eq(uploadPostProfiles.userId, params.userId),
+    ))
+    .where(and(
+      eq(uploadPostJobs.tenantId, params.tenantId),
+      eq(uploadPostJobs.userId, params.userId),
+      inArray(uploadPostJobs.status, ["scheduled", "queued"]),
+      gte(uploadPostJobs.scheduledAt, params.from),
+      lt(uploadPostJobs.scheduledAt, params.to),
+      isNotNull(uploadPostJobs.scheduledAt),
+    ))
+    .orderBy(asc(uploadPostJobs.scheduledAt), asc(uploadPostJobs.id))
+    .limit(500) : [];
+
+  const productReferences = new Set<string>();
+  const videoArtifactJobs = new Map<string, string>();
+  for (const row of [...nativeRows, ...uploadRows]) {
+    const metadata = metadataRecord(row.metadata);
+    const annotations = calendarAnnotations(metadata, jsonText(metadata.source), calendarMediaType(jsonText(metadata.source), row.mediaRefs, metadata));
+    if (!annotations.productName && annotations.productId && /^[a-zA-Z0-9_-]{1,64}$/.test(annotations.productId)) {
+      productReferences.add(annotations.productId);
+    }
+    if (metadata.source === "marketplace_auto_review_reels") {
+      const artifactId = jsonText(metadata.finalVideoArtifactId);
+      const workerJobId = jsonText(metadata.renderWorkerJobId);
+      if (artifactId && workerJobId) videoArtifactJobs.set(artifactId, workerJobId);
+    }
+  }
+  const productNames = new Map<string, string>();
+  if (productReferences.size > 0) {
+    const products = await db
+      .select({ id: marketplaceProducts.id, productName: marketplaceProducts.productName })
+      .from(marketplaceProducts)
+      .where(and(
+        inArray(marketplaceProducts.id, [...productReferences]),
+        eq(marketplaceProducts.userId, params.userId),
+        marketplaceOwnerTenantScope(marketplaceProducts.tenantId, params.tenantId),
+      ));
+    for (const product of products) productNames.set(product.id, product.productName);
+  }
+
+  const videoPreviewUrls = new Map<string, string>();
+  if (videoArtifactJobs.size > 0) {
+    const artifacts = await db
+      .select({ id: workerArtifacts.id, workerJobId: workerArtifacts.workerJobId, storageRef: workerArtifacts.storageRef })
+      .from(workerArtifacts)
+      .innerJoin(workerJobs, eq(workerArtifacts.workerJobId, workerJobs.id))
+      .where(and(
+        inArray(workerArtifacts.id, [...videoArtifactJobs.keys()]),
+        inArray(workerJobs.id, [...new Set(videoArtifactJobs.values())]),
+        eq(workerArtifacts.artifactType, "remotion_render_mp4"),
+        eq(workerJobs.tenantId, params.tenantId),
+        eq(workerJobs.requestedByUserId, params.userId),
+        inArray(workerJobs.status, ["completed", "succeeded"]),
+      ))
+      .limit(500);
+    for (const artifact of artifacts) {
+      if (!artifact.storageRef || videoArtifactJobs.get(artifact.id) !== artifact.workerJobId) continue;
+      const previewUrl = safeCalendarMediaPreviewUrl(
+        `/api/storage/files/${artifact.storageRef.split("/").map(encodeURIComponent).join("/")}`,
+        "video",
+      );
+      if (previewUrl) videoPreviewUrls.set(artifact.id, previewUrl);
+    }
+  }
+
+  const nativeItems: SocialPublishingCalendarPost[] = nativeRows.flatMap(row => {
+    if (!row.scheduledAt) return [];
+    const metadata = metadataRecord(row.metadata);
+    const source = jsonText(metadata.source);
+    const mediaRefs = Array.isArray(row.mediaRefs) ? row.mediaRefs : null;
+    const mediaType = calendarMediaType(source, mediaRefs, metadata);
+    const annotations = calendarAnnotations(metadata, source, mediaType);
+    return [{
+      id: row.id,
+      gateway: "native",
+      channelId: `page:${row.pageId}`,
+      channelName: row.pageName || `Page ${row.pageId}`,
+      provider: row.provider || "meta",
+      status: row.status,
+      mediaType,
+      contentType: annotations.contentType,
+      mediaFormat: annotations.mediaFormat,
+      productName: annotations.productName || productNames.get(annotations.productId ?? "") || null,
+      mediaPreviewUrl: mediaType === "image"
+        ? (row.pageTenantId ? photoPreviewUrl(metadata, row.pageTenantId) : null) ?? safeCalendarMediaPreviewUrl(mediaRefs?.[0] ?? null, mediaType)
+        : mediaType === "video"
+          ? videoPreviewUrls.get(jsonText(metadata.finalVideoArtifactId) ?? "") ?? safeCalendarMediaPreviewUrl(mediaRefs?.[0] ?? null, mediaType)
+          : null,
+      contentText: row.contentText,
+      contentLink: row.contentLink,
+      scheduledAt: row.scheduledAt,
+    }];
+  });
+
+  const uploadItems: SocialPublishingCalendarPost[] = uploadRows.flatMap(row => {
+    if (!row.scheduledAt) return [];
+    const metadata = metadataRecord(row.metadata);
+    const source = jsonText(metadata.source);
+    const mediaRefs = Array.isArray(row.mediaRefs) ? row.mediaRefs : null;
+    const mediaType = calendarMediaType(source, mediaRefs, metadata);
+    const annotations = calendarAnnotations(metadata, source, mediaType);
+    return [{
+      id: row.id,
+      gateway: "upload_post",
+      channelId: `upload:${row.profileId ?? row.platform}`,
+      channelName: row.profileName || row.profilePageId || row.platform,
+      provider: row.platform,
+      status: row.status,
+      mediaType,
+      contentType: annotations.contentType,
+      mediaFormat: annotations.mediaFormat,
+      productName: annotations.productName || productNames.get(annotations.productId ?? "") || null,
+      mediaPreviewUrl: safeCalendarMediaPreviewUrl(mediaRefs?.[0] ?? null, mediaType),
+      contentText: row.contentText,
+      contentLink: row.contentLink,
+      scheduledAt: row.scheduledAt,
+    }];
+  });
+
+  return [...nativeItems, ...uploadItems].sort((left, right) =>
+    left.scheduledAt.getTime() - right.scheduledAt.getTime() || left.channelName.localeCompare(right.channelName),
+  );
 }

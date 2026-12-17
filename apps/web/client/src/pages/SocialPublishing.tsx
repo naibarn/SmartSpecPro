@@ -13,6 +13,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 
 import { trpc } from "@/lib/trpc";
+import { SocialContentPlanner } from "@/components/social/SocialContentPlanner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,6 +90,7 @@ function PublishingStatusBadge({ status }: { status: SocialPublishingPostSummary
 export default function SocialPublishing() {
   const { t } = useScopedTranslation("social");
   const utils = trpc.useUtils();
+  const [publishingTab, setPublishingTab] = useState<"composer" | "planner">("composer");
   const [publishGateway, setPublishGateway] = useState<"native" | "upload_post">("native");
   const [selectedPageId, setSelectedPageId] = useState<number | undefined>(undefined);
   const [targetPlatform, setTargetPlatform] = useState<"facebook" | "instagram" | "threads">("facebook");
@@ -772,6 +774,23 @@ export default function SocialPublishing() {
           </DashboardCard>
         ) : null}
 
+        <HStack as="nav" gap={1} wrap="wrap" role="tablist" aria-label={t("publishing.tabs.label")}>
+          {(["composer", "planner"] as const).map((tab) => (
+            <AstryxButton
+              key={tab}
+              label={t(`publishing.tabs.${tab}`)}
+              type="button"
+              size="sm"
+              variant={publishingTab === tab ? "primary" : "secondary"}
+              role="tab"
+              aria-selected={publishingTab === tab}
+              onClick={() => setPublishingTab(tab)}
+            />
+          ))}
+        </HStack>
+
+        {publishingTab === "composer" ? (
+        <>
         <DashboardCard className="border-slate-200/80 bg-white/85 shadow-lg shadow-slate-200/60 backdrop-blur">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1078,7 +1097,13 @@ export default function SocialPublishing() {
               </section>
             </section>
         </DashboardCard>
+        </>
+        ) : null}
 
+        {publishingTab === "planner" ? <SocialContentPlanner /> : null}
+
+        {publishingTab === "composer" ? (
+        <>
         <div className="grid gap-4 xl:grid-cols-[1.05fr_0.95fr]">
           <DashboardCard className="border-slate-200/80 bg-white/85 shadow-lg shadow-slate-200/60 backdrop-blur">
             <div className="space-y-3">
@@ -1478,6 +1503,7 @@ export default function SocialPublishing() {
               ) : null}
             </div>
           </DashboardCard>
+        </div>
 
           <DashboardCard className="border-slate-200/80 bg-white/85 shadow-lg shadow-slate-200/60 backdrop-blur">
             <div className="space-y-3">
@@ -1623,7 +1649,8 @@ export default function SocialPublishing() {
               </div>
             </div>
           </DashboardCard>
-        </div>
+        </>
+        ) : null}
     </SocialPageShell>
   );
 }

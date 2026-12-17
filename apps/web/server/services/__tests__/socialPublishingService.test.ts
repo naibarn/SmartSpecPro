@@ -36,6 +36,7 @@ import {
   createPublishingDraft,
   listPublishingPages,
   listPublishingPosts,
+  listPublishingCalendarPosts,
   publishPublishingPostNow,
   getPublishingHistorySummary,
   resolveSocialPublishingPostStatus,
@@ -209,6 +210,71 @@ describe("socialPublishingService", () => {
       },
     ]);
     expect(db.execute).toHaveBeenCalledTimes(3);
+  });
+
+  it("lists scheduled image and video posts with safe previews and product labels", async () => {
+    const nativeScheduledAt = new Date("2026-03-25T09:00:00.000Z");
+    const uploadScheduledAt = new Date("2026-03-25T09:30:00.000Z");
+    const db = {
+      select: vi.fn()
+        .mockImplementationOnce(() => createSelectChain([{
+          id: 301,
+          pageId: 7,
+          pageName: "Main Page",
+          provider: "meta",
+          pageTenantId: "tenant-1",
+          status: "scheduled",
+          metadata: { source: "manual_social_publishing", mediaType: "image", contentType: "product_review", productName: "Smart Bottle" },
+          contentText: "A scheduled image post",
+          contentLink: null,
+          mediaRefs: ["https://cdn.example.com/post-image.jpg"],
+          scheduledAt: nativeScheduledAt,
+        }]))
+        .mockImplementationOnce(() => createSelectChain([{
+          id: 302,
+          profileId: 9,
+          platform: "facebook",
+          status: "scheduled",
+          metadata: { source: "manual_social_publishing", mediaType: "video", contentType: "documentary", compositionMode: "split_screen_video", productName: "Smart Bottle" },
+          contentText: "A scheduled video post",
+          contentLink: null,
+          mediaRefs: ["https://cdn.example.com/post-video.mp4"],
+          scheduledAt: uploadScheduledAt,
+          profileName: "Brand Page",
+          profilePageId: "brand-page",
+        }])),
+    };
+    mocks.mockGetDb.mockReturnValue(db);
+
+    const result = await listPublishingCalendarPosts({
+      tenantId: "tenant-1",
+      userId: 42,
+      from: new Date("2026-03-23T00:00:00.000Z"),
+      to: new Date("2026-03-30T00:00:00.000Z"),
+    });
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        id: 301,
+        gateway: "native",
+        mediaType: "image",
+        mediaFormat: "image",
+        productName: "Smart Bottle",
+        mediaPreviewUrl: "https://cdn.example.com/post-image.jpg",
+        contentType: "product_review",
+        scheduledAt: nativeScheduledAt,
+      }),
+      expect.objectContaining({
+        id: 302,
+        gateway: "upload_post",
+        mediaType: "video",
+        mediaFormat: "split_screen_video",
+        productName: "Smart Bottle",
+        mediaPreviewUrl: "https://cdn.example.com/post-video.mp4",
+        contentType: "documentary",
+        scheduledAt: uploadScheduledAt,
+      }),
+    ]);
   });
 
   it("rejects invalid dates and timezones before querying history", async () => {

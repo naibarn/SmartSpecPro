@@ -13,6 +13,7 @@ import {
   cancelScheduledPublishingPost,
   createPublishingDraft,
   getPublishingHistorySummary,
+  listPublishingCalendarPosts,
   listPublishingHistoryPages,
   listPublishingPages,
   listPublishingPosts,
@@ -136,6 +137,20 @@ export const socialPublishingRouter = router({
         limit: input.limit,
       });
     }),
+
+  listCalendarPosts: socialPublishingProcedure
+    .input(z.object({
+      pageId: z.number().int().positive().optional(),
+      from: z.string().datetime(),
+      to: z.string().datetime(),
+    }))
+    .query(async ({ ctx, input }) => listPublishingCalendarPosts({
+      tenantId: ctx.tenantId,
+      userId: ctx.user.id,
+      pageId: input.pageId,
+      from: new Date(input.from),
+      to: new Date(input.to),
+    })),
 
   cancelScheduledPost: socialPublishingProcedure
     .input(z.object({ postId: z.number().int().positive() }))

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   mockListPagesQuery: vi.fn(),
   mockListHistoryPagesQuery: vi.fn(),
   mockHistorySummaryQuery: vi.fn(),
+  mockListCalendarPostsQuery: vi.fn(),
   mockListPostsQuery: vi.fn(),
   mockCreateDraftMutation: vi.fn(),
   mockPublishNowMutation: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock("@/lib/trpc", () => ({
       listHistoryPages: { useQuery: mocks.mockListHistoryPagesQuery },
       historySummary: { useQuery: mocks.mockHistorySummaryQuery },
       listPosts: { useInfiniteQuery: mocks.mockListPostsQuery },
+      listCalendarPosts: { useQuery: mocks.mockListCalendarPostsQuery },
       createDraft: { useMutation: mocks.mockCreateDraftMutation },
       publishNow: { useMutation: mocks.mockPublishNowMutation },
       schedulePost: { useMutation: mocks.mockSchedulePostMutation },
@@ -188,6 +190,13 @@ function setup() {
     error: null,
     refetch: vi.fn(),
   });
+  mocks.mockListCalendarPostsQuery.mockReturnValue({
+    data: [],
+    isLoading: false,
+    isFetching: false,
+    error: null,
+    refetch: vi.fn(),
+  });
   mocks.mockListPostsQuery.mockReturnValue({
       data: { pages: [{ items: posts, nextCursor: null, hasMore: false }] },
       isLoading: false,
@@ -293,6 +302,67 @@ describe("SocialPublishing", () => {
     expect(screen.getByText("Connected pages")).toBeTruthy();
   });
 
+  it("shows scheduled image and video posts in the content planner", async () => {
+    const user = userEvent.setup();
+    const now = new Date();
+    const scheduledAt = new Date(now);
+    scheduledAt.setMinutes(0, 0, 0);
+    const scheduledPosts = [
+      {
+        id: 301,
+        gateway: "native" as const,
+        channelId: "page:7",
+        channelName: "Main Page",
+        provider: "meta",
+        status: "scheduled",
+        mediaType: "image" as const,
+        contentType: null,
+        mediaFormat: "image" as const,
+        productName: "Smart Bottle",
+        mediaPreviewUrl: "https://example.com/scheduled-image.jpg",
+        contentText: "Scheduled image campaign",
+        contentLink: null,
+        scheduledAt: scheduledAt.toISOString(),
+      },
+      {
+        id: 302,
+        gateway: "native" as const,
+        channelId: "page:7",
+        channelName: "Main Page",
+        provider: "meta",
+        status: "scheduled",
+        mediaType: "video" as const,
+        contentType: "product_review" as const,
+        mediaFormat: "multi_shot_video" as const,
+        productName: "Smart Bottle",
+        mediaPreviewUrl: "https://example.com/scheduled-video.mp4",
+        contentText: "Scheduled video review",
+        contentLink: null,
+        scheduledAt: new Date(scheduledAt.getTime() + 30 * 60 * 1000).toISOString(),
+      },
+    ];
+    mocks.mockListCalendarPostsQuery.mockReturnValue({
+      data: scheduledPosts,
+      isLoading: false,
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    });
+
+    render(<SocialPublishing />);
+    await user.click(screen.getByRole("tab", { name: "Content Planner" }));
+
+    expect(await screen.findByText("Scheduled image campaign")).toBeTruthy();
+    expect(screen.getByText("Scheduled video review")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Post image preview" })).toBeTruthy();
+    expect(screen.getByText("Product review")).toBeTruthy();
+    expect(screen.getAllByText("Smart Bottle")).toHaveLength(2);
+    expect(mocks.mockListCalendarPostsQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ from: expect.any(String), to: expect.any(String) }),
+      expect.objectContaining({ staleTime: 30_000 }),
+    );
+  });
+
   it("shows all-time and daily Auto Review totals with per-page breakdowns", async () => {
     render(<SocialPublishing />);
 
@@ -303,7 +373,7 @@ describe("SocialPublishing", () => {
     expect(screen.getByRole("option", { name: "All pages" })).toBeTruthy();
     expect(screen.getByText(/12 post in history/)).toBeTruthy();
     expect(screen.getByText(/run-abc/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Facebook post" }).getAttribute("href")).toBe("https://www.facebook.com/watch/123");
+    expect(screen.getByRole("link", { name: "Open post" }).getAttribute("href")).toBe("https://www.facebook.com/watch/123");
   });
 
   it("filters history and totals by page without changing the composer page", async () => {
@@ -362,8 +432,10 @@ describe("SocialPublishing", () => {
 
     expect(setupState.createDraft).toHaveBeenCalledWith({
       pageId: 7,
+      targetPlatform: "facebook",
       contentText: "Launch day update",
       contentLink: null,
+      mediaRefs: undefined,
     });
     expect(setupState.publishNow).toHaveBeenCalledWith({ postId: 91 });
   });
@@ -379,8 +451,10 @@ describe("SocialPublishing", () => {
 
     expect(setupState.createDraft).toHaveBeenCalledWith({
       pageId: 7,
+      targetPlatform: "facebook",
       contentText: "Keep this as a draft",
       contentLink: null,
+      mediaRefs: undefined,
     });
     expect(setupState.publishNow).not.toHaveBeenCalled();
     expect(setupState.schedulePost).not.toHaveBeenCalled();
@@ -399,8 +473,10 @@ describe("SocialPublishing", () => {
 
     expect(setupState.createDraft).toHaveBeenCalledWith({
       pageId: 7,
+      targetPlatform: "facebook",
       contentText: "Product introduction",
       contentLink: null,
+      mediaRefs: undefined,
       complianceProductRef: "product-1",
     });
     expect(setupState.publishNow).not.toHaveBeenCalled();
@@ -471,6 +547,7 @@ describe("SocialPublishing", () => {
 
     expect(setupState.createDraft).toHaveBeenCalledWith({
       pageId: 7,
+      targetPlatform: "facebook",
       contentText: "Product story draft",
       contentLink: null,
       mediaRefs: ["https://cdn.example.com/owned-clip.mp4"],
@@ -490,8 +567,10 @@ describe("SocialPublishing", () => {
 
     expect(setupState.createDraft).toHaveBeenCalledWith({
       pageId: 7,
+      targetPlatform: "facebook",
       contentText: "Tomorrow's update",
       contentLink: null,
+      mediaRefs: undefined,
     });
     expect(setupState.schedulePost).toHaveBeenCalledWith({
       postId: 91,

@@ -10,6 +10,7 @@ const {
   mockPublishPublishingPostNow,
   mockSchedulePublishingPost,
   mockListPublishingPosts,
+  mockListPublishingCalendarPosts,
   mockCancelScheduledPublishingPost,
 } = vi.hoisted(() => {
   process.env.SMARTSPEC_WEB_GATEWAY_TOKEN = "test-internal-token";
@@ -23,6 +24,7 @@ const {
     mockPublishPublishingPostNow: vi.fn(),
     mockSchedulePublishingPost: vi.fn(),
     mockListPublishingPosts: vi.fn(),
+    mockListPublishingCalendarPosts: vi.fn(),
     mockCancelScheduledPublishingPost: vi.fn(),
   };
 });
@@ -43,6 +45,7 @@ vi.mock("../../services/socialPublishingService", () => ({
   publishPublishingPostNow: mockPublishPublishingPostNow,
   schedulePublishingPost: mockSchedulePublishingPost,
   listPublishingPosts: mockListPublishingPosts,
+  listPublishingCalendarPosts: mockListPublishingCalendarPosts,
   cancelScheduledPublishingPost: mockCancelScheduledPublishingPost,
 }));
 
@@ -86,6 +89,7 @@ describe("socialPublishingRouter", () => {
     mockPublishPublishingPostNow.mockResolvedValue({ id: 44, status: "published" });
     mockSchedulePublishingPost.mockResolvedValue({ id: 44, status: "scheduled" });
     mockListPublishingPosts.mockResolvedValue({ items: [], nextCursor: null, hasMore: false });
+    mockListPublishingCalendarPosts.mockResolvedValue([]);
     mockCancelScheduledPublishingPost.mockResolvedValue({ id: 44, status: "draft" });
   });
 
@@ -133,9 +137,11 @@ describe("socialPublishingRouter", () => {
       tenantId: "tenant-1",
       userId: 42,
       pageId: 7,
+      targetPlatform: "facebook",
       contentText: "Hello world",
       contentLink: "https://example.com",
       mediaRefs: null,
+      complianceProductRef: null,
     });
   });
 
@@ -175,10 +181,26 @@ describe("socialPublishingRouter", () => {
 
     expect(mockListPublishingPosts).toHaveBeenCalledWith({
       tenantId: "tenant-1",
+      userId: 42,
       pageId: 7,
       status: "published",
       cursor: undefined,
       limit: 10,
+    });
+  });
+
+  it("lists scheduled calendar posts with tenant, user, page, and date scope", async () => {
+    const caller = createCaller();
+    const from = "2026-12-14T00:00:00.000Z";
+    const to = "2026-12-21T00:00:00.000Z";
+    await caller.listCalendarPosts({ pageId: 7, from, to });
+
+    expect(mockListPublishingCalendarPosts).toHaveBeenCalledWith({
+      tenantId: "tenant-1",
+      userId: 42,
+      pageId: 7,
+      from: new Date(from),
+      to: new Date(to),
     });
   });
 
@@ -188,6 +210,7 @@ describe("socialPublishingRouter", () => {
 
     expect(mockListPublishingPosts).toHaveBeenCalledWith({
       tenantId: "tenant-1",
+      userId: 42,
       pageId: undefined,
       status: "reconciling",
       cursor: undefined,
