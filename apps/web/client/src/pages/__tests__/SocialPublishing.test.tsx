@@ -3,7 +3,7 @@
  */
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({
@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   mockListHistoryPagesQuery: vi.fn(),
   mockHistorySummaryQuery: vi.fn(),
   mockListCalendarPostsQuery: vi.fn(),
+  mockListCalendarPagesQuery: vi.fn(),
   mockListPostsQuery: vi.fn(),
   mockCreateDraftMutation: vi.fn(),
   mockPublishNowMutation: vi.fn(),
@@ -38,6 +39,7 @@ vi.mock("@/lib/trpc", () => ({
       historySummary: { useQuery: mocks.mockHistorySummaryQuery },
       listPosts: { useInfiniteQuery: mocks.mockListPostsQuery },
       listCalendarPosts: { useQuery: mocks.mockListCalendarPostsQuery },
+      listCalendarPages: { useQuery: mocks.mockListCalendarPagesQuery },
       createDraft: { useMutation: mocks.mockCreateDraftMutation },
       publishNow: { useMutation: mocks.mockPublishNowMutation },
       schedulePost: { useMutation: mocks.mockSchedulePostMutation },
@@ -68,10 +70,16 @@ vi.mock("sonner", () => ({
 }));
 
 import SocialPublishing from "../SocialPublishing";
+import { resolvePreviewAspectRatio } from "@/components/social/SocialContentPlanner";
 
 const pages = [
   { id: 7, label: "Main Page", status: "active", provider: "meta", pageName: "Main Page", pageCategory: "Business", providerPageId: "page-7", publishingReady: true, publishingIssueCode: "ready", publishingIssue: null },
   { id: 8, label: "Support Page", status: "active", provider: "meta", pageName: "Support Page", pageCategory: "Support", providerPageId: "page-8", publishingReady: true, publishingIssueCode: "ready", publishingIssue: null },
+];
+
+const calendarPages = [
+  ...pages,
+  { id: 9, label: "Quiet Page", status: "inactive", provider: "meta", pageName: "Quiet Page", pageCategory: null, providerPageId: "page-9", publishingReady: false, publishingIssueCode: "inactive", publishingIssue: null },
 ];
 
 const posts = [
@@ -197,6 +205,12 @@ function setup() {
     error: null,
     refetch: vi.fn(),
   });
+  mocks.mockListCalendarPagesQuery.mockReturnValue({
+    data: calendarPages,
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  });
   mocks.mockListPostsQuery.mockReturnValue({
       data: { pages: [{ items: posts, nextCursor: null, hasMore: false }] },
       isLoading: false,
@@ -293,6 +307,14 @@ beforeEach(() => {
 });
 
 describe("SocialPublishing", () => {
+  it.each([
+    [1080, 1920, 9 / 16],
+    [1920, 1080, 16 / 9],
+    [1080, 1080, 1],
+  ])("maps %sx%s video metadata to its preview aspect ratio", (width, height, expected) => {
+    expect(resolvePreviewAspectRatio(width, height)).toBe(expected);
+  });
+
   it("renders the composer and selects the first page", async () => {
     render(<SocialPublishing />);
 
@@ -333,7 +355,7 @@ describe("SocialPublishing", () => {
         status: "scheduled",
         mediaType: "video" as const,
         contentType: "product_review" as const,
-        mediaFormat: "multi_shot_video" as const,
+        mediaFormat: "video" as const,
         productName: "Smart Bottle",
         mediaPreviewUrl: "https://example.com/scheduled-video.mp4",
         contentText: "Scheduled video review",
@@ -352,15 +374,34 @@ describe("SocialPublishing", () => {
     render(<SocialPublishing />);
     await user.click(screen.getByRole("tab", { name: "Content Planner" }));
 
+    expect(screen.getByRole("button", { name: "Previous 7 days" })).toHaveAttribute("aria-disabled", "true");
     expect(await screen.findByText("Scheduled image campaign")).toBeTruthy();
     expect(screen.getByText("Scheduled video review")).toBeTruthy();
     expect(screen.getByRole("img", { name: "Post image preview" })).toBeTruthy();
     expect(screen.getByText("Product review")).toBeTruthy();
     expect(screen.getAllByText("Smart Bottle")).toHaveLength(2);
+    await user.click(screen.getAllByText("All pages and channels")[0]);
+    expect(await screen.findByRole("option", { name: "Quiet Page" })).toBeTruthy();
+    expect(screen.getAllByText("Video")).toHaveLength(2);
+
+    await user.click(screen.getByText("Open video preview"));
+    const video = await screen.findByLabelText("Scheduled video preview") as HTMLVideoElement;
+    expect(video.preload).toBe("metadata");
+    expect(video.autoplay).toBe(true);
+    Object.defineProperty(video, "videoWidth", { configurable: true, value: 1080 });
+    Object.defineProperty(video, "videoHeight", { configurable: true, value: 1920 });
+    fireEvent.loadedMetadata(video);
+    expect(resolvePreviewAspectRatio(video.videoWidth, video.videoHeight)).toBe(9 / 16);
     expect(mocks.mockListCalendarPostsQuery).toHaveBeenCalledWith(
       expect.objectContaining({ from: expect.any(String), to: expect.any(String) }),
       expect.objectContaining({ staleTime: 30_000 }),
     );
+    const dateRange = mocks.mockListCalendarPostsQuery.mock.calls.at(-1)?.[0];
+    const rangeStart = new Date(dateRange.from);
+    const rangeEnd = new Date(dateRange.to);
+    expect(rangeStart.getDate()).toBe(new Date().getDate());
+    expect(rangeStart.getHours()).toBe(0);
+    expect(rangeEnd.getTime() - rangeStart.getTime()).toBe(7 * 24 * 60 * 60 * 1000);
   });
 
   it("shows all-time and daily Auto Review totals with per-page breakdowns", async () => {

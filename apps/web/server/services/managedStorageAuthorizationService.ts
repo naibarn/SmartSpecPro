@@ -430,7 +430,7 @@ export async function canReadManagedStorageKey(
         eq(workerArtifacts.storageRef, normalizedKey),
         eq(workerJobs.tenantId, viewer.tenantId),
         eq(workerJobs.requestedByUserId, viewer.userId),
-        sql`${workerJobs.status} IN ('completed', 'failed', 'canceled', 'expired')`
+        sql`${workerJobs.status} IN ('completed', 'succeeded', 'failed', 'canceled', 'expired')`
       )
     )
     .limit(1);

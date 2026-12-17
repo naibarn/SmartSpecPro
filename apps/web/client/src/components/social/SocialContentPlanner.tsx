@@ -20,10 +20,9 @@ type CalendarPost = inferRouterOutputs<AppRouter>["socialPublishing"]["listCalen
 type CalendarRow = Record<string, unknown> & { slot: string };
 type MediaFilter = "all" | "video" | "image";
 
-function startOfWeek(value: Date): Date {
+function startOfDay(value: Date): Date {
   const date = new Date(value);
   date.setHours(0, 0, 0, 0);
-  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
   return date;
 }
 
@@ -42,6 +41,44 @@ function contentExcerpt(post: CalendarPost): string {
   return content ? content.replace(/\s+/g, " ").slice(0, 180) : "";
 }
 
+export function resolvePreviewAspectRatio(width: number, height: number): number {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return 16 / 9;
+  const ratio = width / height;
+  if (ratio < 0.8) return 9 / 16;
+  if (ratio > 1.2) return 16 / 9;
+  return 1;
+}
+
+function CalendarVideoPreview({ url }: { url: string }) {
+  const { t } = useScopedTranslation("social");
+  const [isOpen, setIsOpen] = useState(false);
+  const [ratio, setRatio] = useState(16 / 9);
+  const [hasError, setHasError] = useState(false);
+
+  return (
+    <details onToggle={event => setIsOpen(event.currentTarget.open)}>
+      <summary>{t("publishing.planner.showVideoPreview")}</summary>
+      {isOpen ? hasError ? (
+        <Text type="supporting" color="disabled">{t("publishing.planner.videoPreviewError")}</Text>
+      ) : (
+        <AspectRatio ratio={ratio} fit="contain">
+          <video
+            aria-label={t("publishing.planner.videoPreviewAlt")}
+            controls
+            autoPlay
+            muted
+            playsInline
+            preload="metadata"
+            src={url}
+            onLoadedMetadata={event => setRatio(resolvePreviewAspectRatio(event.currentTarget.videoWidth, event.currentTarget.videoHeight))}
+            onError={() => setHasError(true)}
+          />
+        </AspectRatio>
+      ) : null}
+    </details>
+  );
+}
+
 function CalendarPostCard({ post }: { post: CalendarPost }) {
   const { t } = useScopedTranslation("social");
   const time = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(post.scheduledAt));
@@ -52,6 +89,9 @@ function CalendarPostCard({ post }: { post: CalendarPost }) {
       : t("publishing.planner.otherMedia");
   const excerpt = contentExcerpt(post);
   const MediaIcon = post.mediaType === "image" ? ImageIcon : Video;
+  const mediaFormatLabel = post.mediaFormat && post.mediaFormat !== "image" && post.mediaFormat !== "video"
+    ? t(`publishing.planner.mediaFormat.${post.mediaFormat}`)
+    : null;
 
   return (
     <Card variant="default" padding={1}>
@@ -61,12 +101,9 @@ function CalendarPostCard({ post }: { post: CalendarPost }) {
           <Text type="label" maxLines={1}>{post.channelName}</Text>
           <Text type="supporting" hasTabularNumbers>{time}</Text>
         </HStack>
-        <Text type="supporting">{mediaLabel}</Text>
+        <Text type="supporting">{mediaFormatLabel ? `${mediaLabel} · ${mediaFormatLabel}` : mediaLabel}</Text>
         {post.contentType ? (
           <Badge variant="blue" label={t(`publishing.planner.contentType.${post.contentType}`)} />
-        ) : null}
-        {post.mediaFormat && post.mediaFormat !== "image" ? (
-          <Text type="supporting">{t(`publishing.planner.mediaFormat.${post.mediaFormat}`)}</Text>
         ) : null}
         <Text type="supporting" maxLines={1}>
           {post.productName || t("publishing.planner.productNotLinked")}
@@ -78,12 +115,7 @@ function CalendarPostCard({ post }: { post: CalendarPost }) {
           </AspectRatio>
         ) : null}
         {post.mediaType === "video" && post.mediaPreviewUrl ? (
-          <details>
-            <summary>{t("publishing.planner.showVideoPreview")}</summary>
-            <AspectRatio ratio={16 / 9} fit="contain">
-              <video controls preload="none" src={post.mediaPreviewUrl} />
-            </AspectRatio>
-          </details>
+          <CalendarVideoPreview url={post.mediaPreviewUrl} />
         ) : null}
         {(post.mediaType === "image" || post.mediaType === "video") && !post.mediaPreviewUrl ? (
           <Text type="supporting" color="disabled">{t("publishing.planner.previewUnavailable")}</Text>
@@ -95,7 +127,7 @@ function CalendarPostCard({ post }: { post: CalendarPost }) {
 
 export function SocialContentPlanner() {
   const { t } = useScopedTranslation("social");
-  const [weekAnchor, setWeekAnchor] = useState(() => startOfWeek(new Date()));
+  const [weekAnchor, setWeekAnchor] = useState(() => startOfDay(new Date()));
   const [selectedChannel, setSelectedChannel] = useState("all");
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(weekAnchor, index)), [weekAnchor]);
@@ -109,13 +141,18 @@ export function SocialContentPlanner() {
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
   });
+  const calendarPagesQuery = trpc.socialPublishing.listCalendarPages.useQuery(undefined, {
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
 
   const allPosts = calendarQuery.data ?? [];
   const channelOptions = useMemo(() => {
     const byId = new Map<string, string>();
+    for (const page of calendarPagesQuery.data ?? []) byId.set(`page:${page.id}`, page.label);
     for (const post of allPosts) byId.set(post.channelId, post.channelName);
     return [...byId.entries()].sort((left, right) => left[1].localeCompare(right[1]));
-  }, [allPosts]);
+  }, [allPosts, calendarPagesQuery.data]);
   const visiblePosts = useMemo(() => allPosts.filter(post =>
     (selectedChannel === "all" || post.channelId === selectedChannel) &&
     (mediaFilter === "all" || post.mediaType === mediaFilter),
@@ -194,14 +231,14 @@ export function SocialContentPlanner() {
             variant="secondary"
             size="sm"
             aria-label={t("publishing.planner.refresh")}
-            isDisabled={calendarQuery.isFetching}
+            isDisabled={calendarQuery.isFetching || calendarPagesQuery.isFetching}
             icon={<RefreshCcw aria-hidden="true" size={16} />}
-            onClick={() => void calendarQuery.refetch()}
+            onClick={() => void Promise.all([calendarQuery.refetch(), calendarPagesQuery.refetch()])}
           />
         </HStack>
         <HStack gap={1} wrap="wrap" vAlign="center">
-          <Button label={t("publishing.planner.previousWeek")} type="button" variant="secondary" size="sm" isIconOnly icon={<ArrowLeft aria-hidden="true" size={16} />} onClick={() => setWeekAnchor(value => addDays(value, -7))} />
-          <Button label={t("publishing.planner.today")} type="button" variant="secondary" size="sm" onClick={() => setWeekAnchor(startOfWeek(new Date()))} />
+          <Button label={t("publishing.planner.previousWeek")} type="button" variant="secondary" size="sm" isIconOnly icon={<ArrowLeft aria-hidden="true" size={16} />} isDisabled={weekAnchor <= startOfDay(new Date())} onClick={() => setWeekAnchor(value => addDays(value, -7))} />
+          <Button label={t("publishing.planner.today")} type="button" variant="secondary" size="sm" onClick={() => setWeekAnchor(startOfDay(new Date()))} />
           <Button label={t("publishing.planner.nextWeek")} type="button" variant="secondary" size="sm" isIconOnly icon={<ArrowRight aria-hidden="true" size={16} />} onClick={() => setWeekAnchor(value => addDays(value, 7))} />
           <HStack gap={1} vAlign="center">
             <CalendarDays aria-hidden="true" size={16} />
@@ -240,11 +277,11 @@ export function SocialContentPlanner() {
         <Text type="supporting">{t("publishing.planner.scheduledCount", { count: visiblePosts.length })}</Text>
       </HStack>
 
-      {calendarQuery.error ? (
+      {calendarQuery.error || calendarPagesQuery.error ? (
         <Card variant="red" padding={2}>
           <Text>{t("publishing.planner.loadError")}</Text>
         </Card>
-      ) : calendarQuery.isLoading ? (
+      ) : calendarQuery.isLoading || calendarPagesQuery.isLoading ? (
         <Card variant="muted" padding={2}>
           <Text type="supporting">{t("publishing.planner.loading")}</Text>
         </Card>

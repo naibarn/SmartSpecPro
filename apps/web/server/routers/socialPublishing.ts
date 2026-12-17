@@ -14,6 +14,7 @@ import {
   createPublishingDraft,
   getPublishingHistorySummary,
   listPublishingCalendarPosts,
+  listPublishingCalendarPages,
   listPublishingHistoryPages,
   listPublishingPages,
   listPublishingPosts,
@@ -52,6 +53,10 @@ const publishingStatusSchema = z.enum(["draft", "scheduled", "publishing", "reco
 export const socialPublishingRouter = router({
   listPages: socialPublishingProcedure.query(async ({ ctx }) => {
     return listPublishingPages(ctx.tenantId, ctx.user.id);
+  }),
+
+  listCalendarPages: socialPublishingProcedure.query(async ({ ctx }) => {
+    return listPublishingCalendarPages(ctx.tenantId, ctx.user.id);
   }),
 
   listHistoryPages: socialPublishingProcedure.query(async ({ ctx }) => {

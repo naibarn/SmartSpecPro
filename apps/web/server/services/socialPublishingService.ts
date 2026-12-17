@@ -637,7 +637,11 @@ async function loadPostContext(
   };
 }
 
-export async function listPublishingPages(tenantId: string, userId: number): Promise<SocialPublishingPageSummary[]> {
+export async function listPublishingPages(
+  tenantId: string,
+  userId: number,
+  options: { includeUnselected?: boolean; includeInactive?: boolean } = {},
+): Promise<SocialPublishingPageSummary[]> {
   const db = await resolveDb();
   if (!db) {
     throw new TRPCError({
@@ -645,6 +649,14 @@ export async function listPublishingPages(tenantId: string, userId: number): Pro
       message: "Database not available",
     });
   }
+
+  const pageConditions = [
+    eq(socialPages.tenantId, tenantId),
+    eq(socialProviderConnections.tenantId, tenantId),
+    eq(socialProviderConnections.userId, userId),
+  ];
+  if (!options.includeUnselected) pageConditions.push(eq(socialPages.selectedForPublishing, true));
+  if (!options.includeInactive) pageConditions.push(eq(socialPages.status, "active"));
 
   const rows = await db
     .select({
@@ -665,15 +677,7 @@ export async function listPublishingPages(tenantId: string, userId: number): Pro
     })
     .from(socialPages)
     .innerJoin(socialProviderConnections, eq(socialPages.connectionId, socialProviderConnections.id))
-    .where(
-      and(
-        eq(socialPages.tenantId, tenantId),
-        eq(socialProviderConnections.tenantId, tenantId),
-        eq(socialProviderConnections.userId, userId),
-        eq(socialPages.selectedForPublishing, true),
-        eq(socialPages.status, "active"),
-      ),
-    )
+    .where(and(...pageConditions))
     .orderBy(asc(socialPages.pageName), asc(socialPages.id));
 
   return rows.map((row) => {
@@ -696,6 +700,16 @@ export async function listPublishingPages(tenantId: string, userId: number): Pro
       publishingIssueCode: readiness.code,
       publishingIssue: readiness.message,
     };
+  });
+}
+
+export function listPublishingCalendarPages(
+  tenantId: string,
+  userId: number,
+): Promise<SocialPublishingPageSummary[]> {
+  return listPublishingPages(tenantId, userId, {
+    includeUnselected: true,
+    includeInactive: true,
   });
 }
 

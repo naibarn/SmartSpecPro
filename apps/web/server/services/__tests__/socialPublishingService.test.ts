@@ -37,6 +37,7 @@ import {
   listPublishingPages,
   listPublishingPosts,
   listPublishingCalendarPosts,
+  listPublishingCalendarPages,
   publishPublishingPostNow,
   getPublishingHistorySummary,
   resolveSocialPublishingPostStatus,
@@ -993,5 +994,44 @@ describe("socialPublishingService", () => {
         publishingIssue: null,
       }),
     ]);
+  });
+
+  it("lists all connected pages for calendar filtering without changing publishing eligibility", async () => {
+    const selectChain = createSelectChain([
+      {
+        id: 9,
+        providerPageId: "page-9",
+        pageName: "Quiet Page",
+        pageCategory: null,
+        provider: "meta",
+        status: "inactive",
+        selectedForPublishing: false,
+        encryptedPageAccessToken: null,
+        encryptedAccessToken: "encrypted-provider-token",
+        tokenExpiresAt: null,
+        connectionTokenExpiresAt: null,
+        grantedScopes: [],
+        pageMetadata: {},
+        connectionMetadata: {},
+      },
+    ]);
+    const db = {
+      select: vi.fn(() => selectChain),
+      update: vi.fn(() => createUpdateChain()),
+      insert: vi.fn(),
+    };
+    mocks.mockGetDb.mockReturnValue(db);
+
+    const pages = await listPublishingCalendarPages("tenant-1", 42);
+
+    expect(pages).toEqual([expect.objectContaining({ id: 9, label: "Quiet Page", status: "inactive" })]);
+    const query = new PgDialect().sqlToQuery(selectChain.where.mock.calls[0][0]);
+    expect(query.sql).toContain('"social_pages"."tenantId"');
+    expect(query.sql).toContain('"social_provider_connections"."userId"');
+    const whereClause = query.sql.split(" WHERE ")[1] ?? "";
+    expect(whereClause).not.toContain('"social_pages"."selectedForPublishing"');
+    expect(whereClause).not.toContain('"social_pages"."status"');
+    expect(query.params).toContain("tenant-1");
+    expect(query.params).toContain(42);
   });
 });

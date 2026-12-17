@@ -57,6 +57,20 @@ describe("managedStorageAuthorizationService", () => {
     await expect(canReadManagedStorageKey(key, null)).resolves.toBe(false);
   });
 
+  it("allows the requesting user to preview completed successful worker artifacts", async () => {
+    const key = "worker-artifacts/tenant-1/job-1/final.mp4";
+    const db = makeDb([], [], [], [{ id: "artifact-1" }]);
+    mocks.mockGetDb.mockResolvedValue(db);
+
+    await expect(canReadManagedStorageKey(key, { tenantId: "tenant-1", userId: 24 })).resolves.toBe(true);
+
+    const artifactQuery = new PgDialect().sqlToQuery(db.select.mock.results[3].value.where.mock.calls[0][0]);
+    expect(artifactQuery.sql).toContain("'succeeded'");
+    expect(artifactQuery.params).toContain(key);
+    expect(artifactQuery.params).toContain("tenant-1");
+    expect(artifactQuery.params).toContain(24);
+  });
+
   it.each([
     ["logo", "logoUrl"],
     ["website-logo", "websiteLogoUrl"],
