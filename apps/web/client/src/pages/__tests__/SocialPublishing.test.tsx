@@ -62,6 +62,10 @@ vi.mock("@/lib/trpc", () => ({
   },
 }));
 
+vi.mock("@astryxdesign/core/AspectRatio", () => ({
+  AspectRatio: ({ children, fit, ratio }: any) => <div data-testid="calendar-preview-aspect-ratio" data-fit={fit} data-ratio={ratio}>{children}</div>,
+}));
+
 vi.mock("sonner", () => ({
   toast: {
     error: vi.fn(),
@@ -309,9 +313,10 @@ beforeEach(() => {
 describe("SocialPublishing", () => {
   it.each([
     [1080, 1920, 9 / 16],
+    [1080, 1350, 4 / 5],
     [1920, 1080, 16 / 9],
     [1080, 1080, 1],
-  ])("maps %sx%s video metadata to its preview aspect ratio", (width, height, expected) => {
+  ])("maps %sx%s media metadata to its supported preview aspect ratio", (width, height, expected) => {
     expect(resolvePreviewAspectRatio(width, height)).toBe(expected);
   });
 
@@ -377,7 +382,14 @@ describe("SocialPublishing", () => {
     expect(screen.getByRole("button", { name: "Previous 7 days" })).toHaveAttribute("aria-disabled", "true");
     expect(await screen.findByText("Scheduled image campaign")).toBeTruthy();
     expect(screen.getByText("Scheduled video review")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Post image preview" })).toBeTruthy();
+    const image = screen.getByRole("img", { name: "Post image preview" }) as HTMLImageElement;
+    expect(image).toBeTruthy();
+    const imagePreview = screen.getAllByTestId("calendar-preview-aspect-ratio")[0];
+    expect(imagePreview).toHaveAttribute("data-fit", "contain");
+    Object.defineProperty(image, "naturalWidth", { configurable: true, value: 1080 });
+    Object.defineProperty(image, "naturalHeight", { configurable: true, value: 1350 });
+    fireEvent.load(image);
+    expect(imagePreview).toHaveAttribute("data-ratio", String(4 / 5));
     expect(screen.getByText("Product review")).toBeTruthy();
     expect(screen.getAllByText("Smart Bottle")).toHaveLength(2);
     await user.click(screen.getAllByText("All pages and channels")[0]);

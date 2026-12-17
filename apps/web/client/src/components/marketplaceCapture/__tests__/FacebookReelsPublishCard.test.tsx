@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -43,10 +43,14 @@ const mocks = vi.hoisted(() => ({
     hasAffiliateLink: true,
   } as any,
   photoHistory: [] as any[],
+  scheduleRecommendationQuery: vi.fn((_input: any) => ({ data: null, isFetching: false, isError: false })),
 }));
 
 vi.mock("@/lib/trpc", () => ({
   trpc: {
+    socialPublishing: {
+      recommendFacebookSchedule: { useQuery: mocks.scheduleRecommendationQuery },
+    },
     marketplaceCapture: {
       advanceAutoReviewRun: { useMutation: () => ({ mutate: mocks.advanceRun, isPending: false }) },
     },
@@ -114,8 +118,15 @@ vi.mock("@/components/media/AuthenticatedMediaImage", () => ({ AuthenticatedMedi
 
 import { FacebookReelsPublishCard } from "../FacebookReelsPublishCard";
 
+function toLocalDateTimeValueForTest(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 describe("FacebookReelsPublishCard", () => {
   beforeEach(() => {
+    mocks.scheduleRecommendationQuery.mockReset();
+    mocks.scheduleRecommendationQuery.mockImplementation(() => ({ data: null, isFetching: false, isError: false }));
     mocks.mutate.mockReset();
     mocks.compositionQueryOptions = null;
     mocks.advanceRun.mockReset();
@@ -457,6 +468,34 @@ describe("FacebookReelsPublishCard", () => {
     expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({
       scheduledAt: new Date(localSchedule).toISOString(),
     }));
+  });
+
+  it("checks the selected Facebook Page queue and applies its suggested publish time", async () => {
+    mocks.scheduleRecommendationQuery.mockImplementation((input: any) => ({
+      data: {
+        pageId: input.pageId,
+        requestedAt: input.requestedAt,
+        suggestedAt: new Date(new Date(input.requestedAt).getTime() + 35 * 60_000).toISOString(),
+        latestScheduledAt: input.requestedAt,
+        minGapMinutes: 35,
+      },
+      isFetching: false,
+      isError: false,
+    }));
+
+    render(<FacebookReelsPublishCard runId="run-1" />);
+    fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
+    fireEvent.click(screen.getByLabelText("ตั้งเวลาโพสต์"));
+
+    await waitFor(() => {
+      expect(screen.getByText(/โพสต์ที่ตั้งเวลาไว้ล่าสุด/)).toBeInTheDocument();
+      const input = screen.getByLabelText("วันและเวลาเผยแพร่") as HTMLInputElement;
+      const request = mocks.scheduleRecommendationQuery.mock.calls
+        .map(call => call[0])
+        .find((value: any) => value.pageId === 12 && value.requestedAt !== new Date(0).toISOString()) as any;
+      expect(request).toBeTruthy();
+      expect(input.value).toBe(toLocalDateTimeValueForTest(new Date(new Date(request.requestedAt).getTime() + 35 * 60_000)));
+    });
   });
 
   it("publishes without an affiliate link when the user selects that option", () => {

@@ -8,7 +8,9 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
 import { protectedProcedure, router } from "../_core/trpc";
+import { getDb } from "../db";
 import { getTenantFeatureFlag } from "../services/featureFlags";
+import { recommendFacebookPageScheduledAt } from "../services/facebookPageSchedule";
 import {
   cancelScheduledPublishingPost,
   createPublishingDraft,
@@ -58,6 +60,30 @@ export const socialPublishingRouter = router({
   listCalendarPages: socialPublishingProcedure.query(async ({ ctx }) => {
     return listPublishingCalendarPages(ctx.tenantId, ctx.user.id);
   }),
+
+  recommendFacebookSchedule: socialPublishingProcedure
+    .input(z.object({
+      pageId: z.number().int().positive(),
+      requestedAt: z.string().datetime(),
+    }))
+    .query(async ({ ctx, input }) => {
+      const page = (await listPublishingPages(ctx.tenantId, ctx.user.id))
+        .find(candidate => candidate.id === input.pageId && candidate.provider === "meta");
+      if (!page) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Facebook Page not found" });
+      }
+      const recommendation = await recommendFacebookPageScheduledAt(
+        getDb(),
+        { tenantId: ctx.tenantId, pageId: input.pageId, requestedAt: new Date(input.requestedAt) },
+      );
+      return {
+        pageId: input.pageId,
+        requestedAt: input.requestedAt,
+        suggestedAt: recommendation.suggestedAt.toISOString(),
+        latestScheduledAt: recommendation.latestScheduledAt?.toISOString() ?? null,
+        minGapMinutes: Math.floor(recommendation.gapMs / 60_000),
+      };
+    }),
 
   listHistoryPages: socialPublishingProcedure.query(async ({ ctx }) => {
     return listPublishingHistoryPages(ctx.tenantId, ctx.user.id);

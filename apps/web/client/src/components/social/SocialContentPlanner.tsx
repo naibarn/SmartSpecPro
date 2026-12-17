@@ -44,9 +44,24 @@ function contentExcerpt(post: CalendarPost): string {
 export function resolvePreviewAspectRatio(width: number, height: number): number {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return 16 / 9;
   const ratio = width / height;
-  if (ratio < 0.8) return 9 / 16;
-  if (ratio > 1.2) return 16 / 9;
-  return 1;
+  return [9 / 16, 4 / 5, 1, 16 / 9].reduce((closest, candidate) =>
+    Math.abs(candidate - ratio) < Math.abs(closest - ratio) ? candidate : closest,
+  );
+}
+
+function CalendarImagePreview({ url }: { url: string }) {
+  const { t } = useScopedTranslation("social");
+  const [ratio, setRatio] = useState(1);
+  return (
+    <AspectRatio ratio={ratio} fit="contain">
+      <img
+        src={url}
+        alt={t("publishing.planner.imagePreviewAlt")}
+        loading="lazy"
+        onLoad={event => setRatio(resolvePreviewAspectRatio(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight))}
+      />
+    </AspectRatio>
+  );
 }
 
 function CalendarVideoPreview({ url }: { url: string }) {
@@ -110,9 +125,7 @@ function CalendarPostCard({ post }: { post: CalendarPost }) {
         </Text>
         {excerpt ? <Text type="supporting" maxLines={2}>{excerpt}</Text> : null}
         {post.mediaType === "image" && post.mediaPreviewUrl ? (
-          <AspectRatio ratio={16 / 9} fit="cover">
-            <img src={post.mediaPreviewUrl} alt={t("publishing.planner.imagePreviewAlt")} loading="lazy" />
-          </AspectRatio>
+          <CalendarImagePreview url={post.mediaPreviewUrl} />
         ) : null}
         {post.mediaType === "video" && post.mediaPreviewUrl ? (
           <CalendarVideoPreview url={post.mediaPreviewUrl} />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
@@ -226,6 +226,40 @@ function formatScheduledAt(value: unknown): string | null {
     : null;
 }
 
+function ScheduleQueueHint(props: {
+  isFacebook: boolean;
+  isChecking: boolean;
+  isError: boolean;
+  isManuallyEdited: boolean;
+  latestScheduledAt: string | null;
+  suggestedAt: string | null;
+}) {
+  if (!props.isFacebook) {
+    return <Text type="supporting" color="secondary">การตั้งเวลา Instagram ใช้คิวของ Instagram แยกจาก Facebook Page</Text>;
+  }
+  if (props.isManuallyEdited) {
+    return <Text type="supporting" color="secondary">ระบบจะตรวจคิวของ Facebook Page ซ้ำก่อนบันทึก และเลื่อนเวลาให้อัตโนมัติหากโพสต์ห่างกันไม่ถึงช่วง 35–40 นาที โดยแสดงเวลาจริงในประวัติ</Text>;
+  }
+  if (props.isChecking) {
+    return <Text type="supporting" color="secondary">กำลังตรวจโพสต์ที่ตั้งเวลาไว้ใน Facebook Page นี้…</Text>;
+  }
+  if (props.isError) {
+    return <Text type="supporting" color="secondary">ตรวจคิวล่วงหน้าไม่ได้ แต่ระบบจะตรวจคิวซ้ำก่อนบันทึก และจะแจ้งเวลาจริงในประวัติ</Text>;
+  }
+  if (!props.suggestedAt) return null;
+
+  const latest = props.latestScheduledAt ? formatScheduledAt(props.latestScheduledAt) : null;
+  const suggested = formatScheduledAt(props.suggestedAt);
+  return (
+    <Text type="supporting" color="secondary">
+      {latest
+        ? `โพสต์ที่ตั้งเวลาไว้ล่าสุดคือ ${latest} · แนะนำเวลา ${suggested} โดยเว้นจากโพสต์ล่าสุดอย่างน้อย 30 นาที และสุ่มเพิ่ม 5–10 นาที (รวม 35–40 นาที)`
+        : `เพจนี้ยังไม่มีโพสต์ที่ตั้งเวลาไว้ · แนะนำเวลา ${suggested}`}
+      ระบบจะตรวจคิวซ้ำก่อนบันทึก
+    </Text>
+  );
+}
+
 function commentFollowupIsActive(item: unknown): boolean {
   const status = String(asRecord(item)?.affiliateCommentStatus ?? "");
   return status === "waiting_for_facebook" || status === "requesting";
@@ -264,6 +298,14 @@ export function FacebookReelsPublishCard(props: {
   const [commercialDisclosure, setCommercialDisclosure] = useState("");
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
   const [scheduleAt, setScheduleAt] = useState("");
+  const [scheduleSuggestionInput, setScheduleSuggestionInput] = useState<{
+    pageId: number;
+    requestedAt: string;
+    initialValue: string;
+  } | null>(null);
+  const [scheduleManuallyEdited, setScheduleManuallyEdited] = useState(false);
+  const scheduleAtRef = useRef(scheduleAt);
+  scheduleAtRef.current = scheduleAt;
   const [error, setError] = useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [reelDraftOverride, setReelDraftOverride] = useState<{ caption: string; hashtags: string[] } | null>(null);
@@ -469,6 +511,53 @@ export function FacebookReelsPublishCard(props: {
     : (reelTargetPlatform === "instagram" || preference && (!preference.seriesRouting || preference.seriesRouting === "no_series")) && readyPages.length === 1
       ? String(readyPages[0].id)
       : "";
+  const schedulePageId = Number(pageId);
+  const canRecommendFacebookSchedule = scheduleEnabled && Boolean(pageId) && Number.isInteger(schedulePageId) &&
+    (format === "photo" || reelTargetPlatform === "facebook");
+  const scheduleSuggestionQuery = trpc.socialPublishing.recommendFacebookSchedule.useQuery(
+    scheduleSuggestionInput
+      ? { pageId: scheduleSuggestionInput.pageId, requestedAt: scheduleSuggestionInput.requestedAt }
+      : { pageId: 1, requestedAt: new Date(0).toISOString() },
+    {
+      enabled: canRecommendFacebookSchedule &&
+        Boolean(scheduleSuggestionInput && scheduleSuggestionInput.pageId === schedulePageId && !scheduleManuallyEdited),
+      retry: false,
+      staleTime: Infinity,
+      refetchOnWindowFocus: false,
+    },
+  );
+  const activeScheduleSuggestion = scheduleSuggestionQuery.data && scheduleSuggestionInput &&
+    scheduleSuggestionQuery.data.pageId === scheduleSuggestionInput.pageId &&
+    scheduleSuggestionQuery.data.requestedAt === scheduleSuggestionInput.requestedAt
+    ? scheduleSuggestionQuery.data
+    : null;
+  useEffect(() => {
+    const isFacebook = format === "photo" || reelTargetPlatform === "facebook";
+    if (!scheduleEnabled || !pageId || !Number.isInteger(schedulePageId) || !isFacebook) {
+      setScheduleSuggestionInput(null);
+      setScheduleManuallyEdited(false);
+      return;
+    }
+
+    const initialValue = scheduleAtRef.current || toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000));
+    const requestedAt = new Date(initialValue);
+    if (!Number.isFinite(requestedAt.getTime())) return;
+    if (!scheduleAtRef.current) setScheduleAt(initialValue);
+    setScheduleManuallyEdited(false);
+    setScheduleSuggestionInput({ pageId: schedulePageId, requestedAt: requestedAt.toISOString(), initialValue });
+  }, [format, pageId, reelTargetPlatform, scheduleEnabled, scheduleMinimumMinutes, schedulePageId]);
+  useEffect(() => {
+    const request = scheduleSuggestionInput;
+    const result = activeScheduleSuggestion;
+    if (!request || !result || scheduleAtRef.current !== request.initialValue || scheduleManuallyEdited) return;
+    const suggestedValue = toLocalDateTimeValue(new Date(result.suggestedAt));
+    if (suggestedValue !== scheduleAtRef.current) setScheduleAt(suggestedValue);
+  }, [activeScheduleSuggestion, scheduleManuallyEdited, scheduleSuggestionInput]);
+  const updateScheduleAt = (value: string | undefined) => {
+    setScheduleAt(value ?? "");
+    setScheduleManuallyEdited(Boolean(value));
+    if (value) setScheduleSuggestionInput(null);
+  };
   const useSeriesPage = reelTargetPlatform === "facebook" && Boolean(pageId && !overridePageId && preference?.seriesPageId);
   const pageDescription = reelTargetPlatform === "instagram"
     ? "เลือก Instagram Professional Account ที่เชื่อมกับ Facebook Page"
@@ -769,9 +858,16 @@ export function FacebookReelsPublishCard(props: {
             {photoAffiliateMode === "first_comment" && selectedPhotoPage && !selectedPhotoPage.firstCommentReady ? <Banner title="ยังส่ง Affiliate Link ในคอมเมนต์อัตโนมัติไม่ได้" collapsible={false}><Text>ภาพยังเผยแพร่ได้ แต่ Facebook Page นี้ต้องมีสิทธิ์ pages_manage_engagement ก่อน ระบบจึงจะส่งลิงก์เป็นความคิดเห็นแรกได้ หลังโพสต์สำเร็จจะมีปุ่มให้ยืนยันส่งอีกครั้ง</Text></Banner> : null}
             <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />
             {scheduleEnabled ? <VStack gap={1}>
-              <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={value => setScheduleAt(value ?? "")} min={toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000))} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
+              <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={updateScheduleAt} min={toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000))} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
               <Text type="supporting" color="secondary">ตั้งเวลาได้ล่วงหน้า {scheduleMinimumMinutes} นาทีถึง 30 วัน ตามเขตเวลาของเครื่องนี้</Text>
-              <Text type="supporting" color="secondary">หากเวลาซ้ำหรือห่างจากโพสต์อื่นใน Facebook Page เดียวกันไม่ถึง 10 นาที ระบบจะเลื่อนเวลาให้อัตโนมัติ และแสดงเวลาจริงในประวัติ</Text>
+              <ScheduleQueueHint
+                isFacebook={format === "photo" || reelTargetPlatform === "facebook"}
+                isChecking={scheduleSuggestionQuery.isFetching && !activeScheduleSuggestion}
+                isError={scheduleSuggestionQuery.isError && !activeScheduleSuggestion}
+                isManuallyEdited={scheduleManuallyEdited}
+                latestScheduledAt={activeScheduleSuggestion?.latestScheduledAt ?? null}
+                suggestedAt={activeScheduleSuggestion?.suggestedAt ?? null}
+              />
               <Text type="supporting" color="secondary">Photo Post ใช้ Worker ส่งตามเวลาที่ตั้งไว้</Text>
             </VStack> : null}
             <TextArea label="ข้อความเปิดเผยความสัมพันธ์เชิงพาณิชย์ (ถ้ามี)" value={commercialDisclosure} onChange={setCommercialDisclosure} rows={2} maxLength={500} width="100%" placeholder="เว้นว่างได้ หากระบุไว้ใน Caption แล้วหรือไม่มีข้อความเพิ่มเติม" />
@@ -1189,9 +1285,16 @@ export function FacebookReelsPublishCard(props: {
         {reelAffiliateMode === "first_comment" && selectedPage && !selectedPage.firstCommentReady ? <Text type="supporting" color="secondary">Reel ยังเผยแพร่ได้ และระบบจะแยกสถานะการส่ง Affiliate Link ออกจากสถานะวิดีโอ</Text> : null}
         <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />
         {scheduleEnabled ? <VStack gap={1}>
-          <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={value => setScheduleAt(value ?? "")} min={toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000))} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
+          <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={updateScheduleAt} min={toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000))} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
           <Text type="supporting" color="secondary">ตั้งเวลาได้ล่วงหน้า {scheduleMinimumMinutes} นาทีถึง 30 วัน ตามเขตเวลาของเครื่องนี้</Text>
-          <Text type="supporting" color="secondary">ถ้าตั้งเวลาใกล้กับโพสต์อื่นใน Facebook Page เดียวกันไม่ถึง 10 นาที ระบบจะเลื่อนเวลาให้อัตโนมัติ และแสดงเวลาจริงในประวัติ</Text>
+          <ScheduleQueueHint
+            isFacebook={format === "photo" || reelTargetPlatform === "facebook"}
+            isChecking={scheduleSuggestionQuery.isFetching && !activeScheduleSuggestion}
+            isError={scheduleSuggestionQuery.isError && !activeScheduleSuggestion}
+            isManuallyEdited={scheduleManuallyEdited}
+            latestScheduledAt={activeScheduleSuggestion?.latestScheduledAt ?? null}
+            suggestedAt={activeScheduleSuggestion?.suggestedAt ?? null}
+          />
           <Text type="supporting" color="secondary">ระบบจะส่งวิดีโอให้ {reelTargetPlatform === "instagram" ? "Instagram" : "Facebook"} จัดคิวเผยแพร่ตามเวลานี้{reelAffiliateMode === "first_comment" ? " และจะใส่ Affiliate Link ในความคิดเห็นแรกเมื่อ Reel เผยแพร่สำเร็จ" : ""}</Text>
         </VStack> : null}
         {reelAffiliateMode === "manual_native" ? (
