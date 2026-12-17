@@ -320,8 +320,8 @@ export default function SocialGrowth() {
   const [selectedDailyPlanActionIds, setSelectedDailyPlanActionIds] = useState<
     Set<string>
   >(() => new Set());
-  const [dailyPlanApprovalRuns, setDailyPlanApprovalRuns] = useState<
-    SocialGrowthDailyPlanDayApprovalResult["runs"]
+  const [dailyPlanApprovalDrafts, setDailyPlanApprovalDrafts] = useState<
+    SocialGrowthDailyPlanDayApprovalResult["drafts"]
   >([]);
   const [automationEnabled, setAutomationEnabled] = useState(false);
   const [automationPrepareContent, setAutomationPrepareContent] =
@@ -529,9 +529,9 @@ export default function SocialGrowth() {
     trpc.socialGrowth.approveDailyPlanDay.useMutation({
       onSuccess: async result => {
         const submittedActionIds = new Set(
-          result.runs.map(run => run.actionId)
+          result.drafts.map(draft => draft.actionId)
         );
-        setDailyPlanApprovalRuns(result.runs);
+        setDailyPlanApprovalDrafts(result.drafts);
         setSelectedDailyPlanActionIds(current => {
           const next = new Set(current);
           submittedActionIds.forEach(actionId => next.delete(actionId));
@@ -545,8 +545,7 @@ export default function SocialGrowth() {
           .join(" · ");
         setDailyPlanMessage(
           t("growth.dailyPlan.dayApprovalResult", {
-            submitted: result.submitted,
-            reused: result.reused,
+            prepared: result.prepared,
             blocked: result.blocked.length,
             reasons: reasonSummary,
           })
@@ -555,9 +554,7 @@ export default function SocialGrowth() {
       },
       onError: error =>
         setDailyPlanMessage(
-          error.data?.code === "PRECONDITION_FAILED"
-            ? t("growth.dailyPlan.dayApprovalBudgetRequired")
-            : t("growth.dailyPlan.dayApprovalFailed")
+          t("growth.dailyPlan.dayApprovalFailed")
         ),
     });
   const keywordEvidenceQuery = trpc.socialGrowth.keywordEvidence.useQuery(
@@ -1330,7 +1327,7 @@ export default function SocialGrowth() {
 
     // Results belong to the latest submission only. Clear stale links before
     // creating this batch so a failed request cannot look like a new job.
-    setDailyPlanApprovalRuns([]);
+    setDailyPlanApprovalDrafts([]);
 
     const targets = autoReviewTargetActions.map(action => {
       if (action.id === selectedPlanAction?.id) {
@@ -1385,9 +1382,9 @@ export default function SocialGrowth() {
       }
     }
 
-    const runs = results.flatMap(result => result.runs);
-    const completedActionIds = new Set(runs.map(run => run.actionId));
-    setDailyPlanApprovalRuns(runs);
+    const drafts = results.flatMap(result => result.drafts);
+    const completedActionIds = new Set(drafts.map(draft => draft.actionId));
+    setDailyPlanApprovalDrafts(drafts);
     setSelectedDailyPlanActionIds(current => {
       const next = new Set(current);
       completedActionIds.forEach(actionId => next.delete(actionId));
@@ -1402,12 +1399,12 @@ export default function SocialGrowth() {
       .join(" · ");
     setDailyPlanMessage(
       `${t("growth.dailyPlan.dayApprovalResult", {
-        submitted: results.reduce((sum, result) => sum + result.submitted, 0),
-        reused: results.reduce((sum, result) => sum + result.reused, 0),
+        prepared: results.reduce((sum, result) => sum + result.prepared, 0),
         blocked: blocked.length + failedRequests,
         reasons: reasonSummary,
       })}${failedRequests ? ` · ${t("growth.dailyPlan.creationRequestFailed", { count: failedRequests })}` : ""}`
     );
+    await Promise.all([dailyPlanQuery.refetch(), pageQuery.refetch()]);
   }
 
   const title = t("growth.title");
@@ -4004,14 +4001,7 @@ export default function SocialGrowth() {
                         {approveDailyPlanDayMutation.isError ? (
                           <Banner
                             status="error"
-                            title={
-                              approveDailyPlanDayMutation.error.data?.code ===
-                              "PRECONDITION_FAILED"
-                                ? t(
-                                    "growth.dailyPlan.dayApprovalBudgetRequired"
-                                  )
-                                : t("growth.dailyPlan.dayApprovalFailed")
-                            }
+                            title={t("growth.dailyPlan.dayApprovalFailed")}
                             endContent={
                               <Button
                                 label={t("growth.dailyPlan.retryData")}
@@ -4027,23 +4017,19 @@ export default function SocialGrowth() {
                         !approveDailyPlanDayMutation.isError ? (
                           <Text type="supporting">{dailyPlanMessage}</Text>
                         ) : null}
-                        {dailyPlanApprovalRuns.length ? (
+                        {dailyPlanApprovalDrafts.length ? (
                           <VStack gap={2}>
                             <Heading level={4}>
                               {t("growth.dailyPlan.jobsReady")}
                             </Heading>
                             <Table
-                              data={dailyPlanApprovalRuns.map(run => ({
-                                id: run.actionId,
+                              data={dailyPlanApprovalDrafts.map(draft => ({
+                                id: draft.actionId,
                                 product:
-                                  run.productName ??
+                                  draft.productName ??
                                   t("growth.dailyPlan.noMatchingProduct"),
-                                status: t(
-                                  run.reused
-                                    ? "growth.dailyPlan.jobReused"
-                                    : "growth.dailyPlan.jobCreated"
-                                ),
-                                runId: run.runId,
+                                status: t("growth.dailyPlan.waitingForIdeas"),
+                                setupUrl: draft.setupUrl,
                               }))}
                               idKey="id"
                               density="compact"
@@ -4059,12 +4045,12 @@ export default function SocialGrowth() {
                                 },
                                 {
                                   key: "open",
-                                  header: t("growth.dailyPlan.createIdea"),
+                                  header: t("growth.dailyPlan.openSetup"),
                                   renderCell: row => (
                                     <Button
-                                      label={t("growth.dailyPlan.createIdea")}
+                                      label={t("growth.dailyPlan.openSetup")}
                                       variant="secondary"
-                                      href={`/marketplace/auto-review/${encodeURIComponent(row.runId)}`}
+                                      href={row.setupUrl}
                                     />
                                   ),
                                 },
@@ -4498,6 +4484,12 @@ export default function SocialGrowth() {
                                         ? `${formatNumber(action.estimatedCost.amount, 2)} ${action.estimatedCost.currency ?? ""}`
                                         : t("growth.dailyPlan.costUnknown"),
                                     sourceCount: action.sourceRefs.length,
+                                    setupUrl:
+                                      action.autoReviewSetupPrepared &&
+                                      action.productId
+                                        ? `/marketplace/auto-review/new/${encodeURIComponent(action.productId)}?socialGrowthActionId=${encodeURIComponent(action.id)}`
+                                        : null,
+                                    setupAvailable: Boolean(action.productId),
                                   }))}
                                   idKey="id"
                                   density="compact"
@@ -4579,6 +4571,37 @@ export default function SocialGrowth() {
                                       header: t(
                                         "growth.dailyPlan.linkedSources"
                                       ),
+                                    },
+                                    {
+                                      key: "autoReviewSetup",
+                                      header: t(
+                                        "growth.dailyPlan.autoReviewSetup"
+                                      ),
+                                      renderCell: row =>
+                                        row.setupUrl ? (
+                                          <VStack gap={1}>
+                                            <Button
+                                              label={t(
+                                                "growth.dailyPlan.openSetup"
+                                              )}
+                                              variant="secondary"
+                                              href={row.setupUrl}
+                                            />
+                                            <Text type="supporting">
+                                              {t(
+                                                "growth.dailyPlan.waitingForIdeas"
+                                              )}
+                                            </Text>
+                                          </VStack>
+                                        ) : row.setupAvailable ? (
+                                          <Text type="supporting">
+                                            {t(
+                                              "growth.dailyPlan.setupNotPrepared"
+                                            )}
+                                          </Text>
+                                        ) : (
+                                          <Text type="supporting">—</Text>
+                                        ),
                                     },
                                   ]}
                                 />

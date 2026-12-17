@@ -478,6 +478,53 @@ describe("Social Growth daily planning service", () => {
     expect(result?.actions.some(action => action.actionType === "continue_existing_work")).toBe(true);
   });
 
+  it("restores prepared Auto Review setup links only while the action still targets the same product", async () => {
+    const plan = {
+      id: "plan-prepared-setups",
+      tenantId: "tenant-a",
+      pageId: 7,
+      requestedByUserId: 21,
+      startDate: coverageDay.date,
+      horizonDays: 0,
+      timezone: "Asia/Bangkok",
+      timezoneSource: "connection",
+      sourceFreshnessJson: { coverage: [coverageDay] },
+      sourceDigest: "digest-prepared-setups",
+      requestId: "request-prepared-setups",
+      generatedAt: new Date("2026-12-10T17:30:00.000Z"),
+    };
+    const preparedAction = actionRow({ id: "prepared-action" });
+    const changedAction = actionRow({
+      id: "changed-action",
+      productId: "replacement-product",
+    });
+    mocks.getDb.mockReturnValue(createDb([
+      [plan],
+      [preparedAction, changedAction],
+      [
+        {
+          actionId: preparedAction.id,
+          payloadJson: { productId: preparedAction.productId },
+        },
+        {
+          actionId: changedAction.id,
+          payloadJson: { productId: "product-1" },
+        },
+      ],
+    ]));
+
+    const result = await getLatestSocialGrowthDailyPlan({
+      tenantId: "tenant-a",
+      userId: 21,
+      pageId: 7,
+    });
+
+    expect(result?.actions.map(action => [action.id, action.autoReviewSetupPrepared])).toEqual([
+      [preparedAction.id, true],
+      [changedAction.id, false],
+    ]);
+  });
+
   it("replaces prior product-free recommendations and fills the configured product target", async () => {
     const days = ["2026-12-11", "2026-12-12", "2026-12-13"].map(date => ({
       ...coverageDay,

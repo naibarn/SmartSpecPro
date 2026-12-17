@@ -244,14 +244,14 @@ export const socialGrowthApproveDailyPlanDaySchema = z
 
 export const socialGrowthDailyPlanDayApprovalResultSchema = z.object({
   localDate: z.string(),
-  submitted: z.number().int().nonnegative(),
-  reused: z.number().int().nonnegative(),
-  runs: z.array(
+  prepared: z.number().int().nonnegative(),
+  drafts: z.array(
     z.object({
       actionId: z.string(),
+      productId: z.string(),
       productName: z.string().nullable(),
-      runId: z.string(),
-      reused: z.boolean(),
+      setupUrl: z.string(),
+      setupStatus: z.literal("waiting_for_ideas"),
     })
   ),
   blocked: z.array(
@@ -919,6 +919,7 @@ export type SocialGrowthDailyAction = SocialGrowthDailyActionDraft & {
   updatedAt: string;
   acceptedAt: string | null;
   completedAt: string | null;
+  autoReviewSetupPrepared: boolean;
 };
 
 export type SocialGrowthDailyPlan = {

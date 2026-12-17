@@ -515,13 +515,6 @@ export async function approveSocialGrowthDailyPlanDay(input: {
 }) {
   const db = requireDb();
   await getSocialGrowthPage({ tenantId: input.tenantId, userId: input.userId, pageId: input.pageId });
-  const [setting] = await db.select().from(socialGrowthAutomationSettings).where(and(
-    eq(socialGrowthAutomationSettings.tenantId, input.tenantId),
-    eq(socialGrowthAutomationSettings.pageId, input.pageId),
-  )).limit(1);
-  if (!setting || setting.maxPreparationsPerDay < 1 || setting.maxEstimatedCreditsPerDay < 1) {
-    throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Save a positive daily preparation and credit budget before approving a plan day." });
-  }
   const [plan] = await db.select().from(socialGrowthDailyPlans).where(and(
     eq(socialGrowthDailyPlans.id, input.planId),
     eq(socialGrowthDailyPlans.tenantId, input.tenantId),
@@ -550,14 +543,13 @@ export async function approveSocialGrowthDailyPlanDay(input: {
     throw new TRPCError({ code: "NOT_FOUND", message: "One or more selected actions do not belong to this Page plan day." });
   }
   const opportunities = await listSocialGrowthProductOpportunities({ tenantId: input.tenantId, userId: input.userId, pageId: input.pageId });
-  const auth = { userId: input.userId, tenantId: input.tenantId };
-  let submitted = 0;
-  let reused = 0;
-  const runs: Array<{
+  let prepared = 0;
+  const drafts: Array<{
     actionId: string;
+    productId: string;
     productName: string | null;
-    runId: string;
-    reused: boolean;
+    setupUrl: string;
+    setupStatus: "waiting_for_ideas";
   }> = [];
   const blocked: Array<{ productName: string | null; reason: string }> = [];
 
@@ -589,76 +581,30 @@ export async function approveSocialGrowthDailyPlanDay(input: {
       continue;
     }
 
-    const existingRun = await findRunForAction({ tenantId: input.tenantId, userId: input.userId, productId: action.productId, dailyActionId: action.id });
-    if (existingRun) {
-      await linkSocialGrowthPreparedAutoReviewRun({ tenantId: input.tenantId, userId: input.userId, dailyActionId: action.id, requestId: deterministicUuid(`social-growth-day-link:${action.id}:${existingRun.id}`), autoReviewRunId: existingRun.id, actorType: "user" });
-      reused += 1;
-      runs.push({ actionId: action.id, productName, runId: existingRun.id, reused: true });
-      continue;
-    }
-
-    let autoPlan: Awaited<ReturnType<typeof getHyperframesAutoStoryboardReviewPlan>>;
-    try {
-      autoPlan = await getHyperframesAutoStoryboardReviewPlan({ productId: action.productId, auth });
-    } catch {
-      blocked.push({ productName, reason: "auto_review_plan_unavailable" });
-      continue;
-    }
-    const rawEstimate = autoPlan.creditEstimate?.estimatedCredits;
-    const estimate = typeof rawEstimate === "number" && Number.isFinite(rawEstimate) ? Math.ceil(rawEstimate) : null;
-    if (!autoPlan.canStart || estimate === null || estimate < 0) {
-      blocked.push({ productName, reason: autoPlan.canStart ? "credit_estimate_unavailable" : "auto_review_unavailable" });
-      continue;
-    }
-    const reservation = await reserveBudgetAndAcceptAction({
-      setting,
+    await db.insert(socialGrowthDailyActionEvents).values({
+      tenantId: input.tenantId,
       actionId: action.id,
-      localDate: input.localDate,
-      estimatedCredits: estimate,
-      requireAutomationEnabled: false,
-      actorType: "user",
       actorUserId: input.userId,
+      actorType: "user",
+      eventType: "auto_review_setup_prepared",
+      fromState: action.state,
+      toState: action.state,
+      reason: "Editable Auto Review setup prepared; idea generation waits for user confirmation.",
+      idempotencyKey: `auto-review-setup:${action.id}:${action.productId}`,
+      payloadJson: { productId: action.productId },
+    }).onConflictDoNothing();
+    const setupUrl = `/marketplace/auto-review/new/${encodeURIComponent(action.productId)}?socialGrowthActionId=${encodeURIComponent(action.id)}`;
+    drafts.push({
+      actionId: action.id,
+      productId: action.productId,
+      productName,
+      setupUrl,
+      setupStatus: "waiting_for_ideas",
     });
-    if (!reservation.allowed) {
-      blocked.push({ productName, reason: reservation.reason });
-      continue;
-    }
-    try {
-      const context = await resolveSocialGrowthAutoReviewContext({ tenantId: input.tenantId, userId: input.userId, dailyActionId: action.id, productId: action.productId });
-      const result = await startAutoStoryboardReviewForApi({
-        productId: action.productId,
-        auth,
-        expectedPlanHash: autoPlan.planHash,
-        idempotencyKey: `social-growth:${action.id}`,
-        socialGrowthContext: context,
-        additionalIdeaGuidance: formatSocialGrowthAutoReviewGuidance(context),
-      });
-      const runId = typeof result.run?.id === "string" ? result.run.id : null;
-      if (!runId) {
-        blocked.push({ productName, reason: "auto_review_not_started" });
-        continue;
-      }
-      await linkSocialGrowthPreparedAutoReviewRun({ tenantId: input.tenantId, userId: input.userId, dailyActionId: action.id, requestId: deterministicUuid(`social-growth-day-link:${action.id}:${runId}`), autoReviewRunId: runId, actorType: "user" });
-      await db.insert(socialGrowthDailyActionEvents).values({
-        tenantId: input.tenantId,
-        actionId: action.id,
-        actorUserId: input.userId,
-        actorType: "user",
-        eventType: "day_approval_auto_review_submitted",
-        fromState: "accepted",
-        toState: "accepted",
-        reason: null,
-        idempotencyKey: `day-approval:${input.planId}:${input.localDate}:${action.id}`,
-        payloadJson: { requestId: input.requestId, runId, planHash: autoPlan.planHash, estimatedCredits: estimate },
-      }).onConflictDoNothing();
-      submitted += 1;
-      runs.push({ actionId: action.id, productName, runId, reused: false });
-    } catch {
-      blocked.push({ productName, reason: "auto_review_submission_failed" });
-    }
+    prepared += 1;
   }
 
-  return { localDate: input.localDate, submitted, reused, runs, blocked };
+  return { localDate: input.localDate, prepared, drafts, blocked };
 }
 
 function addLocalDays(date: string, days: number) {

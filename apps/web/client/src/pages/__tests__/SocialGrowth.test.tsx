@@ -630,6 +630,7 @@ describe("Social Growth page", () => {
       updatedAt: "2026-12-10T05:00:00.000Z",
       acceptedAt: null,
       completedAt: null,
+      autoReviewSetupPrepared: false,
     };
     apiState.setLocation.mockClear();
     apiState.dailyPlanQuery.mockReturnValue({
@@ -702,9 +703,8 @@ describe("Social Growth page", () => {
       mutate: vi.fn(),
       mutateAsync: vi.fn().mockResolvedValue({
         localDate: "2026-12-10",
-        submitted: 0,
-        reused: 0,
-        runs: [],
+        prepared: 0,
+        drafts: [],
         blocked: [],
       }),
       isPending: false,
@@ -1566,19 +1566,20 @@ describe("Social Growth page", () => {
     );
   });
 
-  it("creates an Auto Review job and shows a per-item Create idea link", async () => {
+  it("prepares an editable Auto Review setup and waits for the user to create ideas", async () => {
     const openSpy = vi.spyOn(window, "open");
     const updateMutateAsync = vi.fn().mockResolvedValue({});
     const approveMutateAsync = vi.fn().mockResolvedValue({
       localDate: "2026-12-10",
-      submitted: 1,
-      reused: 0,
-      runs: [
+      prepared: 1,
+      drafts: [
         {
           actionId: "00000000-0000-4000-8000-000000000001",
+          productId: "product-1",
           productName: "Tea maker",
-          runId: "run-created-1",
-          reused: false,
+          setupUrl:
+            "/marketplace/auto-review/new/product-1?socialGrowthActionId=00000000-0000-4000-8000-000000000001",
+          setupStatus: "waiting_for_ideas",
         },
       ],
       blocked: [],
@@ -1628,13 +1629,17 @@ describe("Social Growth page", () => {
         })
       );
       expect(
-        screen.getByRole("link", { name: "growth.dailyPlan.createIdea" })
-      ).toHaveAttribute("href", "/marketplace/auto-review/run-created-1");
+        screen.getByRole("link", { name: "growth.dailyPlan.openSetup" })
+      ).toHaveAttribute(
+        "href",
+        "/marketplace/auto-review/new/product-1?socialGrowthActionId=00000000-0000-4000-8000-000000000001"
+      );
+      expect(screen.getByText("growth.dailyPlan.waitingForIdeas")).toBeVisible();
     });
     expect(openSpy).not.toHaveBeenCalled();
   });
 
-  it("creates jobs for every selected item without opening tabs", async () => {
+  it("prepares a setup link for every selected item without opening tabs", async () => {
     const openSpy = vi.spyOn(window, "open");
     const actions = Array.from({ length: 5 }, (_, index) => ({
       ...apiState.planAction,
@@ -1644,13 +1649,13 @@ describe("Social Growth page", () => {
     }));
     const approveMutateAsync = vi.fn().mockResolvedValue({
       localDate: "2026-12-10",
-      submitted: 5,
-      reused: 0,
-      runs: actions.map((action, index) => ({
+      prepared: 5,
+      drafts: actions.map(action => ({
         actionId: action.id,
+        productId: action.productId,
         productName: action.productName,
-        runId: `run-${index + 1}`,
-        reused: false,
+        setupUrl: `/marketplace/auto-review/new/${action.productId}?socialGrowthActionId=${action.id}`,
+        setupStatus: "waiting_for_ideas",
       })),
       blocked: [],
     });
@@ -1723,13 +1728,13 @@ describe("Social Growth page", () => {
         expect.objectContaining({ actionIds: actions.map(action => action.id) })
       );
       expect(
-        screen.getAllByRole("link", { name: "growth.dailyPlan.createIdea" })
+        screen.getAllByRole("link", { name: "growth.dailyPlan.openSetup" })
       ).toHaveLength(5);
     });
     expect(openSpy).not.toHaveBeenCalled();
   });
 
-  it("reports a failed job creation request without opening a tab", async () => {
+  it("reports a failed setup preparation request without opening a tab", async () => {
     const openSpy = vi.spyOn(window, "open");
     const approveMutateAsync = vi
       .fn()
@@ -1760,9 +1765,23 @@ describe("Social Growth page", () => {
       expect(approveMutateAsync).toHaveBeenCalledTimes(1);
     });
     expect(
-      screen.queryByRole("link", { name: "growth.dailyPlan.createIdea" })
+      screen.queryByRole("link", { name: "growth.dailyPlan.openSetup" })
     ).not.toBeInTheDocument();
     expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it("shows the prepared setup link from persisted action state after reload", () => {
+    apiState.planAction.autoReviewSetupPrepared = true;
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
+
+    expect(
+      screen.getByRole("link", { name: "growth.dailyPlan.openSetup" })
+    ).toHaveAttribute(
+      "href",
+      "/marketplace/auto-review/new/product-1?socialGrowthActionId=00000000-0000-4000-8000-000000000001"
+    );
+    expect(screen.getByText("growth.dailyPlan.waitingForIdeas")).toBeVisible();
   });
 
   it("opens linked Auto Review jobs and Social Publishing from an existing action", () => {

@@ -102,7 +102,10 @@ function freshnessFromTimestamp(value: Date | string | null | undefined, now: Da
     : ("stale" as const);
 }
 
-function actionView(row: ActionRow): SocialGrowthDailyAction {
+function actionView(
+  row: ActionRow,
+  autoReviewSetupPrepared = false,
+): SocialGrowthDailyAction {
   const content = object(row.recommendedContentJson);
   const expiredSnooze = row.state === "snoozed" && !isSocialGrowthActionOpen(
     row.state,
@@ -174,6 +177,7 @@ function actionView(row: ActionRow): SocialGrowthDailyAction {
     updatedAt: row.updatedAt.toISOString(),
     acceptedAt: row.acceptedAt?.toISOString() ?? null,
     completedAt: row.completedAt?.toISOString() ?? null,
+    autoReviewSetupPrepared,
   };
 }
 
@@ -210,6 +214,36 @@ async function readPlan(input: {
       contentObjective: String(object(row.recommendedContentJson).contentObjective ?? "coverage_gap"),
     }));
   const visibleRows = limitProductTargetActionRows(planRows, targetPostsPerDay);
+  const setupEvents = visibleRows.length
+    ? await db
+        .select({
+          actionId: socialGrowthDailyActionEvents.actionId,
+          payloadJson: socialGrowthDailyActionEvents.payloadJson,
+        })
+        .from(socialGrowthDailyActionEvents)
+        .where(
+          and(
+            eq(socialGrowthDailyActionEvents.tenantId, input.tenantId),
+            inArray(
+              socialGrowthDailyActionEvents.actionId,
+              visibleRows.map(row => row.id),
+            ),
+            eq(
+              socialGrowthDailyActionEvents.eventType,
+              "auto_review_setup_prepared",
+            ),
+          ),
+        )
+    : [];
+  const preparedSetupActionIds = new Set(
+    setupEvents.flatMap(event => {
+      const payload = object(event.payloadJson);
+      const action = visibleRows.find(row => row.id === event.actionId);
+      return action && payload.productId === action.productId
+        ? [event.actionId]
+        : [];
+    }),
+  );
   const snapshotCoverage = Array.isArray(freshness.coverage)
     ? freshness.coverage as SocialGrowthDailyPlan["coverage"]
     : [];
@@ -241,7 +275,9 @@ async function readPlan(input: {
         : {}),
     },
     coverage,
-    actions: visibleRows.map(actionView),
+    actions: visibleRows.map(action =>
+      actionView(action, preparedSetupActionIds.has(action.id)),
+    ),
   } satisfies SocialGrowthDailyPlan;
 }
 
