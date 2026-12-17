@@ -13,6 +13,8 @@ export const MARKETPLACE_AUTO_REVIEW_REELS_PREVIOUS_SPLIT_COMPOSITION_CONTRACT =
 export const MARKETPLACE_REELS_COMPOSITION_ARTIFACT_TYPE =
   "marketplace_reels_split_screen_mp4";
 export const MARKETPLACE_REELS_SPLIT_IMAGE_FIT_POLICY =
+  "remotion-commerce-bands-v6";
+export const MARKETPLACE_REELS_PREVIOUS_SPLIT_V5_IMAGE_FIT_POLICY =
   "remotion-commerce-bands-v5";
 export const MARKETPLACE_REELS_PREVIOUS_SPLIT_V4_IMAGE_FIT_POLICY =
   "remotion-commerce-bands-v4";
@@ -70,7 +72,7 @@ export function marketplaceReelsSplitImageLayerGeometry(
     y: layout.imageYPercent,
     width: 50,
     height: layout.imageHeightPercent,
-    fit: "cover" as const,
+    fit: "contain" as const,
   };
 }
 
@@ -298,7 +300,6 @@ export function buildMarketplaceReelsSplitScreenVisualLayers(input: {
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 ${headerHeightPx}" preserveAspectRatio="none">`,
     `<defs><linearGradient id="${gradientId}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${palette.start}"/><stop offset="1" stop-color="${palette.end}"/></linearGradient></defs>`,
     `<rect width="540" height="${headerHeightPx}" fill="url(#${gradientId})"/>`,
-    `<rect width="5" height="${headerHeightPx}" fill="${palette.accent}"/>`,
     `<text x="32" y="34" fill="${palette.accent}" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="15" font-weight="600"${svgTextFitAttributes(brandLine, 15, 468, input.language)}>${escaped(brandLine)}</text>`,
     `<text x="32" y="72" fill="${palette.text}" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="23" font-weight="700">${headlineLineMarkup}</text>`,
     ...(copy.detail ? [`<text x="32" y="${72 + headlineLines.length * 28 + 10}" fill="${palette.text}" fill-opacity="0.84" font-family="Sarabun, Noto Sans Thai, sans-serif" font-size="16" font-weight="500"${svgTextFitAttributes(copy.detail, 16, 468, input.language)}>${escaped(copy.detail)}</text>`] : []),

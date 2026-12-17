@@ -23,7 +23,7 @@ describe("Marketplace Reels split-screen commerce panel", () => {
     const geometry = marketplaceReelsSplitImageLayerGeometry(aspectRatio);
 
     expect(geometry).not.toHaveProperty("objectPosition");
-    expect(geometry).toMatchObject({ x: 50, y: 16, width: 50, height: 84, fit: "cover" });
+    expect(geometry).toMatchObject({ x: 50, y: 16, width: 50, height: 84, fit: "contain" });
   });
 
   it("keeps the AI product hook and feature in a compact top banner without a CTA button", () => {
