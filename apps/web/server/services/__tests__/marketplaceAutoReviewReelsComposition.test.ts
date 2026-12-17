@@ -12,18 +12,24 @@ describe("Marketplace Reels split-screen commerce panel", () => {
   it.each(["1:1", "4:5", "9:16"] as const)("keeps the image flush to the bottom for %s", aspectRatio => {
     const layout = marketplaceReelsSplitPanelLayout(aspectRatio);
 
-    expect(layout.imageHeightPercent).toBe(84);
+    expect(layout.imageHeightPercent).toBe(86);
     expect(layout.imageYPercent).toBe(layout.headerHeightPercent);
-    expect(layout.headerHeightPercent).toBe(16);
+    expect(layout.headerHeightPercent).toBe(14);
     expect(layout.footerYPercent).toBe(100);
     expect(layout.footerHeightPercent).toBe(0);
   });
 
-  it.each(["1:1", "4:5", "9:16"] as const)("covers the full image viewport for %s", aspectRatio => {
+  it.each(["1:1", "4:5", "9:16"] as const)("uses aspect-aware image framing for %s", aspectRatio => {
     const geometry = marketplaceReelsSplitImageLayerGeometry(aspectRatio);
 
     expect(geometry).not.toHaveProperty("objectPosition");
-    expect(geometry).toMatchObject({ x: 50, y: 16, width: 50, height: 84, fit: "contain" });
+    expect(geometry).toMatchObject({
+      x: 50,
+      y: 14,
+      width: 50,
+      height: 86,
+      fit: aspectRatio === "9:16" ? "cover" : "contain",
+    });
   });
 
   it("keeps the AI product hook and feature in a compact top banner without a CTA button", () => {
