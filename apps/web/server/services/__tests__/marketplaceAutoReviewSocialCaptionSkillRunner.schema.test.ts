@@ -50,4 +50,32 @@ describe("Marketplace Auto Review social caption response schema", () => {
       true
     );
   });
+
+  it("requires Reel overlay copy only when the caller requests it", () => {
+    const caption = {
+      caption: "สวัสดีค่ะ",
+      hashtags: ["หนึ่ง", "สอง", "สาม", "สี่", "ห้า"],
+    };
+    const facebookPostSchema = createMarketplaceSocialCaptionResponseSchema(
+      "short_social",
+      "th",
+      false,
+      5,
+    );
+    const reelSchema = createMarketplaceSocialCaptionResponseSchema(
+      "short_social",
+      "th",
+      true,
+      5,
+    );
+
+    expect(facebookPostSchema.safeParse(caption).success).toBe(true);
+    expect(reelSchema.safeParse(caption).success).toBe(false);
+    expect(
+      reelSchema.safeParse({
+        ...caption,
+        reelOverlay: { headline: "น่าสนใจ", detail: "กลิ่นดอกไม้" },
+      }).success,
+    ).toBe(true);
+  });
 });

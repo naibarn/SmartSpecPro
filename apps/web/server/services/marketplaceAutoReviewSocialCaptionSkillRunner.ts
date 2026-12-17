@@ -72,6 +72,7 @@ export type GenerateMarketplaceSocialCaptionInput = {
   captionAngle?: string;
   hashtagCount?: number;
   captionsToAvoid?: string[];
+  includeReelOverlayCopy?: boolean;
   contentContext?: {
     contentMode: MarketplaceAutoReviewContentMode;
     tipsKnowledge?: MarketplaceAutoReviewTipsKnowledgeConfig;
@@ -296,7 +297,8 @@ export async function generateMarketplaceSocialCaption(
   const contentMode = input.contentContext?.contentMode ?? "product_review";
   const productFirst =
     contentMode === "product_review" || contentMode === "product_inspired";
-  const includeReelOverlayCopy = !storytellingMode && productFirst;
+  const includeReelOverlayCopy =
+    input.includeReelOverlayCopy ?? (!storytellingMode && productFirst);
   const responseSchema = createMarketplaceSocialCaptionResponseSchema(
     input.writingMode,
     input.language,

@@ -301,6 +301,7 @@ export async function executeMarketplaceProductCaptionVariants(input: {
         language: "th",
         platform: "Facebook",
         writingMode: "short_social",
+        includeReelOverlayCopy: false,
         storyAngle: variant.storyAngle,
         captionAngle: variant.captionAngle,
         hashtagCount: 5,
