@@ -104,6 +104,10 @@ import {
   updateMarketplaceProductAffiliateLinks,
 } from "../services/marketplaceProductService";
 import {
+  enqueueMarketplaceProductCaptionVariants,
+  getMarketplaceProductCaptionJob,
+} from "../services/marketplaceProductSocialCaptionJobs";
+import {
   submitStagedAutoReviewFinalRender,
   approveMarketplaceAutoReviewPlanReview,
   cancelMarketplaceAutoReviewRun,
@@ -1134,6 +1138,54 @@ export const marketplaceCaptureRouter = router({
     .query(async ({ input, ctx }) =>
       getMarketplaceProductWithAccess(input.productId, authFromCtx(ctx))
     ),
+
+  generateProductSocialCaptions: protectedProcedure
+    .input(
+      z
+        .object({
+          productId: z.string().trim().min(1).max(64),
+          requestIdempotencyKey: z.string().uuid(),
+        })
+        .strict(),
+    )
+    .mutation(async ({ input, ctx }) => {
+      const auth = authFromCtx(ctx);
+      if (!auth.tenantId) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Tenant context is required",
+        });
+      }
+      return enqueueMarketplaceProductCaptionVariants({
+        ...auth,
+        tenantId: auth.tenantId,
+        ...input,
+      });
+    }),
+
+  getProductSocialCaptionJob: protectedProcedure
+    .input(
+      z
+        .object({
+          productId: z.string().trim().min(1).max(64),
+          jobId: z.string().trim().min(1).max(64),
+        })
+        .strict(),
+    )
+    .query(async ({ input, ctx }) => {
+      const auth = authFromCtx(ctx);
+      if (!auth.tenantId) {
+        throw new TRPCError({
+          code: "FORBIDDEN",
+          message: "Tenant context is required",
+        });
+      }
+      return getMarketplaceProductCaptionJob({
+        ...auth,
+        tenantId: auth.tenantId,
+        ...input,
+      });
+    }),
 
   createManualProduct: protectedProcedure
     .input(manualProductSchema)

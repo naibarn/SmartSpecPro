@@ -71,6 +71,12 @@ import {
   marketplaceCaptureImageMirrorInputSchema,
 } from "./marketplaceCaptureImageMirrorJob";
 import {
+  executeMarketplaceProductCaptionVariants,
+  MARKETPLACE_PRODUCT_CAPTION_CONTRACT_VERSION,
+  MARKETPLACE_PRODUCT_CAPTION_JOB_TYPE,
+  marketplaceProductCaptionJobInputSchema,
+} from "./marketplaceProductSocialCaptionJobs";
+import {
   executeMarketplaceAutoReviewReelsComposition,
   executeMarketplaceAutoReviewReelsPublish,
   marketplaceAutoReviewReelsWorkerInputSchema,
@@ -2180,6 +2186,41 @@ defaultJobExecutorRegistry.register({
     await reporter.progress(lease, { progress: 1, stage: "marketplace_capture_image_mirror" });
     const result = await withLeaseHeartbeat(lease, reporter, () =>
       executeMarketplaceCaptureImageMirrorJob({
+        ...input.data,
+        userId: Number(context.requestedByUserId),
+        tenantId: context.tenantId,
+        jobId: context.jobId,
+        reportProgress: progress => reporter.progress(lease, progress),
+      }),
+    );
+    await reporter.assertActive(lease);
+    return result;
+  },
+});
+
+defaultJobExecutorRegistry.register({
+  jobType: MARKETPLACE_PRODUCT_CAPTION_JOB_TYPE,
+  executionClass: "long",
+  contractVersions: new Set([MARKETPLACE_PRODUCT_CAPTION_CONTRACT_VERSION]),
+  executor: async ({ context, lease, reporter }) => {
+    const input = marketplaceProductCaptionJobInputSchema.safeParse(
+      context.input,
+    );
+    if (
+      !input.success ||
+      !context.tenantId ||
+      !Number.isSafeInteger(context.requestedByUserId) ||
+      Number(context.requestedByUserId) <= 0
+    ) {
+      throw new Error("MARKETPLACE_PRODUCT_CAPTION_JOB_INPUT_INVALID");
+    }
+    await reporter.progress(lease, {
+      progress: 1,
+      stage: "marketplace_product_caption_variants",
+      message: "กำลังเตรียมข้อมูลสินค้า",
+    });
+    const result = await withLeaseHeartbeat(lease, reporter, () =>
+      executeMarketplaceProductCaptionVariants({
         ...input.data,
         userId: Number(context.requestedByUserId),
         tenantId: context.tenantId,

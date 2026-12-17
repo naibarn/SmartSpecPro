@@ -94,6 +94,7 @@ import { MarketplaceAutoReviewLaunchModeSwitch } from "@/components/marketplaceC
 import { MarketplaceAutoReviewCompliancePanel } from "@/components/marketplaceCapture/MarketplaceAutoReviewCompliancePanel";
 import { MarketplaceAutoReviewJobNavigator } from "@/components/marketplaceCapture/MarketplaceAutoReviewJobNavigator";
 import { MarketplaceAutoReviewProductImagePicker } from "@/components/marketplaceCapture/MarketplaceAutoReviewProductImagePicker";
+import { MarketplaceProductSocialCaptionGenerator } from "@/components/marketplaceCapture/MarketplaceProductSocialCaptionGenerator";
 import {
   getMarketplaceAutoReviewEmotionDisplayLabel,
   MarketplaceAutoReviewEmotionalDirectionControls,
@@ -9951,6 +9952,12 @@ export default function MarketplaceCaptureProductDetail() {
                   {commissionCheckUrl}
                 </span>
               </div>
+            ) : null}
+            {!isProductlessAutoReview ? (
+              <MarketplaceProductSocialCaptionGenerator
+                productId={compactText(item.id)}
+                hasImage={images.length > 0}
+              />
             ) : null}
             <div className="mt-4 rounded-md border bg-slate-50 p-3">
               <div className="flex flex-wrap items-center gap-2">

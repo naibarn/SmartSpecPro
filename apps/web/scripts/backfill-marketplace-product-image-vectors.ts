@@ -38,24 +38,27 @@ async function main() {
   const limit = readPositiveInt("--limit=");
   const offset = readNonNegativeInt("--offset=");
   const platform = readPlatform();
+  const manualImagesOnly = process.argv.includes("--manual-images-only");
 
   const result = await backfillMarketplaceProductImageVectors({
     tenantId,
     userId,
     platform,
+    manualImagesOnly,
     limit,
     offset,
     dryRun,
   });
   const nextCommand = result.nextOffset == null
     ? null
-    : `npx tsx apps/web/scripts/backfill-marketplace-product-image-vectors.ts ${dryRun ? "" : "--apply "}${tenantId ? `--tenant-id=${tenantId} ` : ""}${userId ? `--user-id=${userId} ` : ""}${platform ? `--platform=${platform} ` : ""}--limit=${limit ?? 100} --offset=${result.nextOffset}`.trim();
+    : `npx tsx apps/web/scripts/backfill-marketplace-product-image-vectors.ts ${dryRun ? "" : "--apply "}${manualImagesOnly ? "--manual-images-only " : ""}${tenantId ? `--tenant-id=${tenantId} ` : ""}${userId ? `--user-id=${userId} ` : ""}${platform ? `--platform=${platform} ` : ""}--limit=${limit ?? 100} --offset=${result.nextOffset}`.trim();
 
   console.log(JSON.stringify({
     mode: "marketplace_product_image_vector_backfill",
     tenantId,
     userId,
     platform: platform ?? "all",
+    manualImagesOnly,
     limit: limit ?? 100,
     offset: offset ?? 0,
     result,

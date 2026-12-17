@@ -1177,11 +1177,13 @@ async function indexMarketplaceProductImagesForVisualSearch(
     ...image,
     resolvedUrl: image.url ? await resolveMarketplaceImageIndexUrl(image.url) : "",
   })));
-  const indexableImages = imagesWithResolvedUrls.filter((image) => image.captureAssetId && image.resolvedUrl && isSafeMarketplaceImageIndexUrl(image.resolvedUrl, allowedHosts));
+  const indexableImages = imagesWithResolvedUrls.filter((image) => image.resolvedUrl && isSafeMarketplaceImageIndexUrl(image.resolvedUrl, allowedHosts));
   if (indexableImages.length === 0) return { attempted: 0, succeeded: 0, failed: 0 };
 
   const results = await Promise.allSettled(indexableImages.map((image) => indexImage({
-    id: `marketplace-${image.captureAssetId}`,
+    id: image.captureAssetId
+      ? `marketplace-${image.captureAssetId}`
+      : `marketplace-image-${image.id}`,
     imageUrl: image.resolvedUrl,
     tenantId,
     filename: `${product.productName ?? "Marketplace product"} ${image.type}`,
@@ -1476,6 +1478,7 @@ export async function backfillMarketplaceProductImageVectors(options: {
   tenantId?: string;
   userId?: number;
   platform?: MarketplacePlatform | "all";
+  manualImagesOnly?: boolean;
   limit?: number;
   offset?: number;
   dryRun?: boolean;
@@ -1491,7 +1494,9 @@ export async function backfillMarketplaceProductImageVectors(options: {
     .from(marketplaceProductImages)
     .innerJoin(marketplaceProducts, eq(marketplaceProducts.id, marketplaceProductImages.productId))
     .where(and(
-      sql`${marketplaceProductImages.captureAssetId} IS NOT NULL`,
+      options.manualImagesOnly
+        ? sql`${marketplaceProductImages.captureAssetId} IS NULL`
+        : sql`${marketplaceProductImages.captureAssetId} IS NOT NULL`,
       options.tenantId ? eq(marketplaceProducts.tenantId, options.tenantId) : undefined,
       options.userId ? eq(marketplaceProducts.userId, options.userId) : undefined,
       platform ? eq(marketplaceProducts.platform, platform) : undefined,
@@ -1813,18 +1818,28 @@ export async function listMarketplaceProductsWithAccess(
   };
 }
 
-async function marketplaceImageRowsByCaptureAssetIds(
+async function marketplaceImageRowsByVectorIds(
   auth: { userId: number; tenantId?: string },
   assetIds: string[],
+  imageIds: string[],
   options: {
     ownerOnly?: boolean;
     platform?: MarketplacePlatform | "all";
   } = {},
 ): Promise<MarketplaceProductImageWithAccess[]> {
-  if (assetIds.length === 0) return [];
+  if (assetIds.length === 0 && imageIds.length === 0) return [];
 
   const db = getDb();
   const uniqueAssetIds = Array.from(new Set(assetIds.filter(Boolean)));
+  const uniqueImageIds = Array.from(new Set(imageIds.filter(Boolean)));
+  const imageIdentityWhere = or(
+    uniqueAssetIds.length > 0
+      ? inArray(marketplaceProductImages.captureAssetId, uniqueAssetIds)
+      : undefined,
+    uniqueImageIds.length > 0
+      ? inArray(marketplaceProductImages.id, uniqueImageIds)
+      : undefined,
+  );
   const platform = options.platform && options.platform !== "all" ? options.platform : null;
   const platformWhere = platform ? eq(marketplaceProducts.platform, platform) : undefined;
 
@@ -1837,7 +1852,7 @@ async function marketplaceImageRowsByCaptureAssetIds(
     .where(and(
       eq(marketplaceProducts.userId, auth.userId),
       marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
-      inArray(marketplaceProductImages.captureAssetId, uniqueAssetIds),
+      imageIdentityWhere,
       excludeSyntheticStoryboardProductsWhere(),
       platformWhere,
     ));
@@ -1866,7 +1881,7 @@ async function marketplaceImageRowsByCaptureAssetIds(
           eq(marketplaceProductGroupShares.tenantId, auth.tenantId),
           marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
           inArray(marketplaceProductGroupShares.groupId, groupIds),
-          inArray(marketplaceProductImages.captureAssetId, uniqueAssetIds),
+          imageIdentityWhere,
           or(eq(marketplaceProductGroupShares.permission, "read"), eq(marketplaceProductGroupShares.permission, "read_update")),
           excludeSyntheticStoryboardProductsWhere(),
           platformWhere,
@@ -1903,16 +1918,23 @@ export async function searchSimilarMarketplaceProductsByImage(
     limit: Math.min(limit * 4, 100),
     scope: "marketplace",
   });
-  const assetIds = vectorMatches
-    .map((match) => match.id.replace(/^marketplace-/, ""))
-    .filter(Boolean);
-  const vectorByAssetId = new Map(
-    vectorMatches.map((match, index) => [
-      match.id.replace(/^marketplace-/, ""),
-      { ...match, rank: index },
-    ]),
+  const vectorReferences = vectorMatches.flatMap((match, index) => {
+    if (match.id.startsWith("marketplace-image-")) {
+      const imageId = match.id.slice("marketplace-image-".length);
+      return imageId ? [{ key: `image:${imageId}`, imageId, rank: index, match }] : [];
+    }
+    if (match.id.startsWith("marketplace-")) {
+      const assetId = match.id.slice("marketplace-".length);
+      return assetId ? [{ key: `asset:${assetId}`, assetId, rank: index, match }] : [];
+    }
+    return [];
+  });
+  const assetIds = vectorReferences.flatMap(reference => "assetId" in reference ? [reference.assetId] : []);
+  const imageIds = vectorReferences.flatMap(reference => "imageId" in reference ? [reference.imageId] : []);
+  const vectorByImageIdentity = new Map(
+    vectorReferences.map(reference => [reference.key, { ...reference.match, rank: reference.rank }]),
   );
-  const rows = await marketplaceImageRowsByCaptureAssetIds(auth, assetIds, {
+  const rows = await marketplaceImageRowsByVectorIds(auth, assetIds, imageIds, {
     ownerOnly: options.ownerOnly,
     platform: options.platform,
   });
@@ -1925,7 +1947,8 @@ export async function searchSimilarMarketplaceProductsByImage(
 
   for (const row of rows) {
     const assetId = row.image.captureAssetId ?? "";
-    const match = vectorByAssetId.get(assetId);
+    const imageIdentity = assetId ? `asset:${assetId}` : `image:${row.image.id}`;
+    const match = vectorByImageIdentity.get(imageIdentity);
     if (!match) continue;
     const existing = rowsByProduct.get(row.product.id);
     if (existing && existing.visualMatchScore >= match.score) continue;
@@ -2690,6 +2713,14 @@ export async function addMarketplaceProductImageFromUrl(input: {
       eq(marketplaceProducts.id, input.productId),
       marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
     ));
+
+  queueMarketplaceProductImageIndexing([created], auth, {
+    productId: input.productId,
+    productName: access.product.productName,
+    descriptionText: access.product.descriptionText ?? "",
+    platform: access.product.platform,
+    productCategory: access.product.productCategory,
+  });
 
   return { productId: input.productId, image: created, created: true };
 }
