@@ -700,6 +700,13 @@ describe("Social Growth page", () => {
     });
     apiState.approveDailyPlanDayMutation.mockReturnValue({
       mutate: vi.fn(),
+      mutateAsync: vi.fn().mockResolvedValue({
+        localDate: "2026-12-10",
+        submitted: 0,
+        reused: 0,
+        runs: [],
+        blocked: [],
+      }),
       isPending: false,
       isError: false,
     });
@@ -1559,18 +1566,33 @@ describe("Social Growth page", () => {
     );
   });
 
-  it("saves the selected creative direction before opening Auto Review", async () => {
-    const mutateAsync = vi.fn().mockResolvedValue({});
-    const replace = vi.fn();
+  it("creates an Auto Review job and shows a per-item Create idea link", async () => {
+    const openSpy = vi.spyOn(window, "open");
+    const updateMutateAsync = vi.fn().mockResolvedValue({});
+    const approveMutateAsync = vi.fn().mockResolvedValue({
+      localDate: "2026-12-10",
+      submitted: 1,
+      reused: 0,
+      runs: [
+        {
+          actionId: "00000000-0000-4000-8000-000000000001",
+          productName: "Tea maker",
+          runId: "run-created-1",
+          reused: false,
+        },
+      ],
+      blocked: [],
+    });
     allowProductForGrowth();
-    vi.spyOn(window, "open").mockReturnValue({
-      location: { replace },
-      close: vi.fn(),
-      opener: null,
-    } as unknown as Window);
     apiState.updateDailyActionMutation.mockReturnValue({
       mutate: vi.fn(),
-      mutateAsync,
+      mutateAsync: updateMutateAsync,
+      isPending: false,
+      isError: false,
+    });
+    apiState.approveDailyPlanDayMutation.mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: approveMutateAsync,
       isPending: false,
       isError: false,
     });
@@ -1584,7 +1606,7 @@ describe("Social Growth page", () => {
     );
 
     await waitFor(() => {
-      expect(mutateAsync).toHaveBeenCalledWith(
+      expect(updateMutateAsync).toHaveBeenCalledWith(
         expect.objectContaining({
           actionId: "00000000-0000-4000-8000-000000000001",
           decision: "overridden",
@@ -1597,30 +1619,131 @@ describe("Social Growth page", () => {
           }),
         })
       );
-      expect(apiState.autoReviewContextFetch).toHaveBeenCalledWith({
-        dailyActionId: "00000000-0000-4000-8000-000000000001",
-        productId: "product-1",
-      });
-      expect(replace).toHaveBeenCalledWith(
-        "/marketplace/auto-review/new/product-1?socialGrowthActionId=00000000-0000-4000-8000-000000000001"
+      expect(approveMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pageId: 10,
+          planId: "plan-1",
+          localDate: "2026-12-10",
+          actionIds: ["00000000-0000-4000-8000-000000000001"],
+        })
       );
+      expect(
+        screen.getByRole("link", { name: "growth.dailyPlan.createIdea" })
+      ).toHaveAttribute("href", "/marketplace/auto-review/run-created-1");
     });
+    expect(openSpy).not.toHaveBeenCalled();
   });
 
-  it("closes the handoff tab and reports an unavailable Auto Review context", async () => {
-    const mutateAsync = vi.fn().mockResolvedValue({});
-    const replace = vi.fn();
-    const close = vi.fn();
-    allowProductForGrowth();
-    vi.spyOn(window, "open").mockReturnValue({
-      location: { replace },
-      close,
-      opener: null,
-    } as unknown as Window);
-    apiState.autoReviewContextFetch.mockRejectedValue(new Error("Product not found"));
+  it("creates jobs for every selected item without opening tabs", async () => {
+    const openSpy = vi.spyOn(window, "open");
+    const actions = Array.from({ length: 5 }, (_, index) => ({
+      ...apiState.planAction,
+      id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      productId: `product-${index + 1}`,
+      productName: `Tea product ${index + 1}`,
+    }));
+    const approveMutateAsync = vi.fn().mockResolvedValue({
+      localDate: "2026-12-10",
+      submitted: 5,
+      reused: 0,
+      runs: actions.map((action, index) => ({
+        actionId: action.id,
+        productName: action.productName,
+        runId: `run-${index + 1}`,
+        reused: false,
+      })),
+      blocked: [],
+    });
+    apiState.productOpportunitiesQuery.mockReturnValue({
+      data: actions.map(action => ({
+        productId: action.productId,
+        productName: action.productName,
+        pageState: "new_to_page",
+        suitability: "strong_match",
+        matchingPageTerms: ["tea"],
+        recommendation: "try_new_product",
+        rationale: ["matches_page_keywords"],
+        failedProductionRunCount: 0,
+        control: { state: "active" },
+      })),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    apiState.dailyPlanQuery.mockReturnValue({
+      data: {
+        id: "plan-1",
+        pageId: 10,
+        pageName: "Demo Page",
+        startDate: "2026-12-10",
+        horizonDays: 3,
+        timezone: "Asia/Bangkok",
+        timezoneSource: "default",
+        generatedAt: "2026-12-10T05:00:00.000Z",
+        sourceFreshness: {
+          analytics: "fresh",
+          catalog: "unknown",
+          capturedAt: "2026-12-10T05:00:00.000Z",
+        },
+        coverage: [],
+        actions,
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
     apiState.updateDailyActionMutation.mockReturnValue({
       mutate: vi.fn(),
-      mutateAsync,
+      mutateAsync: vi.fn().mockResolvedValue({}),
+      isPending: false,
+      isError: false,
+    });
+    apiState.approveDailyPlanDayMutation.mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: approveMutateAsync,
+      isPending: false,
+      isError: false,
+    });
+
+    render(<SocialGrowth />);
+    selectGrowthTab("growth.tabs.plan");
+    const checkboxes = screen.getAllByRole("checkbox", {
+      name: "growth.dailyPlan.selectForApproval",
+    });
+    expect(checkboxes).toHaveLength(5);
+    checkboxes.forEach(checkbox => fireEvent.click(checkbox));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /growth\.dailyPlan\.createSelectedAutoReviewJobs/u,
+      })
+    );
+
+    await waitFor(() => {
+      expect(approveMutateAsync).toHaveBeenCalledWith(
+        expect.objectContaining({ actionIds: actions.map(action => action.id) })
+      );
+      expect(
+        screen.getAllByRole("link", { name: "growth.dailyPlan.createIdea" })
+      ).toHaveLength(5);
+    });
+    expect(openSpy).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed job creation request without opening a tab", async () => {
+    const openSpy = vi.spyOn(window, "open");
+    const approveMutateAsync = vi
+      .fn()
+      .mockRejectedValue(new Error("request failed"));
+    allowProductForGrowth();
+    apiState.updateDailyActionMutation.mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: vi.fn().mockResolvedValue({}),
+      isPending: false,
+      isError: false,
+    });
+    apiState.approveDailyPlanDayMutation.mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: approveMutateAsync,
       isPending: false,
       isError: false,
     });
@@ -1634,11 +1757,12 @@ describe("Social Growth page", () => {
     );
 
     await waitFor(() => {
-      expect(close).toHaveBeenCalledOnce();
-      expect(screen.getByText("growth.dailyPlan.autoReviewContextFailed")).toBeTruthy();
+      expect(approveMutateAsync).toHaveBeenCalledTimes(1);
     });
-    expect(mutateAsync).not.toHaveBeenCalled();
-    expect(replace).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("link", { name: "growth.dailyPlan.createIdea" })
+    ).not.toBeInTheDocument();
+    expect(openSpy).not.toHaveBeenCalled();
   });
 
   it("opens linked Auto Review jobs and Social Publishing from an existing action", () => {

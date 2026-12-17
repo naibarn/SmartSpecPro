@@ -553,6 +553,12 @@ export async function approveSocialGrowthDailyPlanDay(input: {
   const auth = { userId: input.userId, tenantId: input.tenantId };
   let submitted = 0;
   let reused = 0;
+  const runs: Array<{
+    actionId: string;
+    productName: string | null;
+    runId: string;
+    reused: boolean;
+  }> = [];
   const blocked: Array<{ productName: string | null; reason: string }> = [];
 
   for (const action of selectedActions) {
@@ -587,6 +593,7 @@ export async function approveSocialGrowthDailyPlanDay(input: {
     if (existingRun) {
       await linkSocialGrowthPreparedAutoReviewRun({ tenantId: input.tenantId, userId: input.userId, dailyActionId: action.id, requestId: deterministicUuid(`social-growth-day-link:${action.id}:${existingRun.id}`), autoReviewRunId: existingRun.id, actorType: "user" });
       reused += 1;
+      runs.push({ actionId: action.id, productName, runId: existingRun.id, reused: true });
       continue;
     }
 
@@ -645,12 +652,13 @@ export async function approveSocialGrowthDailyPlanDay(input: {
         payloadJson: { requestId: input.requestId, runId, planHash: autoPlan.planHash, estimatedCredits: estimate },
       }).onConflictDoNothing();
       submitted += 1;
+      runs.push({ actionId: action.id, productName, runId, reused: false });
     } catch {
       blocked.push({ productName, reason: "auto_review_submission_failed" });
     }
   }
 
-  return { localDate: input.localDate, submitted, reused, blocked };
+  return { localDate: input.localDate, submitted, reused, runs, blocked };
 }
 
 function addLocalDays(date: string, days: number) {

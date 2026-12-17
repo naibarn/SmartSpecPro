@@ -222,7 +222,13 @@ describe("Social Growth automation execution-time checks", () => {
       requestId: "00000000-0000-4000-8000-000000000040",
     });
 
-    expect(result).toEqual({ localDate: "2026-12-11", submitted: 1, reused: 0, blocked: [] });
+    expect(result).toEqual({
+      localDate: "2026-12-11",
+      submitted: 1,
+      reused: 0,
+      runs: [{ actionId: action.id, productName: "Decor lights", runId: "run-1", reused: false }],
+      blocked: [],
+    });
     expect(mocks.startAutoReview).toHaveBeenCalledWith(expect.objectContaining({
       productId: "product-1",
       idempotencyKey: `social-growth:${action.id}`,
@@ -279,6 +285,7 @@ describe("Social Growth automation execution-time checks", () => {
       localDate: "2026-12-11",
       submitted: 0,
       reused: 0,
+      runs: [],
       blocked: [{ productName: null, reason: "manual_workflow_required" }],
     });
     expect(mocks.startAutoReview).not.toHaveBeenCalled();
@@ -340,7 +347,13 @@ describe("Social Growth automation execution-time checks", () => {
       requestId: "00000000-0000-4000-8000-000000000041",
     });
 
-    expect(result).toMatchObject({ localDate: "2026-12-11", submitted: 1, reused: 0, blocked: [] });
+    expect(result).toMatchObject({
+      localDate: "2026-12-11",
+      submitted: 1,
+      reused: 0,
+      runs: [{ actionId: action2.id, productName: "Decor wreath", runId: "run-2", reused: false }],
+      blocked: [],
+    });
     expect(mocks.startAutoReview).toHaveBeenCalledTimes(1);
     expect(mocks.startAutoReview).toHaveBeenCalledWith(expect.objectContaining({ productId: "product-2" }));
   });

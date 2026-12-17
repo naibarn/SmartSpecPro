@@ -246,6 +246,14 @@ export const socialGrowthDailyPlanDayApprovalResultSchema = z.object({
   localDate: z.string(),
   submitted: z.number().int().nonnegative(),
   reused: z.number().int().nonnegative(),
+  runs: z.array(
+    z.object({
+      actionId: z.string(),
+      productName: z.string().nullable(),
+      runId: z.string(),
+      reused: z.boolean(),
+    })
+  ),
   blocked: z.array(
     z.object({ productName: z.string().nullable(), reason: z.string() })
   ),
@@ -931,6 +939,10 @@ export type SocialGrowthDailyPlan = {
   coverage: Array<SocialGrowthCoverageDay & { acceptedPlanActions: number }>;
   actions: SocialGrowthDailyAction[];
 };
+
+export type SocialGrowthDailyPlanDayApprovalResult = z.infer<
+  typeof socialGrowthDailyPlanDayApprovalResultSchema
+>;
 
 export type SocialGrowthProductInventoryItem = {
   productId: string;

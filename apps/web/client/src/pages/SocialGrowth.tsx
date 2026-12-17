@@ -37,6 +37,7 @@ import {
   type SocialGrowthDiagnosticEvidence,
   type SocialGrowthAutoReviewContentMode,
   type SocialGrowthAutoReviewTone,
+  type SocialGrowthDailyPlanDayApprovalResult,
   type SocialGrowthProductOpportunity,
   type SocialGrowthStrategy,
 } from "@shared/socialGrowth";
@@ -319,6 +320,9 @@ export default function SocialGrowth() {
   const [selectedDailyPlanActionIds, setSelectedDailyPlanActionIds] = useState<
     Set<string>
   >(() => new Set());
+  const [dailyPlanApprovalRuns, setDailyPlanApprovalRuns] = useState<
+    SocialGrowthDailyPlanDayApprovalResult["runs"]
+  >([]);
   const [automationEnabled, setAutomationEnabled] = useState(false);
   const [automationPrepareContent, setAutomationPrepareContent] =
     useState(false);
@@ -524,7 +528,15 @@ export default function SocialGrowth() {
   const approveDailyPlanDayMutation =
     trpc.socialGrowth.approveDailyPlanDay.useMutation({
       onSuccess: async result => {
-        setSelectedDailyPlanActionIds(new Set());
+        const submittedActionIds = new Set(
+          result.runs.map(run => run.actionId)
+        );
+        setDailyPlanApprovalRuns(result.runs);
+        setSelectedDailyPlanActionIds(current => {
+          const next = new Set(current);
+          submittedActionIds.forEach(actionId => next.delete(actionId));
+          return next;
+        });
         const reasonSummary = result.blocked
           .map(
             item =>
@@ -1304,7 +1316,7 @@ export default function SocialGrowth() {
   }
 
   async function saveAndPrepareAutoReview() {
-    if (!autoReviewTargetActions.length) return;
+    if (!dailyPlan || !autoReviewTargetActions.length) return;
     if (activeActionIsAutoReviewTarget) {
       if (selectedAutoReviewContextQuery.isFetching) {
         setDailyPlanMessage(t("growth.dailyPlan.loadingAutoReviewContext"));
@@ -1315,6 +1327,10 @@ export default function SocialGrowth() {
         return;
       }
     }
+
+    // Results belong to the latest submission only. Clear stale links before
+    // creating this batch so a failed request cannot look like a new job.
+    setDailyPlanApprovalRuns([]);
 
     const targets = autoReviewTargetActions.map(action => {
       if (action.id === selectedPlanAction?.id) {
@@ -1333,75 +1349,64 @@ export default function SocialGrowth() {
       };
     });
 
-    // Open every tab in the click stack before awaiting mutations so the
-    // browser does not treat later tabs as unsolicited popups.
-    const tabs = targets.map(() => window.open("about:blank", "_blank"));
-    if (tabs.some(tab => !tab)) {
-      tabs.forEach(tab => tab?.close());
-      setDailyPlanMessage(t("growth.dailyPlan.autoReviewPopupsBlocked"));
-      return;
-    }
-
-    tabs.forEach(tab => {
-      if (tab) tab.opener = null;
-    });
-
-    let openedCount = 0;
-    let failedCount = 0;
-    let contextFailureCount = 0;
-    const openedActionIds = new Set<string>();
-    for (const [index, target] of targets.entries()) {
-      const tab = tabs[index];
-      const productId = target.action.productId;
-      if (!tab || !productId) {
-        tab?.close();
-        failedCount += 1;
-        continue;
-      }
-      try {
-        await utils.socialGrowth.autoReviewContext.fetch({
-          dailyActionId: target.action.id,
-          productId,
-        });
-      } catch {
-        tab.close();
-        failedCount += 1;
-        contextFailureCount += 1;
-        continue;
-      }
-      try {
+    try {
+      for (const target of targets) {
         if (target.input) {
           await updateDailyActionMutation.mutateAsync(target.input);
         }
-        const url = `/marketplace/auto-review/new/${encodeURIComponent(productId)}?socialGrowthActionId=${encodeURIComponent(target.action.id)}`;
-        tab.location.replace(url);
-        openedCount += 1;
-        openedActionIds.add(target.action.id);
+      }
+    } catch {
+      setDailyPlanMessage(t("growth.dailyPlan.actionUpdateFailed"));
+      return;
+    }
+
+    const targetsByDate = new Map<string, typeof targets>();
+    for (const target of targets) {
+      const dateTargets = targetsByDate.get(target.action.localDate) ?? [];
+      dateTargets.push(target);
+      targetsByDate.set(target.action.localDate, dateTargets);
+    }
+
+    const results: SocialGrowthDailyPlanDayApprovalResult[] = [];
+    let failedRequests = 0;
+    for (const [localDate, dateTargets] of targetsByDate) {
+      try {
+        results.push(
+          await approveDailyPlanDayMutation.mutateAsync({
+            pageId,
+            planId: dailyPlan.id,
+            localDate,
+            actionIds: dateTargets.map(target => target.action.id),
+            requestId: window.crypto.randomUUID(),
+          })
+        );
       } catch {
-        tab.close();
-        failedCount += 1;
+        failedRequests += dateTargets.length;
       }
     }
 
+    const runs = results.flatMap(result => result.runs);
+    const completedActionIds = new Set(runs.map(run => run.actionId));
+    setDailyPlanApprovalRuns(runs);
     setSelectedDailyPlanActionIds(current => {
-      const remaining = new Set(current);
-      openedActionIds.forEach(actionId => remaining.delete(actionId));
-      return remaining;
+      const next = new Set(current);
+      completedActionIds.forEach(actionId => next.delete(actionId));
+      return next;
     });
+    const blocked = results.flatMap(result => result.blocked);
+    const reasonSummary = blocked
+      .map(
+        item =>
+          `${item.productName ?? t("growth.dailyPlan.noMatchingProduct")}: ${t(`growth.dailyPlan.blockReason.${item.reason}`)}`
+      )
+      .join(" · ");
     setDailyPlanMessage(
-      contextFailureCount === failedCount && failedCount > 0
-        ? openedCount > 0
-          ? t("growth.dailyPlan.autoReviewContextPartiallyOpened", {
-              opened: openedCount,
-              failed: failedCount,
-            })
-          : t("growth.dailyPlan.autoReviewContextFailed")
-        : failedCount
-          ? t("growth.dailyPlan.autoReviewsPartiallyOpened", {
-            opened: openedCount,
-            failed: failedCount,
-          })
-          : t("growth.dailyPlan.autoReviewsOpened", { count: openedCount })
+      `${t("growth.dailyPlan.dayApprovalResult", {
+        submitted: results.reduce((sum, result) => sum + result.submitted, 0),
+        reused: results.reduce((sum, result) => sum + result.reused, 0),
+        blocked: blocked.length + failedRequests,
+        reasons: reasonSummary,
+      })}${failedRequests ? ` · ${t("growth.dailyPlan.creationRequestFailed", { count: failedRequests })}` : ""}`
     );
   }
 
@@ -4022,6 +4027,51 @@ export default function SocialGrowth() {
                         !approveDailyPlanDayMutation.isError ? (
                           <Text type="supporting">{dailyPlanMessage}</Text>
                         ) : null}
+                        {dailyPlanApprovalRuns.length ? (
+                          <VStack gap={2}>
+                            <Heading level={4}>
+                              {t("growth.dailyPlan.jobsReady")}
+                            </Heading>
+                            <Table
+                              data={dailyPlanApprovalRuns.map(run => ({
+                                id: run.actionId,
+                                product:
+                                  run.productName ??
+                                  t("growth.dailyPlan.noMatchingProduct"),
+                                status: t(
+                                  run.reused
+                                    ? "growth.dailyPlan.jobReused"
+                                    : "growth.dailyPlan.jobCreated"
+                                ),
+                                runId: run.runId,
+                              }))}
+                              idKey="id"
+                              density="compact"
+                              textOverflow="truncate"
+                              columns={[
+                                {
+                                  key: "product",
+                                  header: t("growth.inventory.product"),
+                                },
+                                {
+                                  key: "status",
+                                  header: t("growth.dailyPlan.jobStatus"),
+                                },
+                                {
+                                  key: "open",
+                                  header: t("growth.dailyPlan.createIdea"),
+                                  renderCell: row => (
+                                    <Button
+                                      label={t("growth.dailyPlan.createIdea")}
+                                      variant="secondary"
+                                      href={`/marketplace/auto-review/${encodeURIComponent(row.runId)}`}
+                                    />
+                                  ),
+                                },
+                              ]}
+                            />
+                          </VStack>
+                        ) : null}
                         {dailyPlan ? (
                           <>
                             <Text type="supporting">
@@ -4758,7 +4808,7 @@ export default function SocialGrowth() {
                                         label={
                                           selectedDailyPlanActionIds.size
                                             ? t(
-                                                "growth.dailyPlan.openSelectedAutoReviews",
+                                                "growth.dailyPlan.createSelectedAutoReviewJobs",
                                                 {
                                                   count:
                                                     autoReviewTargetActions.length,
