@@ -5,14 +5,17 @@
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json",
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-05-daily-plan-quota-regression-2026-12-14.json",
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-social-growth-plan-handoff-release-2026-12-14.json",
-      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json"
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-content-planner-forward-week-release-2026-12-17.json"
     ],
     "pending": [
       "In an authenticated Social Growth session, retry the selected Page CSV import and verify the expected 227 persisted rows and database-backed report; the authenticated request has not been submitted from this workspace.",
       "Reconcile persisted CSV metrics with Meta API observations and verified Page metadata.",
       "Keep audience interests, external trends, retention-to-scene analysis, and click-to-commerce outcomes unknown until their source evidence is connected.",
       "Authenticated browser acceptance: with the selected Page and saved target 5 and then 10, generate plans and confirm each day has no more than the target number of product-bound items, contains no product-free filler, and explicitly reports inventory shortfall.",
-      "Select an item directly from the daily plan and verify product, series/characters, content mode, and tone arrive in Auto Review as a consistent context; submit the handoff and verify the job can proceed."
+      "Select an item directly from the daily plan and verify product, series/characters, content mode, and tone arrive in Auto Review as a consistent context; submit the handoff and verify the job can proceed.",
+      "In an authenticated browser, verify the Content Planner starts today and shows only the next six local days, with prior-week navigation unavailable.",
+      "For each connected Page, verify image/video filters and real 9:16, 16:9, and 1:1 video previews using scheduled media."
     ],
     "required": true,
     "status": "PARTIAL"
@@ -39,15 +42,15 @@
   },
   "blockers": [],
   "concurrency": {
-    "expected_canonical_sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+    "expected_canonical_sha": "2132d43133ca9b04de695c57f13e58584a1326e0",
     "expected_spec_digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e"
   },
   "continuation": {
-    "next_action": "In an authenticated browser, select one and multiple daily-plan rows and confirm Auto Review loads each correct product and context; then resume target-5/10 plan acceptance and the authenticated CSV persistence/deduplication check.",
-    "next_ready_workunit": "social-growth-real-data-acceptance",
-    "reactivation_predicate": "Resume when an authenticated session for the selected Page can submit the CSV and inspect persisted import results.",
-    "resume_point": "Revision 53ab5a4ea0d70d484543c489bb9f5c00faf06671 is integrated and DEPLOYED_VERIFIED on legacy-debian-dev. Growth product suggestions now follow Auto Review owner/group-share access, and selected items are preflighted with visible failure handling. Focused UI (24) and product-intelligence (8) tests pass; web and worker revisions match, release artifact is healthy, and /social/growth plus /healthz return HTTP 200. Authenticated single/multi-item Auto Review flow, target-5/10 browser acceptance, and persisted CSV import acceptance remain pending. See section-07-auto-review-product-access-release-2026-12-17.json.",
-    "waiting_predicate": "Resume when an authenticated Social Growth session for the selected Page can retry the supplied CSV and inspect persisted row/report output."
+    "next_action": "In an authenticated browser, verify the forward-only seven-day Content Planner, Page filters, and scheduled media previews for each real Page; then continue the existing CSV persistence and Auto Review handoff acceptance.",
+    "next_ready_workunit": "content-planner-authenticated-acceptance",
+    "reactivation_predicate": "Resume when an authenticated Social Publishing session can inspect scheduled media and preview playback for the selected Pages.",
+    "resume_point": "Revision 2132d43133ca9b04de695c57f13e58584a1326e0 is integrated and DEPLOYED_VERIFIED on legacy-debian-dev. Content Planner now defaults to today plus six days, loads connected Pages for filtering, and lazily previews authorized video artifacts at their detected aspect ratio. Focused UI/service checks passed (69 tests); the immutable release artifact is healthy, the service and worker revisions match, and public /healthz plus /social/publishing returned HTTP 200 with a browser user agent. Authenticated UI playback/Page-filter acceptance, CSV persistence/deduplication, and target-5/10 Auto Review handoff acceptance remain open. See specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-content-planner-forward-week-release-2026-12-17.json.",
+    "waiting_predicate": "An authenticated browser session can access the selected Pages and their scheduled media."
   },
   "continuation_assessment": {
     "confidence": "HIGH",
@@ -85,17 +88,18 @@
     ]
   },
   "deployment": {
-    "artifact_digest": "sha256:42fe0b211dc815c8572b2c7123fba1bccafe1bcb9a24fe0ab37de981e1fb21b8",
+    "artifact_digest": "sha256:e0bd68a5ea5bab9dbd7569abcdb7d70b175751bd321aef38c187ed533ef466fb",
     "environment": "legacy-debian-dev",
     "evidence": [
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-02-social-growth-csv-performance-2026-12-14.json",
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json",
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-05-daily-plan-quota-regression-2026-12-14.json",
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-social-growth-plan-handoff-release-2026-12-14.json",
-      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json"
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-content-planner-forward-week-release-2026-12-17.json"
     ],
     "required": true,
-    "source_sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+    "source_sha": "2132d43133ca9b04de695c57f13e58584a1326e0",
     "status": "PASS"
   },
   "disposition": {
@@ -114,7 +118,7 @@
     "rationale": "The user supplied this specific upgrade for the existing live Social Growth module and authorized DEV implementation, verification, migrations, and deployment. SPEC-330 remains historical baseline for the already integrated foundation.",
     "value": "ACTIVE_CANONICAL"
   },
-  "generation": 47,
+  "generation": 48,
   "identity": {
     "canonical_path": "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/spec.md",
     "digest": "36b6dc48e03de0c1409360bdba07bce0630e0ee670ffc969f2475dac124a325e",
@@ -182,9 +186,9 @@
   },
   "integration": {
     "canonical_ref": "refs/heads/main",
-    "canonical_sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+    "canonical_sha": "2132d43133ca9b04de695c57f13e58584a1326e0",
     "integrated": true,
-    "integrated_at": "2026-12-17T01:30:40+07:00"
+    "integrated_at": "2026-12-17T08:26:39+07:00"
   },
   "lifecycle": {
     "current_state": "DEPLOYED",
@@ -1149,7 +1153,7 @@
     "unresolved": 27
   },
   "schema_version": 1,
-  "updated_at": "2026-12-16T18:46:33.945906Z",
+  "updated_at": "2026-12-17T01:34:51.429762Z",
   "verification": {
     "baseline_issues": [],
     "evidence": [
@@ -1157,14 +1161,15 @@
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-03-daily-target-sorting-2026-12-14.json",
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-05-daily-plan-quota-regression-2026-12-14.json",
       "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-social-growth-plan-handoff-release-2026-12-14.json",
-      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json"
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-07-auto-review-product-access-release-2026-12-17.json",
+      "specs/feature/331-smartaihub-page-dna-autonomous-growth-upgrade/handoff/evidence/section-06-content-planner-forward-week-release-2026-12-17.json"
     ],
     "freshness": "FRESH",
     "required_profiles": [
       "quick",
       "package"
     ],
-    "sha": "53ab5a4ea0d70d484543c489bb9f5c00faf06671",
+    "sha": "2132d43133ca9b04de695c57f13e58584a1326e0",
     "status": "PASS",
     "task_regressions": []
   }

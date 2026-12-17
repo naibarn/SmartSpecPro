@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "observed_at": "2026-12-17T01:31:53Z",
+  "spec_id": "331-smartaihub-page-dna-autonomous-growth-upgrade",
+  "feature_commit": "2132d43133ca9b04de695c57f13e58584a1326e0",
+  "canonical_revision": "2132d43133ca9b04de695c57f13e58584a1326e0",
+  "implementation": {
+    "summary": "Content Planner now defaults to today through the next six local calendar days, with no backward navigation before today. The calendar loads all connected tenant Pages for filtering, distinguishes media format once, and lazy-loads authenticated video previews with intrinsic 9:16, 16:9, or 1:1 framing.",
+    "source_files": [
+      "apps/web/client/src/components/social/SocialContentPlanner.tsx",
+      "apps/web/client/src/locales/en/social.json",
+      "apps/web/client/src/locales/th/social.json",
+      "apps/web/client/src/pages/__tests__/SocialPublishing.test.tsx",
+      "apps/web/server/routers/socialPublishing.ts",
+      "apps/web/server/services/socialPublishingService.ts",
+      "apps/web/server/services/managedStorageAuthorizationService.ts",
+      "apps/web/server/services/__tests__/socialPublishingService.test.ts",
+      "apps/web/server/services/__tests__/managedStorageAuthorizationService.test.ts"
+    ]
+  },
+  "verification": {
+    "source_sha": "2132d43133ca9b04de695c57f13e58584a1326e0",
+    "profile": "quick",
+    "commands": [
+      {
+        "command": "JWT_SECRET=test-jwt-secret-32-chars-minimum-1234567890 pnpm exec vitest run client/src/pages/__tests__/SocialPublishing.test.tsx server/services/__tests__/socialPublishingService.test.ts server/services/__tests__/managedStorageAuthorizationService.test.ts --reporter=dot",
+        "result": "3 files passed; 69 tests passed; exit 0; 14.23 seconds"
+      },
+      {
+        "command": "git diff --check",
+        "result": "passed before integration"
+      }
+    ],
+    "coverage": [
+      "Calendar starts at local midnight today, shows exactly seven days, and cannot navigate to past dates.",
+      "Page selector includes connected accessible Pages even when they have no events in the displayed week.",
+      "Media type and video format render without duplicate generic labels.",
+      "Video preview is lazy and uses the detected 9:16, 16:9, or 1:1 aspect ratio with contain fitting.",
+      "Succeeded worker media artifacts are authorized through the managed-storage preview route."
+    ],
+    "authenticated_browser": {
+      "status": "NOT_VERIFIED",
+      "reason": "No authenticated browser session was available; user-specific Page filtering and actual media playback were not exercised in the deployed UI."
+    }
+  },
+  "build_and_deployment": {
+    "profile": "package",
+    "command": "pnpm run release:web:linux -- --target legacy-debian-dev --required-integrated-revision 2132d43133ca9b04de695c57f13e58584a1326e0",
+    "result": "BUILD_PASSED; DEPLOYED_VERIFIED",
+    "target_id": "legacy-debian-dev",
+    "domain": "smartaihub.app",
+    "runtime": "Debian systemd",
+    "web_service": "smartspec-web.service",
+    "worker_service": "smartspec-node-worker.service",
+    "source_sha": "2132d43133ca9b04de695c57f13e58584a1326e0",
+    "release_id": "smartspec-web-2132d43133ca9b04de695c57f13e58584a1326e0-816becdd7428",
+    "generation": 1039,
+    "artifact_digest": "sha256:e0bd68a5ea5bab9dbd7569abcdb7d70b175751bd321aef38c187ed533ef466fb",
+    "public_artifact_digest": "sha256:d4ce18a42bf6e74489e91e6a3a1fee6c31ce2ec7b4af778dce70d208421c6b5f",
+    "runtime_status": "HEALTHY",
+    "health_http": 200,
+    "social_publishing_route_http": 200,
+    "web_runtime_revision": "2132d43133ca9b04de695c57f13e58584a1326e0",
+    "worker_runtime_revision": "2132d43133ca9b04de695c57f13e58584a1326e0",
+    "deployed_at": "2026-12-17T01:30:55.766088Z",
+    "release_receipt": "/mnt/SmartSpecDev/.cache/codex/canonical-sources/.development-build-results/f29801373bfd4154c0d8/development-deployments/smartspec-web-2132d43133ca9b04de695c57f13e58584a1326e0-816becdd7428-1039.json"
+  },
+  "acceptance": {
+    "status": "PARTIAL",
+    "pending": [
+      "In an authenticated browser, verify the planner defaults to the current local date through six days ahead and cannot show prior days.",
+      "With each real Page selected, verify all connected Pages appear and filter scheduled images and videos correctly; open real previews in 9:16, 16:9, and 1:1 formats.",
+      "In an authenticated browser, retry the selected Page CSV import and verify persisted rows, deduplication, and the database-backed report.",
+      "Verify target-5/10 daily plan acceptance and the selected-item Auto Review handoff with product, series/characters, content mode, and tone."
+    ],
+    "side_effects": "No social post or paid media was published."
+  }
+}
