@@ -720,33 +720,25 @@ export default function SocialGrowth() {
   // Cached plans created before product-only planning may still contain filler
   // rows. Never present those as slots in the current daily target.
   const planActions = rawPlanActions.filter(isDailyPlanProductTarget);
-  const isDailyPlanActionApprovable = (
+  // Selection should be based on the plan row itself. Product opportunity data
+  // is fetched independently and can be delayed or stale; using it to decide
+  // whether to render the checkbox made selectable rows disappear entirely.
+  // The server revalidates product match/control state before preparing setup.
+  const isDailyPlanActionSelectable = (
     action: (typeof planActions)[number]
   ) => {
     if (
       action.actionType !== "create_content" ||
       !action.productId ||
-      action.contentObjective === "coverage_gap" ||
+      (action.contentObjective !== "new_product_test" &&
+        action.contentObjective !== "product_angle_rotation") ||
       action.sourceRefs.some(
         source => source.sourceType === "auto_review_run"
       ) ||
       !["recommended", "accepted", "overridden"].includes(action.state)
     )
       return false;
-    const product = productOpportunitiesQuery.data?.find(
-      item => item.productId === action.productId
-    );
-    return Boolean(
-      product?.control.state === "active" &&
-      product.suitability === "strong_match" &&
-      (product.matchingPageTerms?.length ?? 0) > 0 &&
-      ["try_new_product", "rotate_content_angle"].includes(
-        product.recommendation
-      ) &&
-      !["active_production", "video_ready", "ready_to_publish"].includes(
-        product.pageState
-      )
-    );
+    return true;
   };
 
   useEffect(() => {
@@ -809,9 +801,9 @@ export default function SocialGrowth() {
     ? planActions.filter(
         action =>
           selectedDailyPlanActionIds.has(action.id) &&
-          isDailyPlanActionApprovable(action)
+          isDailyPlanActionSelectable(action)
       )
-    : selectedPlanAction && isDailyPlanActionApprovable(selectedPlanAction)
+    : selectedPlanAction && isDailyPlanActionSelectable(selectedPlanAction)
       ? [selectedPlanAction]
       : [];
   const activeActionIsAutoReviewTarget = autoReviewTargetActions.some(
@@ -4193,14 +4185,14 @@ export default function SocialGrowth() {
                                           "auto_review_run"
                                       )
                                     ).length;
-                                    const approvableActionIds = dayActions
-                                      .filter(isDailyPlanActionApprovable)
+                                    const selectableActionIds = dayActions
+                                      .filter(isDailyPlanActionSelectable)
                                       .map(action => action.id);
                                     const selectedActionIds =
-                                      approvableActionIds.filter(id =>
+                                      selectableActionIds.filter(id =>
                                         selectedDailyPlanActionIds.has(id)
                                     );
-                                    const ready = approvableActionIds.length;
+                                    const ready = selectableActionIds.length;
                                     const needsReview =
                                       dayActions.filter(
                                         action =>
@@ -4375,7 +4367,7 @@ export default function SocialGrowth() {
                                     id: action.id,
                                     active: action.id === selectedPlanAction?.id,
                                     selectable:
-                                      isDailyPlanActionApprovable(action),
+                                      isDailyPlanActionSelectable(action),
                                     selected: selectedDailyPlanActionIds.has(
                                       action.id
                                     ),
