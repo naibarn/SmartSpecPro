@@ -67,6 +67,7 @@ import {
   getMarketplaceCaptureAdminOverview,
 } from "../services/marketplaceCaptureService";
 import { analyzeMarketplaceCapture } from "../services/marketplaceExtractionService";
+import { VisualImageSearchUnavailableError } from "../services/vectorize-search";
 import {
   addMarketplaceProductComplianceEvidence,
   createMarketplaceComplianceEvidenceUpload,
@@ -1068,12 +1069,22 @@ export const marketplaceCaptureRouter = router({
     .input(visualProductSearchSchema)
     .mutation(async ({ input, ctx }) => {
       const imageBuffer = decodeVisualSearchImage(input);
-      return searchSimilarMarketplaceProductsByImage(authFromCtx(ctx), {
-        imageBuffer,
-        limit: input.limit,
-        ownerOnly: input.ownerOnly,
-        platform: input.platform,
-      });
+      try {
+        return await searchSimilarMarketplaceProductsByImage(authFromCtx(ctx), {
+          imageBuffer,
+          limit: input.limit,
+          ownerOnly: input.ownerOnly,
+          platform: input.platform,
+        });
+      } catch (error) {
+        if (error instanceof VisualImageSearchUnavailableError) {
+          throw new TRPCError({
+            code: "SERVICE_UNAVAILABLE",
+            message: error.message,
+          });
+        }
+        throw error;
+      }
     }),
 
   listProductImages: protectedProcedure

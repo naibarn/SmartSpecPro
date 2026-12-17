@@ -18,6 +18,14 @@ import { vectorizeNamespaceForTenant } from "./vectorizeContract";
 
 const MIN_RELEVANCE_SCORE = 0.5;
 const MAX_VECTORIZE_SEARCH_TOP_K = 50;
+export const VISUAL_IMAGE_SEARCH_UNAVAILABLE = "visual_image_search_unavailable";
+
+export class VisualImageSearchUnavailableError extends Error {
+  constructor() {
+    super(VISUAL_IMAGE_SEARCH_UNAVAILABLE);
+    this.name = "VisualImageSearchUnavailableError";
+  }
+}
 
 function resolveKnowledgeIndex(config: VectorProviderConfig): string {
   return (
@@ -216,7 +224,10 @@ export async function searchImagesByBuffer(params: {
         description: match.metadata.description || "",
         createdAt: match.metadata.createdAt,
       }));
-  } catch {
-    return [];
+  } catch (error) {
+    console.warn("[vectorize-search] visual image search unavailable", {
+      errorType: error instanceof Error ? error.name : "unknown",
+    });
+    throw new VisualImageSearchUnavailableError();
   }
 }

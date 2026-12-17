@@ -229,6 +229,7 @@ function copyFor(language: string) {
     visualResults: th ? "ผลค้นหาด้วยภาพ" : "Visual search results",
     similarScore: th ? "ความคล้าย" : "Similarity",
     noVisualResults: th ? "ยังไม่พบสินค้าที่คล้ายกัน" : "No similar products found",
+    visualSearchUnavailable: th ? "ระบบค้นหาด้วยภาพยังไม่พร้อมใช้งาน กรุณาลองอีกครั้งภายหลัง" : "Image search is temporarily unavailable. Please try again later.",
     imageTooLarge: th ? "รูปภาพต้องมีขนาดไม่เกิน 5MB" : "Image must be 5MB or smaller",
     cameraError: th ? "เปิดกล้องไม่สำเร็จ" : "Could not open camera",
     affiliateLink: th ? "ลิงก์ affiliate" : "Affiliate link",
@@ -375,7 +376,7 @@ export default function MarketplaceCaptureProducts() {
       stopVisualSearchCamera();
       toast.success(items.length > 0 ? `${copy.visualResults}: ${items.length}` : copy.noVisualResults);
     },
-    onError: error => toast.error(error.message),
+    onError: error => toast.error(error.message === "visual_image_search_unavailable" ? copy.visualSearchUnavailable : error.message),
   });
 
   const loadedProducts = useMemo(

@@ -31,7 +31,12 @@ vi.mock("../services/vectorProvider", () => ({
     .mockReturnValue({ provider: "cloudflare_vectorize" }),
 }));
 
-const { searchDocs, searchImages, searchImagesByBuffer } =
+const {
+  searchDocs,
+  searchImages,
+  searchImagesByBuffer,
+  VisualImageSearchUnavailableError,
+} =
   await import("../services/vectorize-search");
 
 beforeEach(() => {
@@ -259,6 +264,20 @@ describe("Search Endpoints", () => {
           namespace: "tenant:t1",
         })
       );
+    });
+
+    it("reports provider failures as unavailable instead of returning no matches", async () => {
+      const { generateImageDescriptionFromBuffer } = await import("../services/vectorize");
+      vi.mocked(generateImageDescriptionFromBuffer).mockRejectedValueOnce(
+        new Error("Workers AI vision failed: 401 Unauthorized"),
+      );
+
+      await expect(searchImagesByBuffer({
+        imageBuffer: Buffer.from([0xff, 0xd8, 0xff]),
+        tenantId: "t1",
+        limit: 10,
+        scope: "marketplace",
+      })).rejects.toBeInstanceOf(VisualImageSearchUnavailableError);
     });
   });
 });
