@@ -1740,6 +1740,12 @@ describe("Social Growth page", () => {
       name: "growth.dailyPlan.selectForApproval",
     });
     expect(checkboxes).toHaveLength(5);
+    expect(checkboxes.every(checkbox => checkbox.tagName === "BUTTON")).toBe(
+      true
+    );
+    checkboxes.forEach(checkbox =>
+      expect(checkbox).toHaveAttribute("aria-checked", "false")
+    );
     const firstProduct = screen.getByRole("button", {
       name: "Tea product 1",
     });

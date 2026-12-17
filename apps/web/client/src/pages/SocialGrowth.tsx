@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, RefreshCw, TrendingUp } from "lucide-react";
+import { Check, Copy, RefreshCw, Square, TrendingUp } from "lucide-react";
 import { useLocation } from "wouter";
 
 import { Button } from "@astryxdesign/core/Button";
@@ -4478,17 +4478,28 @@ export default function SocialGrowth() {
                                       header: t("growth.dailyPlan.selectItems"),
                                       renderCell: row =>
                                         row.selectable ? (
-                                          <CheckboxInput
-                                            label={t(
-                                              "growth.dailyPlan.selectItems"
-                                            )}
-                                            aria-label={row.selectionLabel}
-                                            size="md"
-                                            value={row.selected}
-                                            onChange={checked =>
+                                          <Button
+                                            label={row.selectionLabel}
+                                            role="checkbox"
+                                            aria-checked={row.selected}
+                                            isIconOnly
+                                            size="sm"
+                                            variant={
+                                              row.selected
+                                                ? "primary"
+                                                : "secondary"
+                                            }
+                                            icon={
+                                              row.selected ? (
+                                                <Check aria-hidden="true" />
+                                              ) : (
+                                                <Square aria-hidden="true" />
+                                              )
+                                            }
+                                            onClick={() =>
                                               setDailyPlanActionSelected(
                                                 row.id,
-                                                checked
+                                                !row.selected
                                               )
                                             }
                                           />
