@@ -1179,7 +1179,7 @@ export const marketplaceCaptureRouter = router({
       z
         .object({
           productId: z.string().trim().min(1).max(64),
-          jobId: z.string().trim().min(1).max(64),
+          jobId: z.string().trim().min(1).max(64).optional(),
         })
         .strict(),
     )

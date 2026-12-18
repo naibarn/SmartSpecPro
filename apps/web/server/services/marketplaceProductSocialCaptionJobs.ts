@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 
@@ -193,12 +193,19 @@ export async function enqueueMarketplaceProductCaptionVariants(input: {
 
 export async function getMarketplaceProductCaptionJob(input: {
   productId: string;
-  jobId: string;
+  jobId?: string;
   userId: number;
   tenantId: string;
 }) {
   await getMarketplaceProductWithAccess(input.productId, input);
   const db = requireDb();
+  const conditions = [
+    eq(workerJobs.tenantId, input.tenantId),
+    eq(workerJobs.requestedByUserId, input.userId),
+    eq(workerJobs.jobType, MARKETPLACE_PRODUCT_CAPTION_JOB_TYPE),
+    sql`${workerJobs.inputJson}->>'productId' = ${input.productId}`,
+  ];
+  if (input.jobId) conditions.push(eq(workerJobs.id, input.jobId));
   const [job] = await db
     .select({
       id: workerJobs.id,
@@ -208,17 +215,11 @@ export async function getMarketplaceProductCaptionJob(input: {
       errorCode: workerJobs.errorCode,
     })
     .from(workerJobs)
-    .where(
-      and(
-        eq(workerJobs.id, input.jobId),
-        eq(workerJobs.tenantId, input.tenantId),
-        eq(workerJobs.requestedByUserId, input.userId),
-        eq(workerJobs.jobType, MARKETPLACE_PRODUCT_CAPTION_JOB_TYPE),
-        sql`${workerJobs.inputJson}->>'productId' = ${input.productId}`,
-      ),
-    )
+    .where(and(...conditions))
+    .orderBy(desc(workerJobs.createdAt))
     .limit(1);
   if (!job) {
+    if (!input.jobId) return null;
     throw new TRPCError({ code: "NOT_FOUND", message: "Caption job not found" });
   }
 
@@ -226,6 +227,7 @@ export async function getMarketplaceProductCaptionJob(input: {
   const output = record(job.outputJson);
   const payload = record(output.output ?? output);
   return {
+    jobId: job.id,
     status: job.status,
     progress: Number.isFinite(Number(progress.progress))
       ? Number(progress.progress)

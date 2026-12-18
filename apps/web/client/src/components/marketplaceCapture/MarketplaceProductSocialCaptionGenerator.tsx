@@ -56,12 +56,11 @@ export function MarketplaceProductSocialCaptionGenerator({
       onError: error => toast.error(error.message),
     });
   const jobQuery = trpc.marketplaceCapture.getProductSocialCaptionJob.useQuery(
-    { productId, jobId },
+    { productId, ...(jobId ? { jobId } : {}) },
     {
-      enabled: Boolean(jobId),
       refetchInterval: query => {
         const status = String(query.state.data?.status ?? "");
-        return TERMINAL_JOB_STATUSES.has(status) ? false : 1_500;
+        return ACTIVE_JOB_STATUSES.has(status) ? 1_500 : false;
       },
     },
   );
@@ -71,9 +70,8 @@ export function MarketplaceProductSocialCaptionGenerator({
     [jobQuery.data?.captions],
   );
   const activeJob = Boolean(
-    jobId &&
-      (jobQuery.isLoading ||
-        ACTIVE_JOB_STATUSES.has(String(jobQuery.data?.status ?? ""))),
+    (jobId && jobQuery.isLoading) ||
+      ACTIVE_JOB_STATUSES.has(String(jobQuery.data?.status ?? "")),
   );
   const completedCount = Number(jobQuery.data?.completedCount ?? 0);
 
