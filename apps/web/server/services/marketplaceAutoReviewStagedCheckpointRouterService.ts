@@ -245,6 +245,38 @@ function assertTerminalVideoPromptGenerationAllowed(
   }
 }
 
+/** Allow completed or failed drafts to refresh only speaker-to-person review data.
+ * A rendered shot is immutable here because its identity is already baked in. */
+function assertTerminalSpeakerDetectionAllowed(
+  run: StagedCheckpointRun,
+  metadata: ReturnType<typeof parseStagedMetadata>,
+  shotIds: number[]
+) {
+  if (!STAGED_TERMINAL_RUN_STATUSES.has(String(run.status))) return;
+  if (
+    !["completed", "failed"].includes(String(run.status)) ||
+    shotIds.length !== 1
+  ) {
+    assertStagedRunMutable(run);
+    return;
+  }
+  const shot = metadata.stagedSequentialStoryboard.shots.find(
+    item => item.shotId === shotIds[0]
+  );
+  if (!shot) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "staged_invalid_shot_contract",
+    });
+  }
+  if (shot.videoArtifactHash || shot.videoArtifactUrl) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_terminal_speaker_match_cannot_replace_existing_video",
+    });
+  }
+}
+
 function isTerminalSavedImageDispatchTarget(
   targets: StagedAutoReviewGenerationTarget[]
 ) {
@@ -1397,7 +1429,7 @@ async function getStagedMetadataInitializationStatus(
     }
 
     const isDelayed =
-      ["dispatch_pending", "queued", "running"].includes(status) &&
+      ["dispatch_pending", "queued", "running", "waiting_external", "retrying"].includes(status) &&
       lastProgressAt !== null &&
       Date.now() - Date.parse(lastProgressAt) > 10 * 60_000;
     return {
@@ -4392,6 +4424,8 @@ async function mutateOwnedStagedMetadata(input: {
     shotId: number;
     stage: "image" | "video";
   }>;
+  /** Permit speaker review metadata updates on completed drafts without video artifacts. */
+  terminalSpeakerDetectionTargets?: number[];
   /** Merge queued shot prompts when only unrelated shot state changed. */
   allowStateDrift?: (
     metadata: ReturnType<typeof parseStagedMetadata>
@@ -4455,6 +4489,15 @@ async function mutateOwnedStagedMetadata(input: {
         run,
         existingMetadata,
         input.terminalVideoPromptTargets
+      );
+    } else if (
+      input.terminalSpeakerDetectionTargets &&
+      input.queueAdvance === false
+    ) {
+      assertTerminalSpeakerDetectionAllowed(
+        run,
+        existingMetadata,
+        input.terminalSpeakerDetectionTargets
       );
     } else if (!reopenForShotMediaUpload) {
       assertStoryConceptRedraftMutable(
@@ -7768,9 +7811,9 @@ export async function detectStagedAutoReviewShotPeople(input: {
   }
   const run = await requireOwnedRun(db, input.runId, input.auth);
   assertStagedMetadataPersisted(run);
-  assertStagedRunMutable(run);
   const tenantId = requireStagedTenantId(input.auth.tenantId, run.tenantId);
   const metadata = parseStagedMetadata(run);
+  assertTerminalSpeakerDetectionAllowed(run, metadata, [input.shotId]);
   const shot = metadata.stagedSequentialStoryboard.shots.find(
     item => item.shotId === input.shotId
   );
@@ -7921,6 +7964,7 @@ export async function detectStagedAutoReviewShotPeople(input: {
     idempotencyKey: resultIdempotencyKey,
     auth: input.auth,
     queueAdvance: false,
+    terminalSpeakerDetectionTargets: [input.shotId],
     allowStateDrift(current) {
       const currentShot = current.stagedSequentialStoryboard.shots.find(
         item => item.shotId === input.shotId

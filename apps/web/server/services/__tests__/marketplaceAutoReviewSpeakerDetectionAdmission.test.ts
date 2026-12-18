@@ -22,12 +22,20 @@ const input = {
   auth: { userId: 7, tenantId: "tenant-1" },
 };
 
-function setImageResult(state: "awaiting" | "rejected", contentHash: string) {
+function setImageResult(
+  state: "awaiting" | "rejected",
+  contentHash: string,
+  status = "running",
+  videoArtifact?: string
+) {
   const metadata = buildNineShotStoryboardFixture();
   const storyboard = metadata.stagedSequentialStoryboard;
   Object.assign(storyboard.shots[0], {
     imageArtifactHash: "current-image",
     imageArtifactUrl: "/api/media/image.png",
+    ...(videoArtifact
+      ? { videoArtifactHash: videoArtifact, videoArtifactUrl: "/api/media/video.mp4" }
+      : {}),
   });
   storyboard.reviewCheckpoints.push(buildStagedCheckpointFixture({
     checkpointId: "image-result-1",
@@ -41,7 +49,7 @@ function setImageResult(state: "awaiting" | "rejected", contentHash: string) {
     id: input.runId,
     tenantId: input.auth.tenantId,
     userId: input.auth.userId,
-    status: "running",
+    status,
     metadataJson: metadata,
   };
   const db = {
@@ -77,6 +85,31 @@ describe("staged speaker detection admission", () => {
         }),
       })
     );
+  });
+
+  it.each(["completed", "failed"])(
+    "allows speaker re-detection on a %s draft when no video is rendered",
+    async status => {
+      setImageResult("awaiting", "current-image", status);
+      vi.mocked(enqueueMarketplaceAutoReviewWorkerJob).mockResolvedValue({
+        jobId: "detection-job",
+      } as Awaited<ReturnType<typeof enqueueMarketplaceAutoReviewWorkerJob>>);
+
+      await expect(detectStagedAutoReviewShotPeople(input)).resolves.toMatchObject({
+        workerJobId: "detection-job",
+        status: "queued",
+      });
+    }
+  );
+
+  it("keeps speaker re-detection blocked after a video artifact exists", async () => {
+    setImageResult("awaiting", "current-image", "completed", "rendered-video");
+
+    await expect(detectStagedAutoReviewShotPeople(input)).rejects.toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: "staged_terminal_speaker_match_cannot_replace_existing_video",
+    });
+    expect(enqueueMarketplaceAutoReviewWorkerJob).not.toHaveBeenCalled();
   });
 
   it.each([
