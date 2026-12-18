@@ -24,30 +24,30 @@
     "section-02-control-plane-api": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-      "next_action": "Implement the canonical Worker lease issuer and server action grant/approval boundary; run the Core role and stale-fence regression path before considering command delivery.",
-      "checkpoint_sha": "6f3955ed80c1fc88b90e031fe3f570763362c60c",
-      "merged_main_sha": "6f3955ed80c1fc88b90e031fe3f570763362c60c"
+      "next_action": "Artifact grant, upload, retention cleanup and receipt evidence links are implemented; verify live aimarkethubs Worker/DO integration when that runtime is available.",
+      "checkpoint_sha": "9279353870fbf95f4f146595ddad54cf315b8ad3",
+      "merged_main_sha": "2ccdcdf55b69bea617c6fcccdfbc2d31e0e5a8e5"
     },
     "section-03-rust-execution-core": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-      "next_action": "Implement authenticated command execution only after server grants and local approval; keep input capability unavailable until physical X11 proof.",
-      "checkpoint_sha": "d76b8967eed4a2ec7c1516650a1b6c40a46ea0ae",
-      "merged_main_sha": "d76b8967eed4a2ec7c1516650a1b6c40a46ea0ae"
+      "next_action": "Implement SSIH-RUN-008 exact-action risk classification and one-time grant binding, then build the local confirmation path while keeping non-observe actions rejected.",
+      "checkpoint_sha": "2ccdcdf55b69bea617c6fcccdfbc2d31e0e5a8e5",
+      "merged_main_sha": "2ccdcdf55b69bea617c6fcccdfbc2d31e0e5a8e5"
     },
     "section-04-desktop-platform-adapter": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-      "next_action": "Run physical Linux X11 stop, privacy, focus and input-release acceptance; add artifact receipt flow and signed update path.",
-      "checkpoint_sha": "d76b8967eed4a2ec7c1516650a1b6c40a46ea0ae",
-      "merged_main_sha": "d76b8967eed4a2ec7c1516650a1b6c40a46ea0ae"
+      "next_action": "Implement exact-action risk grants and local confirmation while keeping input action capability disabled until physical X11 acceptance.",
+      "checkpoint_sha": "9279353870fbf95f4f146595ddad54cf315b8ad3",
+      "merged_main_sha": "2ccdcdf55b69bea617c6fcccdfbc2d31e0e5a8e5"
     },
     "section-05-integration-runbook": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-      "next_action": "Integrate canonical lease/fencing and event ACK with the existing Worker authority, then implement action grants/approval and command dispatch before enabling execution.",
-      "checkpoint_sha": "6816360a938bdd98ed4862502c306216eb7f2385",
-      "merged_main_sha": "6816360a938bdd98ed4862502c306216eb7f2385"
+      "next_action": "Continue SSIH-RUN-008 exact-action grant policy and local confirmation work; preserve observe-only execution.",
+      "checkpoint_sha": "2ccdcdf55b69bea617c6fcccdfbc2d31e0e5a8e5",
+      "merged_main_sha": "2ccdcdf55b69bea617c6fcccdfbc2d31e0e5a8e5"
     }
   },
   "pre_commit": {
@@ -59,18 +59,19 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-17T23:44:17.877342+00:00",
-  "generation": 25,
-  "updated_at": "2026-12-18T09:07:10.644581+00:00",
+  "generation": 42,
+  "updated_at": "2026-12-18T12:31:00.502554+00:00",
   "progress": {
-    "active_section": "section-02-control-plane-api",
-    "next_action": "Implement the canonical Worker lease issuer and server action grant/approval boundary; run the Core role and stale-fence regression path before considering command delivery.",
+    "active_section": "section-03-rust-execution-core",
+    "next_action": "Implement SSIH-RUN-008 exact-action risk classification and one-time grant binding, then build the local confirmation path while keeping non-observe actions rejected.",
     "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-    "merged_main_sha": "6f3955ed80c1fc88b90e031fe3f570763362c60c",
+    "merged_main_sha": "2ccdcdf55b69bea617c6fcccdfbc2d31e0e5a8e5",
     "gaps": [
-      "Risk policy, one-time action grants, local confirmation overlay, authorized WSS command delivery and action execution are not implemented; keep dispatch and input capabilities disabled.",
-      "Artifact upload/grants, Mission Control timeline/receipt projection, OpenAI Agents API planner, external worker/MCP adapters and signed updater are not implemented.",
-      "Linux X11 physical acceptance for global stop, focus/privacy guards and held-input release is outstanding; no physical desktop proof is recorded.",
-      "Rollback-only Core-role DB smoke now passes job-event ACK, exact duplicate replay, changed-payload conflict, malformed-event rejection and stale-fence rejection after temporarily simulating matching lease fields. It does not prove a live canonical Worker lease issuer or dispatcher; action grant/approval, physical desktop acceptance and remaining MVP modules remain open."
+      "Only observe commands are issued. Exact-action server risk classification, one-time grants and native local confirmation are not connected.",
+      "Physical X11 privacy/focus, global stop and held-input release acceptance is outstanding; keep input actions unavailable.",
+      "Live aimarkethubs Worker/DO runtime integration is unverified.",
+      "Signed updater, OpenAI Agents API planner and external worker/MCP adapters remain unimplemented or deferred by the SPEC.",
+      "Mission Control replays saved screenshots only; event and action replay are disabled."
     ]
   }
 }

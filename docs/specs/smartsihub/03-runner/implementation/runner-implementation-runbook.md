@@ -7,9 +7,11 @@ This runbook covers development operations for `SSIH-SPEC-001`. It does not auth
 - Core enrollment, tenant approval, device proof, credential rotation, capability, heartbeat, event, profile revocation and quarantined job admission routes are present under `apps/saas-core/src/smartsihubRunner/`.
 - Tauri stores signing keys and credentials in the OS keyring only. Linux X11 active-window preview is on-demand and opt-in. `Ctrl+Alt+Shift+F12` and the local Stop button stop the Runner, revoke observation consent and close WSS; Resume requires fresh consent. Modifier release is handled after stop and input errors. Physical shortcut/release behavior has not been verified on an X11 desktop. The input adapter is not advertised as a capability.
 - Credential rotation persists a pending marker in the OS keyring before the request. The previous credential remains acceptable only until its original expiry (normally at most two minutes after rotation starts) so a lost response can be retried with device proof.
-- WSS currently establishes authenticated presence and ping/pong only. It does not deliver commands.
-- Job creation writes canonical job/attempt/three initial events/quarantined outbox records. A rollback-only Core-role DB smoke verified enrollment approval/exchange, capabilities, job admission/replay, job-event ACK under a synthetic matching lease, exact duplicate, changed-payload conflict, malformed-event rejection and stale-fence rejection. The smoke rolls back all fixture rows; it does not verify a live Worker lease issuer or command dispatcher.
-- No release artifact, signed update path, Mission Control receipt view, or artifact upload grant flow is available yet.
+- WSS establishes authenticated presence and delivers only `screen.observe` through the canonical lease issuer and Runner Control Durable Object. Other action types remain rejected. Live `aimarkethubs.com` runtime integration has not been verified.
+- Job creation writes canonical job/attempt/initial events/quarantined outbox records; owner/admin approval releases the outbox for the observe-only dispatcher. A rollback-only Core-role DB smoke verifies lease/fencing, outbox publication ACK, event append-before-ACK, duplicate replay, malformed payload rejection and stale-fence rejection. It rolls back all fixture rows and does not prove a deployed Worker/DO runtime.
+- Mission Control has tenant-scoped Runner profile/job timeline and receipt projections. The native Runner can upload the next active-window screenshot only after a separate one-shot local opt-in (10-minute consent); uploads use device-proof-authenticated grants bound to the live session/lease/fence, bounded R2 storage, checksum validation and a seven-day private retention. Tenant owners/admins can download artifacts. Canonical receipts include artifact evidence references.
+- Mission Control owners/admins can preview the latest authorized PNG/JPEG evidence, browse older/newer recorded frames, and play the recorded screenshots in order. Preview verifies stored bytes against the recorded checksum and uses a private, no-store, sandboxed response. Playback is read-only and never replays or executes desktop actions.
+- A signed release artifact and signed update path are not available. Do not distribute unsigned binaries as production updates.
 
 ## Build and focused verification
 
@@ -18,8 +20,10 @@ From the `smartaihub-platform` repository root:
 ```bash
 corepack pnpm@10.4.1 --filter @smartsihub/runner-contracts test
 corepack pnpm@10.4.1 --filter @smartaihub/saas-core exec vitest run src/smartsihubRunner/runnerRoutes.test.ts
+corepack pnpm@10.4.1 --filter @smartaihub/saas-shell exec vitest run src/pages/RunnerControlPage.test.tsx src/pages/MissionControlLivePage.test.tsx
 cargo fmt --all -- --check
 cargo test -p smartsihub-runner-protocol -p smartsihub-runner-core -p smartsihub-runner-platform
+cargo test --manifest-path apps/smartsihub-runner/src-tauri/Cargo.toml receipt_tests::queues_a_stable_receipt_after_action_outcome_and_before_session_close
 cargo check -p smartsihub-runner
 corepack pnpm@10.4.1 --filter @smartaihub/saas-core build
 ```
@@ -47,16 +51,17 @@ For a remote dev database, use the dedicated `modular_core_schema_migrator_dev` 
 - Applied to `modular-debian-dev` / `smartspec` using the explicit loopback standard-authority mode.
 - Ledger checksums: `0001_smartsihub_runner_runtime_type.sql` — `94da852e47359be428d10d54a0314fd24d7b709bb224741e98a4f56a0dc6c8a2`; `0002_smartsihub_runner_control_plane.sql` — `5c5c1aa7fb5389b6612523756d553b9e9a08434c4abddbee3b8c3bd2fd0d95cc`; `0003_fix_runner_enrollment_lookup_return_type.sql` — `e8c2b7dca66d59b6a1150c2e93b6d3bca77d4b9e862875e5609a61d22e91f1a8`.
 - `0004_fix_runner_event_key_count.sql` — `255b7cee62fc4ee162ff581b91ef45600847b6302610e5c9dd9902a208522b3b`; replaces the invalid `jsonb_object_length` call with supported `jsonb_object_keys` validation.
+- Follow-on migrations `0011_runner_receipt_read_model.sql` (`527a7077363d1d78a71e8a779a6454fe2d24d79fe6965ad786b6386fcc4e4bb5`), `0012_runner_artifact_upload_grants.sql` (`9132428eb91f5d283ccd5cb600b78a217f292eaadbdbc3be84909e53f7c79c7f`), `0013_runner_artifact_lease_revalidation.sql` (`ff1b6c5a40d02f7f35d6b087732b808fb346d936585355a183697468233ada7b`) and `0014_runner_artifact_retention_and_receipt_evidence.sql` (`ed6be0c4d5f456b00841d5b404ff0b3510c55639e164dc5613b281693f7156ea`) are applied. Migration 0014 separates short-lived upload authorization from seven-day retention, rejects expired downloads and projects uploaded artifact IDs into canonical receipts.
 - Schema verification found all Runner tables and canonical job/attempt/event/outbox tables. `smartsihub_runner_data_owner` is `NOLOGIN`, and the Core dev role can execute all 14 Runner security-definer functions without direct profile-table reads.
-- `apps/saas-core/scripts/smoke-smartsihub-runner-db.mjs --target modular-debian-dev --rollback-only` passed against the configured local database. It created a synthetic tenant and membership inside one transaction, then switched to `modular_core_auth_dev` for enrollment approval/exchange, capability snapshot, canonical job admission/replay, job-event ACK with a synthetic matching lease, exact duplicate, changed-payload conflict, malformed-event rejection and stale-fence rejection. It verified the synthetic tenant, membership, profile, challenge and job all disappeared after rollback.
-- The smoke simulates the canonical lease columns as the local schema owner; it proves append validation and replay behavior only. Keep dispatch and input capabilities disabled until a real canonical Worker lease/fencing issuer, live HTTP/event ACK, action grant/approval, desktop safety and command-path acceptance pass.
+- The rollback-only DB smoke passed with `appliedRunnerMigrations: 14`. It created a synthetic tenant and membership inside one transaction, then exercised enrollment, capability readiness, canonical job approval/lease claim, outbox publication ACK, artifact grant/upload finalization and idempotency, changed-digest rejection, stale-fence artifact rejection, artifact-linked receipt evidence, canonical event ACK/replay, receipt/timeline projection, cross-tenant denial and reconnect reconciliation. All fixtures rolled back.
+- The smoke uses the actual SmartSIHub lease issuer and function-level Core role. It does not prove a deployed Worker/DO runtime, browser flow on aimarkethubs.com, or physical X11 stop/privacy/input behavior. Keep non-observe input capabilities disabled until their risk policy, exact grant, local confirmation and physical acceptance are complete.
 
 ## Enroll and revoke in development
 
 1. Start the Modular Core development Worker only after the migration is applied and its environment points to `modular-debian-dev`.
 2. Start the Tauri Runner on a supported Linux X11 desktop. Enrollment accepts only the configured development origin and stores no private key or bearer credential outside the OS keyring.
 3. Open the displayed verification URL in the authenticated SmartSIHub development site, select a tenant where the signed-in account is owner/admin, check the device name, and enter the one-time code. Enrollment codes expire after ten minutes.
-4. Confirm the Runner reports an active profile and a WSS presence connection. Current WSS proves presence only; it cannot execute jobs. Durable events use `POST /api/v1/runner/profiles/:profileId/events/batch` (up to 100 events / 256 KiB) and receive ACKs only after the batch transaction commits.
+4. Confirm the Runner reports an active profile and a WSS connection. Only an owner/admin-approved `screen.observe` job can be dispatched; local observation consent and X11 availability are still required. To retain evidence, separately arm the one-shot artifact upload in the Runner UI before the next active-window capture. The UI states its 10-minute consent window and seven-day private retention. Durable events use `POST /api/v1/runner/profiles/:profileId/events/batch` (up to 100 events / 256 KiB) and receive ACKs only after the batch transaction commits.
 5. Revoke through the tenant owner/admin profile route. A durable `revoked` response with `controlConnection: "disconnect_pending"` means the database revoke succeeded but the live socket close needs retry; repeat the same scoped DELETE until the response says `closed`.
 6. Press `Ctrl+Alt+Shift+F12` from another application to stop locally. If the shortcut is unavailable, do not enable input capability. After Stop, explicitly re-consent to observation and press Resume before reconnecting.
 
@@ -72,7 +77,7 @@ Do not use the legacy `/api/runners/*` endpoints, legacy credentials, or `smarta
 
 ## Acceptance gates before enabling actions
 
-The control plane must pass migration application, cross-tenant route tests, canonical job/outbox transaction tests, lease/fencing tests, durable event ACK/replay tests, and revocation/reconnect tests. The desktop must pass X11 physical-device tests for observation freshness, input release, local confirmation, global stop, physical takeover and ambiguous outcome recovery. Artifact grants, upload/checksum tests, signed updates and Mission Control receipt presentation remain separate gates. Until all command-path gates pass, keep the WSS command path and advertised input capability disabled.
+The control plane's observe-only path has migration, tenant-isolation, lease/fencing, durable event, artifact checksum and receipt projection coverage. Mission Control includes owner/admin-only preview and read-only playback/browsing of saved PNG/JPEG frames. The desktop still needs physical X11 tests for privacy/focus behavior, global stop and input release before input capabilities can be advertised. Exact-action risk grants/local confirmation, signed updates and live aimarkethubs integration remain open. Artifact producer and owner/admin approval panel are implemented.
 
 ## Legacy Boundary
 
