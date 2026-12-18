@@ -442,8 +442,8 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.163";
-const EXTENSION_BUILD_LABEL = "2026-12-14";
+const EXTENSION_VERSION = "0.1.164";
+const EXTENSION_BUILD_LABEL = "2026-12-18";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
 const SMARTAIHUB_DRAG_MEDIA_MIME = "application/x-smartaihub-drag-media-id";
@@ -3765,7 +3765,7 @@ export default function App() {
     }
   }
 
-  async function openCandidateProductForReview(candidate: CategoryProductCandidate, mode: "current" | "new-tab" = "current") {
+  async function openCandidateProductForReview(candidate: CategoryProductCandidate, mode: "current" | "new-tab" = "new-tab") {
     const url = candidate.url?.trim();
     if (!url) throw new Error("ไม่พบ URL สินค้า");
     setError("");
@@ -5973,7 +5973,7 @@ export default function App() {
                 })() : null}
                 <div className="row" style={{ justifyContent: "flex-start", flexWrap: "wrap" }}>
                   <button className="button" onClick={() => run(() => openCandidateProductForReview(candidate))}>Open</button>
-                  <button className="button" onClick={() => run(() => openCandidateProductForReview(candidate, "new-tab"))}>New tab</button>
+                  <button className="button" onClick={() => run(() => openCandidateProductForReview(candidate, "current"))}>Current tab</button>
                   {candidate.affiliateLinkAvailable && !candidate.affiliateUrl ? (
                     <button className="button" disabled={affiliateLinkBusy[candidateIdentity(candidate)]} onClick={() => run(() => requestShopeeAffiliateLink(candidate))}>
                       {affiliateLinkBusy[candidateIdentity(candidate)] ? "Getting link..." : "เอา ลิงก์ + เปิด"}
