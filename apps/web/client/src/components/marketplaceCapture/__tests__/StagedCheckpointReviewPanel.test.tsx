@@ -2162,6 +2162,57 @@ describe("StagedCheckpointReviewPanel", () => {
   });
 
   describe("bulk generate actions", () => {
+    it("keeps supported bulk prompt and image actions visible on a completed draft", () => {
+      const input = props();
+      input.onBulkGenerate = vi.fn();
+      input.state = {
+        ...input.state,
+        runStatus: "completed",
+        planReview: { ...input.state.planReview, status: "approved" },
+        shots: [
+          {
+            ...input.state.shots[0],
+            imagePrompt: "ภาพที่ยืนยันแล้ว",
+            videoPrompt: "วิดีโอที่ยืนยันแล้ว",
+            imageArtifactUrl: "/media/shot-1.png",
+            imageArtifactHash: "image-1",
+            videoArtifactUrl: null,
+            videoArtifactHash: null,
+          },
+        ],
+        checkpoints: [
+          {
+            ...baseCheckpoint,
+            checkpointId: "image-result-1",
+            kind: "image_result",
+            state: "approved",
+            contentHash: "image-1",
+          },
+          {
+            ...baseCheckpoint,
+            checkpointId: "video-prompt-1",
+            kind: "video_prompt",
+            state: "approved",
+            contentHash: "video-prompt-1",
+          },
+        ],
+      };
+      render(<StagedCheckpointReviewPanel {...input} />);
+
+      expect(
+        screen.getByRole("button", { name: "สร้าง Prompt ภาพทุกช็อต (1)" })
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "สร้างภาพทุกช็อต (1)" })
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "สร้าง Prompt วิดีโอทุกช็อต (1)" })
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: "สร้างวิดีโอทุกช็อต (1)" })
+      ).toBeNull();
+    });
+
     it("creates fresh image prompts for every shot, including shots with existing images", () => {
       const input = props();
       input.onBulkGenerate = vi.fn();

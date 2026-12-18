@@ -218,10 +218,7 @@ function assertTerminalVideoPromptGenerationAllowed(
   targets: Array<{ shotId: number; stage: "image" | "video" }>
 ) {
   if (!STAGED_TERMINAL_RUN_STATUSES.has(String(run.status))) return;
-  if (
-    targets.length === 0 ||
-    targets.some(target => target.stage !== "video")
-  ) {
+  if (targets.length === 0) {
     assertStagedRunMutable(run);
     return;
   }
@@ -8158,7 +8155,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
   const shot = metadata.stagedSequentialStoryboard.shots.find(
     item => item.shotId === input.shotId
   );
-  if (input.stage === "video") {
+  if (input.stage === "video" || STAGED_TERMINAL_RUN_STATUSES.has(String(run.status))) {
     assertTerminalVideoPromptGenerationAllowed(run, metadata, [
       { shotId: input.shotId, stage: input.stage },
     ]);
@@ -8288,7 +8285,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
     idempotencyKey: resultIdempotencyKey,
     auth: input.auth,
     queueAdvance: false,
-    ...(input.stage === "video"
+    ...(input.stage === "video" || STAGED_TERMINAL_RUN_STATUSES.has(String(run.status))
       ? {
           terminalVideoPromptTargets: [
             { shotId: input.shotId, stage: input.stage },

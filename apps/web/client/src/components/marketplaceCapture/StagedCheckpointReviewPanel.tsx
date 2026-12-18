@@ -2337,8 +2337,15 @@ export function StagedCheckpointReviewPanel(props: {
   const promptModel =
     selectedModel === "__automatic__" ? undefined : selectedModel;
   const bulkImagePromptTargets = useMemo<StagedBulkGenerateTarget[]>(() => {
-    if (!props.state || !isRunEditable(props.state)) return [];
-    return props.state.shots.map(shot => ({
+    if (!props.state) return [];
+    const terminal = !isRunEditable(props.state);
+    const shots = terminal
+      ? props.state.shots.filter(
+          shot => !shot.videoArtifactHash && !shot.videoArtifactUrl
+        )
+      : props.state.shots;
+    if (terminal && shots.length === 0) return [];
+    return shots.map(shot => ({
       shotId: shot.shotId,
       stage: "image" as const,
       promptModel,
@@ -2347,8 +2354,11 @@ export function StagedCheckpointReviewPanel(props: {
     }));
   }, [props.state?.shots, props.state?.runStatus, promptModel]);
   const bulkImageGenerationTargets = useMemo<StagedBulkGenerateTarget[]>(() => {
-    if (!props.state || !isRunEditable(props.state)) return [];
-    return props.state.shots.map(shot => ({
+    if (!props.state) return [];
+    const shots = isRunEditable(props.state)
+      ? props.state.shots
+      : props.state.shots.filter(shot => shot.imagePrompt?.trim());
+    return shots.map(shot => ({
       shotId: shot.shotId,
       stage: "image" as const,
       model: selectedImageModel,
@@ -2362,15 +2372,34 @@ export function StagedCheckpointReviewPanel(props: {
     ).map(shot => shot.shotId)
   ), [props.state?.shots]);
   const bulkVideoPromptTargets = useMemo<StagedBulkGenerateTarget[]>(() => {
-    if (!props.state || !isRunEditable(props.state)) return [];
-    return props.state.shots.map(shot => ({
+    if (!props.state) return [];
+    const shots = isRunEditable(props.state)
+      ? props.state.shots
+      : props.state.shots.filter(shot => {
+          const imageCheckpoint = activeCheckpointByKey.get(
+            `image_result:${shot.shotId}`
+          );
+          return (
+            !shot.videoArtifactHash &&
+            !shot.videoArtifactUrl &&
+            Boolean(shot.imageArtifactHash && shot.imageArtifactUrl) &&
+            imageCheckpoint?.contentHash === shot.imageArtifactHash &&
+            ["approved", "awaiting"].includes(imageCheckpoint.state)
+          );
+        });
+    return shots.map(shot => ({
       shotId: shot.shotId,
       stage: "video" as const,
       promptModel,
       refreshPrompt: true,
       promptOnly: true,
     }));
-  }, [props.state?.shots, props.state?.runStatus, promptModel]);
+  }, [
+    props.state?.shots,
+    props.state?.runStatus,
+    activeCheckpointByKey,
+    promptModel,
+  ]);
   const bulkImageGenerationHasInFlight =
     props.state?.shots.some(
       shot =>
@@ -2378,9 +2407,12 @@ export function StagedCheckpointReviewPanel(props: {
         isTaskInFlight(shot.videoTaskStatus)
     ) ?? false;
   const videoPromptShotsWithoutImageArtifact =
-    props.state?.shots.filter(
-      shot => !shot.imageArtifactHash || !shot.imageArtifactUrl
-    ).length ?? 0;
+    bulkVideoPromptTargets.filter(target => {
+      const shot = props.state?.shots.find(
+        candidate => candidate.shotId === target.shotId
+      );
+      return !shot?.imageArtifactHash || !shot.imageArtifactUrl;
+    }).length;
   const videoPromptShotsMissingSpeakerBindings =
     props.state?.shots.filter(
       shot => shot.speakerVisualBindingsComplete === false
