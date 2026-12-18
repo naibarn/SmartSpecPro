@@ -441,7 +441,7 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
           image_index: index + 2,
         })),
         output_instructions:
-          "Use each exact speaker_label from approved_dialogue, and return only person_id values from detected_people. A person may map to at most one speaker. Identity must be supported by visual similarity between that speaker's labeled cast portrait and the detected person. Dialogue text supplies labels and lines only; it is not identity or active-speech evidence.",
+          "Use each exact speaker_label from approved_dialogue, and return only person_id values from detected_people. For every speaker in a multi-person image, compare and rank at least the two strongest distinct detected people, even when the runner-up is a weak match; do not return a lone candidate as if it were a decisive comparison. A person may map to at most one speaker. Identity must be supported by visual similarity between that speaker's labeled cast portrait and the detected person. Dialogue text supplies labels and lines only; it is not identity or active-speech evidence.",
       }),
       hasVision: true,
       images,
@@ -508,6 +508,7 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
     speakers: speakers.map(speakerLabel => ({ speakerLabel })),
     people: input.people,
     output: outcome.data,
+    requireHeadToHeadComparison: true,
   });
   const bindings = Object.fromEntries(
     suggestions.map(suggestion => [suggestion.speakerLabel, suggestion.personId])

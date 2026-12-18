@@ -269,6 +269,32 @@ describe("selectHighConfidenceVerticalDramaSpeakerSuggestions", () => {
     expect(suggestions).toEqual([]);
   });
 
+  it("requires a head-to-head candidate comparison before Marketplace auto-matching", () => {
+    const suggestions = selectHighConfidenceVerticalDramaSpeakerSuggestions({
+      speakers: [{ speakerLabel: "สุธี" }, { speakerLabel: "โสภา" }],
+      people,
+      requireHeadToHeadComparison: true,
+      output: {
+        speakers: [
+          {
+            speaker_label: "สุธี",
+            candidates: [
+              { person_id: "person-1", identity_confidence: 0.99, evidence: "" },
+            ],
+          },
+          {
+            speaker_label: "โสภา",
+            candidates: [
+              { person_id: "person-2", identity_confidence: 0.99, evidence: "" },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(suggestions).toEqual([]);
+  });
+
   it("never assigns the same detected person to multiple speakers", () => {
     const suggestions = selectHighConfidenceVerticalDramaSpeakerSuggestions({
       speakers: [{ speakerLabel: "Speaker A" }, { speakerLabel: "Speaker B" }],
