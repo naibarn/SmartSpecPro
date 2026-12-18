@@ -2,6 +2,7 @@
  * Tests for embedding generation and document chunking.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import sharp from "sharp";
 
 // Mock the global fetch
 const mockFetch = vi.fn();
@@ -25,6 +26,22 @@ beforeEach(() => {
   vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "test-account-id");
   vi.stubEnv("CF_ACCOUNT_ID", "");
 });
+
+async function createTestImage() {
+  return sharp({
+    create: { width: 2, height: 2, channels: 3, background: "white" },
+  }).png().toBuffer();
+}
+
+function visionResponse(description: string) {
+  return {
+    ok: true,
+    json: async () => ({
+      result: { choices: [{ message: { content: description } }] },
+      success: true,
+    }),
+  };
+}
 
 // Import after mocks
 const {
@@ -120,25 +137,25 @@ describe("Embedding Generation", () => {
   });
 
   it("generates image descriptions via vision model", async () => {
-    // Mock image fetch
+    const image = await createTestImage();
     mockFetch
       .mockResolvedValueOnce({
         ok: true,
-        arrayBuffer: async () => new ArrayBuffer(100),
+        arrayBuffer: async () => image.buffer.slice(
+          image.byteOffset,
+          image.byteOffset + image.byteLength,
+        ),
       })
-      // Mock Workers AI vision response
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          result: { description: "A product screenshot showing a dashboard" },
-          success: true,
-        }),
-      });
+      .mockResolvedValueOnce(visionResponse("A product image with visible packaging."));
 
     const desc = await generateImageDescription("https://example.com/img.png");
     expect(desc).toBeTruthy();
     expect(typeof desc).toBe("string");
     expect(desc.length).toBeGreaterThan(0);
+    expect(String(mockFetch.mock.calls[1][0])).toContain("/@cf/qwen/qwen3.8-27b");
+    const requestBody = JSON.parse(String(mockFetch.mock.calls[1][1]?.body));
+    expect(requestBody.messages[1].content[0].text).toContain("main subject");
+    expect(requestBody.messages[1].content[1].image_url.url).toContain("data:image/jpeg;base64,");
   });
 
   it("uses the stored Vectorize account and token when runtime AI env vars are absent", async () => {
@@ -149,18 +166,16 @@ describe("Embedding Generation", () => {
       vectorizeAccountId: "stored-account-id",
       vectorizeApiToken: "stored-vectorize-token",
     });
+    const image = await createTestImage();
     mockFetch
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ result: { description: "Pink bottle of body wash" }, success: true }),
-      })
+      .mockResolvedValueOnce(visionResponse("Pink bottle of body wash"))
       .mockResolvedValueOnce({
         ok: true,
         json: async () => ({ result: { data: [Array(768).fill(0.1)] }, success: true }),
       });
 
     const description = await generateImageDescriptionFromBuffer(
-      Buffer.from("image-bytes"),
+      image,
       "tenant-1",
     );
 
@@ -171,9 +186,9 @@ describe("Embedding Generation", () => {
     expect(mockFetch.mock.calls[0][1]?.headers).toMatchObject({
       Authorization: "Bearer stored-vectorize-token",
     });
-    expect(JSON.parse(String(mockFetch.mock.calls[0][1]?.body)).prompt).toContain(
-      "Ignore people, rooms, counters",
-    );
+    const visionBody = JSON.parse(String(mockFetch.mock.calls[0][1]?.body));
+    expect(visionBody.messages[1].content[0].text).toContain("Ignore people, rooms, counters");
+    expect(visionBody.messages[1].content[1].image_url.url).toContain("data:image/jpeg;base64,");
 
     const embedding = await generateEmbedding("Pink body wash", "tenant-1");
     expect(embedding).toHaveLength(768);
@@ -187,6 +202,16 @@ describe("Embedding Generation", () => {
       tenantId: "tenant-1",
     });
     expect(mockGetEffectiveVectorProviderConfig).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects empty vision model output", async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ result: { choices: [{ message: { content: " " } }] }, success: true }),
+    });
+
+    await expect(generateImageDescriptionFromBuffer(await createTestImage()))
+      .rejects.toThrow(/invalid description/);
   });
 
   it("throws on API error", async () => {

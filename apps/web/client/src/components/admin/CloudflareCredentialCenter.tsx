@@ -140,7 +140,11 @@ export default function CloudflareCredentialCenter() {
                     {check.status === "granted" && check.verificationScope === "catalog" ? text("List endpoint readable", "อ่านรายการได้") : isThai ? statusLabels[check.status].th : statusLabels[check.status].en}{check.httpStatus ? ` · HTTP ${check.httpStatus}` : ""}
                   </Badge>
                 </HStack>
-                <span>{text("Token profile", "Token ที่ตรวจ")}: {profileId === "deployment" ? text("Deployment / provisioning", "Deployment / provisioning") : text("Infrastructure audit", "Infrastructure audit")} · {text("scope", "ขอบเขต")}: {check.scope} · {text("required permission", "permission ที่ endpoint ยอมรับ")}: {check.permission}</span>
+                <span>{text("Token profile", "Token ที่ตรวจ")}: {profileId === "deployment"
+                  ? text("Deployment / provisioning", "Deployment / provisioning")
+                  : profileId === "vectorize"
+                    ? text("Vectorize / Workers AI", "Vectorize / Workers AI")
+                    : text("Infrastructure audit", "Infrastructure audit")} · {text("scope", "ขอบเขต")}: {check.scope} · {text("required permission", "permission ที่ endpoint ยอมรับ")}: {check.permission}</span>
                 {check.status === "granted" && check.verificationScope === "catalog" ? <p role="status">{text(
                   `Only the list endpoint was verified${check.visibleResourceCount != null ? ` (${check.visibleResourceCount} visible entries)` : ""}. Access to a specific resource and write permission remain unverified. An empty list does not prove that resources do not exist.`,
                   `ตรวจผ่านเฉพาะ endpoint อ่านรายการ${check.visibleResourceCount != null ? ` (เห็น ${check.visibleResourceCount} รายการ)` : ""} ยังไม่ได้ยืนยันสิทธิ์เข้าถึง resource รายตัวหรือสิทธิ์เขียน รายการว่างไม่ได้ยืนยันว่าไม่มี resource`

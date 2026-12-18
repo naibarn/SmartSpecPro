@@ -7,10 +7,11 @@
 
 import { VECTORIZE_EMBEDDING_DIMENSIONS } from "./vectorizeContract";
 import { getEffectiveVectorProviderConfig } from "./vectorProvider";
+import sharp from "sharp";
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5";
 const SPEC229_DENSE_EVAL_MODEL = "@cf/baai/bge-m3";
-const VISION_MODEL = "@cf/llava-hf/llava-1.5-7b-hf";
+const VISION_MODEL = "@cf/qwen/qwen3.8-27b";
 const CHUNK_SIZE = 2000; // ~500 tokens
 const CHUNK_OVERLAP = 200;
 
@@ -150,44 +151,33 @@ export async function generateImageDescription(
     throw new Error(`Failed to fetch image: ${imgResponse.status}`);
   }
   const imageBuffer = await imgResponse.arrayBuffer();
-
-  // Call vision model
-  const credentials = await getWorkersAiCredentials(tenantId);
-  const response = await fetch(getWorkersAiUrl(VISION_MODEL, credentials.accountId), {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${credentials.apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      image: Array.from(new Uint8Array(imageBuffer)),
-      prompt: "Describe this image in 1-2 sentences.",
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(
-      `Workers AI vision failed: ${response.status} ${response.statusText}`,
-    );
-  }
-
-  const data = (await response.json()) as {
-    result?: { description?: unknown };
-    success: boolean;
-  };
-  if (data.success === false || typeof data.result?.description !== "string") {
-    throw new Error("Workers AI vision returned an invalid description");
-  }
-  return data.result.description;
+  return describeImageForMatching(new Uint8Array(imageBuffer), tenantId,
+    "Describe the main subject of this image in 1-2 concise sentences.");
 }
 
 export async function generateImageDescriptionFromBuffer(
   imageBuffer: Buffer | Uint8Array,
   tenantId?: string,
 ): Promise<string> {
-  const bytes = imageBuffer instanceof Uint8Array
-    ? imageBuffer
-    : new Uint8Array(imageBuffer);
+  return describeImageForMatching(imageBuffer,
+    tenantId,
+    "For product matching, describe the visible product itself: package shape, dominant colors, container type, label text or brand if readable, and product type. Ignore people, rooms, counters, and other background details. If the product is small, focus on its visible packaging. Use one concise sentence.");
+}
+
+async function describeImageForMatching(
+  imageBuffer: Buffer | Uint8Array,
+  tenantId: string | undefined,
+  prompt: string,
+): Promise<string> {
+  const jpeg = await sharp(Buffer.from(imageBuffer), {
+    animated: false,
+    limitInputPixels: 40_000_000,
+  })
+    .rotate()
+    .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+    .jpeg({ quality: 85 })
+    .toBuffer();
+  const imageDataUrl = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
   const credentials = await getWorkersAiCredentials(tenantId);
 
   const response = await fetch(getWorkersAiUrl(VISION_MODEL, credentials.accountId), {
@@ -197,8 +187,22 @@ export async function generateImageDescriptionFromBuffer(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      image: Array.from(bytes),
-      prompt: "For product matching, describe the visible product itself: package shape, dominant colors, container type, label text or brand if readable, and product type. Ignore people, rooms, counters, and other background details. If the product is small, focus on its visible packaging. Use one concise sentence.",
+      messages: [
+        {
+          role: "system",
+          content: "Describe images for visual product matching. Focus on visible packaging and product attributes; ignore unrelated background details. Do not guess unreadable brand or label text.",
+        },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            { type: "image_url", image_url: { url: imageDataUrl } },
+          ],
+        },
+      ],
+      max_tokens: 180,
+      temperature: 0.2,
+      reasoning_effort: "low",
     }),
   });
 
@@ -209,11 +213,14 @@ export async function generateImageDescriptionFromBuffer(
   }
 
   const data = (await response.json()) as {
-    result?: { description?: unknown };
+    result?: {
+      choices?: Array<{ message?: { content?: unknown } }>;
+    };
     success: boolean;
   };
-  if (data.success === false || typeof data.result?.description !== "string") {
+  const description = data.result?.choices?.[0]?.message?.content;
+  if (data.success === false || typeof description !== "string" || !description.trim()) {
     throw new Error("Workers AI vision returned an invalid description");
   }
-  return data.result.description;
+  return description.trim();
 }
