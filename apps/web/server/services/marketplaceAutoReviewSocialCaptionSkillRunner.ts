@@ -305,6 +305,31 @@ export async function generateMarketplaceSocialCaption(
     includeReelOverlayCopy,
     input.hashtagCount,
   );
+  // Reel overlay is an add-on to the requested caption and hashtags. Models
+  // sometimes omit it, so derive a neutral headline from the returned caption
+  // instead of discarding otherwise usable output.
+  const generationSchema = includeReelOverlayCopy
+    ? z.preprocess(value => {
+        if (
+          !value ||
+          typeof value !== "object" ||
+          Array.isArray(value) ||
+          "reelOverlay" in value
+        ) {
+          return value;
+        }
+        const caption = (value as Record<string, unknown>).caption;
+        if (typeof caption !== "string") return value;
+        const headline = Array.from(
+          caption.replace(/\s+/g, " ").trim()
+        )
+          .slice(0, 48)
+          .join("")
+          .trim();
+        if (!headline) return value;
+        return { ...value, reelOverlay: { headline, detail: "" } };
+      }, responseSchema)
+    : responseSchema;
   const model = await resolveVisionModel(input.model);
   const skillCost = await getSkillRunCreditCost({
     skillSlug: MARKETPLACE_SOCIAL_CAPTION_SKILL,
@@ -438,7 +463,7 @@ export async function generateMarketplaceSocialCaption(
       userId: input.userId,
       tenantId: input.tenantId,
       publicUrl: input.publicUrl,
-      schema: responseSchema,
+      schema: generationSchema,
       firstAttemptMaxTokens: storytellingMode ? 2_200 : 1_000,
       retryMaxTokens: storytellingMode ? 2_600 : 1_200,
       singleAttempt: false,
