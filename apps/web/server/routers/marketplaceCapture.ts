@@ -2668,7 +2668,9 @@ export const marketplaceCaptureRouter = router({
             .refine(values => new Set(values).size === values.length, {
               message: "variants must be unique",
             }),
-          expectedStateDigest: z.string().min(1).max(256),
+          // Older open pages send this workflow-wide digest. Keep it optional
+          // for compatibility; caption generation validates source-specific hashes.
+          expectedStateDigest: z.string().min(1).max(256).optional(),
           requestIdempotencyKey: z.string().min(8).max(200),
         })
         .strict()

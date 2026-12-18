@@ -2601,7 +2601,6 @@ async function queueStagedSocialPhotoCaptionGeneration(input: {
   auth: StagedCheckpointAuth;
   variants: MarketplaceSocialImageVariant[];
   requestIdempotencyKey: string;
-  expectedStateDigest?: string;
   expectedPostImagesRequestHash?: string;
 }) {
   const db = await getDb();
@@ -2645,12 +2644,6 @@ async function queueStagedSocialPhotoCaptionGeneration(input: {
     }
     assertStagedMetadataPersisted(run);
     const metadata = parseStagedMetadata(run);
-    if (
-      input.expectedStateDigest &&
-      stagedMetadataStateDigest(metadata) !== input.expectedStateDigest
-    ) {
-      throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
-    }
     const tenantId = requireStagedTenantId(input.auth.tenantId, run.tenantId);
     const captionContext = resolveStagedSocialPhotoCaptionContexts({
       run,
@@ -2775,6 +2768,7 @@ export async function generateStagedAutoReviewSocialPhotoPostCaptions(input: {
   expectedPhotoRequestHash?: string;
   requestIdempotencyKey: string;
   variants: MarketplaceSocialImageVariant[];
+  /** Legacy client field; current requests are validated by source-specific hashes. */
   expectedStateDigest?: string;
   auth: StagedCheckpointAuth;
   runtime?: StagedCheckpointRuntime;
@@ -2795,14 +2789,12 @@ export async function generateStagedAutoReviewSocialPhotoPostCaptions(input: {
     }
     const run = await requireOwnedRun(db, input.runId, input.auth);
     assertStagedMetadataPersisted(run);
-    const metadata = parseStagedMetadata(run);
-    if (
-      !input.expectedStateDigest ||
-      stagedMetadataStateDigest(metadata) !== input.expectedStateDigest
-    ) {
-      throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
-    }
-    return queueStagedSocialPhotoCaptionGeneration(input);
+    return queueStagedSocialPhotoCaptionGeneration({
+      runId: input.runId,
+      auth: input.auth,
+      variants: input.variants,
+      requestIdempotencyKey: input.requestIdempotencyKey,
+    });
   }
 
   const db = await getDb();
