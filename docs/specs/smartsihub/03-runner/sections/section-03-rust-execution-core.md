@@ -8,7 +8,7 @@
 - **Verification/evidence:** Rust unit/property-style tests and fake transport/platform tests; cargo test on owned crates.
 - **Integration readiness:** Can integrate independently before a native adapter exists.
 - **Fallback:** Transport drops to HTTPS sync; no inbound listener; if secure key store is unavailable, enrollment stays disabled.
-- **Known gap:** WSS carries presence only and closes at credential expiry; command parsing/execution stays disabled until canonical outbox/lease and ACK integration passes. The local event journal is connected to transactional batch sync. Provider/agent planning is out of scope.
+- **Known gap:** Observe-only WSS command delivery now uses the canonical outbox/lease and durable ACK path. Rust journal tests cover exact action-grant validation and one-time consumption before side effects; Tauri currently calls the journal for observe only. A conservative Core risk classifier and grant factory are present, but no authenticated proposal/owner-approval route or native local confirmation overlay is connected; non-observe command execution stays disabled. Provider/agent planning is out of scope.
 
 ## UI/UX Contract
 

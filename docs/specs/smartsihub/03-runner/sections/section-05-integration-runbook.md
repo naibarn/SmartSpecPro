@@ -8,7 +8,7 @@
 - **Verification/evidence:** focused Core/module/Rust tests; secret scan of task diff; document actual supported targets and gaps.
 - **Integration readiness:** Can integrate after scoped tests. Do not claim whole Spec completion if live DB/desktop targets remain unverified.
 - **Fallback:** Record exact blocked acceptance items, evidence freshness and next action in the existing Spec handoff if one is added to a canonical root later.
-- **Known gap:** DB migrations `0001`–`0014` are applied; rollback-only Core-role smoke covers canonical lease issuance, admission/approval, outbox/event ACK, artifact upload/receipt, duplicate/conflict and stale-fence rejection. Observe-only dispatch is implemented but live Worker/DO runtime remains unverified. Desktop physical shortcut/release tests, action grants/approval, event/action replay, planner, external workers, signed updates and live deployment remain outside current evidence. Mission Control screenshot playback is read-only and does not execute actions.
+- **Known gap:** DB migrations `0001`–`0014` are applied; rollback-only Core-role smoke covers canonical lease issuance, admission/approval, outbox/event ACK, artifact upload/receipt, duplicate/conflict and stale-fence rejection. Observe-only dispatch is implemented but live Worker/DO runtime remains unverified. Conservative risk classification and exact-action grant creation are unit-tested, but the proposal/owner-approval API and native local confirmation are not connected. Desktop physical shortcut/release tests, event/action replay, planner, external workers, signed updates and live deployment remain outside current evidence. Mission Control screenshot playback is read-only and does not execute actions.
 
 ## UI/UX Contract
 

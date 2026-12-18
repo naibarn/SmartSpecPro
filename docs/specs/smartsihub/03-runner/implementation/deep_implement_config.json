@@ -31,9 +31,9 @@
     "section-03-rust-execution-core": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-      "next_action": "Implement SSIH-RUN-008 exact-action risk classification and one-time grant binding, then build the local confirmation path while keeping non-observe actions rejected.",
-      "checkpoint_sha": "2ccdcdf55b69bea617c6fcccdfbc2d31e0e5a8e5",
-      "merged_main_sha": "2ccdcdf55b69bea617c6fcccdfbc2d31e0e5a8e5"
+      "next_action": "Connect the exact-action grant factory to authenticated proposals/owner approval and a native local confirmation overlay; keep non-observe commands rejected.",
+      "checkpoint_sha": "6ccc785a11c5885f5a3cbc293394bf7b5c87e0e3",
+      "merged_main_sha": "6ccc785a11c5885f5a3cbc293394bf7b5c87e0e3"
     },
     "section-04-desktop-platform-adapter": {
       "status": "checkpointed",
@@ -59,19 +59,19 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-17T23:44:17.877342+00:00",
-  "generation": 42,
-  "updated_at": "2026-12-18T12:31:00.502554+00:00",
+  "generation": 43,
+  "updated_at": "2026-12-18T12:37:45.586272+00:00",
   "progress": {
     "active_section": "section-03-rust-execution-core",
-    "next_action": "Implement SSIH-RUN-008 exact-action risk classification and one-time grant binding, then build the local confirmation path while keeping non-observe actions rejected.",
+    "next_action": "Connect the exact-action grant factory to authenticated proposals/owner approval and a native local confirmation overlay; keep non-observe commands rejected.",
     "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-    "merged_main_sha": "2ccdcdf55b69bea617c6fcccdfbc2d31e0e5a8e5",
+    "merged_main_sha": "6ccc785a11c5885f5a3cbc293394bf7b5c87e0e3",
     "gaps": [
-      "Only observe commands are issued. Exact-action server risk classification, one-time grants and native local confirmation are not connected.",
       "Physical X11 privacy/focus, global stop and held-input release acceptance is outstanding; keep input actions unavailable.",
       "Live aimarkethubs Worker/DO runtime integration is unverified.",
       "Signed updater, OpenAI Agents API planner and external worker/MCP adapters remain unimplemented or deferred by the SPEC.",
-      "Mission Control replays saved screenshots only; event and action replay are disabled."
+      "Mission Control replays saved screenshots only; event and action replay are disabled.",
+      "Only observe commands are issued. Conservative risk classification guards dispatch and exact-action grant creation is tested; proposal/approval API and native local confirmation are not connected."
     ]
   }
 }

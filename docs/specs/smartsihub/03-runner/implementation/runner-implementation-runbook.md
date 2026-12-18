@@ -8,6 +8,7 @@ This runbook covers development operations for `SSIH-SPEC-001`. It does not auth
 - Tauri stores signing keys and credentials in the OS keyring only. Linux X11 active-window preview is on-demand and opt-in. `Ctrl+Alt+Shift+F12` and the local Stop button stop the Runner, revoke observation consent and close WSS; Resume requires fresh consent. Modifier release is handled after stop and input errors. Physical shortcut/release behavior has not been verified on an X11 desktop. The input adapter is not advertised as a capability.
 - Credential rotation persists a pending marker in the OS keyring before the request. The previous credential remains acceptable only until its original expiry (normally at most two minutes after rotation starts) so a lost response can be retried with device proof.
 - WSS establishes authenticated presence and delivers only `screen.observe` through the canonical lease issuer and Runner Control Durable Object. Other action types remain rejected. Live `aimarkethubs.com` runtime integration has not been verified.
+- Core risk policy assigns reversible actions an exact owner/admin grant and treats click/type/keypress as destructive, requiring local confirmation. The grant factory hashes the canonical action envelope and binds the grant to the action/tenant/job/attempt/runner/session/generation and expiry. It is not yet connected to an authenticated proposal/approval route or native confirmation overlay; non-observe dispatch remains closed.
 - Job creation writes canonical job/attempt/initial events/quarantined outbox records; owner/admin approval releases the outbox for the observe-only dispatcher. A rollback-only Core-role DB smoke verifies lease/fencing, outbox publication ACK, event append-before-ACK, duplicate replay, malformed payload rejection and stale-fence rejection. It rolls back all fixture rows and does not prove a deployed Worker/DO runtime.
 - Mission Control has tenant-scoped Runner profile/job timeline and receipt projections. The native Runner can upload the next active-window screenshot only after a separate one-shot local opt-in (10-minute consent); uploads use device-proof-authenticated grants bound to the live session/lease/fence, bounded R2 storage, checksum validation and a seven-day private retention. Tenant owners/admins can download artifacts. Canonical receipts include artifact evidence references.
 - Mission Control owners/admins can preview the latest authorized PNG/JPEG evidence, browse older/newer recorded frames, and play the recorded screenshots in order. Preview verifies stored bytes against the recorded checksum and uses a private, no-store, sandboxed response. Playback is read-only and never replays or executes desktop actions.
@@ -20,6 +21,7 @@ From the `smartaihub-platform` repository root:
 ```bash
 corepack pnpm@10.4.1 --filter @smartsihub/runner-contracts test
 corepack pnpm@10.4.1 --filter @smartaihub/saas-core exec vitest run src/smartsihubRunner/runnerRoutes.test.ts
+corepack pnpm@10.4.1 --filter @smartaihub/saas-core exec vitest run src/smartsihubRunner/runnerActionPolicy.test.ts
 corepack pnpm@10.4.1 --filter @smartaihub/saas-shell exec vitest run src/pages/RunnerControlPage.test.tsx src/pages/MissionControlLivePage.test.tsx
 cargo fmt --all -- --check
 cargo test -p smartsihub-runner-protocol -p smartsihub-runner-core -p smartsihub-runner-platform
@@ -77,7 +79,7 @@ Do not use the legacy `/api/runners/*` endpoints, legacy credentials, or `smarta
 
 ## Acceptance gates before enabling actions
 
-The control plane's observe-only path has migration, tenant-isolation, lease/fencing, durable event, artifact checksum and receipt projection coverage. Mission Control includes owner/admin-only preview and read-only playback/browsing of saved PNG/JPEG frames. The desktop still needs physical X11 tests for privacy/focus behavior, global stop and input release before input capabilities can be advertised. Exact-action risk grants/local confirmation, signed updates and live aimarkethubs integration remain open. Artifact producer and owner/admin approval panel are implemented.
+The control plane's observe-only path has migration, tenant-isolation, lease/fencing, durable event, artifact checksum and receipt projection coverage. Mission Control includes owner/admin-only preview and read-only playback/browsing of saved PNG/JPEG frames. The conservative risk classifier and exact-action grant factory are implemented, but their proposal/approval API and native local confirmation are still open. The desktop still needs physical X11 tests for privacy/focus behavior, global stop and input release before input capabilities can be advertised. Signed updates and live aimarkethubs integration remain open. Artifact producer and owner/admin approval panel are implemented.
 
 ## Legacy Boundary
 
