@@ -2,13 +2,13 @@
 
 - **Requirement IDs:** SSIH-RUN-003, SSIH-RUN-004, SSIH-RUN-010
 - **Objective:** Add a SmartSIHub-owned Core module for device proof, authenticated enrollment/approval, profile/revoke, capability, session projection, event receipt and artifact metadata; bind execution to canonical job/attempt/lease/fencing and existing job/outbox/event authorities.
-- **Owned paths:** `modules/smartsihub-runner-control/**`, additive Modular-owned SQL migrations/runner only, Core route registration/bindings, focused tests.
+- **Owned paths:** `apps/saas-core/src/smartsihubRunner/**`, `apps/saas-core/src/identity/coreSessionContext.ts`, `database/migrations/**`, Core route registration/bindings and focused tests.
 - **Prerequisites:** Section 01 contracts. Confirm existing canonical table/functions and target DB role before enabling job dispatch.
 - **Acceptance:** Tenant-scoped repository operations, environment/origin checks, challenge replay protection, revoke, canonical job admission/outbox atomicity, and canonical durable event append-before-ACK all have positive/negative tests. No alternate job status/attempt authority exists.
 - **Verification/evidence:** Vitest route/repository tests with injected DB; migration validation against a disposable/local configured dev schema; source SHA and schema evidence.
 - **Integration readiness:** API may integrate with dispatch feature-gated off if canonical DB adapter is not ready. Do not expose a fake production path.
 - **Fallback:** Keep enrollment and capability endpoints available, but reject `job.execute` and event ACK if canonical SQL invariants cannot be proven.
-- **Known gap:** Live aimarkethubs Core/DB deployment is separate and not implied by tests.
+- **Known gap:** Dev migration is authored and dry-run validated, but cannot apply until the dedicated schema-migrator and `smartsihub_runner_data_owner` roles exist. Live aimarkethubs Core/DB remains unclaimed.
 
 ## UI/UX Contract
 
@@ -19,7 +19,11 @@ N/A — this section is an API and persistence layer; approval UX is in section 
 N/A — no UI is changed in this section.
 
 ### Surface Inventory
-N/A — HTTP APIs only; no browser UI.
+| Surface | File/route | Change |
+| --- | --- | --- |
+| Enrollment approval | `GET /runner/enrollment-challenges/:challengeId` | Same-origin, nonce-CSP approval form; owner/admin approval remains session-bound. |
+| Runner API | `/api/v1/runner/*` | Device proof, profile enrollment/rotation, capabilities, heartbeat, batched event sync, quarantined job admission and revocation. |
+| Realtime control | `GET /api/v1/runner/profiles/:profileId/control` | Authenticated outbound WSS; ping/pong only until dispatch acceptance. |
 
 ### Component Map
 N/A — no UI components.

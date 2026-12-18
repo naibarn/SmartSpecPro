@@ -1,14 +1,14 @@
 # Section 03 — Rust execution core
 
 - **Requirement IDs:** SSIH-RUN-005, SSIH-RUN-007, SSIH-RUN-008
-- **Objective:** Implement device/profile config boundaries, signed proof primitives, safe local journal, session state projection, grant validation, action lifecycle, transport recovery, and no-replay handling.
-- **Owned paths:** `crates/smartsihub-runner-core/**`, `crates/smartsihub-runner-protocol/**` as needed, Rust integration tests.
+- **Objective:** Implement device/profile config boundaries, signed proof primitives, OS keyring enrollment, safe local journal, session state projection, grant validation, action lifecycle, WSS/HTTPS recovery, and no-replay handling.
+- **Owned paths:** `crates/smartsihub-runner-core/**`, `crates/smartsihub-runner-protocol/**`, `apps/smartsihub-runner/src-tauri/**`, Rust integration tests.
 - **Prerequisites:** Section 01 contract fixtures.
 - **Acceptance:** local claims are durable before side effects; crash ambiguity becomes `unknown_outcome`; no text/frame/secret persistence; grants are exact and one-time; stale fence/session/origin/observation rejects; outbound reconnect never increments canonical attempt or replays unknown actions.
 - **Verification/evidence:** Rust unit/property-style tests and fake transport/platform tests; cargo test on owned crates.
 - **Integration readiness:** Can integrate independently before a native adapter exists.
 - **Fallback:** Transport drops to HTTPS sync; no inbound listener; if secure key store is unavailable, enrollment stays disabled.
-- **Known gap:** Provider/agent planning is out of scope.
+- **Known gap:** WSS carries presence only and closes at credential expiry; command parsing/execution stays disabled until canonical outbox/lease and ACK integration passes. The local event journal is connected to transactional batch sync. Provider/agent planning is out of scope.
 
 ## UI/UX Contract
 

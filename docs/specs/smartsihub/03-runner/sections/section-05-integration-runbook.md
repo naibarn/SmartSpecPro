@@ -2,13 +2,13 @@
 
 - **Requirement IDs:** SSIH-RUN-003 through SSIH-RUN-010; partial SSIH-RUN-011
 - **Objective:** Prove enrollment-to-receipt flow with a fake Runner and canonical job authority; finalize install/enroll/revoke/update/rollback/uninstall runbook and security regression coverage.
-- **Owned paths:** new module/app integration tests and `docs/runner/**` in `smartaihub-platform` only.
+- **Owned paths:** focused Core/platform integration tests; `SSIH-ADR-001` and canonical runbook under `docs/specs/smartsihub/`.
 - **Prerequisites:** Sections 02–04. Live deployment or production resources are not prerequisites.
-- **Acceptance:** fake Runner completes safe path; unauthorized, stale, duplicate, revoked and cross-tenant paths reject; receipt is tenant-bound; documented commands match package scripts; no `smartaihub.app` runtime dependency.
+- **Acceptance:** fake Runner covers approved enrollment, WSS presence, durable telemetry ACK and job quarantine; unauthorized, stale, duplicate, revoked and cross-tenant paths reject; receipt is tenant-bound; documented commands match package scripts; no `smartaihub.app` runtime dependency.
 - **Verification/evidence:** focused Core/module/Rust tests; secret scan of task diff; document actual supported targets and gaps.
 - **Integration readiness:** Can integrate after scoped tests. Do not claim whole Spec completion if live DB/desktop targets remain unverified.
 - **Fallback:** Record exact blocked acceptance items, evidence freshness and next action in the existing Spec handoff if one is added to a canonical root later.
-- **Known gap:** Mission Control replay, planner, external workers, production launch and hardware-specific UAT remain outside this section.
+- **Known gap:** DB migration application and canonical job/outbox integration proof are blocked by missing dedicated development DB roles. Desktop physical shortcut/release tests, artifact grants/uploads, Mission Control replay, planner, external workers and production launch remain outside current evidence.
 
 ## UI/UX Contract
 

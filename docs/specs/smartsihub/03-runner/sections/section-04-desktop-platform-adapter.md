@@ -1,14 +1,14 @@
 # Section 04 — Desktop shell and OS adapter
 
 - **Requirement IDs:** SSIH-RUN-001, SSIH-RUN-006, SSIH-RUN-009, partial SSIH-RUN-011
-- **Objective:** Build Tauri v2 local UI, privacy-first active-window capture, verified capabilities, bounded input actions, local approval, global/local stop and held-input release.
+- **Objective:** Build Tauri v2 local UI, privacy-first active-window capture, verified capabilities, bounded input adapter, local approval, global/local stop and held-input release.
 - **Owned paths:** `apps/smartsihub-runner/**`, platform-specific modules in `crates/smartsihub-runner-platform/**`, owned Tauri/pnpm config.
 - **Prerequisites:** Section 03; current host/toolchain and desktop display APIs verified. Do not advertise unsupported OS/display capability.
 - **Acceptance:** on-demand active-window observe only; private/blocklist refusal; current observation revalidation; capability-gated input; offline stop releases held input; approvals reflect cloud risk class and exact grant.
 - **Verification/evidence:** OS-specific compile and adapter tests; kill-switch tests; desktop manual evidence per supported target. Linux test evidence does not establish Windows/macOS support.
 - **Integration readiness:** The shell can integrate with unsupported capabilities disabled. Runtime preview is optional and must not deploy a Worker.
 - **Fallback:** If a platform cannot safely isolate/focus/capture/input/stop, mark it unavailable and keep action controls disabled.
-- **Known gap:** OS privacy semantics require target hardware/session acceptance.
+- **Known gap:** Linux X11 active-window capture and bounded input primitives compile; input capability remains unavailable and action execution is not wired to WSS. Local Stop and `Ctrl+Alt+Shift+F12` global stop are implemented; stop revokes observation consent and closes WSS. Modifier keys are released after stop or input errors. The shortcut and input release still need physical X11 desktop verification. Focused-window denylist/private mode, local action confirmation, physical takeover, desktop acceptance and update signing remain open.
 
 ## UI/UX Contract
 
@@ -26,18 +26,17 @@
 ### Surface Inventory
 | Surface | File/route | Change |
 | --- | --- | --- |
-| Runner home | `apps/smartsihub-runner/src/App.tsx` | connection, profile and verified capabilities |
-| Enrollment | same app | pairing code and explicit tenant/device confirmation |
-| Action confirmation | local Tauri window | exact action preview, approve/reject, destructive confirmation |
-| Active session | same app/local overlay | current status, pause/resume/stop and on-demand observe |
+| Runner home | `apps/smartsihub-runner/ui/index.html`, `runner.js` | connection, profile, permission and verified capabilities |
+| Enrollment | same app | pairing code and owner/admin approval link |
+| Action confirmation | local Tauri window | Reserved; no job command is accepted before canonical dispatch acceptance. |
+| Active session | same app/local controls | local stop latch and on-demand active-window preview |
 
 ### Component Map
 | Component | File | Owns | Consumes |
 | --- | --- | --- | --- |
-| RunnerStatus | `src/components/RunnerStatus.tsx` | online/offline, profile and capability summary | native status command |
-| EnrollmentPanel | `src/components/EnrollmentPanel.tsx` | pairing and profile selection | enrollment API |
-| ActionApproval | `src/components/ActionApproval.tsx` | exact action preview and local decision | verified command/grant DTO |
-| StopControl | `src/components/StopControl.tsx` | local immediate stop/pause | native kill-switch command |
+| Runner window | `apps/smartsihub-runner/ui/index.html`, `runner.js` | enrollment, connection, consent-gated preview and stop/resume controls | Tauri invoke commands |
+| Tauri command layer | `apps/smartsihub-runner/src-tauri/src/lib.rs` | keyring, HTTPS/WSS, heartbeat/event sync, global stop and local stop latch | Core routes and global shortcut plugin |
+| X11 adapter | `crates/smartsihub-runner-platform/src/lib.rs` | active-window capture and bounded input primitives | X11 display server |
 
 ### State Matrix
 | State | Expected UI | Verification |
@@ -45,11 +44,11 @@
 | loading | explicit connection/enrollment progress; no enabled action controls | component test |
 | empty | no profile/session with a clear enroll action | component test |
 | error | sanitized reason and safe retry/re-enroll path | component test |
-| success | active profile, verified capability list and session status | component test |
+| success | active profile, verified screen-observe capability, WSS status and visible stop-shortcut availability | Rust/route checks; desktop visual proof pending |
 | partial success | enrollment complete but permissions/capabilities unavailable; input disabled | component test |
 | disabled | unsupported OS/display, revoked profile or stale command disables action | component test |
 | selected | current profile and pending approval are explicit | component test |
-| hover/focus | visible token-based focus and hover treatment | UI review/manual |
+| hover/focus | native keyboard focus and browser-default focus treatment | desktop visual proof pending |
 
 ### Responsive Matrix
 | Viewport | Expected behavior | Evidence |
@@ -80,7 +79,7 @@ Use existing Shell status typography, neutral theme and semantic tokens/componen
 - Localization/fallback notes: use the existing locale mechanism where available; never derive authorization from UI language or mode.
 
 ### Browser Evidence Required
-Tauri WebView is not a hosted browser route. Follow the browser verification procedure where a preview is available; otherwise record `NOT_RUN` and provide desktop screenshot/manual evidence per supported OS. Do not claim UAT from unit tests.
+Tauri WebView is not a hosted browser route. Browser/desktop visual evidence is `NOT_RUN`; provide desktop screenshot/manual evidence per supported OS before claiming UAT. Do not claim UAT from unit tests.
 
 ## Legacy Boundary
 
