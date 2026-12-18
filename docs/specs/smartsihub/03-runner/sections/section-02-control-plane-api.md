@@ -8,7 +8,7 @@
 - **Verification/evidence:** Vitest route/repository tests with injected DB; migration validation against a disposable/local configured dev schema; source SHA and schema evidence.
 - **Integration readiness:** API may integrate with dispatch feature-gated off if canonical DB adapter is not ready. Do not expose a fake production path.
 - **Fallback:** Keep enrollment and capability endpoints available, but reject `job.execute` and event ACK if canonical SQL invariants cannot be proven.
-- **Known gap:** Dev migrations `0001`–`0004` are applied and the `NOLOGIN` data-owner plus Core function grants are verified. Rollback-only Core-role DB smoke passed enrollment approval/exchange, capability snapshot, canonical job/attempt/quarantined outbox, idempotent replay, job-event ACK with a synthetic matching lease, exact duplicate, payload-conflict rejection, malformed-event rejection and stale-fence rejection. There is no real canonical Worker lease issuer or dispatcher; live aimarkethubs Core integration remains unverified, so dispatch stays disabled.
+- **Known gap:** Development migrations `0001`–`0014` are applied and ledger-verified; the `NOLOGIN` data-owner plus Core function grants are verified. Rollback-only Core-role DB smoke passed enrollment, canonical job/attempt/quarantined outbox, lease/fencing, publication ACK, event ACK, artifact/receipt projection and tenant isolation. The Hono route now claims through the canonical SQL issuer and dispatches observe-only commands through Runner Control DO. Live aimarkethubs Worker/DO integration remains unverified; non-observe actions remain rejected.
 
 ## UI/UX Contract
 
