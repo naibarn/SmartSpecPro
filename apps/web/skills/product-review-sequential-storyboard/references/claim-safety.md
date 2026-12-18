@@ -39,6 +39,27 @@ design intent exists:
   "ไม่ปวดหลังแน่นอน" (guaranteed no back pain), or any claim that a product
   treats, cures, prevents, or diagnoses a medical condition.
 
+**Skincare and cosmetic outcome claims** — always excluded, whether the
+product is described as cosmetic, skincare, or body care, and even if the
+seller, user, or ingredient text makes the claim:
+- Any claim that the product treats, cures, prevents, or removes acne,
+  melasma, freckles, or another skin condition.
+- Any claim that it whitens, lightens, or brightens skin, or fades/removes
+  acne marks, melasma, freckles, dark spots, or other pigmentation.
+- Any claim that it removes wrinkles or fine lines, or creates a before/after
+  skin transformation. This includes softened forms such as “helps whiten,”
+  “may fade spots,” or “designed to remove wrinkles”; hedging does not make a
+  prohibited outcome claim acceptable. Thai examples that are always banned
+  include “รักษาสิว/ฝ้า/กระ”, “ใช้แล้วผิวขาว/ขาวใส”, “ฝ้ากระจางหาย”, and
+  “ริ้วรอยหาย”.
+
+For these categories, a visible application or texture demonstration is not
+proof of a lasting skin result. Ingredients may be named only when supplied
+by the label or product documents, and must not be used to imply any banned
+effect. Keep the review focused on verifiable product facts such as package
+details, stated ingredients, usage directions, or texture that is actually
+shown.
+
 **Fabricated popularity / sales claims** — always excluded unless the exact
 figure was supplied verbatim in `product_description`/`product_specs`:
 - invented "ขายดีที่สุดในไทย" (best-selling in Thailand), invented review
@@ -57,8 +78,9 @@ prompt, with no exception, regardless of `review_tone`, presets, or
 ## Safe wording — conditional / design-intent catalog
 
 When a benefit is plausible from the product's construction but not provable
-as a real-world outcome, narrate it as design intent, never as a proven
-result:
+as a real-world outcome, and the topic is not in the prohibited catalog,
+narrate it as design intent, never as a proven result. Design-intent wording
+is not a workaround for medical or skincare outcome bans:
 - "ออกแบบมาให้…" (designed to…) — e.g. "ออกแบบมาให้รองรับสรีระได้ดีขึ้น"
   (designed to support posture better), never "แก้ปัญหาปวดหลังได้" (fixes
   back pain).

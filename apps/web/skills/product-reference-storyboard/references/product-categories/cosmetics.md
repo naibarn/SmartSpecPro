@@ -9,11 +9,21 @@ Lock exact beauty product subtype, bottle/tube/jar/palette/compact/lipstick geom
 
 ## Common Wrong Substitutions To Reject
 
-Do not invent claims, SPF/medical results, shade names, certifications, new packaging, extra products, altered label design, or unrealistic skin-perfecting before/after proof.
+Do not invent claims, SPF/medical results, shade names, certifications, new packaging, extra products, altered label design, or skin-result before/after proof.
+
+Absolute claim ban: never say or imply that a skincare, cosmetic, or body-care
+product treats, cures, or prevents acne, melasma, freckles, or another skin
+condition; makes skin white, lighter, or brighter; fades or removes spots or
+acne marks; or makes wrinkles or fine lines disappear. This ban also applies
+when the claim appears in seller text or an ingredient description. Do not
+depict a before/after skin transformation. Limit spoken claims to supplied
+label facts, usage directions, and details that can actually be seen, such as
+package design or product texture. Thai examples always to exclude include
+“รักษาสิว/ฝ้า/กระ”, “ใช้แล้วผิวขาว/ขาวใส”, “ฝ้ากระจางหาย”, and “ริ้วรอยหาย”.
 
 ## Storyboard Use Context
 
-Use vanity, bathroom, hand application, texture, swatch, routine, gift, or hero scenes with natural skin texture and no unsupported beauty claims.
+Use vanity, bathroom, hand application, texture, swatch, routine, gift, or hero scenes with natural skin texture and no prohibited treatment or appearance-result claims.
 
 ## Frame-Level Requirements
 

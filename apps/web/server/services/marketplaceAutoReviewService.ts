@@ -5513,7 +5513,7 @@ const MARKETPLACE_AUTO_REVIEW_TONE_DIRECTIVES: Record<
   product_sales_direct: {
     label: "รีวิวสินค้าแบบนำเสนอขาย",
     directive:
-      "Direct product presentation: speak to camera about the product's verified features, show how it is used, explain the practical benefit supported by available evidence, state who it fits and any known limitation, then give a clear but non-pressuring CTA. Keep the product central from the opening. One presenter may explain directly, or one host may ask while another presenter answers. Use only supplied or visibly demonstrated product facts; never invent performance, price, scarcity, or superiority claims.",
+      "Direct product presentation: open with a viewer need, question, or situation, then connect the product to it with a clear reason. Select a few useful verified features, show how they are used or point to supplied label details, and explain why they may matter when choosing. Clearly distinguish what is visible in a demonstration from facts stated on a label or in product documents. Use a natural conversation in which the second speaker can react or ask a relevant follow-up; a solo presenter may speak directly to camera. Explain who the product may suit; mention a known limitation only when material to choosing, once and briefly. Close with one clear, low-pressure CTA to check details or directions or consider the product. Keep the product central from the opening. Use only supplied or visibly demonstrated product facts; never invent personal experience, reviews, results, performance, price, scarcity, or superiority claims.",
   },
 };
 
@@ -5552,9 +5552,9 @@ const MARKETPLACE_AUTO_REVIEW_STORYTELLING_DIRECTIVES: Record<
       "Use AIDA: attention, interest, desire, action. Keep desire grounded in observable product use, not unsupported claims.",
   },
   product_sales_direct_feature_demo_proof_fit_cta: {
-    label: "Product feature → Demonstration → Proof → Fit → CTA",
+    label: "Viewer need → Product connection → Feature → Demonstration → Fit → CTA",
     directive:
-      "Use this direct product-review structure: open with the product and its main verified feature; demonstrate that feature in use; show concrete proof from the supplied product information or visible action; explain who the product suits and disclose relevant limitations; close with a clear, low-pressure CTA. Keep the product presentation central in every beat.",
+      "Use this direct product-review structure: open with a relevant viewer need or question; connect the product to that need; select a few useful, supported details; demonstrate the feature or show the supplied label information; explain who it may suit; and close with one clear, low-pressure CTA. Mention a known limitation only if it is material to choosing, and do so once. Evidence means visible product details or supplied facts, never a guaranteed personal or body-related result. Keep the product presentation central throughout.",
   },
   relatable_story: {
     label: "Relatable Story",

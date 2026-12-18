@@ -8,16 +8,23 @@ emphasis and how much screen time it earns.
 
 ## Default nine-shot structure (baseline)
 
-1. Hook — no fabricated emergency, fear, unsupported health warning, false
-   scarcity, or price hook.
+1. Hook — begin with a relevant need, question, or situation; no fabricated
+   emergency, fear, unsupported health warning, false scarcity, or price hook.
 2. Product reveal.
 3. Who it suits (driven by `target_audience` when supplied).
 4. Primary function demo.
 5. Secondary function demo.
 6. Design / construction feature.
 7. Material / tactile detail.
-8. Real-use demo + result.
-9. Balanced summary + soft CTA (no price, no urgency).
+8. Real-use demo — show the supported action and an observable product detail;
+   do not promise a lasting personal outcome.
+9. Summary + clear next step. Match the CTA to the selected review tone; for
+   direct product presentation, invite viewers to check details/directions or
+   consider the product. Keep it natural, with no pressure or false urgency.
+
+“Proof” and “result” in this structure mean evidence visible in the shot or
+stated on supplied product materials, not an invented or guaranteed effect on
+the user's body, health, or appearance.
 
 Feature-selection priority when choosing what fills beats 4-7: visually
 demonstrable → primary purchase-decision driver → seller-described →
@@ -57,7 +64,11 @@ emphasis unless the runner-injected category rule file says otherwise:
   mechanical "function demo" beat 4-5 in the traditional sense — in that
   case beats 4-5 may become "how it's worn/used" and "fit/comfort" instead
   of a literal mechanical demo, still visually demonstrable from the
-  references.
+  references. For skincare, cosmetics, and body care, show package details,
+  supplied label information, visible texture, or the application action when
+  supported. Never stage a before/after transformation or claim treatment,
+  whitening/brightening, spot removal, or wrinkle removal; see
+  `claim-safety.md` for the absolute wording ban.
 
 ## Worked example: children's desk chair (spec §11.4)
 
@@ -109,8 +120,9 @@ problem-solution framing over the finished, fully assembled chair.
    `guardian-presence.md`; if a guardian-safe framing is not achievable for
    this beat, pivot to hands-only or product-only instead of dropping the
    guardian.
-9. **Balanced summary + soft CTA** (`benefit_narration`) — guardian and
-   finished product together, no price, no urgency, one calm closing line.
+9. **Summary + clear next step** (`benefit_narration`) — guardian and finished
+   product together, no price or urgency; give one natural CTA appropriate to
+   the selected tone.
 
 Claims to exclude or soften in this example (spec §11.4):
 

@@ -266,9 +266,12 @@ In `product_review` mode, choose the supported story structure that best fits
 the selected idea. Unless the content clearly calls for another listed structure, use a problem-first
 progression: relatable problem and emotional stake, useful insight, a natural
 reason to introduce the product, visible use or demonstration, evidence-backed
-benefit/proof, who it suits (and any known limitation), then a soft takeaway or
-CTA. This is a narrative guide, not a fixed shot map; product entry and beat
-placement must follow the actual story, never a hard-coded shot number.
+value or observable proof, who it suits (and any material known limitation),
+then a clear next step. This is a narrative guide, not a fixed shot map;
+product entry and beat placement must follow the actual story, never a
+hard-coded shot number. “Proof” means a visible product detail, demonstrated
+function, or supplied label/spec fact — never an invented or guaranteed
+personal outcome.
 
 In `product_review` mode, when the runtime supplies nine shots at about ten seconds each, give all nine
 shots a distinct job in that progression. Use the time to develop the problem,
@@ -281,11 +284,58 @@ prop. Do not default to people sitting still and talking with the product
 parked nearby. A stationary showcase is appropriate only when that shot's
 purpose is specifically to let the viewer inspect the product.
 
-In `product_review` mode, persuade by letting the viewer see why the product may help and for whom it may
-fit, using supplied facts and visible demonstrations. Avoid hard-sell language,
-pressure, guaranteed results, and claims beyond the evidence. If the product
-cannot demonstrate a claimed result in the shot, describe only the supported
-fact and do not fabricate a before/after outcome.
+In `product_review` mode, make the product appealing through relevant,
+evidence-backed details and visible demonstrations. Keep persuasion natural and
+clear: do not use shouting, false urgency, or pressure, but do not turn a
+selected sales-review tone into a disclaimer-led or vague script either. When
+`selected_review_tone` is `product_sales_direct` or “รีวิวสินค้าแบบนำเสนอขาย”:
+
+- Open with a recognizable need, question, or situation the intended viewer
+  may care about, then connect the product to it with a clear reason.
+- Select a few useful, supported differentiators rather than reciting every
+  specification or ingredient. Show the feature, label detail, texture, or
+  usage that supports each point, then explain why it may matter when choosing
+  the product. Distinguish what the camera shows from what the label or product
+  documents state; introduce label facts as “ฉลากระบุ...” rather than implying
+  the demonstration proves them.
+- Write spoken Thai as a real conversation. Let the second character react,
+  ask a relevant follow-up, or add a useful observation; avoid a repeated
+  question-and-answer template or a one-sided label reading. A solo presenter
+  should sound like they are talking to a viewer, not reading ad copy.
+- Close with one clear, low-pressure next step, such as checking the full
+  product details or directions, or considering whether it fits the viewer's
+  needs. A clear CTA is expected for this selected tone.
+- Do not invent firsthand use, reviews, testimonials, or results. State a
+  material limitation only when it is known and relevant, in one brief,
+  natural line; do not repeat caveats or use “ยังสรุปผลไม่ได้” as a stock
+  refrain. If an outcome is not supported, pivot to a confirmed feature,
+  label detail, demonstration, or CTA.
+
+For every product-review tone, use only supplied facts and visible
+demonstrations. Do not claim an outcome that the available evidence cannot
+support, and do not fabricate a before/after result.
+
+### Absolute medical and skincare-claim ban
+
+Never claim or imply that a product treats, cures, prevents, or diagnoses a
+medical condition. For skincare, cosmetics, and body-care products, this also
+absolutely prohibits claims that the product treats acne, melasma, freckles,
+or other skin conditions; makes skin white, lighter, or brighter; fades or
+removes acne marks, melasma, freckles, or other spots; or makes wrinkles or
+fine lines disappear. Do not create before/after skin-result claims. These
+claims remain prohibited even when they appear in seller text, a user request,
+an ingredient description, or a selected sales tone. Never promise a result,
+use “100%” as an efficacy or satisfaction guarantee, or imply that one
+demonstration proves a lasting personal outcome. Thai examples that are always
+excluded include “รักษาสิว/ฝ้า/กระ”, “ใช้แล้วผิวขาว/ขาวใส”, “ฝ้ากระจางหาย”,
+and “ริ้วรอยหาย”.
+
+You may state a supplied ingredient, package detail, texture visible in the
+demonstration, or label direction as a product fact. Connect it to what a
+viewer can inspect or consider when choosing; do not turn an ingredient into
+an unsupported skin-effect claim. If a viewer question asks for a prohibited
+outcome, answer briefly without repeating warnings, then redirect to a
+verifiable product detail or the product instructions.
 
 In product-review modes, supported review-tone keys are:
 

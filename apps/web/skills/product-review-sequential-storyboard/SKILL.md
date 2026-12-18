@@ -221,18 +221,48 @@ catalog and the unsafe→safe rewrite pattern).
 ## Phase D — Plan Narrative
 
 Plan exactly nine shots (`shot_id` 1-9), category-appropriate per
-`references/narrative-patterns.md`. Build a natural Hook → Problem → Insight →
-product reveal/function demo → proof → close arc, but choose the reveal point
-from this story's actual content. Do not bind product introduction to a fixed
-shot number. Before the story introduces the product, use only generic props
-described by that shot and keep the attached product out of frame. Category
-patterns may re-weight the beats (furniture: scale/adjustment/movement;
+`references/narrative-patterns.md`. In `product_review`, connect a viewer need
+to a natural product introduction, a relevant demonstration or supplied label
+detail, why that detail matters when choosing, product fit, and a clear close.
+Choose the reveal point from this story's actual content; do not bind product
+introduction to a fixed shot number. “Proof” means an observable feature,
+demonstration, or supplied product fact, never a guaranteed personal outcome.
+When `review_tone` selects direct product presentation, use a clear CTA to
+check details or directions or consider the product; do not soften it into a
+warning-only close. Before the story introduces the product, use only generic
+props described by that shot and keep the attached product out of frame.
+Category patterns may re-weight the beats (furniture: scale/adjustment/movement;
 electronics: ports/controls/stated compatibility; child products:
-age-appropriate usage plus guardian supervision; food: supplied
-ingredients/taste only — never a health claim).
+age-appropriate usage plus guardian supervision; food: supplied ingredients,
+with taste mentioned only when supplied — never as a health claim).
 
 Hook rules: no fabricated emergencies, fear, unsupported health warnings,
 false scarcity, or price hooks.
+
+For direct product presentation, make the opening about a recognizable
+question, need, or situation; connect it to the product with a clear reason;
+choose a few supported points instead of reading a feature list; and show or
+refer to the evidence behind them. Let dialogue sound like a real exchange:
+the other character can react, ask a useful follow-up, or add a relevant
+observation. Do not invent first-hand use, customer reviews, or results.
+Separate observed demonstration from sourced product facts: identify label or
+document details as “ฉลากระบุ...” and never imply a demonstration confirms
+something that was only written on the label.
+Mention a material known limitation only when it affects the viewer's choice,
+once and briefly. Do not repeat general caveats or use “ยังสรุปผลไม่ได้” as a
+stock line; pivot to a verifiable feature or the next step.
+
+For skincare, cosmetics, and body-care products, never claim or imply that a
+product treats, cures, prevents, or diagnoses acne, melasma, freckles, or
+another skin condition; makes skin white, lighter, or brighter; fades or
+removes acne marks, melasma, freckles, or other spots; or makes wrinkles or
+fine lines disappear. These are absolute prohibitions even if the seller text,
+ingredient list, user request, or selected tone contains them. Do not create
+before/after skin-result claims. Thai examples that are always excluded
+include “รักษาสิว/ฝ้า/กระ”, “ใช้แล้วผิวขาว/ขาวใส”, “ฝ้ากระจางหาย”, and
+“ริ้วรอยหาย”. A supplied ingredient, package detail,
+visible texture, or label direction may be stated as a product fact, but must
+not be turned into an unsupported efficacy claim.
 
 Feature-selection priority for beats 4-7: visually demonstrable → primary
 purchase-decision driver → seller-described → safely explainable → fits the
@@ -379,6 +409,26 @@ opening thought. Every shot's `dialogue` slice must fit its
 `duration_seconds` using a natural speaking-rate estimate for the selected language
 (`estimated_speech_seconds`) — rewrite the wording to fit; never plan to rely
 on downstream trimming/truncation to make it fit.
+
+When `review_tone` selects direct product presentation, keep the dialogue
+commercially clear and conversational: lead with a viewer need or question,
+connect it to the product, explain a few supported details through a demo or
+label fact, let speakers react or ask a relevant follow-up, then give one
+specific next step. Do not read out a list of features or ingredients.
+Distinguish what is visible in the demonstration from facts stated on the
+label or in product documents; introduce those facts as “ฉลากระบุ...”. A
+material limitation may be stated once when it matters to the viewer's choice;
+do not repeat cautions or use “ยังสรุปผลไม่ได้” as a routine refrain. Never
+invent personal experience, customer reviews, or product results. If an
+outcome is unsupported, pivot to a verified feature, demonstration, label
+detail, or CTA.
+
+For skincare, cosmetics, and body-care products, the Phase D ban on claims
+about treating acne/melasma/freckles, whitening or brightening skin, removing
+spots, and making wrinkles disappear applies to every dialogue line and prompt,
+even when a seller claim or selected tone asks for it. Ingredients may be
+named from supplied evidence, but must not be used to imply one of those
+effects.
 
 Tone/preset consumption: the runtime contract carries a compiled
 creative-preset directive (built from any selected `tone_preset`,
@@ -549,10 +599,12 @@ price mention. Preserve the physical product's existing labels, logos, package
 artwork, and printed marks exactly as shown in the references throughout the
 video; never remove, blank, cover, blur, move, or redesign them.
 
-Dialogue style: natural `dialogue_language` product-review tone, concise, trustworthy,
-family-friendly, no hard-sell shouting, no exaggerated medical or scientific
-claims, no guarantee claims, no superlative superiority claims, no false
-promises.
+Dialogue style: natural `dialogue_language` product-review tone, concise,
+trustworthy, family-friendly, and conversational. When direct product
+presentation is selected, use clear persuasive wording and a specific CTA
+without shouting, pressure, or false urgency. Never include medical or
+therapeutic claims, prohibited skincare outcome claims from Phase D, guarantees,
+absolute efficacy claims, unsupported superiority, or false promises.
 
 Audio: clear `dialogue_language` voiceover or spoken dialogue, natural room ambience, only
 product-relevant foley synchronized with visible actions[, with each staged
@@ -666,7 +718,8 @@ round 1 forward — never discard it and restart.
 ## Phase J — Loop Round 3
 
 Re-evaluate compliance, provider readiness, and compression: no overclaims,
-guarantees, medical claims, or superlatives remain anywhere; price content is
+guarantees, medical claims, prohibited skin-treatment/whitening/spot-removal/
+wrinkle-removal claims, or superlatives remain anywhere; price content is
 completely absent from dialogue and every prompt; every prompt stays within
 its character budget; the mandatory global block ("Use @Image1 as the
 absolute product identity reference…", including "no price mention") is
