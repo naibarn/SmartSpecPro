@@ -12,6 +12,8 @@ import { enforceJsonBodyMaxBytes, rateLimit } from "./limits";
 import { getUserByOpenId, getUserById, getDb, db } from "../db";
 import { llmProviders, modelProviderMap } from "../../drizzle/schema";
 import { eq, asc, and } from "drizzle-orm";
+import { consumeSlidingWindow } from "../services/postgresRateLimitStore";
+import { loadProviderSchedulerAdminSettings } from "../services/providerSchedulerSettings";
 import {
   getCreditBalance,
   getCreditBalanceByOpenId,
@@ -125,9 +127,9 @@ const providerRateLimiters: Map<string, ProviderRateLimiter> = new Map();
 const PROVIDER_QUEUE_CONFIGS: Record<string, ProviderQueueConfig> = {
   'opencode-zen': { minDelayMs: 1500, maxConcurrent: 2, freeModelMultiplier: 2 },
   'opencode': { minDelayMs: 1500, maxConcurrent: 2, freeModelMultiplier: 2 },
-  // OpenRouter account policy: 20 requests/minute. The queue remains
-  // accepting; this delay only controls when the upstream request is sent.
-  'openrouter': { minDelayMs: 3000, maxConcurrent: 10, perUserMaxConcurrent: 3, freeModelMultiplier: 1.5 },
+  // Keep local OpenRouter submissions below its documented 20 requests/minute
+  // free-model ceiling. The queue remains accepting while requests wait.
+  'openrouter': { minDelayMs: 3334, maxConcurrent: 10, perUserMaxConcurrent: 5, freeModelMultiplier: 1.5 },
   'krouter': { minDelayMs: 50, maxConcurrent: 10, freeModelMultiplier: 1.5 },
   'default': { minDelayMs: 200, maxConcurrent: 5, freeModelMultiplier: 1.5 },
 };
@@ -180,6 +182,20 @@ async function acquireProviderSlot(providerName: string, isFreeModel: boolean = 
     const waitTime = requiredDelay - timeSinceLastRequest;
     debugLog("LLM", `Rate limiting ${providerName}: waiting ${waitTime}ms (free=${isFreeModel})`);
     await new Promise(resolve => setTimeout(resolve, waitTime));
+  }
+
+  if (providerName.toLowerCase() === "openrouter") {
+    const settings = await loadProviderSchedulerAdminSettings();
+    while (true) {
+      const decision = await consumeSlidingWindow(
+        "openrouter_llm_submission",
+        "openrouter-account",
+        settings.openrouter.submissionWindowMax,
+        60,
+      );
+      if (decision.allowed) break;
+      await new Promise(resolve => setTimeout(resolve, Math.max(1, decision.retryAfterSeconds ?? 1) * 1000));
+    }
   }
 
   limiter.lastRequestTime = Date.now();

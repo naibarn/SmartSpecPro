@@ -6,7 +6,9 @@ import os
 from dataclasses import dataclass
 
 import structlog
+from sqlalchemy import text
 
+from app.core.database import AsyncSessionLocal
 from app.services.postgres_rate_limit import consume_sliding_window
 
 logger = structlog.get_logger(__name__)
@@ -55,10 +57,8 @@ class KieSubmissionRateLimiter:
         window_seconds: int | None = None,
         key: str = KIE_IMAGE_SUBMISSION_RATE_LIMIT_KEY,
     ) -> None:
-        self.max_requests = max(
-            1,
-            int(max_requests or os.getenv("KIE_IMAGE_SUBMISSIONS_PER_WINDOW", "20")),
-        )
+        self.explicit_max_requests = max_requests
+        self.max_requests = max(1, int(max_requests or os.getenv("KIE_IMAGE_SUBMISSIONS_PER_WINDOW", "16")))
         self.window_seconds = max(
             1,
             int(window_seconds or os.getenv("KIE_IMAGE_SUBMISSION_WINDOW_SECONDS", "10")),
@@ -67,10 +67,29 @@ class KieSubmissionRateLimiter:
 
     async def acquire(self, *, task_id: str) -> KieSubmissionRateLimitState:
         try:
+            max_requests = self.max_requests
+            if self.explicit_max_requests is None and self.key == KIE_IMAGE_SUBMISSION_RATE_LIMIT_KEY:
+                try:
+                    async with AsyncSessionLocal() as session:
+                        configured = await session.execute(text("""
+                            SELECT "valueJson" #>> '{kie_ai,submissionWindowMax}'
+                            FROM system_settings
+                            WHERE category = 'ai' AND key = 'worker_provider_admission_limits_v1'
+                            LIMIT 1
+                        """))
+                        value = configured.scalar_one_or_none()
+                except Exception as settings_error:
+                    logger.warning(
+                        "kie_image_submission_settings_read_error",
+                        error_type=type(settings_error).__name__,
+                    )
+                    value = None
+                if value is not None:
+                    max_requests = min(max_requests, max(1, min(16, int(value))))
             decision = await consume_sliding_window(
                 "kie_image_submission",
                 self.key,
-                self.max_requests,
+                max_requests,
                 self.window_seconds,
             )
             return KieSubmissionRateLimitState(

@@ -422,10 +422,10 @@ async def test_kie_submission_rate_limiter_uses_shared_postgres_window(monkeypat
         assert (namespace, subject, limit, window) == (
             "kie_image_submission",
             "rate_limit:kie_ai:image_submissions",
-            20,
+            16,
             10,
         )
-        return SlidingWindowDecision(True, 1, 19, 0)
+        return SlidingWindowDecision(True, 1, 15, 0)
 
     monkeypatch.setattr("app.services.kie_submission_rate_limiter.consume_sliding_window", consume)
     limiter = KieSubmissionRateLimiter()
@@ -433,7 +433,7 @@ async def test_kie_submission_rate_limiter_uses_shared_postgres_window(monkeypat
     state = await limiter.acquire(task_id="task-rate-1")
 
     assert state.allowed is True
-    assert state.remaining == 19
+    assert state.remaining == 15
 
 
 @pytest.mark.asyncio

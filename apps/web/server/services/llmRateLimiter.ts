@@ -13,7 +13,8 @@ import crypto from "crypto";
  */
 
 import Bottleneck from 'bottleneck';
-import { readSlidingWindow } from "./postgresRateLimitStore";
+import { consumeSlidingWindow, readSlidingWindow } from "./postgresRateLimitStore";
+import { loadProviderSchedulerAdminSettings } from "./providerSchedulerSettings";
 
 // Provider-specific rate limit configurations
 export interface ProviderLimitConfig {
@@ -75,13 +76,12 @@ export const PROVIDER_LIMITS: Record<string, ProviderLimitConfig> = {
   },
   'openrouter': {
     maxConcurrent: 10,
-    perUserMaxConcurrent: 3,
-    // Provider account policy: 20 requests/minute. Keep the limiter below
-    // the provider ceiling rather than treating the UI/request limit as the
-    // provider queue. Canonical jobs may still wait in PostgreSQL.
-    minTime: 3000,
-    reservoir: 20,
-    reservoirRefreshInterval: 60000, // 20 per minute
+    perUserMaxConcurrent: 5,
+    // Keep a small buffer below OpenRouter's 20 requests/minute free-model
+    // ceiling. Canonical jobs may still wait in PostgreSQL.
+    minTime: 3334,
+    reservoir: 18,
+    reservoirRefreshInterval: 60000, // 18 per minute
     dailyReservoir: 1000,
     dailyRefreshInterval: 24 * 60 * 60 * 1000,
     freeModelMultiplier: 1.5,
@@ -148,16 +148,16 @@ export interface MediaProviderLimitConfig {
 
 export const MEDIA_PROVIDER_LIMITS: Record<string, MediaProviderLimitConfig> = {
   'kie.ai': {
-    // Safe submission policy below Kie's documented 20 new generation
+    // Keep a 20% buffer below Kie's documented 20 new generation
     // requests/10 seconds account limit. The remaining work stays in the
     // application queue; it must not be rejected as provider capacity.
     // Kie allows substantially more running tasks; this is the process-side
     // submission concurrency, not the per-user in-flight policy.
     maxConcurrent: 50,
-    perUserMaxConcurrent: 3,
-    minTime: 555,
-    reservoir: 18,
-    reservoirRefreshInterval: 10000, // refreshes the safe 18-per-10-second bucket
+    perUserMaxConcurrent: 8,
+    minTime: 625,
+    reservoir: 16,
+    reservoirRefreshInterval: 10000, // refreshes the safe 16-per-10-second bucket
     timeout: 300000,          // 5 min max wait (image gen can take 2-3+ min)
     videoMultiplier: 2,       // Video still needs more spacing
     audioMultiplier: 1.5,     // Audio is moderate
@@ -587,6 +587,20 @@ function getProviderUserLimiter(
   return limiter;
 }
 
+async function waitForOpenRouterSubmissionWindow(): Promise<void> {
+  const settings = await loadProviderSchedulerAdminSettings();
+  while (true) {
+    const decision = await consumeSlidingWindow(
+      "openrouter_llm_submission",
+      "openrouter-account",
+      settings.openrouter.submissionWindowMax,
+      60,
+    );
+    if (decision.allowed) return;
+    await new Promise(resolve => setTimeout(resolve, Math.max(1, decision.retryAfterSeconds ?? 1) * 1000));
+  }
+}
+
 /**
  * Schedule a job with the rate limiter
  * Handles priority based on model type (free models get lower priority)
@@ -617,6 +631,9 @@ export async function scheduleWithLimiter<T>(
     const scheduleRequest = () => limiter.schedule(
       { priority, id: jobId },
       async () => {
+        if (providerName.toLowerCase() === "openrouter") {
+          await waitForOpenRouterSubmissionWindow();
+        }
         // Apply extra delay for free models
         if (isFreeModel && config.freeModelMultiplier > 1) {
           const extraDelay = effectiveMinTime - config.minTime;

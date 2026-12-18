@@ -40,6 +40,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { MultiProviderAdmin } from "@/components/admin/MultiProviderAdmin";
+import { AdminProviderJobLimitsPanel } from "@/components/admin/AdminProviderJobLimitsPanel";
 import { AdminInferencePolicyPanel } from "@/components/admin/AdminInferencePolicyPanel";
 import { AdminInferenceRolloutPanel } from "@/components/admin/AdminInferenceRolloutPanel";
 import {
@@ -494,6 +495,7 @@ export default function AdminLLMProviders() {
 
       <AdminInferencePolicyPanel />
       <AdminInferenceRolloutPanel />
+      <AdminProviderJobLimitsPanel />
 
       {/* Sync Result Notification */}
       {syncResult && (

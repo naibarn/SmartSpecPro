@@ -14,6 +14,7 @@ from app.llm_proxy.openrouter_wrapper import OpenRouterWrapper, create_openroute
 from app.llm_proxy.models import LLMRequest, LLMResponse, LLMProvider
 from app.core.config import settings
 from app.llm_proxy.providers import KieAIProvider, KNPLabsProvider, OmniVoiceProvider
+from app.services.openrouter_submission_rate_limiter import wait_for_openrouter_submission_slot
 
 logger = structlog.get_logger()
 
@@ -460,6 +461,8 @@ class UnifiedLLMClient:
         # Set default fallbacks based on model
         if not fallback_models:
             fallback_models = self._get_default_fallbacks(model, budget_priority)
+
+        await wait_for_openrouter_submission_slot()
         
         # Call OpenRouter
         response = self.openrouter_client.chat(

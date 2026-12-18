@@ -8,10 +8,10 @@ import {
 describe("provider submission policies", () => {
   it("keeps Kie generation submission below the account window while allowing a durable backlog", () => {
     expect(getMediaProviderLimitConfig("kie.ai")).toMatchObject({
-      reservoir: 18,
+      reservoir: 16,
       reservoirRefreshInterval: 10_000,
       maxConcurrent: 50,
-      perUserMaxConcurrent: 3,
+      perUserMaxConcurrent: 8,
     });
   });
 
@@ -26,11 +26,11 @@ describe("provider submission policies", () => {
 
   it("models both OpenRouter rolling request limits and the per-user policy", () => {
     expect(getProviderLimitConfig("openrouter")).toMatchObject({
-      reservoir: 20,
+      reservoir: 18,
       reservoirRefreshInterval: 60_000,
       dailyReservoir: 1000,
       dailyRefreshInterval: 24 * 60 * 60 * 1000,
-      perUserMaxConcurrent: 3,
+      perUserMaxConcurrent: 5,
     });
   });
 });

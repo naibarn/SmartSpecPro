@@ -48,6 +48,10 @@ import { runInferenceCapabilityProbe } from "../services/inference/capabilityPro
 import { certifyStoredInferenceProfileCandidate } from "../services/inference/profileCertification";
 import { assessInferenceCapabilityRecheck } from "../services/inference/capabilityRecheck";
 import {
+  loadProviderSchedulerAdminSettings,
+  updateProviderSchedulerAdminSettings,
+} from "../services/providerSchedulerSettings";
+import {
   activateInferenceRolloutBundle,
   activateInferenceRolloutBundleInputSchema,
   getInferenceRolloutBundleStatus,
@@ -87,6 +91,35 @@ const ROUTING_GATEWAY_CONFIG = {
   dataPolicyDisclosure:
     "Requests are routed through a third-party model gateway before reaching upstream model providers.",
 } as const;
+
+const workerProviderAdmissionSettingsSchema = z.object({
+  kie_ai: z.object({
+    submissionWindowMax: z.number().int().min(1).max(16),
+    providerMaxConcurrent: z.number().int().min(1).max(100),
+    userMaxConcurrent: z.number().int().min(1).max(32),
+  }).strict(),
+  openrouter: z.object({
+    submissionWindowMax: z.number().int().min(1).max(18),
+    dailyWindowMax: z.number().int().min(1).max(1_000),
+    providerMaxConcurrent: z.number().int().min(1).max(10),
+    userMaxConcurrent: z.number().int().min(1).max(10),
+  }).strict(),
+}).strict().superRefine((settings, ctx) => {
+  if (settings.kie_ai.userMaxConcurrent > settings.kie_ai.providerMaxConcurrent) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["kie_ai", "userMaxConcurrent"],
+      message: "Per-user concurrency cannot exceed provider concurrency",
+    });
+  }
+  if (settings.openrouter.userMaxConcurrent > settings.openrouter.providerMaxConcurrent) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["openrouter", "userMaxConcurrent"],
+      message: "Per-user concurrency cannot exceed provider concurrency",
+    });
+  }
+});
 
 function mergeProviderAvailableModels(
   currentModels: AvailableLlmProviderModel[] | null | undefined,
@@ -396,6 +429,14 @@ export const PROVIDER_TEMPLATES = [
 ];
 
 export const llmProvidersRouter = router({
+  getWorkerProviderAdmissionSettings: adminProcedure.query(async () =>
+    loadProviderSchedulerAdminSettings(true)
+  ),
+
+  updateWorkerProviderAdmissionSettings: adminProcedure
+    .input(workerProviderAdmissionSettingsSchema)
+    .mutation(async ({ input, ctx }) => updateProviderSchedulerAdminSettings(input, ctx.user.id)),
+
   // Get all enabled mapped models from enabled providers (for Desktop App model selector)
   availableModels: protectedProcedure.query(async ({ ctx }) => {
     try {

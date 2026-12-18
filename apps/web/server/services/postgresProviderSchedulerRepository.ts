@@ -22,6 +22,7 @@ import type {
   CodexModelUsage,
 } from "./providerSchedulerService";
 import type { ProviderPollRecord, ProviderPollRepository, ProviderPollObservation } from "./providerPollerService";
+import { loadProviderSchedulerAdminSettings } from "./providerSchedulerSettings";
 
 type ProviderRow = Record<string, unknown>;
 
@@ -55,6 +56,43 @@ function objectValue(value: unknown): Record<string, unknown> | null {
   return parsed && typeof parsed === "object" && !Array.isArray(parsed)
     ? parsed as Record<string, unknown>
     : null;
+}
+
+async function consumeProviderSubmissionWindow(
+  query: { execute: (statement: unknown) => Promise<unknown> },
+  provider: string,
+  limit: number,
+  windowSeconds: number,
+): Promise<{ allowed: true } | { allowed: false; nextEligibleAt: Date }> {
+  const namespace = provider === "kie_ai" ? "kie_image_submission" : "openrouter_llm_submission";
+  const subject = provider === "kie_ai" ? "rate_limit:kie_ai:image_submissions" : "openrouter-account";
+  const subjectHash = createHash("sha256").update(subject, "utf8").digest("hex");
+
+  await query.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${namespace}:${subjectHash}`}, 0))`);
+  await query.execute(sql`
+    DELETE FROM rate_limit_events
+    WHERE namespace = ${namespace} AND subject_hash = ${subjectHash}
+      AND occurred_at <= now() - (${windowSeconds} * interval '1 second')
+  `);
+  const countRows = rows(await query.execute(sql`
+    SELECT count(*)::int AS "count", min(occurred_at) AS "oldest"
+    FROM rate_limit_events
+    WHERE namespace = ${namespace} AND subject_hash = ${subjectHash}
+      AND occurred_at > now() - (${windowSeconds} * interval '1 second')
+  `));
+  const count = numberValue(countRows[0] ?? {}, "count") ?? 0;
+  if (count >= limit) {
+    const oldest = dateValue(countRows[0] ?? {}, "oldest") ?? new Date();
+    return {
+      allowed: false,
+      nextEligibleAt: new Date(oldest.getTime() + windowSeconds * 1_000),
+    };
+  }
+  await query.execute(sql`
+    INSERT INTO rate_limit_events (namespace, subject_hash, occurred_at)
+    VALUES (${namespace}, ${subjectHash}, now())
+  `);
+  return { allowed: true };
 }
 
 function modelCallAuthorityBound(job: ProviderRow, input: CodexModelCallInput): boolean {
@@ -815,6 +853,7 @@ export function createPostgresProviderSchedulerRepository(): ProviderSchedulerRe
     },
 
     async getCompetitorState(input) {
+      await loadProviderSchedulerAdminSettings();
       getDb();
       const providerName = input.providerPoolKey.split(":")[1] ?? "";
       const limits = getProviderSchedulerLimits(providerName);
@@ -841,6 +880,7 @@ export function createPostgresProviderSchedulerRepository(): ProviderSchedulerRe
     },
 
     async reserve(input): Promise<ProviderAdmissionDecision> {
+      await loadProviderSchedulerAdminSettings();
       const provider = canonicalProviderName(input.candidate.provider);
       const limits = getProviderSchedulerLimits(provider);
       if (!limits) return { kind: "skipped", reason: "provider_policy_missing" };
@@ -907,27 +947,33 @@ export function createPostgresProviderSchedulerRepository(): ProviderSchedulerRe
               AND "reservationStatus" IN ${activeReservationStatusSql()}
           `);
           const configured = account.limitConfigJson && typeof account.limitConfigJson === "object" ? account.limitConfigJson as Record<string, unknown> : {};
-          const accountMax = Number(configured.maxConcurrent ?? limits.providerMaxConcurrent);
-          const userMax = Number(configured.perUserMaxConcurrent ?? limits.userMaxConcurrent);
+          const accountMax = Math.min(
+            Number(configured.maxConcurrent ?? limits.providerMaxConcurrent),
+            limits.providerMaxConcurrent,
+          );
+          const userMax = limits.userMaxConcurrent;
           if ((numberValue(rows(runningRows)[0] ?? {}, "count") ?? 0) >= accountMax) continue;
           if ((numberValue(rows(userRows)[0] ?? {}, "count") ?? 0) >= userMax) continue;
 
-          const windowStartMs = Math.floor(input.now.getTime() / (limits.submissionWindowSeconds * 1_000)) * limits.submissionWindowSeconds * 1_000;
-          const windowStart = new Date(windowStartMs);
-          const windowRows = await query.execute(sql`
-            INSERT INTO "provider_admission_windows" (
-              "providerKind", "providerName", "providerAccountId", "windowKind",
-              "windowStartedAt", "windowSeconds", "usedCount", "maxCount"
-            ) VALUES (${kind}, ${provider}, ${accountId}, 'submission', ${timestampParameter(windowStart)}, ${limits.submissionWindowSeconds}, 1, ${limits.submissionWindowMax})
-            ON CONFLICT ("providerKind", "providerName", "providerAccountId", "windowKind", "windowStartedAt")
-            DO UPDATE SET "usedCount" = "provider_admission_windows"."usedCount" + 1, "updatedAt" = now()
-            WHERE "provider_admission_windows"."usedCount" < "provider_admission_windows"."maxCount"
-            RETURNING "id"
-          `);
-          if (rows(windowRows).length === 0) continue;
+          if (provider !== "kie_ai" && provider !== "openrouter") {
+            const windowStartMs = Math.floor(input.now.getTime() / (limits.submissionWindowSeconds * 1_000)) * limits.submissionWindowSeconds * 1_000;
+            const windowStart = new Date(windowStartMs);
+            const windowRows = await query.execute(sql`
+              INSERT INTO "provider_admission_windows" (
+                "providerKind", "providerName", "providerAccountId", "windowKind",
+                "windowStartedAt", "windowSeconds", "usedCount", "maxCount"
+              ) VALUES (${kind}, ${provider}, ${accountId}, 'submission', ${timestampParameter(windowStart)}, ${limits.submissionWindowSeconds}, 1, ${limits.submissionWindowMax})
+              ON CONFLICT ("providerKind", "providerName", "providerAccountId", "windowKind", "windowStartedAt")
+              DO UPDATE SET "usedCount" = "provider_admission_windows"."usedCount" + 1, "updatedAt" = now()
+              WHERE "provider_admission_windows"."usedCount" < "provider_admission_windows"."maxCount"
+              RETURNING "id"
+            `);
+            if (rows(windowRows).length === 0) continue;
+          }
 
+          let dailyWindowStart: Date | null = null;
           if (limits.dailyWindowSeconds && limits.dailyWindowMax) {
-            const dailyWindowStart = new Date(
+            dailyWindowStart = new Date(
               Math.floor(input.now.getTime() / (limits.dailyWindowSeconds * 1_000))
                 * limits.dailyWindowSeconds * 1_000,
             );
@@ -942,16 +988,30 @@ export function createPostgresProviderSchedulerRepository(): ProviderSchedulerRe
               RETURNING "id"
             `);
             if (rows(dailyWindowRows).length === 0) {
-              await query.execute(sql`
-                UPDATE "provider_admission_windows"
-                SET "usedCount" = GREATEST(0, "usedCount" - 1), "updatedAt" = now()
-                WHERE "providerKind" = ${kind}
-                  AND "providerName" = ${provider}
-                  AND "providerAccountId" = ${accountId}
-                  AND "windowKind" = 'submission'
-                  AND "windowStartedAt" = ${timestampParameter(windowStart)}
-              `);
               continue;
+            }
+          }
+
+          if (provider === "kie_ai" || provider === "openrouter") {
+            const submissionDecision = await consumeProviderSubmissionWindow(
+              query,
+              provider,
+              limits.submissionWindowMax,
+              limits.submissionWindowSeconds,
+            );
+            if (!submissionDecision.allowed) {
+              if (dailyWindowStart) {
+                await query.execute(sql`
+                  UPDATE "provider_admission_windows"
+                  SET "usedCount" = GREATEST(0, "usedCount" - 1), "updatedAt" = now()
+                  WHERE "providerKind" = ${kind}
+                    AND "providerName" = ${provider}
+                    AND "providerAccountId" = ${accountId}
+                    AND "windowKind" = 'daily'
+                    AND "windowStartedAt" = ${timestampParameter(dailyWindowStart)}
+                `);
+              }
+              return { kind: "rate_limited" as const, nextEligibleAt: submissionDecision.nextEligibleAt };
             }
           }
 
@@ -985,6 +1045,9 @@ export function createPostgresProviderSchedulerRepository(): ProviderSchedulerRe
         }
         return "full" as const;
       });
+      if (reservation && typeof reservation === "object" && "kind" in reservation && reservation.kind === "rate_limited") {
+        return { kind: "full", nextEligibleAt: reservation.nextEligibleAt };
+      }
       if (reservation === "full") return { kind: "full", nextEligibleAt: nextFairnessEligibleAt(input.now, 15_000) };
       if (!reservation) return { kind: "skipped", reason: "job_state_changed_or_duplicate" };
       return { kind: "reserved", reservation };

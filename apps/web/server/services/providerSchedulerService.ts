@@ -6,6 +6,7 @@ import {
   type FairnessCandidate,
 } from "./providerSchedulerPolicy";
 import type { LeaseContext } from "./jobControlPlaneTypes";
+import { loadProviderSchedulerAdminSettings } from "./providerSchedulerSettings";
 
 export type CodexModelUsage = {
   inputTokens: number;
@@ -175,6 +176,7 @@ function normalizedProvider(provider: string): string {
  * and external calls, making lost responses safe to test and recover.
  */
 export async function runProviderSchedulerOnce(options: ProviderSchedulerOptions): Promise<ProviderSchedulerResult> {
+  await loadProviderSchedulerAdminSettings();
   const now = options.now ?? new Date();
   const limit = Math.max(1, Math.min(500, Math.trunc(options.limit ?? 100)));
   const candidates = await options.repository.findCandidates({ limit, now });

@@ -31,9 +31,9 @@ describe("provider scheduler policy", () => {
   it("keeps provider defaults separate from durable queue admission", () => {
     expect(getProviderSchedulerLimits("kie.ai")).toMatchObject({
       submissionWindowSeconds: 10,
-      submissionWindowMax: 18,
+      submissionWindowMax: 16,
       providerMaxConcurrent: 50,
-      userMaxConcurrent: 3,
+      userMaxConcurrent: 8,
     });
     expect(getProviderSchedulerLimits("wavespeed-ai")).toMatchObject({
       submissionWindowSeconds: 60,
