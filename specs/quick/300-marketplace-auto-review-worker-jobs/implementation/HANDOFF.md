@@ -85,3 +85,12 @@ on resume, reconcile recorded SHA values with Git/PR state.
 - Integration: fix commit `f365c191b9a9fe9a94528d58f8ccb9746b05de99` is an ancestor of current `origin/main` `df5514f0818b34192ecc59ee1613142e1fec8a55`.
 - Verification: focused recovery and dialogue fallback suites passed (21/21 tests). On the live development DB, recovery completed, video prompts are ready for all 4/4 shots, and the run is now at `storyboard_review`; that is the expected user review checkpoint.
 - Deployment: `legacy-debian-dev` release for `f365c191...` reported `DEPLOYED_VERIFIED`; later current runtime `df5514f...` includes that fix. `smartspec-web.service` and `smartspec-node-worker.service` are active and the site health endpoints returned HTTP 200.
+
+## Recovery checkpoint — Auto image prompt stage stalls (2026-12-19)
+
+- Affected run: `mar_ff22405cd152a07f5f61c5a58bdaebe1`. Read-only DB evidence showed the auto continuation paused at `image_prompts` after a failed bulk prompt worker, although the image prompt checkpoints were subsequently complete. The worker stopped at `shot:3`; the underlying provider failure category was not retained, so it is not attributed more narrowly.
+- Fix: queue image prompts as per-shot durable worker jobs, retry transient prompt-only work up to three attempts plus two bounded recovery attempts, and resume stale paused continuations when checkpoints are complete. Already-saved shot prompts are preserved. Human `awaiting`/`rejected` review checkpoints still stop automation; media dispatch remains single-attempt.
+- Verification: `marketplaceAutoReviewAutomation.recovery.test.ts` 23/23 and `marketplaceAutoReviewWorkerJob.test.ts` 13/13 passed; staged diff check passed. No local full typecheck was run.
+- Integration: `5d931b47e9a6e3389bd0b7ed41a1fabed415eaa3` is the fetched `main` and `origin/main` SHA.
+- Deployment: `legacy-debian-dev`, release generation 1071, `DEPLOYED_VERIFIED`; web and Node worker both report source SHA `5d931b47e9a6e3389bd0b7ed41a1fabed415eaa3`. Public `/healthz` returned HTTP 200 and `/release-manifest.json` matched `legacy-debian-dev`. Cloudflare staging was skipped.
+- Remaining proof: this session did not manually replay a provider-backed run, so a fresh image-generation to video-prompt completion remains unverified against live providers and credit use.
