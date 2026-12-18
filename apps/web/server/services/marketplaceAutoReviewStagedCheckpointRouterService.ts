@@ -6648,8 +6648,19 @@ function buildStagedShotSpeakerReferences(input: {
       const url = typeof matchingItems[0].url === "string"
         ? matchingItems[0].url.trim()
         : "";
+      const sourceHash = [
+        matchingItems[0].checksum,
+        matchingItems[0].contentHash,
+        matchingItems[0].sha256,
+        matchingItems[0].imageHash,
+      ].find(value => typeof value === "string" && value.trim());
       return url
-        ? [{ speakerLabel: member.name, castId: member.castId, url }]
+        ? [{
+            speakerLabel: member.name,
+            castId: member.castId,
+            url,
+            ...(typeof sourceHash === "string" ? { sourceHash: sourceHash.trim() } : {}),
+          }]
         : [];
     });
   } catch (error) {
@@ -6699,6 +6710,7 @@ function buildStagedSpeakerBindingsSourceHash(input: {
           speakerLabel: reference.speakerLabel.trim(),
           castId: reference.castId.trim(),
           url: reference.url.trim(),
+          sourceHash: reference.sourceHash?.trim() ?? null,
         }))
         .sort((a, b) => a.speakerLabel.localeCompare(b.speakerLabel))
     : null;

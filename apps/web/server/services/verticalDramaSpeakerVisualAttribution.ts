@@ -124,7 +124,7 @@ export interface VerticalDramaSpeakerAttributionInput {
 }
 
 const MIN_IDENTITY_CONFIDENCE = 0.9;
-const MIN_MATCH_MARGIN = 0.15;
+const MIN_ASSIGNMENT_MARGIN = 0.12;
 const MIN_PERSON_BOX_CONFIDENCE = 0.65;
 
 /** Resolve duplicate roster labels only when exactly one candidate is declared
@@ -179,9 +179,7 @@ export function selectHighConfidenceVerticalDramaSpeakerSuggestions(params: {
       result,
     ])
   );
-  const eligible: Array<
-    VerticalDramaShotSpeakerSuggestion & { margin: number }
-  > = [];
+  const candidateScores = new Map<string, Map<string, number>>();
 
   for (const [labelKey, exactSpeakerLabel] of speakerByLabel) {
     const result = speakerResults.get(labelKey);
@@ -200,48 +198,68 @@ export function selectHighConfidenceVerticalDramaSpeakerSuggestions(params: {
         bestCandidateByPerson.set(candidate.person_id, candidate);
       }
     }
-    const ranked = Array.from(bestCandidateByPerson.values())
-      .map(candidate => ({ candidate, score: candidate.identity_confidence }))
-      .sort((left, right) => right.score - left.score);
-    const best = ranked[0];
-    if (!best) continue;
-    const person = personById.get(best.candidate.person_id)!;
-    const runnerUpScore = ranked[1]?.score ?? 0;
-    const margin = best.score - runnerUpScore;
-    if (
-      best.candidate.identity_confidence < MIN_IDENTITY_CONFIDENCE ||
-      person.confidence < MIN_PERSON_BOX_CONFIDENCE ||
-      margin < MIN_MATCH_MARGIN
-    ) {
-      continue;
+    const scores = new Map<string, number>();
+    for (const candidate of bestCandidateByPerson.values()) {
+      const person = personById.get(candidate.person_id)!;
+      if (person.confidence >= MIN_PERSON_BOX_CONFIDENCE) {
+        scores.set(candidate.person_id, candidate.identity_confidence);
+      }
     }
-    eligible.push({
-      speakerLabel: exactSpeakerLabel,
-      personId: person.id,
-      confidence: best.score,
-      margin,
-    });
+    candidateScores.set(exactSpeakerLabel, scores);
   }
 
-  // A detected person may represent at most one dialogue speaker in this frame.
-  eligible.sort(
-    (left, right) =>
-      right.confidence - left.confidence || right.margin - left.margin
-  );
-  const usedPeople = new Set<string>();
-  const usedSpeakers = new Set<string>();
+  // Solve the complete one-to-one mapping. Per-speaker greedy selection can
+  // consume a person needed by another speaker and silently reverse identities.
+  const speakersToAssign = Array.from(candidateScores.keys());
+  if (
+    !speakersToAssign.length ||
+    speakersToAssign.some(label => !candidateScores.get(label)?.size)
+  ) {
+    return [];
+  }
+  let bestScore = Number.NEGATIVE_INFINITY;
+  let secondBestScore = Number.NEGATIVE_INFINITY;
+  let bestAssignment = new Map<string, string>();
+  const visitAssignments = (
+    index: number,
+    usedPeople: Set<string>,
+    score: number,
+    assignment: Map<string, string>
+  ) => {
+    if (index === speakersToAssign.length) {
+      if (score > bestScore) {
+        secondBestScore = bestScore;
+        bestScore = score;
+        bestAssignment = new Map(assignment);
+      } else if (score > secondBestScore) {
+        secondBestScore = score;
+      }
+      return;
+    }
+    const speakerLabel = speakersToAssign[index]!;
+    const scores = candidateScores.get(speakerLabel)!;
+    for (const [personId, confidence] of scores) {
+      if (usedPeople.has(personId) || confidence < MIN_IDENTITY_CONFIDENCE)
+        continue;
+      usedPeople.add(personId);
+      assignment.set(speakerLabel, personId);
+      visitAssignments(index + 1, usedPeople, score + confidence, assignment);
+      assignment.delete(speakerLabel);
+      usedPeople.delete(personId);
+    }
+  };
+  visitAssignments(0, new Set(), 0, new Map());
+  if (bestAssignment.size !== speakersToAssign.length) return [];
+  const assignmentMargin = Number.isFinite(secondBestScore)
+    ? (bestScore - secondBestScore) / speakersToAssign.length
+    : Number.POSITIVE_INFINITY;
+  if (assignmentMargin < MIN_ASSIGNMENT_MARGIN) return [];
+
   const selected: VerticalDramaShotSpeakerSuggestion[] = [];
-  for (const suggestion of eligible) {
-    const speakerKey = normalizeLabel(suggestion.speakerLabel);
-    if (usedPeople.has(suggestion.personId) || usedSpeakers.has(speakerKey))
-      continue;
-    usedPeople.add(suggestion.personId);
-    usedSpeakers.add(speakerKey);
-    selected.push({
-      speakerLabel: suggestion.speakerLabel,
-      personId: suggestion.personId,
-      confidence: suggestion.confidence,
-    });
+  for (const [speakerLabel, personId] of bestAssignment) {
+    const confidence = candidateScores.get(speakerLabel)?.get(personId);
+    if (confidence === undefined) return [];
+    selected.push({ speakerLabel, personId, confidence });
   }
   return selected;
 }

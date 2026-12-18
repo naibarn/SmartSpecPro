@@ -269,7 +269,7 @@ describe("selectHighConfidenceVerticalDramaSpeakerSuggestions", () => {
     expect(suggestions).toEqual([]);
   });
 
-  it("never assigns the same detected person to multiple speakers", () => {
+  it("abstains when candidates cannot support a complete one-to-one mapping", () => {
     const suggestions = selectHighConfidenceVerticalDramaSpeakerSuggestions({
       speakers: [{ speakerLabel: "Speaker A" }, { speakerLabel: "Speaker B" }],
       people,
@@ -299,11 +299,117 @@ describe("selectHighConfidenceVerticalDramaSpeakerSuggestions", () => {
       },
     });
 
-    expect(suggestions).toHaveLength(1);
-    expect(suggestions[0]).toMatchObject({
-      speakerLabel: "Speaker A",
-      personId: "person-1",
+    expect(suggestions).toEqual([]);
+  });
+
+  it("chooses the best complete one-to-one assignment over greedy speaker order", () => {
+    const suggestions = selectHighConfidenceVerticalDramaSpeakerSuggestions({
+      speakers: [{ speakerLabel: "โสภา" }, { speakerLabel: "สุธี" }],
+      people,
+      output: {
+        speakers: [
+          {
+            speaker_label: "โสภา",
+            candidates: [
+              { person_id: "person-1", identity_confidence: 0.97, evidence: "woman" },
+              { person_id: "person-2", identity_confidence: 0.92, evidence: "man" },
+            ],
+          },
+          {
+            speaker_label: "สุธี",
+            candidates: [
+              { person_id: "person-1", identity_confidence: 0.98, evidence: "woman" },
+            ],
+          },
+        ],
+      },
     });
+
+    expect(suggestions).toEqual([
+      { speakerLabel: "โสภา", personId: "person-2", confidence: 0.92 },
+      { speakerLabel: "สุธี", personId: "person-1", confidence: 0.98 },
+    ]);
+  });
+
+  it("abstains when the best complete assignments are too close", () => {
+    const suggestions = selectHighConfidenceVerticalDramaSpeakerSuggestions({
+      speakers: [{ speakerLabel: "A" }, { speakerLabel: "B" }],
+      people,
+      output: {
+        speakers: [
+          {
+            speaker_label: "A",
+            candidates: [
+              { person_id: "person-1", identity_confidence: 0.96, evidence: "" },
+              { person_id: "person-2", identity_confidence: 0.94, evidence: "" },
+            ],
+          },
+          {
+            speaker_label: "B",
+            candidates: [
+              { person_id: "person-1", identity_confidence: 0.95, evidence: "" },
+              { person_id: "person-2", identity_confidence: 0.96, evidence: "" },
+            ],
+          },
+        ],
+      },
+    });
+
+    expect(suggestions).toEqual([]);
+  });
+
+  it("abstains for the entire cast when any speaker has no usable candidate", () => {
+    const suggestions = selectHighConfidenceVerticalDramaSpeakerSuggestions({
+      speakers: [{ speakerLabel: "โสภา" }, { speakerLabel: "สุธี" }],
+      people,
+      output: {
+        speakers: [
+          {
+            speaker_label: "โสภา",
+            candidates: [
+              { person_id: "person-1", identity_confidence: 0.98, evidence: "" },
+            ],
+          },
+          { speaker_label: "สุธี", candidates: [] },
+        ],
+      },
+    });
+
+    expect(suggestions).toEqual([]);
+  });
+
+  it("keeps a complete match stable when dialogue speaker order is reversed", () => {
+    const output = {
+      speakers: [
+        {
+          speaker_label: "โสภา",
+          candidates: [
+            { person_id: "person-1", identity_confidence: 0.98, evidence: "woman" },
+            { person_id: "person-2", identity_confidence: 0.3, evidence: "man" },
+          ],
+        },
+        {
+          speaker_label: "สุธี",
+          candidates: [
+            { person_id: "person-2", identity_confidence: 0.97, evidence: "man" },
+            { person_id: "person-1", identity_confidence: 0.2, evidence: "woman" },
+          ],
+        },
+      ],
+    };
+    const forward = selectHighConfidenceVerticalDramaSpeakerSuggestions({
+      speakers: [{ speakerLabel: "โสภา" }, { speakerLabel: "สุธี" }],
+      people,
+      output,
+    });
+    const reversed = selectHighConfidenceVerticalDramaSpeakerSuggestions({
+      speakers: [{ speakerLabel: "สุธี" }, { speakerLabel: "โสภา" }],
+      people,
+      output,
+    });
+
+    expect(Object.fromEntries(forward.map(x => [x.speakerLabel, x.personId])))
+      .toEqual(Object.fromEntries(reversed.map(x => [x.speakerLabel, x.personId])));
   });
 });
 

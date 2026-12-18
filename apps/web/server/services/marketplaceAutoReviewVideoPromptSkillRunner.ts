@@ -76,6 +76,7 @@ export type MarketplaceSpeakerVisualReference = {
   speakerLabel: string;
   castId: string;
   url: string;
+  sourceHash?: string;
 };
 
 export type GenerateMarketplaceAutoReviewVideoPromptInput = {
@@ -468,10 +469,11 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
         cast_portrait_references: exactReferences.map((reference, index) => ({
           speaker_label: speakers[index],
           cast_id: reference!.castId,
+            source_hash: reference!.sourceHash ?? null,
           image_index: index + 2,
         })),
         output_instructions:
-          "Use each exact speaker_label from speaker_labels, and return only person_id values from detected_people. The speaker_labels and cast_portrait_references lists use stable cast order for bookkeeping only; this order has no relationship to detected-person order or identity. Compare every portrait with all visible people. When one person clearly matches, return that person even if other people are not plausible candidates; when identity is ambiguous, include competing candidates or abstain. A person may map to at most one speaker. Identity must be supported by visual similarity between that speaker's labeled cast portrait and the detected person.",
+          "Use each exact speaker_label from speaker_labels, and return only person_id values from detected_people. The speaker_labels and cast_portrait_references lists use stable cast order for bookkeeping only; this order has no relationship to detected-person order or identity. Compare every portrait with every visible person and score the complete one-to-one assignment jointly. Return at least the best two plausible person candidates for each speaker when evidence permits, even if one appears stronger; this lets the caller reject ambiguous global assignments. When portrait and person visibly conflict, lower the score or abstain. A person may map to at most one speaker. Identity must be supported by visual similarity between that speaker's labeled cast portrait and the detected person.",
       }),
       hasVision: true,
       images,
