@@ -8,7 +8,7 @@
 - **Verification/evidence:** Vitest route/repository tests with injected DB; migration validation against a disposable/local configured dev schema; source SHA and schema evidence.
 - **Integration readiness:** API may integrate with dispatch feature-gated off if canonical DB adapter is not ready. Do not expose a fake production path.
 - **Fallback:** Keep enrollment and capability endpoints available, but reject `job.execute` and event ACK if canonical SQL invariants cannot be proven.
-- **Known gap:** Dev migrations `0001`–`0003` are applied and the `NOLOGIN` data-owner plus Core function grants are verified. Enrollment SQL create/lookup passed in a rolled-back transaction. Canonical job/outbox/event transaction acceptance and live aimarkethubs Core integration remain unverified; dispatch stays disabled.
+- **Known gap:** Dev migrations `0001`–`0004` are applied and the `NOLOGIN` data-owner plus Core function grants are verified. Rollback-only Core-role DB smoke passed enrollment approval/exchange, capability snapshot, canonical job/attempt/quarantined outbox, idempotent replay, job-event ACK with a synthetic matching lease, exact duplicate, payload-conflict rejection, malformed-event rejection and stale-fence rejection. There is no real canonical Worker lease issuer or dispatcher; live aimarkethubs Core integration remains unverified, so dispatch stays disabled.
 
 ## UI/UX Contract
 

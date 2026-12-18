@@ -8,7 +8,7 @@ This runbook covers development operations for `SSIH-SPEC-001`. It does not auth
 - Tauri stores signing keys and credentials in the OS keyring only. Linux X11 active-window preview is on-demand and opt-in. `Ctrl+Alt+Shift+F12` and the local Stop button stop the Runner, revoke observation consent and close WSS; Resume requires fresh consent. Modifier release is handled after stop and input errors. Physical shortcut/release behavior has not been verified on an X11 desktop. The input adapter is not advertised as a capability.
 - Credential rotation persists a pending marker in the OS keyring before the request. The previous credential remains acceptable only until its original expiry (normally at most two minutes after rotation starts) so a lost response can be retried with device proof.
 - WSS currently establishes authenticated presence and ping/pong only. It does not deliver commands.
-- Job creation writes canonical job/attempt/event/outbox records into a quarantined state through the additive SQL migration. Dispatch and job-bound event acceptance require live database integration evidence.
+- Job creation writes canonical job/attempt/three initial events/quarantined outbox records. A rollback-only Core-role DB smoke verified enrollment approval/exchange, capabilities, job admission/replay, job-event ACK under a synthetic matching lease, exact duplicate, changed-payload conflict, malformed-event rejection and stale-fence rejection. The smoke rolls back all fixture rows; it does not verify a live Worker lease issuer or command dispatcher.
 - No release artifact, signed update path, Mission Control receipt view, or artifact upload grant flow is available yet.
 
 ## Build and focused verification
@@ -28,10 +28,16 @@ corepack pnpm@10.4.1 --filter @smartaihub/saas-core build
 
 ## Development schema migration
 
-The migration runner is pinned to `modular-debian-dev` and database `smartspec`. Migration `0001` commits the PostgreSQL enum label before `0002` creates procedures that cast to it; `0003` corrects the enrollment lookup return type. Review the migration digests first:
+The migration runner is pinned to `modular-debian-dev` and database `smartspec`. Migration `0001` commits the PostgreSQL enum label before `0002` creates procedures that cast to it; `0003` corrects the enrollment lookup return type; `0004` fixes event key-count validation for PostgreSQL. Review the migration digests first:
 
 ```bash
 node apps/saas-core/scripts/migrate-smartsihub-runner.mjs --target modular-debian-dev --dry-run
+```
+
+After the migrations apply, the transaction-only Core/DB smoke can be rerun with `SMARTSIHUB_RUNNER_SCHEMA_MIGRATOR_URL` set to the local schema-owner URL:
+
+```bash
+corepack pnpm@10.4.1 --filter @smartaihub/saas-core db:smoke:smartsihub-runner
 ```
 
 For a remote dev database, use the dedicated `modular_core_schema_migrator_dev` connection. For the local development database, the existing `smartspec` migration authority is supported only with `SMARTSIHUB_RUNNER_ALLOW_LOCAL_STANDARD_AUTHORITY=1`, explicit target `modular-debian-dev`, database `smartspec`, and a loopback URL. The runner verifies that this local authority is superuser with role-creation and schema-create rights before applying. Do not use Core auth credentials or production credentials for migration. The migration creates the scoped `smartsihub_runner_data_owner` as `NOLOGIN`; the Worker continues to connect as `modular_core_auth_dev` with procedure-only access.
@@ -40,9 +46,10 @@ For a remote dev database, use the dedicated `modular_core_schema_migrator_dev` 
 
 - Applied to `modular-debian-dev` / `smartspec` using the explicit loopback standard-authority mode.
 - Ledger checksums: `0001_smartsihub_runner_runtime_type.sql` — `94da852e47359be428d10d54a0314fd24d7b709bb224741e98a4f56a0dc6c8a2`; `0002_smartsihub_runner_control_plane.sql` — `5c5c1aa7fb5389b6612523756d553b9e9a08434c4abddbee3b8c3bd2fd0d95cc`; `0003_fix_runner_enrollment_lookup_return_type.sql` — `e8c2b7dca66d59b6a1150c2e93b6d3bca77d4b9e862875e5609a61d22e91f1a8`.
+- `0004_fix_runner_event_key_count.sql` — `255b7cee62fc4ee162ff581b91ef45600847b6302610e5c9dd9902a208522b3b`; replaces the invalid `jsonb_object_length` call with supported `jsonb_object_keys` validation.
 - Schema verification found all Runner tables and canonical job/attempt/event/outbox tables. `smartsihub_runner_data_owner` is `NOLOGIN`, and the Core dev role can execute all 14 Runner security-definer functions without direct profile-table reads.
-- Enrollment challenge create/lookup succeeded as `modular_core_auth_dev` in a transaction that was rolled back. This verifies the DB function boundary; it does not prove live HTTP enrollment or canonical job/outbox/event transaction acceptance.
-- Keep job dispatch and input capabilities disabled until canonical transaction/fencing/ACK proofs and desktop safety acceptance pass.
+- `apps/saas-core/scripts/smoke-smartsihub-runner-db.mjs --target modular-debian-dev --rollback-only` passed against the configured local database. It created a synthetic tenant and membership inside one transaction, then switched to `modular_core_auth_dev` for enrollment approval/exchange, capability snapshot, canonical job admission/replay, job-event ACK with a synthetic matching lease, exact duplicate, changed-payload conflict, malformed-event rejection and stale-fence rejection. It verified the synthetic tenant, membership, profile, challenge and job all disappeared after rollback.
+- The smoke simulates the canonical lease columns as the local schema owner; it proves append validation and replay behavior only. Keep dispatch and input capabilities disabled until a real canonical Worker lease/fencing issuer, live HTTP/event ACK, action grant/approval, desktop safety and command-path acceptance pass.
 
 ## Enroll and revoke in development
 

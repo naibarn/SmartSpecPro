@@ -29,7 +29,7 @@
 
 - Put new code in dedicated `@smartsihub/*` modules plus root Rust workspace in `smartaihub-platform`; Core integration is through a new v1 route module. Leave current `@smartaihub/saas-core` identity and unrelated modules intact.
 - Add only Runner profile/session/approval/audit projections. Canonical jobs/events/outbox remain the only job lifecycle authority.
-- The present repository has no migration runner or SSIH job-control bridge for the shared canonical job tables. The Core DB role is constrained to explicitly granted SQL routines and cannot write canonical job tables directly. Put SSIH-owned additive migration source and the controlled migration application path in the Modular platform repository; implement a narrow transactional adapter over canonical `worker_jobs`/attempts/events/outbox, then verify the configured dev database before enabling dispatch. Do not couple Runner to the existing `/api/runners/*` legacy route.
+- At initial research time the repository had no migration runner or SSIH job-control bridge for the shared canonical job tables. The implementation now includes SSIH-owned additive migrations `0001`–`0004`, a target-pinned dev migration runner and narrow canonical admission/event functions; rollback-only database evidence is tracked in the current Spec and runbook. A canonical Worker lease issuer and dispatcher remain absent, so dispatch is still disabled. Do not couple Runner to the existing `/api/runners/*` legacy route.
 - Linux X11 is the first locally verifiable desktop target. Windows/macOS compilation and all desktop hardware/privacy acceptance need CI or target machines; do not claim cross-platform readiness from Linux tests.
 
 ## Current focused verification

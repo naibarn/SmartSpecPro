@@ -8,7 +8,7 @@
 | Product | SmartSIHub |
 | Domain | Native Runner and Computer-use Execution Layer |
 | Status | Implementation Ready |
-| Version | 1.5 |
+| Version | 1.6 |
 | Owner | SmartSIHub Platform |
 | Canonical path | `docs/specs/smartsihub/03-runner/SSIH-SPEC-001-interactive-runner.md` |
 | Development test domain | `https://aimarkethubs.com` |
@@ -17,7 +17,7 @@
 
 เอกสารนี้เป็น source of truth สำหรับ Interactive Runner ของระบบใหม่ ส่วน implementation ต้องอยู่ใน repository และ package namespace ของ SmartSIHub การระบุ test domain และ production domain ข้างต้นไม่ได้ยืนยันว่าระบบใหม่ deploy หรือรับ traffic บนโดเมนใดแล้ว
 
-Version 1.5 บันทึก global stop shortcut, stop lifecycle ที่ถอน local consent และปิด WSS, held-modifier release, credential-rotation retry recovery และ migration ordering ที่ commit enum ก่อน function; dispatch ยังคงปิดจน canonical DB integration ผ่าน สถานะ `Implementation Ready` หมายถึง contract และลำดับเริ่มงานชัดเจน ไม่ได้หมายถึง MVP มี code ครบ, deploy หรือรับรอง production แล้ว
+Version 1.6 บันทึก additive migration `0004` ที่แก้ event validator ให้ใช้ PostgreSQL `jsonb_object_keys`, พร้อม rollback-only database proof สำหรับ job-event ACK, exact duplicate replay, changed-payload conflict, malformed event และ stale-fence rejection. Proof นี้ใช้ synthetic lease fields ภายใน transaction และไม่ยืนยันว่ามี Worker lease issuer หรือ live dispatcher แล้ว. สถานะ `Implementation Ready` หมายถึง contract และลำดับเริ่มงานชัดเจน ไม่ได้หมายถึง MVP มี code ครบ, deploy หรือรับรอง production แล้ว
 
 ## 1. Decision Summary
 
@@ -138,7 +138,7 @@ Runner ต้องมีปุ่ม Stop ใน local overlay และ global
 - `smartaihub-platform/apps/saas-core/src/runner/` มี Runner stack สัญญา `sah-runner-v1` และถูก register จาก auth routes; มันเป็นระบบแยกที่มีอยู่ ไม่ใช่ dependency หรือ implementation starter ของ SSIH Runner
 - repository `smartaihub-platform` มี contract, Tauri Runner, SSIH enrollment/API, authenticated WSS presence และ Linux X11 active-window capture พร้อม bounded input primitives; input capability และ command dispatch ยังปิด และยังไม่มีหลักฐาน desktop physical takeover
 - Native Runner มี local Stop และ `Ctrl+Alt+Shift+F12` global shortcut; Stop ถอน observation consent และส่ง cancellation signal ปิด WSS. หากลงทะเบียน shortcut ไม่ได้ input capability ยังคง unavailable. ต้องทดสอบบน desktop X11 จริงก่อนรับรองการทำงานขณะหน้าต่าง Runner ไม่มี focus
-- Core ใช้ DB role ที่จำกัดสิทธิ์และไม่มีสิทธิ์เขียน `worker_jobs` โดยตรง; มี migration สำหรับ narrow transaction functions ที่ผูก environment/tenant และเขียน canonical `worker_jobs`, attempts, events และ quarantined outbox แบบ atomic แต่ยังไม่ apply กับ dev DB และยังไม่มี live integration proof จึงห้าม dispatch
+- Core ใช้ DB role ที่จำกัดสิทธิ์และไม่มีสิทธิ์เขียน `worker_jobs` โดยตรง; migrations `0001`–`0004` ถูก apply และ ledger-verified บน `modular-debian-dev`. Rollback-only Core-role smoke ผ่าน job admission และ job-event append พร้อม exact duplicate, changed-payload conflict, malformed event และ stale-fence rejection โดยจำลอง matching lease fields ภายใน transaction; ยังไม่มี canonical Worker lease issuer, live HTTP/Worker integration หรือ dispatcher จึงห้าม dispatch
 - `worker_job_events.eventSequence` ไม่ได้มาจาก insert trigger; canonical writer ใช้ transaction lock, ตรวจ idempotency แล้วจัดลำดับก่อน insert ดังนั้น SSIH event ACK ต้องรอผลจาก transaction adapter เดียวกัน ห้ามสมมติว่า DB จัด sequence ให้อัตโนมัติ
 - การ implement SmartSIHub ต้องอยู่ใน `smartsihub-runner`/`smartsihub-platform` ตามขอบเขตใหม่ โค้ดปัจจุบันใช้เป็นหลักฐานเปรียบเทียบ ไม่ใช่ dependency หรือฐานสำหรับคัดลอก module
 
@@ -577,7 +577,7 @@ smartaihub-platform/
 
 Register new HTTP handlers from the Core app composition root. Keep them under `/api/v1/runner/*`; do not place them inside `identity/authRoutes.ts` and do not import `apps/saas-core/src/runner/*`, which owns the separate `sah-runner-v1` endpoints under `/api/runners/*`. The new Core repository may use `withPgClient` only to call explicitly granted SSIH SQL functions; it must not issue direct writes to canonical job tables.
 
-The Modular repository currently has no migration runner. Before adding an SSIH DB migration, provide a controlled, environment-pinned way to validate and apply files from this repository to development. The command must require explicit `--target modular-debian-dev`, verify the connected database is `smartspec`, use the approved schema-owner credential rather than the Core runtime role, and fail if it cannot prove the target; `NODE_ENV` is not deployment authority. Do not make Workers apply schema changes at runtime. Keep migration application separate from route registration and keep Runner dispatch disabled until migration and canonical transaction tests pass. This path must not target `modular-cloudflare-prod` or activate `smartsihub.com`.
+The Modular repository provides `apps/saas-core/scripts/migrate-smartsihub-runner.mjs` for controlled, environment-pinned dev migrations. It requires explicit `--target modular-debian-dev`, verifies database `smartspec`, and accepts either a dedicated schema migrator or the explicit loopback-only local standard authority after superuser/DDL preflight; Core runtime credentials cannot apply migrations. `NODE_ENV` is not deployment authority. Do not make Workers apply schema changes at runtime. Keep migration application separate from route registration and keep Runner dispatch disabled until a canonical lease issuer, complete event ACK path and command gates pass. This path must not target `modular-cloudflare-prod` or activate `smartsihub.com`.
 
 ### 13.3 Legacy compatibility package
 
@@ -727,7 +727,7 @@ MVP จะถือว่าผ่านเมื่อ:
 | Contracts/workspace | `@smartsihub/runner-contracts`, Rust protocol/core/platform crates, cross-language fixtures and strict parsers; focused TS/Rust tests pass | Implemented foundation; command execution remains gated |
 | Local execution journal | SQLite WAL/FULL journal is opened by Tauri, recovers interrupted claims as `unknown_outcome`, and ACKs events only after Core ACK | Implemented foundation; no remote action command reaches it |
 | Core API/enrollment | SSIH-owned `/api/v1/runner/*` routes cover challenge, owner/admin approval, device proof, credential rotation, capabilities, heartbeat, events, profile revocation, and quarantined job admission | Code and dev schema implemented; enrollment create/lookup DB smoke passed inside a rolled-back transaction; live API/runtime integration remains unverified |
-| Canonical job/database adapter | `0001` commits runtime enum expansion separately; `0002` defines scoped procedures for enrollment, profile, telemetry, canonical job/attempt/events/outbox; `0003` fixes enrollment lookup result types | All three migrations are applied and ledger-verified on `modular-debian-dev`; data-owner and Core function grants are verified; canonical job/outbox/event transaction proofs remain open, so dispatch stays disabled |
+| Canonical job/database adapter | `0001` commits runtime enum expansion separately; `0002` defines scoped procedures; `0003` fixes enrollment lookup result types; `0004` fixes JSON event-key validation | All four migrations are applied and ledger-verified. Rollback-only Core-role smoke proved enrollment approval/exchange, capability snapshot, canonical job/attempt/quarantined outbox, stable replay, canonical job-event ACK with an in-transaction synthetic matching lease, exact duplicate, changed-payload conflict, malformed event and stale-fence rejection. No live lease issuer or dispatcher exists, so dispatch stays disabled |
 | Transport and credentials | OS keyring only, short-lived device credentials, HTTPS proof/rotation/event sync, and authenticated WSS presence via Durable Object | Presence transport implemented; no action commands or canonical outbox consumption |
 | Desktop capability/UI | Tauri enrollment/approval flow, consent-gated on-demand active-window X11 preview, bounded input primitives, local/global stop, stop-triggered WSS cancellation and held-modifier release | Rust compiles; input is not advertised. Global shortcut/release require physical X11 verification; private mode, local action approval and physical takeover are not implemented |
 | Artifacts, Mission Control and planner | Artifact metadata table is reserved; no upload/grant flow, Mission Control timeline, receipt projection, or OpenAI Agents API planner integration | Not implemented |
@@ -742,7 +742,7 @@ MVP จะถือว่าผ่านเมื่อ:
 | `SSIH-RUN-001` | Implemented: Rust workspace, Tauri v2 shell และ platform crate ใน repository ใหม่ |
 | `SSIH-RUN-002` | Implemented: capability, command, action, event และ receipt v1 contracts พร้อม TS/Rust fixtures |
 | `SSIH-RUN-003` | Implemented in code and dev schema: device-key enrollment, tenant profile, keyring credential, revoke; enrollment SQL create/lookup smoke passed with rollback; live API integration remains open |
-| `SSIH-RUN-004` | Implemented and applied: canonical `worker_jobs`/outbox adapter, attempt binding และ fencing; canonical job/event transaction acceptance remains open |
+| `SSIH-RUN-004` | Implemented in DB adapter: admission, idempotent replay and job-event ACK/fencing transaction behavior passed rollback-only smoke; canonical Worker lease issuance and dispatch remain open |
 | `SSIH-RUN-005` | Partial: WSS presence, HTTPS credential/event sync และ durable journal; command delivery/ACK acceptance remains gated |
 | `SSIH-RUN-006` | Partial: consent-gated Linux X11 active-window observation; privacy/platform acceptance remains open |
 | `SSIH-RUN-007` | Foundation only: journal has idempotent claim, freshness and unknown-outcome primitives; not connected to command dispatch |
@@ -780,8 +780,9 @@ Job admission writes the canonical `worker_jobs`, attempt, initial canonical eve
 ### Acceptance evidence and remaining gates
 
 - Focused route/contract tests, Rust protocol/core/platform tests, Tauri compile and Wrangler dry-run build are required before integration; exact results are recorded in the implementation handoff.
-- Development migrations `0001`–`0003` are applied and ledger-verified on `modular-debian-dev` / `smartspec`. The local migration runner accepted the standard authority only through explicit dev-target, loopback and superuser/DDL preflight; the Worker Core role still has no DDL authority. Enrollment create/lookup passed in a rolled-back transaction.
-- No user action command is accepted over WSS. Canonical job outbox dispatch, lease/fencing acceptance, action grant issuance, canonical event ACK integration, artifact grant/upload and Mission Control receipt presentation remain gated.
+- Development migrations `0001`–`0004` are applied and ledger-verified on `modular-debian-dev` / `smartspec`. The local migration runner accepted the standard authority only through explicit dev-target, loopback and superuser/DDL preflight; the Worker Core role still has no DDL authority.
+- `apps/saas-core/scripts/smoke-smartsihub-runner-db.mjs --target modular-debian-dev --rollback-only` passed enrollment approval/exchange, capability update, canonical job/attempt/quarantined outbox admission, idempotent replay, job-event ACK with a synthetic matching lease, exact duplicate, changed-payload conflict, malformed event rejection and stale-fence rejection; it verified the entire fixture rolled back. This does not prove an integrated lease issuer or live HTTP ACK.
+- No user action command is accepted over WSS. There is no canonical Worker lease/fencing issuer or command dispatcher; action grant issuance, artifact grant/upload and Mission Control receipt presentation remain gated.
 - Linux X11 image capture is on-demand and memory-only. Local/global stop closes WSS, clears observation consent, and requires explicit re-consent plus Resume; keypress releases held modifiers after stop/errors. The local action adapter is not connected to job dispatch, and physical hotkey/input release behavior remains unverified. Wayland, Windows and macOS capabilities remain unavailable.
 - The code is not deployed to `aimarkethubs.com` or `smartsihub.com`; the production domain and release authority remain untouched.
 
