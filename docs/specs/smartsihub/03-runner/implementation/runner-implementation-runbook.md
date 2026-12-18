@@ -6,6 +6,7 @@ This runbook covers development operations for `SSIH-SPEC-001`. It does not auth
 
 - Core enrollment, tenant approval, device proof, credential rotation, capability, heartbeat, event, profile revocation and quarantined job admission routes are present under `apps/saas-core/src/smartsihubRunner/`.
 - Tauri stores signing keys and credentials in the OS keyring only. Linux X11 active-window preview is on-demand and opt-in. `Ctrl+Alt+Shift+F12` and the local Stop button stop the Runner, revoke observation consent and close WSS; Resume requires fresh consent. Modifier release is handled after stop and input errors. Physical shortcut/release behavior has not been verified on an X11 desktop. The input adapter is not advertised as a capability.
+- Before reading pixels, X11 capture requires window identity/title metadata, blocks common Incognito/InPrivate/private-title markers and known password-manager WM_CLASS values, and applies the user's local WM_CLASS blocklist. Use **ตรวจสอบ WM_CLASS ของแอปที่กำลังใช้งาน** then **เพิ่มแอปนี้ในรายการห้ามจับภาพ** to populate it. Settings stay in the Runner app-data directory; they are not sent to the Control Plane. Changing the blocklist clears local observation and one-shot artifact-upload consent. Missing privacy metadata blocks capture. This cannot detect password fields inside an otherwise allowed window or private modes whose application title does not disclose them.
 - Credential rotation persists a pending marker in the OS keyring before the request. The previous credential remains acceptable only until its original expiry (normally at most two minutes after rotation starts) so a lost response can be retried with device proof.
 - WSS establishes authenticated presence and delivers only `screen.observe` through the canonical lease issuer and Runner Control Durable Object. Other action types remain rejected. Live `aimarkethubs.com` runtime integration has not been verified.
 - Core risk policy assigns reversible actions an exact owner/admin grant and treats click/type/keypress as destructive, requiring local confirmation. The grant factory hashes the canonical action envelope and binds the grant to the action/tenant/job/attempt/runner/session/generation and expiry. It is not yet connected to an authenticated proposal/approval route or native confirmation overlay; non-observe dispatch remains closed.
@@ -25,6 +26,8 @@ corepack pnpm@10.4.1 --filter @smartaihub/saas-core exec vitest run src/smartsih
 corepack pnpm@10.4.1 --filter @smartaihub/saas-shell exec vitest run src/pages/RunnerControlPage.test.tsx src/pages/MissionControlLivePage.test.tsx
 cargo fmt --all -- --check
 cargo test -p smartsihub-runner-protocol -p smartsihub-runner-core -p smartsihub-runner-platform
+cargo test -p smartsihub-runner-platform -p smartsihub-runner
+node --check apps/smartsihub-runner/ui/runner.js
 cargo test --manifest-path apps/smartsihub-runner/src-tauri/Cargo.toml receipt_tests::queues_a_stable_receipt_after_action_outcome_and_before_session_close
 cargo test --manifest-path apps/smartsihub-runner/src-tauri/Cargo.toml receipt_tests::artifact_upload_consent_is_single_use_and_expires_at_its_deadline
 cargo check -p smartsihub-runner
@@ -80,7 +83,7 @@ Do not use the legacy `/api/runners/*` endpoints, legacy credentials, or `smarta
 
 ## Acceptance gates before enabling actions
 
-The control plane's observe-only path has migration, tenant-isolation, lease/fencing, durable event, artifact checksum and receipt projection coverage. Mission Control includes owner/admin-only preview and read-only playback/browsing of saved PNG/JPEG frames. The conservative risk classifier and exact-action grant factory are implemented, but their proposal/approval API and native local confirmation are still open. The desktop still needs physical X11 tests for privacy/focus behavior, global stop and input release before input capabilities can be advertised. Signed updates and live aimarkethubs integration remain open. Artifact producer and owner/admin approval panel are implemented.
+The control plane's observe-only path has migration, tenant-isolation, lease/fencing, durable event, artifact checksum and receipt projection coverage. Mission Control includes owner/admin-only preview and read-only playback/browsing of saved PNG/JPEG frames. The conservative risk classifier and exact-action grant factory are implemented, but their proposal/approval API and native local confirmation are still open. Metadata-based private-window and local WM_CLASS blocking are implemented, but the desktop still needs physical X11 tests for actual privacy/focus behavior, global stop and input release before input capabilities can be advertised. Signed updates and live aimarkethubs integration remain open. Artifact producer and owner/admin approval panel are implemented.
 
 ## Legacy Boundary
 
