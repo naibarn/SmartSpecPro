@@ -424,6 +424,9 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
       systemPrompt: `${loadSpeakerVisualAttributionSkill()}\n\nACTIVE MODE: marketplace_cast_portrait. Follow the Marketplace cast portrait mode rules. The exact Name: line entries below link approved dialogue labels to the supplied cast portrait labeled for each speaker. Use visual face/appearance identity only to link each portrait to one detected person in the current frame. Never assign by dialogue order, sentence meaning, gaze, mouth pose, or screen position. Do not infer which person is actively speaking from a still frame. Abstain if any speaker does not have one clear visual match.\n\nSTRICT RESPONSE CONTRACT: Return one JSON object only: {"speakers":[{"speaker_label":"exact supplied label","candidates":[{"person_id":"exact supplied detected-person ID","identity_confidence":0.0,"evidence":"short visual identity reason"}]}]}. Include each supplied speaker label once. Return no candidate when uncertain.`,
       userPromptText: JSON.stringify({
         mode: "marketplace_cast_portrait",
+        matching_priority: "visible_gender_and_face_identity",
+        caution:
+          "If a supplied cast portrait and detected person visibly differ in gender presentation, do not match them even when clothing, position, dialogue order, or scene context appears plausible. Gender presentation is a strong exclusion clue, while a match still requires face or stable appearance similarity.",
         shot_number: input.shotId,
         approved_dialogue: dialogue,
         detected_people: input.people.map(person => ({

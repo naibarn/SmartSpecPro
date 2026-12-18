@@ -54,6 +54,18 @@ describe("Marketplace Auto Review video prompt identity and consistency", () => 
     ).toBeNull();
   });
 
+  it("requires portrait identity evidence instead of relying on people order", () => {
+    // A woman and a man can both be detected correctly while the image model
+    // still swaps their IDs. Multi-person shots must go through portrait
+    // attribution and abstain when that evidence is not decisive.
+    expect(
+      resolveUnambiguousSingleSpeakerBinding(
+        ["Female lead", "Male lead"],
+        [{ id: "person-1" }, { id: "person-2" }]
+      )
+    ).toBeNull();
+  });
+
   it("uses detected person ID and appearance without viewer-side labels", () => {
     const prompt = videoPrompt();
 
@@ -87,7 +99,9 @@ describe("Marketplace Auto Review video prompt identity and consistency", () => 
 
   it("rejects simultaneous opposing camera directions", () => {
     expect(isMarketplaceAutoReviewVideoPromptComplete({
-      value: videoPrompt("Move in and pull back simultaneously while Ann speaks."),
+      value: videoPrompt(
+        "The camera moves in and pulls back simultaneously while Ann speaks."
+      ),
       approvedDialogue: "Ann: Hello there.",
       detectedPersonIds: ["person-1"],
       derivedDialogueTurns: turns,
