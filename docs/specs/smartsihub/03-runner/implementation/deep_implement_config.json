@@ -31,9 +31,9 @@
     "section-03-rust-execution-core": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-      "next_action": "Connect the exact-action grant factory to authenticated proposals/owner approval and a native local confirmation overlay; keep non-observe commands rejected.",
+      "next_action": "Connect exact-action grant creation to authenticated proposals/owner approval and a native local confirmation overlay; keep non-observe commands rejected.",
       "checkpoint_sha": "6ccc785a11c5885f5a3cbc293394bf7b5c87e0e3",
-      "merged_main_sha": "6ccc785a11c5885f5a3cbc293394bf7b5c87e0e3"
+      "merged_main_sha": "9946f132ec9566d4f0bbb26216e2914936531998"
     },
     "section-04-desktop-platform-adapter": {
       "status": "checkpointed",
@@ -59,13 +59,13 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-17T23:44:17.877342+00:00",
-  "generation": 43,
-  "updated_at": "2026-12-18T12:37:45.586272+00:00",
+  "generation": 44,
+  "updated_at": "2026-12-18T12:41:29.835578+00:00",
   "progress": {
     "active_section": "section-03-rust-execution-core",
-    "next_action": "Connect the exact-action grant factory to authenticated proposals/owner approval and a native local confirmation overlay; keep non-observe commands rejected.",
+    "next_action": "Connect exact-action grant creation to authenticated proposals/owner approval and a native local confirmation overlay; keep non-observe commands rejected.",
     "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-    "merged_main_sha": "6ccc785a11c5885f5a3cbc293394bf7b5c87e0e3",
+    "merged_main_sha": "9946f132ec9566d4f0bbb26216e2914936531998",
     "gaps": [
       "Physical X11 privacy/focus, global stop and held-input release acceptance is outstanding; keep input actions unavailable.",
       "Live aimarkethubs Worker/DO runtime integration is unverified.",

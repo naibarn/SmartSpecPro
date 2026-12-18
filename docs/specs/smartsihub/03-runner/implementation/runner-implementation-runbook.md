@@ -26,6 +26,7 @@ corepack pnpm@10.4.1 --filter @smartaihub/saas-shell exec vitest run src/pages/R
 cargo fmt --all -- --check
 cargo test -p smartsihub-runner-protocol -p smartsihub-runner-core -p smartsihub-runner-platform
 cargo test --manifest-path apps/smartsihub-runner/src-tauri/Cargo.toml receipt_tests::queues_a_stable_receipt_after_action_outcome_and_before_session_close
+cargo test --manifest-path apps/smartsihub-runner/src-tauri/Cargo.toml receipt_tests::artifact_upload_consent_is_single_use_and_expires_at_its_deadline
 cargo check -p smartsihub-runner
 corepack pnpm@10.4.1 --filter @smartaihub/saas-core build
 ```
