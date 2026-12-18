@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { putMarketplaceShotMediaToR2 } from "@/lib/marketplaceShotMediaUpload";
 import {
@@ -242,8 +243,9 @@ export function StagedCheckpointReviewSurface(props: {
         typeof promptRequest.shotId === "number"
           ? `ส่งงานสร้าง Prompt ${promptRequest.stage === "image" ? "ภาพ" : "วิดีโอ"}ช็อตที่ ${promptRequest.shotId} เข้า Worker แล้ว — สถานะจะอัปเดตอัตโนมัติ`
           : targets?.length && targets.every(item => item.promptOnly)
-            ? `ส่งงานสร้าง Prompt ${targets.length} ช็อตเข้า Worker แล้ว — สถานะจะอัปเดตอัตโนมัติ`
+            ? `รับงานสร้าง Prompt ${targets[0].stage === "image" ? "ภาพ" : "วิดีโอ"}ครบ ${targets.length} ช็อตแล้ว — กำลังทำงานใน Worker และผลจะอัปเดตอัตโนมัติ`
             : null;
+      if (queuedPromptNotice) toast.success(queuedPromptNotice);
       setActionNotice(
         target && !target.promptOnly
           ? `ส่งงานสร้าง${target.stage === "image" ? "ภาพ" : "วิดีโอ"}ช็อตที่ ${target.shotId} เข้า Worker แล้ว — สถานะจะอัปเดตอัตโนมัติ`

@@ -2,6 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AUTO_STORYBOARD_OVERRIDES_STORAGE_KEY } from "@/lib/marketplaceCaptureAutoReviewPreferences";
 
+const { mockToastSuccess } = vi.hoisted(() => ({ mockToastSuccess: vi.fn() }));
+vi.mock("sonner", () => ({
+  toast: { success: (...args: unknown[]) => mockToastSuccess(...args) },
+}));
+
 // Regression coverage for increment 5 of the "remove per-item approval
 // gates" change: the old "approve all images"/"approve all videos" bulk
 // buttons fired a synchronous `.forEach(cp => props.onApprove(...))` over
@@ -72,6 +77,9 @@ let capturedRetryMutationOptions: {
 } | null = null;
 
 let capturedRedraftMutationOptions: {
+  onSuccess?: (result: unknown, variables: unknown) => Promise<void>;
+} | null = null;
+let capturedBulkMutationOptions: {
   onSuccess?: (result: unknown, variables: unknown) => Promise<void>;
 } | null = null;
 
@@ -232,11 +240,16 @@ vi.mock("@/lib/trpc", () => ({
         }),
       },
       startStagedAutoReviewBulkGeneration: {
-        useMutation: () => ({
-          mutate: mockBulkGenerateMutate,
-          mutateAsync: vi.fn().mockResolvedValue({ status: "queued" }),
-          isPending: false,
-        }),
+        useMutation: (options?: {
+          onSuccess?: (result: unknown, variables: unknown) => Promise<void>;
+        }) => {
+          capturedBulkMutationOptions = options ?? null;
+          return {
+            mutate: mockBulkGenerateMutate,
+            mutateAsync: vi.fn().mockResolvedValue({ status: "queued" }),
+            isPending: false,
+          };
+        },
       },
       editStagedAutoReviewAudioPlan: { useMutation: () => genericMutation() },
       editStagedAutoReviewFinalAssembly: {
@@ -700,6 +713,23 @@ describe("StagedCheckpointReviewSurface — per-shot pipeline buttons wiring", (
     expect(mockBulkGenerateMutate).not.toHaveBeenCalled();
     expect(mockRetryMutate).not.toHaveBeenCalled();
     expect(mockRetryMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it("shows clear success feedback when a bulk video-prompt job is queued", async () => {
+    render(<StagedCheckpointReviewSurface runId="run-1" />);
+
+    expect(capturedBulkMutationOptions?.onSuccess).toBeTypeOf("function");
+    await capturedBulkMutationOptions!.onSuccess!({ status: "queued" }, {
+      targets: Array.from({ length: 4 }, (_, index) => ({
+        shotId: index + 1,
+        stage: "video",
+        promptOnly: true,
+      })),
+    });
+
+    expect(mockToastSuccess).toHaveBeenCalledWith(
+      "รับงานสร้าง Prompt วิดีโอครบ 4 ช็อตแล้ว — กำลังทำงานใน Worker และผลจะอัปเดตอัตโนมัติ"
+    );
   });
 
   it("uses and remembers the selected story LLM when generating a shot prompt", () => {
