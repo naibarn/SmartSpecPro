@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { DrizzleDB } from "../../db";
 import {
   FACEBOOK_PAGE_POST_MAX_GAP_MS,
+  FACEBOOK_PAGE_POST_MIN_LEAD_MS,
   FACEBOOK_PAGE_POST_MIN_GAP_MS,
   facebookPagePostGapMs,
   moveFacebookScheduleAfterCollisions,
   recommendFacebookPageScheduledAt,
+  resolveFacebookPageScheduledAt,
 } from "../facebookPageSchedule";
 
 describe("moveFacebookScheduleAfterCollisions", () => {
@@ -61,10 +63,59 @@ describe("moveFacebookScheduleAfterCollisions", () => {
       tenantId: "tenant-1",
       pageId: 12,
       requestedAt: at(0),
-    }, gap);
+    }, gap, at(-60));
 
     expect(result.latestScheduledAt).toEqual(at(20));
     expect(result.suggestedAt).toEqual(at(55));
     expect(result.gapMs).toBe(gap);
+    expect(result.minimumAt).toEqual(at(-60 + FACEBOOK_PAGE_POST_MIN_LEAD_MS / 60_000));
+  });
+
+  it("recommends no earlier than 35 minutes after current time even when the requested time is stale", async () => {
+    const query = {
+      from: vi.fn(),
+      where: vi.fn(),
+      orderBy: vi.fn(),
+      limit: vi.fn().mockResolvedValue([]),
+    };
+    query.from.mockReturnValue(query);
+    query.where.mockReturnValue(query);
+    query.orderBy.mockReturnValue(query);
+    const db = { select: vi.fn().mockReturnValue(query) } as unknown as DrizzleDB;
+
+    const result = await recommendFacebookPageScheduledAt(db, {
+      tenantId: "tenant-1",
+      pageId: 12,
+      requestedAt: at(-90),
+    }, gap, at(0));
+
+    expect(result.minimumAt).toEqual(at(35));
+    expect(result.suggestedAt).toEqual(at(35));
+    expect(result.latestScheduledAt).toBeNull();
+  });
+
+  it("never resolves a Facebook schedule earlier than 35 minutes after server time", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(at(0));
+    try {
+      const query = {
+        from: vi.fn(),
+        where: vi.fn(),
+        orderBy: vi.fn().mockResolvedValue([]),
+      };
+      query.from.mockReturnValue(query);
+      query.where.mockReturnValue(query);
+      const db = { select: vi.fn().mockReturnValue(query) } as unknown as DrizzleDB;
+
+      const result = await resolveFacebookPageScheduledAt(db, {
+        tenantId: "tenant-1",
+        pageId: 12,
+        requestedAt: at(-90),
+      });
+
+      expect(result).toEqual(at(35));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

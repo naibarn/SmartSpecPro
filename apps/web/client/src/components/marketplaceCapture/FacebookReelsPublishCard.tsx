@@ -213,6 +213,10 @@ function toLocalDateTimeValue(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function toLocalDateTimeValueCeiling(date: Date): string {
+  return toLocalDateTimeValue(new Date(Math.ceil(date.getTime() / 60_000) * 60_000));
+}
+
 function facebookPostFallback(postId: unknown): string | null {
   if (typeof postId !== "string" || !postId.trim()) return null;
   return `https://www.facebook.com/${encodeURIComponent(postId.trim())}`;
@@ -237,14 +241,11 @@ function ScheduleQueueHint(props: {
   if (!props.isFacebook) {
     return <Text type="supporting" color="secondary">การตั้งเวลา Instagram ใช้คิวของ Instagram แยกจาก Facebook Page</Text>;
   }
-  if (props.isManuallyEdited) {
-    return <Text type="supporting" color="secondary">ระบบจะตรวจคิวของ Facebook Page ซ้ำก่อนบันทึก และเลื่อนเวลาให้อัตโนมัติหากโพสต์ห่างกันไม่ถึงช่วง 35–40 นาที โดยแสดงเวลาจริงในประวัติ</Text>;
-  }
   if (props.isChecking) {
     return <Text type="supporting" color="secondary">กำลังตรวจโพสต์ที่ตั้งเวลาไว้ใน Facebook Page นี้…</Text>;
   }
   if (props.isError) {
-    return <Text type="supporting" color="secondary">ตรวจคิวล่วงหน้าไม่ได้ แต่ระบบจะตรวจคิวซ้ำก่อนบันทึก และจะแจ้งเวลาจริงในประวัติ</Text>;
+    return <Text type="supporting" color="secondary">ตรวจคิวล่าสุดไม่ได้ กรุณารอให้ตรวจสำเร็จ ระบบจะตรวจเวลาปัจจุบันและคิวซ้ำก่อนบันทึก</Text>;
   }
   if (!props.suggestedAt) return null;
 
@@ -253,9 +254,9 @@ function ScheduleQueueHint(props: {
   return (
     <Text type="supporting" color="secondary">
       {latest
-        ? `โพสต์ที่ตั้งเวลาไว้ล่าสุดคือ ${latest} · แนะนำเวลา ${suggested} โดยเว้นจากโพสต์ล่าสุดอย่างน้อย 30 นาที และสุ่มเพิ่ม 5–10 นาที (รวม 35–40 นาที)`
-        : `เพจนี้ยังไม่มีโพสต์ที่ตั้งเวลาไว้ · แนะนำเวลา ${suggested}`}
-      ระบบจะตรวจคิวซ้ำก่อนบันทึก
+        ? `โพสต์ที่ตั้งเวลาไว้ล่าสุดของเพจนี้คือ ${latest} · แนะนำเวลา ${suggested} โดยเว้นอย่างน้อย 35 นาที`
+        : `เพจนี้ยังไม่มีโพสต์ที่ตั้งเวลาไว้ · เวลาแนะนำอย่างน้อย ${suggested}`}
+      {props.isManuallyEdited ? " · เลือกเวลาเอง ระบบกำลังตรวจคิวล่าสุดประกอบด้วย" : ""} ระบบตรวจเวลาปัจจุบันและคิวซ้ำก่อนบันทึก
     </Text>
   );
 }
@@ -298,6 +299,7 @@ export function FacebookReelsPublishCard(props: {
   const [commercialDisclosure, setCommercialDisclosure] = useState("");
   const [scheduleEnabled, setScheduleEnabled] = useState(false);
   const [scheduleAt, setScheduleAt] = useState("");
+  const [scheduleClockNow, setScheduleClockNow] = useState(() => Date.now());
   const [scheduleSuggestionInput, setScheduleSuggestionInput] = useState<{
     pageId: number;
     requestedAt: string;
@@ -309,8 +311,24 @@ export function FacebookReelsPublishCard(props: {
   const [error, setError] = useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
   const [reelDraftOverride, setReelDraftOverride] = useState<{ caption: string; hashtags: string[] } | null>(null);
-  const scheduleMinimumMinutes = format === "reel" ? 30 : 10;
-  const scheduleDefaultLeadMinutes = format === "reel" ? 35 : scheduleMinimumMinutes;
+  const scheduleMinimumMinutes = format === "photo" || reelTargetPlatform === "facebook" ? 35 : 30;
+  const scheduleMinimumAt = new Date(Math.ceil((scheduleClockNow + scheduleMinimumMinutes * 60_000) / 60_000) * 60_000);
+  const scheduleMinimumValue = toLocalDateTimeValue(scheduleMinimumAt);
+  const scheduleDate = scheduleAt ? new Date(scheduleAt) : null;
+  const scheduleIsTooSoon = Boolean(scheduleEnabled && (
+    !scheduleDate || !Number.isFinite(scheduleDate.getTime()) || scheduleDate.getTime() < scheduleMinimumAt.getTime()
+  ));
+  useEffect(() => {
+    if (!scheduleEnabled) return;
+    const refreshNow = () => setScheduleClockNow(Date.now());
+    refreshNow();
+    const timer = window.setInterval(refreshNow, 30_000);
+    window.addEventListener("focus", refreshNow);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshNow);
+    };
+  }, [scheduleEnabled]);
   const readiness = trpc.marketplaceAutoReviewReels.readiness.useQuery({ runId: props.runId }, {
     retry: false,
     refetchInterval: query => /^(FINAL_VIDEO_NOT_READY|PRIVATE_RENDER_ARTIFACT_UNAVAILABLE):/.test(query.state.data?.reason ?? "") ? 5_000 : false,
@@ -521,10 +539,10 @@ export function FacebookReelsPublishCard(props: {
       : { pageId: 1, requestedAt: new Date(0).toISOString() },
     {
       enabled: canRecommendFacebookSchedule &&
-        Boolean(scheduleSuggestionInput && scheduleSuggestionInput.pageId === schedulePageId && !scheduleManuallyEdited),
+        Boolean(scheduleSuggestionInput && scheduleSuggestionInput.pageId === schedulePageId),
       retry: false,
-      staleTime: Infinity,
-      refetchOnWindowFocus: false,
+      staleTime: 0,
+      refetchOnWindowFocus: true,
     },
   );
   const activeScheduleSuggestion = scheduleSuggestionQuery.data && scheduleSuggestionInput &&
@@ -532,6 +550,16 @@ export function FacebookReelsPublishCard(props: {
     scheduleSuggestionQuery.data.requestedAt === scheduleSuggestionInput.requestedAt
     ? scheduleSuggestionQuery.data
     : null;
+  const scheduleIsBeforeQueueSuggestion = Boolean(scheduleEnabled && canRecommendFacebookSchedule && scheduleDate &&
+    activeScheduleSuggestion && Number.isFinite(Date.parse(activeScheduleSuggestion.suggestedAt)) &&
+    scheduleDate.getTime() < Date.parse(activeScheduleSuggestion.suggestedAt));
+  const scheduleQueueCheckPending = Boolean(scheduleEnabled && canRecommendFacebookSchedule && (
+    !activeScheduleSuggestion || scheduleSuggestionQuery.isFetching || scheduleSuggestionQuery.isError
+  ));
+  useEffect(() => {
+    if (!canRecommendFacebookSchedule || !scheduleSuggestionInput) return;
+    void scheduleSuggestionQuery.refetch();
+  }, [reelVideoSource, history.dataUpdatedAt]);
   useEffect(() => {
     const isFacebook = format === "photo" || reelTargetPlatform === "facebook";
     if (!scheduleEnabled || !pageId || !Number.isInteger(schedulePageId) || !isFacebook) {
@@ -540,24 +568,30 @@ export function FacebookReelsPublishCard(props: {
       return;
     }
 
-    const initialValue = scheduleAtRef.current || toLocalDateTimeValue(new Date(Date.now() + scheduleDefaultLeadMinutes * 60_000));
+    const initialValue = scheduleAtRef.current || toLocalDateTimeValueCeiling(new Date(Date.now() + scheduleMinimumMinutes * 60_000));
     const requestedAt = new Date(initialValue);
     if (!Number.isFinite(requestedAt.getTime())) return;
     if (!scheduleAtRef.current) setScheduleAt(initialValue);
-    setScheduleManuallyEdited(false);
     setScheduleSuggestionInput({ pageId: schedulePageId, requestedAt: requestedAt.toISOString(), initialValue });
-  }, [format, pageId, reelTargetPlatform, scheduleDefaultLeadMinutes, scheduleEnabled, scheduleMinimumMinutes, schedulePageId]);
+  }, [format, pageId, reelTargetPlatform, reelVideoSource, scheduleEnabled, scheduleMinimumMinutes, schedulePageId]);
   useEffect(() => {
     const request = scheduleSuggestionInput;
     const result = activeScheduleSuggestion;
     if (!request || !result || scheduleAtRef.current !== request.initialValue || scheduleManuallyEdited) return;
-    const suggestedValue = toLocalDateTimeValue(new Date(result.suggestedAt));
+    const suggestedValue = toLocalDateTimeValueCeiling(new Date(result.suggestedAt));
     if (suggestedValue !== scheduleAtRef.current) setScheduleAt(suggestedValue);
   }, [activeScheduleSuggestion, scheduleManuallyEdited, scheduleSuggestionInput]);
   const updateScheduleAt = (value: string | undefined) => {
     setScheduleAt(value ?? "");
     setScheduleManuallyEdited(Boolean(value));
-    if (value) setScheduleSuggestionInput(null);
+    const requestedAt = value ? new Date(value) : null;
+    if (value && requestedAt && Number.isFinite(requestedAt.getTime()) && canRecommendFacebookSchedule) {
+      setScheduleSuggestionInput({
+        pageId: schedulePageId,
+        requestedAt: requestedAt.toISOString(),
+        initialValue: value,
+      });
+    }
   };
   const useSeriesPage = reelTargetPlatform === "facebook" && Boolean(pageId && !overridePageId && preference?.seriesPageId);
   const pageDescription = reelTargetPlatform === "instagram"
@@ -727,6 +761,18 @@ export function FacebookReelsPublishCard(props: {
   );
 
   const publishSelectedPhoto = () => {
+    if (scheduleQueueCheckPending) {
+      setError("ยังตรวจคิวของ Facebook Page ไม่เสร็จ กรุณารอสักครู่หรือลองตรวจใหม่");
+      return;
+    }
+    if (scheduleIsTooSoon) {
+      setError(`กรุณาเลือกเวลาอย่างน้อย ${scheduleMinimumMinutes} นาทีจากเวลาปัจจุบัน`);
+      return;
+    }
+    if (scheduleIsBeforeQueueSuggestion) {
+      setError("เวลาที่เลือกอยู่ก่อนคิวโพสต์ล่าสุด กรุณาเลือกเวลาแนะนำหรือหลังจากนั้น");
+      return;
+    }
     if (!photoCanPublish || (scheduleEnabled && (!scheduleAt || photoAffiliateMode === "manual_native"))) return;
     publishPhoto.mutate({
       runId: props.runId,
@@ -857,14 +903,23 @@ export function FacebookReelsPublishCard(props: {
             {photoHasNoProduct ? <Text type="supporting" color="secondary">งานนี้ไม่มีสินค้า ระบบจึงเลือกโพสต์โดยไม่ใส่ Affiliate link ให้อัตโนมัติ</Text> : (photoIsProductInspired || photoIsTipsKnowledge) && !photoReadiness.data?.hasAffiliateLink ? <Text type="supporting" color="secondary">โพสต์โหมดนี้ได้แม้ไม่มี Affiliate Link; ระบบจะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate</Text> : null}
             {photoAffiliateMode === "first_comment" && selectedPhotoPage?.firstCommentReady ? <Text type="supporting" color="secondary">หลังเผยแพร่ภาพแล้ว ระบบจะรอให้ Facebook ประมวลผลเสร็จและสถานะคงที่ก่อน จึงส่ง Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
             {photoAffiliateMode === "first_comment" && selectedPhotoPage && !selectedPhotoPage.firstCommentReady ? <Banner title="ยังส่ง Affiliate Link ในคอมเมนต์อัตโนมัติไม่ได้" collapsible={false}><Text>ภาพยังเผยแพร่ได้ แต่ Facebook Page นี้ต้องมีสิทธิ์ pages_manage_engagement ก่อน ระบบจึงจะส่งลิงก์เป็นความคิดเห็นแรกได้ หลังโพสต์สำเร็จจะมีปุ่มให้ยืนยันส่งอีกครั้ง</Text></Banner> : null}
-            <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />
+            <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={enabled => {
+              setScheduleEnabled(enabled);
+              if (enabled) {
+                setScheduleClockNow(Date.now());
+                setScheduleAt(toLocalDateTimeValueCeiling(new Date(Date.now() + scheduleMinimumMinutes * 60_000)));
+                setScheduleManuallyEdited(false);
+              }
+            }} />
             {scheduleEnabled ? <VStack gap={1}>
-              <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={updateScheduleAt} min={toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000))} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
+              <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={updateScheduleAt} min={scheduleMinimumValue} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
               <Text type="supporting" color="secondary">ตั้งเวลาได้ล่วงหน้า {scheduleMinimumMinutes} นาทีถึง 30 วัน ตามเขตเวลาของเครื่องนี้</Text>
+              {scheduleIsTooSoon ? <Text type="supporting" color="secondary">เวลาที่เลือกใกล้หรือผ่านเวลาปัจจุบันเกินไป กรุณาเลือกเวลาใหม่ ระบบจะตรวจซ้ำก่อนบันทึก</Text> : null}
+              {scheduleIsBeforeQueueSuggestion ? <Text type="supporting" color="secondary">เวลาที่เลือกชนกับคิวโพสต์ล่าสุด กรุณาเลือกเวลาแนะนำหรือหลังจากนั้น</Text> : null}
               <ScheduleQueueHint
                 isFacebook={format === "photo" || reelTargetPlatform === "facebook"}
                 isChecking={scheduleSuggestionQuery.isFetching && !activeScheduleSuggestion}
-                isError={scheduleSuggestionQuery.isError && !activeScheduleSuggestion}
+                isError={scheduleSuggestionQuery.isError}
                 isManuallyEdited={scheduleManuallyEdited}
                 latestScheduledAt={activeScheduleSuggestion?.latestScheduledAt ?? null}
                 suggestedAt={activeScheduleSuggestion?.suggestedAt ?? null}
@@ -879,7 +934,7 @@ export function FacebookReelsPublishCard(props: {
             {error ? <Banner title="ส่งงานไม่สำเร็จ" collapsible={false}><Text>{error}</Text></Banner> : null}
             <HStack hAlign="end">
               <Button label="บันทึกฉบับร่าง Photo Post" variant="secondary" isLoading={savePhotoDraft.isPending} isDisabled={!caption.trim() || invalidHashtags} onClick={savePhotoUnpublishedDraft} />
-              <Button label={photoAffiliateMode === "manual_native" ? "เตรียมข้อความและภาพสำหรับติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Photo Post" : "เผยแพร่ Photo Post"} variant="primary" isLoading={publishPhoto.isPending} isDisabled={!photoCanPublish || (scheduleEnabled && (!scheduleAt || photoAffiliateMode === "manual_native"))} onClick={publishSelectedPhoto} />
+          <Button label={photoAffiliateMode === "manual_native" ? "เตรียมข้อความและภาพสำหรับติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Photo Post" : "เผยแพร่ Photo Post"} variant="primary" isLoading={publishPhoto.isPending} isDisabled={!photoCanPublish || (scheduleEnabled && (!scheduleAt || scheduleIsTooSoon || scheduleIsBeforeQueueSuggestion || scheduleQueueCheckPending || photoAffiliateMode === "manual_native"))} onClick={publishSelectedPhoto} />
             </HStack>
             <Heading level={4}>สถานะและประวัติ Photo Post</Heading>
             {photoHistory.isLoading ? <Text>กำลังโหลดประวัติ</Text> : null}
@@ -929,6 +984,18 @@ export function FacebookReelsPublishCard(props: {
   }
 
   const submit = () => {
+    if (scheduleQueueCheckPending) {
+      setError("ยังตรวจคิวของ Facebook Page ไม่เสร็จ กรุณารอสักครู่หรือลองตรวจใหม่");
+      return;
+    }
+    if (scheduleIsTooSoon) {
+      setError(`กรุณาเลือกเวลาอย่างน้อย ${scheduleMinimumMinutes} นาทีจากเวลาปัจจุบัน`);
+      return;
+    }
+    if (scheduleIsBeforeQueueSuggestion) {
+      setError("เวลาที่เลือกอยู่ก่อนคิวโพสต์ล่าสุด กรุณาเลือกเวลาแนะนำหรือหลังจากนั้น");
+      return;
+    }
     if ((!canPublish && !canPrepareManualHandoff) || (scheduleEnabled && (!scheduleAt || reelAffiliateMode === "manual_native"))) return;
     publish.mutate({
       runId: props.runId,
@@ -1284,14 +1351,23 @@ export function FacebookReelsPublishCard(props: {
         {reelHasNoProduct ? <Text type="supporting" color="secondary">งานนี้ไม่มีสินค้า ระบบจึงเลือกโพสต์โดยไม่ใส่ Affiliate link ให้อัตโนมัติ</Text> : (reelIsProductInspired || reelIsTipsKnowledge) && !readiness.data?.hasAffiliateLink ? <Text type="supporting" color="secondary">โพสต์โหมดนี้ได้แม้ไม่มี Affiliate Link; ระบบจะไม่แนบ URL และไม่สร้างคอมเมนต์ Affiliate</Text> : null}
         {reelAffiliateMode === "first_comment" && selectedPage?.firstCommentReady ? <Text type="supporting" color="secondary">หลังเผยแพร่ Reel แล้ว ระบบจะรอให้ Facebook ประมวลผลเสร็จและสถานะคงที่ก่อน จึงส่ง Affiliate Link เป็นความคิดเห็นแรกให้อัตโนมัติ</Text> : null}
         {reelAffiliateMode === "first_comment" && selectedPage && !selectedPage.firstCommentReady ? <Text type="supporting" color="secondary">Reel ยังเผยแพร่ได้ และระบบจะแยกสถานะการส่ง Affiliate Link ออกจากสถานะวิดีโอ</Text> : null}
-        <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={setScheduleEnabled} />
+        <CheckboxInput label="ตั้งเวลาโพสต์" value={scheduleEnabled} onChange={enabled => {
+          setScheduleEnabled(enabled);
+          if (enabled) {
+            setScheduleClockNow(Date.now());
+            setScheduleAt(toLocalDateTimeValueCeiling(new Date(Date.now() + scheduleMinimumMinutes * 60_000)));
+            setScheduleManuallyEdited(false);
+          }
+        }} />
         {scheduleEnabled ? <VStack gap={1}>
-          <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={updateScheduleAt} min={toLocalDateTimeValue(new Date(Date.now() + scheduleMinimumMinutes * 60_000))} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
+          <DateTimeInput label="วันและเวลาเผยแพร่" value={scheduleAt || undefined} onChange={updateScheduleAt} min={scheduleMinimumValue} max={toLocalDateTimeValue(new Date(Date.now() + 30 * 24 * 60 * 60_000))} hourFormat="24h" />
           <Text type="supporting" color="secondary">ตั้งเวลาได้ล่วงหน้า {scheduleMinimumMinutes} นาทีถึง 30 วัน ตามเขตเวลาของเครื่องนี้</Text>
+          {scheduleIsTooSoon ? <Text type="supporting" color="secondary">เวลาที่เลือกใกล้หรือผ่านเวลาปัจจุบันเกินไป กรุณาเลือกเวลาใหม่ ระบบจะตรวจซ้ำก่อนบันทึก</Text> : null}
+          {scheduleIsBeforeQueueSuggestion ? <Text type="supporting" color="secondary">เวลาที่เลือกชนกับคิวโพสต์ล่าสุด กรุณาเลือกเวลาแนะนำหรือหลังจากนั้น</Text> : null}
           <ScheduleQueueHint
             isFacebook={format === "photo" || reelTargetPlatform === "facebook"}
             isChecking={scheduleSuggestionQuery.isFetching && !activeScheduleSuggestion}
-            isError={scheduleSuggestionQuery.isError && !activeScheduleSuggestion}
+            isError={scheduleSuggestionQuery.isError}
             isManuallyEdited={scheduleManuallyEdited}
             latestScheduledAt={activeScheduleSuggestion?.latestScheduledAt ?? null}
             suggestedAt={activeScheduleSuggestion?.suggestedAt ?? null}
@@ -1331,7 +1407,7 @@ export function FacebookReelsPublishCard(props: {
         ) : null}
         <HStack hAlign="end">
           <Button label="บันทึกฉบับร่าง Reel" variant="secondary" isLoading={saveReelDraft.isPending} isDisabled={!caption.trim() || invalidHashtags} onClick={saveReelUnpublishedDraft} />
-          <Button label={selectedSourceAlreadyPublished ? "เผยแพร่แล้ว" : activePublication ? selectedSourceStatus : reelAffiliateMode === "manual_native" ? "เตรียมส่งต่อให้ติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Reel" : "เผยแพร่ Reel"} variant="primary" isLoading={publish.isPending} isDisabled={(!canPublish && !canPrepareManualHandoff) || (scheduleEnabled && (!scheduleAt || reelAffiliateMode === "manual_native"))} onClick={submit} />
+          <Button label={selectedSourceAlreadyPublished ? "เผยแพร่แล้ว" : activePublication ? selectedSourceStatus : reelAffiliateMode === "manual_native" ? "เตรียมส่งต่อให้ติดแท็กใน Facebook" : scheduleEnabled ? "ตั้งเวลา Reel" : "เผยแพร่ Reel"} variant="primary" isLoading={publish.isPending} isDisabled={(!canPublish && !canPrepareManualHandoff) || (scheduleEnabled && (!scheduleAt || scheduleIsTooSoon || scheduleIsBeforeQueueSuggestion || scheduleQueueCheckPending || reelAffiliateMode === "manual_native"))} onClick={submit} />
         </HStack>
         <Heading level={4}>สถานะและประวัติการเผยแพร่</Heading>
         {history.isLoading ? <Text>กำลังโหลดประวัติ</Text> : null}

@@ -43,7 +43,19 @@ const mocks = vi.hoisted(() => ({
     hasAffiliateLink: true,
   } as any,
   photoHistory: [] as any[],
-  scheduleRecommendationQuery: vi.fn((_input: any) => ({ data: null, isFetching: false, isError: false })),
+  scheduleRefetch: vi.fn(),
+  scheduleRecommendationQuery: vi.fn((input: any) => ({
+    data: input.pageId > 1 ? {
+      pageId: input.pageId,
+      requestedAt: input.requestedAt,
+      suggestedAt: input.requestedAt,
+      latestScheduledAt: null,
+      minGapMinutes: 35,
+    } : null,
+    isFetching: false,
+    isError: false,
+    refetch: mocks.scheduleRefetch,
+  })),
 }));
 
 vi.mock("@/lib/trpc", () => ({
@@ -95,7 +107,7 @@ vi.mock("@astryxdesign/core/Collapsible", async () => {
   } };
 });
 vi.mock("@astryxdesign/core/CheckboxInput", () => ({ CheckboxInput: ({ label, value, onChange }: any) => <label><input type="checkbox" checked={value} onChange={event => onChange(event.target.checked)} />{label}</label> }));
-vi.mock("@astryxdesign/core/DateTimeInput", () => ({ DateTimeInput: ({ label, value, onChange }: any) => <label>{label}<input type="datetime-local" value={value ?? ""} onChange={event => onChange(event.target.value)} /></label> }));
+vi.mock("@astryxdesign/core/DateTimeInput", () => ({ DateTimeInput: ({ label, value, min, onChange }: any) => <label>{label}<input type="datetime-local" value={value ?? ""} min={min} onChange={event => onChange(event.target.value)} /></label> }));
 vi.mock("@astryxdesign/core/Heading", () => ({ Heading: ({ children }: any) => <h3>{children}</h3> }));
 vi.mock("@astryxdesign/core/HStack", () => ({ HStack: ({ children }: any) => <section>{children}</section> }));
 vi.mock("@astryxdesign/core/Link", () => ({ Link: ({ children, href }: any) => <a href={href}>{children}</a> }));
@@ -123,10 +135,26 @@ function toLocalDateTimeValueForTest(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+function toLocalDateTimeValueCeilingForTest(date: Date): string {
+  return toLocalDateTimeValueForTest(new Date(Math.ceil(date.getTime() / 60_000) * 60_000));
+}
+
 describe("FacebookReelsPublishCard", () => {
   beforeEach(() => {
     mocks.scheduleRecommendationQuery.mockReset();
-    mocks.scheduleRecommendationQuery.mockImplementation(() => ({ data: null, isFetching: false, isError: false }));
+    mocks.scheduleRefetch.mockReset();
+    mocks.scheduleRecommendationQuery.mockImplementation((input: any) => ({
+      data: input.pageId > 1 ? {
+        pageId: input.pageId,
+        requestedAt: input.requestedAt,
+        suggestedAt: input.requestedAt,
+        latestScheduledAt: null,
+        minGapMinutes: 35,
+      } : null,
+      isFetching: false,
+      isError: false,
+      refetch: mocks.scheduleRefetch,
+    }));
     mocks.mutate.mockReset();
     mocks.compositionQueryOptions = null;
     mocks.advanceRun.mockReset();
@@ -481,6 +509,7 @@ describe("FacebookReelsPublishCard", () => {
       },
       isFetching: false,
       isError: false,
+      refetch: mocks.scheduleRefetch,
     }));
 
     render(<FacebookReelsPublishCard runId="run-1" />);
@@ -494,8 +523,56 @@ describe("FacebookReelsPublishCard", () => {
         .map(call => call[0])
         .find((value: any) => value.pageId === 12 && value.requestedAt !== new Date(0).toISOString()) as any;
       expect(request).toBeTruthy();
-      expect(input.value).toBe(toLocalDateTimeValueForTest(new Date(new Date(request.requestedAt).getTime() + 35 * 60_000)));
+      expect(input.value).toBe(toLocalDateTimeValueCeilingForTest(new Date(new Date(request.requestedAt).getTime() + 35 * 60_000)));
     });
+  });
+
+  it("rechecks the Facebook Page queue after switching from the combined Reel to split-screen", async () => {
+    const latestSchedule = new Date(Date.now() + 2 * 60 * 60_000).toISOString();
+    mocks.scheduleRecommendationQuery.mockImplementation((input: any) => ({
+      data: input.pageId > 1 ? {
+        pageId: input.pageId,
+        requestedAt: input.requestedAt,
+        suggestedAt: new Date(Math.max(new Date(input.requestedAt).getTime(), new Date(latestSchedule).getTime() + 35 * 60_000)).toISOString(),
+        latestScheduledAt: latestSchedule,
+        minGapMinutes: 35,
+      } : null,
+      isFetching: false,
+      isError: false,
+      refetch: mocks.scheduleRefetch,
+    }));
+    mocks.history = [{
+      id: 1,
+      pageId: 12,
+      targetPlatform: "facebook",
+      videoSource: "original",
+      status: "scheduled",
+      scheduledAt: latestSchedule,
+    }];
+
+    render(<FacebookReelsPublishCard runId="run-1" />);
+    fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
+    fireEvent.click(screen.getByLabelText("ตั้งเวลาโพสต์"));
+    await waitFor(() => expect(screen.getByText(/โพสต์ที่ตั้งเวลาไว้ล่าสุด/)).toBeInTheDocument());
+
+    mocks.scheduleRefetch.mockClear();
+    fireEvent.click(screen.getByRole("radio", { name: "วิดีโอแบบแบ่งจอ 1:1" }));
+
+    await waitFor(() => expect(mocks.scheduleRefetch).toHaveBeenCalled());
+    const latestLabel = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short" }).format(new Date(latestSchedule));
+    expect(screen.getByText(content => content.startsWith(`โพสต์ที่ตั้งเวลาไว้ล่าสุดของเพจนี้คือ ${latestLabel}`))).toBeInTheDocument();
+  });
+
+  it("blocks a scheduled post less than 35 minutes from current time", () => {
+    render(<FacebookReelsPublishCard runId="run-1" />);
+    fireEvent.change(screen.getByLabelText("Facebook Page"), { target: { value: "12" } });
+    fireEvent.click(screen.getByLabelText("ตั้งเวลาโพสต์"));
+    fireEvent.change(screen.getByLabelText("วันและเวลาเผยแพร่"), {
+      target: { value: toLocalDateTimeValueForTest(new Date(Date.now() + 20 * 60_000)) },
+    });
+    expect(screen.getByRole("button", { name: "ตั้งเวลา Reel" })).toBeDisabled();
+    expect(screen.getByText(/เวลาที่เลือกใกล้หรือผ่านเวลาปัจจุบันเกินไป/)).toBeInTheDocument();
+    expect(mocks.mutate).not.toHaveBeenCalled();
   });
 
   it("publishes without an affiliate link when the user selects that option", () => {

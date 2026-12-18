@@ -228,6 +228,17 @@ describe("Auto Review Reel publishing from the final render", () => {
     }));
   });
 
+  it("rejects Facebook Reel schedules less than 35 minutes from server time", async () => {
+    mockPackage();
+    const scheduledAt = new Date(Date.now() + 34 * 60_000).toISOString();
+
+    await expect(startMarketplaceAutoReviewReelsPublish({
+      ...publication,
+      scheduledAt,
+    })).rejects.toThrow("SCHEDULED_AT_TOO_SOON");
+    expect(createControlPlaneJob).not.toHaveBeenCalled();
+  });
+
   it("preserves the manual handoff without a Library item", async () => {
     const { updated } = mockPackage();
     await expect(startMarketplaceAutoReviewReelsPublish({

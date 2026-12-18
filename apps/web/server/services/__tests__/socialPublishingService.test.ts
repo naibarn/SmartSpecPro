@@ -698,7 +698,7 @@ describe("socialPublishingService", () => {
     }));
   });
 
-  it("moves a Facebook post ten minutes after a nearby scheduled post on the same Page", async () => {
+  it("moves a Facebook post 35–40 minutes after a nearby scheduled post on the same Page", async () => {
     const requestedAt = new Date(Date.now() + 60 * 60 * 1000);
     const updateSet = vi.fn(() => ({ where: vi.fn(async () => undefined) }));
     const db = {
@@ -742,9 +742,10 @@ describe("socialPublishingService", () => {
       scheduledAt: requestedAt.toISOString(),
     });
 
-    const actualScheduledAt = new Date(requestedAt.getTime() + 10 * 60 * 1000);
+    const actualScheduledAt = result.scheduledAt!;
+    expect(actualScheduledAt.getTime() - requestedAt.getTime()).toBeGreaterThanOrEqual(35 * 60_000);
+    expect(actualScheduledAt.getTime() - requestedAt.getTime()).toBeLessThanOrEqual(40 * 60_000);
     expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({ scheduledAt: actualScheduledAt }));
-    expect(result.scheduledAt).toEqual(actualScheduledAt);
     expect(mocks.mockAuditLog).toHaveBeenCalledWith(expect.objectContaining({
       metadata: expect.objectContaining({ scheduledAt: actualScheduledAt.toISOString() }),
     }));

@@ -42,7 +42,7 @@ import {
 } from "./instagramReelsPublishGateway";
 import { queueMarketplaceAutoReviewAffiliateCommentAfterPublish } from "./marketplaceAutoReviewAffiliateCommentJob";
 import { buildMarketplaceAutoReviewCreativeAttribution } from "./marketplaceAutoReviewCreativeAttribution";
-import { resolveFacebookPageScheduledAt } from "./facebookPageSchedule";
+import { FACEBOOK_PAGE_POST_MIN_LEAD_MS, resolveFacebookPageScheduledAt } from "./facebookPageSchedule";
 import { MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE } from "./marketplaceAutoReviewReelsJobContract";
 import { assertR2StorageActive, storagePutFromPath, storageStreamFile } from "../storage";
 import { resolveExternalMediaReferenceUrls } from "./mediaGenerationService";
@@ -1364,8 +1364,9 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
   const targetPlatform = input.targetPlatform ?? "facebook";
   const snapshot = publishSnapshotSchema.parse(input.snapshot);
   let scheduledAt = parseMarketplaceAutoReviewScheduledAt(input.scheduledAt);
-  if (scheduledAt && scheduledAt.getTime() < Date.now() + 30 * 60_000) {
-    fail("SCHEDULED_AT_TOO_SOON", "ตั้งเวลา Reel ล่วงหน้าอย่างน้อย 30 นาที เพื่อให้ Facebook รับไฟล์และจัดคิวได้ทัน", "BAD_REQUEST");
+  const minimumLeadMs = targetPlatform === "facebook" ? FACEBOOK_PAGE_POST_MIN_LEAD_MS : 30 * 60_000;
+  if (scheduledAt && scheduledAt.getTime() < Date.now() + minimumLeadMs) {
+    fail("SCHEDULED_AT_TOO_SOON", `ตั้งเวลา ${targetPlatform === "facebook" ? "Facebook Reel" : "Instagram Reel"} ล่วงหน้าอย่างน้อย ${Math.ceil(minimumLeadMs / 60_000)} นาที เพื่อให้ระบบตรวจคิวและจัดส่งได้ทัน`, "BAD_REQUEST");
   }
   const db = await resolveDb();
   const pkg = await loadAuthoritativePackage({
@@ -1412,6 +1413,9 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
       pageId: input.pageId,
       requestedAt: scheduledAt,
     });
+    if (scheduledAt.getTime() < Date.now() + FACEBOOK_PAGE_POST_MIN_LEAD_MS) {
+      fail("SCHEDULED_AT_TOO_SOON", "เวลาที่เลือกใกล้เวลาปัจจุบันเกินไป กรุณาเลือกเวลาใหม่ให้ห่างอย่างน้อย 35 นาที", "BAD_REQUEST");
+    }
   }
   // First-comment permission is checked after publishing; the user's mode selection authorizes the comment.
   if (["description", "first_comment"].includes(affiliateMode) && !pkg.affiliateUrl) fail("AFFILIATE_LINK_MISSING", "No canonical affiliate URL is stored for this product");
@@ -1568,6 +1572,12 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
     aiDisclosure: snapshot.aiGenerated,
     reconciliation: { state: "not_started" },
   };
+  if (
+    scheduledAt && targetPlatform === "facebook" &&
+    scheduledAt.getTime() < Date.now() + FACEBOOK_PAGE_POST_MIN_LEAD_MS
+  ) {
+    fail("SCHEDULED_AT_TOO_SOON", "เวลาที่เลือกใกล้เวลาปัจจุบันเกินไป กรุณาเลือกเวลาใหม่ให้ห่างอย่างน้อย 35 นาที", "BAD_REQUEST");
+  }
   let post: { id: number } | undefined;
   if (existing) {
     [post] = await db.update(socialPosts).set({

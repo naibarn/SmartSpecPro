@@ -80,6 +80,7 @@ export const socialPublishingRouter = router({
         pageId: input.pageId,
         requestedAt: input.requestedAt,
         suggestedAt: recommendation.suggestedAt.toISOString(),
+        minimumAt: recommendation.minimumAt.toISOString(),
         latestScheduledAt: recommendation.latestScheduledAt?.toISOString() ?? null,
         minGapMinutes: Math.floor(recommendation.gapMs / 60_000),
       };

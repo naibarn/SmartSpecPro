@@ -24,7 +24,7 @@ import { buildMarketplaceAutoReviewPublishJobKeys, parseMarketplaceAutoReviewSch
 import { publishFacebookPagePhoto, readFacebookPagePhoto } from "./facebookPhotoPublishGateway";
 import { queueMarketplaceAutoReviewAffiliateCommentAfterPublish } from "./marketplaceAutoReviewAffiliateCommentJob";
 import { buildMarketplaceAutoReviewCreativeAttribution } from "./marketplaceAutoReviewCreativeAttribution";
-import { resolveFacebookPageScheduledAt } from "./facebookPageSchedule";
+import { FACEBOOK_PAGE_POST_MIN_LEAD_MS, resolveFacebookPageScheduledAt } from "./facebookPageSchedule";
 import {
   saveMarketplaceAutoReviewUnpublishedDraft,
 } from "./marketplaceAutoReviewDraftService";
@@ -569,6 +569,9 @@ export async function startMarketplaceAutoReviewPhotoPost(input: {
   ));
   const queueRepair = Boolean(existing && oldState === "queued" && !priorJob && !existingMetadata.publishingWorkerJobId);
   if (existing && !safeRetry && !queueRepair) return { postId: existing.id, status: recoveredQueueStatus ?? oldState, intentHash };
+  if (scheduledAt && scheduledAt.getTime() < Date.now() + FACEBOOK_PAGE_POST_MIN_LEAD_MS) {
+    fail("SCHEDULED_AT_TOO_SOON", "เวลาที่เลือกใกล้เวลาปัจจุบันเกินไป กรุณาเลือกเวลาใหม่ให้ห่างอย่างน้อย 35 นาที", "BAD_REQUEST");
+  }
   const publishAttempt = safeRetry
     ? Math.min(10, Math.max(1, Number(existingMetadata.publishAttempt ?? 1) + 1))
     : Math.max(1, Number(existingMetadata.publishAttempt ?? 1));

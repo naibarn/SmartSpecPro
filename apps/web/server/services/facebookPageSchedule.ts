@@ -7,6 +7,7 @@ export const FACEBOOK_PAGE_POST_JITTER_MIN_MS = 5 * 60_000;
 export const FACEBOOK_PAGE_POST_JITTER_MAX_MS = 10 * 60_000;
 export const FACEBOOK_PAGE_POST_MIN_GAP_MS = FACEBOOK_PAGE_POST_BASE_GAP_MS + FACEBOOK_PAGE_POST_JITTER_MIN_MS;
 export const FACEBOOK_PAGE_POST_MAX_GAP_MS = FACEBOOK_PAGE_POST_BASE_GAP_MS + FACEBOOK_PAGE_POST_JITTER_MAX_MS;
+export const FACEBOOK_PAGE_POST_MIN_LEAD_MS = FACEBOOK_PAGE_POST_MIN_GAP_MS;
 
 export function facebookPagePostGapMs(random = Math.random): number {
   const jitterMinute = 5 + Math.max(0, Math.min(5, Math.floor(random() * 6)));
@@ -19,7 +20,7 @@ function scheduledFacebookPostsWhere(input: { tenantId: string; pageId: number; 
     eq(socialPosts.pageId, input.pageId),
     eq(socialPosts.status, "scheduled"),
     isNotNull(socialPosts.scheduledAt),
-    sql`COALESCE(${socialPosts.metadata}->>'targetPlatform', 'facebook') = 'facebook'`,
+    sql`COALESCE(${socialPosts.metadata}->>'targetPlatform', ${socialPosts.metadata}->'snapshot'->>'targetPlatform', 'facebook') = 'facebook'`,
     ...(input.excludePostId ? [ne(socialPosts.id, input.excludePostId)] : []),
   );
 }
@@ -71,8 +72,13 @@ export async function resolveFacebookPageScheduledAt(
     .where(scheduledFacebookPostsWhere(input))
     .orderBy(asc(socialPosts.scheduledAt));
 
+  const minimumAt = new Date(Date.now() + FACEBOOK_PAGE_POST_MIN_LEAD_MS);
+  const safeRequestedAt = input.requestedAt.getTime() < minimumAt.getTime()
+    ? minimumAt
+    : input.requestedAt;
+
   return moveFacebookScheduleAfterCollisions(
-    input.requestedAt,
+    safeRequestedAt,
     rows.map(row => row.scheduledAt),
   );
 }
@@ -81,7 +87,8 @@ export async function recommendFacebookPageScheduledAt(
   db: DrizzleDB,
   input: { tenantId: string; pageId: number; requestedAt: Date },
   gapMs = facebookPagePostGapMs(),
-): Promise<{ suggestedAt: Date; latestScheduledAt: Date | null; gapMs: number }> {
+  now = new Date(),
+): Promise<{ suggestedAt: Date; latestScheduledAt: Date | null; gapMs: number; minimumAt: Date }> {
   const rows = await db
     .select({ scheduledAt: socialPosts.scheduledAt })
     .from(socialPosts)
@@ -92,8 +99,12 @@ export async function recommendFacebookPageScheduledAt(
   if (latestScheduledAt && !Number.isFinite(latestScheduledAt.getTime())) {
     throw new Error("FACEBOOK_SCHEDULE_INVALID");
   }
-  const suggestedAt = latestScheduledAt && input.requestedAt.getTime() < latestScheduledAt.getTime() + gapMs
-    ? new Date(latestScheduledAt.getTime() + gapMs)
+  const minimumAt = new Date(now.getTime() + FACEBOOK_PAGE_POST_MIN_LEAD_MS);
+  const requestedAt = input.requestedAt.getTime() < minimumAt.getTime()
+    ? minimumAt
     : input.requestedAt;
-  return { suggestedAt, latestScheduledAt, gapMs };
+  const suggestedAt = latestScheduledAt && requestedAt.getTime() < latestScheduledAt.getTime() + gapMs
+    ? new Date(latestScheduledAt.getTime() + gapMs)
+    : requestedAt;
+  return { suggestedAt, latestScheduledAt, gapMs, minimumAt };
 }
