@@ -281,6 +281,30 @@ function normalizeSpeakerLabel(value: string): string {
   return value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
 }
 
+/** Keep portrait image order independent of dialogue turn order. */
+export function orderMarketplaceSpeakerLabelsByReference(
+  speakers: readonly string[],
+  references: readonly MarketplaceSpeakerVisualReference[]
+): string[] {
+  const referenceOrder = new Map<string, number>();
+  references.forEach((reference, index) => {
+    const key = normalizeSpeakerLabel(reference.speakerLabel);
+    if (!referenceOrder.has(key)) referenceOrder.set(key, index);
+  });
+  return speakers
+    .map((speaker, index) => ({ speaker, index }))
+    .sort((left, right) => {
+      const leftOrder =
+        referenceOrder.get(normalizeSpeakerLabel(left.speaker)) ??
+        Number.MAX_SAFE_INTEGER;
+      const rightOrder =
+        referenceOrder.get(normalizeSpeakerLabel(right.speaker)) ??
+        Number.MAX_SAFE_INTEGER;
+      return leftOrder - rightOrder || left.index - right.index;
+    })
+    .map(item => item.speaker);
+}
+
 export function inferMarketplaceSingleSpeakerDialogueDefault(
   cast: readonly StagedCastMember[]
 ): string | undefined {
@@ -358,11 +382,17 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
   } catch {
     return { bindings: {}, issue: "dialogue_invalid" };
   }
-  const speakers = Array.from(
-    new Map(dialogue.map(turn => [normalizeSpeakerLabel(turn.speaker), turn.speaker])).values()
+  const speakersInDialogueOrder = Array.from(
+    new Map(
+      dialogue.map(turn => [normalizeSpeakerLabel(turn.speaker), turn.speaker])
+    ).values()
   );
-  if (!speakers.length) return { bindings: {}, issue: "dialogue_invalid" };
+  if (!speakersInDialogueOrder.length) return { bindings: {}, issue: "dialogue_invalid" };
   if (!input.people.length) return { bindings: {}, issue: "no_people_detected" };
+  const speakers = orderMarketplaceSpeakerLabelsByReference(
+    speakersInDialogueOrder,
+    input.references
+  );
   const unambiguousBinding = resolveUnambiguousSingleSpeakerBinding(
     speakers,
     input.people
@@ -421,14 +451,14 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
       z.infer<typeof marketplaceSpeakerAttributionSchema>
     >({
       model: model.modelId,
-      systemPrompt: `${loadSpeakerVisualAttributionSkill()}\n\nACTIVE MODE: marketplace_cast_portrait. Follow the Marketplace cast portrait mode rules. The exact Name: line entries below link approved dialogue labels to the supplied cast portrait labeled for each speaker. Use visual face/appearance identity only to link each portrait to one detected person in the current frame. Never assign by dialogue order, sentence meaning, gaze, mouth pose, or screen position. Do not infer which person is actively speaking from a still frame. Abstain if any speaker does not have one clear visual match.\n\nSTRICT RESPONSE CONTRACT: Return one JSON object only: {"speakers":[{"speaker_label":"exact supplied label","candidates":[{"person_id":"exact supplied detected-person ID","identity_confidence":0.0,"evidence":"short visual identity reason"}]}]}. Include each supplied speaker label once. Return no candidate when uncertain.`,
+      systemPrompt: `${loadSpeakerVisualAttributionSkill()}\n\nACTIVE MODE: marketplace_cast_portrait. Follow the Marketplace cast portrait mode rules. Each supplied speaker label is explicitly paired with its labeled portrait. The label and portrait list is ordered by the stable cast reference list, not by dialogue turn order. Use visual face/appearance identity only to link each portrait to one detected person in the current frame. Never assign by list order, dialogue order, sentence meaning, gaze, mouth pose, or screen position. Do not infer which person is actively speaking from a still frame. Abstain if any speaker does not have one clear visual match.\n\nSTRICT RESPONSE CONTRACT: Return one JSON object only: {"speakers":[{"speaker_label":"exact supplied label","candidates":[{"person_id":"exact supplied detected-person ID","identity_confidence":0.0,"evidence":"short visual identity reason"}]}]}. Include each supplied speaker label once. Return no candidate when uncertain.`,
       userPromptText: JSON.stringify({
         mode: "marketplace_cast_portrait",
         matching_priority: "visible_gender_and_face_identity",
         caution:
           "If a supplied cast portrait and detected person visibly differ in gender presentation, do not match them even when clothing, position, dialogue order, or scene context appears plausible. Gender presentation is a strong exclusion clue, while a match still requires face or stable appearance similarity.",
         shot_number: input.shotId,
-        approved_dialogue: dialogue,
+        speaker_labels: speakers,
         detected_people: input.people.map(person => ({
           id: person.id,
           bounding_box: person.boundingBox,
@@ -441,7 +471,7 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
           image_index: index + 2,
         })),
         output_instructions:
-          "Use each exact speaker_label from approved_dialogue, and return only person_id values from detected_people. Compare every supplied portrait with all visible people. When one person clearly matches, return that person even if other people are not plausible candidates; when identity is ambiguous, include competing candidates or abstain. A person may map to at most one speaker. Identity must be supported by visual similarity between that speaker's labeled cast portrait and the detected person. Dialogue text supplies labels and lines only; it is not identity or active-speech evidence.",
+          "Use each exact speaker_label from speaker_labels, and return only person_id values from detected_people. The speaker_labels and cast_portrait_references lists use stable cast order for bookkeeping only; this order has no relationship to detected-person order or identity. Compare every portrait with all visible people. When one person clearly matches, return that person even if other people are not plausible candidates; when identity is ambiguous, include competing candidates or abstain. A person may map to at most one speaker. Identity must be supported by visual similarity between that speaker's labeled cast portrait and the detected person.",
       }),
       hasVision: true,
       images,

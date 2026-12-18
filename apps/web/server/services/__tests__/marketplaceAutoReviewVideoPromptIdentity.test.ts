@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   composeMarketplaceAutoReviewVideoPrompt,
   isMarketplaceAutoReviewVideoPromptComplete,
+  orderMarketplaceSpeakerLabelsByReference,
   renderMarketplaceVideoSpeakerSections,
   resolveUnambiguousSingleSpeakerBinding,
 } from "../marketplaceAutoReviewVideoPromptSkillRunner";
@@ -64,6 +65,18 @@ describe("Marketplace Auto Review video prompt identity and consistency", () => 
         [{ id: "person-1" }, { id: "person-2" }]
       )
     ).toBeNull();
+  });
+
+  it("keeps portrait comparison order stable when dialogue turn order changes", () => {
+    expect(
+      orderMarketplaceSpeakerLabelsByReference(
+        ["สุธี", "โสภา"],
+        [
+          { speakerLabel: "โสภา", castId: "cast-1", url: "/sopa.png" },
+          { speakerLabel: "สุธี", castId: "cast-2", url: "/suthi.png" },
+        ]
+      )
+    ).toEqual(["โสภา", "สุธี"]);
   });
 
   it("uses detected person ID and appearance without viewer-side labels", () => {
