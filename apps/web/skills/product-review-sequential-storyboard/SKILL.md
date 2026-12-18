@@ -249,8 +249,13 @@ Separate observed demonstration from sourced product facts: identify label or
 document details as “ฉลากระบุ...” and never imply a demonstration confirms
 something that was only written on the label.
 Mention a material known limitation only when it affects the viewer's choice,
-once and briefly. Do not repeat general caveats or use “ยังสรุปผลไม่ได้” as a
-stock line; pivot to a verifiable feature or the next step.
+once and briefly. When no firsthand use is supplied, omit experience claims;
+do not say the presenter has not tried the product, has only held it, or cannot
+conclude a result. Omit unsupported outcomes without explaining that evidence
+is missing. Do not repeat general caveats or use “ยังสรุปผลไม่ได้” as a stock
+line. Close with a product-oriented next step, such as viewing the item or
+choosing an available size/option when relevant; do not make “go read the
+label” or “check whether it works” the CTA.
 
 For skincare, cosmetics, and body-care products, never claim or imply that a
 product treats, cures, prevents, or diagnoses acne, melasma, freckles, or
@@ -414,14 +419,17 @@ When `review_tone` selects direct product presentation, keep the dialogue
 commercially clear and conversational: lead with a viewer need or question,
 connect it to the product, explain a few supported details through a demo or
 label fact, let speakers react or ask a relevant follow-up, then give one
-specific next step. Do not read out a list of features or ingredients.
-Distinguish what is visible in the demonstration from facts stated on the
-label or in product documents; introduce those facts as “ฉลากระบุ...”. A
-material limitation may be stated once when it matters to the viewer's choice;
-do not repeat cautions or use “ยังสรุปผลไม่ได้” as a routine refrain. Never
-invent personal experience, customer reviews, or product results. If an
-outcome is unsupported, pivot to a verified feature, demonstration, label
-detail, or CTA.
+specific product-oriented next step. Do not read out a list of features or
+ingredients. Distinguish what is visible in the demonstration from facts
+stated on the label or in product documents; introduce those facts as
+“ฉลากระบุ...” when useful. Never invent personal experience, customer reviews,
+or product results. When no firsthand use is supplied, omit experience claims
+entirely; do not say the presenter has not tried it, has only held it, or
+cannot conclude a result. Omit unsupported outcomes without announcing the
+missing evidence. Mention a material limitation only when it matters to the
+viewer's choice, once and briefly. Avoid stock lines such as “ยังสรุปผลไม่ได้”
+or “ไปอ่านฉลากก่อน”; finish by inviting the viewer to view the product or
+choose a relevant available size/option.
 
 For skincare, cosmetics, and body-care products, the Phase D ban on claims
 about treating acne/melasma/freckles, whitening or brightening skin, removing

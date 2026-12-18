@@ -302,14 +302,19 @@ selected sales-review tone into a disclaimer-led or vague script either. When
   ask a relevant follow-up, or add a useful observation; avoid a repeated
   question-and-answer template or a one-sided label reading. A solo presenter
   should sound like they are talking to a viewer, not reading ad copy.
-- Close with one clear, low-pressure next step, such as checking the full
-  product details or directions, or considering whether it fits the viewer's
-  needs. A clear CTA is expected for this selected tone.
-- Do not invent firsthand use, reviews, testimonials, or results. State a
-  material limitation only when it is known and relevant, in one brief,
-  natural line; do not repeat caveats or use “ยังสรุปผลไม่ได้” as a stock
-  refrain. If an outcome is not supported, pivot to a confirmed feature,
-  label detail, demonstration, or CTA.
+- Close with one clear, low-pressure next step that moves the viewer toward a
+  choice: invite them to view the product, compare an available option or size
+  when relevant, or consider it for their need. Do not make “go read the
+  label” or “check whether this works” the CTA; that sounds like a warning,
+  not a product invitation.
+- Never invent firsthand use, reviews, testimonials, or results. When no
+  firsthand use is supplied, omit experience claims entirely; do not say the
+  presenter has not tried it, has only held it, has not verified it, or cannot
+  conclude a result. The script does not need to announce missing experience.
+  State supplied product facts directly, with one short source attribution
+  when useful. Mention a known limitation only when it is material to choosing,
+  once and briefly. Omit unsupported outcomes and continue with a supported
+  feature, demonstration, or CTA; do not explain that evidence is missing.
 
 For every product-review tone, use only supplied facts and visible
 demonstrations. Do not claim an outcome that the available evidence cannot
