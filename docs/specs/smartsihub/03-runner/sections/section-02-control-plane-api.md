@@ -8,7 +8,7 @@
 - **Verification/evidence:** Vitest route/repository tests with injected DB; migration validation against a disposable/local configured dev schema; source SHA and schema evidence.
 - **Integration readiness:** API may integrate with dispatch feature-gated off if canonical DB adapter is not ready. Do not expose a fake production path.
 - **Fallback:** Keep enrollment and capability endpoints available, but reject `job.execute` and event ACK if canonical SQL invariants cannot be proven.
-- **Known gap:** Dev migration is authored and dry-run validated, but cannot apply until the dedicated schema-migrator and `smartsihub_runner_data_owner` roles exist. Live aimarkethubs Core/DB remains unclaimed.
+- **Known gap:** Dev migrations `0001`–`0003` are applied and the `NOLOGIN` data-owner plus Core function grants are verified. Enrollment SQL create/lookup passed in a rolled-back transaction. Canonical job/outbox/event transaction acceptance and live aimarkethubs Core integration remain unverified; dispatch stays disabled.
 
 ## UI/UX Contract
 

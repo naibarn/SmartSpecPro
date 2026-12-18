@@ -16,7 +16,7 @@
   "sections_state": {
     "section-01-contracts-workspace": {
       "status": "checkpointed",
-      "next_action": "Implement the SSIH Core API, controlled modular DB migration path, and canonical worker_jobs/outbox/event transaction adapter; keep dispatch disabled until integration proofs pass.",
+      "next_action": "Contract workspace and cross-language v1 fixtures are checkpointed; reopen only for a versioned contract change with matching Rust and TypeScript coverage.",
       "checkpoint_sha": "1e788941d3950b7654f98d03fe2398f0184a9284",
       "merged_main_sha": "1e788941d3950b7654f98d03fe2398f0184a9284",
       "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform"
@@ -24,9 +24,9 @@
     "section-02-control-plane-api": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-      "next_action": "Add policy/grant command authorization, then complete dev DB integration proofs before enabling dispatch.",
-      "checkpoint_sha": "d76b8967eed4a2ec7c1516650a1b6c40a46ea0ae",
-      "merged_main_sha": "d76b8967eed4a2ec7c1516650a1b6c40a46ea0ae"
+      "next_action": "Implement server risk policy and one-time action grants; keep dispatch disabled until canonical job/outbox/event transaction acceptance is proven.",
+      "checkpoint_sha": "6816360a938bdd98ed4862502c306216eb7f2385",
+      "merged_main_sha": "6816360a938bdd98ed4862502c306216eb7f2385"
     },
     "section-03-rust-execution-core": {
       "status": "checkpointed",
@@ -45,9 +45,9 @@
     "section-05-integration-runbook": {
       "status": "checkpointed",
       "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-      "next_action": "Close the remaining DB, action grant/dispatch, artifacts/Mission Control/planner, signed updater and physical desktop acceptance gaps.",
-      "checkpoint_sha": "d76b8967eed4a2ec7c1516650a1b6c40a46ea0ae",
-      "merged_main_sha": "d76b8967eed4a2ec7c1516650a1b6c40a46ea0ae"
+      "next_action": "Record canonical job/outbox/event transaction acceptance, then close action dispatch, artifact/Mission Control/planner, signed updater and desktop proof gaps.",
+      "checkpoint_sha": "6816360a938bdd98ed4862502c306216eb7f2385",
+      "merged_main_sha": "6816360a938bdd98ed4862502c306216eb7f2385"
     }
   },
   "pre_commit": {
@@ -59,18 +59,18 @@
     "detected_formatters": []
   },
   "created_at": "2026-12-17T23:44:17.877342+00:00",
-  "generation": 14,
-  "updated_at": "2026-12-18T06:48:53.778890+00:00",
+  "generation": 21,
+  "updated_at": "2026-12-18T07:24:57.680568+00:00",
   "progress": {
     "active_section": "section-05-integration-runbook",
-    "next_action": "Close the remaining DB, action grant/dispatch, artifacts/Mission Control/planner, signed updater and physical desktop acceptance gaps.",
+    "next_action": "Contract workspace and cross-language v1 fixtures are checkpointed; reopen only for a versioned contract change with matching Rust and TypeScript coverage.",
     "worktree": "/mnt/SmartSpecDev/projects/smartaihub-platform",
-    "merged_main_sha": "d76b8967eed4a2ec7c1516650a1b6c40a46ea0ae",
+    "merged_main_sha": "6816360a938bdd98ed4862502c306216eb7f2385",
     "gaps": [
-      "Development migration and canonical transaction proofs are blocked: configured dev DB lacks modular_core_schema_migrator_dev and smartsihub_runner_data_owner; do not apply with Core auth role.",
       "Risk policy, one-time action grants, local confirmation overlay, authorized WSS command delivery and action execution are not implemented; keep dispatch and input capabilities disabled.",
       "Artifact upload/grants, Mission Control timeline/receipt projection, OpenAI Agents API planner, external worker/MCP adapters and signed updater are not implemented.",
-      "Linux X11 physical acceptance for global stop, focus/privacy guards and held-input release is outstanding; no physical desktop proof is recorded."
+      "Linux X11 physical acceptance for global stop, focus/privacy guards and held-input release is outstanding; no physical desktop proof is recorded.",
+      "Migrations 0001-0003 are applied and ledger-verified on modular-debian-dev/smartspec; the NOLOGIN data-owner and Core grants are verified, and enrollment create/lookup passed in a rolled-back Core-role transaction. Canonical job/outbox/event transaction acceptance remains unverified; keep dispatch disabled."
     ]
   }
 }

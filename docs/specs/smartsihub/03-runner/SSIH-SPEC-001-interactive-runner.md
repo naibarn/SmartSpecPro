@@ -726,8 +726,8 @@ MVP จะถือว่าผ่านเมื่อ:
 | --- | --- | --- |
 | Contracts/workspace | `@smartsihub/runner-contracts`, Rust protocol/core/platform crates, cross-language fixtures and strict parsers; focused TS/Rust tests pass | Implemented foundation; command execution remains gated |
 | Local execution journal | SQLite WAL/FULL journal is opened by Tauri, recovers interrupted claims as `unknown_outcome`, and ACKs events only after Core ACK | Implemented foundation; no remote action command reaches it |
-| Core API/enrollment | SSIH-owned `/api/v1/runner/*` routes cover challenge, owner/admin approval, device proof, credential rotation, capabilities, heartbeat, events, profile revocation, and quarantined job admission | Code implemented; dev migration not applied and live API/database integration remains unverified |
-| Canonical job/database adapter | `0001` commits runtime enum expansion separately; `0002` defines scoped procedures for enrollment, profile, telemetry, canonical job/attempt/events/outbox; job-bound events require binding and fencing checks | Both migration digests pass dry-run; application and transaction proofs are blocked by missing dedicated dev DB roles; dispatch remains disabled |
+| Core API/enrollment | SSIH-owned `/api/v1/runner/*` routes cover challenge, owner/admin approval, device proof, credential rotation, capabilities, heartbeat, events, profile revocation, and quarantined job admission | Code and dev schema implemented; enrollment create/lookup DB smoke passed inside a rolled-back transaction; live API/runtime integration remains unverified |
+| Canonical job/database adapter | `0001` commits runtime enum expansion separately; `0002` defines scoped procedures for enrollment, profile, telemetry, canonical job/attempt/events/outbox; `0003` fixes enrollment lookup result types | All three migrations are applied and ledger-verified on `modular-debian-dev`; data-owner and Core function grants are verified; canonical job/outbox/event transaction proofs remain open, so dispatch stays disabled |
 | Transport and credentials | OS keyring only, short-lived device credentials, HTTPS proof/rotation/event sync, and authenticated WSS presence via Durable Object | Presence transport implemented; no action commands or canonical outbox consumption |
 | Desktop capability/UI | Tauri enrollment/approval flow, consent-gated on-demand active-window X11 preview, bounded input primitives, local/global stop, stop-triggered WSS cancellation and held-modifier release | Rust compiles; input is not advertised. Global shortcut/release require physical X11 verification; private mode, local action approval and physical takeover are not implemented |
 | Artifacts, Mission Control and planner | Artifact metadata table is reserved; no upload/grant flow, Mission Control timeline, receipt projection, or OpenAI Agents API planner integration | Not implemented |
@@ -741,8 +741,8 @@ MVP จะถือว่าผ่านเมื่อ:
 | --- | --- |
 | `SSIH-RUN-001` | Implemented: Rust workspace, Tauri v2 shell และ platform crate ใน repository ใหม่ |
 | `SSIH-RUN-002` | Implemented: capability, command, action, event และ receipt v1 contracts พร้อม TS/Rust fixtures |
-| `SSIH-RUN-003` | Implemented in code: device-key enrollment, tenant profile, keyring credential และ revoke; ต้องผ่าน dev DB integration |
-| `SSIH-RUN-004` | Implemented as migration only: canonical `worker_jobs`/outbox adapter, attempt binding และ fencing; apply/proof blocked |
+| `SSIH-RUN-003` | Implemented in code and dev schema: device-key enrollment, tenant profile, keyring credential, revoke; enrollment SQL create/lookup smoke passed with rollback; live API integration remains open |
+| `SSIH-RUN-004` | Implemented and applied: canonical `worker_jobs`/outbox adapter, attempt binding และ fencing; canonical job/event transaction acceptance remains open |
 | `SSIH-RUN-005` | Partial: WSS presence, HTTPS credential/event sync และ durable journal; command delivery/ACK acceptance remains gated |
 | `SSIH-RUN-006` | Partial: consent-gated Linux X11 active-window observation; privacy/platform acceptance remains open |
 | `SSIH-RUN-007` | Foundation only: journal has idempotent claim, freshness and unknown-outcome primitives; not connected to command dispatch |
@@ -780,8 +780,8 @@ Job admission writes the canonical `worker_jobs`, attempt, initial canonical eve
 ### Acceptance evidence and remaining gates
 
 - Focused route/contract tests, Rust protocol/core/platform tests, Tauri compile and Wrangler dry-run build are required before integration; exact results are recorded in the implementation handoff.
-- The development migration has a scoped runner and a successful dry-run. Runtime enum expansion and Core procedures are split across two migration transactions so PostgreSQL can use the new enum label. Applying remains blocked because the configured dev database lacks the dedicated migration and data-owner roles; the Core auth role has no DDL authority.
-- No user action command is accepted over WSS. Canonical job outbox dispatch, lease/fencing acceptance, action grant issuance, event ACK integration against the configured database, artifact grant/upload and Mission Control receipt presentation remain gated.
+- Development migrations `0001`–`0003` are applied and ledger-verified on `modular-debian-dev` / `smartspec`. The local migration runner accepted the standard authority only through explicit dev-target, loopback and superuser/DDL preflight; the Worker Core role still has no DDL authority. Enrollment create/lookup passed in a rolled-back transaction.
+- No user action command is accepted over WSS. Canonical job outbox dispatch, lease/fencing acceptance, action grant issuance, canonical event ACK integration, artifact grant/upload and Mission Control receipt presentation remain gated.
 - Linux X11 image capture is on-demand and memory-only. Local/global stop closes WSS, clears observation consent, and requires explicit re-consent plus Resume; keypress releases held modifiers after stop/errors. The local action adapter is not connected to job dispatch, and physical hotkey/input release behavior remains unverified. Wayland, Windows and macOS capabilities remain unavailable.
 - The code is not deployed to `aimarkethubs.com` or `smartsihub.com`; the production domain and release authority remain untouched.
 

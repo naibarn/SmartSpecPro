@@ -8,7 +8,7 @@
 - **Verification/evidence:** focused Core/module/Rust tests; secret scan of task diff; document actual supported targets and gaps.
 - **Integration readiness:** Can integrate after scoped tests. Do not claim whole Spec completion if live DB/desktop targets remain unverified.
 - **Fallback:** Record exact blocked acceptance items, evidence freshness and next action in the existing Spec handoff if one is added to a canonical root later.
-- **Known gap:** DB migration application and canonical job/outbox integration proof are blocked by missing dedicated development DB roles. Desktop physical shortcut/release tests, artifact grants/uploads, Mission Control replay, planner, external workers and production launch remain outside current evidence.
+- **Known gap:** DB migrations `0001`–`0003` are applied and schema/function grants are verified; enrollment create/lookup passed in a rolled-back transaction. Canonical job/outbox/event transaction proof is still open. Desktop physical shortcut/release tests, artifact grants/uploads, Mission Control replay, planner, external workers and production launch remain outside current evidence.
 
 ## UI/UX Contract
 

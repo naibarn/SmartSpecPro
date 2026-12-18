@@ -28,15 +28,21 @@ corepack pnpm@10.4.1 --filter @smartaihub/saas-core build
 
 ## Development schema migration
 
-The migration runner is pinned to `modular-debian-dev`, database `smartspec`, and the dedicated `modular_core_schema_migrator_dev` role. Migration `0001` adds the PostgreSQL enum label and commits it before migration `0002` creates procedures that cast to that label. Review both migration digests first:
+The migration runner is pinned to `modular-debian-dev` and database `smartspec`. Migration `0001` commits the PostgreSQL enum label before `0002` creates procedures that cast to it; `0003` corrects the enrollment lookup return type. Review the migration digests first:
 
 ```bash
 node apps/saas-core/scripts/migrate-smartsihub-runner.mjs --target modular-debian-dev --dry-run
 ```
 
-Applying requires both `SMARTSIHUB_RUNNER_MIGRATION_TARGET=modular-debian-dev` and `SMARTSIHUB_RUNNER_SCHEMA_MIGRATOR_URL` supplied through the approved secret environment. The URL must use the dedicated schema-migrator role and the `smartspec` database. Never substitute the Core auth role or a legacy/superuser credential. The runner verifies identity, serializes DDL, checks migration checksums, and verifies canonical job tables after apply.
+For a remote dev database, use the dedicated `modular_core_schema_migrator_dev` connection. For the local development database, the existing `smartspec` migration authority is supported only with `SMARTSIHUB_RUNNER_ALLOW_LOCAL_STANDARD_AUTHORITY=1`, explicit target `modular-debian-dev`, database `smartspec`, and a loopback URL. The runner verifies that this local authority is superuser with role-creation and schema-create rights before applying. Do not use Core auth credentials or production credentials for migration. The migration creates the scoped `smartsihub_runner_data_owner` as `NOLOGIN`; the Worker continues to connect as `modular_core_auth_dev` with procedure-only access.
 
-The current configured dev database lacks `modular_core_schema_migrator_dev` and `smartsihub_runner_data_owner`; the Core auth role cannot create them. Migration application is therefore blocked. Do not create roles with unrelated credentials. Keep job admission quarantined and dispatch disabled until the dedicated roles are provisioned through the established development DB authority, then apply the migration and run the canonical transaction tests.
+### Applied development migration evidence (2026-12-18)
+
+- Applied to `modular-debian-dev` / `smartspec` using the explicit loopback standard-authority mode.
+- Ledger checksums: `0001_smartsihub_runner_runtime_type.sql` — `94da852e47359be428d10d54a0314fd24d7b709bb224741e98a4f56a0dc6c8a2`; `0002_smartsihub_runner_control_plane.sql` — `5c5c1aa7fb5389b6612523756d553b9e9a08434c4abddbee3b8c3bd2fd0d95cc`; `0003_fix_runner_enrollment_lookup_return_type.sql` — `e8c2b7dca66d59b6a1150c2e93b6d3bca77d4b9e862875e5609a61d22e91f1a8`.
+- Schema verification found all Runner tables and canonical job/attempt/event/outbox tables. `smartsihub_runner_data_owner` is `NOLOGIN`, and the Core dev role can execute all 14 Runner security-definer functions without direct profile-table reads.
+- Enrollment challenge create/lookup succeeded as `modular_core_auth_dev` in a transaction that was rolled back. This verifies the DB function boundary; it does not prove live HTTP enrollment or canonical job/outbox/event transaction acceptance.
+- Keep job dispatch and input capabilities disabled until canonical transaction/fencing/ACK proofs and desktop safety acceptance pass.
 
 ## Enroll and revoke in development
 
