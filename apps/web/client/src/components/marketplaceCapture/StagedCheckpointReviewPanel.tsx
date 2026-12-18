@@ -7,6 +7,7 @@ import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
+import { Link as AstryxLink } from "@astryxdesign/core/Link";
 import { Step, Stepper } from "@astryxdesign/core/Stepper";
 import {
   SegmentedControl,
@@ -1225,6 +1226,7 @@ export function StagedCheckpointReviewPanel(props: {
   runId: string;
   state: StagedReviewState | null | undefined;
   preferredImageModel?: string;
+  productId?: string;
   productDescription?: string;
   productName?: string;
   productAiCategory?: string;
@@ -2171,7 +2173,7 @@ export function StagedCheckpointReviewPanel(props: {
     aiDisclosureDraft ?? finalRenderSettings?.aiDisclosureEnabled ?? false;
   const finalVideoProbe = props.state?.finalRender?.probe ?? null;
   const storedSubtitlePreset =
-    finalRenderSettings?.subtitlePresetId ?? "classic_box";
+    finalRenderSettings?.subtitlePresetId ?? "no_subtitle_style";
   const effectiveSubtitleEnabled =
     subtitlesEnabledDraft ?? storedSubtitlePreset !== "no_subtitle_style";
   const effectiveSubtitleStyle =
@@ -2184,10 +2186,10 @@ export function StagedCheckpointReviewPanel(props: {
   const subtitleSettingsDirty =
     effectiveSubtitlePreset !== storedSubtitlePreset;
   const effectiveSilenceTrimEnabled =
-    silenceTrimDraft ?? finalRenderSettings?.silenceTrimEnabled ?? false;
+    silenceTrimDraft ?? finalRenderSettings?.silenceTrimEnabled ?? true;
   const silenceTrimSettingsDirty =
     effectiveSilenceTrimEnabled !==
-    (finalRenderSettings?.silenceTrimEnabled ?? false);
+    (finalRenderSettings?.silenceTrimEnabled ?? true);
   const finalRenderSettingsDirty =
     subtitleSettingsDirty || silenceTrimSettingsDirty;
   const effectiveOverlayText =
@@ -4545,6 +4547,18 @@ export function StagedCheckpointReviewPanel(props: {
                   <summary className="cursor-pointer select-none text-xs font-semibold text-sky-900">
                     ข้อมูลสินค้า — เปิดดูเพื่อเทียบกับเนื้อหาและบทพูด
                   </summary>
+                  {props.productId ? (
+                    <AstryxLink
+                      href={`/marketplace-capture/products/${encodeURIComponent(
+                        props.productId
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      isStandalone
+                    >
+                      เปิดหน้าสินค้า
+                    </AstryxLink>
+                  ) : null}
                   <p className="mt-2 break-words rounded-md bg-sky-50/70 p-3 text-sm leading-7 text-slate-900 [overflow-wrap:anywhere]">
                     <strong>ชื่อสินค้า:</strong>{" "}
                     {props.productName?.trim() || "ไม่พบชื่อสินค้า"}

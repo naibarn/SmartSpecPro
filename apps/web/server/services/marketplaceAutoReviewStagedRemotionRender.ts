@@ -344,8 +344,8 @@ export interface StagedFinalRenderSettings {
 }
 
 export const STAGED_FINAL_RENDER_SETTINGS_DEFAULTS: StagedFinalRenderSettings = {
-  subtitlePresetId: "classic_box",
-  silenceTrimEnabled: false,
+  subtitlePresetId: "no_subtitle_style",
+  silenceTrimEnabled: true,
   aiDisclosureEnabled: false,
   overlayText: null,
   overlayImage: null,
@@ -374,7 +374,10 @@ export function readStagedFinalRenderSettings(
       typeof stored.subtitlePresetId === "string" && stored.subtitlePresetId
         ? stored.subtitlePresetId
         : STAGED_FINAL_RENDER_SETTINGS_DEFAULTS.subtitlePresetId,
-    silenceTrimEnabled: stored.silenceTrimEnabled === true,
+    silenceTrimEnabled:
+      typeof stored.silenceTrimEnabled === "boolean"
+        ? stored.silenceTrimEnabled
+        : STAGED_FINAL_RENDER_SETTINGS_DEFAULTS.silenceTrimEnabled,
     aiDisclosureEnabled: stored.aiDisclosureEnabled === true,
     overlayText:
       stored.overlayText && typeof stored.overlayText.content === "string"

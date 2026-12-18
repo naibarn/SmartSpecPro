@@ -835,6 +835,7 @@ export default function MarketplaceAutoReviewWorkflowPage() {
             <StagedCheckpointReviewSurface
               runId={runId}
               enabled={isStaged}
+              productId={hasMarketplaceProduct ? productId : undefined}
               onAutoContinuationResumed={() => {
                 void runQuery.refetch();
                 void jobsQuery.refetch();

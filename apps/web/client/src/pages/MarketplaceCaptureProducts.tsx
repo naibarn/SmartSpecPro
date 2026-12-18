@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { useLocation } from "wouter";
 import { AuthenticatedMediaImage } from "@/components/media/AuthenticatedMediaImage";
 import { Link as AstryxLink } from "@astryxdesign/core/Link";
+import { Text } from "@astryxdesign/core/Text";
 
 type PlatformFilter = "all" | "shopee" | "tiktok_shop";
 type HealthFilter = "all" | "active" | "needs_update" | "inactive" | "low_rating";
@@ -215,6 +216,7 @@ function copyFor(language: string) {
     visualSearch: th ? "ค้นหาด้วยภาพ" : "Search by image",
     visualSearchTitle: th ? "ค้นหาสินค้าคล้ายกันด้วยภาพ" : "Find similar products by image",
     visualSearchHint: th ? "แนบรูปหรือถ่ายรูปสินค้า ระบบจะค้นหาสินค้าที่หน้าตาใกล้เคียงใน Marketplace Capture" : "Upload or capture a product photo to find visually similar marketplace products.",
+    pasteImageHint: th ? "หรือวางรูปจาก clipboard ด้วย Ctrl+V" : "Or paste an image from the clipboard with Ctrl+V",
     uploadImage: th ? "แนบรูป" : "Upload image",
     openCamera: th ? "เปิดกล้อง" : "Open camera",
     capturePhoto: th ? "ถ่ายรูป" : "Capture photo",
@@ -472,6 +474,27 @@ export default function MarketplaceCaptureProducts() {
   useEffect(() => {
     visualSearchOpenRef.current = visualSearchOpen;
   }, [visualSearchOpen]);
+
+  useEffect(() => {
+    if (!visualSearchOpen) return;
+    const handlePaste = (event: ClipboardEvent) => {
+      if (visualSearchMutation.isPending || cameraStarting) return;
+      const imageItem = Array.from(event.clipboardData?.items ?? []).find(
+        item => item.kind === "file" && item.type.startsWith("image/")
+      );
+      const file = imageItem?.getAsFile() ?? event.clipboardData?.files?.[0];
+      if (!file || !file.type.startsWith("image/")) return;
+      event.preventDefault();
+      void submitVisualSearchImage(file);
+    };
+    window.addEventListener("paste", handlePaste);
+    return () => window.removeEventListener("paste", handlePaste);
+  }, [
+    visualSearchOpen,
+    visualSearchMutation.isPending,
+    cameraStarting,
+    submitVisualSearchImage,
+  ]);
 
   useEffect(() => () => {
     visualSearchStreamRef.current?.getTracks().forEach((track) => track.stop());
@@ -1202,6 +1225,15 @@ export default function MarketplaceCaptureProducts() {
                   accept="image/png,image/jpeg,image/webp"
                   onChange={handleVisualSearchFile}
                 />
+                <Text
+                  type="supporting"
+                  as="p"
+                  color="secondary"
+                  justify="center"
+                  display="block"
+                >
+                  {copy.pasteImageHint}
+                </Text>
 
                 <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-950">
                   <video

@@ -35,6 +35,7 @@ export function StagedCheckpointReviewSurface(props: {
   runId?: string | null;
   enabled?: boolean;
   preferredImageModel?: string;
+  productId?: string;
   productDescription?: string;
   productName?: string;
   productAiCategory?: string;
@@ -1035,6 +1036,7 @@ export function StagedCheckpointReviewSurface(props: {
         runId={runId}
         state={state}
         preferredImageModel={props.preferredImageModel}
+        productId={props.productId}
         productDescription={props.productDescription}
         productName={props.productName}
         productAiCategory={props.productAiCategory}

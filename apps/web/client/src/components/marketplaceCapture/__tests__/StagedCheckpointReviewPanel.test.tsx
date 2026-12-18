@@ -3001,6 +3001,38 @@ describe("StagedCheckpointReviewPanel", () => {
       return input;
     }
 
+    it("defaults to no captions and trimming silent intervals when render settings are missing", () => {
+      const input = props();
+      (input.state as any).finalRender = { settings: {}, clipCount: 0 };
+      render(<StagedCheckpointReviewPanel {...input} />);
+
+      expect(screen.getByText(/วิดีโอรวมจะไม่มีคำบรรยาย/)).toBeTruthy();
+      expect(
+        screen.getByRole("checkbox", {
+          name: /ตัดช่วงที่ไม่มีเสียงออกจากวิดีโอรวม/,
+        })
+      ).toBeChecked();
+    });
+
+    it("opens the product details page in a separate tab from the product reference section", () => {
+      const input = props();
+      (input as any).productId = "mp_test-product";
+      (input.state as any).referenceManifest = [
+        { url: "https://example.test/product.png", role: "product", active: true },
+      ];
+      render(<StagedCheckpointReviewPanel {...input} />);
+
+      fireEvent.click(
+        screen.getByText("ข้อมูลสินค้า — เปิดดูเพื่อเทียบกับเนื้อหาและบทพูด")
+      );
+      expect(
+        screen.getByRole("link", { name: "เปิดหน้าสินค้า" })
+      ).toHaveAttribute("href", "/marketplace-capture/products/mp_test-product");
+      expect(
+        screen.getByRole("link", { name: "เปิดหน้าสินค้า" })
+      ).toHaveAttribute("target", "_blank");
+    });
+
     it("explains the missing shots and blocks the combine action until all 9 videos are ready", () => {
       const input = renderState(7, 0);
       input.state.shots[7].videoArtifactUrl = "https://example.test/shot.mp4";
