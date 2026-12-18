@@ -106,7 +106,7 @@ export async function generateStagedImagePromptWithRecovery<
   attemptResults: T[];
   recoveryIssues: StagedImagePromptValidationIssue[];
   validationIssues: StagedImagePromptValidationIssue[];
-  providerRecovery: "empty_response" | null;
+  providerRecovery: "empty_response" | "in_flight_capacity" | null;
 }> {
   const baseKey = input.requestIdempotencyKey.trim();
   if (!baseKey) {
@@ -120,6 +120,26 @@ export async function generateStagedImagePromptWithRecovery<
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
+    if (
+      /would exceed your available credits/i.test(message) &&
+      /in-flight requests/i.test(message)
+    ) {
+      await new Promise(resolve => setTimeout(resolve, 15_000));
+      const recovered = await input.generate({
+        attempt: 2,
+        requestIdempotencyKey: `${baseKey}:image-provider-capacity-retry-1`,
+        recoveryInstruction:
+          "The previous request was rejected because other requests temporarily occupied available credits. Retry the same complete image prompt without changing the shot contract.",
+      });
+      return {
+        attemptResults: [recovered],
+        recoveryIssues: [],
+        validationIssues: getStagedImagePromptValidationIssues(
+          recovered.startFrameImagePrompt
+        ),
+        providerRecovery: "in_flight_capacity",
+      };
+    }
     if (!/(?:empty[_ ]response|no (?:final )?assistant text)/i.test(message)) {
       throw error;
     }

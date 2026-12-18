@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 type ImagePromptValidationIssue =
   | "prompt_missing"
@@ -24,7 +24,7 @@ type GenerateWithRecovery = <
   attemptResults: T[];
   recoveryIssues: ImagePromptValidationIssue[];
   validationIssues: ImagePromptValidationIssue[];
-  providerRecovery: "empty_response" | null;
+  providerRecovery: "empty_response" | "in_flight_capacity" | null;
 }>;
 
 type GetValidationIssues = (value: unknown) => ImagePromptValidationIssue[];
@@ -124,6 +124,54 @@ describe("staged image prompt recovery", () => {
     expect(result.attemptResults).toHaveLength(1);
     expect(result.validationIssues).toEqual([]);
     expect(result.providerRecovery).toBe("empty_response");
+  });
+
+  it("waits and retries once when in-flight requests temporarily exhaust credits", async () => {
+    vi.useFakeTimers();
+    try {
+      const calls: GenerateAttemptInput[] = [];
+      const recovery = generateWithRecovery({
+        requestIdempotencyKey: "image-prompt-capacity",
+        async generate(attempt) {
+          calls.push(attempt);
+          if (attempt.attempt === 1) {
+            throw new Error(
+              "This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits."
+            );
+          }
+          return {
+            startFrameImagePrompt:
+              "Create one vertical 9:16 image. Use @Image1 as the exact product reference. Camera framing and lighting keep the product clear. Do not add text, captions, or subtitles.",
+          };
+        },
+      });
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      const result = await recovery;
+
+      expect(calls).toHaveLength(2);
+      expect(calls[1].requestIdempotencyKey).toBe(
+        "image-prompt-capacity:image-provider-capacity-retry-1"
+      );
+      expect(result.validationIssues).toEqual([]);
+      expect(result.providerRecovery).toBe("in_flight_capacity");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not retry a permanent credit balance error", async () => {
+    const calls: GenerateAttemptInput[] = [];
+    await expect(
+      generateWithRecovery({
+        requestIdempotencyKey: "image-prompt-no-balance",
+        async generate(attempt) {
+          calls.push(attempt);
+          throw new Error("Insufficient credits in account balance.");
+        },
+      })
+    ).rejects.toThrow("Insufficient credits in account balance");
+    expect(calls).toHaveLength(1);
   });
 
   it("does not retry provider errors unrelated to empty output", async () => {
