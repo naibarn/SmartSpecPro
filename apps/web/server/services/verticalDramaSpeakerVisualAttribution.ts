@@ -165,8 +165,6 @@ export function selectHighConfidenceVerticalDramaSpeakerSuggestions(params: {
   speakers: Array<Pick<VerticalDramaSpeakerAttributionInput, "speakerLabel">>;
   people: readonly VerticalDramaDetectedShotPerson[];
   output: z.infer<typeof outputSchema>;
-  /** Marketplace must compare each portrait against alternatives before auto-saving. */
-  requireHeadToHeadComparison?: boolean;
 }): VerticalDramaShotSpeakerSuggestion[] {
   const personById = new Map(params.people.map(person => [person.id, person]));
   const speakerByLabel = new Map(
@@ -205,13 +203,6 @@ export function selectHighConfidenceVerticalDramaSpeakerSuggestions(params: {
     const ranked = Array.from(bestCandidateByPerson.values())
       .map(candidate => ({ candidate, score: candidate.identity_confidence }))
       .sort((left, right) => right.score - left.score);
-    if (
-      params.requireHeadToHeadComparison &&
-      params.people.length > 1 &&
-      ranked.length < 2
-    ) {
-      continue;
-    }
     const best = ranked[0];
     if (!best) continue;
     const person = personById.get(best.candidate.person_id)!;
