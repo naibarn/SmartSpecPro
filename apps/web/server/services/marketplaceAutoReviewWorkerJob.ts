@@ -316,7 +316,12 @@ function buildDefinition(input: MarketplaceAutoReviewAdmission) {
     operation.operation === "staged_person_detection" ||
     operation.operation === "staged_prompt_generation" ||
     operation.operation === "staged_social_caption_generation" ||
-    operation.operation === "staged_social_photo_captions_generation";
+    operation.operation === "staged_social_photo_captions_generation" ||
+    (operation.operation === "staged_bulk_generation" &&
+      operation.targets.length > 0 &&
+      operation.targets.every(
+        target => target.promptOnly === true && target.refreshPrompt === true
+      ));
   return {
     definition: {
       tenantId: input.tenantId,

@@ -811,6 +811,30 @@ function isPromptReady(
   );
 }
 
+function canAutomaticallyRetryPrompt(
+  shot: Record<string, any>,
+  checkpoints: Array<Record<string, any>>,
+  stage: "image" | "video"
+): boolean {
+  const kind = stage === "image" ? "image_prompt" : "video_prompt";
+  const latestCheckpoint = checkpoints
+    .filter(
+      item =>
+        item.kind === kind &&
+        Number(item.shotId) === Number(shot.shotId) &&
+        item.state !== "superseded"
+    )
+    .reduce<Record<string, any> | null>(
+      (latest, item) =>
+        !latest || Number(item.revision) > Number(latest.revision)
+          ? item
+          : latest,
+      null
+    );
+  // An explicit human review decision must remain a boundary for auto mode.
+  return !latestCheckpoint || !["awaiting", "rejected"].includes(String(latestCheckpoint.state));
+}
+
 function dialogueSpeakers(
   dialogue: unknown,
   cast: StagedCastMember[],
@@ -1354,6 +1378,28 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     automation.status === "paused_error" &&
     automation.stage === "video_prompts" &&
     automation.errorCode === "video_prompt_generation_failed";
+  const rawStoryboard = record(persisted.stagedSequentialStoryboard);
+  const rawPromptShots = Array.isArray(rawStoryboard.shots)
+    ? rawStoryboard.shots as Array<Record<string, any>>
+    : [];
+  const rawPromptCheckpoints = Array.isArray(rawStoryboard.reviewCheckpoints)
+    ? rawStoryboard.reviewCheckpoints as Array<Record<string, any>>
+    : [];
+  const imagePromptRecoveryAttempts = record(
+    record(automation.workerJobIds).imagePromptRecoveryAttemptsByShot
+  );
+  const pausedAtRecoverableImagePrompts =
+    automation.status === "paused_error" &&
+    automation.stage === "image_prompts" &&
+    (allPromptsReady(rawPromptShots, rawPromptCheckpoints, "image") ||
+      rawPromptShots.some(
+        shot =>
+          !isPromptReady(shot, rawPromptCheckpoints, "image") &&
+          canAutomaticallyRetryPrompt(shot, rawPromptCheckpoints, "image") &&
+          nextAutomaticRecoveryAttempt(
+            imagePromptRecoveryAttempts[String(shot.shotId)] ?? 0
+          ) !== null
+      ));
   if (automation.status !== "running") {
     if (automation.status === "completed") {
       // Completed continuations can be reopened only for an active parent run,
@@ -1362,6 +1408,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     } else if (
       !pausedAtImageResults &&
       !pausedAtVideoPrompts &&
+      !pausedAtRecoverableImagePrompts &&
       !pausedAtProductReferenceSelection &&
       !canAutoResumeContinuation(automation) &&
       !(
@@ -1667,50 +1714,152 @@ export async function reconcileStagedAutoReviewAutomation(input: {
 
     if (automation.stage === "image_prompts") {
       if (allPromptsReady(shots, checkpoints, "image")) {
-        await updateContinuation(db, input, () => ({ stage: "images" }));
+        await updateContinuation(
+          db,
+          input,
+          () => ({
+            status: "running",
+            stage: "images",
+            errorCode: undefined,
+            errorDiagnosticCode: undefined,
+            failedAt: undefined,
+          }),
+          { allowPaused: true }
+        );
         return;
       }
-      const key = continuationKey(
-        input.runId,
-        automation.planRevision,
-        "image-prompts",
-        manualResumeAttempt
+      const missingShots = shots.filter(
+        shot => !isPromptReady(shot, checkpoints, "image")
       );
-      const existing = await getJobByKey(db, input.tenantId, key);
-      if (existing) {
-        if (isFailedJob(existing.status)) {
-          await pauseContinuation(db, input, "image_prompt_generation_failed");
+      const imagePromptJobsByShot = {
+        ...record(record(automation.workerJobIds).imagePromptsByShot),
+      };
+      const nextImagePromptRecoveryAttempts = {
+        ...imagePromptRecoveryAttempts,
+      };
+      const legacyBulkPromptJobId = text(
+        record(automation.workerJobIds).imagePrompts
+      );
+      const legacyBulkPromptJob = legacyBulkPromptJobId
+        ? await getJobById(db, input.tenantId, legacyBulkPromptJobId)
+        : null;
+      let latestPromptJobId = "";
+
+      for (const [index, shot] of missingShots.entries()) {
+        const shotId = Number(shot.shotId);
+        if (!canAutomaticallyRetryPrompt(shot, checkpoints, "image")) {
+          await pauseContinuation(
+            db,
+            input,
+            "image_prompt_review_required",
+            "image_prompt_checkpoint_requires_user_review"
+          );
           return;
         }
-        if (isActiveJob(existing.status)) return;
-        if (isSucceededJob(existing.status)) {
-          await pauseContinuation(db, input, "image_prompts_incomplete");
-          return;
+        const shotRevision = Number.isSafeInteger(Number(shot.revision))
+          ? Number(shot.revision)
+          : automation.planRevision;
+        const baseKey = continuationKey(
+          input.runId,
+          automation.planRevision,
+          `image-prompt-${shotId}-r${shotRevision}`,
+          manualResumeAttempt
+        );
+        const previousJobId =
+          text(imagePromptJobsByShot[String(shotId)]) ||
+          (index === 0 ? legacyBulkPromptJobId : "");
+        const previousJob = previousJobId
+          ? previousJobId === legacyBulkPromptJobId
+            ? legacyBulkPromptJob
+            : await getJobById(db, input.tenantId, previousJobId)
+          : null;
+        if (previousJob && isActiveJob(previousJob.status)) continue;
+
+        let key = baseKey;
+        if (previousJob) {
+          if (isSucceededJob(previousJob.status)) {
+            await pauseContinuation(
+              db,
+              input,
+              "image_prompts_incomplete",
+              "image_prompt_checkpoint_missing"
+            );
+            return;
+          }
+          let retryAttempt = nextAutomaticRecoveryAttempt(
+            nextImagePromptRecoveryAttempts[String(shotId)] ?? 0
+          );
+          let retryJob: Awaited<ReturnType<typeof getJobByKey>> | null = null;
+          let lastFailedJob = previousJob;
+          while (retryAttempt !== null) {
+            key = continuationKey(
+              input.runId,
+              automation.planRevision,
+              `image-prompt-retry-${shotId}-r${shotRevision}-${retryAttempt}`,
+              manualResumeAttempt
+            );
+            retryJob = await getJobByKey(db, input.tenantId, key);
+            if (!retryJob || isActiveJob(retryJob.status)) break;
+            if (isSucceededJob(retryJob.status)) {
+              await pauseContinuation(
+                db,
+                input,
+                "image_prompts_incomplete",
+                "image_prompt_checkpoint_missing"
+              );
+              return;
+            }
+            lastFailedJob = retryJob;
+            retryAttempt = nextAutomaticRecoveryAttempt(retryAttempt);
+          }
+          if (retryAttempt === null) {
+            await pauseContinuation(
+              db,
+              input,
+              "image_prompt_generation_failed",
+              safeAutomationDiagnosticCode({
+                message: lastFailedJob?.errorMessage,
+              })
+            );
+            return;
+          }
+          nextImagePromptRecoveryAttempts[String(shotId)] = retryAttempt;
+        }
+
+        const result = await generateStagedAutoReviewShotPrompt({
+          runId: input.runId,
+          shotId,
+          stage: "image",
+          expectedStateDigest: stagedMetadataStateDigest(metadata),
+          idempotencyKey: key,
+          auth: { userId: input.userId, tenantId: input.tenantId },
+          runtime: { publicUrl: getCachedPublicAppUrl() },
+          ...(automation.promptModel ? { model: automation.promptModel } : {}),
+        });
+        const workerJobId = "workerJobId" in result ? result.workerJobId : null;
+        if (workerJobId) {
+          imagePromptJobsByShot[String(shotId)] = workerJobId;
+          latestPromptJobId = workerJobId;
         }
       }
-      const result = await startStagedAutoReviewBulkGeneration({
-        runId: input.runId,
-        expectedStateDigest: stagedMetadataStateDigest(metadata),
-        idempotencyKey: key,
-        targets: shots
-          .filter(shot => !isPromptReady(shot, checkpoints, "image"))
-          .map(shot => ({
-            shotId: Number(shot.shotId),
-            stage: "image" as const,
-            promptOnly: true,
-            refreshPrompt: true,
-            ...(automation.promptModel
-              ? { promptModel: automation.promptModel }
-              : {}),
-          })),
-        auth: { userId: input.userId, tenantId: input.tenantId },
-      });
-      await updateContinuation(db, input, current => ({
-        workerJobIds: {
-          ...record(current.workerJobIds),
-          imagePrompts: result.workerJobId,
-        },
-      }));
+
+      await updateContinuation(
+        db,
+        input,
+        current => ({
+          status: "running",
+          errorCode: undefined,
+          errorDiagnosticCode: undefined,
+          failedAt: undefined,
+          workerJobIds: {
+            imagePromptsByShot: imagePromptJobsByShot,
+            imagePromptRecoveryAttemptsByShot:
+              nextImagePromptRecoveryAttempts,
+            ...(latestPromptJobId ? { imagePrompts: latestPromptJobId } : {}),
+          },
+        }),
+        { allowPaused: true }
+      );
       return;
     }
 

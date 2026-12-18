@@ -182,6 +182,19 @@ function imageResultRun(status: "running" | "paused_error" | null) {
   return { auth, db, row, workerReads, stageRows };
 }
 
+function imagePromptRun(status: "running" | "paused_error") {
+  const fixture = imageResultRun(status);
+  const continuation = fixture.row.metadataJson.stagedPipeline.autoContinuation;
+  Object.assign(continuation, {
+    stage: "image_prompts",
+    planRevision: 2,
+    imageModel: "image-model",
+    errorCode: status === "paused_error" ? "image_prompt_generation_failed" : undefined,
+    workerJobIds: {},
+  });
+  return fixture;
+}
+
 describe("automatic image results", () => {
   it("continues with the exact generated image without waiting for a creative review", async () => {
     vi.clearAllMocks();
@@ -415,6 +428,78 @@ describe("automatic image results", () => {
       .toEqual(["approved", "approved"]);
     expect(row.metadataJson.stagedSequentialStoryboard.shots[0].imageArtifactHash)
       .toBe("current-image");
+  });
+});
+
+describe("automatic image prompt recovery", () => {
+  it("advances from a stale paused error when the approved prompt checkpoints are already complete", async () => {
+    const { auth, db, row } = imagePromptRun("paused_error");
+    const shot = row.metadataJson.stagedSequentialStoryboard.shots[0];
+    Object.assign(shot, {
+      imagePrompt: "A complete vertical 9:16 product image prompt with @Image1 reference, camera framing and lighting. Do not add text, captions, or subtitles.",
+      imagePromptHash: "approved-image-prompt",
+    });
+    row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints.push({
+      ...buildStagedCheckpoint({
+        checkpointId: "approved-image-prompt-1",
+        kind: "image_prompt",
+        shotId: 1,
+        revision: 3,
+        contentHash: "approved-image-prompt",
+        model: "prompt-model",
+        provider: "prompt-provider",
+        estimatedCredits: 0,
+        referenceManifestHash: "current-references",
+        autoApprove: { userId: auth.userId },
+      }),
+      state: "approved",
+    });
+    row.metadataJson.stagedPipeline.autoContinuation.workerJobIds = {
+      imagePromptRecoveryAttemptsByShot: { "1": 2 },
+    };
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      stage: "images",
+      errorCode: undefined,
+      failedAt: undefined,
+    });
+  });
+
+  it("retries a failed legacy bulk prompt job as a per-shot durable worker job", async () => {
+    const { auth, db, row, workerReads } = imagePromptRun("paused_error");
+    row.metadataJson.stagedPipeline.autoContinuation.workerJobIds = {
+      imagePrompts: "legacy-failed-bulk-job",
+    };
+    workerReads.push(
+      [{ id: "legacy-failed-bulk-job", status: "failed", errorMessage: "MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED:shot:1" }],
+      []
+    );
+    vi.mocked(generateStagedAutoReviewShotPrompt).mockResolvedValueOnce({
+      workerJobId: "image-prompt-retry-job",
+    } as Awaited<ReturnType<typeof generateStagedAutoReviewShotPrompt>>);
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(generateStagedAutoReviewShotPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: auth.runId,
+        shotId: 1,
+        stage: "image",
+        idempotencyKey: expect.stringContaining("image-prompt-retry-1-r3-1"),
+      })
+    );
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      stage: "image_prompts",
+      errorCode: undefined,
+      workerJobIds: {
+        imagePromptsByShot: { "1": "image-prompt-retry-job" },
+        imagePromptRecoveryAttemptsByShot: { "1": 1 },
+      },
+    });
   });
 });
 

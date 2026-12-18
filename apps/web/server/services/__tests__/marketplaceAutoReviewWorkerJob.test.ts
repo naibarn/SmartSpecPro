@@ -327,7 +327,7 @@ describe("Marketplace Auto Review worker job admission", () => {
     expect(() => validateJobDefinition(definition)).not.toThrow();
   });
 
-  it("runs bulk prompt-only skill work once and surfaces a failure", async () => {
+  it("retries pure bulk prompt generation", async () => {
     await enqueueMarketplaceAutoReviewWorkerJob({
       tenantId: "tenant-marketplace",
       userId: 42,
@@ -346,8 +346,30 @@ describe("Marketplace Auto Review worker job admission", () => {
     });
 
     const [{ definition }] = createControlPlaneJobMock.mock.calls[0];
-    expect(definition.retryPolicy.maxAttempts).toBe(1);
+    expect(definition.retryPolicy.maxAttempts).toBe(3);
     expect(() => validateJobDefinition(definition)).not.toThrow();
+  });
+
+  it("keeps bulk media dispatch single-attempt", async () => {
+    await enqueueMarketplaceAutoReviewWorkerJob({
+      tenantId: "tenant-marketplace",
+      userId: 42,
+      runId: "run-auto-review-media-bulk",
+      idempotencyKey: "request-image-dispatch-bulk-1",
+      operation: {
+        operation: "staged_bulk_generation",
+        runId: "run-auto-review-media-bulk",
+        expectedStateDigest: "state-digest-1",
+        requestIdempotencyKey: "request-image-dispatch-bulk-1",
+        targets: [
+          { shotId: 1, stage: "image", model: "image-model" },
+          { shotId: 2, stage: "image", model: "image-model" },
+        ],
+      },
+    });
+    const [{ definition: mediaDefinition }] = createControlPlaneJobMock.mock.calls[0];
+    expect(mediaDefinition.retryPolicy.maxAttempts).toBe(1);
+    expect(() => validateJobDefinition(mediaDefinition)).not.toThrow();
   });
 
   it("forwards reconciliation-only polls through advance_run without enabling dispatch", async () => {
@@ -371,7 +393,8 @@ describe("Marketplace Auto Review worker job admission", () => {
       { userId: 42, tenantId: "tenant-marketplace" },
       { publicUrl: "https://app.test" },
       [4],
-      true
+      true,
+      "staged_provider_poll:60000:1:fingerprint"
     );
   });
 
