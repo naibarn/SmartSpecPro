@@ -71,6 +71,7 @@ export class StagedRemotionRenderError extends Error {
  *  not a real limit any staged run should ever hit (one video layer per
  *  clip + at most one audio layer). */
 const MAX_STAGED_REMOTION_LAYERS = 40;
+const MAX_STAGED_PRODUCT_VIDEO_OVERLAY_SECONDS = 10;
 
 const MIN_CUE_DURATION_SEC = 0.6;
 const MAX_CUE_DURATION_SEC = 3.8;
@@ -341,6 +342,7 @@ export interface StagedFinalRenderSettings {
      *  `cover` fills the box and crops the overflow (right for badges/frames). */
     fit: "contain" | "cover";
   } | null;
+  productVideoOverlays?: Array<{ shotId: number; videoId: string; xPercent: number; yPercent: number; widthPercent: number; heightPercent: number }>;
 }
 
 export const STAGED_FINAL_RENDER_SETTINGS_DEFAULTS: StagedFinalRenderSettings = {
@@ -349,6 +351,7 @@ export const STAGED_FINAL_RENDER_SETTINGS_DEFAULTS: StagedFinalRenderSettings = 
   aiDisclosureEnabled: false,
   overlayText: null,
   overlayImage: null,
+  productVideoOverlays: [],
 };
 
 export function readStagedFinalRenderSettings(
@@ -415,6 +418,21 @@ export function readStagedFinalRenderSettings(
             fit: stored.overlayImage.fit === "cover" ? "cover" : "contain",
           }
         : null,
+    productVideoOverlays: Array.isArray(stored.productVideoOverlays)
+      ? stored.productVideoOverlays.flatMap((item: any) => {
+          const shotId = Number(item?.shotId);
+          const videoId = typeof item?.videoId === "string" ? item.videoId.trim() : "";
+          const xPercent = Number(item?.xPercent);
+          const yPercent = Number(item?.yPercent);
+          const widthPercent = Number(item?.widthPercent);
+          const heightPercent = Number(item?.heightPercent);
+          if (!Number.isInteger(shotId) || shotId < 1 || !videoId ||
+              ![xPercent, yPercent, widthPercent, heightPercent].every(Number.isFinite) ||
+              xPercent < 0 || yPercent < 0 || widthPercent < 1 || heightPercent < 1 ||
+              xPercent + widthPercent > 100 || yPercent + heightPercent > 100) return [];
+          return [{ shotId, videoId, xPercent, yPercent, widthPercent, heightPercent }];
+        })
+      : [],
   };
 }
 
@@ -425,6 +443,7 @@ export function readStagedFinalRenderSettings(
 export interface StagedRemotionClipInput {
   url: string;
   durationSec: number;
+  shotId?: number;
   type?: "video" | "image";
   fallbackShotId?: number;
 }
@@ -518,6 +537,7 @@ export function buildStagedRemotionTemplate(input: {
    *  for the whole timeline (the plan's `minDurationSeconds` floor is a
    *  minimum, and a persistent disclosure trivially satisfies it). */
   aiDisclosureText?: string | null;
+  productVideoOverlays?: Array<{ shotId: number; url: string; xPercent: number; yPercent: number; widthPercent: number; heightPercent: number }>;
 }): { template: RemotionTemplateConfig; durationInFrames: number } {
   const width = input.width ?? 1080;
   const height = input.height ?? 1920;
@@ -537,11 +557,12 @@ export function buildStagedRemotionTemplate(input: {
     typeof input.aiDisclosureText === "string" && input.aiDisclosureText.trim()
       ? input.aiDisclosureText.trim()
       : null;
+  const productVideoOverlays = input.productVideoOverlays ?? [];
   const reservedLayers =
     (input.audio ? 1 : 0) +
     (overlayText ? 1 : 0) +
     (overlayImage ? 1 : 0) +
-    (aiDisclosureText ? 1 : 0);
+    (aiDisclosureText ? 1 : 0) + productVideoOverlays.length;
   const layerBudget = MAX_STAGED_REMOTION_LAYERS - reservedLayers;
   if (input.clips.length > layerBudget) {
     throw new StagedRemotionRenderError(
@@ -553,8 +574,10 @@ export function buildStagedRemotionTemplate(input: {
 
   const layers: RemotionLayer[] = [];
   let cursorFrame = 0;
+  const clipFrameRanges = new Map<number, { startFrame: number; durationFrames: number }>();
   for (const clip of input.clips) {
     const durationFrames = Math.max(1, Math.round(clip.durationSec * fps));
+    if (Number.isInteger(clip.shotId ?? clip.fallbackShotId)) clipFrameRanges.set((clip.shotId ?? clip.fallbackShotId)!, { startFrame: cursorFrame, durationFrames });
     if (clip.type === "image") {
       layers.push({
         id: `fallback-image-${clip.fallbackShotId ?? layers.length + 1}`,
@@ -593,6 +616,20 @@ export function buildStagedRemotionTemplate(input: {
     cursorFrame += durationFrames;
   }
   const durationInFrames = Math.max(1, cursorFrame);
+
+  for (const overlay of productVideoOverlays) {
+    const clip = clipFrameRanges.get(overlay.shotId);
+    if (!clip) continue;
+    layers.push({
+      id: `product-video-${overlay.shotId}`, type: "video",
+      startFrame: clip.startFrame,
+      durationFrames: Math.min(clip.durationFrames, Math.round(MAX_STAGED_PRODUCT_VIDEO_OVERLAY_SECONDS * fps)),
+      x: overlay.xPercent, y: overlay.yPercent,
+      width: overlay.widthPercent, height: overlay.heightPercent,
+      rotationDeg: 0, opacity: 1, zIndex: 20, src: overlay.url,
+      trimStartSec: 0, volume: 0, muted: true,
+    });
+  }
 
   if (input.audio) {
     layers.push({
@@ -903,6 +940,7 @@ export interface SubmitStagedRemotionFinalRenderInput {
   /** Ordered 1:1 with `shots` (index `i` is shot `shots[i]`'s approved clip
    *  URL, or empty/undefined if missing). */
   videoClipUrls: (string | null | undefined)[];
+  productVideoOverlays?: Array<{ shotId: number; url: string; xPercent: number; yPercent: number; widthPercent: number; heightPercent: number }>;
   /** Optional approved still image keyed by shot ID. Used only when that
    * shot's provider video is unavailable; it is rendered as an actual image
    * layer for the approved shot duration, never masqueraded as a video. */
@@ -1000,6 +1038,9 @@ export async function submitStagedRemotionFinalRender(
       ? stageClip(item.url, input.publicUrl)
       : stageImage(item.url, input.publicUrl)),
   );
+  const productOverlayStaged = await Promise.all((input.productVideoOverlays ?? []).map(overlay =>
+    stageClip(resolveStagedFinalRenderAssetUrl(overlay.url, input.publicUrl), input.publicUrl),
+  ));
   const clipDurationsSec = orderedClips.map((item, index) => {
     if (item.role === "video") return (staged[index] as StagedClipProbeResult).durationSec;
     const duration = Number(item.shot.durationSeconds);
@@ -1038,22 +1079,29 @@ export async function submitStagedRemotionFinalRender(
   const workerAssetUrls = await resolveStagedWorkerAssetUrls(
     [
       ...orderedClips.map(item => item.url),
+      ...(input.productVideoOverlays ?? []).map(overlay => resolveStagedFinalRenderAssetUrl(overlay.url, input.publicUrl)),
       ...(audioIncluded ? [stagedAudioUrl!] : []),
     ],
     input,
     resolveWorkerAssetUrls,
   );
   const workerClipUrls = workerAssetUrls.slice(0, orderedClips.length);
+  const productVideoWorkerUrls = workerAssetUrls.slice(orderedClips.length, orderedClips.length + (input.productVideoOverlays ?? []).length);
   const workerAudioUrl = audioIncluded
-    ? workerAssetUrls[orderedClips.length]
+    ? workerAssetUrls[orderedClips.length + (input.productVideoOverlays ?? []).length]
     : null;
 
   const { template, durationInFrames } = buildStagedRemotionTemplate({
     clips: orderedClips.map((item, index) => ({
       url: workerClipUrls[index],
       durationSec: clipDurationsSec[index],
+      shotId: item.shot.shotId,
       type: item.role,
       ...(item.role === "image" ? { fallbackShotId: item.shot.shotId } : {}),
+    })),
+    productVideoOverlays: (input.productVideoOverlays ?? []).map((overlay, index) => ({
+      ...overlay,
+      url: productVideoWorkerUrls[index],
     })),
     audio: audioIncluded ? { url: workerAudioUrl! } : null,
     overlayText: input.overlayText ?? null,
@@ -1077,6 +1125,11 @@ export async function submitStagedRemotionFinalRender(
       role: item.role,
       url: workerClipUrls[index],
       sha256: staged[index].sha256,
+    })),
+    ...(input.productVideoOverlays ?? []).map((overlay, index) => ({
+      role: "video" as const,
+      url: productVideoWorkerUrls[index],
+      sha256: productOverlayStaged[index].sha256,
     })),
     ...(audioIncluded
       ? [

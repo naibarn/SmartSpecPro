@@ -1,5 +1,10 @@
 import crypto from "crypto";
+import { mkdtemp, open, rm, stat } from "fs/promises";
+import { createWriteStream } from "fs";
 import { nanoid } from "nanoid";
+import os from "os";
+import path from "path";
+import { pipeline } from "stream/promises";
 import { TRPCError } from "@trpc/server";
 import { getAppRuntimeConfig } from "../services/appRuntimeConfig";
 import { z } from "zod";
@@ -37,6 +42,13 @@ import {
   storageResolveUrl,
   storageStreamFile,
 } from "../storage";
+import { probeDurationSeconds } from "../services/verticalDramaEpisodeVideoAssembly";
+import {
+  assertMarketplaceProductVideoAccess,
+  createMarketplaceProductVideo,
+  deleteMarketplaceProductVideo,
+  listMarketplaceProductVideos,
+} from "../services/marketplaceProductVideoService";
 import { STAGED_OVERLAY_ANCHORS } from "../services/marketplaceAutoReviewStagedRemotionRender";
 import {
   attachMarketplaceAutoReviewJobPreviews,
@@ -518,6 +530,69 @@ const HyperframesTemplateOperatorOutputSchema = z
 const STAGED_SHOT_MEDIA_ALLOWED_EXTENSIONS = new Set([
   "jpg", "jpeg", "png", "gif", "webp", "svg", "mp4", "webm", "mov", "avi",
 ]);
+
+type MarketplaceProductVideoUploadClaims = {
+  productId: string;
+  storageKey: string;
+  fileName: string;
+  fileType: string;
+  fileSizeBytes: number;
+  durationMs: number;
+};
+
+async function verifyMarketplaceProductVideoUploadToken(token: string, ctx: any) {
+  let decoded: Record<string, any>;
+  try {
+    decoded = await verifyBearerToken(token) as Record<string, any>;
+  } catch {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid or expired product video upload token" });
+  }
+  const auth = authFromCtx(ctx);
+  const claims = decoded as Record<string, any> & MarketplaceProductVideoUploadClaims;
+  if (
+    decoded.type !== "marketplace_product_video_upload" ||
+    Number(decoded.userId ?? decoded.sub) !== auth.userId ||
+    decoded.tenantId !== auth.tenantId ||
+    typeof claims.productId !== "string" ||
+    typeof claims.storageKey !== "string" ||
+    !claims.storageKey.startsWith(`marketplace-product-videos/${claims.productId}/${auth.userId}/`) ||
+    typeof claims.fileName !== "string" ||
+    claims.fileType !== "video/mp4" ||
+    !Number.isInteger(claims.fileSizeBytes) ||
+    !Number.isInteger(claims.durationMs) ||
+    claims.durationMs < 1 || claims.durationMs > 30_000
+  ) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid product video upload token" });
+  }
+  return claims;
+}
+
+async function probeMarketplaceProductVideoDuration(storageKey: string) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "marketplace-product-video-"));
+  try {
+    const filePath = path.join(directory, "preview.mp4");
+    const stored = await storageStreamFile(storageKey);
+    if (!stored) throw new TRPCError({ code: "BAD_REQUEST", message: "Uploaded MP4 is missing" });
+    await pipeline(stored.stream as any, createWriteStream(filePath));
+    const fileStat = await stat(filePath);
+    if (fileStat.size < 12 || fileStat.size > GEMINI_OMNI_MAX_VIDEO_UPLOAD_BYTES) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Uploaded MP4 is missing or invalid" });
+    }
+    const fileHandle = await open(filePath, "r");
+    const prefix = Buffer.alloc(12);
+    try { await fileHandle.read(prefix, 0, 12, 0); } finally { await fileHandle.close(); }
+    if (!(prefix[4] === 0x66 && prefix[5] === 0x74 && prefix[6] === 0x79 && prefix[7] === 0x70)) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Only valid MP4 files are supported" });
+    }
+    const durationSeconds = await probeDurationSeconds(filePath);
+    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 30) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Product video must be 30 seconds or shorter" });
+    }
+    return { durationMs: Math.ceil(durationSeconds * 1000), sizeBytes: fileStat.size };
+  } finally {
+    await rm(directory, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
 
 type StagedShotMediaUploadClaims = {
   runId: string;
@@ -1151,6 +1226,68 @@ export const marketplaceCaptureRouter = router({
     .query(async ({ input, ctx }) =>
       getMarketplaceProductWithAccess(input.productId, authFromCtx(ctx))
     ),
+
+  listProductPreviewVideos: protectedProcedure
+    .input(z.object({ productId: z.string().min(1).max(64) }).strict())
+    .query(async ({ input, ctx }) =>
+      listMarketplaceProductVideos(input.productId, authFromCtx(ctx))
+    ),
+
+  beginProductPreviewVideoUpload: protectedProcedure
+    .input(z.object({
+      productId: z.string().min(1).max(64),
+      fileName: z.string().min(1).max(255),
+      fileSizeBytes: z.number().int().positive().max(GEMINI_OMNI_MAX_VIDEO_UPLOAD_BYTES),
+      durationMs: z.number().int().min(1).max(30_000),
+    }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const auth = authFromCtx(ctx);
+      await assertMarketplaceProductVideoAccess(input.productId, auth);
+      await assertR2StorageActive();
+      const fileName = input.fileName.replace(/[\u0000-\u001f\\/]+/g, "_");
+      const key = `marketplace-product-videos/${input.productId}/${auth.userId}/${nanoid(20)}.mp4`;
+      const presigned = await storagePresignPut(key, "video/mp4", input.fileSizeBytes);
+      if (!presigned) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Direct video upload is unavailable" });
+      const uploadToken = signBearerToken({
+        sub: String(auth.userId), userId: auth.userId, tenantId: auth.tenantId,
+        type: "marketplace_product_video_upload", productId: input.productId,
+        storageKey: presigned.key, fileName, fileType: "video/mp4",
+        fileSizeBytes: input.fileSizeBytes, durationMs: input.durationMs,
+      }, "1h");
+      return { uploadUrl: presigned.url, uploadToken, requiredHeaders: { "Content-Type": "video/mp4" } };
+    }),
+
+  completeProductPreviewVideoUpload: protectedProcedure
+    .input(z.object({ uploadToken: z.string().min(1).max(4096) }).strict())
+    .mutation(async ({ input, ctx }) => {
+      const claims = await verifyMarketplaceProductVideoUploadToken(input.uploadToken, ctx);
+      try {
+        const head = await storageHeadFile(claims.storageKey);
+        if (!head || head.contentLength !== claims.fileSizeBytes || (head.contentType && head.contentType.toLowerCase().split(";", 1)[0] !== "video/mp4")) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Uploaded MP4 is missing or has an invalid size" });
+        }
+        const probed = await probeMarketplaceProductVideoDuration(claims.storageKey);
+        await assertMarketplaceProductVideoAccess(claims.productId, authFromCtx(ctx));
+        const video = await createMarketplaceProductVideo({
+          id: `mpv_${nanoid(24)}`,
+          productId: claims.productId,
+          userId: authFromCtx(ctx).userId,
+          tenantId: authFromCtx(ctx).tenantId,
+          storageKey: claims.storageKey,
+          fileName: claims.fileName,
+          durationMs: probed.durationMs,
+          sizeBytes: probed.sizeBytes,
+        });
+        return video;
+      } catch (error) {
+        await storageDelete(claims.storageKey).catch(() => false);
+        throw error;
+      }
+    }),
+
+  deleteProductPreviewVideo: protectedProcedure
+    .input(z.object({ videoId: z.string().min(1).max(64) }).strict())
+    .mutation(async ({ input, ctx }) => deleteMarketplaceProductVideo(input.videoId, authFromCtx(ctx))),
 
   generateProductSocialCaptions: protectedProcedure
     .input(
@@ -3285,6 +3422,14 @@ export const marketplaceCaptureRouter = router({
             })
             .nullable()
             .optional(),
+          productVideoOverlays: z.array(z.object({
+            shotId: z.number().int().min(1),
+            videoId: z.string().min(1).max(64),
+            xPercent: z.number().min(0).max(99),
+            yPercent: z.number().min(0).max(99),
+            widthPercent: z.number().min(1).max(100),
+            heightPercent: z.number().min(1).max(100),
+          }).strict().refine(item => item.xPercent + item.widthPercent <= 100 && item.yPercent + item.heightPercent <= 100, "Product video overlay must fit within the frame")).max(30).optional(),
         }),
       })
     )

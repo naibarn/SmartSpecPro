@@ -649,6 +649,7 @@ export function StagedCheckpointReviewSurface(props: {
     silenceTrimEnabled?: boolean;
     overlayText?: NonNullable<StagedReviewState["finalRender"]>["settings"]["overlayText"];
     overlayImage?: NonNullable<StagedReviewState["finalRender"]>["settings"]["overlayImage"];
+    productVideoOverlays?: NonNullable<StagedReviewState["finalRender"]>["settings"]["productVideoOverlays"];
   }) => {
     if (!requireStateDigest()) return;
     saveRenderSettingsMutation.mutate({

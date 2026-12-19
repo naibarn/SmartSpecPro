@@ -102,6 +102,7 @@ import { MarketplaceAutoReviewCompliancePanel } from "@/components/marketplaceCa
 import { MarketplaceAutoReviewJobNavigator } from "@/components/marketplaceCapture/MarketplaceAutoReviewJobNavigator";
 import { MarketplaceAutoReviewProductImagePicker } from "@/components/marketplaceCapture/MarketplaceAutoReviewProductImagePicker";
 import { MarketplaceProductSocialCaptionGenerator } from "@/components/marketplaceCapture/MarketplaceProductSocialCaptionGenerator";
+import { MarketplaceProductPreviewVideos } from "@/components/marketplaceCapture/MarketplaceProductPreviewVideos";
 import {
   getMarketplaceAutoReviewEmotionDisplayLabel,
   MarketplaceAutoReviewEmotionalDirectionControls,
@@ -10235,6 +10236,10 @@ export default function MarketplaceCaptureProductDetail() {
                     </div>
                   )}
                 </dd>
+              </div>
+              <div className="md:col-span-2">
+                <dt className="sr-only">วิดีโอตัวอย่างสินค้า</dt>
+                <dd><MarketplaceProductPreviewVideos productId={productId} /></dd>
               </div>
               <div>
                 <dt className="text-sm font-medium text-slate-500">

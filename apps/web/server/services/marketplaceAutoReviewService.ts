@@ -2,6 +2,7 @@ import { and, desc, eq, exists, gte, inArray, isNull, or, sql } from "drizzle-or
 import { TRPCError } from "@trpc/server";
 import { nanoid } from "nanoid";
 import { getDb } from "../db";
+import { generateSignedUrl } from "./mediaAssetService";
 import {
   assertR2StorageActive,
   storageHeadFile,
@@ -95,6 +96,7 @@ import {
   mediaStudioStoryboardReviews,
   marketplaceAutoReviewRuns,
   marketplaceProducts,
+  marketplaceProductVideos,
   marketplaceAutoReviewStages,
   marketplaceAutoReviewRunLeases,
   marketplaceAutoReviewStageAttempts,
@@ -36913,7 +36915,8 @@ function stagedRemotionFinalRenderManifest(metadata: RunMetadata, useBasicVideo 
 }
 
 function stagedRenderManifestHash(
-  manifest: ReturnType<typeof stagedRemotionFinalRenderManifest>
+  manifest: ReturnType<typeof stagedRemotionFinalRenderManifest>,
+  productVideoOverlays: unknown = [],
 ): string {
   return buildProductionStableHash({
     planRevision: manifest.planRevision,
@@ -36922,6 +36925,9 @@ function stagedRenderManifestHash(
     includeAudio: manifest.includeAudio,
     audioUrl: manifest.audioUrl,
     ...(manifest.fallbackImageUrls ? { fallbackImageUrls: manifest.fallbackImageUrls } : {}),
+    ...(Array.isArray(productVideoOverlays) && productVideoOverlays.length > 0
+      ? { productVideoOverlays }
+      : {}),
   });
 }
 
@@ -36960,12 +36966,18 @@ function stagedRenderSnapshotMatchesCurrent(metadata: RunMetadata): boolean {
       );
     if (!arraysMatch) return false;
 
+    const submittedProductVideoOverlays = Array.isArray(metadata.stagedRenderProductVideoOverlays)
+      ? metadata.stagedRenderProductVideoOverlays
+      : [];
+    const currentProductVideoOverlays = readStagedFinalRenderSettings(metadata).productVideoOverlays ?? [];
+    if (JSON.stringify(submittedProductVideoOverlays) !== JSON.stringify(currentProductVideoOverlays)) return false;
+
     const submittedManifestHash = cleanText(
       metadata.stagedRenderManifestHash
     );
     return (
       !submittedManifestHash ||
-      submittedManifestHash === stagedRenderManifestHash(current)
+      submittedManifestHash === stagedRenderManifestHash(current, submittedProductVideoOverlays)
     );
   } catch {
     // An incomplete or unapproved current shot manifest cannot validate an
@@ -38107,6 +38119,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
   const renderAttempt = Math.max(0, toNumber(metadata.stagedRenderAttempt)) + 1;
   const renderManifest = stagedRemotionFinalRenderManifest(metadata, automaticBasicVideo);
   const settings = readStagedFinalRenderSettings(metadata);
+  const selectedProductVideoOverlays = settings.productVideoOverlays ?? [];
   // The AI-disclosure decision is made HERE, at submit time, by the person
   // pressing render — and it is recorded either way.
   //
@@ -38165,13 +38178,14 @@ export async function submitStagedAutoReviewFinalRender(input: {
     run.id,
     plan
   );
-  const renderManifestHash = stagedRenderManifestHash(renderManifest);
+  const renderManifestHash = stagedRenderManifestHash(renderManifest, selectedProductVideoOverlays);
   const renderSubmissionMetadata: RunMetadata = {
     ...metadata,
     ...disclosureMetadata,
     stagedRenderAttempt: renderAttempt,
     stagedRenderPlanRevision: renderManifest.planRevision,
     stagedRenderManifestHash: renderManifestHash,
+    stagedRenderProductVideoOverlays: selectedProductVideoOverlays,
     videoClipUrls: renderManifest.videoClipUrls,
     videoUnitIds: renderManifest.videoUnitIds,
     renderEngine: "remotion_queue",
@@ -38204,6 +38218,29 @@ export async function submitStagedAutoReviewFinalRender(input: {
     });
   }
   const tenantId = tenantIdForRun(run, input.auth);
+  const productVideoIds = [...new Set(selectedProductVideoOverlays.map(item => item.videoId))];
+  let productVideoOverlays: Array<{ shotId: number; url: string; xPercent: number; yPercent: number; widthPercent: number; heightPercent }> = [];
+  if (productVideoIds.length > 0) {
+    if (!run.productId) throw new TRPCError({ code: "BAD_REQUEST", message: "Product video overlays require a product-linked Auto Review job" });
+    const ownedVideos = await db.select().from(marketplaceProductVideos).where(and(
+      eq(marketplaceProductVideos.productId, run.productId),
+      eq(marketplaceProductVideos.userId, input.auth.userId),
+      inArray(marketplaceProductVideos.id, productVideoIds),
+    ));
+    if (ownedVideos.length !== productVideoIds.length) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "A selected product video is unavailable for this account" });
+    }
+    const videoById = new Map(ownedVideos.map(video => [video.id, video]));
+    productVideoOverlays = await Promise.all(selectedProductVideoOverlays.map(async overlay => {
+      if (!renderManifest.shots.some(shot => shot.shotId === overlay.shotId)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Product video overlay references an unknown shot" });
+      }
+      const video = videoById.get(overlay.videoId)!;
+      const url = await generateSignedUrl(video.storageKey, 3600);
+      if (!url) throw new TRPCError({ code: "PRECONDITION_FAILED", message: "Product video could not be prepared for rendering" });
+      return { ...overlay, url };
+    }));
+  }
   let submitted: { jobId: string; created: boolean };
   try {
     submitted = await submitStagedRemotionFinalRender({
@@ -38213,6 +38250,7 @@ export async function submitStagedAutoReviewFinalRender(input: {
       renderAttempt,
       requestedByUserId: input.auth.userId,
       videoClipUrls: renderManifest.videoClipUrls,
+      productVideoOverlays,
       shots: renderManifest.shots,
       fallbackImageUrls: renderManifest.fallbackImageUrls,
       includeAudio: renderManifest.includeAudio,

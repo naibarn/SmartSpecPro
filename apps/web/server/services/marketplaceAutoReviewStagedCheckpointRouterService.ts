@@ -653,6 +653,7 @@ function clearStagedShotRenderRefs(
     renderResultUrl: _renderResultUrl,
     stagedRenderManifestHash: _stagedRenderManifestHash,
     stagedRenderPlanRevision: _stagedRenderPlanRevision,
+    stagedRenderProductVideoOverlays: _stagedRenderProductVideoOverlays,
     stagedRenderFinalizationBlocker: _stagedRenderFinalizationBlocker,
     privateRenderDraft: _privateRenderDraft,
     stagedRenderBasicVideo: _stagedRenderBasicVideo,
@@ -9197,6 +9198,7 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
     silenceTrimEnabled?: boolean;
     overlayText?: StagedFinalRenderSettings["overlayText"];
     overlayImage?: StagedFinalRenderSettings["overlayImage"];
+    productVideoOverlays?: StagedFinalRenderSettings["productVideoOverlays"];
   };
   auth: StagedCheckpointAuth;
 }) {
@@ -9209,6 +9211,14 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
       const current = readStagedFinalRenderSettings(metadata);
       const overlayTextContent = input.settings.overlayText?.content?.trim();
       const overlayImageUrl = input.settings.overlayImage?.url?.trim();
+      const productVideoOverlays = input.settings.productVideoOverlays ?? current.productVideoOverlays ?? [];
+      const productOverlayShotIds = new Set<number>();
+      for (const item of productVideoOverlays) {
+        if (productOverlayShotIds.has(item.shotId) || item.xPercent + item.widthPercent > 100 || item.yPercent + item.heightPercent > 100) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid per-shot product video overlay layout" });
+        }
+        productOverlayShotIds.add(item.shotId);
+      }
       const next: StagedFinalRenderSettings = {
         subtitlePresetId:
           input.settings.subtitlePresetId?.trim() || current.subtitlePresetId,
@@ -9234,6 +9244,7 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
             : overlayImageUrl
               ? { ...input.settings.overlayImage!, url: overlayImageUrl }
               : null,
+        productVideoOverlays,
       };
       return {
         metadata: {

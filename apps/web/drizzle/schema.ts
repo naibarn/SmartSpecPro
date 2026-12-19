@@ -25597,6 +25597,33 @@ export const marketplaceProductAffiliateLinks = pgTable(
   ]
 );
 
+export const marketplaceProductVideos = pgTable(
+  "marketplace_product_videos",
+  {
+    id: varchar("id", { length: 64 }).primaryKey(),
+    productId: varchar("productId", { length: 64 }).notNull().references(
+      () => marketplaceProducts.id,
+      { onDelete: "cascade" },
+    ),
+    userId: integer("userId").notNull().references(() => users.id, {
+      onDelete: "cascade",
+    }),
+    tenantId: varchar("tenantId", { length: 36 }).references(() => tenants.id, {
+      onDelete: "set null",
+    }),
+    storageKey: text("storageKey").notNull(),
+    fileName: varchar("fileName", { length: 255 }).notNull(),
+    durationMs: integer("durationMs").notNull(),
+    sizeBytes: integer("sizeBytes").notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
+  },
+  t => [
+    index("idx_marketplace_product_videos_product_user").on(t.productId, t.userId, t.createdAt),
+    check("marketplace_product_videos_duration_bounds", sql`${t.durationMs} > 0 AND ${t.durationMs} <= 30000`),
+    check("marketplace_product_videos_size_positive", sql`${t.sizeBytes} > 0`),
+  ],
+);
+
 export const marketplaceProductComplianceProfiles = pgTable(
   "marketplace_product_compliance_profiles",
   {

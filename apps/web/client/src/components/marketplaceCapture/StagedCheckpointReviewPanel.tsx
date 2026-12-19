@@ -53,6 +53,7 @@ import {
 } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import { MarketplaceDraftQualityQcPanel } from "./MarketplaceDraftQualityQcPanel";
 import { StagedSocialCaptionComposer } from "./StagedSocialCaptionComposer";
+import { MarketplaceShotProductVideoOverlay, type ProductVideoOverlayLayout } from "./MarketplaceShotProductVideoOverlay";
 import { FacebookReelsPublishCard } from "./FacebookReelsPublishCard";
 import {
   StagedStoryConceptPicker,
@@ -360,6 +361,7 @@ export type StagedReviewState = {
         opacity: number;
         fit: "contain" | "cover";
       } | null;
+      productVideoOverlays?: ProductVideoOverlayLayout[];
     };
     engine?: string | null;
     jobId?: string | null;
@@ -1310,6 +1312,7 @@ export function StagedCheckpointReviewPanel(props: {
     overlayImage?: NonNullable<
       NonNullable<StagedReviewState["finalRender"]>["settings"]
     >["overlayImage"];
+    productVideoOverlays?: ProductVideoOverlayLayout[];
   }) => void;
   onSubmitFinalRender?: (recheckDraft?: boolean) => void;
   /** Uploads an overlay image and resolves to its storage URL. */
@@ -1333,6 +1336,10 @@ export function StagedCheckpointReviewPanel(props: {
     file: File;
   }) => Promise<void>;
 }) {
+  const productPreviewVideosQuery = trpc.marketplaceCapture.listProductPreviewVideos.useQuery(
+    { productId: props.productId ?? "" },
+    { enabled: Boolean(props.productId), staleTime: 30_000 },
+  );
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [failedMediaUrls, setFailedMediaUrls] = useState<
     Record<string, boolean>
@@ -2129,6 +2136,13 @@ export function StagedCheckpointReviewPanel(props: {
   const audioCheckpoint = runCheckpoint("audio_plan");
   const finalCheckpoint = runCheckpoint("final_assembly");
   const finalRenderSettings = props.state?.finalRender?.settings ?? null;
+  const productVideoOverlays = finalRenderSettings?.productVideoOverlays ?? [];
+  const saveProductVideoOverlay = (shotId: number, layout: ProductVideoOverlayLayout | null) => {
+    if (!props.onSaveRenderSettings) return;
+    const next = productVideoOverlays.filter(item => item.shotId !== shotId);
+    if (layout) next.push(layout);
+    props.onSaveRenderSettings({ productVideoOverlays: next });
+  };
   const renderJobId = props.state?.finalRender?.jobId ?? null;
   const renderShotCount = props.state?.shots.length ?? 0;
   const renderReadyShotIds = (props.state?.shots ?? [])
@@ -6642,6 +6656,15 @@ export function StagedCheckpointReviewPanel(props: {
                         </div>
                       </section>
                     </div>
+                    {props.productId && productPreviewVideosQuery.data?.length ? (
+                      <MarketplaceShotProductVideoOverlay
+                        shotId={shot.shotId}
+                        backgroundUrl={shot.videoArtifactUrl}
+                        videos={productPreviewVideosQuery.data}
+                        value={productVideoOverlays.find(item => item.shotId === shot.shotId) ?? null}
+                        onSave={layout => saveProductVideoOverlay(shot.shotId, layout)}
+                      />
+                    ) : null}
                   </article>
                 );
                   })}

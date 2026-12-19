@@ -3319,6 +3319,13 @@
       "when": 1797720000001,
       "tag": "0487_model_specific_image_prompt_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1797720000002,
+      "tag": "0488_marketplace_product_private_videos",
+      "breakpoints": true
     }
   ]
 }
