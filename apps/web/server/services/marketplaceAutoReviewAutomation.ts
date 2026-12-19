@@ -212,6 +212,34 @@ export function nextAutomaticRecoveryAttempt(value: unknown): number | null {
   return previous < 0 ? 1 : previous < 2 ? previous + 1 : null;
 }
 
+function isTransientPromptFailure(job: {
+  errorCode?: unknown;
+  errorMessage?: unknown;
+} | null): boolean {
+  const code = text(job?.errorCode).toLowerCase();
+  const message = text(job?.errorMessage).toLowerCase();
+  if (
+    /credit|budget|unauthorized|forbidden|policy|moderation|tenant.*(?:scope|mismatch)/i.test(
+      `${code} ${message}`
+    )
+  ) {
+    return false;
+  }
+  return /timeout|timed out|temporar|unavailable|overload|rate.?limit|network|fetch failed|econn(?:reset|refused)|\b(?:408|425|429|5\d\d)\b|provider.*busy|capacity/i.test(
+    `${code} ${message}`
+  );
+}
+
+function automaticPromptRetryDelayMs(attempt: number): number {
+  const normalizedAttempt = Number.isSafeInteger(attempt)
+    ? Math.max(1, attempt)
+    : 1;
+  return Math.min(
+    30 * 60_000,
+    60_000 * 2 ** Math.min(9, normalizedAttempt - 1)
+  );
+}
+
 export function canAutoResumeContinuation(input: {
   status: unknown;
   errorCode: unknown;
@@ -232,7 +260,9 @@ async function getJobById(db: any, tenantId: string, jobId: string) {
     .select({
       id: workerJobs.id,
       status: workerJobs.status,
+      errorCode: workerJobs.errorCode,
       errorMessage: workerJobs.errorMessage,
+      finishedAt: workerJobs.finishedAt,
     })
     .from(workerJobs)
     .where(and(eq(workerJobs.id, jobId), eq(workerJobs.tenantId, tenantId)))
@@ -1388,18 +1418,41 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   const imagePromptRecoveryAttempts = record(
     record(automation.workerJobIds).imagePromptRecoveryAttemptsByShot
   );
-  const pausedAtRecoverableImagePrompts =
+  let pausedAtRecoverableImagePrompts =
     automation.status === "paused_error" &&
     automation.stage === "image_prompts" &&
-    (allPromptsReady(rawPromptShots, rawPromptCheckpoints, "image") ||
-      rawPromptShots.some(
-        shot =>
-          !isPromptReady(shot, rawPromptCheckpoints, "image") &&
-          canAutomaticallyRetryPrompt(shot, rawPromptCheckpoints, "image") &&
-          nextAutomaticRecoveryAttempt(
-            imagePromptRecoveryAttempts[String(shot.shotId)] ?? 0
-          ) !== null
-      ));
+    allPromptsReady(rawPromptShots, rawPromptCheckpoints, "image");
+  if (
+    automation.status === "paused_error" &&
+    automation.stage === "image_prompts" &&
+    !pausedAtRecoverableImagePrompts
+  ) {
+    const imagePromptJobsByShot = record(
+      record(automation.workerJobIds).imagePromptsByShot
+    );
+    for (const shot of rawPromptShots) {
+      const shotId = Number(shot.shotId);
+      if (
+        isPromptReady(shot, rawPromptCheckpoints, "image") ||
+        !canAutomaticallyRetryPrompt(shot, rawPromptCheckpoints, "image")
+      ) {
+        continue;
+      }
+      const previousJob = await getJobById(
+        db,
+        input.tenantId,
+        text(imagePromptJobsByShot[String(shotId)])
+      );
+      const attempts = imagePromptRecoveryAttempts[String(shotId)] ?? 0;
+      if (
+        nextAutomaticRecoveryAttempt(attempts) !== null ||
+        isTransientPromptFailure(previousJob)
+      ) {
+        pausedAtRecoverableImagePrompts = true;
+        break;
+      }
+    }
+  }
   if (automation.status !== "running") {
     if (automation.status === "completed") {
       // Completed continuations can be reopened only for an active parent run,
@@ -1789,9 +1842,12 @@ export async function reconcileStagedAutoReviewAutomation(input: {
             );
             return;
           }
-          let retryAttempt = nextAutomaticRecoveryAttempt(
+          const completedRecoveryAttempts = Number(
             nextImagePromptRecoveryAttempts[String(shotId)] ?? 0
           );
+          let retryAttempt = isTransientPromptFailure(previousJob)
+            ? completedRecoveryAttempts + 1
+            : nextAutomaticRecoveryAttempt(completedRecoveryAttempts);
           let retryJob: Awaited<ReturnType<typeof getJobByKey>> | null = null;
           let lastFailedJob = previousJob;
           while (retryAttempt !== null) {
@@ -1813,7 +1869,9 @@ export async function reconcileStagedAutoReviewAutomation(input: {
               return;
             }
             lastFailedJob = retryJob;
-            retryAttempt = nextAutomaticRecoveryAttempt(retryAttempt);
+            retryAttempt = isTransientPromptFailure(lastFailedJob)
+              ? retryAttempt + 1
+              : nextAutomaticRecoveryAttempt(retryAttempt);
           }
           if (retryAttempt === null) {
             await pauseContinuation(
@@ -1825,6 +1883,25 @@ export async function reconcileStagedAutoReviewAutomation(input: {
               })
             );
             return;
+          }
+          if (lastFailedJob?.finishedAt) {
+            const retryAfter =
+              lastFailedJob.finishedAt.getTime() +
+              automaticPromptRetryDelayMs(retryAttempt);
+            if (Date.now() < retryAfter) {
+              await updateContinuation(
+                db,
+                input,
+                () => ({
+                  status: "running",
+                  errorCode: undefined,
+                  errorDiagnosticCode: undefined,
+                  failedAt: undefined,
+                }),
+                { allowPaused: true }
+              );
+              return;
+            }
           }
           nextImagePromptRecoveryAttempts[String(shotId)] = retryAttempt;
         }
