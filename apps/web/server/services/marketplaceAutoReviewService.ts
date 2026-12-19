@@ -24312,8 +24312,10 @@ export async function selectMarketplaceAutoReviewSequentialShotAlternate(
 export async function listMarketplaceAutoReviewRuns(
   input: {
     productId?: string;
+    productKeyword?: string;
     seriesId?: string;
     socialChannel?: "facebook" | "instagram";
+    pageId?: number;
     contentMode?: MarketplaceAutoReviewContentMode;
     excludeProductReview?: boolean;
     scheduledOnly?: boolean;
@@ -24330,6 +24332,10 @@ export async function listMarketplaceAutoReviewRuns(
       message: "Database unavailable",
     });
   const limit = Math.min(Math.max(input.limit ?? 10, 1), 50);
+  const productKeywords = input.productKeyword
+    ?.split(/[\s,]+/)
+    .map(keyword => keyword.trim().toLowerCase())
+    .filter(Boolean) ?? [];
   const validContentModes = sql.join(
     MARKETPLACE_AUTO_REVIEW_CONTENT_MODES.map(mode => sql`${mode}`),
     sql`, `
@@ -24359,6 +24365,29 @@ export async function listMarketplaceAutoReviewRuns(
             ? isNull(marketplaceAutoReviewRuns.productId)
             : eq(marketplaceAutoReviewRuns.productId, input.productId)
           : undefined,
+        productKeywords.length > 0
+          ? exists(
+              db
+                .select({ id: marketplaceProducts.id })
+                .from(marketplaceProducts)
+                .where(
+                  and(
+                    eq(marketplaceProducts.id, marketplaceAutoReviewRuns.productId),
+                    eq(marketplaceProducts.userId, auth.userId),
+                    auth.tenantId
+                      ? or(
+                          eq(marketplaceProducts.tenantId, auth.tenantId),
+                          isNull(marketplaceProducts.tenantId)
+                        )
+                      : undefined,
+                    ...productKeywords.map(
+                      keyword =>
+                        sql`position(${keyword} in lower(${marketplaceProducts.productName})) > 0`
+                    )
+                  )
+                )
+            )
+          : undefined,
         input.seriesId
           ? sql`EXISTS (
               SELECT 1
@@ -24373,7 +24402,7 @@ export async function listMarketplaceAutoReviewRuns(
                 AND character_ref.value->>'vdSeriesId' = ${input.seriesId}
             )`
           : undefined,
-        input.socialChannel
+        input.socialChannel || input.pageId
           ? exists(
               db
                 .select({ id: socialPosts.id })
@@ -24383,16 +24412,22 @@ export async function listMarketplaceAutoReviewRuns(
                     eq(socialPosts.tenantId, auth.tenantId ?? ""),
                     eq(socialPosts.createdByUserId, auth.userId),
                     sql`${socialPosts.metadata}->>'autoReviewRunId' = ${marketplaceAutoReviewRuns.id}`,
+                    input.pageId ? eq(socialPosts.pageId, input.pageId) : undefined,
                     input.socialChannel === "instagram"
                       ? sql`${socialPosts.metadata}->>'source' = 'marketplace_auto_review_reels'
                           AND ${socialPosts.metadata}->'snapshot'->>'targetPlatform' = 'instagram'`
-                      : sql`(
-                          ${socialPosts.metadata}->>'source' = 'marketplace_auto_review_photo_post'
-                          OR (
-                            ${socialPosts.metadata}->>'source' = 'marketplace_auto_review_reels'
-                            AND COALESCE(${socialPosts.metadata}->'snapshot'->>'targetPlatform', 'facebook') = 'facebook'
-                          )
-                        )`
+                      : input.socialChannel === "facebook"
+                        ? sql`(
+                            ${socialPosts.metadata}->>'source' = 'marketplace_auto_review_photo_post'
+                            OR (
+                              ${socialPosts.metadata}->>'source' = 'marketplace_auto_review_reels'
+                              AND COALESCE(${socialPosts.metadata}->'snapshot'->>'targetPlatform', 'facebook') = 'facebook'
+                            )
+                          )`
+                        : inArray(sql<string>`${socialPosts.metadata}->>'source'`, [
+                            "marketplace_auto_review_reels",
+                            "marketplace_auto_review_photo_post",
+                          ])
                   )
                 )
             )

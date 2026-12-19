@@ -7,6 +7,8 @@ import {
   marketplaceProductImages,
   marketplaceProducts,
   socialPosts,
+  socialPages,
+  socialProviderConnections,
   verticalDramaSeries,
   workerArtifacts,
   workerJobs,
@@ -747,5 +749,56 @@ export async function listMarketplaceAutoReviewRunSeries(auth: PreviewAuth) {
   return series.map(item => ({
     seriesId: String(item.id),
     seriesName: item.title.trim(),
+  }));
+}
+
+export async function listMarketplaceAutoReviewRunPages(auth: PreviewAuth) {
+  const tenantId = auth.tenantId?.trim();
+  if (!tenantId) return [];
+
+  const db = await getDb();
+  if (!db) return [];
+
+  const pages = await db
+    .selectDistinct({
+      pageId: socialPages.id,
+      pageName: socialPages.pageName,
+    })
+    .from(socialPosts)
+    .innerJoin(
+      marketplaceAutoReviewRuns,
+      and(
+        eq(
+          marketplaceAutoReviewRuns.id,
+          sql<string>`${socialPosts.metadata}->>'autoReviewRunId'`
+        ),
+        eq(marketplaceAutoReviewRuns.userId, auth.userId),
+        eq(marketplaceAutoReviewRuns.tenantId, tenantId)
+      )
+    )
+    .innerJoin(socialPages, eq(socialPages.id, socialPosts.pageId))
+    .innerJoin(
+      socialProviderConnections,
+      eq(socialProviderConnections.id, socialPages.connectionId)
+    )
+    .where(
+      and(
+        eq(socialPosts.tenantId, tenantId),
+        eq(socialPosts.createdByUserId, auth.userId),
+        eq(socialPages.tenantId, tenantId),
+        eq(socialProviderConnections.tenantId, tenantId),
+        eq(socialProviderConnections.userId, auth.userId),
+        inArray(sql<string>`${socialPosts.metadata}->>'source'`, [
+          "marketplace_auto_review_reels",
+          "marketplace_auto_review_photo_post",
+        ]),
+        sql`${socialPosts.metadata}->>'autoReviewRunId' IS NOT NULL`
+      )
+    )
+    .orderBy(asc(socialPages.pageName), asc(socialPages.id));
+
+  return pages.map(page => ({
+    pageId: page.pageId,
+    pageName: firstText(page.pageName),
   }));
 }

@@ -40,6 +40,7 @@ import {
 import { STAGED_OVERLAY_ANCHORS } from "../services/marketplaceAutoReviewStagedRemotionRender";
 import {
   attachMarketplaceAutoReviewJobPreviews,
+  listMarketplaceAutoReviewRunPages,
   listMarketplaceAutoReviewRunSeries,
 } from "../services/marketplaceAutoReviewJobPreviewService";
 import {
@@ -1920,7 +1921,9 @@ export const marketplaceCaptureRouter = router({
       z
         .object({
           productId: z.string().min(1).max(64).optional(),
+          productKeyword: z.string().trim().min(1).max(120).optional(),
           seriesId: z.string().regex(/^\d+$/).max(20).optional(),
+          pageId: z.number().int().positive().optional(),
           socialChannel: z.enum(["facebook", "instagram"]).optional(),
           contentMode: z.enum(MARKETPLACE_AUTO_REVIEW_CONTENT_MODES).optional(),
           excludeProductReview: z.boolean().optional(),
@@ -1968,6 +1971,20 @@ export const marketplaceCaptureRouter = router({
     )
     .query(async ({ ctx }) =>
       listMarketplaceAutoReviewRunSeries(authFromCtx(ctx))
+    ),
+
+  listAutoReviewRunPages: protectedProcedure
+    .input(z.void())
+    .output(
+      z.array(
+        z.object({
+          pageId: z.number().int().positive(),
+          pageName: z.string().nullable(),
+        })
+      )
+    )
+    .query(async ({ ctx }) =>
+      listMarketplaceAutoReviewRunPages(authFromCtx(ctx))
     ),
 
   advanceAutoReviewRun: protectedProcedure

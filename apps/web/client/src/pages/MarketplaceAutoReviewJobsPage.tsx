@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { AppPage, HStack, Text, VStack } from "@/components/AppPage";
 import { MarketplaceAutoReviewJobNavigator } from "@/components/marketplaceCapture/MarketplaceAutoReviewJobNavigator";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Command,
   CommandEmpty,
@@ -40,6 +41,7 @@ const ALL_PRODUCTS = "__all_products__";
 const ALL_SERIES = "__all_series__";
 const ALL_CONTENT_MODES = "__all_content_modes__";
 const ALL_SOCIAL_CHANNELS = "__all_social_channels__";
+const ALL_SOCIAL_PAGES = "__all_social_pages__";
 const SOCIAL_CHANNELS = [
   { value: "facebook", label: "Facebook" },
   { value: "instagram", label: "Instagram" },
@@ -65,9 +67,12 @@ export default function MarketplaceAutoReviewJobsPage({
   const [createProductOpen, setCreateProductOpen] = useState(false);
   const [createProductQuery, setCreateProductQuery] = useState("");
   const [selectedSeriesId, setSelectedSeriesId] = useState(ALL_SERIES);
+  const [productKeywordInput, setProductKeywordInput] = useState("");
+  const [appliedProductKeyword, setAppliedProductKeyword] = useState("");
   const [selectedSocialChannel, setSelectedSocialChannel] = useState<
     typeof ALL_SOCIAL_CHANNELS | (typeof SOCIAL_CHANNELS)[number]["value"]
   >(ALL_SOCIAL_CHANNELS);
+  const [selectedSocialPageId, setSelectedSocialPageId] = useState(ALL_SOCIAL_PAGES);
   const [selectedContentMode, setSelectedContentMode] = useState<
     MarketplaceAutoReviewContentMode | typeof ALL_CONTENT_MODES
   >(ALL_CONTENT_MODES);
@@ -79,6 +84,10 @@ export default function MarketplaceAutoReviewJobsPage({
     { staleTime: 60_000 }
   );
   const seriesQuery = trpc.marketplaceCapture.listAutoReviewRunSeries.useQuery(
+    undefined,
+    { staleTime: 60_000 }
+  );
+  const socialPagesQuery = trpc.marketplaceCapture.listAutoReviewRunPages.useQuery(
     undefined,
     { staleTime: 60_000 }
   );
@@ -100,9 +109,15 @@ export default function MarketplaceAutoReviewJobsPage({
       productId: isProductReviewPage && selectedProductId !== ALL_PRODUCTS
         ? selectedProductId
         : undefined,
+      productKeyword: isProductReviewPage && appliedProductKeyword
+        ? appliedProductKeyword
+        : undefined,
       seriesId: selectedSeriesId !== ALL_SERIES
         ? selectedSeriesId
         : undefined,
+      pageId: selectedSocialPageId === ALL_SOCIAL_PAGES
+        ? undefined
+        : Number(selectedSocialPageId),
       socialChannel: selectedSocialChannel === ALL_SOCIAL_CHANNELS
         ? undefined
         : selectedSocialChannel,
@@ -379,6 +394,31 @@ export default function MarketplaceAutoReviewJobsPage({
             </Popover>
           </section>
           ) : null}
+          {isProductReviewPage ? (
+            <section className="flex flex-col gap-1">
+              <Label htmlFor="auto-review-product-keyword-filter">
+                กรองจาก Keywords ในชื่อสินค้า
+              </Label>
+              <form
+                className="flex w-full gap-2 sm:w-96"
+                onSubmit={event => {
+                  event.preventDefault();
+                  setAppliedProductKeyword(productKeywordInput.trim());
+                }}
+              >
+                <Input
+                  id="auto-review-product-keyword-filter"
+                  value={productKeywordInput}
+                  onChange={event => setProductKeywordInput(event.target.value)}
+                  placeholder="พิมพ์คำค้น คั่นหลายคำด้วยจุลภาค"
+                  maxLength={120}
+                />
+                <Button type="submit" variant="outline">
+                  ค้นหา
+                </Button>
+              </form>
+            </section>
+          ) : null}
           <section className="flex flex-col gap-1">
             <Label htmlFor="auto-review-series-filter">กรองตามชื่อซีรีส์</Label>
             <Select
@@ -422,6 +462,28 @@ export default function MarketplaceAutoReviewJobsPage({
                 {SOCIAL_CHANNELS.map(channel => (
                   <SelectItem key={channel.value} value={channel.value}>
                     {channel.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </section>
+          <section className="flex flex-col gap-1">
+            <Label htmlFor="auto-review-social-page-filter">กรองตามชื่อ Page</Label>
+            <Select
+              value={selectedSocialPageId}
+              onValueChange={setSelectedSocialPageId}
+            >
+              <SelectTrigger
+                id="auto-review-social-page-filter"
+                className="w-full sm:w-80"
+              >
+                <SelectValue placeholder="ทุก Page" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_SOCIAL_PAGES}>ทุก Page</SelectItem>
+                {(socialPagesQuery.data ?? []).map(page => (
+                  <SelectItem key={page.pageId} value={String(page.pageId)}>
+                    {page.pageName || `Page ${page.pageId}`}
                   </SelectItem>
                 ))}
               </SelectContent>
