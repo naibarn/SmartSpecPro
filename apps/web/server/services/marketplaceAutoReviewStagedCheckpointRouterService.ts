@@ -65,6 +65,10 @@ import {
   resolveMarketplaceAutoReviewContentMode,
 } from "../../shared/marketplaceAutoReview/emotionalDirection";
 import {
+  isMarketplaceAutoReviewVisualStyle,
+  marketplaceAutoReviewVisualStyleShotDirective,
+} from "../../shared/marketplaceAutoReview/visualStyle";
+import {
   findConfirmedStagedReviewConcept,
   rememberUsedReviewConcept,
 } from "./marketplaceAutoReviewUsedConcepts";
@@ -7092,8 +7096,26 @@ export function buildStagedSingleShotRefreshInput(input: {
       message: "staged_invalid_shot_contract",
     });
   }
+  const referenceAnchors = record(
+    (input.metadata as any).referenceAnchors
+  );
+  const visualStyle = isMarketplaceAutoReviewVisualStyle(
+    referenceAnchors.visualStyle
+  )
+    ? referenceAnchors.visualStyle
+    : undefined;
+  const visualStyleInstruction = visualStyle
+    ? marketplaceAutoReviewVisualStyleShotDirective(
+        visualStyle,
+        plan.languagePlan?.promptLanguage === "th" ? "th" : "en"
+      )
+    : null;
   const creativeInstruction = buildStagedCreativePromptInstruction(plan, planShot);
-  const userInstruction = [input.instruction?.trim(), creativeInstruction]
+  const userInstruction = [
+    input.instruction?.trim(),
+    creativeInstruction,
+    visualStyleInstruction,
+  ]
     .filter(Boolean)
     .join("\n\n") || null;
   const customManifest = requireStagedReferenceManifest(
@@ -7266,7 +7288,7 @@ export function buildStagedSingleShotRefreshInput(input: {
       guardian_required: depictsMinor,
       visual_summary: [
         planShot.visualSummary,
-        input.stage !== "video" && productVisible
+        productVisible
           ? `PRODUCT REFERENCE ONLY: @Image1 is the fixed primary source of product appearance and identity; do not ask the user to select a color, variant, or product set. Reproduce the exact product or assortment clearly visible in @Image1; never substitute a similar product or invent an unseen color, variant, or part. Preserve the dominant body color separately from secondary trim colors, material, and finish. A metallic or chrome component is only a localized accent when it appears that way in @Image1; do not recolor a dark or colored product body as silver because another part is metallic. Preserve visible silhouette, proportions, item count, arrangement, and the number, placement, shape, and color of distinct parts. Preserve every existing physical label, logo, package graphic, and printed mark in its visible design and original placement; never remove, blank, cover, blur, replace, relocate, or redesign them. The no-added-text rule applies only to new captions or overlays, never to marks printed on the product. If @Image1 clearly shows multiple product variants together, they are the intended assortment; focus on one only when the approved action requires it, and choose only a pictured variant. Additional references may clarify the same pictured product only. Use the reference image, not the story or product category, as the authority for visual details. Frame the product clearly enough to recognize its identity.`
           : null,
         planShot.cameraDirection

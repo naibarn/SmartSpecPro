@@ -28,6 +28,12 @@ import {
   normalizeStagedSpeakerLine,
 } from "../../shared/marketplaceAutoReview/stagedDialogue";
 import {
+  marketplaceAutoReviewVisualStyleLabel,
+  marketplaceAutoReviewVisualStyleShotDirective,
+  marketplaceAutoReviewVisualStyleStoryDirective,
+  type MarketplaceAutoReviewVisualStyle,
+} from "../../shared/marketplaceAutoReview/visualStyle";
+import {
   resolveMarketplaceCreativeDirection,
   type MarketplaceCreativeDirection,
   type MarketplaceCreativeDirectionRequest,
@@ -1706,6 +1712,8 @@ export type StagedStoryArcPlan = {
   planRevision: number;
   expectedShotCount?: number | "auto";
   contentMode?: MarketplaceAutoReviewContentMode;
+  /** Selected scene-only visual treatment; product identity remains fixed. */
+  visualStyle?: MarketplaceAutoReviewVisualStyle;
   title: string;
   storySummary: string;
   product: StagedStoryArcProduct;
@@ -1793,6 +1801,9 @@ export function buildStagedImagePrompt(input: {
   castLooks?: Record<string, ShotCastLook> | null;
 }): string {
   const thai = input.plan.languagePlan?.promptLanguage === "th";
+  const visualStyleDirective = input.plan.visualStyle
+    ? marketplaceAutoReviewVisualStyleShotDirective(input.plan.visualStyle, "en")
+    : "";
   const contentMode = stagedPlanContentMode(input.plan);
   const isProductInspiredContent = contentMode === "product_inspired";
   const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
@@ -2107,6 +2118,7 @@ export function buildStagedImagePrompt(input: {
     hasProduct
       ? "Keep the product recognizable when it is in this frame; do not make it the hero object unless the story calls for that. Do not render dialogue as on-screen text."
       : "Do not show the specific product; do not render the dialogue as on-screen text.",
+    visualStyleDirective,
   ].join("\n");
   return appendEmotionalDirectionBestEffort(
     basePrompt,
@@ -2161,6 +2173,12 @@ export function buildStagedVideoPrompt(input: {
   shot: StagedStoryArcShot;
 }): string {
   const thai = input.plan.languagePlan?.promptLanguage === "th";
+  const visualStyleDirective = input.plan.visualStyle
+    ? marketplaceAutoReviewVisualStyleShotDirective(
+        input.plan.visualStyle,
+        thai ? "th" : "en"
+      )
+    : "";
   const contentMode = stagedPlanContentMode(input.plan);
   const isProductInspiredContent = contentMode === "product_inspired";
   const isTipsKnowledgeContent = contentMode === "tips_knowledge_commerce";
@@ -2385,6 +2403,7 @@ export function buildStagedVideoPrompt(input: {
       usesSpeakerBinding
         ? "เสียง: พูดเฉพาะบทที่อนุมัติให้ตรงตามข้อความ ห้ามเพิ่มเสียงบรรยายหรือประโยคอื่น; ห้ามเพิ่มคำกล่าวอ้าง ข้อความ โลโก้ หรือลายน้ำ"
         : "ใช้เสียงบทพูดที่ยืนยันแล้วตามตัวอักษร ไม่เพิ่มบทพูดอื่น; ห้ามเพิ่มคำกล่าวอ้าง ราคา ข้อความบนจอ caption โลโก้ ลายน้ำ หรือ UI ที่ไม่มีหลักฐาน",
+      visualStyleDirective,
     ].filter((part): part is string => Boolean(part)).join("\n");
     return appendEmotionalDirectionBestEffort(
       basePrompt,
@@ -2464,6 +2483,7 @@ export function buildStagedVideoPrompt(input: {
     usesSpeakerBinding
       ? "Audio: speak only the approved lines verbatim, naturally; add no narration or other speech."
       : "Audio: speak only the approved dialogue exactly as written, with natural pacing and relevant room ambience; do not add narration or other lines.",
+    visualStyleDirective,
     ...(usesSpeakerBinding
       ? []
       : ["If a person or character reference is supplied, preserve that identity consistently throughout the shot."]),
@@ -2568,6 +2588,7 @@ export function buildStagedPlanView(plan: StagedStoryArcPlan) {
   return {
     title: plan.title,
     contentMode: stagedPlanContentMode(plan),
+    ...(plan.visualStyle ? { visualStyle: plan.visualStyle } : {}),
     ...(plan.expectedShotCount !== undefined
       ? { expectedShotCount: plan.expectedShotCount }
       : {}),
@@ -2676,6 +2697,8 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   priorConceptSuggestions?: UsedReviewConcept[];
   /** Parsed from run metadata by the staged pipeline; omitted is legacy-safe. */
   creativeDirection?: MarketplaceCreativeDirectionRequest | null;
+  /** Optional visual direction that affects story framing without changing product facts. */
+  visualStyle?: MarketplaceAutoReviewVisualStyle | null;
   /** Optional run metadata; malformed values are ignored by the best-effort resolver. */
   emotionalDirection?: unknown;
   /** Existing series/scene references that may guide story and visual continuity. */
@@ -2948,6 +2971,12 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   // so an English script never gets a Thai role note spliced into it.
   const rosterLanguage: "th" | "en" =
     input.languagePlan?.summaryLanguage === "en" ? "en" : "th";
+  const visualStyleDirective = input.visualStyle
+    ? marketplaceAutoReviewVisualStyleStoryDirective(
+        input.visualStyle,
+        rosterLanguage
+      )
+    : "";
   const dialogueLanguage: "th" | "en" =
     input.languagePlan?.dialogueLanguage === "en" ? "en" : "th";
   const dialogueStyleDirection =
@@ -3129,6 +3158,7 @@ Marketplace Auto Review Story Arc skill runtime context:
 - selected storytelling_structure: ${structureKey}
 - selected review_tone: ${toneKey}
 - content_mode: ${isDocumentaryVisualExplainerContent ? "documentary_visual_explainer (source-grounded knowledge story with a small recurring mascot presenter)" : isVisualEntertainmentContent ? "visual_entertainment (cinematic story-first short; let visual event, character, emotion, fashion, and sound design carry the clip; product use is contextual)" : isProductInspiredContent ? "product_inspired (standalone category-inspired content; not a product review)" : isTipsKnowledgeContent ? "tips_knowledge_commerce (useful topic-first content with relevant product integration)" : "product_review"}
+${input.visualStyle ? `- selected_visual_style: ${marketplaceAutoReviewVisualStyleLabel(input.visualStyle, rosterLanguage)}. ${visualStyleDirective}` : ""}
 ${isTipsKnowledgeContent ? `- tips_knowledge_settings: ${JSON.stringify({ ...tipsKnowledgeConfig, requestedTopicCount: requestedConceptCount })}` : ""}
 - page_dna: ${pageDna || "not provided"}
 - target_audience: ${targetAudience || "not provided"}
@@ -3161,6 +3191,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
       productDescription: productDescription || undefined,
       productSpecs: input.product.specs,
       contentMode,
+      ...(input.visualStyle ? { visualStyle: input.visualStyle } : {}),
       ...(input.characterBrief?.trim()
         ? { characterBrief: input.characterBrief.trim().slice(0, 2000) }
         : {}),
@@ -3465,6 +3496,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
         planRevision,
         expectedShotCount: isAutoShotCount ? "auto" : fixedShotCount ?? 9,
         contentMode,
+        ...(input.visualStyle ? { visualStyle: input.visualStyle } : {}),
         title: `${isTipsKnowledgeContent ? "Tips & Knowledge topics" : isVisualEntertainmentContent ? "Visual Entertainment story ideas" : isProductInspiredContent ? "Content ideas" : "Review concepts"} (LLM: ${chosenModel})`,
         storySummary,
         conceptOptions,
@@ -3481,6 +3513,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
           runId: input.runId,
           planRevision,
           contentMode,
+          ...(input.visualStyle ? { visualStyle: input.visualStyle } : {}),
           conceptOptions,
           ...(creativeMetadata ? { creativeMetadata } : {}),
           ...(creativeDirection ? { creativeDirection } : {}),
@@ -3939,6 +3972,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
           runId: input.runId,
           planRevision,
           contentMode,
+          ...(input.visualStyle ? { visualStyle: input.visualStyle } : {}),
           ...(selectedConceptId ? { selectedConceptId } : {}),
           conceptOptions,
           ...(creativeMetadata ? { creativeMetadata } : {}),
@@ -3974,6 +4008,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
           planRevision,
           expectedShotCount: enforcedShots.length,
           contentMode,
+          ...(input.visualStyle ? { visualStyle: input.visualStyle } : {}),
           title: `Staged Story Arc (LLM: ${chosenModel})`,
           storySummary,
           conceptOptions,

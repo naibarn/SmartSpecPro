@@ -15,6 +15,10 @@ import {
 } from "../../shared/marketplaceAutoReview/productContext";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
+  isMarketplaceAutoReviewVisualStyle,
+  type MarketplaceAutoReviewVisualStyle,
+} from "../../shared/marketplaceAutoReview/visualStyle";
+import {
   normalizeEmotionalDirectionConfig,
   resolveMarketplaceAutoReviewContentMode,
   normalizeMarketplaceAutoReviewTipsKnowledgeConfig,
@@ -1211,6 +1215,9 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     contentMode: anchors.contentMode,
     legacyEmotionalDirection: anchors.emotionalDirection,
   });
+  const visualStyle = isMarketplaceAutoReviewVisualStyle(anchors.visualStyle)
+    ? (anchors.visualStyle as MarketplaceAutoReviewVisualStyle)
+    : undefined;
   const tipsKnowledgeConfig = normalizeMarketplaceAutoReviewTipsKnowledgeConfig(
     anchors.tipsKnowledge
   );
@@ -1261,6 +1268,7 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    visualStyle,
     tipsKnowledgeConfig,
     pageDna: typeof anchors.pageDna === "string" ? anchors.pageDna : undefined,
     pageDnaSnapshotId:
@@ -1623,6 +1631,7 @@ export async function buildStagedPlanAndMetadataForInit(
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    visualStyle,
     tipsKnowledgeConfig,
     pageDna,
     pageDnaSnapshotId,
@@ -1677,6 +1686,7 @@ export async function buildStagedPlanAndMetadataForInit(
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    visualStyle,
     tipsKnowledgeConfig,
     pageDna,
     pageDnaSnapshotId,
@@ -1823,6 +1833,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    visualStyle,
     tipsKnowledgeConfig,
     pageDna,
     pageDnaSnapshotId,
@@ -1862,6 +1873,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    visualStyle,
     tipsKnowledgeConfig,
     pageDna,
     pageDnaSnapshotId,

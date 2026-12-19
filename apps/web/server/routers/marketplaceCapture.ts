@@ -1377,6 +1377,15 @@ export const marketplaceCaptureRouter = router({
               .optional(),
             reviewFormat: z.enum(["drama_tie_in"]).optional().nullable(),
             contentMode: z.unknown().optional(),
+            visualStyle: z
+              .enum([
+                "supernatural",
+                "magic",
+                "futuristic",
+                "graphic_explainer",
+              ])
+              .optional()
+              .nullable(),
             targetAudience: z.string().trim().max(1200).optional(),
             reviewTone: z
               .enum([

@@ -89,6 +89,12 @@ import {
   decodeMarketplaceAutoReviewProductIdPathSegment,
   isMarketplaceAutoReviewNoProductId,
 } from "@shared/marketplaceAutoReview/productContext";
+import {
+  MARKETPLACE_AUTO_REVIEW_VISUAL_STYLES,
+  marketplaceAutoReviewVisualStyleLabel,
+  marketplaceAutoReviewVisualStyleStoryDirective,
+  type MarketplaceAutoReviewVisualStyle,
+} from "@shared/marketplaceAutoReview/visualStyle";
 import { MarketplaceInsightsSection } from "@/components/marketplace/MarketplaceInsightsSection";
 import { MarketplaceAutoReviewLaunchModeSwitch } from "@/components/marketplaceCapture/MarketplaceAutoReviewLaunchModeSwitch";
 import { MarketplaceAutoReviewCompliancePanel } from "@/components/marketplaceCapture/MarketplaceAutoReviewCompliancePanel";
@@ -3427,6 +3433,9 @@ export default function MarketplaceCaptureProductDetail() {
     useState<MarketplaceAutoReviewContentMode>(
       productlessContentMode ?? "product_review"
     );
+  const [autoReviewVisualStyle, setAutoReviewVisualStyle] = useState<
+    MarketplaceAutoReviewVisualStyle | "auto"
+  >("auto");
   const autoReviewModeUsesCast =
     autoReviewCharacterMode === "uploaded_reference";
   // Resolve the selected Drama Series cast before querying the plan so the
@@ -6684,6 +6693,9 @@ export default function MarketplaceCaptureProductDetail() {
         creationIntent,
         requiredRoles,
         contentMode: autoReviewContentMode,
+        ...(autoReviewVisualStyle !== "auto"
+          ? { visualStyle: autoReviewVisualStyle }
+          : {}),
         ...(autoReviewContentMode === "tips_knowledge_commerce"
           ? { tipsKnowledge: autoReviewTipsKnowledgeConfig }
           : {}),
@@ -6735,6 +6747,14 @@ export default function MarketplaceCaptureProductDetail() {
           allowSingleFileMultiViewSheet: true,
           requireSameSubjectAcrossMultiViewPanels: true,
           allowProductRecolorOrShapeChange: false,
+          ...(autoReviewVisualStyle !== "auto"
+            ? {
+                visualStyleScope: "scene_lighting_surrounding_graphics_only",
+                allowVisualStyleToAlterProduct: false,
+                preserveProductScaleAndPackaging: true,
+                keepEffectsOffProduct: true,
+              }
+            : {}),
           allowFaceMorphingBetweenShots: false,
           allowEnvironmentReplacement: false,
           auditMetadataRequired: true,
@@ -6892,6 +6912,7 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewTone,
       autoReviewEmotionalDirection,
       autoReviewContentMode,
+      autoReviewVisualStyle,
       autoReviewTipsKnowledgeConfig,
       autoReviewFormat,
       autoStoryboardOverrides,
@@ -7362,6 +7383,9 @@ export default function MarketplaceCaptureProductDetail() {
       narrativeDynamics: visualEntertainmentSelectedDynamics,
       availableNarrativeDynamics: [...VISUAL_ENTERTAINMENT_NARRATIVE_DYNAMICS],
       additionalGuidance: [
+        autoReviewVisualStyle !== "auto"
+          ? `Selected visual style: ${marketplaceAutoReviewVisualStyleLabel(autoReviewVisualStyle, autoReviewLanguagePlan.summaryLanguage)}. ${marketplaceAutoReviewVisualStyleStoryDirective(autoReviewVisualStyle, autoReviewLanguagePlan.summaryLanguage)}`
+          : "",
         visualEntertainmentAdditionalGuidance.trim(),
         visualEntertainmentGeneratedIdeaGuidance.trim(),
       ]
@@ -7378,6 +7402,7 @@ export default function MarketplaceCaptureProductDetail() {
   }, [
     autoReviewCharacterCastPayload,
     autoReviewLanguagePlan.summaryLanguage,
+    autoReviewVisualStyle,
     generateVisualEntertainmentIdeasMutation,
     isProductlessAutoReview,
     productId,
@@ -8284,6 +8309,9 @@ export default function MarketplaceCaptureProductDetail() {
               : autoReviewContentMode === "visual_entertainment"
               ? `${visualEntertainmentCopy.emotionSummaryLabel}: ${selectedEmotionLabel || visualEntertainmentCopy.auto}`
               : selectedEmotionLabel || selectedReviewTone?.label || "Auto",
+            isThaiLocale
+              ? `แนวภาพ: ${autoReviewVisualStyle === "auto" ? "อัตโนมัติ" : marketplaceAutoReviewVisualStyleLabel(autoReviewVisualStyle, "th")}`
+              : `Visual style: ${autoReviewVisualStyle === "auto" ? "Auto" : marketplaceAutoReviewVisualStyleLabel(autoReviewVisualStyle, "en")}`,
             ...(autoReviewContentMode === "visual_entertainment" &&
             visualEntertainmentSelectedDynamics.length > 0
               ? [`${visualEntertainmentCopy.dynamicsSummaryLabel}: ${isThaiLocale
@@ -8297,6 +8325,34 @@ export default function MarketplaceCaptureProductDetail() {
         </span>
       </div>
       <div className="mt-4 grid gap-4">
+        <Selector
+          label={isThaiLocale ? "แนวภาพและเอฟเฟกต์" : "Visual style and effects"}
+          description={isThaiLocale
+            ? "มีผลกับแนวเรื่อง, prompt ภาพแต่ละช็อต และ prompt วิดีโอ โดยปรับเฉพาะฉากและเอฟเฟกต์รอบสินค้า ไม่เปลี่ยนตัวสินค้า"
+            : "Guides the story, each shot image prompt, and video prompt. It changes the scene and surrounding effects only; the product stays true to its reference."}
+          value={autoReviewVisualStyle}
+          options={[
+            {
+              value: "auto",
+              label: isThaiLocale ? "อัตโนมัติ (แนวทางเดิม)" : "Auto (existing direction)",
+            },
+            ...MARKETPLACE_AUTO_REVIEW_VISUAL_STYLES.map(style => ({
+              value: style,
+              label: marketplaceAutoReviewVisualStyleLabel(
+                style,
+                isThaiLocale ? "th" : "en"
+              ),
+            })),
+          ]}
+          onChange={value => {
+            if (
+              value === "auto" ||
+              MARKETPLACE_AUTO_REVIEW_VISUAL_STYLES.some(style => style === value)
+            ) {
+              setAutoReviewVisualStyle(value as MarketplaceAutoReviewVisualStyle | "auto");
+            }
+          }}
+        />
         {autoReviewContentMode === "visual_entertainment" ? (
           <Card variant="cyan" padding={3}>
             <VStack gap={3}>

@@ -78,6 +78,11 @@ import {
   buildProductionOutputProjectionIdentity,
   buildProductionStableHash,
 } from "../../shared/mediaProduction";
+import {
+  isMarketplaceAutoReviewVisualStyle,
+  marketplaceAutoReviewVisualStyleStoryDirective,
+  type MarketplaceAutoReviewVisualStyle,
+} from "../../shared/marketplaceAutoReview/visualStyle";
 import type { VideoEditorProject } from "../../client/src/types/videoEditor";
 import {
   libraryItems,
@@ -421,6 +426,7 @@ export type MarketplaceAutoReviewReferenceAnchorsInput = {
   reviewFormat?: string | null;
   reviewTone?: string | null;
   contentMode?: unknown;
+  visualStyle?: MarketplaceAutoReviewVisualStyle | null;
   targetAudience?: string | null;
   emotionalDirection?: unknown;
   storytellingStructure?: string | null;
@@ -482,6 +488,7 @@ type ResolvedMarketplaceAutoReviewReferenceAnchors = {
   reviewFormat?: string | null;
   reviewTone?: string | null;
   contentMode?: MarketplaceAutoReviewContentMode;
+  visualStyle?: MarketplaceAutoReviewVisualStyle;
   emotionalDirection?: MarketplaceAutoReviewEmotionalDirectionConfig;
   storytellingStructure?: string | null;
   creativePresets: AutoReviewCreativePresetSelection[];
@@ -5606,6 +5613,7 @@ function buildMarketplaceAutoReviewCreativeDirectionDirective(
     | "reviewFormat"
     | "reviewTone"
     | "contentMode"
+    | "visualStyle"
     | "emotionalDirection"
     | "storytellingStructure"
     | "creativePresets"
@@ -5642,7 +5650,13 @@ function buildMarketplaceAutoReviewCreativeDirectionDirective(
     reviewTone: anchors.reviewTone,
     storytellingStructure: anchors.storytellingStructure,
   });
-  if (!format && !tone && !structure && !presetDirective && !emotionalSuggestion) return "";
+  const visualStyleDirective = anchors.visualStyle
+    ? marketplaceAutoReviewVisualStyleStoryDirective(
+        anchors.visualStyle,
+        "en"
+      )
+    : "";
+  if (!format && !tone && !structure && !presetDirective && !emotionalSuggestion && !visualStyleDirective) return "";
   return [
     "USER-SELECTED CREATIVE DIRECTION LOCK:",
     format ? `Review format: ${format.label}. ${format.directive}` : "",
@@ -5653,6 +5667,9 @@ function buildMarketplaceAutoReviewCreativeDirectionDirective(
     presetDirective,
     emotionalSuggestion
       ? `OPTIONAL EMOTIONAL DIRECTION SUGGESTION (best effort): ${emotionalSuggestion}. Use it only when it fits the supplied product facts and the existing shot plan; omit unsupported or unavailable parts without changing the workflow.`
+      : "",
+    visualStyleDirective
+      ? `USER-SELECTED VISUAL STYLE (scene and story only): ${visualStyleDirective} Keep the real product unchanged and do not imply unsupported product capabilities.`
       : "",
     "These selected creative direction fields override the automatic creative variation seed wherever they conflict, while product truth, policy, shot count, and reference anchors remain higher priority.",
   ]
@@ -6500,6 +6517,11 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
     contentMode: params.referenceAnchors?.contentMode,
     legacyEmotionalDirection: params.referenceAnchors?.emotionalDirection,
   });
+  const visualStyle = isMarketplaceAutoReviewVisualStyle(
+    params.referenceAnchors?.visualStyle
+  )
+    ? params.referenceAnchors.visualStyle
+    : undefined;
   const storytellingStructure =
     normalizeMarketplaceAutoReviewStorytellingStructure(
       params.referenceAnchors?.storytellingStructure
@@ -6679,6 +6701,7 @@ function resolveMarketplaceAutoReviewReferenceAnchors(params: {
     reviewFormat,
     reviewTone,
     contentMode,
+    ...(visualStyle ? { visualStyle } : {}),
     ...(emotionalDirection ? { emotionalDirection } : {}),
     storytellingStructure,
     creativePresets,
@@ -7823,6 +7846,9 @@ function referenceAnchorsInputSnapshot(
     ),
     reviewTone: normalizeMarketplaceAutoReviewReviewTone(anchors.reviewTone),
     ...(normalizedContentMode ? { contentMode: normalizedContentMode } : {}),
+    ...(isMarketplaceAutoReviewVisualStyle(anchors.visualStyle)
+      ? { visualStyle: anchors.visualStyle }
+      : {}),
     ...(emotionalDirection
       ? {
           emotionalDirection: {
@@ -14341,6 +14367,9 @@ function buildMarketplaceAutoReviewVoiceoverSkillProductDetails(params: {
         environmentImageRef: params.referenceAnchors.environmentImageRef,
         reviewFormat: params.referenceAnchors.reviewFormat,
         reviewTone: params.referenceAnchors.reviewTone,
+        ...(params.referenceAnchors.visualStyle
+          ? { visualStyle: params.referenceAnchors.visualStyle }
+          : {}),
         ...(params.referenceAnchors.emotionalDirection
           ? { emotionalDirection: params.referenceAnchors.emotionalDirection }
           : {}),
@@ -17435,6 +17464,7 @@ function buildFeature117ContractMetadata(input: {
       characterPreset: anchors.characterPreset ?? null,
       reviewFormat: anchors.reviewFormat ?? null,
       reviewTone: anchors.reviewTone ?? null,
+      ...(anchors.visualStyle ? { visualStyle: anchors.visualStyle } : {}),
       storytellingStructure: anchors.storytellingStructure ?? null,
       creativePresets: anchors.creativePresets,
       productImageUrl: selectedProductImageUrl,
