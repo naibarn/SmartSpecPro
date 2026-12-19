@@ -59,6 +59,24 @@ import {
   appendStagedImageSafetyDirectiveForTest,
 } from "../productReviewSequentialStoryboardSkillRunner";
 
+describe("model-specific sequential image prompt budget", () => {
+  it("uses each selected model's catalog limit while preserving the legacy fallback", () => {
+    expect(
+      resolveSequentialImagePromptBudget({ modelId: "google-banana-3" })
+    ).toBe(20_000);
+    expect(
+      resolveSequentialImagePromptBudget({ modelId: "gpt-image-2-text-to-image" })
+    ).toBe(32_000);
+    expect(
+      resolveSequentialImagePromptBudget({
+        modelId: "gpt-image-2-text-to-image",
+        overrideMaxChars: 40_000,
+      })
+    ).toBe(32_000);
+    expect(resolveSequentialImagePromptBudget({ overrideMaxChars: 9_000 })).toBe(4_000);
+  });
+});
+
 const mockSyncSingleSkillIfChanged = vi.mocked(syncSingleSkillIfChanged);
 const mockGetSkillByIdAsync = vi.mocked(getSkillByIdAsync);
 

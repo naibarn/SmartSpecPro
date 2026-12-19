@@ -63,7 +63,7 @@ describe("Kie GPT Image 2 automatic mode routing", () => {
     expect(gptImage2Block).toContain(
       'key: "input_urls", label: "Reference Images"'
     );
-    expect(gptImage2Block).toContain("maxPromptLength: 20000");
+    expect(gptImage2Block).toContain("maxPromptLength: 32000");
     expect(gptImage2Block).toContain("maxReferenceImages: 16");
     expect(gptImage2Block).toContain("maxItems: 16");
     expect(gptImage2Block).not.toContain(
@@ -81,6 +81,25 @@ describe("Kie GPT Image 2 automatic mode routing", () => {
     expect(sql).toContain(`'16'::jsonb`);
     expect(sql).toContain(`'{inputFields,0,maxItems}'`);
     expect(sql).toContain(`'16'::jsonb`);
+    expect(sql).not.toMatch(/\bDELETE\s+FROM\s+"media_models"/i);
+  });
+
+  it("stores the current image prompt limits on the existing media model rows", () => {
+    const sql = fs.readFileSync(
+      path.join(drizzleDir, "0487_model_specific_image_prompt_limits.sql"),
+      "utf8"
+    );
+    const journal = JSON.parse(fs.readFileSync(journalPath, "utf8")) as {
+      entries: Array<{ idx: number; tag: string }>;
+    };
+
+    expect(journal.entries.find(entry => entry.tag === "0487_model_specific_image_prompt_limits")).toMatchObject({
+      idx: 487,
+      tag: "0487_model_specific_image_prompt_limits",
+    });
+    expect(sql).toContain("'google-banana-3' THEN '20000'::jsonb");
+    expect(sql).toContain("'gpt-image-2-text-to-image' THEN '32000'::jsonb");
+    expect(sql).toContain("'{maxPromptLength}'");
     expect(sql).not.toMatch(/\bDELETE\s+FROM\s+"media_models"/i);
   });
 });

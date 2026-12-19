@@ -3312,6 +3312,13 @@
       "when": 1797720000000,
       "tag": "0486_muse_video_2_media_model",
       "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1797720000001,
+      "tag": "0487_model_specific_image_prompt_limits",
+      "breakpoints": true
     }
   ]
 }

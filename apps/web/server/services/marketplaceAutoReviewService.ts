@@ -12424,6 +12424,7 @@ async function prepareMarketplaceAutoReviewImagePromptForSubmit(input: {
               toNumber(input.metadata?.sequentialImagePromptMaxChars, 0) ||
               null,
             providerMaxPromptLength: null,
+            modelId: cleanText(input.metadata?.imageModel) || null,
           })
         : null;
     const finalPrompt =
@@ -22835,6 +22836,7 @@ export async function regenerateMarketplaceAutoReviewSequentialShot(
     overrideMaxChars:
       toNumber(metadata.sequentialImagePromptMaxChars, 0) || null,
     providerMaxPromptLength: null,
+    modelId: cleanText(metadata.imageModel) || null,
   });
   const requestedAt = nowIso();
   let outcome = await resolveSequentialShotRegenerationOutcome({
@@ -23351,6 +23353,7 @@ export async function generateMarketplaceAutoReviewSequentialShotPrompt(
       overrideMaxChars:
         toNumber(metadata.sequentialImagePromptMaxChars, 0) || null,
       providerMaxPromptLength: null,
+      modelId: cleanText(metadata.imageModel) || null,
     }),
     referenceManifest: manifest,
     skillVisionUrls,
@@ -24146,6 +24149,7 @@ export async function saveMarketplaceAutoReviewSequentialShotOverride(
     overrideMaxChars:
       toNumber(metadata.sequentialImagePromptMaxChars, 0) || null,
     providerMaxPromptLength: null,
+    modelId: cleanText(metadata.imageModel) || null,
   });
   const edit = {
     visualSummary: input.visualSummary,

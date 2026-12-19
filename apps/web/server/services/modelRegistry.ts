@@ -767,7 +767,7 @@ const STATIC_MODEL_REGISTRY: ModelDefinition[] = [
       apiPayloadFormat: "market",
       kieModelId: "gpt-image-2-text-to-image",
       generateType: "text-to-image",
-      maxPromptLength: 20_000,
+      maxPromptLength: 32_000,
       supportsTransparentBackground: true,
       transparentBackground: {
         inputKey: "background",

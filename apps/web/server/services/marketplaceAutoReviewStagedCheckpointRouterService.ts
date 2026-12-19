@@ -113,11 +113,11 @@ import type {
   MarketplaceSocialImageVariant,
 } from "./marketplaceAutoReviewSocialImagePromptSkillRunner";
 import {
-  PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
   refreshSequentialShotPromptWithSkillDirect,
   type SequentialStoryboardLanguage,
   type SequentialReferenceManifestEntry,
 } from "./productReviewSequentialStoryboardSkillRunner";
+import { resolveImageModelMaxPromptLength } from "./modelPromptBudget";
 import {
   buildStagedAudioPlan,
   buildStagedFinalAssemblyHash,
@@ -7273,7 +7273,9 @@ export function buildStagedSingleShotRefreshInput(input: {
     originSurface: "marketplace_capture" as const,
     targetShotId: input.shotId,
     ...(input.stage === "image" ? { promptTarget: "image" as const } : {}),
-    imageBudget: PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
+    imageBudget: resolveImageModelMaxPromptLength(
+      input.model ?? stagedTextOrEmpty((input.metadata as Record<string, any>).imageModel),
+    ),
     referenceManifest,
     skillVisionUrls,
     globalContinuity: {},
@@ -7615,6 +7617,9 @@ async function generateCompleteStagedShotPrompt(input: {
       ) ?? [];
       generation = await generateStagedImagePromptWithRecovery({
         requestIdempotencyKey: input.requestIdempotencyKey,
+        maxChars: resolveImageModelMaxPromptLength(
+          input.model ?? stagedTextOrEmpty((input.metadata as Record<string, any>).imageModel),
+        ),
         generate: attempt =>
           refreshSequentialShotPromptWithSkillDirect({
             ...refreshInput,
@@ -7661,6 +7666,7 @@ async function generateCompleteStagedShotPrompt(input: {
       prompt = buildValidatedStagedImagePromptFallback({
         plan,
         shot: planShot,
+        modelId: input.model ?? stagedTextOrEmpty((input.metadata as Record<string, any>).imageModel),
         customManifest: refreshInput.referenceManifest.map(reference => ({
           url: reference.url,
           role: reference.role,

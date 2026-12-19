@@ -9,6 +9,7 @@ import {
   buildValidatedStagedImagePromptFallback,
   getStagedImagePromptValidationIssues,
 } from "../marketplaceAutoReviewStagedPromptCompiler";
+import { resolveImageModelMaxPromptLength } from "../modelPromptBudget";
 
 const plan = {
   planRevision: 1,
@@ -42,6 +43,24 @@ const customManifest = [
 ];
 
 describe("staged image prompt fallback recovery", () => {
+  it("validates image prompts against the selected media model limit", () => {
+    const base =
+      "Create a vertical 9:16 image using @Image1 as the reference. Camera framing and lighting are clear. Do not add text or captions. ";
+    const prompt15k = `${base}${"scene detail ".repeat(1_100)}`;
+    const prompt25k = `${base}${"scene detail ".repeat(1_850)}`;
+    const nanoBanana3Limit = resolveImageModelMaxPromptLength("google-banana-3");
+    const gptImage2Limit = resolveImageModelMaxPromptLength("gpt-image-2-text-to-image");
+
+    expect(nanoBanana3Limit).toBe(20_000);
+    expect(gptImage2Limit).toBe(32_000);
+    expect(prompt15k.length).toBeGreaterThan(4_000);
+    expect(getStagedImagePromptValidationIssues(prompt15k)).toContain("prompt_too_long");
+    expect(getStagedImagePromptValidationIssues(prompt15k, nanoBanana3Limit)).toEqual([]);
+    expect(prompt25k.length).toBeGreaterThan(nanoBanana3Limit);
+    expect(getStagedImagePromptValidationIssues(prompt25k, nanoBanana3Limit)).toContain("prompt_too_long");
+    expect(getStagedImagePromptValidationIssues(prompt25k, gptImage2Limit)).toEqual([]);
+  });
+
   it("compacts an over-budget fallback while retaining references and minor safety", () => {
     const fullPrompt = buildStagedImagePrompt({ plan, shot, customManifest });
     expect(getStagedImagePromptValidationIssues(fullPrompt)).toContain("prompt_too_long");

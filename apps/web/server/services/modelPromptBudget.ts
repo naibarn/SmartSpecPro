@@ -3,9 +3,11 @@ import {
   VD_IMAGE_PROMPT_ABSOLUTE_MAX,
   isKieAiProvider,
 } from "@shared/verticalDramaSeries/imagePromptBudget";
-import { getStaticModelById } from "./modelRegistry";
+import { getModelById, getStaticModelById } from "./modelRegistry";
 
 export { VD_IMAGE_PROMPT_ABSOLUTE_MAX };
+
+export const DEFAULT_IMAGE_MODEL_MAX_PROMPT_LENGTH = 4_000;
 
 export function resolveConfiguredMaxPromptLength(
   configJson: Record<string, any> | null | undefined,
@@ -44,6 +46,28 @@ export function resolveModelMaxPromptLength(
   } catch {
     return null;
   }
+}
+
+/** Resolve a media model's authored prompt limit, falling back only when the
+ * selected model has no catalog/config value. */
+export function resolveImageModelMaxPromptLength(
+  modelId: string | null | undefined,
+  configJson?: Record<string, any> | null,
+): number {
+  const normalizedModelId = modelId?.trim();
+  if (!normalizedModelId) return DEFAULT_IMAGE_MODEL_MAX_PROMPT_LENGTH;
+  let modelConfig = configJson;
+  if (!modelConfig) {
+    try {
+      modelConfig =
+        getModelById(normalizedModelId)?.configJson ??
+        getStaticModelById(normalizedModelId)?.configJson;
+    } catch {
+      modelConfig = undefined;
+    }
+  }
+  return resolveModelMaxPromptLength(normalizedModelId, modelConfig) ??
+    DEFAULT_IMAGE_MODEL_MAX_PROMPT_LENGTH;
 }
 
 /** Literal model allowance normalized to the bounded Vertical Drama range. */

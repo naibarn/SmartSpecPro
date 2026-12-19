@@ -1875,7 +1875,7 @@ const IMAGE_MODELS = [
         disabledValue: "auto",
         outputFormat: "png",
       },
-      maxPromptLength: 20000,
+      maxPromptLength: 32000,
       verticalDramaCharacterPromptContract: {
         family: "gpt_image_2",
         negativePromptMode: "inline_only",

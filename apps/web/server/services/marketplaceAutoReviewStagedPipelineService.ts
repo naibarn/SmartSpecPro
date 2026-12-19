@@ -91,6 +91,7 @@ import {
 } from "./mediaTaskPollingService";
 import { ensureMarketplaceAutoReviewMediaUrlDurable } from "./marketplaceAutoReviewMediaAssetService";
 import { getModelById, deriveModelResolutionOptions } from "./modelRegistry";
+import { resolveImageModelMaxPromptLength } from "./modelPromptBudget";
 import {
   deductCredits,
   hasEnoughCredits,
@@ -2119,7 +2120,10 @@ async function compileImagePromptCheckpoints(params: {
           ) ?? [],
         });
         const candidate = refresh.startFrameImagePrompt.trim();
-        if (!isCompleteStagedImagePrompt(candidate)) {
+        if (!isCompleteStagedImagePrompt(
+          candidate,
+          resolveImageModelMaxPromptLength(imageModel),
+        )) {
           throw new Error("incomplete_image_prompt");
         }
         prompt = candidate;
@@ -2151,6 +2155,7 @@ async function compileImagePromptCheckpoints(params: {
     ) {
       const fallback = buildValidatedStagedImagePromptFallback({
         plan: params.plan,
+        modelId: imageModel,
         shot,
         customManifest: refreshInput.referenceManifest.map(reference => ({
           url: reference.url,

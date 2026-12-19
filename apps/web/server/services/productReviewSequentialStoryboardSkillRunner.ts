@@ -66,6 +66,7 @@ import {
 } from "./skillExecutionPolicy";
 import { optimizeProductReferenceStoryboardPrompt } from "./productReferenceStoryboardSkillRunner";
 import { resolveExternalMediaReferenceUrls } from "./mediaGenerationService";
+import { resolveImageModelMaxPromptLength } from "./modelPromptBudget";
 import { appendProductReferenceStoryboardCategoryRules } from "./productReferenceStoryboardCategoryRules";
 import { extractJson } from "./verticalDramaStoryBible";
 import {
@@ -649,28 +650,30 @@ export class SequentialStoryboardStructuralError extends Error {
 /* Pure helpers                                                               */
 /* -------------------------------------------------------------------------- */
 
-/** Effective image budget = min(overrideMaxChars ?? 4000, provider maxPromptLength). */
+/** Effective image budget is capped by the selected model's catalog contract. */
 export function resolveSequentialImagePromptBudget(input: {
   overrideMaxChars?: number | null;
   providerMaxPromptLength?: number | null;
+  modelId?: string | null;
 }): number {
-  const rawOverride =
-    typeof input.overrideMaxChars === "number" &&
-    Number.isFinite(input.overrideMaxChars) &&
-    input.overrideMaxChars > 0
-      ? Math.floor(input.overrideMaxChars)
-      : PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS;
-  const base = Math.min(
-    rawOverride,
-    PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS
-  );
   const providerCap =
     typeof input.providerMaxPromptLength === "number" &&
     Number.isFinite(input.providerMaxPromptLength) &&
     input.providerMaxPromptLength > 0
       ? Math.floor(input.providerMaxPromptLength)
-      : null;
-  return providerCap != null ? Math.min(base, providerCap) : base;
+      : input.modelId
+        ? resolveImageModelMaxPromptLength(input.modelId)
+        : null;
+  const requestedBudget =
+    typeof input.overrideMaxChars === "number" &&
+    Number.isFinite(input.overrideMaxChars) &&
+    input.overrideMaxChars > 0
+      ? Math.floor(input.overrideMaxChars)
+      : providerCap ?? PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS;
+  return Math.min(
+    requestedBudget,
+    providerCap ?? PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
+  );
 }
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
@@ -2721,6 +2724,7 @@ export async function runProductReviewSequentialStoryboardSkillLoop(
   const imageBudget = resolveSequentialImagePromptBudget({
     overrideMaxChars: input.imageBudgetOverride,
     providerMaxPromptLength: input.providerMaxPromptLength,
+    modelId: input.imageModel,
   });
 
   // Input-schema audit HARD-FAILS before any provider or credit call — the

@@ -14,6 +14,7 @@ import {
   PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_VIDEO_PROMPT_MAX_CHARS,
 } from "./productReviewSequentialStoryboardSkillRunner";
 import { castIdForCharacterIndex } from "../../shared/marketplaceAutoReview/shotCast";
+import { resolveImageModelMaxPromptLength } from "./modelPromptBudget";
 
 export const STAGED_IMAGE_PROMPT_MIN_CHARS = 80;
 export const STAGED_VIDEO_PROMPT_MIN_CHARS = 80;
@@ -39,7 +40,8 @@ export type StagedImagePromptValidationIssue =
   | "no_text_directive_missing";
 
 export function getStagedImagePromptValidationIssues(
-  value: unknown
+  value: unknown,
+  maxChars = PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
 ): StagedImagePromptValidationIssue[] {
   if (typeof value !== "string" || !value.trim()) return ["prompt_missing"];
   const prompt = value.trim();
@@ -47,9 +49,7 @@ export function getStagedImagePromptValidationIssues(
   if (prompt.length < STAGED_IMAGE_PROMPT_MIN_CHARS) {
     issues.push("prompt_too_short");
   }
-  if (
-    prompt.length > PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS
-  ) {
+  if (prompt.length > maxChars) {
     issues.push("prompt_too_long");
   }
   if (!STAGED_VERTICAL_FORMAT_PATTERN.test(prompt)) {
@@ -67,8 +67,11 @@ export function getStagedImagePromptValidationIssues(
   return issues;
 }
 
-export function isCompleteStagedImagePrompt(value: unknown): value is string {
-  return getStagedImagePromptValidationIssues(value).length === 0;
+export function isCompleteStagedImagePrompt(
+  value: unknown,
+  maxChars = PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
+): value is string {
+  return getStagedImagePromptValidationIssues(value, maxChars).length === 0;
 }
 
 function compactPromptText(value: unknown, maxChars: number): string {
@@ -85,6 +88,8 @@ function compactPromptText(value: unknown, maxChars: number): string {
 export function buildValidatedStagedImagePromptFallback(input: {
   plan: StagedStoryArcPlan;
   shot: StagedStoryArcShot;
+  modelId?: string | null;
+  maxChars?: number;
   customManifest?: Array<{
     url: string;
     role?: string;
@@ -92,8 +97,9 @@ export function buildValidatedStagedImagePromptFallback(input: {
     active?: boolean;
   }>;
 }): string {
+  const maxChars = input.maxChars ?? resolveImageModelMaxPromptLength(input.modelId);
   const original = buildStagedImagePrompt(input);
-  if (isCompleteStagedImagePrompt(original)) return original;
+  if (isCompleteStagedImagePrompt(original, maxChars)) return original;
 
   const activeReferences = (input.customManifest ?? []).filter(
     reference => reference.active !== false && reference.url.trim()
@@ -157,21 +163,22 @@ export function buildValidatedStagedImagePromptFallback(input: {
   ]
     .filter(Boolean)
     .join("\n");
-  if (!isCompleteStagedImagePrompt(prompt)) {
+  if (!isCompleteStagedImagePrompt(prompt, maxChars)) {
     throw new Error(
-      `MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED:${getStagedImagePromptValidationIssues(prompt).join(",")}`
+      `MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED:${getStagedImagePromptValidationIssues(prompt, maxChars).join(",")}`
     );
   }
   return prompt;
 }
 
 export function buildStagedImagePromptRecoveryInstruction(
-  issues: readonly StagedImagePromptValidationIssue[]
+  issues: readonly StagedImagePromptValidationIssue[],
+  maxChars = PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
 ): string {
   const requirements: Record<StagedImagePromptValidationIssue, string> = {
     prompt_missing: "Write a complete image prompt from the supplied shot contract.",
     prompt_too_short: `Make the prompt at least ${STAGED_IMAGE_PROMPT_MIN_CHARS} characters and describe the shot clearly.`,
-    prompt_too_long: `Keep the prompt within ${PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS} characters.`,
+    prompt_too_long: `Keep the prompt within ${maxChars} characters.`,
     vertical_format_missing: "Explicitly specify a vertical 9:16 image.",
     reference_lock_missing:
       "Explicitly bind the relevant @ImageN reference(s) to product or character identity; do not invent reference details.",
@@ -194,6 +201,7 @@ export async function generateStagedImagePromptWithRecovery<
   T extends { startFrameImagePrompt: string },
 >(input: {
   requestIdempotencyKey: string;
+  maxChars?: number;
   generate: (attempt: {
     attempt: 1 | 2;
     requestIdempotencyKey: string;
@@ -232,7 +240,8 @@ export async function generateStagedImagePromptWithRecovery<
         attemptResults: [recovered],
         recoveryIssues: [],
         validationIssues: getStagedImagePromptValidationIssues(
-          recovered.startFrameImagePrompt
+          recovered.startFrameImagePrompt,
+          input.maxChars,
         ),
         providerRecovery: "in_flight_capacity",
       };
@@ -253,13 +262,15 @@ export async function generateStagedImagePromptWithRecovery<
       attemptResults: [recovered],
       recoveryIssues: [],
       validationIssues: getStagedImagePromptValidationIssues(
-        recovered.startFrameImagePrompt
+        recovered.startFrameImagePrompt,
+        input.maxChars,
       ),
       providerRecovery: "empty_response",
     };
   }
   const firstIssues = getStagedImagePromptValidationIssues(
-    first.startFrameImagePrompt
+    first.startFrameImagePrompt,
+    input.maxChars,
   );
   if (firstIssues.length === 0) {
     return {
@@ -273,13 +284,17 @@ export async function generateStagedImagePromptWithRecovery<
   const second = await input.generate({
     attempt: 2,
     requestIdempotencyKey: `${baseKey}:image-validation-retry-1`,
-    recoveryInstruction: buildStagedImagePromptRecoveryInstruction(firstIssues),
+    recoveryInstruction: buildStagedImagePromptRecoveryInstruction(
+      firstIssues,
+      input.maxChars,
+    ),
   });
   return {
     attemptResults: [first, second],
     recoveryIssues: firstIssues,
     validationIssues: getStagedImagePromptValidationIssues(
-      second.startFrameImagePrompt
+      second.startFrameImagePrompt,
+      input.maxChars,
     ),
     providerRecovery: null,
   };
