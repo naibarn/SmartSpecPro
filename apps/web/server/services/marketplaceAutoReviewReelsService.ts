@@ -1668,6 +1668,7 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
 
   try {
     const jobKeys = buildMarketplaceAutoReviewPublishJobKeys({ format: "reels", intentHash, attempt: publishAttempt, purpose: "publish" });
+    const retryScheduledFacebookPost = Boolean(scheduledAt && targetPlatform === "facebook");
     const job = await createControlPlaneJob({
       context: {
         tenantId: input.tenantId,
@@ -1687,9 +1688,12 @@ export async function startMarketplaceAutoReviewReelsPublish(input: {
         ...(scheduledAt ? { scheduledAt: scheduledAt.toISOString() } : {}),
         idempotencyKey: jobKeys.idempotencyKey,
         activeDedupeKey: jobKeys.activeDedupeKey,
-        // Keep the whole job single-attempt; replay after a Meta request can duplicate a post.
-        // Transient storage reads retry inside preflight, before a Meta session starts.
-        retryPolicy: { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, jitter: "bounded", deadlineMs: 30 * 60_000, allowedErrorClasses: [] },
+        // Scheduled Facebook posts get one delayed retry for explicitly retryable
+        // failures. Provider requests with uncertain outcomes are reconciled in
+        // the publish flow and never retried blindly.
+        retryPolicy: retryScheduledFacebookPost
+          ? { maxAttempts: 2, baseDelayMs: 5 * 60_000, maxDelayMs: 10 * 60_000, jitter: "bounded", deadlineMs: 30 * 60_000, allowedErrorClasses: ["retryable"] }
+          : { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, jitter: "bounded", deadlineMs: 30 * 60_000, allowedErrorClasses: [] },
         timeoutPolicy: { softTimeoutMs: 15 * 60_000, hardTimeoutMs: 30 * 60_000 },
         // Instagram shares the existing Meta Reel worker path; do not add a
         // separate capability that would leave jobs waiting for a new worker.
@@ -2243,6 +2247,7 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
   postId: number;
   runId: string;
   intentHash: string;
+  workerAttempt?: number;
   reportProgress?: (input: Record<string, unknown>) => Promise<void> | void;
 }) {
   const db = await resolveDb();
@@ -2348,6 +2353,13 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
     });
   } catch (error) {
     const failure = preflightFailureDetails(error);
+    const scheduledFacebookRetryEligible = Boolean(
+      failure.retryable &&
+      targetPlatform === "facebook" &&
+      metadata.scheduleDispatchMode === "LOCAL_COMPLIANCE_GATE" &&
+      scheduledAt,
+    );
+    const automaticRetry = scheduledFacebookRetryEligible && (input.workerAttempt ?? 1) < 2;
     console.error("[marketplace-auto-review] final video preflight failed", {
       postId: input.postId,
       runId: input.runId,
@@ -2361,9 +2373,27 @@ export async function executeMarketplaceAutoReviewReelsPublish(input: {
     });
     await patchMetadata({
       failureCode: failure.code,
+      ...(automaticRetry ? {
+        automaticRetry: {
+          state: "scheduled",
+          reason: "transient_preflight_failure",
+          delayMinutes: { min: 5, max: 10 },
+        },
+      } : metadata.automaticRetry ? {
+        automaticRetry: { ...record(metadata.automaticRetry), state: "exhausted" },
+      } : {}),
       reconciliation: { state: "not_started", checkedAt: new Date().toISOString() },
-    }, "failed");
-    await db.update(socialPosts).set({ status: "failed", errorMessage: failure.userMessage, updatedAt: new Date() }).where(eq(socialPosts.id, input.postId));
+    }, automaticRetry ? "queued" : "failed");
+    await db.update(socialPosts).set({
+      status: automaticRetry ? "scheduled" : "failed",
+      errorMessage: automaticRetry
+        ? "เกิดปัญหาชั่วคราวก่อนส่งวิดีโอไป Facebook ระบบจะลองโพสต์ให้อัตโนมัติภายใน 5–10 นาที"
+        : failure.userMessage,
+      updatedAt: new Date(),
+    }).where(eq(socialPosts.id, input.postId));
+    if (scheduledFacebookRetryEligible) {
+      throw Object.assign(error instanceof Error ? error : new Error(failure.code), { class: "retryable" as const });
+    }
     throw error;
   }
   let offset = 0;

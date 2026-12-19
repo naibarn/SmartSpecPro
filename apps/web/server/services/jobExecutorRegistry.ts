@@ -1257,6 +1257,7 @@ defaultJobExecutorRegistry.register({
         postId: input.data.postId,
         runId: input.data.runId,
         intentHash: input.data.intentHash,
+        workerAttempt: context.attempt,
         reportProgress: progress => reporter.progress(lease, progress),
       }),
     );
