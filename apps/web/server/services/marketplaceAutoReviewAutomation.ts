@@ -1777,7 +1777,10 @@ export async function reconcileStagedAutoReviewAutomation(input: {
 
         let key = baseKey;
         if (previousJob) {
-          if (isSucceededJob(previousJob.status)) {
+          // A successful job without its prompt checkpoint is suspicious during
+          // automatic recovery. An explicit user resume gets a new idempotency
+          // key and may regenerate only the missing shot prompt.
+          if (isSucceededJob(previousJob.status) && manualResumeAttempt === 0) {
             await pauseContinuation(
               db,
               input,
@@ -1800,7 +1803,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
             );
             retryJob = await getJobByKey(db, input.tenantId, key);
             if (!retryJob || isActiveJob(retryJob.status)) break;
-            if (isSucceededJob(retryJob.status)) {
+            if (isSucceededJob(retryJob.status) && manualResumeAttempt === 0) {
               await pauseContinuation(
                 db,
                 input,
