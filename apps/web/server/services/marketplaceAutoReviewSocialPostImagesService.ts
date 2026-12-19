@@ -507,7 +507,7 @@ function socialImageAdTypographyPrompt(
     ...copy.points.slice(0, 1).map(point => `Product detail: ${JSON.stringify(point)}`),
     `Call to action: ${JSON.stringify(copy.cta)}`,
   ];
-  return `${SOCIAL_IMAGE_AD_COPY_MARKER} Integrate only the following ${language === "th" ? "Thai" : "English"} copy into the advertising artwork. Make the headline the most prominent text, with a clear hierarchy and lettering large enough to read on a phone; keep supporting details and the call to action visually secondary. Use an elegant, contemporary campaign typography treatment that belongs naturally in the composition. Avoid rigid text boxes, cards, and bottom banners, and do not cover faces or the product. Render the quoted copy accurately and add no other copy, claims, numbers, prices, promotions, affiliate links, URLs, or QR codes.\n${lines.join("\n")}`;
+  return `${SOCIAL_IMAGE_AD_COPY_MARKER} Render only the following exact ${language === "th" ? "Thai" : "English"} copy as part of the campaign artwork. Keep the headline large and clear, then style the remaining lines naturally to fit the scene. Do not use a text box or banner, cover the product, or add extra words, claims, prices, promotions, URLs, or QR codes.\n${lines.join("\n")}`;
 }
 
 export async function resolveMarketplaceSocialPostImageModel(input: {
@@ -684,9 +684,14 @@ function stripKnownProductIdentity(
 }
 
 function promptBody(prompt: string) {
-  return prompt
+  const cleanPrompt = prompt
     .replace(MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE, "")
     .replace(MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD, "")
+    .replace(
+      /SOCIAL POST BACKGROUND:\s*Do not render any new text[^.]*\.\s*/iu,
+      ""
+    )
+    .replace(/\n\s*SOCIAL IMAGE LAYOUT GUARD:[\s\S]*$/iu, "")
     .replace(
       "SOCIAL IMAGE BACKGROUND: Do not render text, extra logos, price, promotion, or QR codes. The app adds short verified copy directly over the photo; avoid text panels and banners.",
       ""
@@ -700,12 +705,25 @@ function promptBody(prompt: string) {
     .split(new RegExp(`\\n\\s*${SOCIAL_IMAGE_AD_COPY_MARKER}`, "u"), 1)[0]
     .split(/\n\s*PRODUCT REFERENCE LOCK:/u, 1)[0]
     .trim();
+  const legacyCopyInstruction =
+    /\b(?:on[- ]image text|on[- ]image copy|headline that translates|supporting description reading|information cards|text is simple)\b/iu;
+  return cleanPrompt
+    .split(/\n\s*\n/u)
+    .map(paragraph =>
+      paragraph
+        .split(/(?<=[.!?])\s+/u)
+        .filter(sentence => !legacyCopyInstruction.test(sentence))
+        .join(" ")
+    )
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 function ensureProductBrandFidelity(
   prompt: string,
   sources: GenerateMarketplaceSocialPostImageInput["sources"],
-  transparentOverlay = false
+  transparentOverlay = false,
+  trailingInstruction = ""
 ): string {
   const cleaned = promptBody(prompt);
   const productReferenceIndices = sources.flatMap((source, index) =>
@@ -728,7 +746,8 @@ function ensureProductBrandFidelity(
     transparentOverlay
       ? MARKETPLACE_SOCIAL_VIDEO_IMAGE_LAYOUT_GUARD
       : MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD,
-  ].join("\n\n");
+    trailingInstruction,
+  ].filter(Boolean).join("\n\n");
   const availablePromptLength = Math.max(
     0,
     6000 - fixedInstructions.length - 2
@@ -924,11 +943,12 @@ export async function generateMarketplaceSocialPostImage(
         }
       : basePrompt;
     const imagePromptWithBrandLock = ensureProductBrandFidelity(
-      input.transparentOverlay
-        ? prompt.imagePrompt
-        : `${prompt.imagePrompt}\n\n${socialImageAdTypographyPrompt(adCopy, input.language)}`,
+      prompt.imagePrompt,
       input.sources,
+      input.transparentOverlay,
       input.transparentOverlay
+        ? ""
+        : socialImageAdTypographyPrompt(adCopy, input.language)
     );
     const imagePrompt = input.transparentOverlay
       ? `${imagePromptWithBrandLock}\n\nVIDEO AD OVERLAY: Return a 9:16 PNG with a genuine transparent alpha channel. The artwork is only a compact bottom overlay, no taller than 30% of the full canvas, aligned to the bottom edge. Every pixel outside the isolated product/package, generic copy, and small decorative accents must remain transparent. Do not include people, a room, scenery, table, full-width backdrop, opaque panel/banner, gradient, or frame. Preserve only the product/package marks from its reference and add no logo elsewhere.`
