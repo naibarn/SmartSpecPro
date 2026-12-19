@@ -480,7 +480,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.165";
+const EXTENSION_VERSION = "0.1.166";
 const EXTENSION_BUILD_LABEL = "2026-12-18";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -6913,10 +6913,10 @@ export default function App() {
                       {(() => {
                         const shotProducts = autoReviewShotReferences(selectedAutoReviewProject, shot, "product");
                         const shotCharacters = autoReviewShotReferences(selectedAutoReviewProject, shot, "character");
-                        return shotProducts.length > 0 || shotCharacters.length > 0 ? (
+                        return shotProducts.length > 0 || shotCharacters.length > 0 || shot.imageArtifactUrl ? (
                           <div className="production-review-references">
-                            <strong>Shot references · drag to another website</strong>
-                            <div className="production-shot-assets">
+                            <strong>Shot images · drag to another website</strong>
+                            <div className="production-shot-assets compact-shot-line">
                               {shotProducts.map((image, index) => productionMediaCard({
                                 label: `Product image${image.label ? ` · ${image.label}` : ""}`,
                                 url: image.url,
@@ -6929,25 +6929,27 @@ export default function App() {
                                 urls: [image.url],
                                 title: `auto-review-shot-${shot.shotId}-character-reference-${index + 1}`,
                               }))}
+                              {productionMediaCard({
+                                label: "Generated image",
+                                url: shot.imageArtifactUrl,
+                                urls: [shot.imageArtifactUrl],
+                                title: `auto-review-shot-${shot.shotId}-image`,
+                              })}
                             </div>
                           </div>
                         ) : null;
                       })()}
-                      <div className="production-shot-assets">
-                        {productionMediaCard({
-                          label: "Generated image",
-                          url: shot.imageArtifactUrl,
-                          urls: [shot.imageArtifactUrl],
-                          title: `auto-review-shot-${shot.shotId}-image`,
-                        })}
-                        {shot.videoArtifactUrl ? productionMediaCard({
-                          label: "Generated video",
-                          url: shot.videoArtifactUrl,
-                          urls: [shot.videoArtifactUrl],
-                          title: `auto-review-shot-${shot.shotId}-video`,
-                          kind: "video",
-                        }) : null}
-                      </div>
+                      {shot.videoArtifactUrl ? (
+                        <div className="production-shot-assets">
+                          {productionMediaCard({
+                            label: "Generated video",
+                            url: shot.videoArtifactUrl,
+                            urls: [shot.videoArtifactUrl],
+                            title: `auto-review-shot-${shot.shotId}-video`,
+                            kind: "video",
+                          })}
+                        </div>
+                      ) : null}
                       {productionPromptBox("Image prompt", shot.imagePrompt ?? undefined, "No image prompt saved for this shot yet.", true)}
                       {productionPromptBox("Video prompt", shot.videoPrompt ?? undefined, "No video prompt saved for this shot yet.")}
                     </div>

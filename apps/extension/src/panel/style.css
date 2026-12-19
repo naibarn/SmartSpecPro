@@ -306,6 +306,23 @@ button, input, textarea, select {
   margin-top: 12px;
 }
 
+.production-shot-assets.compact-shot-line {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  align-items: start;
+}
+
+.production-shot-assets.compact-shot-line > .production-media-card {
+  flex: 0 0 180px;
+  width: 180px;
+}
+
+.production-shot-assets.compact-shot-line > .production-media-card img {
+  height: 140px;
+}
+
 .production-shot-card {
   min-width: 0;
   border: 1px solid #e2e8f0;
