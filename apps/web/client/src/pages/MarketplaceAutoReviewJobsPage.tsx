@@ -39,6 +39,11 @@ const PAGE_SIZE = 50;
 const ALL_PRODUCTS = "__all_products__";
 const ALL_SERIES = "__all_series__";
 const ALL_CONTENT_MODES = "__all_content_modes__";
+const ALL_SOCIAL_CHANNELS = "__all_social_channels__";
+const SOCIAL_CHANNELS = [
+  { value: "facebook", label: "Facebook" },
+  { value: "instagram", label: "Instagram" },
+] as const;
 type JobsPageMode = "product-review" | "other-content";
 const CONTENT_MODE_LABELS: Record<MarketplaceAutoReviewContentMode, string> = {
   product_review: "รีวิวสินค้า",
@@ -60,6 +65,9 @@ export default function MarketplaceAutoReviewJobsPage({
   const [createProductOpen, setCreateProductOpen] = useState(false);
   const [createProductQuery, setCreateProductQuery] = useState("");
   const [selectedSeriesId, setSelectedSeriesId] = useState(ALL_SERIES);
+  const [selectedSocialChannel, setSelectedSocialChannel] = useState<
+    typeof ALL_SOCIAL_CHANNELS | (typeof SOCIAL_CHANNELS)[number]["value"]
+  >(ALL_SOCIAL_CHANNELS);
   const [selectedContentMode, setSelectedContentMode] = useState<
     MarketplaceAutoReviewContentMode | typeof ALL_CONTENT_MODES
   >(ALL_CONTENT_MODES);
@@ -72,7 +80,7 @@ export default function MarketplaceAutoReviewJobsPage({
   );
   const seriesQuery = trpc.marketplaceCapture.listAutoReviewRunSeries.useQuery(
     undefined,
-    { staleTime: 60_000, enabled: !isProductReviewPage }
+    { staleTime: 60_000 }
   );
   const createProductsQuery = trpc.marketplaceCapture.listProducts.useQuery(
     {
@@ -92,9 +100,12 @@ export default function MarketplaceAutoReviewJobsPage({
       productId: isProductReviewPage && selectedProductId !== ALL_PRODUCTS
         ? selectedProductId
         : undefined,
-      seriesId: !isProductReviewPage && selectedSeriesId !== ALL_SERIES
+      seriesId: selectedSeriesId !== ALL_SERIES
         ? selectedSeriesId
         : undefined,
+      socialChannel: selectedSocialChannel === ALL_SOCIAL_CHANNELS
+        ? undefined
+        : selectedSocialChannel,
       contentMode: isProductReviewPage
         ? "product_review"
         : selectedContentMode === ALL_CONTENT_MODES || selectedContentMode === "product_review"
@@ -368,30 +379,56 @@ export default function MarketplaceAutoReviewJobsPage({
             </Popover>
           </section>
           ) : null}
+          <section className="flex flex-col gap-1">
+            <Label htmlFor="auto-review-series-filter">กรองตามชื่อซีรีส์</Label>
+            <Select
+              value={selectedSeriesId}
+              onValueChange={setSelectedSeriesId}
+            >
+              <SelectTrigger
+                id="auto-review-series-filter"
+                className="w-full sm:w-80"
+              >
+                <SelectValue placeholder="ทุกซีรีส์" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_SERIES}>ทุกซีรีส์</SelectItem>
+                {(seriesQuery.data ?? []).map(series => (
+                  <SelectItem key={series.seriesId} value={series.seriesId}>
+                    {series.seriesName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </section>
+          <section className="flex flex-col gap-1">
+            <Label htmlFor="auto-review-social-channel-filter">กรองตามช่องทาง Social</Label>
+            <Select
+              value={selectedSocialChannel}
+              onValueChange={value =>
+                setSelectedSocialChannel(
+                  value as typeof ALL_SOCIAL_CHANNELS | (typeof SOCIAL_CHANNELS)[number]["value"]
+                )
+              }
+            >
+              <SelectTrigger
+                id="auto-review-social-channel-filter"
+                className="w-full sm:w-80"
+              >
+                <SelectValue placeholder="ทุกช่องทาง Social" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_SOCIAL_CHANNELS}>ทุกช่องทาง Social</SelectItem>
+                {SOCIAL_CHANNELS.map(channel => (
+                  <SelectItem key={channel.value} value={channel.value}>
+                    {channel.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </section>
           {!isProductReviewPage ? (
             <>
-              <section className="flex flex-col gap-1">
-                <Label htmlFor="auto-review-series-filter">กรองตามซีรีส์</Label>
-                <Select
-                  value={selectedSeriesId}
-                  onValueChange={setSelectedSeriesId}
-                >
-                  <SelectTrigger
-                    id="auto-review-series-filter"
-                    className="w-full sm:w-80"
-                  >
-                    <SelectValue placeholder="ทุกซีรีส์" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_SERIES}>ทุกซีรีส์</SelectItem>
-                    {(seriesQuery.data ?? []).map(series => (
-                      <SelectItem key={series.seriesId} value={series.seriesId}>
-                        {series.seriesName}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </section>
               <section className="flex flex-col gap-1">
                 <Label htmlFor="auto-review-content-mode-filter">
                   กรองตามประเภทคอนเทนต์
@@ -436,8 +473,8 @@ export default function MarketplaceAutoReviewJobsPage({
         </h2>
         <p className="mt-1 leading-6">
           {isProductReviewPage
-            ? "หน้านี้แสดงเฉพาะงานประเภทรีวิวสินค้า เลือกกรองตามสินค้าและซีรีส์ได้ กดการ์ดงานเพื่อเปิด Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา"
-            : "หน้านี้แสดงงานคอนเทนต์ทุกประเภท ยกเว้นรีวิวสินค้า เลือกกรองตามสินค้า ซีรีส์ และประเภทคอนเทนต์ได้ กดการ์ดงานเพื่อเปิด Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา"}
+            ? "หน้านี้แสดงเฉพาะงานประเภทรีวิวสินค้า เลือกกรองตามสินค้า ชื่อซีรีส์ และช่องทาง Social ได้ กดการ์ดงานเพื่อเปิด Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา"
+            : "หน้านี้แสดงงานคอนเทนต์ทุกประเภท ยกเว้นรีวิวสินค้า เลือกกรองตามสินค้า ชื่อซีรีส์ ช่องทาง Social และประเภทคอนเทนต์ได้ กดการ์ดงานเพื่อเปิด Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา"}
         </p>
       </section>
       <MarketplaceAutoReviewJobNavigator

@@ -1912,6 +1912,7 @@ export const marketplaceCaptureRouter = router({
         .object({
           productId: z.string().min(1).max(64).optional(),
           seriesId: z.string().regex(/^\d+$/).max(20).optional(),
+          socialChannel: z.enum(["facebook", "instagram"]).optional(),
           contentMode: z.enum(MARKETPLACE_AUTO_REVIEW_CONTENT_MODES).optional(),
           excludeProductReview: z.boolean().optional(),
           scheduledOnly: z.boolean().optional(),

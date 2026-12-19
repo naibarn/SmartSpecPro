@@ -24283,6 +24283,7 @@ export async function listMarketplaceAutoReviewRuns(
   input: {
     productId?: string;
     seriesId?: string;
+    socialChannel?: "facebook" | "instagram";
     contentMode?: MarketplaceAutoReviewContentMode;
     excludeProductReview?: boolean;
     scheduledOnly?: boolean;
@@ -24341,6 +24342,30 @@ export async function listMarketplaceAutoReviewRuns(
               WHERE character_ref.value->>'role' = 'character'
                 AND character_ref.value->>'vdSeriesId' = ${input.seriesId}
             )`
+          : undefined,
+        input.socialChannel
+          ? exists(
+              db
+                .select({ id: socialPosts.id })
+                .from(socialPosts)
+                .where(
+                  and(
+                    eq(socialPosts.tenantId, auth.tenantId ?? ""),
+                    eq(socialPosts.createdByUserId, auth.userId),
+                    sql`${socialPosts.metadata}->>'autoReviewRunId' = ${marketplaceAutoReviewRuns.id}`,
+                    input.socialChannel === "instagram"
+                      ? sql`${socialPosts.metadata}->>'source' = 'marketplace_auto_review_reels'
+                          AND ${socialPosts.metadata}->'snapshot'->>'targetPlatform' = 'instagram'`
+                      : sql`(
+                          ${socialPosts.metadata}->>'source' = 'marketplace_auto_review_photo_post'
+                          OR (
+                            ${socialPosts.metadata}->>'source' = 'marketplace_auto_review_reels'
+                            AND COALESCE(${socialPosts.metadata}->'snapshot'->>'targetPlatform', 'facebook') = 'facebook'
+                          )
+                        )`
+                  )
+                )
+            )
           : undefined,
         input.contentMode
           ? sql`${resolvedContentMode} = ${input.contentMode}`
