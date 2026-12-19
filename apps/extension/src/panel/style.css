@@ -306,21 +306,16 @@ button, input, textarea, select {
   margin-top: 12px;
 }
 
-.production-shot-assets.compact-shot-line {
-  display: flex;
-  flex-wrap: nowrap;
+.production-shot-assets.compact-shot-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  overflow-x: auto;
   align-items: start;
+  width: min(100%, 466px);
 }
 
-.production-shot-assets.compact-shot-line > .production-media-card {
-  flex: 0 0 180px;
-  width: 180px;
-}
-
-.production-shot-assets.compact-shot-line > .production-media-card img {
-  height: 140px;
+.production-shot-assets.compact-shot-grid > .production-media-card img {
+  height: 108px;
 }
 
 .production-shot-card {

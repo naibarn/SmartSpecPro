@@ -480,7 +480,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.166";
+const EXTENSION_VERSION = "0.1.167";
 const EXTENSION_BUILD_LABEL = "2026-12-18";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -6916,7 +6916,7 @@ export default function App() {
                         return shotProducts.length > 0 || shotCharacters.length > 0 || shot.imageArtifactUrl ? (
                           <div className="production-review-references">
                             <strong>Shot images · drag to another website</strong>
-                            <div className="production-shot-assets compact-shot-line">
+                            <div className="production-shot-assets compact-shot-grid">
                               {shotProducts.map((image, index) => productionMediaCard({
                                 label: `Product image${image.label ? ` · ${image.label}` : ""}`,
                                 url: image.url,
