@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
-import sharp from "sharp";
 import { eq } from "drizzle-orm";
 
 import { mediaModels } from "../../drizzle/schema";
@@ -215,15 +214,14 @@ function buildFallbackSocialImagePrompt(
     ? "Include every referenced character exactly once in the same scene, preserving their identity and apparent age."
     : "Do not invent a specific character identity.";
   const composition = input.language === "th" ? direction.th : direction.en;
-  const overlayCopy = `${direction.videoOverlay.headline[input.language]} — ${direction.videoOverlay.support[input.language]}`;
   const imagePrompt = input.transparentOverlay
-    ? `Create one ${input.aspectRatio} transparent social commerce video overlay. Use product reference image${productIndexes ? ` ${productIndexes}` : "s"} as the only source for the exact product and packaging. ${direction.label}: ${direction.videoOverlay.en} Show an isolated product cutout with the exact generic copy "${overlayCopy}". Keep every visible element within the bottom 30% of the canvas and all other pixels genuinely transparent. No people, room, scenery, surface, background, panel, banner, or unsupported product claim.`
-    : `Create one ${input.aspectRatio} portrait Facebook ad photograph. Use product reference image${productIndexes ? ` ${productIndexes}` : "s"} for the product${characterIndexes ? ` and character reference image${characterIndexes} for the people` : ""}${storyIndexes ? `; use caption-context image${storyIndexes} as scene context` : ""}. ${direction.label}: ${composition} ${characterInstruction} Keep the product recognizable in the scene and let the image model choose the creative details. The app adds verified copy afterward; do not add text, extra logos, prices, promotions, QR codes, or unsupported claims.`;
+    ? `Create one ${input.aspectRatio} transparent social commerce video overlay. Use product reference image${productIndexes ? ` ${productIndexes}` : "s"} as the only source for the exact product and packaging. ${direction.label}: ${direction.videoOverlay.en} Show an isolated product cutout with the exact generic copy "${direction.videoOverlay.headline[input.language]} — ${direction.videoOverlay.support[input.language]}". Keep every visible element within the bottom 30% of the canvas and all other pixels genuinely transparent. No people, room, scenery, surface, background, panel, banner, or unsupported product claim.`
+    : `Create one polished ${input.aspectRatio} portrait Facebook advertising photograph. Use product reference image${productIndexes ? ` ${productIndexes}` : "s"} for the product${characterIndexes ? ` and character reference image${characterIndexes} for the people` : ""}${storyIndexes ? `; use caption-context image${storyIndexes} as scene context` : ""}. ${direction.label}: ${composition} ${characterInstruction} Show the product naturally in a campaign scene with a clear focal point and a composition distinct from the other variants. Let the image model choose the art direction; do not invent product claims, prices, promotions, or guarantees.`;
 
   return {
     imagePrompt,
     negativePrompt:
-      "extra or invented brand marks, logos outside packaging, altered product marks, unsupported claims, price, reviews, guarantees, watermark, extra text, collage, separated character and product, distorted product or identity",
+      "extra or invented brand marks, logos outside packaging, altered product marks, unsupported claims, price, reviews, guarantees, watermark, unrelated extra text, collage, separated character and product, distorted product or identity",
     model: "social-image-prompt-fallback-v1",
     provider: "deterministic-fallback",
     creditsUsed,
@@ -497,236 +495,19 @@ function buildMarketplaceSocialPostAdCopy(
   };
 }
 
-function escapeSvg(value: string) {
-  return value.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;").replace(/"/gu, "&quot;").replace(/'/gu, "&apos;");
-}
+const SOCIAL_IMAGE_AD_COPY_MARKER = "SOCIAL AD TYPOGRAPHY:";
 
-function wrapCopy(value: string, maxGraphemes: number, language: "th" | "en") {
-  const graphemes = (text: string) =>
-    Array.from(
-      new Intl.Segmenter(language, { granularity: "grapheme" }).segment(text),
-      item => item.segment
-    );
-  const wordSegments = Array.from(
-    new Intl.Segmenter(language, { granularity: "word" }).segment(value),
-    item => item.segment
-  );
-  const lines: string[] = [];
-  let line = "";
-  for (const word of wordSegments) {
-    const candidate = line + word;
-    if (!line || graphemes(candidate.trimEnd()).length <= maxGraphemes) {
-      line = candidate;
-      continue;
-    }
-    lines.push(line.trimEnd());
-    const cleanWord = word.trimStart();
-    if (graphemes(cleanWord).length <= maxGraphemes) {
-      line = cleanWord;
-      continue;
-    }
-    const parts = graphemes(cleanWord);
-    while (parts.length > maxGraphemes)
-      lines.push(parts.splice(0, maxGraphemes).join(""));
-    line = parts.join("");
-  }
-  if (line.trim()) lines.push(line.trimEnd());
-  return lines;
-}
-
-function socialPostCopySvg(input: {
-  width: number;
-  height: number;
-  copy: MarketplaceSocialPostAdCopy;
-  variant: MarketplaceSocialImageVariant;
-  language: "th" | "en";
-}) {
-  const scale = Math.max(0.5, input.width / 1080);
-  const margin = Math.round(input.width * 0.06);
-  const headlineBaseSize =
-    input.variant === "character_reference"
-      ? 76
-      : input.variant === "product_reference"
-        ? 84
-        : 80;
-  const headlineSize = Math.round(headlineBaseSize * scale);
-  const bodySize = Math.round(42 * scale);
-  const detailSize = Math.round(34 * scale);
-  const ctaSize = Math.round(30 * scale);
-  const headlineLeading = Math.round(headlineSize * 1.2);
-  const bodyLeading = Math.round(bodySize * 1.24);
-  const detailLeading = Math.round(detailSize * 1.22);
-  const ctaLeading = Math.round(ctaSize * 1.25);
-  const family = "Prompt,Noto Sans Thai,Sarabun,sans-serif";
-  const elements: string[] = [];
-  const points = input.copy.points.slice(0, 1);
-  const accent =
-    input.variant === "caption_source"
-      ? "#f3ca70"
-      : input.variant === "character_reference"
-        ? "#f7d79a"
-        : "#eeb58b";
-  const rightAligned = input.variant === "character_reference";
-  const maxWidth = Math.round(input.width * (rightAligned ? 0.8 : 0.82));
-  const x = rightAligned ? input.width - margin : margin;
-  const y = Math.round(
-    input.height * (input.variant === "product_reference" ? 0.3 : 0.07)
-  );
-  const textLines = (
-    text: string,
-    width: number,
-    fontSize: number,
-    limit: number
-  ) => {
-    const maxGraphemes = Math.max(9, Math.floor(width / (fontSize * 0.87)));
-    const lines = wrapCopy(text, maxGraphemes, input.language);
-    if (lines.length <= limit) return lines;
-    const visibleLines = lines.slice(0, limit);
-    const lastLine = Array.from(
-      new Intl.Segmenter(input.language, { granularity: "grapheme" }).segment(
-        visibleLines[limit - 1]
-      ),
-      item => item.segment
-    );
-    visibleLines[limit - 1] =
-      lastLine.slice(0, maxGraphemes - 1).join("").trimEnd() + "…";
-    return visibleLines;
-  };
-  const addLines = (
-    lines: string[],
-    lineX: number,
-    lineY: number,
-    fontSize: number,
-    fill: string,
-    weight: number,
-    lineHeight: number,
-    strokeWidth: number,
-    opacity = 1
-  ) => {
-    for (const line of lines) {
-      elements.push(
-        '<text x="' + lineX + '" y="' + lineY + '" text-anchor="' +
-        (rightAligned ? "end" : "start") + '" fill="' + fill +
-        '" stroke="#17130f" stroke-opacity="0.52" stroke-width="' + strokeWidth +
-        '" paint-order="stroke" stroke-linejoin="round" filter="url(#textLift)" opacity="' + opacity + '"' +
-        ' font-family="' + family + '" font-size="' + fontSize +
-        '" font-weight="' + weight + '">' + escapeSvg(line) + "</text>"
-      );
-      lineY += lineHeight;
-    }
-    return lineY;
-  };
-  const headlineLines = textLines(
-    input.copy.headline,
-    maxWidth,
-    headlineSize,
-    2
-  );
-  const supportingLines = textLines(
-    input.copy.supporting,
-    maxWidth,
-    bodySize,
-    2
-  );
-  const detailText = points[0]?.replace(/^[^:]{1,24}:\s*/u, "") ?? "";
-  const detailLines = detailText
-    ? textLines(detailText, maxWidth, detailSize, 2)
-    : [];
-
-  elements.push(
-    '<defs>' +
-      '<filter id="textLift" x="-20%" y="-25%" width="145%" height="160%">' +
-      '<feDropShadow dx="0" dy="' + Math.round(2 * scale) +
-      '" stdDeviation="' + Math.round(4 * scale) +
-      '" flood-color="#17130f" flood-opacity="0.56"/></filter>' +
-    '</defs>'
-  );
-
-  let cursor = y;
-  cursor = addLines(
-    headlineLines,
-    x,
-    cursor + headlineSize,
-    headlineSize,
-    accent,
-    760,
-    headlineLeading,
-    Math.round(1.4 * scale)
-  );
-  cursor += Math.round(14 * scale);
-  cursor = addLines(
-    supportingLines,
-    x,
-    cursor + bodySize,
-    bodySize,
-    "#fffaf1",
-    500,
-    bodyLeading,
-    Math.round(0.8 * scale)
-  );
-
-  if (detailLines.length) {
-    cursor += Math.round(16 * scale);
-    cursor = addLines(
-      detailLines,
-      x,
-      cursor + detailSize,
-      detailSize,
-      accent,
-      560,
-      detailLeading,
-      Math.round(0.6 * scale)
-    );
-  }
-
-  cursor += Math.round(18 * scale);
-  const ctaLines = textLines(input.copy.cta, maxWidth, ctaSize, 1);
-  addLines(
-    ctaLines,
-    x,
-    cursor + ctaSize,
-    ctaSize,
-    "#fffaf1",
-    540,
-    ctaLeading,
-    Math.round(0.4 * scale),
-    0.92
-  );
-
-  return Buffer.from(
-    '<svg width="' + input.width + '" height="' + input.height +
-      '" viewBox="0 0 ' + input.width + ' ' + input.height +
-      '" xmlns="http://www.w3.org/2000/svg">' +
-      elements.join("") +
-    "</svg>"
-  );
-}
-async function storeSocialPostImageWithCopy(input: {
-  tenantId: string;
-  runId: string;
-  batchId: string;
-  variant: MarketplaceSocialImageVariant;
-  sourceStorageKey: string;
-  copy: MarketplaceSocialPostAdCopy;
-  language: "th" | "en";
-}) {
-  const source = await storageStreamFile(input.sourceStorageKey);
-  if (!source || source.isPartial || (source.totalLength !== undefined && source.totalLength > 10 * 1024 * 1024)) {
-    throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE");
-  }
-  const stream = source.stream instanceof Readable ? source.stream : Readable.fromWeb(source.stream as ReadableStream<Uint8Array>);
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  const original = Buffer.concat(chunks);
-  if (!original.length || original.length > 10 * 1024 * 1024) throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE");
-  const metadata = await sharp(original).metadata();
-  if (!metadata.width || !metadata.height) throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_OUTPUT_UNAVAILABLE");
-  const rendered = await sharp(original).composite([{ input: socialPostCopySvg({ width: metadata.width, height: metadata.height, copy: input.copy, variant: input.variant, language: input.language }), top: 0, left: 0 }]).png().toBuffer();
-  const checksum = createHash("sha256").update(rendered).digest("hex");
-  const safePart = (value: string) => value.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 100) || "unknown";
-  const key = `marketplace-auto-review/${safePart(input.tenantId)}/${safePart(input.runId)}/media/image/social-post-${safePart(input.batchId)}-${input.variant}-${checksum}.png`;
-  const stored = await storagePut(key, rendered, "image/png");
-  return { storageKey: stored.key, durableUrl: `/api/storage/files/${stored.key.split("/").map(encodeURIComponent).join("/")}` };
+function socialImageAdTypographyPrompt(
+  copy: MarketplaceSocialPostAdCopy,
+  language: "th" | "en"
+) {
+  const lines = [
+    `Headline: ${JSON.stringify(copy.headline)}`,
+    `Supporting line: ${JSON.stringify(copy.supporting)}`,
+    ...copy.points.slice(0, 1).map(point => `Product detail: ${JSON.stringify(point)}`),
+    `Call to action: ${JSON.stringify(copy.cta)}`,
+  ];
+  return `${SOCIAL_IMAGE_AD_COPY_MARKER} Integrate only the following ${language === "th" ? "Thai" : "English"} copy into the advertising artwork. Make the headline the most prominent text, with a clear hierarchy and lettering large enough to read on a phone; keep supporting details and the call to action visually secondary. Use an elegant, contemporary campaign typography treatment that belongs naturally in the composition. Avoid rigid text boxes, cards, and bottom banners, and do not cover faces or the product. Render the quoted copy accurately and add no other copy, claims, numbers, prices, promotions, affiliate links, URLs, or QR codes.\n${lines.join("\n")}`;
 }
 
 export async function resolveMarketplaceSocialPostImageModel(input: {
@@ -906,8 +687,17 @@ function promptBody(prompt: string) {
   return prompt
     .replace(MARKETPLACE_SOCIAL_IMAGE_BRAND_FIDELITY_DIRECTIVE, "")
     .replace(MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD, "")
+    .replace(
+      "SOCIAL IMAGE BACKGROUND: Do not render text, extra logos, price, promotion, or QR codes. The app adds short verified copy directly over the photo; avoid text panels and banners.",
+      ""
+    )
+    .replace(
+      "Facebook post background only. The app adds short verified copy; do not add text, prices, promotions, or QR codes.",
+      ""
+    )
     .replace(MARKETPLACE_SOCIAL_VIDEO_IMAGE_BRAND_FIDELITY_DIRECTIVE, "")
     .replace(MARKETPLACE_SOCIAL_VIDEO_IMAGE_LAYOUT_GUARD, "")
+    .split(new RegExp(`\\n\\s*${SOCIAL_IMAGE_AD_COPY_MARKER}`, "u"), 1)[0]
     .split(/\n\s*PRODUCT REFERENCE LOCK:/u, 1)[0]
     .trim();
 }
@@ -952,8 +742,12 @@ function ensureProductBrandFidelityNegativePrompt(
   productBrand?: string | null,
   productName?: string | null
 ): string {
+  const withoutLegacyTextBlock = prompt.replace(
+    /,\s*text,\s*typography,\s*letters,\s*numbers,\s*price,\s*discount,\s*promotion,\s*QR code,\s*watermark\s*$/iu,
+    ""
+  );
   const generated = stripKnownProductIdentity(
-    prompt,
+    withoutLegacyTextBlock,
     productBrand,
     productName
   ).trim();
@@ -1132,7 +926,7 @@ export async function generateMarketplaceSocialPostImage(
     const imagePromptWithBrandLock = ensureProductBrandFidelity(
       input.transparentOverlay
         ? prompt.imagePrompt
-        : `${prompt.imagePrompt}\n\nFacebook post background only. The app adds short verified copy; do not add text, prices, promotions, or QR codes.`,
+        : `${prompt.imagePrompt}\n\n${socialImageAdTypographyPrompt(adCopy, input.language)}`,
       input.sources,
       input.transparentOverlay
     );
@@ -1143,7 +937,7 @@ export async function generateMarketplaceSocialPostImage(
       prompt.negativePrompt,
       input.productBrand,
       input.product.productName
-    ) + (input.transparentOverlay ? "" : ", text, typography, letters, numbers, price, discount, promotion, QR code, watermark");
+    ) + (input.transparentOverlay ? "" : ", price, discount, promotion, affiliate links, URL, QR code, watermark, unsupported claims");
     reusablePrompt = { ...prompt, imagePrompt, negativePrompt };
     promptCreditsUsed = prompt.creditsUsed;
     const userToken = createInternalTokenFromAuth(
@@ -1239,15 +1033,8 @@ export async function generateMarketplaceSocialPostImage(
           sourceStorageKey: durable.storageKey,
         })
       : {
-          ...(await storeSocialPostImageWithCopy({
-            tenantId: input.tenantId,
-            runId: input.runId,
-            batchId: input.batchId,
-            variant: input.variant,
-            sourceStorageKey: durable.storageKey,
-            copy: adCopy,
-            language: input.language,
-          })),
+          storageKey: durable.storageKey,
+          durableUrl: durable.durableUrl,
           transparencyVerified: undefined,
           transparencyErrorCode: undefined,
         };
