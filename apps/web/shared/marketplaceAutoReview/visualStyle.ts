@@ -43,8 +43,8 @@ export function marketplaceAutoReviewVisualStyleStoryDirective(
       en: "Use surreal or supernatural atmosphere only in the surrounding setting and events to shape the story mood and hook. Keep the product an ordinary real item as documented; never imply supernatural product powers or results.",
     },
     magic: {
-      th: "ใช้ธีมเวทมนตร์กับฉาก บรรยากาศ แสง หรือเหตุการณ์รอบตัวละครได้ แต่สินค้าเป็นวัตถุจริงตามต้นฉบับ ห้ามอ้างว่าสินค้าร่ายเวท มีพลัง หรือทำให้เกิดผลลัพธ์ที่ไม่มีข้อมูลรองรับ",
-      en: "Use a magical theme in the setting, atmosphere, lighting, or events around the characters. The product remains a real object matching its reference; never claim it casts spells, has powers, or produces unsupported results.",
+      th: "ทำให้ฉากและเหตุการณ์เป็นแนวเวทมนตร์อย่างเห็นได้ชัด ไม่ใช่เพียงบ้านหรือสถานที่จริงที่เปลี่ยนแสงให้อุ่นขึ้น ต้องมีองค์ประกอบเวทมนตร์ที่เข้ากับเรื่อง เช่น ร้านปรุงยาหรือห้องทดลองเวทมนตร์ วงแสงหรืออักขระเรืองแสงที่ฉากหลัง ประกายเวทลอยรอบตัวละคร หรือเหตุการณ์มหัศจรรย์ที่ทำให้ตัวละครต้องตอบสนอง เลือกใช้ให้เหมาะกับเรื่องและคงไว้ในสรุปเรื่องกับฉากที่เกี่ยวข้อง วางทั้งหมดไว้ในฉากรอบสินค้า สินค้าต้องเป็นวัตถุจริงตามภาพอ้างอิง ห้ามอ้างว่าสินค้าร่ายเวท มีพลัง หรือทำให้เกิดผลลัพธ์เหนือธรรมชาติ",
+      en: "Make the setting and events unmistakably magical, not an ordinary real-world location with warmer lighting. Include story-fitting magical elements such as an enchanted apothecary or laboratory, glowing runes or a light circle in the background, magical sparks around the characters, or a wondrous event that gives the characters something to react to. Choose what fits the story and carry it through the story summary and relevant scenes. Keep these elements in the surroundings; the product must remain a real object matching its reference, with no claim that it casts spells, has powers, or produces supernatural results.",
     },
     futuristic: {
       th: "ใช้ฉากและบรรยากาศโลกอนาคตกับองค์ประกอบรอบตัวละครได้ แต่สินค้าและความสามารถต้องตรงกับข้อมูลจริง ห้ามเพิ่มเทคโนโลยี หน้าจอ คุณสมบัติ หรือการทำงานที่ไม่มีในต้นฉบับ",
@@ -70,8 +70,8 @@ export function marketplaceAutoReviewVisualStyleShotDirective(
         : "surreal setting, light, and visual elements in the surrounding scene"
       : style === "magic"
         ? language === "th"
-          ? "แสงและเอฟเฟกต์เวทมนตร์อยู่ในฉากรอบตัวละคร"
-          : "magical lighting and effects in the environment around the characters"
+          ? "ฉากเวทมนตร์ที่มองเห็นชัด เช่น อักขระหรือวงแสงเรืองรองและประกายเวทรอบตัวละคร ให้เหตุการณ์มหัศจรรย์ปรากฏในภาพด้วย แต่อย่าวางเอฟเฟกต์ทับหรือทำให้ตัวสินค้าดูมีเวทมนตร์"
+          : "an unmistakably magical setting with visible glowing runes or light circles and magical sparks around the characters; show a wondrous event in the image, while keeping effects off the product and never making the product itself look magical"
         : style === "futuristic"
           ? language === "th"
             ? "ฉากและแสงโลกอนาคตรอบตัวละคร โดยไม่เพิ่มความสามารถให้สินค้า"
