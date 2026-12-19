@@ -167,6 +167,10 @@ import {
   shutdownUploadPostScheduledPublishJob,
 } from "../jobs/uploadPostScheduledPublish";
 import {
+  initializeFacebookReelsReconciliationJob,
+  shutdownFacebookReelsReconciliationJob,
+} from "../jobs/facebookReelsReconciliationJob";
+import {
   initializeSocialAnalyticsAgeCheckpointSweep,
   initializeSocialAnalyticsDailySweep,
   shutdownSocialAnalyticsDailySweep,
@@ -2677,6 +2681,12 @@ async function main() {
   }
 
   try {
+    initializeFacebookReelsReconciliationJob();
+  } catch (error) {
+    console.error("[Startup] Failed to initialize Facebook Reels reconciliation:", error);
+  }
+
+  try {
     initializeSocialAnalyticsDailySweep();
     initializeSocialAnalyticsAgeCheckpointSweep();
   } catch (error) {
@@ -2987,6 +2997,7 @@ process.on("SIGTERM", async () => {
   await shutdownFinanceOcrRetentionJob().catch(() => {});
   await shutdownUploadPostCleanupWorker().catch(() => {});
   shutdownUploadPostScheduledPublishJob();
+  shutdownFacebookReelsReconciliationJob();
   shutdownSocialAnalyticsDailySweep();
   shutdownSocialGrowthAutomationJob();
   await shutdownTrashPurgeWorker().catch(() => {});
@@ -3066,6 +3077,7 @@ process.on("SIGINT", async () => {
   await shutdownFinanceOcrRetentionJob().catch(() => {});
   await shutdownUploadPostCleanupWorker().catch(() => {});
   shutdownUploadPostScheduledPublishJob();
+  shutdownFacebookReelsReconciliationJob();
   shutdownSocialAnalyticsDailySweep();
   shutdownSocialGrowthAutomationJob();
   await shutdownTrashPurgeWorker().catch(() => {});

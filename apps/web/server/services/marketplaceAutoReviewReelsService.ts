@@ -2076,6 +2076,79 @@ export const marketplaceAutoReviewReelsWorkerInputSchema = z.object({
   intentHash: z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
 
+export const MARKETPLACE_REELS_RECONCILE_SWEEP_JOB_TYPE = "social.facebook.reels.reconcile_sweep";
+export const MARKETPLACE_REELS_RECONCILE_POST_JOB_TYPE = "social.facebook.reels.reconcile_post";
+
+export async function enqueueMarketplaceAutoReviewReelsReconciliation(input: {
+  systemTenantId: string;
+  requestedByUserId?: number | null;
+  now?: Date;
+  limit?: number;
+}) {
+  const configuredSystemTenant = String(process.env.FEATURE_186_SYSTEM_TENANT_ID ?? "").trim();
+  if (!configuredSystemTenant || input.systemTenantId !== configuredSystemTenant || input.requestedByUserId != null) {
+    throw Object.assign(new Error("MARKETPLACE_REELS_RECONCILIATION_SYSTEM_CONTEXT_INVALID"), { class: "permanent" as const });
+  }
+  const db = await resolveDb();
+  const now = input.now ?? new Date();
+  const staleBefore = new Date(now.getTime() - 10 * 60_000).toISOString();
+  const candidates = await db.select({
+    id: socialPosts.id,
+    tenantId: socialPosts.tenantId,
+    userId: socialPosts.createdByUserId,
+  }).from(socialPosts).where(sql`
+    ${socialPosts.createdByUserId} IS NOT NULL
+    AND ${socialPosts.metadata}->>'source' = 'marketplace_auto_review_reels'
+    AND COALESCE(${socialPosts.metadata}->'snapshot'->>'targetPlatform', 'facebook') = 'facebook'
+    AND ${socialPosts.metadata}->>'videoPublicationStatus' IN ('reconciling', 'needs_user_action')
+    AND COALESCE(${socialPosts.metadata}->'reconciliation'->>'checkedAt', '') < ${staleBefore}
+  `).orderBy(socialPosts.updatedAt).limit(Math.min(100, Math.max(1, input.limit ?? 50)));
+  let enqueued = 0;
+  for (const candidate of candidates) {
+    if (!candidate.userId) continue;
+    try {
+      await createControlPlaneJob({
+        context: {
+          tenantId: candidate.tenantId,
+          actorType: "system",
+          authorizationScope: "system:schedule:facebook-reels-reconciliation",
+          correlationId: `facebook-reels-reconcile:${candidate.id}`,
+          idempotencyKey: `facebook-reels-reconcile:${candidate.id}:${Math.floor(now.getTime() / (5 * 60_000))}`,
+        },
+        definition: {
+          contractVersion: "feature-186-v1",
+          jobType: MARKETPLACE_REELS_RECONCILE_POST_JOB_TYPE,
+          executionClass: "short",
+          priority: 55,
+          input: { postId: candidate.id, tenantId: candidate.tenantId, userId: candidate.userId },
+          activeDedupeKey: `facebook-reels-reconcile:${candidate.id}`,
+          retryPolicy: { maxAttempts: 3, baseDelayMs: 5_000, maxDelayMs: 60_000, jitter: "bounded", deadlineMs: 10 * 60_000, allowedErrorClasses: ["retryable", "timeout", "unavailable"] },
+          timeoutPolicy: { softTimeoutMs: 2 * 60_000, hardTimeoutMs: 5 * 60_000 },
+        },
+        createOptions: { runtimeType: "node_job_worker", admissionMode: "durable_queue" },
+      });
+      enqueued += 1;
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? String((error as { code?: unknown }).code) : "";
+      if (code !== "IDEMPOTENCY_CONFLICT") throw error;
+    }
+  }
+  return { scanned: candidates.length, enqueued };
+}
+
+export async function reconcileMarketplaceAutoReviewReelsPublicationAutomatically(input: {
+  tenantId: string;
+  userId: number;
+  postId: number;
+}) {
+  const result = await reconcileMarketplaceAutoReviewReelsPublication(input);
+  if ("safeToResume" in result && result.safeToResume) {
+    await resumeMarketplaceAutoReviewReelsUpload({ ...input, automatic: true });
+    return { ...result, resumeQueued: true };
+  }
+  return { ...result, resumeQueued: false };
+}
+
 export async function reconcileMarketplaceAutoReviewReelsPublication(input: {
   tenantId: string;
   userId: number;
@@ -2172,11 +2245,19 @@ export async function reconcileMarketplaceAutoReviewReelsPublication(input: {
       connection: row.connection,
     });
   }
+  const externalVideoId = nonemptyString(metadata.externalVideoId);
+  const uploadUrl = nonemptyString(metadata.uploadUrl);
+  const uploadingPhase = record(status.uploading_phase);
+  const safeToResume = !metadata.finishRequestedAt && Boolean(externalVideoId && uploadUrl) &&
+    ["uploading", "ready", "upload_complete"].includes(videoStatus.toLowerCase()) &&
+    !["error", "failed", "expired", "deleted"].includes(videoStatus.toLowerCase()) &&
+    !["error", "failed"].includes(String(uploadingPhase.status ?? "").toLowerCase());
   return {
     status: nextMetadata.videoPublicationStatus,
     providerPostId,
     permalink: permalink ?? null,
     checkedAt: nextMetadata.reconciliation.checkedAt,
+    safeToResume,
   };
 }
 
@@ -2184,6 +2265,7 @@ export async function resumeMarketplaceAutoReviewReelsUpload(input: {
   tenantId: string;
   userId: number;
   postId: number;
+  automatic?: boolean;
 }) {
   const db = await resolveDb();
   const [post] = await db.select({ id: socialPosts.id, pageId: socialPosts.pageId, metadata: socialPosts.metadata })
@@ -2201,12 +2283,23 @@ export async function resumeMarketplaceAutoReviewReelsUpload(input: {
       (targetPlatform === "instagram" ? metadata.instagramPublishRequestedAt : metadata.finishRequestedAt)) {
     fail("REELS_UPLOAD_NOT_RESUMABLE", "This Reel is not in a safely resumable upload state");
   }
+  const parsedAutomaticAttempts = Number(metadata.autoResumeAttempts ?? 0);
+  const automaticAttempts = Number.isSafeInteger(parsedAutomaticAttempts) && parsedAutomaticAttempts >= 0
+    ? parsedAutomaticAttempts
+    : 0;
+  if (input.automatic && automaticAttempts >= 3) fail("REELS_AUTO_RESUME_LIMIT_REACHED", "Automatic resume limit reached");
   const attempt = Math.min(10, Math.max(1, Number(metadata.resumeAttempt ?? 0) + 1));
   if (attempt === 10 && Number(metadata.resumeAttempt ?? 0) >= 10) fail("REELS_RESUME_LIMIT_REACHED", "The upload needs manual review before another resume attempt");
   const intentHash = nonemptyString(metadata.intentHash);
   const runId = nonemptyString(metadata.autoReviewRunId);
   if (!intentHash || !runId) fail("REELS_PUBLISH_INTENT_INVALID", "Publishing intent binding is incomplete");
-  const nextMetadata = { ...metadata, resumeAttempt: attempt, videoPublicationStatus: "queued", reconciliation: { state: "resume_queued", checkedAt: new Date().toISOString() } };
+  const nextMetadata = {
+    ...metadata,
+    resumeAttempt: attempt,
+    ...(input.automatic ? { autoResumeAttempts: automaticAttempts + 1 } : {}),
+    videoPublicationStatus: "queued",
+    reconciliation: { state: "resume_queued", checkedAt: new Date().toISOString() },
+  };
   await db.update(socialPosts).set({ metadata: nextMetadata, errorMessage: null, updatedAt: new Date() }).where(eq(socialPosts.id, post.id));
   const jobKeys = buildMarketplaceAutoReviewPublishJobKeys({ format: "reels", intentHash, attempt, purpose: "resume" });
   const idempotencyKey = jobKeys.idempotencyKey;

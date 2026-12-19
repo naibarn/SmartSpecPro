@@ -1677,6 +1677,47 @@ defaultJobExecutorRegistry.register({
 });
 
 defaultJobExecutorRegistry.register({
+  jobType: "social.facebook.reels.reconcile_sweep",
+  executionClass: "short",
+  contractVersions: new Set(["feature-186-v1"]),
+  executor: async ({ context, reporter, lease }) => {
+    const systemTenantId = String(process.env.FEATURE_186_SYSTEM_TENANT_ID ?? "").trim();
+    if (!systemTenantId || context.tenantId !== systemTenantId || context.requestedByUserId != null || Object.keys(context.input).length !== 0) {
+      throw Object.assign(new Error("FACEBOOK_REELS_RECONCILIATION_SYSTEM_CONTEXT_INVALID"), { class: "permanent" as const });
+    }
+    await reporter.assertActive(lease);
+    const { enqueueMarketplaceAutoReviewReelsReconciliation } = await import("./marketplaceAutoReviewReelsService");
+    const output = await enqueueMarketplaceAutoReviewReelsReconciliation({
+      systemTenantId: context.tenantId,
+      requestedByUserId: context.requestedByUserId,
+      limit: 50,
+    });
+    await reporter.assertActive(lease);
+    return { output };
+  },
+});
+
+defaultJobExecutorRegistry.register({
+  jobType: "social.facebook.reels.reconcile_post",
+  executionClass: "short",
+  contractVersions: new Set(["feature-186-v1"]),
+  executor: async ({ context, reporter, lease }) => {
+    const input = context.input as Record<string, unknown>;
+    const postId = Number(input.postId);
+    const tenantId = typeof input.tenantId === "string" ? input.tenantId : "";
+    const userId = Number(input.userId);
+    if (context.requestedByUserId != null || !tenantId || context.tenantId !== tenantId || !Number.isSafeInteger(postId) || postId <= 0 || !Number.isSafeInteger(userId) || userId <= 0) {
+      throw Object.assign(new Error("FACEBOOK_REELS_RECONCILIATION_JOB_INPUT_INVALID"), { class: "permanent" as const });
+    }
+    await reporter.assertActive(lease);
+    const { reconcileMarketplaceAutoReviewReelsPublicationAutomatically } = await import("./marketplaceAutoReviewReelsService");
+    const output = await reconcileMarketplaceAutoReviewReelsPublicationAutomatically({ postId, tenantId, userId });
+    await reporter.assertActive(lease);
+    return { output };
+  },
+});
+
+defaultJobExecutorRegistry.register({
   jobType: "social.growth.page_automation",
   executionClass: "long",
   contractVersions: new Set(["feature-186-v1"]),
