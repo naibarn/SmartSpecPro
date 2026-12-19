@@ -985,6 +985,31 @@ function stagedSocialPostImagesProjection(
             transparentTopFraction:
               Number(entry.transparentTopFraction) === 0.7 ? (0.7 as const) : null,
             sourceLabel: stagedTextOrEmpty(entry.sourceLabel).slice(0, 240),
+            ...(record(entry.adCopy).headline
+              ? {
+                  adCopy: {
+                    headline: stagedTextOrEmpty(
+                      record(entry.adCopy).headline
+                    ).slice(0, 160),
+                    supporting: stagedTextOrEmpty(
+                      record(entry.adCopy).supporting
+                    ).slice(0, 240),
+                    points: Array.isArray(record(entry.adCopy).points)
+                      ? record(entry.adCopy).points
+                          .filter(
+                            (point: unknown): point is string =>
+                              typeof point === "string"
+                          )
+                          .slice(0, 3)
+                          .map((point: string) => point.slice(0, 180))
+                      : [],
+                    cta: stagedTextOrEmpty(record(entry.adCopy).cta).slice(
+                      0,
+                      120
+                    ),
+                  },
+                }
+              : {}),
             ...(projectedErrorCode ? { errorCode: projectedErrorCode } : {}),
             lastRepairStatus:
               entry.lastRepairStatus === "failed" ||
@@ -4036,6 +4061,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
               negativePrompt: safeGeneratedArtifact.negativePrompt,
               promptModel: safeGeneratedArtifact.promptModel,
               promptProvider: safeGeneratedArtifact.promptProvider,
+              adCopy: safeGeneratedArtifact.adCopy,
             }
           : {}),
         ...(error instanceof MarketplaceSocialPostImageFailure
@@ -4099,6 +4125,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
               negativePrompt: safeGeneratedArtifact.negativePrompt,
               promptModel: safeGeneratedArtifact.promptModel,
               promptProvider: safeGeneratedArtifact.promptProvider,
+              adCopy: safeGeneratedArtifact.adCopy,
             }
           : {}),
         status: failedStatus,
@@ -4160,6 +4187,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       negativePrompt: generated.negativePrompt,
       promptModel: generated.promptModel,
       promptProvider: generated.promptProvider,
+      adCopy: generated.adCopy,
       sourceLabel: context.sources[variant].label,
       errorCode: generated.transparencyErrorCode,
       repairRequested: false,
@@ -4178,6 +4206,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
       lastFailureCode: undefined,
       failureStage: undefined,
       imageStorageKey: generated.imageStorageKey,
+      adCopy: generated.adCopy,
       ...(imageSet === "video_overlay"
         ? {
             transparentTopFraction: generated.transparencyVerified === true ? 0.7 : null,

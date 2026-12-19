@@ -876,6 +876,16 @@ export function StagedSocialCaptionComposer(props: {
                                 width: "100%",
                               }}
                             />
+                            {image.adCopy ? (
+                              <VStack gap={1}>
+                                <Text type="supporting" color="primary">ข้อความบนภาพ: {image.adCopy.headline}</Text>
+                                <Text type="supporting" color="secondary">{image.adCopy.supporting}</Text>
+                                {image.adCopy.points.map((point: string, index: number) => (
+                                  <Text key={`${variant.key}-ad-copy-${index}`} type="supporting" color="secondary">· {point}</Text>
+                                ))}
+                                <Text type="supporting" color="secondary">{image.adCopy.cta}</Text>
+                              </VStack>
+                            ) : null}
                             <Button
                               label="ขยายภาพ"
                               variant="secondary"
