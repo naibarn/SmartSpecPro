@@ -7922,12 +7922,17 @@ export function isRetryableError(error: unknown): boolean {
   const candidate = error as {
     name?: unknown;
     code?: unknown;
+    message?: unknown;
     status?: unknown;
     statusCode?: unknown;
   } | null;
   const code = String(candidate?.code ?? candidate?.name ?? "").toUpperCase();
+  const message = String(candidate?.message ?? "");
   const status = Number(candidate?.statusCode ?? candidate?.status);
   return (
+    /MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED|MARKETPLACE_IMAGE_PROMPT_SKILL_OUTPUT_INCOMPLETE|MARKETPLACE_SINGLE_SHOT_SKILL_(?:OUTPUT_INVALID|INVALID_JSON|EMPTY_OUTPUT)/i.test(
+      message
+    ) ||
     [
       "TIMEOUTERROR",
       "ABORTERROR",

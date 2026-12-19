@@ -225,7 +225,7 @@ function isTransientPromptFailure(job: {
   ) {
     return false;
   }
-  return /timeout|timed out|temporar|unavailable|overload|rate.?limit|network|fetch failed|econn(?:reset|refused)|\b(?:408|425|429|5\d\d)\b|provider.*busy|capacity/i.test(
+  return /MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED|MARKETPLACE_IMAGE_PROMPT_SKILL_OUTPUT_INCOMPLETE|MARKETPLACE_SINGLE_SHOT_SKILL_(?:OUTPUT_INVALID|INVALID_JSON|EMPTY_OUTPUT)|timeout|timed out|temporar|unavailable|overload|rate.?limit|network|fetch failed|econn(?:reset|refused)|\b(?:408|425|429|5\d\d)\b|provider.*busy|capacity/i.test(
     `${code} ${message}`
   );
 }

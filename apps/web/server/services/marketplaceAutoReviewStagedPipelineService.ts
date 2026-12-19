@@ -37,7 +37,6 @@ import {
 import {
   assessStagedPlanAdherence,
   buildStagedCheckpoint,
-  buildStagedImagePrompt,
   buildStagedPlanView,
   generateStagedStoryArcPlanWithLLM,
   isStagedCastMemberMinor,
@@ -56,6 +55,7 @@ import {
 import {
   buildStagedImagePromptContentHash,
   buildStagedVideoPromptContentHash,
+  buildValidatedStagedImagePromptFallback,
   isCompleteStagedImagePrompt,
 } from "./marketplaceAutoReviewStagedPromptCompiler";
 // Safe as a normal top-level import: `productReviewSequentialStoryboardSkillRunner.ts`
@@ -2147,10 +2147,9 @@ async function compileImagePromptCheckpoints(params: {
       /unsafe|moderation|policy[_ ]refusal|content[_ ]blocked|safety[_ ]blocked|unauthorized|forbidden|tenant.*(?:required|mismatch|scope)|credit|budget/i.test(promptFailureMessage);
     if (
       !prompt &&
-      record(record(next.stagedPipeline).autoContinuation).status === "running" &&
       !promptFallbackBlocked
     ) {
-      const fallback = buildStagedImagePrompt({
+      const fallback = buildValidatedStagedImagePromptFallback({
         plan: params.plan,
         shot,
         customManifest: refreshInput.referenceManifest.map(reference => ({
@@ -2160,12 +2159,6 @@ async function compileImagePromptCheckpoints(params: {
           active: true,
         })),
       });
-      if (!isCompleteStagedImagePrompt(fallback)) {
-        throw new Error(
-          `MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED:shot:${shot.shotId}`,
-          { cause: lastPromptError ?? undefined }
-        );
-      }
       prompt = fallback;
       promptSource = "shot_contract_fallback";
     }

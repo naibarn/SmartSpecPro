@@ -2,15 +2,18 @@ import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
   buildStagedImagePrompt,
   buildStagedVideoPrompt,
+  isStagedCastMemberMinor,
+  isStagedProductVisibleInShot,
+  type StagedCastMember,
   type StagedStoryArcPlan,
   type StagedStoryArcShot,
   type StagedDialogueTurn,
-  type StagedCastMember,
 } from "./marketplaceAutoReviewStoryArcPlanner";
 import {
   PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_IMAGE_PROMPT_MAX_CHARS,
   PRODUCT_REVIEW_SEQUENTIAL_STORYBOARD_VIDEO_PROMPT_MAX_CHARS,
 } from "./productReviewSequentialStoryboardSkillRunner";
+import { castIdForCharacterIndex } from "../../shared/marketplaceAutoReview/shotCast";
 
 export const STAGED_IMAGE_PROMPT_MIN_CHARS = 80;
 export const STAGED_VIDEO_PROMPT_MIN_CHARS = 80;
@@ -66,6 +69,100 @@ export function getStagedImagePromptValidationIssues(
 
 export function isCompleteStagedImagePrompt(value: unknown): value is string {
   return getStagedImagePromptValidationIssues(value).length === 0;
+}
+
+function compactPromptText(value: unknown, maxChars: number): string {
+  const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, Math.max(0, maxChars - 1)).trimEnd()}…`;
+}
+
+/**
+ * Use the full authored fallback when it fits the provider contract. Large
+ * story/cast context can otherwise push it over the 4,000 character budget,
+ * which used to turn a recoverable LLM output failure into a stopped run.
+ */
+export function buildValidatedStagedImagePromptFallback(input: {
+  plan: StagedStoryArcPlan;
+  shot: StagedStoryArcShot;
+  customManifest?: Array<{
+    url: string;
+    role?: string;
+    label?: string;
+    active?: boolean;
+  }>;
+}): string {
+  const original = buildStagedImagePrompt(input);
+  if (isCompleteStagedImagePrompt(original)) return original;
+
+  const activeReferences = (input.customManifest ?? []).filter(
+    reference => reference.active !== false && reference.url.trim()
+  );
+  const productVisible = isStagedProductVisibleInShot(
+    input.shot,
+    input.plan.product.productName
+  );
+  const productReferences = productVisible
+    ? activeReferences.filter(reference => reference.role !== "character")
+    : [];
+  const allCharacters = activeReferences.filter(
+    reference => reference.role === "character"
+  );
+  const selectedCastIds = new Set(input.shot.castInShot ?? []);
+  const hasExplicitCastSelection = Array.isArray(input.shot.castInShot);
+  const selectedCharacters = allCharacters
+    .map((reference, castIndex) => ({ reference, castIndex }))
+    .filter(({ castIndex }) =>
+      !hasExplicitCastSelection ||
+      selectedCastIds.has(castIdForCharacterIndex(castIndex))
+    );
+  const productOffset = productReferences.length;
+  const characterLocks = selectedCharacters.map(
+    ({ reference, castIndex }, index) => {
+      const castMember = input.plan.cast?.[castIndex];
+      const label = compactPromptText(
+        castMember?.name || reference.label || `character ${castIndex + 1}`,
+        70
+      );
+      const descriptor = compactPromptText(castMember?.descriptor, 110);
+      return `@Image${productOffset + index + 1} is ${label}; preserve this character's exact face, identity, hair, and appearance${descriptor ? ` (${descriptor})` : ""}.`;
+    }
+  );
+  const selectedCast = selectedCharacters
+    .map(({ castIndex }) => input.plan.cast?.[castIndex])
+    .filter((member): member is StagedCastMember => Boolean(member));
+  const minorPresent = selectedCast.some(isStagedCastMemberMinor);
+  const productLock = productReferences.length
+    ? `Use ${productReferences.map((_, index) => `@Image${index + 1}`).join(", ")} as the exact product reference. Preserve its visible shape, color, material, labels, logos, and proportions; do not invent claims or redesign printed marks.`
+    : "Do not introduce the specific product into this shot; use only generic props from the approved direction.";
+  const prompt = [
+    `Create one cinematic vertical 9:16 image for shot ${input.shot.shotId}.`,
+    `Approved story: ${compactPromptText(input.plan.storySummary, 280)}`,
+    `Shot story: ${compactPromptText(input.shot.storySummary, 260)}`,
+    `Visual direction: ${compactPromptText(input.shot.visualSummary, 380)}`,
+    `Visible action: ${compactPromptText(input.shot.movementDirection || input.shot.visualSummary, 240)}`,
+    input.shot.cameraDirection
+      ? `Camera framing: ${compactPromptText(input.shot.cameraDirection, 180)}`
+      : "Use a clear cinematic camera composition with realistic lighting and focus.",
+    input.shot.dialogue
+      ? `Reflect this dialogue and emotion without rendering it as text: ${compactPromptText(input.shot.dialogue, 220)}`
+      : "Reflect the approved shot's emotion and situation.",
+    productLock,
+    "Use any other supplied reference images only for their stated identity; do not invent reference details.",
+    ...characterLocks,
+    ...(minorPresent
+      ? ["Any selected minor character must remain a silent, safely clothed supporting character with adult supervision; no product use or contact."]
+      : []),
+    "Do not add text, captions, subtitles, claims, badges, watermarks, or marketplace UI. Preserve existing printed product labels.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  if (!isCompleteStagedImagePrompt(prompt)) {
+    throw new Error(
+      `MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED:${getStagedImagePromptValidationIssues(prompt).join(",")}`
+    );
+  }
+  return prompt;
 }
 
 export function buildStagedImagePromptRecoveryInstruction(

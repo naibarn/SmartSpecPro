@@ -81,8 +81,8 @@ import {
 import {
   buildStagedImagePromptContentHash,
   buildStagedVideoPromptContentHash,
+  buildValidatedStagedImagePromptFallback,
   generateStagedImagePromptWithRecovery,
-  isCompleteStagedImagePrompt,
 } from "./marketplaceAutoReviewStagedPromptCompiler";
 import {
   detectMarketplaceAutoReviewShotPeople,
@@ -7649,10 +7649,7 @@ async function generateCompleteStagedShotPrompt(input: {
       const diagnostic = error instanceof Error ? error.message : String(error);
       const safetyOrAccessFailure =
         /unsafe|moderation|policy[_ ]refusal|content[_ ]blocked|safety[_ ]blocked|unauthorized|forbidden|tenant.*(?:required|mismatch|scope)|credit|budget/i.test(diagnostic);
-      if (
-        record(record(metadataRecord.stagedPipeline).autoContinuation).status !== "running" ||
-        safetyOrAccessFailure
-      ) {
+      if (safetyOrAccessFailure) {
         if (generation?.validationIssues.length) {
           throw new TRPCError({
             code: "PRECONDITION_FAILED",
@@ -7661,7 +7658,7 @@ async function generateCompleteStagedShotPrompt(input: {
         }
         throw error;
       }
-      prompt = buildStagedImagePrompt({
+      prompt = buildValidatedStagedImagePromptFallback({
         plan,
         shot: planShot,
         customManifest: refreshInput.referenceManifest.map(reference => ({
@@ -7676,12 +7673,6 @@ async function generateCompleteStagedShotPrompt(input: {
       estimatedCredits = 0;
       skillRuns = [];
       source = "shot_contract_fallback";
-      if (!isCompleteStagedImagePrompt(prompt)) {
-        throw new Error(
-          `MARKETPLACE_IMAGE_PROMPT_GENERATION_FAILED:shot:${input.shotId}`,
-          { cause: error }
-        );
-      }
       console.warn("[MarketplaceAutoReview] using complete shot-derived image prompt after optional prompt service failure", {
         runId: input.run.id,
         shotId: input.shotId,
