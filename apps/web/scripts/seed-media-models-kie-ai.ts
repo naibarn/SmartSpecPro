@@ -72,7 +72,7 @@ interface ModelDefinition {
   apiConfig?: Record<string, any>;
   inputFields: InputField[];
   pricingTiers?: Record<string, number>;
-  pricingFormula: "flat" | "per_duration" | "matrix" | "per_unit";
+  pricingFormula: "flat" | "per_duration" | "matrix" | "per_unit" | "per_second";
   pricingUnitMetric?: "characters" | "items";
   pricingUnitField?: string;
   pricingUnitSize?: number;
@@ -1422,6 +1422,54 @@ const VIDEO_MODELS = [
   },
 
   // === Grok Video ===
+  {
+    modelId: "muse-video-2",
+    name: "Muse Video 2.0",
+    description: "Muse Video 2.0 generation and editing with synchronized audio via Kie.ai",
+    modelType: "video",
+    provider: "kie.ai",
+    aliases: ["muse video 2", "muse video 2.0", "muse/video-2-0"],
+    creditCost: 150,
+    priority: 20,
+    sortOrder: 20,
+    configJson: {
+      apiEndpoint: "/api/v1/jobs/createTask",
+      apiQueryEndpoint: "/api/v1/jobs/recordInfo",
+      apiPayloadFormat: "market",
+      kieModelId: "muse/video-2-0",
+      documentationUrl: "https://kie.ai/muse-video-2",
+      generateType: "multimodal-video",
+      hasAudio: true,
+      maxDuration: 30,
+      maxPromptLength: 32000,
+      maxReferenceImages: 20,
+      maxReferenceVideos: 5,
+      maxReferenceAudios: 5,
+      supportedDurations: Array.from({ length: 27 }, (_, index) => index + 4),
+      supportedAspectRatios: ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"],
+      supportedResolutions: ["720p"],
+      apiConfig: {
+        omit_aspect_ratio: true,
+        reference_image_input_key: "reference_images",
+        reference_image_input_type: "array",
+        reference_video_input_key: "reference_videos",
+        reference_video_input_type: "array",
+        reference_audio_input_key: "reference_audios",
+        reference_audio_input_type: "array",
+      },
+      inputFields: [
+        { key: "duration", label: "Duration", type: "number", min: 4, max: 30, step: 1, default: 5, affectsPricing: true },
+        { key: "ratio", label: "Aspect Ratio", type: "select", options: ["auto", "16:9", "9:16", "1:1", "4:3", "3:4", "21:9"].map((value) => ({ value, label: value })), default: "auto" },
+        { key: "resolution", label: "Resolution", type: "select", options: [{ value: "720p", label: "720p" }], default: "720p" },
+        { key: "reference_images", label: "Reference Images", type: "image_urls", syncWith: "reference_images", hidden: true, managedBySuite: true, maxItems: 20 },
+        { key: "reference_videos", label: "Reference Videos", type: "video_urls", syncWith: "reference_videos", hidden: true, managedBySuite: true, maxItems: 5 },
+        { key: "reference_audios", label: "Reference Audio", type: "audio_urls", hidden: true, managedBySuite: true, maxItems: 5 },
+        { key: "previous_video", label: "Previous Video (continue a clip)", type: "text", advancedOnly: true, description: "Public HTTP(S) URL of the clip to continue." },
+      ],
+      pricingFormula: "per_second",
+      pricingPerSecondByResolution: { "720p": 30 },
+    } as ModelDefinition,
+  },
   {
     modelId: "grok-imagine/text-to-video",
     name: "Grok Imagine Video",
