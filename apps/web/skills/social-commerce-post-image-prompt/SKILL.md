@@ -38,17 +38,22 @@ Use the caption and references only as context for a believable scene; the
 runtime composition direction controls this variant. Make the three variants
 visibly different in scene, camera distance, pose, focal point, color mood,
 and subject placement while using the same exact product and character
-references. Keep the character and product connected in one coherent scene.
-Follow the specified clear area for later application-rendered copy. Never
-reserve the same bottom strip in every variant.
+references. Keep the actual physical product clearly visible and connected to
+the action; never let a room, model, sample, swatch, or related prop replace it.
+Follow the specified open area for later application-rendered ad typography.
+The final overlay is integrated directly over the photograph with expressive
+type hierarchy, subtle contrast treatment, and small fact callouts. Do not
+compose a card, box, panel, or banner behind the copy. Never reserve the same
+bottom strip in every variant.
 
 For Facebook post backgrounds, do not request any generated headline,
 supporting text, letters, or numbers. The application adds Thai product copy
-after image generation from the Job's verified product details. Follow the
-supplied composition direction: the story-led variant leaves upper-left space,
-the character-led variant leaves a right-side information area, and the
-product-led variant leaves middle-left space. If the caller explicitly
-requests a transparent video overlay, follow that output contract instead.
+after image generation from the Job's verified product details, directly over
+the photo rather than in a separate panel. Follow the supplied composition
+direction: the story-led variant leaves upper-left space, the character-led
+variant leaves a right-side information area, and the product-led variant
+leaves middle-left space. If the caller explicitly requests a transparent
+video overlay, follow that output contract instead.
 Keep the full header and all four corners free of logos, branding, badges,
 seals, and icon marks. Do not add logo-like symbols or decorative marks
 anywhere outside the exact product or its packaging.
@@ -73,23 +78,24 @@ Apply every reference together while preserving the source details:
   referenced characters in the same composition without duplicating them.
 - Preserve the product's shape, proportions, color, materials, and physical
   components across every product image. Preserve visible product brand marks,
-  logos, wordmarks, trademarks, and label text only on the product or packaging
-  as shown in the supplied product reference. Never add a separate brand mark,
-  logo, store identity, or product name elsewhere in the image, especially in a
-  top-center/header position. Do not create additional marks, copy them
-  elsewhere, or invent text for illegible labels. Make it clearly visible in
-  the same scene as the character. Change the scene and lighting, not the
-  product's design or printed marks.
+  logos, wordmarks, trademarks, and label text only on the physical product or
+  its packaging when present, as shown in the supplied product reference. Never
+  add a separate brand mark, logo, store identity, or product name elsewhere in
+  the image, especially in a top-center/header position. Do not create
+  additional marks, copy them elsewhere, or invent text for illegible labels.
+  Make the actual product clearly visible in the same scene as the character.
+  Change the scene and lighting, not the product's design or printed marks.
 - Follow the supplied composition direction to make one image character-led,
   product-led, or led by the caption-source scene. If no character reference is
   supplied, do not invent a specific referenced identity.
 
 The full caption is displayed separately by the application. For Facebook post
 backgrounds, render no new copy; the application composites only its short,
-sourced headline and facts afterward. Existing product marks may appear only
-as shown on the product reference; do not add new brand marks elsewhere. Keep
-prices, promotional badges, watermarks, interface elements, text, and collages
-out. Product claims must come from the verified product facts.
+sourced headline and facts afterward, integrated directly over the image with
+no text box or banner. Existing product marks may appear only as shown on the
+product reference; do not add new brand marks elsewhere. Keep prices,
+promotional badges, watermarks, interface elements, and collages out. Product
+claims must come from the verified product facts.
 
 ## Output contract
 
