@@ -16,6 +16,7 @@ import {
   nextAutomaticRecoveryAttempt,
   getCompletedContinuationRecoveryStage,
   canRebaseCompletedContinuationPlan,
+  isPromptReady,
   resolveStagedStoryConceptForResume,
   reconcileStagedAutoReviewAutomation,
 } from "../marketplaceAutoReviewAutomation";
@@ -63,6 +64,34 @@ describe("resuming a failed staged story draft", () => {
     expect(resolveStagedStoryConceptForResume(plan, "missing-idea")).toEqual(
       recommendedIdea
     );
+  });
+});
+
+describe("staged prompt checkpoint readiness", () => {
+  it("accepts the approved checkpoint matching the current prompt even when a newer revision appears first", () => {
+    const shot = {
+      shotId: 2,
+      imagePrompt: "Current image prompt",
+      imagePromptHash: "current-prompt-hash",
+    };
+    const checkpoints = [
+      {
+        kind: "image_prompt",
+        shotId: 2,
+        state: "approved",
+        revision: 3,
+        contentHash: "newer-but-different-hash",
+      },
+      {
+        kind: "image_prompt",
+        shotId: 2,
+        state: "approved",
+        revision: 2,
+        contentHash: "current-prompt-hash",
+      },
+    ];
+
+    expect(isPromptReady(shot, checkpoints, "image")).toBe(true);
   });
 });
 

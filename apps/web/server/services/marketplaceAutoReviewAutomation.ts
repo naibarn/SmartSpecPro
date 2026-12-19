@@ -821,7 +821,7 @@ function allPromptsReady(
   );
 }
 
-function isPromptReady(
+export function isPromptReady(
   shot: Record<string, any>,
   checkpoints: Array<Record<string, any>>,
   stage: "image" | "video"
@@ -830,14 +830,15 @@ function isPromptReady(
   const promptKey = stage === "image" ? "imagePrompt" : "videoPrompt";
   const hashKey = stage === "image" ? "imagePromptHash" : "videoPromptHash";
   const promptHash = text(shot[hashKey]);
-  const checkpoint = checkpoints.find(
+  const hasMatchingApprovedCheckpoint = checkpoints.some(
     item =>
       item.kind === kind &&
       Number(item.shotId) === Number(shot.shotId) &&
-      item.state === "approved"
+      item.state === "approved" &&
+      item.contentHash === promptHash
   );
   return Boolean(
-    text(shot[promptKey]) && promptHash && checkpoint?.contentHash === promptHash
+    text(shot[promptKey]) && promptHash && hasMatchingApprovedCheckpoint
   );
 }
 
