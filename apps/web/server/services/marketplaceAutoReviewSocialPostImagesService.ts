@@ -279,7 +279,7 @@ function buildMarketplaceSocialPostAdCopy(
 }
 
 function escapeSvg(value: string) {
-  return value.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;").replace(/\"/gu, "&quot;").replace(/'/gu, "&apos;");
+  return value.replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;").replace(/"/gu, "&quot;").replace(/'/gu, "&apos;");
 }
 
 function wrapCopy(value: string, maxGraphemes: number, language: "th" | "en") {
