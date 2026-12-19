@@ -39,6 +39,7 @@ const PAGE_SIZE = 50;
 const ALL_PRODUCTS = "__all_products__";
 const ALL_SERIES = "__all_series__";
 const ALL_CONTENT_MODES = "__all_content_modes__";
+type JobsPageMode = "product-review" | "other-content";
 const CONTENT_MODE_LABELS: Record<MarketplaceAutoReviewContentMode, string> = {
   product_review: "รีวิวสินค้า",
   product_inspired: "Content จากสินค้า",
@@ -47,7 +48,12 @@ const CONTENT_MODE_LABELS: Record<MarketplaceAutoReviewContentMode, string> = {
   documentary_visual_explainer: "Documentary & Visual Explainer",
 };
 
-export default function MarketplaceAutoReviewJobsPage() {
+export default function MarketplaceAutoReviewJobsPage({
+  mode = "product-review",
+}: {
+  mode?: JobsPageMode;
+}) {
+  const isProductReviewPage = mode === "product-review";
   const [, setLocation] = useLocation();
   const [selectedProductId, setSelectedProductId] = useState(ALL_PRODUCTS);
   const [productFilterOpen, setProductFilterOpen] = useState(false);
@@ -66,7 +72,7 @@ export default function MarketplaceAutoReviewJobsPage() {
   );
   const seriesQuery = trpc.marketplaceCapture.listAutoReviewRunSeries.useQuery(
     undefined,
-    { staleTime: 60_000 }
+    { staleTime: 60_000, enabled: !isProductReviewPage }
   );
   const createProductsQuery = trpc.marketplaceCapture.listProducts.useQuery(
     {
@@ -83,12 +89,18 @@ export default function MarketplaceAutoReviewJobsPage() {
     {
       limit: PAGE_SIZE,
       cursor: 0,
-      productId: selectedProductId === ALL_PRODUCTS ? undefined : selectedProductId,
-      seriesId: selectedSeriesId === ALL_SERIES ? undefined : selectedSeriesId,
-      contentMode:
-        selectedContentMode === ALL_CONTENT_MODES
+      productId: isProductReviewPage && selectedProductId !== ALL_PRODUCTS
+        ? selectedProductId
+        : undefined,
+      seriesId: !isProductReviewPage && selectedSeriesId !== ALL_SERIES
+        ? selectedSeriesId
+        : undefined,
+      contentMode: isProductReviewPage
+        ? "product_review"
+        : selectedContentMode === ALL_CONTENT_MODES || selectedContentMode === "product_review"
           ? undefined
           : selectedContentMode,
+      excludeProductReview: !isProductReviewPage,
       scheduledOnly: scheduledOnly || undefined,
       summary: true,
     },
@@ -159,11 +171,13 @@ export default function MarketplaceAutoReviewJobsPage() {
 
   return (
     <AppPage
-      title="Marketplace Auto Review"
-      description="รวมงาน Auto Review เรียงจากงานที่สร้างล่าสุด เลือกกรองตามสินค้า ซีรีส์ และประเภทคอนเทนต์ แล้วเปิดดูรายละเอียดแต่ละงานได้"
+      title={isProductReviewPage ? "งานรีวิวสินค้า" : "งานคอนเทนต์อื่น"}
+      description={isProductReviewPage
+        ? "รวมงานรีวิวสินค้า เรียงจากงานที่สร้างล่าสุด"
+        : "รวมงานคอนเทนต์ทุกประเภท ยกเว้นงานรีวิวสินค้า เรียงจากงานที่สร้างล่าสุด"}
       breadcrumbs={[
         { label: "Dashboard", href: "/dashboard" },
-        { label: "Marketplace Auto Review" },
+        { label: isProductReviewPage ? "งานรีวิวสินค้า" : "งานคอนเทนต์อื่น" },
       ]}
       actions={
         <HStack gap={2}>
@@ -276,7 +290,8 @@ export default function MarketplaceAutoReviewJobsPage() {
       }
       toolbar={
         <section className="flex flex-wrap items-center gap-3">
-          <section className="flex flex-col gap-1">
+          {isProductReviewPage ? (
+            <section className="flex flex-col gap-1">
             <Label htmlFor="auto-review-product-filter">กรองตามสินค้า</Label>
             <Popover open={productFilterOpen} onOpenChange={setProductFilterOpen}>
               <PopoverTrigger asChild>
@@ -352,58 +367,65 @@ export default function MarketplaceAutoReviewJobsPage() {
               </PopoverContent>
             </Popover>
           </section>
-          <section className="flex flex-col gap-1">
-            <Label htmlFor="auto-review-series-filter">กรองตามซีรีส์</Label>
-            <Select
-              value={selectedSeriesId}
-              onValueChange={setSelectedSeriesId}
-            >
-              <SelectTrigger
-                id="auto-review-series-filter"
-                className="w-full sm:w-80"
-              >
-                <SelectValue placeholder="ทุกซีรีส์" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_SERIES}>ทุกซีรีส์</SelectItem>
-                {(seriesQuery.data ?? []).map(series => (
-                  <SelectItem key={series.seriesId} value={series.seriesId}>
-                    {series.seriesName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </section>
-          <section className="flex flex-col gap-1">
-            <Label htmlFor="auto-review-content-mode-filter">
-              กรองตามประเภทคอนเทนต์
-            </Label>
-            <Select
-              value={selectedContentMode}
-              onValueChange={value =>
-                setSelectedContentMode(
-                  value as MarketplaceAutoReviewContentMode | typeof ALL_CONTENT_MODES
-                )
-              }
-            >
-              <SelectTrigger
-                id="auto-review-content-mode-filter"
-                className="w-full sm:w-80"
-              >
-                <SelectValue placeholder="ทุกประเภทคอนเทนต์" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_CONTENT_MODES}>
-                  ทุกประเภทคอนเทนต์
-                </SelectItem>
-                {MARKETPLACE_AUTO_REVIEW_CONTENT_MODES.map(contentMode => (
-                  <SelectItem key={contentMode} value={contentMode}>
-                    {CONTENT_MODE_LABELS[contentMode]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </section>
+          ) : null}
+          {!isProductReviewPage ? (
+            <>
+              <section className="flex flex-col gap-1">
+                <Label htmlFor="auto-review-series-filter">กรองตามซีรีส์</Label>
+                <Select
+                  value={selectedSeriesId}
+                  onValueChange={setSelectedSeriesId}
+                >
+                  <SelectTrigger
+                    id="auto-review-series-filter"
+                    className="w-full sm:w-80"
+                  >
+                    <SelectValue placeholder="ทุกซีรีส์" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_SERIES}>ทุกซีรีส์</SelectItem>
+                    {(seriesQuery.data ?? []).map(series => (
+                      <SelectItem key={series.seriesId} value={series.seriesId}>
+                        {series.seriesName}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </section>
+              <section className="flex flex-col gap-1">
+                <Label htmlFor="auto-review-content-mode-filter">
+                  กรองตามประเภทคอนเทนต์
+                </Label>
+                <Select
+                  value={selectedContentMode}
+                  onValueChange={value =>
+                    setSelectedContentMode(
+                      value as MarketplaceAutoReviewContentMode | typeof ALL_CONTENT_MODES
+                    )
+                  }
+                >
+                  <SelectTrigger
+                    id="auto-review-content-mode-filter"
+                    className="w-full sm:w-80"
+                  >
+                    <SelectValue placeholder="ทุกประเภทคอนเทนต์" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_CONTENT_MODES}>
+                      ทุกประเภทคอนเทนต์
+                    </SelectItem>
+                    {MARKETPLACE_AUTO_REVIEW_CONTENT_MODES.filter(
+                      contentMode => contentMode !== "product_review"
+                    ).map(contentMode => (
+                      <SelectItem key={contentMode} value={contentMode}>
+                        {CONTENT_MODE_LABELS[contentMode]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </section>
+            </>
+          ) : null}
         </section>
       }
       state="ready"
@@ -413,8 +435,9 @@ export default function MarketplaceAutoReviewJobsPage() {
           หน้านี้ใช้ค้นหาและเลือกงาน
         </h2>
         <p className="mt-1 leading-6">
-          งานใหม่อยู่บนสุด เลือกกรองตามสินค้า ซีรีส์ และประเภทคอนเทนต์ได้ กดการ์ดงานเพื่อเปิด
-          Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา
+          {isProductReviewPage
+            ? "หน้านี้แสดงเฉพาะงานประเภทรีวิวสินค้า เลือกกรองตามสินค้าและซีรีส์ได้ กดการ์ดงานเพื่อเปิด Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา"
+            : "หน้านี้แสดงงานคอนเทนต์ทุกประเภท ยกเว้นรีวิวสินค้า เลือกกรองตามสินค้า ซีรีส์ และประเภทคอนเทนต์ได้ กดการ์ดงานเพื่อเปิด Job Workbench และใช้ปุ่มถังขยะเพื่อลบ Job ที่มีปัญหา"}
         </p>
       </section>
       <MarketplaceAutoReviewJobNavigator

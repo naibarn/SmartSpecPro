@@ -43,6 +43,7 @@ import {
   Image,
   Video,
   Film,
+  Clapperboard,
   Music,
   CreditCard,
   LogOut,
@@ -574,6 +575,12 @@ export default function Dashboard() {
         : "Documentary & Visual Explainer",
       icon: FileText,
       href: `${productlessAutoReviewPath}?contentMode=documentary_visual_explainer`,
+    },
+    {
+      id: "other-content-jobs",
+      label: isThaiLocale ? "งานคอนเทนต์อื่น" : "Other Content Jobs",
+      icon: Clapperboard,
+      href: "/marketplace/auto-review/other-content",
     },
   ];
   const mainMenuSectionLabels = {

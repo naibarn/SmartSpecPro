@@ -282,8 +282,8 @@ export const defaultMenuItems: MenuItem[] = [
   },
   {
     id: "marketplace-auto-review-jobs",
-    label: "Marketplace Auto Review",
-    labelTh: "งานรีวิว Marketplace",
+    label: "Product Review Jobs",
+    labelTh: "งานรีวิวสินค้า",
     icon: "Clapperboard",
     path: "/marketplace/auto-review",
     platforms: ["web", "desktop"],

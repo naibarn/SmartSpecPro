@@ -102,4 +102,16 @@ describe("useMenuItems", () => {
     expect(entry?.path).toBe("/decision-intelligence");
     expect(entry?.IconComponent).not.toBe(Sparkles);
   });
+
+  it("labels Marketplace Auto Review as product review jobs", () => {
+    const entry = defaultMenuItems.find(
+      item => item.id === "marketplace-auto-review-jobs"
+    );
+
+    expect(entry).toMatchObject({
+      label: "Product Review Jobs",
+      labelTh: "งานรีวิวสินค้า",
+      path: "/marketplace/auto-review",
+    });
+  });
 });

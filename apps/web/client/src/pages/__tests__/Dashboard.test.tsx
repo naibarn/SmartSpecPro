@@ -900,6 +900,20 @@ describe("Dashboard", () => {
     expect(setLocationMock).toHaveBeenCalledWith("/document-management?scope=private_vault&sort=updated_desc");
   });
 
+  it("opens other content jobs from the Content creation menu", () => {
+    render(<Dashboard />);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: /Other Content Jobs|งานคอนเทนต์อื่น/,
+      })
+    );
+
+    expect(setLocationMock).toHaveBeenCalledWith(
+      "/marketplace/auto-review/other-content"
+    );
+  });
+
   it("requests content protection overview through the canonical tRPC path", async () => {
     tenantFeatureFlagsState.contentProtectionEnabled = true;
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({

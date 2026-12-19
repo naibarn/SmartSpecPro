@@ -738,9 +738,14 @@ function Router() {
               <BlogPost />
             </TenantPublicRoute>
           </Route>
+          <Route path="/marketplace/auto-review/other-content">
+            <RequireAuth>
+              <MarketplaceAutoReviewJobsPage mode="other-content" />
+            </RequireAuth>
+          </Route>
           <Route path="/marketplace/auto-review">
             <RequireAuth>
-              <MarketplaceAutoReviewJobsPage />
+              <MarketplaceAutoReviewJobsPage mode="product-review" />
             </RequireAuth>
           </Route>
           <Route path="/marketplace">

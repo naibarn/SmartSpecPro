@@ -24284,6 +24284,7 @@ export async function listMarketplaceAutoReviewRuns(
     productId?: string;
     seriesId?: string;
     contentMode?: MarketplaceAutoReviewContentMode;
+    excludeProductReview?: boolean;
     scheduledOnly?: boolean;
     limit?: number;
     cursor?: number;
@@ -24302,6 +24303,19 @@ export async function listMarketplaceAutoReviewRuns(
     MARKETPLACE_AUTO_REVIEW_CONTENT_MODES.map(mode => sql`${mode}`),
     sql`, `
   );
+  const resolvedContentMode = sql`COALESCE(
+    CASE
+      WHEN NULLIF(${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->>'contentMode', '')
+        IN (${validContentModes})
+      THEN ${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->>'contentMode'
+    END,
+    CASE
+      WHEN NULLIF(${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->'emotionalDirection'->>'contentMode', '')
+        IN (${validContentModes})
+      THEN ${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->'emotionalDirection'->>'contentMode'
+    END,
+    'product_review'
+  )`;
   const runs = await db
     .select()
     .from(marketplaceAutoReviewRuns)
@@ -24329,19 +24343,10 @@ export async function listMarketplaceAutoReviewRuns(
             )`
           : undefined,
         input.contentMode
-          ? sql`COALESCE(
-              CASE
-                WHEN NULLIF(${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->>'contentMode', '')
-                  IN (${validContentModes})
-                THEN ${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->>'contentMode'
-              END,
-              CASE
-                WHEN NULLIF(${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->'emotionalDirection'->>'contentMode', '')
-                  IN (${validContentModes})
-                THEN ${marketplaceAutoReviewRuns.metadataJson}->'referenceAnchors'->'emotionalDirection'->>'contentMode'
-              END,
-              'product_review'
-            ) = ${input.contentMode}`
+          ? sql`${resolvedContentMode} = ${input.contentMode}`
+          : undefined,
+        input.excludeProductReview
+          ? sql`${resolvedContentMode} <> 'product_review'`
           : undefined,
         input.scheduledOnly
           ? exists(
