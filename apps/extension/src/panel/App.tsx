@@ -386,13 +386,19 @@ interface AutoReviewShot {
   imageArtifactUrl: string | null;
   videoArtifactUrl: string | null;
   state: string;
+  castInShot?: string[] | null;
+  characterReferenceIndices?: number[];
 }
 
 interface AutoReviewReferenceImage {
+  index?: number;
   url: string;
   role: "product" | "character" | string;
   label: string | null;
   active: boolean;
+  characterName?: string;
+  characterRole?: string;
+  vdCharacterId?: string;
 }
 
 interface AutoReviewProjectDetail {
@@ -404,6 +410,38 @@ interface AutoReviewProjectDetail {
   status: string;
   updatedAt: string;
   shots: AutoReviewShot[];
+}
+
+function autoReviewShotReferences(
+  project: AutoReviewProjectDetail,
+  shot: AutoReviewShot,
+  role: "product" | "character",
+): AutoReviewReferenceImage[] {
+  const references = project.referenceImages.filter((image) => image.role === role && image.active);
+  if (role === "product") {
+    return references.length > 0
+      ? references
+      : project.productImageUrl
+        ? [{ url: project.productImageUrl, role, label: null, active: true }]
+        : [];
+  }
+  if (shot.castInShot == null) return references;
+  if (shot.castInShot.length === 0) return [];
+
+  if (shot.characterReferenceIndices?.length) {
+    const imageIndices = new Set(shot.characterReferenceIndices);
+    const shotReferences = references.filter((image) => image.index != null && imageIndices.has(image.index));
+    if (shotReferences.length > 0) return shotReferences;
+  }
+
+  const castIds = new Set(shot.castInShot.map((id) => id.trim().toLocaleLowerCase()).filter(Boolean));
+  const matchingReferences = references.filter((image) =>
+    [image.vdCharacterId, image.characterName, image.label]
+      .some((identity) => identity && castIds.has(identity.trim().toLocaleLowerCase()))
+  );
+  // Older runs may store cast-1 style IDs without an identity link on their
+  // reference entries. Keep their available character references usable.
+  return matchingReferences.length > 0 ? matchingReferences : references;
 }
 
 interface ProductionMediaFileEntry {
@@ -442,7 +480,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.164";
+const EXTENSION_VERSION = "0.1.165";
 const EXTENSION_BUILD_LABEL = "2026-12-18";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -4736,6 +4774,14 @@ export default function App() {
         title: `auto-review-${project.id}-${image.role}-reference-${index + 1}`,
       })),
       ...project.shots.flatMap((shot) => [
+        ...autoReviewShotReferences(project, shot, "product").map((image, index) => ({
+          url: image.url,
+          title: `auto-review-shot-${shot.shotId}-product-reference-${index + 1}`,
+        })),
+        ...autoReviewShotReferences(project, shot, "character").map((image, index) => ({
+          url: image.url,
+          title: `auto-review-shot-${shot.shotId}-character-reference-${index + 1}`,
+        })),
         { url: shot.imageArtifactUrl, title: `auto-review-shot-${shot.shotId}-image` },
         { url: shot.videoArtifactUrl, title: `auto-review-shot-${shot.shotId}-video`, kind: "video" as const },
       ]),
@@ -6864,6 +6910,29 @@ export default function App() {
                           {shot.dialogue || "No dialogue saved for this shot yet."}
                         </p>
                       </section>
+                      {(() => {
+                        const shotProducts = autoReviewShotReferences(selectedAutoReviewProject, shot, "product");
+                        const shotCharacters = autoReviewShotReferences(selectedAutoReviewProject, shot, "character");
+                        return shotProducts.length > 0 || shotCharacters.length > 0 ? (
+                          <div className="production-review-references">
+                            <strong>Shot references · drag to another website</strong>
+                            <div className="production-shot-assets">
+                              {shotProducts.map((image, index) => productionMediaCard({
+                                label: `Product image${image.label ? ` · ${image.label}` : ""}`,
+                                url: image.url,
+                                urls: [image.url],
+                                title: `auto-review-shot-${shot.shotId}-product-reference-${index + 1}`,
+                              }))}
+                              {shotCharacters.map((image, index) => productionMediaCard({
+                                label: `Character${image.characterName || image.label ? ` · ${image.characterName || image.label}` : ""}`,
+                                url: image.url,
+                                urls: [image.url],
+                                title: `auto-review-shot-${shot.shotId}-character-reference-${index + 1}`,
+                              }))}
+                            </div>
+                          </div>
+                        ) : null;
+                      })()}
                       <div className="production-shot-assets">
                         {productionMediaCard({
                           label: "Generated image",

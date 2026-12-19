@@ -285,6 +285,8 @@ export interface AutoReviewShot {
   imageArtifactUrl: string | null;
   videoArtifactUrl: string | null;
   state: string;
+  castInShot?: string[] | null;
+  characterReferenceIndices?: number[];
 }
 
 export interface AutoReviewProjectDetail {
@@ -293,10 +295,14 @@ export interface AutoReviewProjectDetail {
   productName: string;
   productImageUrl: string | null;
   referenceImages: Array<{
+    index: number;
     url: string;
     role: string;
     label: string | null;
     active: boolean;
+    characterName?: string;
+    characterRole?: string;
+    vdCharacterId?: string;
   }>;
   status: string;
   updatedAt: Date;
@@ -345,27 +351,47 @@ export async function getMarketplaceAutoReviewProjectForExtension(
   const referenceImages = checkpointState.referenceManifest
     .filter((entry) => entry.role === "product" || entry.role === "character")
     .map((entry) => ({
+      index: Number(entry.index),
       url: entry.url,
       role: entry.role,
       label: typeof entry.label === "string" ? entry.label : null,
       active: entry.active,
+      ...(typeof entry.characterName === "string" ? { characterName: entry.characterName } : {}),
+      ...(typeof entry.characterRole === "string" ? { characterRole: entry.characterRole } : {}),
+      ...(typeof entry.vdCharacterId === "string" ? { vdCharacterId: entry.vdCharacterId } : {}),
     }));
+  const runMetadata = record(run.metadataJson);
+  const stagedPipeline = record(runMetadata.stagedPipeline);
+  const plan = record(stagedPipeline.plan);
+  const planCast = Array.isArray(plan.cast) ? plan.cast.map(record) : [];
   const productImageUrl = referenceImages.find((entry) => entry.role === "product" && entry.active)?.url
     ?? referenceImages.find((entry) => entry.role === "product")?.url
     ?? product?.thumbnailUrl
     ?? null;
 
-  const shots: AutoReviewShot[] = checkpointState.shots.map((shot): AutoReviewShot => ({
-    shotId: Number(shot.shotId),
-    title: toStringOrNull(shot.title),
-    storySummary: toStringOrNull(shot.storySummary),
-    dialogue: toStringOrNull(shot.dialogue),
-    imagePrompt: toStringOrNull(shot.imagePrompt),
-    videoPrompt: toStringOrNull(shot.videoPrompt),
-    imageArtifactUrl: toStringOrNull(shot.imageArtifactUrl),
-    videoArtifactUrl: toStringOrNull(shot.videoArtifactUrl),
-    state: String(shot.state),
-  }));
+  const shots: AutoReviewShot[] = checkpointState.shots.map((shot): AutoReviewShot => {
+    const castInShot = Array.isArray(shot.castInShot)
+      ? shot.castInShot.filter((castId): castId is string => typeof castId === "string")
+      : null;
+    const castIds = new Set(castInShot ?? []);
+    const characterReferenceIndices = planCast
+      .filter((member) => typeof member.castId === "string" && castIds.has(member.castId))
+      .map((member) => Number(member.imageIndex))
+      .filter((index) => Number.isInteger(index) && referenceImages.some((image) => image.index === index));
+    return {
+      shotId: Number(shot.shotId),
+      title: toStringOrNull(shot.title),
+      storySummary: toStringOrNull(shot.storySummary),
+      dialogue: toStringOrNull(shot.dialogue),
+      imagePrompt: toStringOrNull(shot.imagePrompt),
+      videoPrompt: toStringOrNull(shot.videoPrompt),
+      imageArtifactUrl: toStringOrNull(shot.imageArtifactUrl),
+      videoArtifactUrl: toStringOrNull(shot.videoArtifactUrl),
+      state: String(shot.state),
+      castInShot,
+      characterReferenceIndices,
+    };
+  });
 
   return {
     project: {
