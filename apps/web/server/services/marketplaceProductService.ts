@@ -1737,6 +1737,7 @@ export async function listMarketplaceProductsWithAccess(
     ownerOnly?: boolean;
     platform?: MarketplacePlatform | "all";
     query?: string;
+    nameKeywords?: string;
     category?: string;
     aiCategory?: string;
     sortMode?: "recommended" | "sold" | "rating" | "updated";
@@ -1748,6 +1749,15 @@ export async function listMarketplaceProductsWithAccess(
   const isCursorRequest = Object.prototype.hasOwnProperty.call(options, "cursor");
   const platform = options.platform && options.platform !== "all" ? options.platform : null;
   const query = options.query?.trim();
+  const nameKeywordTerms = (options.nameKeywords ?? "")
+    .split(/[,\n]+/u)
+    .map(term => term.trim())
+    .filter(Boolean)
+    .slice(0, 20)
+    .map(term => term.replace(/[\\%_]/gu, "\\$&"));
+  const nameKeywordsWhere = nameKeywordTerms.length > 0
+    ? or(...nameKeywordTerms.map(term => ilike(marketplaceProducts.productName, `%${term}%`)))
+    : undefined;
   const category = options.category?.trim();
   const platformWhere = platform ? eq(marketplaceProducts.platform, platform) : undefined;
   const searchWhere = query
@@ -1782,6 +1792,7 @@ export async function listMarketplaceProductsWithAccess(
       excludeDeletedMarketplaceProductsWhere(),
       platformWhere,
       searchWhere,
+      nameKeywordsWhere,
       categoryWhere,
       aiCategoryWhere,
     ))
@@ -1809,6 +1820,7 @@ export async function listMarketplaceProductsWithAccess(
           excludeDeletedMarketplaceProductsWhere(),
           platformWhere,
           searchWhere,
+          nameKeywordsWhere,
           categoryWhere,
           aiCategoryWhere,
         ))

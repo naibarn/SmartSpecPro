@@ -166,6 +166,9 @@ function copyFor(language: string) {
     title: th ? "Marketplace Capture" : "Marketplace Capture",
     subtitle: th ? "วิเคราะห์สินค้า marketplace ที่เก็บไว้ เลือกสินค้าขายดี rating ดี รีวิวเยอะ และยัง active อยู่" : "Analyze captured marketplace products, find active winners, and monitor stale or weak listings.",
     search: th ? "ค้นหาชื่อสินค้า ร้านค้า หมวดหมู่ หรือ URL" : "Search product, shop, category, or URL",
+    productNameKeywords: th ? "กรองชื่อสินค้าด้วย keywords" : "Filter product names by keywords",
+    productNameKeywordsPlaceholder: th ? "ใส่คำค้น คั่นด้วยจุลภาค เช่น ครีม, กันแดด" : "Enter keywords separated by commas, e.g. cream, sunscreen",
+    searchKeywords: th ? "ค้นหา" : "Search",
     ownOnly: th ? "เฉพาะสินค้าที่ฉันเพิ่ม" : "Only my products",
     platformAll: th ? "ทั้งหมด" : "All",
     active: th ? "Active / น่าสนใจ" : "Active / Recommended",
@@ -250,6 +253,8 @@ function copyFor(language: string) {
 export default function MarketplaceCaptureProducts() {
   const [, setLocation] = useLocation();
   const [query, setQuery] = useState("");
+  const [productNameKeywordsInput, setProductNameKeywordsInput] = useState("");
+  const [productNameKeywords, setProductNameKeywords] = useState("");
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [health, setHealth] = useState<HealthFilter>("all");
   const [category, setCategory] = useState("all");
@@ -300,6 +305,7 @@ export default function MarketplaceCaptureProducts() {
       ownerOnly,
       platform,
       query: query.trim() || undefined,
+      nameKeywords: productNameKeywords.trim() || undefined,
       category: category === "all" ? undefined : category,
       aiCategory: aiCategory === "all" ? undefined : aiCategory,
       sortMode,
@@ -413,7 +419,16 @@ export default function MarketplaceCaptureProducts() {
 
   const filteredProducts = useMemo(() => {
     const needle = visualSearchResults ? "" : query.trim().toLowerCase();
+    const keywordTerms = productNameKeywords
+      .split(/[,\n]+/u)
+      .map(term => term.trim().toLocaleLowerCase())
+      .filter(Boolean);
     return scopedProducts
+      .filter((product: any) => {
+        if (keywordTerms.length === 0) return true;
+        const name = String(product.productName ?? "").toLocaleLowerCase();
+        return keywordTerms.some(term => name.includes(term));
+      })
       .filter((product: any) => category === "all" || productCategory(product) === category)
       .filter((product: any) => {
         if (!needle) return true;
@@ -439,7 +454,7 @@ export default function MarketplaceCaptureProducts() {
         if (sortMode === "updated") return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
         return interestScore(b) - interestScore(a);
       });
-  }, [category, health, query, scopedProducts, sortMode, visualSearchResults]);
+  }, [category, health, productNameKeywords, query, scopedProducts, sortMode, visualSearchResults]);
 
   const filteredCaptures = useMemo(() => (captures.data ?? []).filter((capture: any) => platform === "all" || capture.platform === platform), [captures.data, platform]);
   const filteredBatches = useMemo(() => (batches.data ?? []).filter((batch: any) => platform === "all" || batch.platform === platform), [batches.data, platform]);
@@ -926,6 +941,28 @@ export default function MarketplaceCaptureProducts() {
                 <option value="updated">{copy.updated}</option>
               </select>
             </div>
+            <form
+              className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
+              onSubmit={event => {
+                event.preventDefault();
+                setProductNameKeywords(productNameKeywordsInput.trim());
+              }}
+            >
+              <label className="flex min-w-0 flex-col gap-1 text-xs font-medium text-slate-600">
+                <span>{copy.productNameKeywords}</span>
+                <input
+                  className="w-full rounded-md border bg-white px-3 py-2 text-sm font-normal text-slate-900"
+                  placeholder={copy.productNameKeywordsPlaceholder}
+                  value={productNameKeywordsInput}
+                  onChange={event => setProductNameKeywordsInput(event.target.value)}
+                  maxLength={500}
+                />
+              </label>
+              <Button type="submit" className="self-end">
+                <Search className="mr-2 h-4 w-4" />
+                {copy.searchKeywords}
+              </Button>
+            </form>
             <label className="mt-3 flex max-w-full flex-col gap-1 text-xs font-medium text-slate-600 sm:max-w-sm">
               <span>{copy.aiCategory}</span>
               <select

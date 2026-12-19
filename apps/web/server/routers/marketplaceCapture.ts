@@ -1051,6 +1051,7 @@ export const marketplaceCaptureRouter = router({
             .optional()
             .default("all"),
           query: z.string().trim().max(160).optional(),
+          nameKeywords: z.string().trim().max(500).optional(),
           category: z.string().trim().max(160).optional(),
           aiCategory: z.enum([...MARKETPLACE_PRODUCT_COMPLIANCE_CATEGORIES, "UNCLASSIFIED"] as const).optional(),
           sortMode: z
