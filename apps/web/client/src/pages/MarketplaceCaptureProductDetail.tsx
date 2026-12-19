@@ -63,6 +63,7 @@ import { useConfirm } from "@/components/ui/confirm/ConfirmProvider";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import { useTenantFeatureFlags } from "@/hooks/useTenantFeatureFlag";
 import { Selector } from "@astryxdesign/core/Selector";
+import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { Card } from "@astryxdesign/core/Card";
 import { Grid } from "@astryxdesign/core/Grid";
@@ -8325,25 +8326,14 @@ export default function MarketplaceCaptureProductDetail() {
         </span>
       </div>
       <div className="mt-4 grid gap-4">
-        <Selector
+        <RadioList
           label={isThaiLocale ? "แนวภาพและเอฟเฟกต์" : "Visual style and effects"}
           description={isThaiLocale
             ? "มีผลกับแนวเรื่อง, prompt ภาพแต่ละช็อต และ prompt วิดีโอ โดยปรับเฉพาะฉากและเอฟเฟกต์รอบสินค้า ไม่เปลี่ยนตัวสินค้า"
             : "Guides the story, each shot image prompt, and video prompt. It changes the scene and surrounding effects only; the product stays true to its reference."}
           value={autoReviewVisualStyle}
-          options={[
-            {
-              value: "auto",
-              label: isThaiLocale ? "อัตโนมัติ (แนวทางเดิม)" : "Auto (existing direction)",
-            },
-            ...MARKETPLACE_AUTO_REVIEW_VISUAL_STYLES.map(style => ({
-              value: style,
-              label: marketplaceAutoReviewVisualStyleLabel(
-                style,
-                isThaiLocale ? "th" : "en"
-              ),
-            })),
-          ]}
+          orientation="vertical"
+          size="sm"
           onChange={value => {
             if (
               value === "auto" ||
@@ -8352,7 +8342,38 @@ export default function MarketplaceCaptureProductDetail() {
               setAutoReviewVisualStyle(value as MarketplaceAutoReviewVisualStyle | "auto");
             }
           }}
-        />
+        >
+          <RadioListItem
+            value="auto"
+            label={isThaiLocale ? "อัตโนมัติ (แนวทางเดิม)" : "Auto (existing direction)"}
+            description={isThaiLocale ? "ใช้แนวทางภาพเดิมของระบบ" : "Use the existing image direction"}
+          />
+          {MARKETPLACE_AUTO_REVIEW_VISUAL_STYLES.map(style => (
+            <RadioListItem
+              key={style}
+              value={style}
+              label={marketplaceAutoReviewVisualStyleLabel(
+                style,
+                isThaiLocale ? "th" : "en"
+              )}
+              description={isThaiLocale
+                ? style === "supernatural"
+                  ? "ฉากเหนือจริง โดยคงตัวสินค้าเดิม"
+                  : style === "magic"
+                    ? "เอฟเฟกต์เวทมนตร์รอบฉาก โดยไม่แตะตัวสินค้า"
+                    : style === "futuristic"
+                      ? "บรรยากาศโลกอนาคตรอบฉาก โดยไม่เปลี่ยนสินค้า"
+                      : "กราฟิกหรือเอฟเฟกต์ช่วยอธิบายจากข้อมูลที่มี"
+                : style === "supernatural"
+                  ? "Surreal scene, with the product kept intact"
+                  : style === "magic"
+                    ? "Magical effects around the scene, not the product"
+                    : style === "futuristic"
+                      ? "Futuristic setting, with the product unchanged"
+                      : "Explanatory graphics grounded in supplied facts"}
+            />
+          ))}
+        </RadioList>
         {autoReviewContentMode === "visual_entertainment" ? (
           <Card variant="cyan" padding={3}>
             <VStack gap={3}>
