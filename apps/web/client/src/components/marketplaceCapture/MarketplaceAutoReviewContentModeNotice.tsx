@@ -6,6 +6,10 @@ import {
   MARKETPLACE_AUTO_REVIEW_EMOTIONS,
   type MarketplaceAutoReviewContentMode,
 } from "@shared/marketplaceAutoReview/emotionalDirection";
+import {
+  isMarketplaceAutoReviewVisualStyle,
+  marketplaceAutoReviewVisualStyleLabel,
+} from "@shared/marketplaceAutoReview/visualStyle";
 
 const CONTENT_MODE_COPY: Record<
   MarketplaceAutoReviewContentMode,
@@ -77,6 +81,7 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
   contentMode?: MarketplaceAutoReviewContentMode | null;
   tone?: string | null;
   storytellingStructure?: string | null;
+  visualStyle?: string | null;
   shotCount?: number | null;
   storyPlan?: {
     title?: string | null;
@@ -122,6 +127,9 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
   const structureLabel = structure
     ? (STORY_STRUCTURE_LABELS[structure] ?? structure.replaceAll("_", " "))
     : "";
+  const visualStyleLabel = isMarketplaceAutoReviewVisualStyle(props.visualStyle)
+    ? marketplaceAutoReviewVisualStyleLabel(props.visualStyle, "th")
+    : "อัตโนมัติ (แนวทางเดิมของระบบ)";
   const storyFormat = uniqueText([
     cleanText(creativeMetadata?.creativeFormat),
     cleanText(creativeMetadata?.visualEntertainmentFormat),
@@ -177,6 +185,11 @@ export function MarketplaceAutoReviewContentModeNotice(props: {
           {pacingAndMechanism ||
             "ระบบกำลังปรับจังหวะและโครงเรื่องให้เหมาะกับเนื้อหา"}
         </Text>
+        {props.visualStyle !== undefined ? (
+          <Text type="supporting" color="primary">
+            <strong>แนวภาพและเอฟเฟกต์ที่เลือก:</strong> {visualStyleLabel}
+          </Text>
+        ) : null}
         {props.tone !== undefined ? (
           <Text type="supporting">โทนที่เลือกตอนสร้าง: {toneLabel}</Text>
         ) : null}

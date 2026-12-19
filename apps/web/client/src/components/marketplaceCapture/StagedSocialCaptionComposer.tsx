@@ -552,6 +552,7 @@ export function StagedSocialCaptionComposer(props: {
           contentMode={contentMode}
           tone={props.state.reviewTone}
           storytellingStructure={props.state.storytellingStructure}
+          visualStyle={props.state.visualStyle}
           shotCount={props.state.shots.length}
           storyPlan={props.state.storyPlan}
         />

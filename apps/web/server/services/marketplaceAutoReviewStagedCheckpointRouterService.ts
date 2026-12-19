@@ -1767,6 +1767,9 @@ export async function getStagedAutoReviewCheckpointState(
     typeof anchors.storytellingStructure === "string"
       ? anchors.storytellingStructure
       : null;
+  const visualStyle = isMarketplaceAutoReviewVisualStyle(anchors.visualStyle)
+    ? anchors.visualStyle
+    : null;
   const languagePlan = requireStagedLanguagePlanFromMetadata(
     metadata as Record<string, any>
   );
@@ -2149,6 +2152,7 @@ export async function getStagedAutoReviewCheckpointState(
     generateVideo: base.generateVideo !== false,
     reviewTone,
     storytellingStructure,
+    visualStyle,
     planningArchitecture: metadata.planningArchitecture,
     planningArchitectureVersion: metadata.planningArchitectureVersion,
     humanApprovalPolicy: metadata.humanApprovalPolicy,

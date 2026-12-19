@@ -206,6 +206,7 @@ export type StagedReviewState = {
   generateVideo?: boolean;
   reviewTone?: string | null;
   storytellingStructure?: string | null;
+  visualStyle?: string | null;
   stateDigest: string;
   planRevision: number;
   planReview: { status: string; redraftCount?: number };
