@@ -159,7 +159,12 @@ describe("marketplace product visual index URL policy", () => {
         url: "/api/storage/files/marketplace/capture-2/main.webp",
       }],
       { userId: 1, tenantId: "tenant-1" },
-      { productId: "mp-2", productName: "Kids water bottle", platform: "tiktok_shop" },
+      {
+        productId: "mp-2",
+        productName: "Kids water bottle",
+        descriptionText: "Long product details. ".repeat(500),
+        platform: "tiktok_shop",
+      },
     );
 
     expect(result).toEqual({ attempted: 1, succeeded: 1, failed: 0 });
@@ -169,6 +174,9 @@ describe("marketplace product visual index URL policy", () => {
       tenantId: "tenant-1",
       type: "marketplace_image",
     }));
+    expect(
+      vi.mocked(indexImageEmbeddingBuffer).mock.calls[0]?.[0].metadata?.productDescription,
+    ).toHaveLength(1_000);
     expect(indexImageBuffer).not.toHaveBeenCalled();
   });
 });

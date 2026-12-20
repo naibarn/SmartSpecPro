@@ -1226,7 +1226,9 @@ export async function indexMarketplaceProductImagesForVisualSearch(
       platform: product.platform ?? undefined,
       imageKind: image.type,
       productName: product.productName ?? undefined,
-      productDescription: product.descriptionText ?? undefined,
+      productDescription: product.descriptionText
+        ? Array.from(product.descriptionText).slice(0, 1_000).join("")
+        : undefined,
       productCategory: product.productCategory ?? undefined,
       originalSourceUrl: image.originalSourceUrl ?? undefined,
     }).filter(([, value]) => value !== undefined)) as Record<string, string | number | boolean>;
