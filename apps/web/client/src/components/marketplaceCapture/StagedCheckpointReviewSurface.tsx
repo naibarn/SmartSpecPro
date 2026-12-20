@@ -662,13 +662,20 @@ export function StagedCheckpointReviewSurface(props: {
       } | null;
     };
   }) => {
-    if (!requireStateDigest()) return;
-    saveRenderSettingsMutation.mutate({
+    if (!requireStateDigest()) {
+      if (settings.productVideoOverlayChange) return Promise.reject(new Error("ยังไม่มีข้อมูลสถานะล่าสุด กรุณารีเฟรชแล้วลองใหม่"));
+      return;
+    }
+    const request = {
       runId,
       expectedStateDigest: stateDigest,
       idempotencyKey: uiIdempotencyKey("render-settings", runId),
       settings: settings as never,
-    });
+    };
+    if (settings.productVideoOverlayChange) {
+      return saveRenderSettingsMutation.mutateAsync(request).then(() => undefined);
+    }
+    saveRenderSettingsMutation.mutate(request);
   };
   const onUploadOverlayImage = async (file: {
     fileName: string;

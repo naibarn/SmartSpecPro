@@ -1317,7 +1317,7 @@ export function StagedCheckpointReviewPanel(props: {
       shotId: number;
       layout: ProductVideoOverlayLayout | null;
     };
-  }) => void;
+  }) => Promise<void> | void;
   onSubmitFinalRender?: (recheckDraft?: boolean) => void;
   /** Uploads an overlay image and resolves to its storage URL. */
   onUploadOverlayImage?: (file: {
@@ -2143,7 +2143,7 @@ export function StagedCheckpointReviewPanel(props: {
   const productVideoOverlays = finalRenderSettings?.productVideoOverlays ?? [];
   const saveProductVideoOverlay = (shotId: number, layout: ProductVideoOverlayLayout | null) => {
     if (!props.onSaveRenderSettings) return;
-    props.onSaveRenderSettings({ productVideoOverlayChange: { shotId, layout } });
+    return props.onSaveRenderSettings({ productVideoOverlayChange: { shotId, layout } });
   };
   const renderJobId = props.state?.finalRender?.jobId ?? null;
   const renderShotCount = props.state?.shots.length ?? 0;

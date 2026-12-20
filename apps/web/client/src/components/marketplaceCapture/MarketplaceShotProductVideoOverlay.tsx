@@ -17,13 +17,37 @@ export function MarketplaceShotProductVideoOverlay(props: {
   backgroundUrl?: string | null;
   videos: ProductVideo[];
   value?: ProductVideoOverlayLayout | null;
-  onSave: (layout: ProductVideoOverlayLayout | null) => void;
+  onSave: (layout: ProductVideoOverlayLayout | null) => Promise<void> | void;
 }) {
   const frameRef = useRef<HTMLElement>(null);
   const dragRef = useRef<{ pointerId: number; mode: "move" | "resize"; x: number; y: number; layout: ProductVideoOverlayLayout } | null>(null);
   const [draft, setDraft] = useState<ProductVideoOverlayLayout | null>(props.value ?? null);
-  useEffect(() => setDraft(props.value ?? null), [props.value]);
+  const draftRef = useRef<ProductVideoOverlayLayout | null>(props.value ?? null);
+  const saveSequenceRef = useRef(0);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  useEffect(() => {
+    const next = props.value ?? null;
+    draftRef.current = next;
+    setDraft(next);
+  }, [props.value]);
   const selectedVideo = props.videos.find(video => video.id === draft?.videoId);
+
+  function updateDraft(next: ProductVideoOverlayLayout | null) {
+    draftRef.current = next;
+    setDraft(next);
+    setSaveStatus("idle");
+  }
+
+  async function saveLayout(layout: ProductVideoOverlayLayout | null) {
+    const sequence = ++saveSequenceRef.current;
+    setSaveStatus("saving");
+    try {
+      await props.onSave(layout);
+      if (sequence === saveSequenceRef.current) setSaveStatus("saved");
+    } catch {
+      if (sequence === saveSequenceRef.current) setSaveStatus("failed");
+    }
+  }
 
   function onPointerDown(event: React.PointerEvent, mode: "move" | "resize") {
     if (!draft) return;
@@ -45,23 +69,23 @@ export function MarketplaceShotProductVideoOverlay(props: {
     drag.x = event.clientX;
     drag.y = event.clientY;
     drag.layout = next;
-    setDraft(next);
+    updateDraft(next);
   }
 
   function onPointerUp(event: React.PointerEvent) {
     if (!dragRef.current || dragRef.current.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    if (draft) props.onSave(draft);
   }
 
   function selectVideo(videoId: string) {
-    if (!videoId) { setDraft(null); props.onSave(null); return; }
+    if (!videoId) { updateDraft(null); return; }
     const next = props.value?.videoId === videoId
       ? props.value
       : { shotId: props.shotId, videoId, xPercent: 4, yPercent: 4, widthPercent: 36, heightPercent: 36 };
-    setDraft(next);
-    props.onSave(next);
+    updateDraft(next);
   }
+
+  const isDirty = JSON.stringify(draft) !== JSON.stringify(props.value ?? null);
 
   return (
     <section className="mt-3 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-3" aria-label={`วิดีโอสินค้าในช็อต ${props.shotId}`}>
@@ -98,14 +122,24 @@ export function MarketplaceShotProductVideoOverlay(props: {
             onChange={event => {
               const widthPercent = Number(event.target.value);
               const next = { ...draft, widthPercent, heightPercent: Math.min(100 - draft.yPercent, widthPercent) };
-              setDraft(next);
+              updateDraft(next);
             }}
-            onPointerUp={() => { if (draft) props.onSave(draft); }}
-            onTouchEnd={() => { if (draft) props.onSave(draft); }}
           />
         </label>
         </section>
       ) : null}
+      <section className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="rounded border border-sky-600 bg-sky-600 px-3 py-1.5 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={!isDirty || saveStatus === "saving"}
+          onClick={() => void saveLayout(draftRef.current)}
+        >
+          {saveStatus === "saving" ? "กำลังบันทึก…" : "บันทึกวิดีโอสินค้าช็อตนี้"}
+        </button>
+        {saveStatus === "saved" && !isDirty ? <p className="text-xs text-emerald-700" role="status">บันทึกแล้ว · พร้อมนำไป render</p> : null}
+        {saveStatus === "failed" ? <p className="text-xs text-red-700" role="status">บันทึกไม่สำเร็จ กรุณากดบันทึกอีกครั้ง</p> : null}
+      </section>
       {draft ? <button type="button" className="inline-flex items-center gap-1 text-xs text-red-700" onClick={() => selectVideo("")}><X className="h-3.5 w-3.5" /> เอาวิดีโอออกจากช็อตนี้</button> : null}
     </section>
   );
