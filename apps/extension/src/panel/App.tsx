@@ -488,8 +488,8 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.169";
-const EXTENSION_BUILD_LABEL = "2026-12-18";
+const EXTENSION_VERSION = "0.1.170";
+const EXTENSION_BUILD_LABEL = "2026-12-20";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
 const SMARTAIHUB_DRAG_MEDIA_MIME = "application/x-smartaihub-drag-media-id";
@@ -5305,7 +5305,7 @@ export default function App() {
       />
     );
   };
-  const productionMediaCard = (input: { label: string; url?: string | null; urls?: Array<string | null | undefined>; thumbnailUrl?: string | null; title: string; kind?: ProductionMediaKind }) => {
+  const productionMediaCard = (input: { label: string; url?: string | null; urls?: Array<string | null | undefined>; thumbnailUrl?: string | null; title: string; kind?: ProductionMediaKind; downloadLabel?: string }) => {
     const candidateUrls = (input.urls ?? [input.url])
       .map((candidate) => candidate?.trim() ?? "")
       .filter(Boolean)
@@ -5424,6 +5424,23 @@ export default function App() {
           />
         )}
         <span>{input.label}{dragFileEntry?.status === "loading" ? " · preparing" : dragFileEntry?.status === "ready" ? " · file ready" : ""}</span>
+        {input.downloadLabel ? (
+          <button
+            className="button production-media-download"
+            type="button"
+            draggable={false}
+            onClick={(event) => {
+              event.stopPropagation();
+              void run(() => downloadProductionMedia(dragRawUrl, input.title || input.label, kind));
+            }}
+            onDragStart={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+          >
+            {input.downloadLabel}
+          </button>
+        ) : null}
       </div>
     );
   };
@@ -6921,7 +6938,8 @@ export default function App() {
                 ) : null}
                 {(selectedAutoReviewProject.productVideos?.length ?? 0) > 0 ? (
                   <div className="production-review-references">
-                    <strong>Product videos · drag to another website</strong>
+                    <strong>Product videos · upload to Meta AI</strong>
+                    <div className="muted">Meta AI may reject videos dragged from an extension. Download each video, then choose it from Downloads in Meta AI.</div>
                     <div className="production-shot-assets">
                       {(selectedAutoReviewProject.productVideos ?? []).map((video) => productionMediaCard({
                         label: `${video.fileName} · ${(video.durationMs / 1000).toFixed(1)} sec`,
@@ -6929,6 +6947,7 @@ export default function App() {
                         urls: [video.url],
                         title: `auto-review-${selectedAutoReviewProject.id}-product-video-${video.id}`,
                         kind: "video",
+                        downloadLabel: "Download for Meta AI",
                       }))}
                     </div>
                   </div>
