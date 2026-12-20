@@ -225,8 +225,22 @@ export async function searchImagesByBuffer(params: {
         createdAt: match.metadata.createdAt,
       }));
   } catch (error) {
+    const providerError = error instanceof Error && error.name === "VectorProviderError"
+      ? error as Error & {
+          provider?: string;
+          code?: string;
+          classification?: string;
+        }
+      : undefined;
     console.warn("[vectorize-search] visual image search unavailable", {
       errorType: error instanceof Error ? error.name : "unknown",
+      ...(providerError
+        ? {
+            provider: providerError.provider,
+            providerCode: providerError.code,
+            classification: providerError.classification,
+          }
+        : {}),
     });
     throw new VisualImageSearchUnavailableError();
   }
