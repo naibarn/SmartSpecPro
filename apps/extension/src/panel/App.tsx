@@ -406,6 +406,14 @@ interface AutoReviewProjectDetail {
   productId: string;
   productName: string;
   productImageUrl: string | null;
+  productVideos?: Array<{
+    id: string;
+    fileName: string;
+    durationMs: number;
+    sizeBytes: number;
+    createdAt: string;
+    url: string;
+  }>;
   referenceImages: AutoReviewReferenceImage[];
   status: string;
   updatedAt: string;
@@ -480,7 +488,7 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.167";
+const EXTENSION_VERSION = "0.1.168";
 const EXTENSION_BUILD_LABEL = "2026-12-18";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
@@ -4769,6 +4777,11 @@ export default function App() {
   async function prepareAutoReviewProjectMediaFiles(project: AutoReviewProjectDetail) {
     const jobs: ProductionMediaPrepareJob[] = [
       { url: project.productImageUrl, title: `auto-review-${project.id}-product-reference` },
+      ...(project.productVideos ?? []).map((video) => ({
+        url: video.url,
+        title: `auto-review-${project.id}-product-video-${video.id}`,
+        kind: "video" as const,
+      })),
       ...project.referenceImages.map((image, index) => ({
         url: image.url,
         title: `auto-review-${project.id}-${image.role}-reference-${index + 1}`,
@@ -5324,7 +5337,9 @@ export default function App() {
     const dragRawUrl = input.url?.trim() || rawUrl;
     const dragUrl = resolveServerUrl(serverBaseUrl, dragRawUrl);
     const dragFileEntry = productionMediaFiles[dragUrl];
-    const displayUrl = previewEntry?.objectUrl || url;
+    const displayUrl = kind === "video"
+      ? dragFileEntry?.objectUrl || previewEntry?.objectUrl || url
+      : previewEntry?.objectUrl || url;
     const handleDragStart = (event: DragEvent<HTMLElement>) => {
       void prepareProductionMediaFile(dragRawUrl, input.title || input.label, kind);
       startProductionMediaDrag(event, {
@@ -5361,7 +5376,7 @@ export default function App() {
         title={dragFileEntry?.file ? `Drag this ${kind} as a file into an upload drop zone. Double-click to open.` : `Preparing ${kind} drag. Wait for file ready, or double-click to open.`}
       >
         {kind === "video" ? (
-          <div className="production-video-thumb">
+          <div className={`production-video-thumb${!displayThumbnailUrl ? " playable" : ""}`}>
             {displayThumbnailUrl ? (
               <img
                 src={displayThumbnailUrl}
@@ -5373,8 +5388,18 @@ export default function App() {
                   if (!thumbnailEntry) void prepareAuthenticatedMediaPreview(thumbnailRawUrl);
                 }}
               />
-            ) : null}
-            <span aria-hidden="true">▶</span>
+            ) : (
+              <video
+                src={displayUrl}
+                muted
+                controls
+                playsInline
+                preload="metadata"
+                draggable={false}
+                aria-label={input.title || input.label}
+              />
+            )}
+            {displayThumbnailUrl ? <span aria-hidden="true">▶</span> : null}
           </div>
         ) : kind === "audio" ? (
           <div className="production-audio-thumb" aria-label="Audio reference">🔊</div>
@@ -6891,6 +6916,20 @@ export default function App() {
                         urls: [selectedAutoReviewProject.productImageUrl],
                         title: `auto-review-${selectedAutoReviewProject.id}-product-image`,
                       }) : null}
+                    </div>
+                  </div>
+                ) : null}
+                {(selectedAutoReviewProject.productVideos?.length ?? 0) > 0 ? (
+                  <div className="production-review-references">
+                    <strong>Product videos · drag to another website</strong>
+                    <div className="production-shot-assets">
+                      {(selectedAutoReviewProject.productVideos ?? []).map((video) => productionMediaCard({
+                        label: `${video.fileName} · ${(video.durationMs / 1000).toFixed(1)} sec`,
+                        url: video.url,
+                        urls: [video.url],
+                        title: `auto-review-${selectedAutoReviewProject.id}-product-video-${video.id}`,
+                        kind: "video",
+                      }))}
                     </div>
                   </div>
                 ) : null}

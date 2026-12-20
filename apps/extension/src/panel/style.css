@@ -415,6 +415,18 @@ button, input, textarea, select {
   opacity: 0.72;
 }
 
+.production-video-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #0f172a;
+}
+
+.production-video-thumb.playable video {
+  position: relative;
+  inset: auto;
+}
+
 .production-video-thumb span {
   position: relative;
   z-index: 1;

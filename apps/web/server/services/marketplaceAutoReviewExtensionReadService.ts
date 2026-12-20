@@ -22,6 +22,7 @@ import {
 import { getStagedAutoReviewCheckpointState } from "./marketplaceAutoReviewStagedCheckpointRouterService";
 import { marketplaceMediaUrl } from "./marketplaceMediaUrl";
 import { marketplaceOwnerTenantScope } from "./marketplaceTenantScope";
+import { listMarketplaceProductVideos } from "./marketplaceProductVideoService";
 
 interface ExtensionAuth {
   userId: number;
@@ -294,6 +295,14 @@ export interface AutoReviewProjectDetail {
   productId: string;
   productName: string;
   productImageUrl: string | null;
+  productVideos: Array<{
+    id: string;
+    fileName: string;
+    durationMs: number;
+    sizeBytes: number;
+    createdAt: Date;
+    url: string;
+  }>;
   referenceImages: Array<{
     index: number;
     url: string;
@@ -337,6 +346,9 @@ export async function getMarketplaceAutoReviewProjectForExtension(
   const product = run.productId
     ? (await loadProductSummaries(db, auth, [run.productId])).get(run.productId)
     : undefined;
+  const productVideos = product && run.productId
+    ? await listMarketplaceProductVideos(run.productId, auth)
+    : [];
 
   const checkpointState = await getStagedAutoReviewCheckpointState(runId, {
     userId: auth.userId,
@@ -401,6 +413,7 @@ export async function getMarketplaceAutoReviewProjectForExtension(
         product?.productName ??
         (run.productId ? "" : "ไม่มีสินค้า · Visual Entertainment"),
       productImageUrl,
+      productVideos,
       referenceImages,
       status: run.status,
       updatedAt: run.updatedAt,
