@@ -113,6 +113,7 @@ export type GenerateMarketplaceSocialPostImageInput = {
   };
   onProviderTaskCreated?: (taskId: string) => Promise<void>;
   repairInstruction?: string;
+  adCopyOverride?: MarketplaceSocialPostAdCopy;
   sources: Array<{
     label: string;
     imageUrl: string;
@@ -928,7 +929,7 @@ export async function generateMarketplaceSocialPostImage(
   }
 
   try {
-    const adCopy = buildMarketplaceSocialPostAdCopy(input);
+    const adCopy = input.adCopyOverride ?? buildMarketplaceSocialPostAdCopy(input);
     await reportVariantProgress({
       request: input,
       progress: 10,

@@ -142,6 +142,19 @@ export function StagedSocialCaptionComposer(props: {
   const [repairInstructions, setRepairInstructions] = useState<
     Partial<Record<SocialImageVariant, string>>
   >({});
+  const [editedAdCopy, setEditedAdCopy] = useState<
+    Partial<
+      Record<
+        SocialImageVariant,
+        {
+          headline: string;
+          supporting: string;
+          points: string[];
+          cta: string;
+        }
+      >
+    >
+  >({});
   const [selectedAspectRatio, setSelectedAspectRatio] =
     useState<SocialPostAspectRatio>("4:5");
   const hasChosenAspectRatio = useRef(false);
@@ -440,6 +453,17 @@ export function StagedSocialCaptionComposer(props: {
     replaceCompletedVariants?: boolean;
     reviewExistingImages?: boolean;
     repairInstructions?: Partial<Record<SocialImageVariant, string>>;
+    adCopyOverrides?: Partial<
+      Record<
+        SocialImageVariant,
+        {
+          headline: string;
+          supporting: string;
+          points: string[];
+          cta: string;
+        }
+      >
+    >;
   }) => {
     const imageSet = options?.imageSet ?? "social_post";
     const modelId = options?.modelId ?? selectedImageModel;
@@ -468,6 +492,9 @@ export function StagedSocialCaptionComposer(props: {
         : {}),
       ...(options?.repairInstructions
         ? { repairInstructions: options.repairInstructions }
+        : {}),
+      ...(options?.adCopyOverrides
+        ? { adCopyOverrides: options.adCopyOverrides }
         : {}),
       variants: options?.variants ?? [
         "caption_source",
@@ -881,12 +908,77 @@ export function StagedSocialCaptionComposer(props: {
                             />
                             {image.adCopy ? (
                               <VStack gap={1}>
-                                <Text type="supporting" color="primary">ข้อความบนภาพ: {image.adCopy.headline}</Text>
-                                <Text type="supporting" color="secondary">{image.adCopy.supporting}</Text>
+                                <TextArea
+                                  label="หัวข้อบนภาพ"
+                                  value={editedAdCopy[variant.key]?.headline ?? image.adCopy.headline}
+                                  onChange={value => setEditedAdCopy(current => ({
+                                    ...current,
+                                    [variant.key]: {
+                                      headline: value,
+                                      supporting: current[variant.key]?.supporting ?? image.adCopy!.supporting,
+                                      points: current[variant.key]?.points ?? image.adCopy!.points,
+                                      cta: current[variant.key]?.cta ?? image.adCopy!.cta,
+                                    },
+                                  }))}
+                                  rows={2}
+                                  maxLength={160}
+                                  width="100%"
+                                />
+                                <TextArea
+                                  label="ข้อความรองบนภาพ"
+                                  value={editedAdCopy[variant.key]?.supporting ?? image.adCopy.supporting}
+                                  onChange={value => setEditedAdCopy(current => ({
+                                    ...current,
+                                    [variant.key]: {
+                                      headline: current[variant.key]?.headline ?? image.adCopy!.headline,
+                                      supporting: value,
+                                      points: current[variant.key]?.points ?? image.adCopy!.points,
+                                      cta: current[variant.key]?.cta ?? image.adCopy!.cta,
+                                    },
+                                  }))}
+                                  rows={2}
+                                  maxLength={240}
+                                  width="100%"
+                                />
                                 {image.adCopy.points.map((point: string, index: number) => (
-                                  <Text key={`${variant.key}-ad-copy-${index}`} type="supporting" color="secondary">· {point}</Text>
+                                  <TextArea
+                                    key={`${variant.key}-ad-copy-${index}`}
+                                    label={`รายละเอียดบนภาพ ${index + 1}`}
+                                    value={editedAdCopy[variant.key]?.points[index] ?? point}
+                                    onChange={value => setEditedAdCopy(current => {
+                                      const points = [...(current[variant.key]?.points ?? image.adCopy!.points)];
+                                      points[index] = value;
+                                      return {
+                                        ...current,
+                                        [variant.key]: {
+                                          headline: current[variant.key]?.headline ?? image.adCopy!.headline,
+                                          supporting: current[variant.key]?.supporting ?? image.adCopy!.supporting,
+                                          points,
+                                          cta: current[variant.key]?.cta ?? image.adCopy!.cta,
+                                        },
+                                      };
+                                    })}
+                                    rows={2}
+                                    maxLength={180}
+                                    width="100%"
+                                  />
                                 ))}
-                                <Text type="supporting" color="secondary">{image.adCopy.cta}</Text>
+                                <TextArea
+                                  label="ข้อความปิดท้ายบนภาพ"
+                                  value={editedAdCopy[variant.key]?.cta ?? image.adCopy.cta}
+                                  onChange={value => setEditedAdCopy(current => ({
+                                    ...current,
+                                    [variant.key]: {
+                                      headline: current[variant.key]?.headline ?? image.adCopy!.headline,
+                                      supporting: current[variant.key]?.supporting ?? image.adCopy!.supporting,
+                                      points: current[variant.key]?.points ?? image.adCopy!.points,
+                                      cta: value,
+                                    },
+                                  }))}
+                                  rows={2}
+                                  maxLength={120}
+                                  width="100%"
+                                />
                               </VStack>
                             ) : null}
                             <Button
@@ -957,6 +1049,9 @@ export function StagedSocialCaptionComposer(props: {
                                   replaceCompletedVariants: true,
                                   repairInstructions: {
                                     [variant.key]: repairInstructions[variant.key] ?? "",
+                                  },
+                                  adCopyOverrides: {
+                                    [variant.key]: editedAdCopy[variant.key] ?? image.adCopy,
                                   },
                                 })
                               }

@@ -167,6 +167,23 @@ export const marketplaceAutoReviewWorkerInputSchema = z.discriminatedUnion(
         modelId: z.string().trim().min(1).max(200),
         aspectRatio: z.enum(["1:1", "3:4", "4:5", "9:16"]),
         reviewExistingImages: z.boolean().optional(),
+        adCopyOverrides: z
+          .record(
+            z.enum([
+              "caption_source",
+              "character_reference",
+              "product_reference",
+            ]),
+            z
+              .object({
+                headline: z.string().trim().max(160),
+                supporting: z.string().trim().max(240),
+                points: z.array(z.string().trim().max(180)).max(3),
+                cta: z.string().trim().max(120),
+              })
+              .strict()
+          )
+          .optional(),
         variants: z
           .array(
             z.enum([
@@ -778,6 +795,7 @@ export async function executeMarketplaceAutoReviewWorkerJob(input: {
         modelId: input.job.modelId,
         aspectRatio: input.job.aspectRatio,
         reviewExistingImages: input.job.reviewExistingImages,
+        adCopyOverrides: input.job.adCopyOverrides,
         variants: input.job.variants,
         auth,
         runtime: { publicUrl: runtime.publicUrl },

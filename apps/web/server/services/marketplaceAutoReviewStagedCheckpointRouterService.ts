@@ -3281,6 +3281,12 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
   variants: MarketplaceSocialImageVariant[];
   replaceCompletedVariants?: boolean;
   repairInstructions?: Partial<Record<MarketplaceSocialImageVariant, string>>;
+  adCopyOverrides?: Partial<Record<MarketplaceSocialImageVariant, {
+    headline: string;
+    supporting: string;
+    points: string[];
+    cta: string;
+  }>>;
   auth: StagedCheckpointAuth;
   runtime?: StagedCheckpointRuntime;
   workerExecution?: boolean;
@@ -3603,6 +3609,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           repairRequested: input.replaceCompletedVariants === true,
           reviewRequested: input.reviewExistingImages === true,
           repairInstruction: repairInstruction || undefined,
+          adCopyOverride: input.adCopyOverrides?.[variant] ?? previousVariantState.adCopyOverride,
           lastRepairStatus: undefined,
           lastRepairErrorCode: undefined,
           sourceLabel: lockedContext.sources[variant].label,
@@ -3654,6 +3661,9 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             requestIdempotencyKey: input.requestIdempotencyKey,
             ...(input.reviewExistingImages === true
               ? { reviewExistingImages: true }
+              : {}),
+            ...(input.adCopyOverrides
+              ? { adCopyOverrides: input.adCopyOverrides }
               : {}),
             modelId: input.modelId,
             aspectRatio: input.aspectRatio,
@@ -3983,6 +3993,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
         repairInstruction: stagedTextOrEmpty(
           previousVariant.repairInstruction
         ).slice(0, 500),
+        adCopyOverride: input.adCopyOverrides?.[variant] ?? previousVariant.adCopyOverride,
         sources: context.sources[variant].references,
         onProgress: async progress => {
           const variantProgress = Math.max(

@@ -2873,6 +2873,21 @@ export const marketplaceCaptureRouter = router({
               z.string().trim().max(500)
             )
             .optional(),
+          adCopyOverrides: z
+            .record(
+              z.enum([
+                "caption_source",
+                "character_reference",
+                "product_reference",
+              ]),
+              z.object({
+                headline: z.string().trim().max(160),
+                supporting: z.string().trim().max(240),
+                points: z.array(z.string().trim().max(180)).max(3),
+                cta: z.string().trim().max(120),
+              }).strict()
+            )
+            .optional(),
           variants: z
             .array(
               z.enum([
