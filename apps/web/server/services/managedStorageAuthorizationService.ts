@@ -12,6 +12,7 @@ import {
   marketplaceCaptureAssets,
   marketplaceProductGroupShares,
   marketplaceProductImages,
+  marketplaceProductVideos,
   marketplaceProducts,
   mediaAssets,
   workerArtifacts,
@@ -192,6 +193,31 @@ export async function canReadManagedStorageKey(
       )
       .limit(1);
     return Boolean(sharedProductImage);
+  }
+
+  if (normalizedKey.startsWith("marketplace-product-videos/")) {
+    const [ownedProductVideo] = await db
+      .select({ id: marketplaceProductVideos.id })
+      .from(marketplaceProductVideos)
+      .innerJoin(
+        marketplaceProducts,
+        eq(marketplaceProducts.id, marketplaceProductVideos.productId),
+      )
+      .where(and(
+        eq(marketplaceProductVideos.storageKey, normalizedKey),
+        eq(marketplaceProductVideos.userId, viewer.userId),
+        or(
+          eq(marketplaceProductVideos.tenantId, viewer.tenantId),
+          sql`${marketplaceProductVideos.tenantId} IS NULL`,
+        ),
+        eq(marketplaceProducts.userId, viewer.userId),
+        or(
+          eq(marketplaceProducts.tenantId, viewer.tenantId),
+          sql`${marketplaceProducts.tenantId} IS NULL`,
+        ),
+      ))
+      .limit(1);
+    return Boolean(ownedProductVideo);
   }
 
   // Auto Review images, manual uploads, storyboard frames, and HyperFrames
