@@ -41,7 +41,17 @@
                   "minimum": 0,
                   "maximum": 1
                 },
-                "evidence": { "type": "string", "maxLength": 240 }
+                "evidence": { "type": "string", "maxLength": 240 },
+                "attribute_scores": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["face_identity", "hairstyle", "clothing_color"],
+                  "properties": {
+                    "face_identity": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "hairstyle": { "type": "number", "minimum": 0, "maximum": 1 },
+                    "clothing_color": { "type": "number", "minimum": 0, "maximum": 1 }
+                  }
+                }
               }
             }
           }

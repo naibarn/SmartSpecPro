@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyMarketplaceFocusedAttributeScores,
   composeMarketplaceAutoReviewVideoPrompt,
   isMarketplaceAutoReviewVideoPromptComplete,
   orderMarketplaceSpeakerLabelsByReference,
@@ -97,6 +98,61 @@ describe("Marketplace Auto Review video prompt identity and consistency", () => 
         speakerReferences: 2,
       })
     ).toBe(false);
+  });
+
+  it("weights face identity above hairstyle and clothing in the focused fallback", () => {
+    const result = applyMarketplaceFocusedAttributeScores({
+      speakers: [{
+        speaker_label: "Nanny",
+        candidates: [{
+          person_id: "person-1",
+          identity_confidence: 0.98,
+          evidence: "Similar face shape and hairstyle; clothing differs.",
+          attribute_scores: {
+            face_identity: 0.9,
+            hairstyle: 0.8,
+            clothing_color: 0.2,
+          },
+        }],
+      }],
+    });
+
+    expect(result.speakers[0]?.candidates[0]?.identity_confidence).toBeCloseTo(0.855);
+  });
+
+  it("rejects a candidate when facial identity is weak even if hair and clothes match", () => {
+    const result = applyMarketplaceFocusedAttributeScores({
+      speakers: [{
+        speaker_label: "Nida",
+        candidates: [{
+          person_id: "person-2",
+          identity_confidence: 0.99,
+          evidence: "Hair and clothing look similar, but the face differs.",
+          attribute_scores: {
+            face_identity: 0.6,
+            hairstyle: 1,
+            clothing_color: 1,
+          },
+        }],
+      }],
+    });
+
+    expect(result.speakers[0]?.candidates[0]?.identity_confidence).toBe(0);
+  });
+
+  it("rejects focused fallback candidates that omit attribute scores", () => {
+    const result = applyMarketplaceFocusedAttributeScores({
+      speakers: [{
+        speaker_label: "Nanny",
+        candidates: [{
+          person_id: "person-1",
+          identity_confidence: 0.99,
+          evidence: "No structured visual assessment returned.",
+        }],
+      }],
+    });
+
+    expect(result.speakers[0]?.candidates[0]?.identity_confidence).toBe(0);
   });
 
   it("keeps portrait comparison order stable when dialogue turn order changes", () => {

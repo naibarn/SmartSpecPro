@@ -64,6 +64,14 @@ Compare that portrait only with the detected people in the approved shot image.
   supplied cast portrait and a detected person. Do not use the meaning, tone,
   order, or emotional content of a line, character role, or image position as
   evidence that a person is the speaker.
+- In the focused comparison pass, score face identity, hairstyle, and clothing
+  color separately. Face identity is the primary evidence; hairstyle is
+  secondary; clothing color is supporting evidence only because outfits can
+  change. A clothing match must never compensate for a face mismatch.
+- Give each attribute a relative score from 0 to 1: 1 means a clear visible
+  match, 0.5 means partial or uncertain evidence, and 0 means a visible
+  mismatch or no usable evidence. Do not treat these scores as calibrated
+  probabilities. Briefly explain the strongest matching and conflicting cues.
 - A still image cannot establish who is actively speaking. This mode maps a
   dialogue identity to the matching cast portrait, not lip movement to a line.
 - Do not match a speaker without exactly one supplied portrait reference. Do
@@ -71,4 +79,7 @@ Compare that portrait only with the detected people in the approved shot image.
   ambiguous. Return no candidates for that speaker so the user can choose
   manually.
 - Return candidate person IDs only from the detected people list and preserve
-  the response schema above.
+  the response schema above. In focused comparison, include an
+  `attribute_scores` object with `face_identity`, `hairstyle`, and
+  `clothing_color` for each candidate. Abstain if face identity is not clear,
+  even if hair or clothing appears similar.

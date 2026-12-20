@@ -299,6 +299,44 @@ export function shouldRunFocusedMarketplaceSpeakerAttribution(input: {
   );
 }
 
+/** Apply attribute scores before the existing strict one-to-one confidence gate. */
+export function applyMarketplaceFocusedAttributeScores<T extends {
+  speakers: Array<{
+    speaker_label: string;
+    candidates: Array<{
+      person_id: string;
+      identity_confidence: number;
+      evidence: string;
+      attribute_scores?: {
+        face_identity: number;
+        hairstyle: number;
+        clothing_color: number;
+      };
+    }>;
+  }>;
+}>(output: T): T {
+  return {
+    ...output,
+    speakers: output.speakers.map(speaker => ({
+      ...speaker,
+      candidates: speaker.candidates.map(candidate => {
+        const attributes = candidate.attribute_scores;
+        if (!attributes || attributes.face_identity < 0.82) {
+          return { ...candidate, identity_confidence: 0 };
+        }
+        const attributeScore =
+          attributes.face_identity * 0.85 +
+          attributes.hairstyle * 0.1 +
+          attributes.clothing_color * 0.05;
+        return {
+          ...candidate,
+          identity_confidence: Math.min(candidate.identity_confidence, attributeScore),
+        };
+      }),
+    })) as T["speakers"],
+  };
+}
+
 const marketplaceSpeakerAttributionSchema = z
   .object({
     speakers: z
@@ -313,6 +351,14 @@ const marketplaceSpeakerAttributionSchema = z
                     person_id: z.string().trim().min(1).max(64),
                     identity_confidence: z.number().min(0).max(1),
                     evidence: z.string().max(240),
+                    attribute_scores: z
+                      .object({
+                        face_identity: z.number().min(0).max(1),
+                        hairstyle: z.number().min(0).max(1),
+                        clothing_color: z.number().min(0).max(1),
+                      })
+                      .strict()
+                      .optional(),
                   })
                   .strict()
               )
@@ -512,7 +558,7 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
       z.infer<typeof marketplaceSpeakerAttributionSchema>
     >({
       model: model.modelId,
-      systemPrompt: `${loadSpeakerVisualAttributionSkill()}\n\nACTIVE MODE: marketplace_cast_portrait. Follow the Marketplace cast portrait mode rules. Each supplied speaker label is explicitly paired with its labeled portrait. The label and portrait list is ordered by the stable cast reference list, not by dialogue turn order. Use visual face/appearance identity only to link each portrait to one detected person in the current frame. Never assign by list order, dialogue order, sentence meaning, gaze, mouth pose, or screen position. Do not infer which person is actively speaking from a still frame. Abstain if any speaker does not have one clear visual match.${input.identityFocused ? "\n\nFOCUSED SECOND PASS: This request is made only because the first conservative comparison was ambiguous. Compare each portrait against both detected people as separate identity comparisons. Prioritize stable face structure and visible identity details (face outline, eyes, nose, brows, hairline, and distinctive marks); treat clothing, pose, gender presentation, screen position, and dialogue order as weak or non-identity clues. Do not force a one-to-one answer: abstain if the portrait does not clearly resemble one detected face." : ""}\n\nSTRICT RESPONSE CONTRACT: Return one JSON object only: {"speakers":[{"speaker_label":"exact supplied label","candidates":[{"person_id":"exact supplied detected-person ID","identity_confidence":0.0,"evidence":"short visual identity reason"}]}]}. Include each supplied speaker label once. Return no candidate when uncertain.`,
+      systemPrompt: `${loadSpeakerVisualAttributionSkill()}\n\nACTIVE MODE: marketplace_cast_portrait. Follow the Marketplace cast portrait mode rules. Each supplied speaker label is explicitly paired with its labeled portrait. The label and portrait list is ordered by the stable cast reference list, not by dialogue turn order. Use visual face/appearance identity only to link each portrait to one detected person in the current frame. Never assign by list order, dialogue order, sentence meaning, gaze, mouth pose, or screen position. Do not infer which person is actively speaking from a still frame. Abstain if any speaker does not have one clear visual match.${input.identityFocused ? "\n\nFOCUSED SECOND PASS: This request is made only because the first conservative comparison was ambiguous. Compare each portrait against both detected people as separate identity comparisons. Score face_identity, hairstyle, and clothing_color independently from 0 to 1. Weight face identity as primary evidence (85%), hairstyle as secondary evidence (10%), and clothing color as weak supporting evidence only (5%). Face score below 0.82 means abstain for that candidate; hairstyle or clothing must never compensate for a face mismatch. Briefly explain matching and conflicting visual cues. Do not use pose, gender presentation, screen position, or dialogue order as identity evidence. Do not force a one-to-one answer." : ""}\n\nSTRICT RESPONSE CONTRACT: Return one JSON object only: {"speakers":[{"speaker_label":"exact supplied label","candidates":[{"person_id":"exact supplied detected-person ID","identity_confidence":0.0,"evidence":"short visual identity reason"${input.identityFocused ? ",\"attribute_scores\":{\"face_identity\":0.0,\"hairstyle\":0.0,\"clothing_color\":0.0}" : ""}}]}]}. Include each supplied speaker label once. Return no candidate when uncertain.`,
       userPromptText: JSON.stringify({
         mode: "marketplace_cast_portrait",
         matching_priority: input.identityFocused
@@ -535,8 +581,9 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
             source_hash: reference!.sourceHash ?? null,
           image_index: index + 2,
         })),
-        output_instructions:
-          "Use each exact speaker_label from speaker_labels, and return only person_id values from detected_people. The speaker_labels and cast_portrait_references lists use stable cast order for bookkeeping only; this order has no relationship to detected-person order or identity. Compare every portrait with every visible person and score the complete one-to-one assignment jointly. Return at least the best two plausible person candidates for each speaker when evidence permits, even if one appears stronger; this lets the caller reject ambiguous global assignments. When portrait and person visibly conflict, lower the score or abstain. A person may map to at most one speaker. Identity must be supported by visual similarity between that speaker's labeled cast portrait and the detected person.",
+        output_instructions: input.identityFocused
+          ? "Use each exact speaker_label from speaker_labels, and return only person_id values from detected_people. Compare every portrait with every visible person. For every candidate, return attribute_scores.face_identity, attribute_scores.hairstyle, and attribute_scores.clothing_color, each from 0 to 1, plus concise evidence mentioning matching and conflicting cues. Score only visible evidence; if a region is occluded or too small, use 0.5 for uncertain. Face identity is 85% of the assessment, hairstyle 10%, clothing color 5%. Do not let hair or clothing raise a candidate with face_identity below 0.82. Return at most the best two plausible candidates per speaker; abstain where face identity is unclear. A person may map to at most one speaker."
+          : "Use each exact speaker_label from speaker_labels, and return only person_id values from detected_people. The speaker_labels and cast_portrait_references lists use stable cast order for bookkeeping only; this order has no relationship to detected-person order or identity. Compare every portrait with every visible person and score the complete one-to-one assignment jointly. Return at least the best two plausible person candidates for each speaker when evidence permits, even if one appears stronger; this lets the caller reject ambiguous global assignments. When portrait and person visibly conflict, lower the score or abstain. A person may map to at most one speaker. Identity must be supported by visual similarity between that speaker's labeled cast portrait and the detected person.",
       }),
       hasVision: true,
       images,
@@ -599,10 +646,13 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
       },
     };
   }
+  const scoredOutput = input.identityFocused
+    ? applyMarketplaceFocusedAttributeScores(outcome.data)
+    : outcome.data;
   const suggestions = selectHighConfidenceVerticalDramaSpeakerSuggestions({
     speakers: speakers.map(speakerLabel => ({ speakerLabel })),
     people: input.people,
-    output: outcome.data,
+    output: scoredOutput,
   });
   const bindings = Object.fromEntries(
     suggestions.map(suggestion => [suggestion.speakerLabel, suggestion.personId])

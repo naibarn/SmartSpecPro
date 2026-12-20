@@ -2,15 +2,16 @@
   "name": "vertical_drama_speaker_visual_attribution",
   "display_name": "Vertical Drama Speaker Visual Attribution",
   "display_name_th": "จับคู่ผู้พูดกับคนในภาพละครแนวตั้ง",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Match detected people to dialogue identities using episode appearance profiles or labeled Marketplace cast portraits.",
   "description_th": "จับคู่คนที่ตรวจพบกับตัวตนผู้พูดจากโปรไฟล์ตัวละครหรือภาพอ้างอิงนักแสดงที่ระบุชื่อ",
-  "entry_prompt": "Compare detected people with episode appearance profiles or labeled Marketplace cast portraits. Use exact dialogue speaker labels, visual identity evidence only, and abstain when ambiguous. Do not infer active speech.",
+  "entry_prompt": "Compare detected people with episode appearance profiles or labeled Marketplace cast portraits. In focused Marketplace comparison, score face identity, hairstyle, and clothing color separately, prioritize face identity, and abstain when unclear. Use exact dialogue speaker labels and do not infer active speech.",
   "output_schema": "schemas/output.schema.json",
   "capabilities": [
     "json_handoff",
     "episode_profile_matching",
     "marketplace_cast_portrait_matching",
+    "attribute_level_face_hair_clothing_scoring",
     "speaker_character_identity_matching",
     "abstain_when_uncertain"
   ],
