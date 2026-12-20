@@ -20,7 +20,13 @@ import {
 import { marketplaceConfirmProductSchema, parseReviewCount, parseSoldCount, productReferenceCategorySchema, type LocalInsightType, type MarketplacePlatform } from "@shared/marketplaceCapture";
 import { createMarketplaceId, getMarketplaceCaptureForUser } from "./marketplaceCaptureService";
 import { searchImages, searchImagesByBuffer } from "./vectorize-search";
-import { indexImage, indexImageBuffer } from "./vectorize-indexing";
+import {
+  indexImage,
+  indexImageBuffer,
+  indexImageEmbedding,
+  indexImageEmbeddingBuffer,
+} from "./vectorize-indexing";
+import { isMarketplaceImageEmbeddingEnabled } from "./marketplaceImageEmbeddingSettings";
 import { storageReadBuffer } from "../storage";
 import { getAppRuntimeConfig } from "./appRuntimeConfig";
 import { marketplaceAssetMediaUrl, marketplaceMediaUrl } from "./marketplaceMediaUrl";
@@ -1206,6 +1212,7 @@ export async function indexMarketplaceProductImagesForVisualSearch(
     ? true
     : image.resolvedUrl && isSafeMarketplaceImageIndexUrl(image.resolvedUrl, allowedHosts));
   if (indexableImages.length === 0) return { attempted: 0, succeeded: 0, failed: 0 };
+  const useNativeImageEmbedding = await isMarketplaceImageEmbeddingEnabled();
 
   const results = await Promise.allSettled(indexableImages.map(async (image) => {
     const id = image.captureAssetId
@@ -1229,7 +1236,8 @@ export async function indexMarketplaceProductImagesForVisualSearch(
       if (!storageKey) throw new Error("managed_marketplace_image_asset_not_found");
       const imageBuffer = await storageReadBuffer(storageKey);
       if (!imageBuffer) throw new Error("managed_marketplace_image_storage_read_failed");
-      return indexImageBuffer({
+      const index = useNativeImageEmbedding ? indexImageEmbeddingBuffer : indexImageBuffer;
+      return index({
         id,
         imageBuffer,
         imageUrl: image.resolvedUrl,
@@ -1240,7 +1248,8 @@ export async function indexMarketplaceProductImagesForVisualSearch(
       });
     }
 
-    return indexImage({
+    const index = useNativeImageEmbedding ? indexImageEmbedding : indexImage;
+    return index({
       id,
       imageUrl: image.resolvedUrl,
       tenantId,

@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
+import { Switch as AstryxSwitch } from "@astryxdesign/core/Switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
@@ -1710,6 +1711,8 @@ export default function AdminSettings() {
     marketplaceImageIndexAllowedHosts,
     setMarketplaceImageIndexAllowedHosts,
   ] = useState("");
+  const [marketplaceImageEmbeddingEnabled, setMarketplaceImageEmbeddingEnabled] =
+    useState(false);
   const { data: aiSettings, refetch: refetchAi } =
     trpc.systemSettings.getSettingsByCategory.useQuery(
       { category: "ai" as any },
@@ -1791,6 +1794,12 @@ export default function AdminSettings() {
       (s: any) => s.key === "image_index_allowed_hosts"
     );
     setMarketplaceImageIndexAllowedHosts(allowedHostsSetting?.value ?? "");
+    const imageEmbeddingSetting = marketplaceCaptureSettings?.find(
+      (s: any) => s.key === "image_embedding_enabled"
+    );
+    setMarketplaceImageEmbeddingEnabled(
+      imageEmbeddingSetting?.value === "true"
+    );
   }, [marketplaceCaptureSettings]);
 
   const resolvedAiSummaryModel = pickEnabledModelId({
@@ -7013,6 +7022,28 @@ export default function AdminSettings() {
                   description="Configure visual product search and image indexing safety."
                   bodyClassName="p-6 space-y-6"
                 >
+                  <AstryxSwitch
+                    label="Use native image embeddings"
+                    description="Embed product pixels with Cloudflare Workers AI EmbeddingGemma 2. Marketplace image search uses this mode when enabled; existing images must be re-indexed before they can be found in this mode."
+                    value={marketplaceImageEmbeddingEnabled}
+                    labelPosition="start"
+                    labelSpacing="spread"
+                    isDisabled={updateMarketplaceCaptureSettingMutation.isPending}
+                    onChange={checked => {
+                      const previousValue = marketplaceImageEmbeddingEnabled;
+                      setMarketplaceImageEmbeddingEnabled(checked);
+                      updateMarketplaceCaptureSettingMutation.mutate(
+                        {
+                          category: "marketplace_capture" as any,
+                          key: "image_embedding_enabled",
+                          value: checked ? "true" : "false",
+                          description:
+                            "Use native multimodal image embeddings for Marketplace Capture search and indexing",
+                        },
+                        { onError: () => setMarketplaceImageEmbeddingEnabled(previousValue) }
+                      );
+                    }}
+                  />
                   <div className="space-y-2">
                     <Label htmlFor="marketplace-image-index-hosts">
                       Image index allowed hosts

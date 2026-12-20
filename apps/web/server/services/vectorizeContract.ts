@@ -32,6 +32,18 @@ export function vectorizeNamespaceForTenant(tenantId: string): string {
   return namespace;
 }
 
+/**
+ * Isolated namespace for native visual embeddings. These vectors share the
+ * media index dimensions with text vectors but belong to another model space.
+ */
+export function vectorizeVisualImageNamespaceForTenant(tenantId: string): string {
+  const normalized = typeof tenantId === "string" ? tenantId.trim() : "";
+  if (!normalized)
+    throw new VectorizeContractError("VECTORIZE_TENANT_REQUIRED");
+  const digest = createHash("sha256").update(normalized).digest("hex");
+  return `visual:${digest.slice(0, 56)}`;
+}
+
 export function deterministicVectorId(params: {
   vectorIndex: string;
   namespace: string;
@@ -223,8 +235,10 @@ export function validateVectorizeEntry(entry: {
     (!entry.namespace.trim() ||
       entry.namespace !== entry.namespace.trim() ||
       utf8ByteLength(entry.namespace) > VECTORIZE_MAX_NAMESPACE_BYTES ||
-      entry.namespace !==
-        vectorizeNamespaceForTenant(String(entry.metadata.tenantId || "")))
+      !isTenantVectorizeNamespace(
+        entry.namespace,
+        String(entry.metadata.tenantId || ""),
+      ))
   ) {
     throw new VectorizeContractError("VECTORIZE_NAMESPACE_INVALID");
   }
@@ -255,6 +269,11 @@ export function validateVectorizeEntries(
     throw new VectorizeContractError("VECTORIZE_UPLOAD_TOO_LARGE");
 }
 
+function isTenantVectorizeNamespace(namespace: string, tenantId: string): boolean {
+  return namespace === vectorizeNamespaceForTenant(tenantId)
+    || namespace === vectorizeVisualImageNamespaceForTenant(tenantId);
+}
+
 export function validateVectorizeQuery(params: {
   vector: readonly number[];
   topK: number;
@@ -272,8 +291,7 @@ export function validateVectorizeQuery(params: {
   if (
     params.namespace !== undefined &&
     params.filter?.tenantId !== undefined &&
-    params.namespace !==
-      vectorizeNamespaceForTenant(String(params.filter.tenantId))
+    !isTenantVectorizeNamespace(params.namespace, String(params.filter.tenantId))
   ) {
     throw new VectorizeContractError("VECTORIZE_NAMESPACE_INVALID");
   }

@@ -6,9 +6,15 @@ import { getDb } from "../db";
 import { createControlPlaneJob } from "./jobControlPlaneGateway";
 import { mirrorMarketplaceImageCandidates } from "./marketplaceAssetService";
 import { marketplaceOwnerTenantScope } from "./marketplaceTenantScope";
+import {
+  MARKETPLACE_CAPTURE_IMAGE_MIRROR_CONTRACT_VERSION,
+  MARKETPLACE_CAPTURE_IMAGE_MIRROR_JOB_TYPE,
+} from "./marketplaceCaptureImageMirrorJobContract";
 
-export const MARKETPLACE_CAPTURE_IMAGE_MIRROR_JOB_TYPE = "marketplace_capture.image_mirror";
-export const MARKETPLACE_CAPTURE_IMAGE_MIRROR_CONTRACT_VERSION = "feature-186-v1";
+export {
+  MARKETPLACE_CAPTURE_IMAGE_MIRROR_CONTRACT_VERSION,
+  MARKETPLACE_CAPTURE_IMAGE_MIRROR_JOB_TYPE,
+};
 
 export const marketplaceCaptureImageMirrorInputSchema = z.object({
   captureId: z.string().trim().min(4).max(80),

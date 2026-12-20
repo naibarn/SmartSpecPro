@@ -17,6 +17,13 @@ vi.mock("../services/vectorize", () => ({
   generateImageDescriptionFromBuffer: vi
     .fn()
     .mockResolvedValue("query image description"),
+  generateImageEmbeddingFromBuffer: vi
+    .fn()
+    .mockResolvedValue(Array.from({ length: 768 }, () => 0.2)),
+}));
+
+vi.mock("../services/marketplaceImageEmbeddingSettings", () => ({
+  isMarketplaceImageEmbeddingEnabled: vi.fn().mockResolvedValue(false),
 }));
 
 vi.mock("../services/vectorProvider", () => ({
@@ -278,6 +285,37 @@ describe("Search Endpoints", () => {
         limit: 10,
         scope: "marketplace",
       })).rejects.toBeInstanceOf(VisualImageSearchUnavailableError);
+    });
+
+    it("queries the isolated visual namespace with a native image embedding when enabled", async () => {
+      mockQuery.mockResolvedValueOnce([]);
+      const { isMarketplaceImageEmbeddingEnabled } = await import(
+        "../services/marketplaceImageEmbeddingSettings"
+      );
+      const { generateImageEmbeddingFromBuffer, generateImageDescriptionFromBuffer } =
+        await import("../services/vectorize");
+      const { dispatchVectorOperation } = await import("../services/vectorProvider");
+      vi.mocked(isMarketplaceImageEmbeddingEnabled).mockResolvedValueOnce(true);
+
+      await searchImagesByBuffer({
+        imageBuffer: Buffer.from([0xff, 0xd8, 0xff]),
+        tenantId: "t1",
+        limit: 10,
+        scope: "marketplace",
+      });
+
+      const { vectorizeVisualImageNamespaceForTenant } = await import(
+        "../services/vectorizeContract"
+      );
+      expect(generateImageEmbeddingFromBuffer).toHaveBeenCalledOnce();
+      expect(generateImageDescriptionFromBuffer).not.toHaveBeenCalled();
+      expect(vi.mocked(dispatchVectorOperation)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          operation: "search",
+          namespace: vectorizeVisualImageNamespaceForTenant("t1"),
+          filter: { tenantId: "t1", type: "marketplace_image" },
+        })
+      );
     });
   });
 });

@@ -10,6 +10,7 @@ import { getEffectiveVectorProviderConfig } from "./vectorProvider";
 import sharp from "sharp";
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5";
+const MULTIMODAL_IMAGE_EMBEDDING_MODEL = "@cf/google/embeddinggemma-2";
 const SPEC229_DENSE_EVAL_MODEL = "@cf/baai/bge-m3";
 const VISION_MODEL = "@cf/qwen/qwen3.8-27b";
 const CHUNK_SIZE = 2000; // ~500 tokens
@@ -162,6 +163,79 @@ export async function generateImageDescriptionFromBuffer(
   return describeImageForMatching(imageBuffer,
     tenantId,
     "For product matching, describe the visible product itself: package shape, dominant colors, container type, label text or brand if readable, and product type. Ignore people, rooms, counters, and other background details. If the product is small, focus on its visible packaging. Use one concise sentence.");
+}
+
+/** Generate a native multimodal image embedding for visual similarity search. */
+export async function generateImageEmbeddingFromBuffer(
+  imageBuffer: Buffer | Uint8Array,
+  tenantId?: string,
+): Promise<number[]> {
+  if (!imageBuffer.byteLength) throw new Error("Image embedding input is empty");
+  const jpeg = await sharp(Buffer.from(imageBuffer), {
+    animated: false,
+    limitInputPixels: 40_000_000,
+  })
+    .rotate()
+    .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+    .jpeg({ quality: 90 })
+    .toBuffer();
+  const imageDataUrl = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+  const credentials = await getWorkersAiCredentials(tenantId);
+  const response = await fetch(
+    getWorkersAiUrl(MULTIMODAL_IMAGE_EMBEDDING_MODEL, credentials.accountId),
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${credentials.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messages: [[{
+          role: "user",
+          content: [{
+            type: "image_url",
+            image_url: { url: imageDataUrl },
+          }],
+        }]],
+        dimensions: VECTORIZE_EMBEDDING_DIMENSIONS,
+      }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `Workers AI image embedding failed: ${response.status} ${response.statusText}`,
+    );
+  }
+  const data = await response.json() as {
+    result?: { data?: Array<{ embedding?: unknown }> };
+    success?: boolean;
+  };
+  const embedding = data.result?.data?.[0]?.embedding;
+  if (
+    data.success === false
+    || !Array.isArray(embedding)
+    || embedding.length !== VECTORIZE_EMBEDDING_DIMENSIONS
+    || embedding.some(value => typeof value !== "number" || !Number.isFinite(value))
+  ) {
+    throw new Error(
+      `Workers AI image embedding returned an invalid ${VECTORIZE_EMBEDDING_DIMENSIONS}-dimensional vector`,
+    );
+  }
+  return embedding as number[];
+}
+
+export async function generateImageEmbeddingFromUrl(
+  imageUrl: string,
+  tenantId?: string,
+): Promise<number[]> {
+  const response = await fetch(imageUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch image: ${response.status}`);
+  }
+  return generateImageEmbeddingFromBuffer(
+    new Uint8Array(await response.arrayBuffer()),
+    tenantId,
+  );
 }
 
 async function describeImageForMatching(

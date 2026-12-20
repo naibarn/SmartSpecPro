@@ -7,6 +7,8 @@
 import {
   generateEmbedding,
   chunkDocument,
+  generateImageEmbeddingFromBuffer,
+  generateImageEmbeddingFromUrl,
   generateImageDescription,
   generateImageDescriptionFromBuffer,
 } from "./vectorize";
@@ -19,6 +21,7 @@ import {
 import {
   toVectorizeSafeId,
   vectorizeNamespaceForTenant,
+  vectorizeVisualImageNamespaceForTenant,
 } from "./vectorizeContract";
 
 const BATCH_SIZE = 1000;
@@ -143,6 +146,78 @@ export async function indexImageBuffer(params: {
     type: params.type,
     metadata: params.metadata,
   });
+}
+
+export async function indexImageEmbeddingBuffer(params: {
+  id: string;
+  imageBuffer: Buffer | Uint8Array;
+  imageUrl: string;
+  tenantId: string;
+  filename: string;
+  type?: string;
+  metadata?: Record<string, string | number | boolean | undefined>;
+}): Promise<VectorizeMutationEvidence> {
+  const embedding = await generateImageEmbeddingFromBuffer(
+    params.imageBuffer,
+    params.tenantId,
+  );
+  return writeNativeImageEmbedding(params, embedding);
+}
+
+export async function indexImageEmbedding(params: {
+  id: string;
+  imageUrl: string;
+  tenantId: string;
+  filename: string;
+  type?: string;
+  metadata?: Record<string, string | number | boolean | undefined>;
+}): Promise<VectorizeMutationEvidence> {
+  const embedding = await generateImageEmbeddingFromUrl(
+    params.imageUrl,
+    params.tenantId,
+  );
+  return writeNativeImageEmbedding(params, embedding);
+}
+
+async function writeNativeImageEmbedding(
+  params: {
+    id: string;
+    imageUrl: string;
+    tenantId: string;
+    filename: string;
+    type?: string;
+    metadata?: Record<string, string | number | boolean | undefined>;
+  },
+  embedding: number[],
+): Promise<VectorizeMutationEvidence> {
+  const providerConfig = await getEffectiveVectorProviderConfig({
+    tenantId: params.tenantId,
+  });
+  const indexName = resolveMediaIndex(providerConfig);
+  const namespace = vectorizeVisualImageNamespaceForTenant(params.tenantId);
+  const result = await dispatchVectorOperation({
+    operation: "index",
+    indexName,
+    vectors: [{
+      id: toVectorizeSafeId(params.id),
+      values: embedding,
+      namespace,
+      metadata: {
+        ...params.metadata,
+        tenantId: params.tenantId,
+        type: params.type ?? "image",
+        sourceId: params.id,
+        createdAt: Date.now(),
+        title: params.filename,
+        sourceUrl: params.imageUrl,
+      },
+    }],
+    providerConfig,
+  });
+  return {
+    mutationIds: "mutationId" in result && result.mutationId ? [result.mutationId] : [],
+    vectorCount: 1,
+  };
 }
 
 async function indexImageDescription(params: {

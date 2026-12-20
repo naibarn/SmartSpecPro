@@ -7,6 +7,7 @@
 import {
   generateEmbedding,
   generateImageDescriptionFromBuffer,
+  generateImageEmbeddingFromBuffer,
 } from "./vectorize";
 import {
   dispatchVectorOperation,
@@ -14,7 +15,11 @@ import {
   type VectorSearchMatch,
   type VectorProviderConfig,
 } from "./vectorProvider";
-import { vectorizeNamespaceForTenant } from "./vectorizeContract";
+import {
+  vectorizeNamespaceForTenant,
+  vectorizeVisualImageNamespaceForTenant,
+} from "./vectorizeContract";
+import { isMarketplaceImageEmbeddingEnabled } from "./marketplaceImageEmbeddingSettings";
 
 const MIN_RELEVANCE_SCORE = 0.5;
 const MAX_VECTORIZE_SEARCH_TOP_K = 50;
@@ -176,8 +181,8 @@ export async function searchImages(params: {
 }
 
 /**
- * Search images by uploading a query image. The query image is described by the
- * existing vision model, embedded as text, then matched against the image index.
+ * Search images by uploading a query image. Marketplace searches can use native
+ * image embeddings; library and legacy searches keep the caption-text path.
  */
 export async function searchImagesByBuffer(params: {
   imageBuffer: Buffer | Uint8Array;
@@ -188,16 +193,21 @@ export async function searchImagesByBuffer(params: {
   if (!params.imageBuffer?.byteLength) return [];
 
   try {
-    const description = await generateImageDescriptionFromBuffer(
-      params.imageBuffer,
-      params.tenantId,
-    );
-    const queryEmbedding = await generateEmbedding(description, params.tenantId);
+    const useNativeImageEmbedding = params.scope === "marketplace"
+      && await isMarketplaceImageEmbeddingEnabled();
+    const queryEmbedding = useNativeImageEmbedding
+      ? await generateImageEmbeddingFromBuffer(params.imageBuffer, params.tenantId)
+      : await generateEmbedding(
+          await generateImageDescriptionFromBuffer(params.imageBuffer, params.tenantId),
+          params.tenantId,
+        );
     const providerConfig = await getEffectiveVectorProviderConfig({
       tenantId: params.tenantId,
     });
     const indexName = resolveMediaIndex(providerConfig);
-    const namespace = vectorizeNamespaceForTenant(params.tenantId);
+    const namespace = useNativeImageEmbedding
+      ? vectorizeVisualImageNamespaceForTenant(params.tenantId)
+      : vectorizeNamespaceForTenant(params.tenantId);
 
     const filter: Record<string, string> = { tenantId: params.tenantId };
     if (params.scope === "marketplace") filter.type = "marketplace_image";

@@ -5,6 +5,7 @@ import {
   validateVectorizeProjectionContract,
   validateVectorizeQuery,
   vectorizeNamespaceForTenant,
+  vectorizeVisualImageNamespaceForTenant,
 } from "../vectorizeContract";
 
 describe("Vectorize projection contract", () => {
@@ -24,6 +25,25 @@ describe("Vectorize projection contract", () => {
       deterministicVectorId({ ...identity })
     );
     expect(deterministicVectorId(identity)).toMatch(/^v:[a-f0-9]{56}$/);
+  });
+
+  it("isolates native image embeddings from the text embedding namespace", () => {
+    const visualNamespace = vectorizeVisualImageNamespaceForTenant("tenant-1");
+    expect(visualNamespace).toMatch(/^visual:[a-f0-9]{56}$/);
+    expect(visualNamespace).not.toBe(vectorizeNamespaceForTenant("tenant-1"));
+    expect(vectorizeVisualImageNamespaceForTenant("tenant-1")).toBe(visualNamespace);
+    expect(() => validateVectorizeEntry({
+      id: "visual-vector",
+      values: Array.from({ length: 768 }, () => 0.1),
+      namespace: visualNamespace,
+      metadata: { tenantId: "tenant-1" },
+    })).not.toThrow();
+    expect(() => validateVectorizeQuery({
+      vector: Array.from({ length: 768 }, () => 0.1),
+      topK: 5,
+      namespace: visualNamespace,
+      filter: { tenantId: "tenant-1" },
+    })).not.toThrow();
   });
 
   it("rejects incomplete or cross-tenant projection contracts", () => {
