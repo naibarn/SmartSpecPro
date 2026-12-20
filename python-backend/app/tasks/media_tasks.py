@@ -4650,7 +4650,8 @@ async def _recover_unclaimed_pending_image_tasks_async(
     status check for that existing provider task and must never create a new
     generation request.
     """
-    cutoff = datetime.now(timezone.utc) - timedelta(seconds=10)
+    now = datetime.now(timezone.utc)
+    cutoff = now - timedelta(seconds=10)
     async with AsyncSessionLocal() as db:
         user_query = (
             select(MediaTask.user_id)
@@ -4669,6 +4670,28 @@ async def _recover_unclaimed_pending_image_tasks_async(
             user_query = user_query.where(MediaTask.user_id > after_user_id)
         result = await db.execute(user_query)
         user_ids = list(result.scalars().all())
+
+        # A retry claim is committed before its delayed dispatch is enqueued.
+        # If that message is lost, the ordinary unclaimed-row sweep cannot see
+        # it. Re-arm only claims whose persisted retry deadline has elapsed.
+        retry_claim_result = await db.execute(
+            text(
+                "SELECT id::text, user_id, celery_task_id FROM media_tasks "
+                "WHERE media_type = 'image' AND status = 'pending' "
+                "AND task_id IS NULL AND celery_task_id LIKE :claim_prefix "
+                "AND result_data #>> '{polling,state}' = 'retry_scheduled' "
+                "AND NULLIF(result_data #>> '{polling,next_retry_at}', '') "
+                "  IS NOT NULL "
+                "AND (result_data #>> '{polling,next_retry_at}')::timestamptz <= :now "
+                "ORDER BY (result_data #>> '{polling,next_retry_at}')::timestamptz "
+                "ASC LIMIT 100"
+            ),
+            {
+                "claim_prefix": f"{KIE_IMAGE_RETRY_CLAIM_PREFIX}%",
+                "now": now,
+            },
+        )
+        due_retry_claims = retry_claim_result.fetchall()
 
         # Provider-backed tasks can outlive the worker job that submitted
         # them. In particular, a rejected first poll dispatch leaves the
@@ -4701,6 +4724,24 @@ async def _recover_unclaimed_pending_image_tasks_async(
         dispatch_result = await _dispatch_pending_image_tasks_async(user_id)
         dispatched += len(dispatch_result["dispatched_task_ids"])
         dispatch_failures += int(dispatch_result.get("failed_count", 0))
+
+    retry_claims_recovered = 0
+    for task_id, user_id, retry_claim in due_retry_claims:
+        try:
+            retry_result = await _release_kie_image_retry_claim_and_dispatch_async(
+                str(task_id), user_id, retry_claim
+            )
+            if retry_result.get("status") != "noop":
+                retry_claims_recovered += 1
+                dispatched += len(retry_result.get("dispatched_task_ids", []))
+                dispatch_failures += int(retry_result.get("failed_count", 0))
+        except Exception as exc:
+            dispatch_failures += 1
+            logger.warning(
+                "orphaned_kie_image_retry_dispatch_failed",
+                task_id=str(task_id),
+                error_type=type(exc).__name__,
+            )
 
     orphan_polls_dispatched = 0
     orphan_polls_skipped = 0
@@ -4807,6 +4848,7 @@ async def _recover_unclaimed_pending_image_tasks_async(
         "users_checked": len(user_ids),
         "dispatched": dispatched,
         "dispatch_failures": dispatch_failures,
+        "retry_claims_recovered": retry_claims_recovered,
         "next_after_user_id": user_ids[-1] if len(user_ids) == 50 else None,
     }
     if provider_tasks:

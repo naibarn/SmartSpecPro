@@ -253,6 +253,7 @@ async def test_unclaimed_image_recovery_uses_cursor_to_continue_past_first_user_
         "users_checked": 50,
         "dispatched": 50,
         "dispatch_failures": 0,
+        "retry_claims_recovered": 0,
         "next_after_user_id": 60,
     }
     # Recovery now executes a second bounded query for provider polls; assert
@@ -261,6 +262,44 @@ async def test_unclaimed_image_recovery_uses_cursor_to_continue_past_first_user_
     assert "user_id_1" in compiled.params
     assert compiled.params["user_id_1"] == 10
     assert "user_id >" in str(compiled).lower()
+
+
+@pytest.mark.asyncio
+async def test_unclaimed_image_recovery_releases_due_kie_retry_claims():
+    from app.tasks.media_tasks import _recover_unclaimed_pending_image_tasks_async
+
+    empty_users = _result(rows=[])
+    due_retries = MagicMock()
+    due_retries.fetchall.return_value = [("task-retry", 7, "kr:retry-claim")]
+    no_provider_tasks = _result(rows=[])
+    session = AsyncMock()
+    session.__aenter__ = AsyncMock(return_value=session)
+    session.__aexit__ = AsyncMock(return_value=False)
+    session.execute = AsyncMock(
+        side_effect=[empty_users, due_retries, no_provider_tasks]
+    )
+    session.commit = AsyncMock()
+    release_retry = AsyncMock(
+        return_value={
+            "status": "dispatched",
+            "dispatched_task_ids": ["task-retry"],
+            "failed_count": 0,
+        }
+    )
+
+    with patch("app.tasks.media_tasks.AsyncSessionLocal", return_value=session), patch(
+        "app.tasks.media_tasks._release_kie_image_retry_claim_and_dispatch_async",
+        release_retry,
+    ):
+        result = await _recover_unclaimed_pending_image_tasks_async()
+
+    release_retry.assert_awaited_once_with("task-retry", 7, "kr:retry-claim")
+    assert result["retry_claims_recovered"] == 1
+    assert result["dispatched"] == 1
+    assert result["dispatch_failures"] == 0
+    retry_query = session.execute.await_args_list[1].args[0]
+    assert "next_retry_at" in str(retry_query)
+    assert session.execute.await_args_list[1].args[1]["claim_prefix"] == "kr:%"
 
 
 def test_recovery_only_requeues_unclaimed_images_during_hard_cutover():
