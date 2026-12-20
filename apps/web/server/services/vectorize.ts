@@ -7,10 +7,10 @@
 
 import { VECTORIZE_EMBEDDING_DIMENSIONS } from "./vectorizeContract";
 import { getEffectiveVectorProviderConfig } from "./vectorProvider";
+import { getMarketplaceImageEmbeddingSettings } from "./marketplaceImageEmbeddingSettings";
 import sharp from "sharp";
 
 const EMBEDDING_MODEL = "@cf/baai/bge-base-en-v1.5";
-const MULTIMODAL_IMAGE_EMBEDDING_MODEL = "@cf/google/embeddinggemma-2";
 const SPEC229_DENSE_EVAL_MODEL = "@cf/baai/bge-m3";
 const VISION_MODEL = "@cf/qwen/qwen3.8-27b";
 const CHUNK_SIZE = 2000; // ~500 tokens
@@ -27,15 +27,18 @@ async function getWorkersAiCredentials(tenantId?: string): Promise<WorkersAiCred
   const envAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim()
     || process.env.CF_ACCOUNT_ID?.trim();
   const envApiKey = process.env.CLOUDFLARE_AI_API_KEY?.trim();
-  if (envAccountId && envApiKey) {
-    return { accountId: envAccountId, apiKey: envApiKey };
+  let config: Awaited<ReturnType<typeof getEffectiveVectorProviderConfig>> = {};
+  try {
+    config = await getEffectiveVectorProviderConfig(
+      tenantId ? { tenantId } : undefined,
+    );
+  } catch (error) {
+    if (!envAccountId || !envApiKey) throw error;
   }
-
-  const config = await getEffectiveVectorProviderConfig(
-    tenantId ? { tenantId } : undefined,
-  );
-  const accountId = envAccountId || config.vectorizeAccountId?.trim();
-  const apiKey = envApiKey || config.vectorizeApiToken?.trim();
+  const accountId = config.vectorizeAccountId?.trim() || envAccountId;
+  // Admin Vector Database settings are authoritative for both Vectorize and
+  // Workers AI. Environment credentials remain a bootstrap fallback.
+  const apiKey = config.vectorizeApiToken?.trim() || envApiKey;
   if (!accountId) throw new Error("CLOUDFLARE_ACCOUNT_ID not set");
   if (!apiKey) throw new Error("CLOUDFLARE_AI_API_KEY not set");
   return { accountId, apiKey };
@@ -61,6 +64,40 @@ export function chunkDocument(text: string): string[] {
  */
 export async function generateEmbedding(text: string, tenantId?: string): Promise<number[]> {
   return generateEmbeddingForProfile(text, EMBEDDING_MODEL, VECTORIZE_EMBEDDING_DIMENSIONS, tenantId);
+}
+
+/** Generate text in the same multimodal space used by Marketplace image search. */
+export async function generateMarketplaceTextEmbedding(
+  text: string,
+  tenantId?: string,
+): Promise<number[]> {
+  const settings = await getMarketplaceImageEmbeddingSettings(tenantId);
+  const credentials = await getWorkersAiCredentials(tenantId);
+  const response = await fetch(getWorkersAiUrl(settings.model, credentials.accountId), {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${credentials.apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ input: [text], dimensions: VECTORIZE_EMBEDDING_DIMENSIONS }),
+  });
+  if (!response.ok) {
+    throw new Error(`Workers AI text embedding failed: ${response.status} ${response.statusText}`);
+  }
+  const data = await response.json() as {
+    result?: { data?: Array<{ embedding?: unknown }> };
+    success?: boolean;
+  };
+  const embedding = data.result?.data?.[0]?.embedding;
+  if (
+    data.success === false
+    || !Array.isArray(embedding)
+    || embedding.length !== VECTORIZE_EMBEDDING_DIMENSIONS
+    || embedding.some(value => typeof value !== "number" || !Number.isFinite(value))
+  ) {
+    throw new Error(`Workers AI text embedding returned an invalid ${VECTORIZE_EMBEDDING_DIMENSIONS}-dimensional vector`);
+  }
+  return embedding as number[];
 }
 
 /**
@@ -170,6 +207,7 @@ export async function generateImageEmbeddingFromBuffer(
   imageBuffer: Buffer | Uint8Array,
   tenantId?: string,
 ): Promise<number[]> {
+  const settings = await getMarketplaceImageEmbeddingSettings(tenantId);
   if (!imageBuffer.byteLength) throw new Error("Image embedding input is empty");
   const jpeg = await sharp(Buffer.from(imageBuffer), {
     animated: false,
@@ -182,7 +220,7 @@ export async function generateImageEmbeddingFromBuffer(
   const imageDataUrl = `data:image/jpeg;base64,${jpeg.toString("base64")}`;
   const credentials = await getWorkersAiCredentials(tenantId);
   const response = await fetch(
-    getWorkersAiUrl(MULTIMODAL_IMAGE_EMBEDDING_MODEL, credentials.accountId),
+    getWorkersAiUrl(settings.model, credentials.accountId),
     {
       method: "POST",
       headers: {

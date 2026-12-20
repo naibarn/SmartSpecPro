@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import sharp from "sharp";
-import { generateImageEmbeddingFromBuffer } from "../vectorize";
+import { getEffectiveVectorProviderConfig } from "../vectorProvider";
+import {
+  generateImageEmbeddingFromBuffer,
+  generateMarketplaceTextEmbedding,
+} from "../vectorize";
+
+vi.mock("../vectorProvider", () => ({
+  getEffectiveVectorProviderConfig: vi.fn().mockResolvedValue({}),
+}));
 
 describe("native marketplace image embeddings", () => {
   afterEach(() => {
@@ -39,6 +47,67 @@ describe("native marketplace image embeddings", () => {
     expect(request.messages[0][0].content[0]).toMatchObject({
       type: "image_url",
       image_url: { url: expect.stringMatching(/^data:image\/jpeg;base64,/) },
+    });
+  });
+
+  it("uses the saved Vector Database token for Workers AI when configured", async () => {
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "env-account");
+    vi.stubEnv("CLOUDFLARE_AI_API_KEY", "env-token");
+    vi.mocked(getEffectiveVectorProviderConfig).mockResolvedValue({
+      vectorizeAccountId: "saved-account",
+      vectorizeApiToken: "saved-token",
+    });
+    const imageBuffer = await sharp({
+      create: {
+        width: 1,
+        height: 1,
+        channels: 3,
+        background: { r: 250, g: 245, b: 230 },
+      },
+    }).png().toBuffer();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({
+        success: true,
+        result: { data: [{ embedding: Array.from({ length: 768 }, () => 0.1) }] },
+      }), { status: 200 }),
+    );
+
+    await generateImageEmbeddingFromBuffer(imageBuffer, "tenant-1");
+
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "https://api.cloudflare.com/client/v4/accounts/saved-account/ai/run/@cf/google/embeddinggemma-2",
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: "Bearer saved-token" }),
+      }),
+    );
+  });
+
+  it("embeds marketplace text with the same configured multimodal model", async () => {
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "test-account");
+    vi.stubEnv("CLOUDFLARE_AI_API_KEY", "test-token");
+    vi.mocked(getEffectiveVectorProviderConfig).mockResolvedValue({
+      marketplaceImageEmbeddingEnabled: true,
+      marketplaceImageEmbeddingModel: "@cf/google/embeddinggemma-2",
+    });
+    const embedding = Array.from({ length: 768 }, () => 0.12);
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({
+        success: true,
+        result: { data: [{ embedding }] },
+      }), { status: 200 }),
+    );
+
+    await expect(generateMarketplaceTextEmbedding("แก้วน้ำสำหรับเด็ก", "tenant-1"))
+      .resolves.toEqual(embedding);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.cloudflare.com/client/v4/accounts/test-account/ai/run/@cf/google/embeddinggemma-2",
+      expect.objectContaining({ method: "POST" }),
+    );
+    const request = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(request).toMatchObject({
+      input: ["แก้วน้ำสำหรับเด็ก"],
+      dimensions: 768,
     });
   });
 

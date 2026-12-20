@@ -6,6 +6,7 @@
  */
 import {
   generateEmbedding,
+  generateMarketplaceTextEmbedding,
   generateImageDescriptionFromBuffer,
   generateImageEmbeddingFromBuffer,
 } from "./vectorize";
@@ -139,12 +140,18 @@ export async function searchImages(params: {
   if (!params.query) return [];
 
   try {
-    const queryEmbedding = await generateEmbedding(params.query, params.tenantId);
+    const useNativeMarketplaceEmbedding = params.scope === "marketplace"
+      && await isMarketplaceImageEmbeddingEnabled(params.tenantId);
+    const queryEmbedding = useNativeMarketplaceEmbedding
+      ? await generateMarketplaceTextEmbedding(params.query, params.tenantId)
+      : await generateEmbedding(params.query, params.tenantId);
     const providerConfig = await getEffectiveVectorProviderConfig({
       tenantId: params.tenantId,
     });
     const indexName = resolveMediaIndex(providerConfig);
-    const namespace = vectorizeNamespaceForTenant(params.tenantId);
+    const namespace = useNativeMarketplaceEmbedding
+      ? vectorizeVisualImageNamespaceForTenant(params.tenantId)
+      : vectorizeNamespaceForTenant(params.tenantId);
 
     const filter: Record<string, string> = { tenantId: params.tenantId };
     if (params.scope === "marketplace") filter.type = "marketplace_image";
@@ -194,7 +201,7 @@ export async function searchImagesByBuffer(params: {
 
   try {
     const useNativeImageEmbedding = params.scope === "marketplace"
-      && await isMarketplaceImageEmbeddingEnabled();
+      && await isMarketplaceImageEmbeddingEnabled(params.tenantId);
     const queryEmbedding = useNativeImageEmbedding
       ? await generateImageEmbeddingFromBuffer(params.imageBuffer, params.tenantId)
       : await generateEmbedding(

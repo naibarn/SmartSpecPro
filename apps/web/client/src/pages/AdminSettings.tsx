@@ -1711,8 +1711,6 @@ export default function AdminSettings() {
     marketplaceImageIndexAllowedHosts,
     setMarketplaceImageIndexAllowedHosts,
   ] = useState("");
-  const [marketplaceImageEmbeddingEnabled, setMarketplaceImageEmbeddingEnabled] =
-    useState(false);
   const { data: aiSettings, refetch: refetchAi } =
     trpc.systemSettings.getSettingsByCategory.useQuery(
       { category: "ai" as any },
@@ -1794,12 +1792,6 @@ export default function AdminSettings() {
       (s: any) => s.key === "image_index_allowed_hosts"
     );
     setMarketplaceImageIndexAllowedHosts(allowedHostsSetting?.value ?? "");
-    const imageEmbeddingSetting = marketplaceCaptureSettings?.find(
-      (s: any) => s.key === "image_embedding_enabled"
-    );
-    setMarketplaceImageEmbeddingEnabled(
-      imageEmbeddingSetting?.value === "true"
-    );
   }, [marketplaceCaptureSettings]);
 
   const resolvedAiSummaryModel = pickEnabledModelId({
@@ -1826,6 +1818,8 @@ export default function AdminSettings() {
     vectorizeKnowledgeIndexName: "",
     vectorizeMediaIndexName: "",
     vectorizeAgentMemoryIndexName: "",
+    marketplaceImageEmbeddingEnabled: false,
+    marketplaceImageEmbeddingModel: "@cf/google/embeddinggemma-2",
   });
   const [showPgvectorPassword, setShowPgvectorPassword] = useState(false);
   const [showOpenaiApiKey, setShowOpenaiApiKey] = useState(false);
@@ -2134,6 +2128,11 @@ export default function AdminSettings() {
         vectorizeMediaIndexName: vectorDbSettings.vectorizeMediaIndexName || "",
         vectorizeAgentMemoryIndexName:
           vectorDbSettings.vectorizeAgentMemoryIndexName || "",
+        marketplaceImageEmbeddingEnabled:
+          vectorDbSettings.marketplaceImageEmbeddingEnabled === true,
+        marketplaceImageEmbeddingModel:
+          vectorDbSettings.marketplaceImageEmbeddingModel ||
+          "@cf/google/embeddinggemma-2",
       }));
       setPgvectorPasswordConfigured(
         !!vectorDbSettings.pgvectorPasswordConfigured
@@ -7022,28 +7021,6 @@ export default function AdminSettings() {
                   description="Configure visual product search and image indexing safety."
                   bodyClassName="p-6 space-y-6"
                 >
-                  <AstryxSwitch
-                    label="Use native image embeddings"
-                    description="Embed product pixels with Cloudflare Workers AI EmbeddingGemma 2. Marketplace image search uses this mode when enabled; existing images must be re-indexed before they can be found in this mode."
-                    value={marketplaceImageEmbeddingEnabled}
-                    labelPosition="start"
-                    labelSpacing="spread"
-                    isDisabled={updateMarketplaceCaptureSettingMutation.isPending}
-                    onChange={checked => {
-                      const previousValue = marketplaceImageEmbeddingEnabled;
-                      setMarketplaceImageEmbeddingEnabled(checked);
-                      updateMarketplaceCaptureSettingMutation.mutate(
-                        {
-                          category: "marketplace_capture" as any,
-                          key: "image_embedding_enabled",
-                          value: checked ? "true" : "false",
-                          description:
-                            "Use native multimodal image embeddings for Marketplace Capture search and indexing",
-                        },
-                        { onError: () => setMarketplaceImageEmbeddingEnabled(previousValue) }
-                      );
-                    }}
-                  />
                   <div className="space-y-2">
                     <Label htmlFor="marketplace-image-index-hosts">
                       Image index allowed hosts
@@ -7764,7 +7741,7 @@ export default function AdminSettings() {
                       htmlFor="embeddingModel"
                       className="text-base font-semibold"
                     >
-                      Embedding Model
+                      Text Embedding Model
                     </Label>
                     <Select
                       value={vectorDbForm.embeddingModel}
@@ -7833,6 +7810,58 @@ export default function AdminSettings() {
                             : "OpenAI embeddings require API key below"}
                       </div>
                     </div>
+
+                    <DashboardCard
+                      className="border-blue-200 bg-blue-50/60 dark:border-blue-900 dark:bg-blue-950/20"
+                      title="Marketplace text and image embeddings"
+                      description="Uses the Vectorize API token configured on this page for both Workers AI embeddings and Vectorize index operations."
+                      bodyClassName="space-y-4"
+                    >
+                      <AstryxSwitch
+                        label="Enable native image embeddings"
+                        description="Embed marketplace product images directly and use the same multimodal model for text and image search. Existing marketplace images must be re-indexed when this is enabled."
+                        value={vectorDbForm.marketplaceImageEmbeddingEnabled}
+                        labelPosition="start"
+                        labelSpacing="spread"
+                        onChange={checked =>
+                          setVectorDbForm({
+                            ...vectorDbForm,
+                            marketplaceImageEmbeddingEnabled: checked,
+                          })
+                        }
+                      />
+                      <div className="space-y-2">
+                        <Label htmlFor="marketplaceImageEmbeddingModel">
+                          Marketplace text and image embedding model
+                        </Label>
+                        <Select
+                          value={vectorDbForm.marketplaceImageEmbeddingModel}
+                          onValueChange={value =>
+                            setVectorDbForm({
+                              ...vectorDbForm,
+                              marketplaceImageEmbeddingModel: value,
+                            })
+                          }
+                        >
+                          <SelectTrigger
+                            id="marketplaceImageEmbeddingModel"
+                            className="max-w-md"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="@cf/google/embeddinggemma-2">
+                              EmbeddingGemma 2 (768D, text + image)
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <p className="text-xs text-muted-foreground">
+                          Text queries and product images use this shared 768D
+                          model space. Save the configuration, then re-index
+                          existing products.
+                        </p>
+                      </div>
+                    </DashboardCard>
                   </div>
 
                   {/* ChromaDB Settings */}

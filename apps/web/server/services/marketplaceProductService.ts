@@ -1212,7 +1212,7 @@ export async function indexMarketplaceProductImagesForVisualSearch(
     ? true
     : image.resolvedUrl && isSafeMarketplaceImageIndexUrl(image.resolvedUrl, allowedHosts));
   if (indexableImages.length === 0) return { attempted: 0, succeeded: 0, failed: 0 };
-  const useNativeImageEmbedding = await isMarketplaceImageEmbeddingEnabled();
+  const useNativeImageEmbedding = await isMarketplaceImageEmbeddingEnabled(tenantId);
 
   const results = await Promise.allSettled(indexableImages.map(async (image) => {
     const id = image.captureAssetId

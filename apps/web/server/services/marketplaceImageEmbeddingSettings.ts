@@ -1,19 +1,20 @@
-import { and, eq } from "drizzle-orm";
-import { getDb } from "../db";
-import { systemSettings } from "../../drizzle/schema";
+import { getEffectiveVectorProviderConfig } from "./vectorProvider";
 
-export const MARKETPLACE_CAPTURE_SETTINGS_CATEGORY = "marketplace_capture";
-export const MARKETPLACE_IMAGE_EMBEDDING_KEY = "image_embedding_enabled";
+export const MARKETPLACE_IMAGE_EMBEDDING_MODEL = "@cf/google/embeddinggemma-2";
 
-/** Keep legacy search active until an admin opts into native image indexing. */
-export async function isMarketplaceImageEmbeddingEnabled(): Promise<boolean> {
-  const db = getDb();
-  const [row] = await db.select({ value: systemSettings.value })
-    .from(systemSettings)
-    .where(and(
-      eq(systemSettings.category, MARKETPLACE_CAPTURE_SETTINGS_CATEGORY),
-      eq(systemSettings.key, MARKETPLACE_IMAGE_EMBEDDING_KEY),
-    ))
-    .limit(1);
-  return row?.value === "true";
+export async function getMarketplaceImageEmbeddingSettings(tenantId?: string) {
+  const config = await getEffectiveVectorProviderConfig(
+    tenantId ? { tenantId } : undefined,
+  );
+  return {
+    enabled: config.marketplaceImageEmbeddingEnabled ?? false,
+    model: config.marketplaceImageEmbeddingModel === MARKETPLACE_IMAGE_EMBEDDING_MODEL
+      ? config.marketplaceImageEmbeddingModel
+      : MARKETPLACE_IMAGE_EMBEDDING_MODEL,
+  };
+}
+
+/** Keep legacy caption search active until an admin opts into native image indexing. */
+export async function isMarketplaceImageEmbeddingEnabled(tenantId?: string): Promise<boolean> {
+  return (await getMarketplaceImageEmbeddingSettings(tenantId)).enabled;
 }

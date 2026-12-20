@@ -12,6 +12,9 @@ vi.mock("../services/vectorize", () => ({
   generateEmbedding: vi
     .fn()
     .mockResolvedValue(Array.from({ length: 768 }, () => 0.1)),
+  generateMarketplaceTextEmbedding: vi
+    .fn()
+    .mockResolvedValue(Array.from({ length: 768 }, () => 0.2)),
   chunkDocument: vi.fn().mockReturnValue(["chunk"]),
   generateImageDescription: vi.fn().mockResolvedValue("description"),
   generateImageDescriptionFromBuffer: vi
@@ -197,6 +200,35 @@ describe("Search Endpoints", () => {
   });
 
   describe("search.images", () => {
+    it("uses the configured multimodal text model and image namespace for marketplace text queries", async () => {
+      mockQuery.mockResolvedValueOnce([]);
+      const { isMarketplaceImageEmbeddingEnabled } =
+        await import("../services/marketplaceImageEmbeddingSettings");
+      vi.mocked(isMarketplaceImageEmbeddingEnabled).mockResolvedValueOnce(true);
+
+      await searchImages({
+        query: "เด็ก แก้วน้ำลายสัตว์",
+        tenantId: "t1",
+        limit: 10,
+        scope: "marketplace",
+      });
+
+      const { generateMarketplaceTextEmbedding } =
+        await import("../services/vectorize");
+      expect(vi.mocked(generateMarketplaceTextEmbedding)).toHaveBeenCalledWith(
+        "เด็ก แก้วน้ำลายสัตว์",
+        "t1",
+      );
+      const { dispatchVectorOperation } =
+        await import("../services/vectorProvider");
+      expect(vi.mocked(dispatchVectorOperation)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          namespace: expect.stringMatching(/^visual:/),
+          filter: { tenantId: "t1", type: "marketplace_image" },
+        }),
+      );
+    });
+
     it("returns results with image metadata", async () => {
       mockQuery.mockResolvedValueOnce([
         {

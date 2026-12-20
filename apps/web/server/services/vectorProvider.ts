@@ -73,6 +73,9 @@ export interface VectorProviderConfig {
   vectorizeKnowledgeIndexName?: string;
   vectorizeMediaIndexName?: string;
   vectorizeAgentMemoryIndexName?: string;
+  embeddingModel?: string;
+  marketplaceImageEmbeddingEnabled?: boolean;
+  marketplaceImageEmbeddingModel?: string;
   /** Explicitly opts a direct Cloudflare Vectorize adapter into the isolated SPEC-229 eval profile. */
   spec229EvaluationVectorizeDimensions?: 1024;
 }
@@ -162,6 +165,9 @@ const VECTORDB_SETTING_KEYS = [
   "vectorizeKnowledgeIndexName",
   "vectorizeMediaIndexName",
   "vectorizeAgentMemoryIndexName",
+  "embeddingModel",
+  "marketplaceImageEmbeddingEnabled",
+  "marketplaceImageEmbeddingModel",
 ] as const;
 const effectiveConfigCache = new Map<
   string,
@@ -360,6 +366,13 @@ async function loadStoredVectorProviderConfig(params?: {
     vectorizeMediaIndexName: settingsMap.get("vectorizeMediaIndexName"),
     vectorizeAgentMemoryIndexName: settingsMap.get(
       "vectorizeAgentMemoryIndexName"
+    ),
+    embeddingModel: settingsMap.get("embeddingModel"),
+    marketplaceImageEmbeddingEnabled: parseBoolean(
+      settingsMap.get("marketplaceImageEmbeddingEnabled")
+    ),
+    marketplaceImageEmbeddingModel: settingsMap.get(
+      "marketplaceImageEmbeddingModel"
     ),
   };
   const governedDefaults: Partial<VectorProviderConfig> = {

@@ -2950,6 +2950,8 @@ export const systemSettingsRouter = router({
       vectorizeMediaIndexName: undefined,
       vectorizeAgentMemoryIndexName: undefined,
       vectorizeApiTokenConfigured: false,
+      marketplaceImageEmbeddingEnabled: false,
+      marketplaceImageEmbeddingModel: "@cf/google/embeddinggemma-2",
     };
 
     for (const setting of settings) {
@@ -2987,6 +2989,10 @@ export const systemSettingsRouter = router({
         result.vectorizeAgentMemoryIndexName = setting.value;
       } else if (setting.key === "vectorizeApiToken" && setting.value) {
         result.vectorizeApiTokenConfigured = true;
+      } else if (setting.key === "marketplaceImageEmbeddingEnabled") {
+        result.marketplaceImageEmbeddingEnabled = setting.value === "true";
+      } else if (setting.key === "marketplaceImageEmbeddingModel") {
+        result.marketplaceImageEmbeddingModel = setting.value || "@cf/google/embeddinggemma-2";
       }
     }
 
@@ -3029,6 +3035,8 @@ export const systemSettingsRouter = router({
         vectorizeKnowledgeIndexName: z.string().optional(),
         vectorizeMediaIndexName: z.string().optional(),
         vectorizeAgentMemoryIndexName: z.string().optional(),
+        marketplaceImageEmbeddingEnabled: z.boolean().optional(),
+        marketplaceImageEmbeddingModel: z.enum(["@cf/google/embeddinggemma-2"]).optional(),
       })
     )
     .mutation(async ({ input, ctx }) => {
@@ -3111,6 +3119,18 @@ export const systemSettingsRouter = router({
         {
           key: "vectorizeAgentMemoryIndexName",
           value: input.vectorizeAgentMemoryIndexName,
+          sensitive: false,
+        },
+        {
+          key: "marketplaceImageEmbeddingEnabled",
+          value: input.marketplaceImageEmbeddingEnabled === undefined
+            ? undefined
+            : String(input.marketplaceImageEmbeddingEnabled),
+          sensitive: false,
+        },
+        {
+          key: "marketplaceImageEmbeddingModel",
+          value: input.marketplaceImageEmbeddingModel,
           sensitive: false,
         },
       ];
