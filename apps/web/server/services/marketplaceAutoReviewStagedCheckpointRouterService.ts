@@ -5894,6 +5894,8 @@ export async function editStagedAutoReviewShot(input: {
       if (storyEdit) {
         const revision = metadata.planReview.planRevision + 1;
         const shotRevision = shot.revision + 1;
+        const storySummary = input.storySummary ?? shot.storySummary;
+        const visualStoryChanged = storySummary !== shot.storySummary;
         const safeDialogue = removeStagedMinorDialogueLines(
           input.dialogue ?? shot.dialogue,
           plan.cast
@@ -5901,12 +5903,22 @@ export async function editStagedAutoReviewShot(input: {
         const nextShot = {
           ...shot,
           revision: shotRevision,
-          storySummary: input.storySummary ?? shot.storySummary,
+          storySummary,
           dialogue: safeDialogue,
-          state:
-            shot.imageArtifactHash || shot.imageArtifactUrl
-              ? "image_result_approved"
-              : "story_awaiting",
+          ...(visualStoryChanged
+            ? {
+                state: "story_awaiting" as const,
+                imagePrompt: null,
+                imagePromptHash: null,
+                imageArtifactHash: null,
+                imageArtifactUrl: null,
+              }
+            : {
+                state:
+                  shot.imageArtifactHash || shot.imageArtifactUrl
+                    ? ("image_result_approved" as const)
+                    : ("story_awaiting" as const),
+              }),
           videoPrompt: null,
           videoPromptHash: null,
           videoArtifactHash: null,
@@ -5960,6 +5972,13 @@ export async function editStagedAutoReviewShot(input: {
               ) {
                 return false;
               }
+              if (
+                visualStoryChanged &&
+                checkpoint.shotId === input.shotId &&
+                ["image_prompt", "image_result"].includes(checkpoint.kind)
+              ) {
+                return false;
+              }
               if (dialogueChanged && checkpoint.kind === "audio_plan")
                 return false;
               if (checkpoint.kind === "final_assembly") return false;
@@ -5999,9 +6018,9 @@ export async function editStagedAutoReviewShot(input: {
               planRevision: revision,
               storyPlanStatus: "awaiting" as const,
               storyPlanHash: nextPlan.storyPlanHash,
-              // A per-shot narrative/dialogue edit can change motion without
-              // invalidating the already approved start frame. Keep its image
-              // prompt and artifact, and regenerate only downstream video.
+              // A visual story edit invalidates the shot's old image and
+              // prompt so it cannot be mistaken for a frame that matches the
+              // new action. Dialogue-only edits keep the approved image.
               shots: nextShots,
               reviewCheckpoints: checkpoints,
             },

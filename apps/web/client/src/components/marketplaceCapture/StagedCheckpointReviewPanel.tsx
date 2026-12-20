@@ -5571,11 +5571,12 @@ export function StagedCheckpointReviewPanel(props: {
                     />
                     {storyEditable ? (
                       <>
-                        {props.state?.runStatus === "completed" ? (
-                          <p className="mt-2 text-xs text-amber-700">
-                            การบันทึกจะเปิด Run กลับมา วิดีโอของช็อตนี้จะต้องสร้างใหม่ และถ้าแก้บทพูด ระบบจะสร้างแผนเสียงใหม่ด้วย
-                          </p>
-                        ) : null}
+                        <p className="mt-2 text-xs text-amber-700">
+                          ถ้าแก้เรื่องราวช็อต ระบบจะล้าง Prompt ภาพและภาพเดิมของช็อตนี้ แล้วให้สร้างใหม่เพื่อให้ตรงกับการกระทำล่าสุด วิดีโอช็อตนี้ต้องสร้างใหม่ และถ้าแก้บทพูด ระบบจะสร้างแผนเสียงใหม่ด้วย
+                          {props.state?.runStatus === "completed"
+                            ? " การบันทึกจะเปิด Run กลับมา"
+                            : ""}
+                        </p>
                         <label className="mt-2 block text-sm font-medium text-slate-800">
                           เรื่องราวช็อต
                           <textarea
