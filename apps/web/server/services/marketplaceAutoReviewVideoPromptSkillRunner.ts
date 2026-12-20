@@ -198,7 +198,7 @@ export async function detectMarketplaceAutoReviewShotPeople(input: {
   let attributionSkillRun: MarketplaceVideoPromptSkillRun | undefined;
   if (input.dialogue !== undefined && input.speakerReferences !== undefined) {
     try {
-      const attribution = await matchMarketplaceAutoReviewShotSpeakers({
+      let attribution = await matchMarketplaceAutoReviewShotSpeakers({
         userId: input.userId,
         tenantId: input.tenantId,
         publicUrl: input.publicUrl,
@@ -213,6 +213,53 @@ export async function detectMarketplaceAutoReviewShotPeople(input: {
         promptModel: input.promptModel,
         onProgress: input.onProgress,
       });
+      // Preserve every existing high-confidence result exactly as before.
+      // Only ambiguous two-person/two-reference shots get one focused second
+      // pass that asks the same vision model to compare stable facial identity
+      // details. The same strict one-to-one confidence gates still apply.
+      if (
+        shouldRunFocusedMarketplaceSpeakerAttribution({
+          issue: attribution.issue,
+          detectedPeople: detection.people.length,
+          speakerReferences: input.speakerReferences.length,
+        })
+      ) {
+        try {
+          const focused = await matchMarketplaceAutoReviewShotSpeakers({
+            userId: input.userId,
+            tenantId: input.tenantId,
+            publicUrl: input.publicUrl,
+            runId: input.runId,
+            shotId: input.shotId,
+            requestIdempotencyKey: `${input.requestIdempotencyKey}:focused-v1`,
+            approvedImageUrl: approvedFrame,
+            dialogue: input.dialogue,
+            singleSpeakerDialogueFallback: input.singleSpeakerDialogueFallback,
+            people: detection.people,
+            references: input.speakerReferences,
+            promptModel: input.promptModel,
+            identityFocused: true,
+            onProgress: input.onProgress,
+          });
+          const primaryCredits = attribution.skillRun?.estimatedCredits ?? 0;
+          const focusedCredits = focused.skillRun?.estimatedCredits ?? 0;
+          const combinedSkillRun =
+            attribution.skillRun || focused.skillRun
+              ? {
+                  ...(focused.skillRun ?? attribution.skillRun!),
+                  estimatedCredits: primaryCredits + focusedCredits,
+                }
+              : undefined;
+          if (Object.keys(focused.bindings).length === 2 && !focused.issue) {
+            attribution = { ...focused, skillRun: combinedSkillRun };
+          } else {
+            attribution = { ...attribution, skillRun: combinedSkillRun };
+          }
+        } catch {
+          // A failed optional retry must not discard the primary pass result or
+          // turn its recoverable ambiguity into a provider-unavailable error.
+        }
+      }
       speakerVisualBindings = attribution.bindings;
       speakerVisualMatchIssue = attribution.issue;
       attributionSkillRun = attribution.skillRun;
@@ -238,6 +285,18 @@ export async function detectMarketplaceAutoReviewShotPeople(input: {
     ...(speakerVisualMatchIssue ? { speakerVisualMatchIssue } : {}),
     ...(attributionSkillRun ? { attributionSkillRun } : {}),
   };
+}
+
+export function shouldRunFocusedMarketplaceSpeakerAttribution(input: {
+  issue?: string;
+  detectedPeople: number;
+  speakerReferences: number;
+}): boolean {
+  return (
+    input.issue === "ambiguous_match" &&
+    input.detectedPeople === 2 &&
+    input.speakerReferences === 2
+  );
 }
 
 const marketplaceSpeakerAttributionSchema = z
@@ -366,6 +425,7 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
   people: VerticalDramaDetectedShotPerson[];
   references: readonly MarketplaceSpeakerVisualReference[];
   promptModel?: string | null;
+  identityFocused?: boolean;
   onProgress?: (progress: MarketplaceVideoPromptProgress) => Promise<void>;
 }): Promise<{
   bindings: Record<string, string>;
@@ -452,12 +512,15 @@ async function matchMarketplaceAutoReviewShotSpeakers(input: {
       z.infer<typeof marketplaceSpeakerAttributionSchema>
     >({
       model: model.modelId,
-      systemPrompt: `${loadSpeakerVisualAttributionSkill()}\n\nACTIVE MODE: marketplace_cast_portrait. Follow the Marketplace cast portrait mode rules. Each supplied speaker label is explicitly paired with its labeled portrait. The label and portrait list is ordered by the stable cast reference list, not by dialogue turn order. Use visual face/appearance identity only to link each portrait to one detected person in the current frame. Never assign by list order, dialogue order, sentence meaning, gaze, mouth pose, or screen position. Do not infer which person is actively speaking from a still frame. Abstain if any speaker does not have one clear visual match.\n\nSTRICT RESPONSE CONTRACT: Return one JSON object only: {"speakers":[{"speaker_label":"exact supplied label","candidates":[{"person_id":"exact supplied detected-person ID","identity_confidence":0.0,"evidence":"short visual identity reason"}]}]}. Include each supplied speaker label once. Return no candidate when uncertain.`,
+      systemPrompt: `${loadSpeakerVisualAttributionSkill()}\n\nACTIVE MODE: marketplace_cast_portrait. Follow the Marketplace cast portrait mode rules. Each supplied speaker label is explicitly paired with its labeled portrait. The label and portrait list is ordered by the stable cast reference list, not by dialogue turn order. Use visual face/appearance identity only to link each portrait to one detected person in the current frame. Never assign by list order, dialogue order, sentence meaning, gaze, mouth pose, or screen position. Do not infer which person is actively speaking from a still frame. Abstain if any speaker does not have one clear visual match.${input.identityFocused ? "\n\nFOCUSED SECOND PASS: This request is made only because the first conservative comparison was ambiguous. Compare each portrait against both detected people as separate identity comparisons. Prioritize stable face structure and visible identity details (face outline, eyes, nose, brows, hairline, and distinctive marks); treat clothing, pose, gender presentation, screen position, and dialogue order as weak or non-identity clues. Do not force a one-to-one answer: abstain if the portrait does not clearly resemble one detected face." : ""}\n\nSTRICT RESPONSE CONTRACT: Return one JSON object only: {"speakers":[{"speaker_label":"exact supplied label","candidates":[{"person_id":"exact supplied detected-person ID","identity_confidence":0.0,"evidence":"short visual identity reason"}]}]}. Include each supplied speaker label once. Return no candidate when uncertain.`,
       userPromptText: JSON.stringify({
         mode: "marketplace_cast_portrait",
-        matching_priority: "visible_gender_and_face_identity",
-        caution:
-          "If a supplied cast portrait and detected person visibly differ in gender presentation, do not match them even when clothing, position, dialogue order, or scene context appears plausible. Gender presentation is a strong exclusion clue, while a match still requires face or stable appearance similarity.",
+        matching_priority: input.identityFocused
+          ? "stable_facial_identity_then_appearance"
+          : "visible_gender_and_face_identity",
+        caution: input.identityFocused
+          ? "Make identity decisions from stable face and appearance similarity. Do not use clothing, position, dialogue order, or gender presentation as positive matching evidence. Abstain unless each portrait has one clear face-identity match."
+          : "If a supplied cast portrait and detected person visibly differ in gender presentation, do not match them even when clothing, position, dialogue order, or scene context appears plausible. Gender presentation is a strong exclusion clue, while a match still requires face or stable appearance similarity.",
         shot_number: input.shotId,
         speaker_labels: speakers,
         detected_people: input.people.map(person => ({

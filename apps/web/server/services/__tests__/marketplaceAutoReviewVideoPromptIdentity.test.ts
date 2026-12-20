@@ -6,6 +6,7 @@ import {
   orderMarketplaceSpeakerLabelsByReference,
   renderMarketplaceVideoSpeakerSections,
   resolveUnambiguousSingleSpeakerBinding,
+  shouldRunFocusedMarketplaceSpeakerAttribution,
 } from "../marketplaceAutoReviewVideoPromptSkillRunner";
 import type { StagedCastMember, StagedDialogueTurn } from "../marketplaceAutoReviewStoryArcPlanner";
 
@@ -65,6 +66,37 @@ describe("Marketplace Auto Review video prompt identity and consistency", () => 
         [{ id: "person-1" }, { id: "person-2" }]
       )
     ).toBeNull();
+  });
+
+  it("runs the focused fallback only for ambiguous two-person/two-portrait matches", () => {
+    expect(
+      shouldRunFocusedMarketplaceSpeakerAttribution({
+        issue: "ambiguous_match",
+        detectedPeople: 2,
+        speakerReferences: 2,
+      })
+    ).toBe(true);
+    expect(
+      shouldRunFocusedMarketplaceSpeakerAttribution({
+        issue: undefined,
+        detectedPeople: 2,
+        speakerReferences: 2,
+      })
+    ).toBe(false);
+    expect(
+      shouldRunFocusedMarketplaceSpeakerAttribution({
+        issue: "ambiguous_match",
+        detectedPeople: 3,
+        speakerReferences: 2,
+      })
+    ).toBe(false);
+    expect(
+      shouldRunFocusedMarketplaceSpeakerAttribution({
+        issue: "attribution_unavailable",
+        detectedPeople: 2,
+        speakerReferences: 2,
+      })
+    ).toBe(false);
   });
 
   it("keeps portrait comparison order stable when dialogue turn order changes", () => {
