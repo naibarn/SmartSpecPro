@@ -6,7 +6,7 @@ import { storageDelete } from "../storage";
 import { generateSignedUrl } from "./mediaAssetService";
 import { getMarketplaceProductWithAccess } from "./marketplaceProductService";
 
-export const MARKETPLACE_PRODUCT_VIDEO_LIMIT = 5;
+export const MARKETPLACE_PRODUCT_VIDEO_LIMIT = 12;
 export const MARKETPLACE_PRODUCT_VIDEO_MAX_DURATION_MS = 30_000;
 
 export async function assertMarketplaceProductVideoAccess(
@@ -56,7 +56,7 @@ export async function createMarketplaceProductVideo(input: {
       eq(marketplaceProductVideos.userId, input.userId),
     ));
     if (Number(existingCount) >= MARKETPLACE_PRODUCT_VIDEO_LIMIT) {
-      throw new TRPCError({ code: "BAD_REQUEST", message: "You can upload up to 5 product videos" });
+      throw new TRPCError({ code: "BAD_REQUEST", message: `You can upload up to ${MARKETPLACE_PRODUCT_VIDEO_LIMIT} product videos` });
     }
     return tx.insert(marketplaceProductVideos).values({
       id: input.id,

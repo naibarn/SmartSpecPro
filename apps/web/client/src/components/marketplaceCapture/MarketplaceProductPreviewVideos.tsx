@@ -19,6 +19,8 @@ async function readVideoDuration(file: File): Promise<number> {
   }
 }
 
+const MAX_PRODUCT_PREVIEW_VIDEOS = 12;
+
 export function MarketplaceProductPreviewVideos({ productId }: { productId: string }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const utils = trpc.useUtils();
@@ -66,7 +68,7 @@ export function MarketplaceProductPreviewVideos({ productId }: { productId: stri
     <section className="space-y-2" aria-label="วิดีโอตัวอย่างสินค้า">
       <section className="flex flex-wrap items-center justify-between gap-2">
         <section>
-          <p className="text-sm font-medium text-slate-500">วิดีโอตัวอย่างสินค้า ({videos.data?.length ?? 0}/5)</p>
+          <p className="text-sm font-medium text-slate-500">วิดีโอตัวอย่างสินค้า ({videos.data?.length ?? 0}/{MAX_PRODUCT_PREVIEW_VIDEOS})</p>
           <p className="text-xs text-slate-500">ไฟล์ MP4 ไม่เกิน 30 วินาทีต่อคลิป · ส่วนตัวสำหรับบัญชีของคุณ</p>
         </section>
         <input
@@ -75,7 +77,7 @@ export function MarketplaceProductPreviewVideos({ productId }: { productId: stri
         />
         <Button
           type="button" size="sm" variant="outline"
-          disabled={beginUpload.isPending || completeUpload.isPending || (videos.data?.length ?? 0) >= 5}
+          disabled={beginUpload.isPending || completeUpload.isPending || (videos.data?.length ?? 0) >= MAX_PRODUCT_PREVIEW_VIDEOS}
           onClick={() => inputRef.current?.click()}
         >
           {beginUpload.isPending || completeUpload.isPending
