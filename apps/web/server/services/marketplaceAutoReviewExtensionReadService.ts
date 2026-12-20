@@ -347,7 +347,9 @@ export async function getMarketplaceAutoReviewProjectForExtension(
     ? (await loadProductSummaries(db, auth, [run.productId])).get(run.productId)
     : undefined;
   const productVideos = product && run.productId
-    ? await listMarketplaceProductVideos(run.productId, auth)
+    ? (await listMarketplaceProductVideos(run.productId, auth)).filter(
+      (video): video is typeof video & { url: string } => typeof video.url === "string" && video.url.length > 0,
+    )
     : [];
 
   const checkpointState = await getStagedAutoReviewCheckpointState(runId, {
