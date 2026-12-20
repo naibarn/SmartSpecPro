@@ -4536,6 +4536,8 @@ async function mutateOwnedStagedMetadata(input: {
   }>;
   /** Permit speaker review metadata updates on completed drafts without video artifacts. */
   terminalSpeakerDetectionTargets?: number[];
+  /** Permit a user-owned product video overlay patch after shot generation has completed. */
+  allowTerminalProductVideoOverlayChange?: boolean;
   /** Merge queued shot prompts when only unrelated shot state changed. */
   allowStateDrift?: (
     metadata: ReturnType<typeof parseStagedMetadata>
@@ -4609,7 +4611,10 @@ async function mutateOwnedStagedMetadata(input: {
         existingMetadata,
         input.terminalSpeakerDetectionTargets
       );
-    } else if (!reopenForShotMediaUpload) {
+    } else if (
+      !reopenForShotMediaUpload &&
+      !input.allowTerminalProductVideoOverlayChange
+    ) {
       assertStoryConceptRedraftMutable(
         run,
         existingMetadata,
@@ -9291,6 +9296,7 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
         auth: input.auth,
         queueAdvance: !hasProductVideoOverlayChange,
         allowStateDrift: () => hasProductVideoOverlayChange,
+        allowTerminalProductVideoOverlayChange: hasProductVideoOverlayChange,
         mutate(metadata) {
           const current = readStagedFinalRenderSettings(metadata);
           const overlayTextContent = input.settings.overlayText?.content?.trim();
