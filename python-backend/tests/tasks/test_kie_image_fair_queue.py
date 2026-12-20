@@ -112,6 +112,7 @@ async def test_dispatcher_submits_every_unclaimed_task_to_worker_jobs():
             status=TaskStatus.PENDING.value,
             parameters={"extra_params": {}},
             celery_task_id=None,
+            result_data={"polling": {"provider_retry_count": 1}},
         ),
         SimpleNamespace(
             id="task-4",
@@ -153,6 +154,7 @@ async def test_dispatcher_submits_every_unclaimed_task_to_worker_jobs():
     assert all(call.kwargs["tenant_id"] == "tenant-7" for call in dispatch.call_args_list)
     assert all(call.kwargs["idempotency_key"].startswith("media:image:tenant-7:") for call in dispatch.call_args_list)
     assert all(call.kwargs["admission_mode"] == "durable_queue" for call in dispatch.call_args_list)
+    assert dispatch.call_args_list[0].kwargs["idempotency_key"].endswith(":retry:1")
     assert session.execute.await_args_list[0].args[1] == {"lock_key": "kie-image-user:7"}
     assert session.execute.await_args_list[1].args[0].compile().params["user_id_1"] == 7
 
@@ -299,6 +301,7 @@ async def test_unclaimed_image_recovery_releases_due_kie_retry_claims():
     assert result["dispatch_failures"] == 0
     retry_query = session.execute.await_args_list[1].args[0]
     assert "next_retry_at" in str(retry_query)
+    assert "retry_ready" in str(retry_query)
     assert session.execute.await_args_list[1].args[1]["claim_prefix"] == "kr:%"
 
 

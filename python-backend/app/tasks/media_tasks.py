@@ -1192,10 +1192,13 @@ async def _release_kie_image_retry_claim_and_dispatch_async(
             and task.status == TaskStatus.PENDING.value
             and task.celery_task_id == retry_claim
         ):
-            task.celery_task_id = None
-            task.error_message = None
             result_data = _coerce_json_dict(task.result_data)
             polling = result_data.get("polling")
+            retry_state = polling.get("state") if isinstance(polling, dict) else None
+            if retry_state not in {"retry_scheduled", "retry_ready"}:
+                return {"status": "noop", "task_id": task_id}
+            task.celery_task_id = None
+            task.error_message = None
             if isinstance(polling, dict):
                 result_data["polling"] = {
                     **polling,
@@ -1263,7 +1266,7 @@ async def _dispatch_pending_image_tasks_async(user_id: int | str) -> dict[str, A
     durable claim, so another API/worker process cannot submit it twice. Queue
     admission and execution concurrency belong to worker_jobs, not this feeder.
     """
-    claimed: list[tuple[str, int | str, str | None, dict[str, Any], str]] = []
+    claimed: list[tuple[str, int | str, str | None, dict[str, Any], str, int]] = []
     async with AsyncSessionLocal() as db:
         await db.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
@@ -1284,6 +1287,12 @@ async def _dispatch_pending_image_tasks_async(user_id: int | str) -> dict[str, A
         for task in pending_result.scalars().all():
             celery_task_id = str(uuid4())
             task.celery_task_id = celery_task_id
+            polling = _coerce_json_dict(getattr(task, "result_data", None)).get("polling")
+            retry_number = (
+                int(polling.get("provider_retry_count") or 0)
+                if isinstance(polling, dict)
+                else 0
+            )
             claimed.append(
                 (
                     task.id,
@@ -1291,13 +1300,14 @@ async def _dispatch_pending_image_tasks_async(user_id: int | str) -> dict[str, A
                     str(task.tenant_id).strip() if task.tenant_id else None,
                     _image_request_from_task(task),
                     celery_task_id,
+                    retry_number,
                 )
             )
         await db.commit()
 
     dispatched: list[str] = []
     failed: list[str] = []
-    for task_id, owner_id, tenant_id, request_data, celery_task_id in claimed:
+    for task_id, owner_id, tenant_id, request_data, celery_task_id, retry_number in claimed:
         try:
             tenant_id = str(tenant_id or "").strip()
             if not tenant_id:
@@ -1345,7 +1355,9 @@ async def _dispatch_pending_image_tasks_async(user_id: int | str) -> dict[str, A
                     args=[task_id, owner_id, request_data],
                     tenant_id=tenant_id,
                     user_id=owner_id,
-                    idempotency_key=f"media:image:{tenant_id}:{task_id}",
+                    idempotency_key=(
+                        f"media:image:{tenant_id}:{task_id}:retry:{retry_number}"
+                    ),
                     queue="media",
                     legacy_task=generate_image_task,
                     admission_mode="durable_queue",
@@ -4676,15 +4688,20 @@ async def _recover_unclaimed_pending_image_tasks_async(
         # it. Re-arm only claims whose persisted retry deadline has elapsed.
         retry_claim_result = await db.execute(
             text(
-                "SELECT id::text, user_id, celery_task_id FROM media_tasks "
-                "WHERE media_type = 'image' AND status = 'pending' "
-                "AND task_id IS NULL AND celery_task_id LIKE :claim_prefix "
-                "AND result_data #>> '{polling,state}' = 'retry_scheduled' "
-                "AND NULLIF(result_data #>> '{polling,next_retry_at}', '') "
-                "  IS NOT NULL "
-                "AND (result_data #>> '{polling,next_retry_at}')::timestamptz <= :now "
-                "ORDER BY (result_data #>> '{polling,next_retry_at}')::timestamptz "
-                "ASC LIMIT 100"
+                "SELECT task.id::text, task.user_id, task.celery_task_id "
+                "FROM media_tasks AS task "
+                "WHERE task.media_type = 'image' AND task.status = 'pending' "
+                "AND task.task_id IS NULL AND ( "
+                "  (task.celery_task_id LIKE :claim_prefix "
+                "   AND task.result_data #>> '{polling,state}' = 'retry_scheduled' "
+                "   AND NULLIF(task.result_data #>> '{polling,next_retry_at}', '') "
+                "     IS NOT NULL "
+                "   AND (task.result_data #>> '{polling,next_retry_at}')::timestamptz <= :now) "
+                "  OR (task.result_data #>> '{polling,state}' = 'retry_ready' "
+                "      AND EXISTS (SELECT 1 FROM worker_jobs AS job "
+                "                  WHERE job.id::text = task.celery_task_id "
+                "                    AND job.status IN ('failed', 'cancelled'))) "
+                ") ORDER BY task.created_at ASC LIMIT 100"
             ),
             {
                 "claim_prefix": f"{KIE_IMAGE_RETRY_CLAIM_PREFIX}%",
