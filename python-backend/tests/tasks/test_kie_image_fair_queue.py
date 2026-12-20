@@ -670,7 +670,8 @@ async def test_kie_image_fetch_failure_is_delayed_and_requeued_through_dispatche
     assert result["retry_number"] == 1
     assert task.status == TaskStatus.PENDING.value
     assert task.task_id is None
-    assert task.celery_task_id.startswith("kie-image-retry:")
+    assert task.celery_task_id.startswith("kr:")
+    assert len(task.celery_task_id) <= 36
     assert task.result_data["polling"]["provider_retry_count"] == 1
     assert task.result_data["polling"]["retry_delay_seconds"] == 15
     enqueue_retry.assert_called_once()

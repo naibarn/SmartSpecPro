@@ -708,7 +708,9 @@ KIE_IMAGE_PROVIDER_MAX_RETRIES = max(
     int(os.getenv("KIE_IMAGE_PROVIDER_MAX_RETRIES", "3")),
 )
 KIE_IMAGE_PROVIDER_RETRY_DELAYS_SECONDS = (15, 30, 60)
-KIE_IMAGE_RETRY_CLAIM_PREFIX = "kie-image-retry:"
+# `media_tasks.celery_task_id` is varchar(36). Keep the claim identifier
+# inside that column's contract while retaining a recognizable claim prefix.
+KIE_IMAGE_RETRY_CLAIM_PREFIX = "kr:"
 
 
 def _kie_image_provider_retry_delay(retry_number: int) -> int:
@@ -1711,7 +1713,7 @@ async def _poll_kie_image_task_async(
             ):
                 retry_number = provider_retry_count + 1
                 retry_delay = _kie_image_provider_retry_delay(retry_number)
-                retry_claim = f"{KIE_IMAGE_RETRY_CLAIM_PREFIX}{uuid4()}"
+                retry_claim = f"{KIE_IMAGE_RETRY_CLAIM_PREFIX}{uuid4().hex}"
                 retry_at = now + timedelta(seconds=retry_delay)
                 task.status = TaskStatus.PENDING.value
                 task.task_id = None
