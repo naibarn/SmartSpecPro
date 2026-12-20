@@ -165,7 +165,7 @@ export const marketplaceAutoReviewWorkerInputSchema = z.discriminatedUnion(
         expectedRequestHash: z.string().trim().min(1).max(256),
         requestIdempotencyKey: operationIdempotencySchema,
         modelId: z.string().trim().min(1).max(200),
-        aspectRatio: z.enum(["1:1", "4:5", "9:16"]),
+        aspectRatio: z.enum(["1:1", "3:4", "4:5", "9:16"]),
         reviewExistingImages: z.boolean().optional(),
         variants: z
           .array(

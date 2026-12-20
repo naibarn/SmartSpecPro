@@ -28,7 +28,7 @@ export const MARKETPLACE_REELS_LEGACY_COMMERCE_SPLIT_IMAGE_FIT_POLICY =
   "remotion-commerce-bands-v1";
 export const MARKETPLACE_REELS_LEGACY_SPLIT_IMAGE_FIT_POLICY =
   "contain-safe-area-v1";
-export type MarketplaceSocialPostAspectRatio = "1:1" | "4:5" | "9:16";
+export type MarketplaceSocialPostAspectRatio = "1:1" | "3:4" | "4:5" | "9:16";
 export const MARKETPLACE_REELS_OVERLAY_POSITIONS = [
   "bottom_center",
   "bottom_left",

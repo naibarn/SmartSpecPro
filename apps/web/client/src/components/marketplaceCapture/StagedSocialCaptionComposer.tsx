@@ -870,7 +870,9 @@ export function StagedSocialCaptionComposer(props: {
                                     ? "9 / 16"
                                     : postImages.aspectRatio === "1:1"
                                       ? "1 / 1"
-                                      : "4 / 5",
+                                      : postImages.aspectRatio === "3:4"
+                                        ? "3 / 4"
+                                        : "4 / 5",
                                 borderRadius: "var(--radius-md)",
                                 cursor: "zoom-in",
                                 objectFit: "contain",

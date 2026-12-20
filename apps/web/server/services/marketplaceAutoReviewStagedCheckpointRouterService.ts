@@ -895,6 +895,8 @@ function stagedSocialPostImagesProjection(
     aspectRatio:
       postImages.aspectRatio === "1:1"
         ? ("1:1" as const)
+        : postImages.aspectRatio === "3:4"
+          ? ("3:4" as const)
         : postImages.aspectRatio === "9:16"
           ? ("9:16" as const)
           : ("4:5" as const),

@@ -200,7 +200,7 @@ function resolveSocialImageAspectRatio(
     ? record(socialCaption.videoOverlays)
     : record(socialCaption.postImages);
   const value = imageSet.aspectRatio;
-  return value === "1:1" || value === "4:5" || value === "9:16"
+  return value === "1:1" || value === "3:4" || value === "4:5" || value === "9:16"
     ? value
     : "4:5";
 }

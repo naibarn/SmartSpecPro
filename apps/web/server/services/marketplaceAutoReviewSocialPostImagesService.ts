@@ -85,7 +85,7 @@ const SOCIAL_IMAGE_PORTFOLIO_DIRECTIONS = {
   },
 } as const;
 
-export type MarketplaceSocialPostAspectRatio = "1:1" | "4:5" | "9:16";
+export type MarketplaceSocialPostAspectRatio = "1:1" | "3:4" | "4:5" | "9:16";
 
 export type GenerateMarketplaceSocialPostImageInput = {
   userId: number;
@@ -535,6 +535,7 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
   }
   const [row] = await db
     .select({
+      aspectRatios: mediaModels.aspectRatios,
       configJson: mediaModels.configJson,
     })
     .from(mediaModels)
@@ -543,6 +544,23 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
   const staticConfig = asRecord(getStaticModelById(input.modelId)?.configJson);
   const rowConfig = asRecord(row?.configJson);
   const configJson = { ...staticConfig, ...rowConfig };
+  const supportedAspectRatios = Array.isArray(row?.aspectRatios)
+    ? row.aspectRatios.filter(
+        (ratio): ratio is MarketplaceSocialPostAspectRatio =>
+          ratio === "1:1" || ratio === "3:4" || ratio === "4:5" || ratio === "9:16"
+      )
+    : [];
+  const aspectRatio = supportedAspectRatios.includes(input.aspectRatio)
+    ? input.aspectRatio
+    : supportedAspectRatios.length > 0
+      ? supportedAspectRatios.reduce((closest, candidate) => {
+          const requestedRatio = aspectRatioValue(input.aspectRatio);
+          return Math.abs(Math.log(aspectRatioValue(candidate) / requestedRatio)) <
+            Math.abs(Math.log(aspectRatioValue(closest) / requestedRatio))
+            ? candidate
+            : closest;
+        })
+      : input.aspectRatio;
   if (!Number.isFinite(pricing.creditCost) || pricing.creditCost < 0) {
     throw new Error("MARKETPLACE_SOCIAL_POST_IMAGE_MODEL_PRICING_INVALID");
   }
@@ -552,9 +570,16 @@ export async function resolveMarketplaceSocialPostImageModel(input: {
   return {
     modelId: input.modelId,
     creditCost: pricing.creditCost,
-    aspectRatio: input.aspectRatio,
+    aspectRatio,
     transparentBackground,
   };
+}
+
+function aspectRatioValue(value: MarketplaceSocialPostAspectRatio): number {
+  if (value === "9:16") return 9 / 16;
+  if (value === "4:5") return 4 / 5;
+  if (value === "3:4") return 3 / 4;
+  return 1;
 }
 
 function reservationKey(input: GenerateMarketplaceSocialPostImageInput) {
@@ -849,6 +874,10 @@ export async function generateMarketplaceSocialPostImage(
     userId: input.userId,
     transparentOverlay: input.transparentOverlay,
   });
+  const modelPromptInput =
+    model.aspectRatio === input.aspectRatio
+      ? input
+      : { ...input, aspectRatio: model.aspectRatio };
   const isResumingProviderTask = Boolean(
     input.resumeProviderTask?.taskId.trim() &&
       input.resumeProviderTask.requestIdempotencyKey.trim()
@@ -922,7 +951,7 @@ export async function generateMarketplaceSocialPostImage(
         caption: input.caption,
         product: input.product,
         sources: promptSources,
-        aspectRatio: input.aspectRatio,
+        aspectRatio: model.aspectRatio,
         transparentOverlay: input.transparentOverlay,
         });
       } catch (error) {
@@ -932,7 +961,7 @@ export async function generateMarketplaceSocialPostImage(
         promptCreditsUsed = Number.isFinite(reportedCredits) && reportedCredits >= 0
           ? reportedCredits
           : 0;
-        basePrompt = buildFallbackSocialImagePrompt(input, promptCreditsUsed);
+        basePrompt = buildFallbackSocialImagePrompt(modelPromptInput, promptCreditsUsed);
       }
     }
     const repairInstruction = input.repairInstruction?.trim().slice(0, 500);

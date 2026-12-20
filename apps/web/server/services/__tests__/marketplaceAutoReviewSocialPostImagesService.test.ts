@@ -291,6 +291,15 @@ describe("marketplace social post image generation billing", () => {
   });
 
   it("submits and records a square social post image when 1:1 is selected", async () => {
+    mocks.dbSelect.mockReturnValue({
+      from: () => ({
+        where: () => ({
+          limit: async () => [
+            { aspectRatios: ["1:1", "4:5", "9:16"], configJson: null },
+          ],
+        }),
+      }),
+    });
     const result = await generateMarketplaceSocialPostImage({
       ...params,
       aspectRatio: "1:1",
@@ -683,12 +692,12 @@ describe("marketplace social post image generation billing", () => {
     expect(mocks.reviewMarketplaceSocialPostImageBrandMarks).not.toHaveBeenCalled();
   });
 
-  it("submits the requested portrait ratio when model metadata does not list it", async () => {
+  it("maps an unsupported portrait ratio to the nearest ratio listed by the selected model", async () => {
     mocks.dbSelect.mockReturnValue({
       from: () => ({
         where: () => ({
           limit: async () => [
-            { aspectRatios: ["1:1", "16:9"], configJson: null },
+            { aspectRatios: ["1:1", "3:4", "9:16"], configJson: null },
           ],
         }),
       }),
@@ -696,10 +705,10 @@ describe("marketplace social post image generation billing", () => {
 
     await expect(generateMarketplaceSocialPostImage(params)).resolves.toMatchObject({
       imageStorageKey: "marketplace-auto-review/generated.jpg",
-      aspectRatio: "4:5",
+      aspectRatio: "3:4",
     });
     expect(mocks.generateImageAsync).toHaveBeenCalledWith(
-      expect.objectContaining({ aspectRatio: "4:5" }),
+      expect.objectContaining({ aspectRatio: "3:4" }),
       "worker-media-token",
     );
   });
