@@ -9274,65 +9274,91 @@ export async function updateStagedAutoReviewFinalRenderSettings(input: {
     overlayText?: StagedFinalRenderSettings["overlayText"];
     overlayImage?: StagedFinalRenderSettings["overlayImage"];
     productVideoOverlays?: StagedFinalRenderSettings["productVideoOverlays"];
+    productVideoOverlayChange?: {
+      shotId: number;
+      layout: NonNullable<StagedFinalRenderSettings["productVideoOverlays"]>[number] | null;
+    };
   };
   auth: StagedCheckpointAuth;
 }) {
-  return mutateOwnedStagedMetadata({
-    runId: input.runId,
-    expectedStateDigest: input.expectedStateDigest,
-    idempotencyKey: input.idempotencyKey,
-    auth: input.auth,
-    mutate(metadata) {
-      const current = readStagedFinalRenderSettings(metadata);
-      const overlayTextContent = input.settings.overlayText?.content?.trim();
-      const overlayImageUrl = input.settings.overlayImage?.url?.trim();
-      const productVideoOverlays = input.settings.productVideoOverlays ?? current.productVideoOverlays ?? [];
-      const productOverlayShotIds = new Set<number>();
-      for (const item of productVideoOverlays) {
-        if (productOverlayShotIds.has(item.shotId) || item.xPercent + item.widthPercent > 100 || item.yPercent + item.heightPercent > 100) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid per-shot product video overlay layout" });
+  const hasProductVideoOverlayChange = input.settings.productVideoOverlayChange !== undefined;
+  for (let attempt = 0; attempt < (hasProductVideoOverlayChange ? 3 : 1); attempt += 1) {
+    try {
+      return await mutateOwnedStagedMetadata({
+        runId: input.runId,
+        expectedStateDigest: input.expectedStateDigest,
+        idempotencyKey: input.idempotencyKey,
+        auth: input.auth,
+        queueAdvance: !hasProductVideoOverlayChange,
+        allowStateDrift: () => hasProductVideoOverlayChange,
+        mutate(metadata) {
+          const current = readStagedFinalRenderSettings(metadata);
+          const overlayTextContent = input.settings.overlayText?.content?.trim();
+          const overlayImageUrl = input.settings.overlayImage?.url?.trim();
+          const overlayChange = input.settings.productVideoOverlayChange;
+          if (overlayChange?.layout && overlayChange.layout.shotId !== overlayChange.shotId) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "Product video overlay shot ID must match" });
+          }
+          const productVideoOverlays = overlayChange
+            ? [
+                ...(current.productVideoOverlays ?? []).filter(item => item.shotId !== overlayChange.shotId),
+                ...(overlayChange.layout ? [overlayChange.layout] : []),
+              ]
+            : input.settings.productVideoOverlays ?? current.productVideoOverlays ?? [];
+          const productOverlayShotIds = new Set<number>();
+          for (const item of productVideoOverlays) {
+            if (productOverlayShotIds.has(item.shotId) || item.xPercent + item.widthPercent > 100 || item.yPercent + item.heightPercent > 100) {
+              throw new TRPCError({ code: "BAD_REQUEST", message: "Invalid per-shot product video overlay layout" });
+            }
+            productOverlayShotIds.add(item.shotId);
+          }
+          const next: StagedFinalRenderSettings = {
+            subtitlePresetId:
+              input.settings.subtitlePresetId?.trim() || current.subtitlePresetId,
+            aiDisclosureEnabled:
+              input.settings.aiDisclosureEnabled === undefined
+                ? current.aiDisclosureEnabled
+                : input.settings.aiDisclosureEnabled,
+            silenceTrimEnabled:
+              input.settings.silenceTrimEnabled === undefined
+                ? current.silenceTrimEnabled
+                : input.settings.silenceTrimEnabled,
+            // An explicitly-sent overlay with empty content/url means "turn it
+            // off" — that is the only way the UI can clear one.
+            overlayText:
+              input.settings.overlayText === undefined
+                ? current.overlayText
+                : overlayTextContent
+                  ? { ...input.settings.overlayText!, content: overlayTextContent }
+                  : null,
+            overlayImage:
+              input.settings.overlayImage === undefined
+                ? current.overlayImage
+                : overlayImageUrl
+                  ? { ...input.settings.overlayImage!, url: overlayImageUrl }
+                  : null,
+            productVideoOverlays,
+          };
+          return {
+            metadata: {
+              ...metadata,
+              stagedPipeline: {
+                ...((metadata as any).stagedPipeline ?? {}),
+                finalRenderSettings: next,
+              },
+            } as typeof metadata,
+            planRevision: metadata.planReview.planRevision,
+          };
         }
-        productOverlayShotIds.add(item.shotId);
-      }
-      const next: StagedFinalRenderSettings = {
-        subtitlePresetId:
-          input.settings.subtitlePresetId?.trim() || current.subtitlePresetId,
-        aiDisclosureEnabled:
-          input.settings.aiDisclosureEnabled === undefined
-            ? current.aiDisclosureEnabled
-            : input.settings.aiDisclosureEnabled,
-        silenceTrimEnabled:
-          input.settings.silenceTrimEnabled === undefined
-            ? current.silenceTrimEnabled
-            : input.settings.silenceTrimEnabled,
-        // An explicitly-sent overlay with empty content/url means "turn it
-        // off" — that is the only way the UI can clear one.
-        overlayText:
-          input.settings.overlayText === undefined
-            ? current.overlayText
-            : overlayTextContent
-              ? { ...input.settings.overlayText!, content: overlayTextContent }
-              : null,
-        overlayImage:
-          input.settings.overlayImage === undefined
-            ? current.overlayImage
-            : overlayImageUrl
-              ? { ...input.settings.overlayImage!, url: overlayImageUrl }
-              : null,
-        productVideoOverlays,
-      };
-      return {
-        metadata: {
-          ...metadata,
-          stagedPipeline: {
-            ...((metadata as any).stagedPipeline ?? {}),
-            finalRenderSettings: next,
-          },
-        } as typeof metadata,
-        planRevision: metadata.planReview.planRevision,
-      };
-    },
-  });
+      });
+    } catch (error) {
+      const retryableOverlayConflict = hasProductVideoOverlayChange &&
+        error instanceof TRPCError && error.code === "CONFLICT" &&
+        error.message === "staged_state_drift";
+      if (!retryableOverlayConflict || attempt >= 2) throw error;
+    }
+  }
+  throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
 }
 
 export async function retryStagedAutoReviewFinalAssembly(input: {

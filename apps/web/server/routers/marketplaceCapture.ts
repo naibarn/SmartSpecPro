@@ -3476,6 +3476,17 @@ export const marketplaceCaptureRouter = router({
             widthPercent: z.number().min(1).max(100),
             heightPercent: z.number().min(1).max(100),
           }).strict().refine(item => item.xPercent + item.widthPercent <= 100 && item.yPercent + item.heightPercent <= 100, "Product video overlay must fit within the frame")).max(30).optional(),
+          productVideoOverlayChange: z.object({
+            shotId: z.number().int().min(1),
+            layout: z.object({
+              shotId: z.number().int().min(1),
+              videoId: z.string().min(1).max(64),
+              xPercent: z.number().min(0).max(99),
+              yPercent: z.number().min(0).max(99),
+              widthPercent: z.number().min(1).max(100),
+              heightPercent: z.number().min(1).max(100),
+            }).strict().refine(item => item.xPercent + item.widthPercent <= 100 && item.yPercent + item.heightPercent <= 100, "Product video overlay must fit within the frame").nullable(),
+          }).strict().refine(change => !change.layout || change.layout.shotId === change.shotId, "Product video overlay shot ID must match").optional(),
         }),
       })
     )

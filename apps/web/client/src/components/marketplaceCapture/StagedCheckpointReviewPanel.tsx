@@ -1313,6 +1313,10 @@ export function StagedCheckpointReviewPanel(props: {
       NonNullable<StagedReviewState["finalRender"]>["settings"]
     >["overlayImage"];
     productVideoOverlays?: ProductVideoOverlayLayout[];
+    productVideoOverlayChange?: {
+      shotId: number;
+      layout: ProductVideoOverlayLayout | null;
+    };
   }) => void;
   onSubmitFinalRender?: (recheckDraft?: boolean) => void;
   /** Uploads an overlay image and resolves to its storage URL. */
@@ -2139,9 +2143,7 @@ export function StagedCheckpointReviewPanel(props: {
   const productVideoOverlays = finalRenderSettings?.productVideoOverlays ?? [];
   const saveProductVideoOverlay = (shotId: number, layout: ProductVideoOverlayLayout | null) => {
     if (!props.onSaveRenderSettings) return;
-    const next = productVideoOverlays.filter(item => item.shotId !== shotId);
-    if (layout) next.push(layout);
-    props.onSaveRenderSettings({ productVideoOverlays: next });
+    props.onSaveRenderSettings({ productVideoOverlayChange: { shotId, layout } });
   };
   const renderJobId = props.state?.finalRender?.jobId ?? null;
   const renderShotCount = props.state?.shots.length ?? 0;

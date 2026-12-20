@@ -650,6 +650,17 @@ export function StagedCheckpointReviewSurface(props: {
     overlayText?: NonNullable<StagedReviewState["finalRender"]>["settings"]["overlayText"];
     overlayImage?: NonNullable<StagedReviewState["finalRender"]>["settings"]["overlayImage"];
     productVideoOverlays?: NonNullable<StagedReviewState["finalRender"]>["settings"]["productVideoOverlays"];
+    productVideoOverlayChange?: {
+      shotId: number;
+      layout: {
+        shotId: number;
+        videoId: string;
+        xPercent: number;
+        yPercent: number;
+        widthPercent: number;
+        heightPercent: number;
+      } | null;
+    };
   }) => {
     if (!requireStateDigest()) return;
     saveRenderSettingsMutation.mutate({
