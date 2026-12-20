@@ -308,8 +308,11 @@ export {};
     return types.includes("files") || types.includes(SMARTAIHUB_DRAG_MEDIA_MIME) || types.length === 0;
   }
 
-  function shouldPreserveNativeGrokFileDrag(event: DragEvent) {
-    return isGrokHost(location.hostname.toLowerCase()) && Boolean(fileFromDragEvent(event));
+  function shouldPreserveNativeFileDrag(event: DragEvent) {
+    const file = fileFromDragEvent(event);
+    if (!file) return false;
+    const hostname = location.hostname.toLowerCase();
+    return isGrokHost(hostname) || (isMetaAIHost(hostname) && file.type.toLowerCase().startsWith("video/"));
   }
 
   function dispatchFileDragEvents(target: HTMLElement, file: File, originalEvent: DragEvent, types: Array<"dragenter" | "dragover" | "dragleave" | "dragend" | "drop">) {
@@ -662,7 +665,7 @@ export {};
     // A real File survives the side-panel-to-tab drag in Chromium. Do not
     // intercept it on Grok: its trusted drag events are what cause the native
     // "Drop images to upload" surface to appear and commit the upload.
-    if (shouldPreserveNativeGrokFileDrag(event)) return;
+    if (shouldPreserveNativeFileDrag(event)) return;
     const bridgePayload = hasBridgePayload(event);
     const id = eventDragMediaId(event);
     if (!id) {
@@ -688,10 +691,14 @@ export {};
 
   async function handleSmartAIHubMediaDrop(event: DragEvent) {
     if (bridgedDragEvents.has(event)) return;
-    if (shouldPreserveNativeGrokFileDrag(event)) {
-      void recordDiagnosticLog("grok_native_file_passthrough", {
-        fileName: fileFromDragEvent(event)?.name || "",
-        fileType: fileFromDragEvent(event)?.type || "",
+    if (shouldPreserveNativeFileDrag(event)) {
+      const file = fileFromDragEvent(event);
+      const eventName = isGrokHost(location.hostname.toLowerCase())
+        ? "grok_native_file_passthrough"
+        : "meta_ai_video_native_file_passthrough";
+      void recordDiagnosticLog(eventName, {
+        fileName: file?.name || "",
+        fileType: file?.type || "",
       });
       return;
     }
