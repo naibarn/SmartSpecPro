@@ -189,6 +189,7 @@ type PgPoolLike = {
 };
 
 type SwitchStateRow = {
+  tenant_id?: string | null;
   current_read_provider?: string | null;
   target_provider?: string | null;
   mirror_writes?: boolean | null;
@@ -374,23 +375,34 @@ async function loadStoredVectorProviderConfig(params?: {
     let switchResult: unknown;
     if (tenantId) {
       switchResult = await db.execute(sql`
-        SELECT current_read_provider, target_provider, mirror_writes, status
+        SELECT tenant_id, current_read_provider, target_provider, mirror_writes, status
         FROM library_provider_switch_states
         WHERE tenant_id = ${tenantId} OR tenant_id IS NULL
-        ORDER BY CASE WHEN tenant_id = ${tenantId} THEN 0 ELSE 1 END, updated_at DESC, id DESC
-        LIMIT 1
       `);
     } else {
       switchResult = await db.execute(sql`
-        SELECT current_read_provider, target_provider, mirror_writes, status
+        SELECT tenant_id, current_read_provider, target_provider, mirror_writes, status
         FROM library_provider_switch_states
         WHERE tenant_id IS NULL
         ORDER BY updated_at DESC, id DESC
         LIMIT 1
       `);
     }
-    const switchRow = extractRows(switchResult)[0] as
-      SwitchStateRow | undefined;
+    const switchRows = extractRows(switchResult) as SwitchStateRow[];
+    const tenantSwitchRow = tenantId
+      ? switchRows.find(row => row.tenant_id === tenantId)
+      : undefined;
+    const globalSwitchRow = switchRows.find(row => row.tenant_id == null);
+    const isCutoverComplete = (row: SwitchStateRow | undefined) =>
+      String(row?.status || "").trim().toLowerCase() === "cutover_complete";
+    // A tenant state created for preparation defaults to pgvector. It must not
+    // shadow the already-completed global Vectorize cutover unless that tenant
+    // has its own completed cutover.
+    const switchRow = isCutoverComplete(tenantSwitchRow)
+      ? tenantSwitchRow
+      : isCutoverComplete(globalSwitchRow)
+        ? globalSwitchRow
+        : tenantSwitchRow ?? globalSwitchRow;
     if (!switchRow) {
       return governedDefaults;
     }

@@ -168,6 +168,7 @@ describe("vectorProvider resolver", () => {
         return {
           rows: [
             {
+              tenant_id: "tenant-config",
               current_read_provider: "pgvector",
               target_provider: "pgvector",
               mirror_writes: true,
@@ -250,7 +251,11 @@ describe("vectorProvider resolver", () => {
       async execute() {
         return {
           rows: [
-            { current_read_provider: "cloudflare_vectorize", status: "idle" },
+            {
+              tenant_id: "tenant-legacy-state",
+              current_read_provider: "cloudflare_vectorize",
+              status: "idle",
+            },
           ],
         };
       },
@@ -265,6 +270,57 @@ describe("vectorProvider resolver", () => {
 
     expect(config.provider).toBe("pgvector");
     expect(config.currentReadProvider).toBe("pgvector");
+  });
+
+  it("uses the completed global Vectorize cutover when a tenant has only an idle state", async () => {
+    const fakeDb = {
+      select() {
+        return {
+          from() {
+            return {
+              where: async () => [
+                {
+                  key: "vectorizeMediaIndexName",
+                  value: "smartaihub-media-v1",
+                  isSensitive: false,
+                },
+              ],
+            };
+          },
+        };
+      },
+      async execute() {
+        return {
+          rows: [
+            {
+              tenant_id: null,
+              current_read_provider: "cloudflare_vectorize",
+              target_provider: "cloudflare_vectorize",
+              mirror_writes: false,
+              status: "cutover_complete",
+            },
+            {
+              tenant_id: "tenant-with-idle-state",
+              current_read_provider: "pgvector",
+              target_provider: "pgvector",
+              mirror_writes: false,
+              status: "idle",
+            },
+          ],
+        };
+      },
+    };
+
+    vi.spyOn(dbModule, "getDb").mockResolvedValue(fakeDb as never);
+
+    const config = await getEffectiveVectorProviderConfig({
+      tenantId: "tenant-with-idle-state",
+      forceRefresh: true,
+    });
+
+    expect(config.provider).toBe("cloudflare_vectorize");
+    expect(config.currentReadProvider).toBe("cloudflare_vectorize");
+    expect(config.targetProvider).toBe("cloudflare_vectorize");
   });
 
   it("reads pgvector timeout from environment config", () => {
