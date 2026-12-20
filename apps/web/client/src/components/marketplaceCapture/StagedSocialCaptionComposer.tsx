@@ -1202,6 +1202,7 @@ export function StagedSocialCaptionComposer(props: {
                                 postImagesMutation.isPending
                               }
                               isDisabled={
+                                !hasCaption ||
                                 !postImages.requestHash ||
                                 !postImages.modelId ||
                                 preparePostImageAdCopyMutation.isPending ||
@@ -1228,6 +1229,23 @@ export function StagedSocialCaptionComposer(props: {
                                 }
                               }}
                             />
+                            {!hasCaption ? (
+                              <Text type="supporting" color="secondary">
+                                ต้องสร้างหรือบันทึก Caption ก่อน จึงจะสร้างภาพนี้ใหม่ตามคำสั่งแก้ไขได้
+                              </Text>
+                            ) : !postImages.requestHash || !postImages.modelId ? (
+                              <Text type="supporting" color="secondary">
+                                ยังสร้างภาพนี้ใหม่ไม่ได้ เพราะข้อมูลชุดภาพหรือโมเดลไม่ครบ กรุณารีเฟรชสถานะก่อนลองอีกครั้ง
+                              </Text>
+                            ) : activePostImageJob ? (
+                              <Text type="supporting" color="secondary">
+                                ปุ่มถูกพักไว้ระหว่างที่งานภาพโพสต์กำลังทำงานอยู่ กรุณารอผลหรือตรวจสถานะก่อนลองใหม่
+                              </Text>
+                            ) : image.repairRequested ? (
+                              <Text type="supporting" color="secondary">
+                                ระบบรับคำสั่งสร้างภาพทดแทนแล้ว กำลังรอผลภาพใหม่
+                              </Text>
+                            ) : null}
                           </VStack>
                         ) : canRetry && !activePostImageJob ? (
                           <Button
