@@ -5352,7 +5352,8 @@ export function StagedCheckpointReviewPanel(props: {
                 const promptReplacementWarning = shotHasInFlightMedia
                   ? " งาน render เดิมของช็อตนี้อาจยังทำต่อและอาจมีค่าใช้จ่าย แต่ระบบจะไม่ผูกผลนั้นกับ Prompt ใหม่"
                   : "";
-                const storyEditable = storyEditAvailable;
+                const storyEditable =
+                  storyEditAvailable || props.state?.runStatus === "completed";
                 const shotPromptWorkerOperation =
                   props.state?.workerOperations?.find(
                     job =>
@@ -5570,6 +5571,11 @@ export function StagedCheckpointReviewPanel(props: {
                     />
                     {storyEditable ? (
                       <>
+                        {props.state?.runStatus === "completed" ? (
+                          <p className="mt-2 text-xs text-amber-700">
+                            การบันทึกจะเปิด Run กลับมา วิดีโอของช็อตนี้จะต้องสร้างใหม่ และถ้าแก้บทพูด ระบบจะสร้างแผนเสียงใหม่ด้วย
+                          </p>
+                        ) : null}
                         <label className="mt-2 block text-sm font-medium text-slate-800">
                           เรื่องราวช็อต
                           <textarea
