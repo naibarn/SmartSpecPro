@@ -592,7 +592,7 @@ export function StagedCheckpointReviewSurface(props: {
       reasonCode: "user_requested_correction",
     });
   };
-  const onEdit = (input: StagedCheckpointEdit) => {
+  const onEdit = async (input: StagedCheckpointEdit) => {
     if (!requireStateDigest()) return;
     if (input.audioText !== undefined) {
       editAudioMutation.mutate({
@@ -614,7 +614,7 @@ export function StagedCheckpointReviewSurface(props: {
       });
       return;
     }
-    editShotMutation.mutate({
+    const editPayload = {
       runId,
       shotId: input.shotId,
       expectedStateDigest: stateDigest,
@@ -641,7 +641,33 @@ export function StagedCheckpointReviewSurface(props: {
       ...(input.emotionalDirectionOverride !== undefined
         ? { emotionalDirectionOverride: input.emotionalDirectionOverride }
         : {}),
-    });
+    };
+    try {
+      await editShotMutation.mutateAsync(editPayload);
+    } catch (error) {
+      // A worker can update the staged storyboard between the last poll and
+      // this save. Shot edits are patches applied to the server's latest
+      // metadata, so retry this same user patch once with a freshly-read
+      // digest instead of making the user press Save a second time.
+      const message = error instanceof Error ? error.message : "";
+      if (input.shotId === undefined || message !== "staged_state_drift") {
+        return;
+      }
+      const refreshed = await stateQuery.refetch();
+      const latestDigest = refreshed.data?.stateDigest;
+      if (!latestDigest || latestDigest === editPayload.expectedStateDigest) {
+        return;
+      }
+      try {
+        await editShotMutation.mutateAsync({
+          ...editPayload,
+          expectedStateDigest: latestDigest,
+        });
+      } catch {
+        // The mutation's shared error handler already presents the reason and
+        // refreshes state when the retry also loses a concurrent update.
+      }
+    }
   };
   const onSaveRenderSettings = (settings: {
     subtitlePresetId?: string;
