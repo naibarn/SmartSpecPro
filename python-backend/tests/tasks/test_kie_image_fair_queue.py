@@ -302,7 +302,50 @@ async def test_unclaimed_image_recovery_releases_due_kie_retry_claims():
     retry_query = session.execute.await_args_list[1].args[0]
     assert "next_retry_at" in str(retry_query)
     assert "retry_ready" in str(retry_query)
+    assert "EXTERNAL_WAIT_TIMEOUT" in str(retry_query)
     assert session.execute.await_args_list[1].args[1]["claim_prefix"] == "kr:%"
+
+
+@pytest.mark.asyncio
+async def test_retry_recovery_rearms_media_row_failed_by_previous_worker_attempt():
+    from app.tasks.media_tasks import _release_kie_image_retry_claim_and_dispatch_async
+
+    task = SimpleNamespace(
+        id="task-retry-failed-worker",
+        user_id=7,
+        status=TaskStatus.FAILED.value,
+        celery_task_id="failed-worker-job",
+        result_data={"polling": {"state": "retry_ready", "provider_retry_count": 1}},
+        error_message="EXTERNAL_WAIT_TIMEOUT: external_wait_unknown",
+        completed_at=datetime.now(timezone.utc),
+    )
+    task_lookup = MagicMock()
+    task_lookup.scalar_one_or_none.return_value = task
+    session = AsyncMock()
+    session.__aenter__ = AsyncMock(return_value=session)
+    session.__aexit__ = AsyncMock(return_value=False)
+    session.execute = AsyncMock(side_effect=[_result(), task_lookup])
+    session.commit = AsyncMock()
+    dispatch = AsyncMock(
+        return_value={
+            "dispatched_task_ids": [task.id],
+            "failed_count": 0,
+        }
+    )
+
+    with patch("app.tasks.media_tasks.AsyncSessionLocal", return_value=session), patch(
+        "app.tasks.media_tasks._dispatch_pending_image_tasks_async", dispatch
+    ):
+        result = await _release_kie_image_retry_claim_and_dispatch_async(
+            task.id, task.user_id, task.celery_task_id
+        )
+
+    assert result["dispatched_task_ids"] == [task.id]
+    assert task.status == TaskStatus.PENDING.value
+    assert task.celery_task_id is None
+    assert task.error_message is None
+    assert task.completed_at is None
+    dispatch.assert_awaited_once_with(task.user_id)
 
 
 def test_recovery_only_requeues_unclaimed_images_during_hard_cutover():

@@ -1189,16 +1189,25 @@ async def _release_kie_image_retry_claim_and_dispatch_async(
         if (
             task is not None
             and str(task.user_id) == str(user_id)
-            and task.status == TaskStatus.PENDING.value
             and task.celery_task_id == retry_claim
         ):
             result_data = _coerce_json_dict(task.result_data)
             polling = result_data.get("polling")
             retry_state = polling.get("state") if isinstance(polling, dict) else None
-            if retry_state not in {"retry_scheduled", "retry_ready"}:
+            recoverable_failed_retry = (
+                task.status == TaskStatus.FAILED.value
+                and retry_state == "retry_ready"
+                and str(task.error_message or "").startswith("EXTERNAL_WAIT_TIMEOUT:")
+            )
+            if not (
+                task.status == TaskStatus.PENDING.value
+                and retry_state in {"retry_scheduled", "retry_ready"}
+            ) and not recoverable_failed_retry:
                 return {"status": "noop", "task_id": task_id}
+            task.status = TaskStatus.PENDING.value
             task.celery_task_id = None
             task.error_message = None
+            task.completed_at = None
             if isinstance(polling, dict):
                 result_data["polling"] = {
                     **polling,
@@ -4690,14 +4699,20 @@ async def _recover_unclaimed_pending_image_tasks_async(
             text(
                 "SELECT task.id::text, task.user_id, task.celery_task_id "
                 "FROM media_tasks AS task "
-                "WHERE task.media_type = 'image' AND task.status = 'pending' "
-                "AND task.task_id IS NULL AND ( "
-                "  (task.celery_task_id LIKE :claim_prefix "
+                "WHERE task.media_type = 'image' AND task.task_id IS NULL AND ( "
+                "  (task.status = 'pending' AND task.celery_task_id LIKE :claim_prefix "
                 "   AND task.result_data #>> '{polling,state}' = 'retry_scheduled' "
                 "   AND NULLIF(task.result_data #>> '{polling,next_retry_at}', '') "
                 "     IS NOT NULL "
                 "   AND (task.result_data #>> '{polling,next_retry_at}')::timestamptz <= :now) "
-                "  OR (task.result_data #>> '{polling,state}' = 'retry_ready' "
+                "  OR (task.status = 'pending' "
+                "      AND task.result_data #>> '{polling,state}' = 'retry_ready' "
+                "      AND EXISTS (SELECT 1 FROM worker_jobs AS job "
+                "                  WHERE job.id::text = task.celery_task_id "
+                "                    AND job.status IN ('failed', 'cancelled'))) "
+                "  OR (task.status = 'failed' "
+                "      AND task.error_message LIKE 'EXTERNAL_WAIT_TIMEOUT:%' "
+                "      AND task.result_data #>> '{polling,state}' = 'retry_ready' "
                 "      AND EXISTS (SELECT 1 FROM worker_jobs AS job "
                 "                  WHERE job.id::text = task.celery_task_id "
                 "                    AND job.status IN ('failed', 'cancelled'))) "
