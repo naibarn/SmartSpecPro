@@ -26,6 +26,28 @@ vi.mock("@/lib/trpc", () => ({
           mutate: mocks.generatePostImages,
         }),
       },
+      prepareStagedAutoReviewSocialPostAdCopy: {
+        useMutation: (options: { onSuccess?: (result: unknown) => void }) => ({
+          isPending: false,
+          mutate: (input: { variants: string[] }) => {
+            mocks.preparePostImageAdCopy(input);
+            options.onSuccess?.({
+              requestHash: "social-images-hash-1",
+              adCopyByVariant: Object.fromEntries(
+                input.variants.map(variant => [
+                  variant,
+                  {
+                    headline: `Headline ${variant}`,
+                    supporting: "Supporting copy",
+                    points: ["Detail"],
+                    cta: "Shop now",
+                  },
+                ])
+              ),
+            });
+          },
+        }),
+      },
       generateStagedAutoReviewSocialPhotoPostCaptions: {
         useMutation: () => ({
           isPending: false,
@@ -192,7 +214,8 @@ describe("StagedSocialCaptionComposer social post images", () => {
       marketplaceAutoReviewSocialPostAspectRatio: "1:1",
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "สร้างภาพโพสต์ 3 ภาพ" }));
+    fireEvent.click(screen.getByRole("button", { name: "เตรียมข้อความบนภาพ 3 แบบ" }));
+    fireEvent.click(screen.getByRole("button", { name: "ยืนยันข้อความและสร้างภาพ 3 ภาพ" }));
     expect(mocks.generatePostImages).toHaveBeenCalledWith(
       expect.objectContaining({ aspectRatio: "1:1" })
     );
@@ -251,7 +274,8 @@ describe("StagedSocialCaptionComposer social post images", () => {
       "รอบนี้จะใช้ 4:5"
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "สร้างภาพโพสต์ 3 ภาพ" }));
+    fireEvent.click(screen.getByRole("button", { name: "เตรียมข้อความบนภาพ 3 แบบ" }));
+    fireEvent.click(screen.getByRole("button", { name: "ยืนยันข้อความและสร้างภาพ 3 ภาพ" }));
     expect(mocks.generatePostImages).toHaveBeenCalledWith(
       expect.objectContaining({ modelId: "image-model-limited", aspectRatio: "4:5" })
     );
@@ -304,7 +328,7 @@ describe("StagedSocialCaptionComposer social post images", () => {
     }
   });
 
-  it("queues three variants using job references without asking the user to select them", async () => {
+  it("prepares editable copy before image generation, then sends the edited copy on confirmation", async () => {
     render(
       <StagedSocialCaptionComposer
         runId="run-social-1"
@@ -314,7 +338,7 @@ describe("StagedSocialCaptionComposer social post images", () => {
     );
 
     const generateButton = screen.getByRole("button", {
-      name: "สร้างภาพโพสต์ 3 ภาพ",
+      name: "เตรียมข้อความบนภาพ 3 แบบ",
     });
     await waitFor(() =>
       expect(generateButton).not.toHaveAttribute("aria-disabled", "true")
@@ -327,6 +351,25 @@ describe("StagedSocialCaptionComposer social post images", () => {
     ).not.toBeInTheDocument();
     fireEvent.click(generateButton);
 
+    expect(mocks.preparePostImageAdCopy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        runId: "run-social-1",
+        expectedStateDigest: "state-digest-1",
+        modelId: "image-model-a",
+        aspectRatio: "4:5",
+        variants: ["caption_source", "character_reference", "product_reference"],
+      })
+    );
+    expect(mocks.generatePostImages).not.toHaveBeenCalled();
+    const headlineFields = screen.getAllByLabelText("หัวข้อบนภาพ");
+    expect(headlineFields[0]).toHaveValue("Headline caption_source");
+    fireEvent.change(headlineFields[0], {
+      target: { value: "แก้หัวข้อก่อนสร้าง" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "ยืนยันข้อความและสร้างภาพ 3 ภาพ" })
+    );
+
     expect(mocks.generatePostImages).toHaveBeenCalledWith(
       expect.objectContaining({
         runId: "run-social-1",
@@ -338,6 +381,9 @@ describe("StagedSocialCaptionComposer social post images", () => {
           "character_reference",
           "product_reference",
         ],
+        adCopyOverrides: expect.objectContaining({
+          caption_source: expect.objectContaining({ headline: "แก้หัวข้อก่อนสร้าง" }),
+        }),
       })
     );
     expect(mocks.generatePostImages.mock.calls[0][0]).not.toHaveProperty(
@@ -360,11 +406,11 @@ describe("StagedSocialCaptionComposer social post images", () => {
     expect(screen.getByText("ยังขาด Caption")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "กรุณากด “สร้าง Caption และ Hashtag” ด้านบนก่อน แล้วจึงสร้างภาพโพสต์ 3 ภาพได้"
+        "กรุณากด “สร้าง Caption และ Hashtag” ด้านบนก่อน แล้วจึงสร้างภาพโพสต์ได้"
       )
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "สร้างภาพโพสต์ 3 ภาพ" })
+      screen.getByRole("button", { name: "เตรียมข้อความบนภาพ 3 แบบ" })
     ).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -403,12 +449,17 @@ describe("StagedSocialCaptionComposer social post images", () => {
     );
 
     const generateButton = screen.getByRole("button", {
-      name: "สร้างภาพโพสต์ 3 ภาพ",
+      name: "เตรียมข้อความบนภาพ 3 แบบ",
     });
     await waitFor(() =>
       expect(generateButton).not.toHaveAttribute("aria-disabled", "true")
     );
     fireEvent.click(generateButton);
+
+    expect(mocks.generatePostImages).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "ยืนยันข้อความและสร้างภาพ 3 ภาพ" })
+    );
 
     expect(mocks.generatePostImages).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -619,7 +670,7 @@ describe("StagedSocialCaptionComposer social post images", () => {
     expect(screen.getByText("พร้อมเผยแพร่ · 900 ตัวอักษร")).toBeInTheDocument();
   });
 
-  it("retries only the failed variant and retains the saved batch/model selection", async () => {
+  it("prepares copy for a failed variant before retrying with the saved batch/model selection", async () => {
     render(
       <StagedSocialCaptionComposer
         runId="run-social-1"
@@ -657,7 +708,13 @@ describe("StagedSocialCaptionComposer social post images", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "ลองสร้างภาพนี้ใหม่" }));
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "เตรียมข้อความสำหรับภาพนี้" })[1]
+    );
+    expect(mocks.generatePostImages).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "ยืนยันข้อความและสร้างภาพนี้" })
+    );
 
     expect(mocks.generatePostImages).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -715,10 +772,14 @@ describe("StagedSocialCaptionComposer social post images", () => {
     );
 
     const retryButtons = screen.getAllByRole("button", {
-      name: "ลองสร้างภาพนี้ใหม่",
+      name: "เตรียมข้อความสำหรับภาพนี้",
     });
-    expect(retryButtons).toHaveLength(2);
-    fireEvent.click(retryButtons[0]);
+    expect(retryButtons).toHaveLength(3);
+    fireEvent.click(retryButtons[1]);
+    expect(mocks.generatePostImages).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "ยืนยันข้อความและสร้างภาพนี้" })
+    );
 
     expect(mocks.generatePostImages).toHaveBeenCalledWith(
       expect.objectContaining({

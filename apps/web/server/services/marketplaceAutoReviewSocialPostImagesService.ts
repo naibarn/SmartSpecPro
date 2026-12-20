@@ -151,6 +151,11 @@ export type MarketplaceSocialPostAdCopy = {
   cta: string;
 };
 
+export type BuildMarketplaceSocialPostAdCopyInput = Pick<
+  GenerateMarketplaceSocialPostImageInput,
+  "variant" | "language" | "caption" | "product" | "productBrand"
+>;
+
 export type MarketplaceSocialPostImageGeneratedArtifact = {
   imageStorageKey: string;
   transparencyVerified?: boolean;
@@ -317,7 +322,7 @@ function cleanProductFact(value: unknown): string | null {
 
 function collectProductFacts(
   value: unknown,
-  input: GenerateMarketplaceSocialPostImageInput
+  input: BuildMarketplaceSocialPostAdCopyInput
 ): MarketplaceSocialPostProductFact[] {
   const facts: MarketplaceSocialPostProductFact[] = [];
   const identities = [input.product.productName, input.productBrand].filter(
@@ -422,7 +427,7 @@ function truncateCopy(
 }
 
 function firstDescriptionFacts(
-  input: GenerateMarketplaceSocialPostImageInput
+  input: BuildMarketplaceSocialPostAdCopyInput
 ): MarketplaceSocialPostProductFact[] {
   const description = input.product.description?.trim();
   if (!description) return [];
@@ -445,8 +450,8 @@ function firstDescriptionFacts(
     .map(text => ({ kind: "detail" as const, text }));
 }
 
-function buildMarketplaceSocialPostAdCopy(
-  input: GenerateMarketplaceSocialPostImageInput
+export function buildMarketplaceSocialPostAdCopy(
+  input: BuildMarketplaceSocialPostAdCopyInput
 ): MarketplaceSocialPostAdCopy {
   const facts = collectProductFacts(input.product.specs, input);
   const descriptionFacts = firstDescriptionFacts(input).filter(

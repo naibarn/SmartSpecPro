@@ -39,6 +39,12 @@ type CaptionSourceOption = {
 type SocialImageVariant =
   "caption_source" | "character_reference" | "product_reference";
 type SocialPostAspectRatio = "1:1" | "4:5" | "9:16";
+type SocialPostAdCopy = {
+  headline: string;
+  supporting: string;
+  points: string[];
+  cta: string;
+};
 
 const SOCIAL_POST_ASPECT_RATIOS: Array<{
   value: SocialPostAspectRatio;
@@ -143,17 +149,7 @@ export function StagedSocialCaptionComposer(props: {
     Partial<Record<SocialImageVariant, string>>
   >({});
   const [editedAdCopy, setEditedAdCopy] = useState<
-    Partial<
-      Record<
-        SocialImageVariant,
-        {
-          headline: string;
-          supporting: string;
-          points: string[];
-          cta: string;
-        }
-      >
-    >
+    Partial<Record<SocialImageVariant, SocialPostAdCopy>>
   >({});
   const [selectedAspectRatio, setSelectedAspectRatio] =
     useState<SocialPostAspectRatio>("4:5");
@@ -161,6 +157,9 @@ export function StagedSocialCaptionComposer(props: {
   const [actionError, setActionError] = useState<string | null>(null);
   const [activePhotoCaptionVariant, setActivePhotoCaptionVariant] =
     useState<SocialImageVariant | null>(null);
+  useEffect(() => {
+    setEditedAdCopy({});
+  }, [props.runId]);
   const contentMode = props.state?.storyPlan?.contentMode ?? "product_review";
   const storyFocused =
     contentMode === "visual_entertainment" ||
@@ -362,6 +361,23 @@ export function StagedSocialCaptionComposer(props: {
         },
       }
     );
+  const preparePostImageAdCopyMutation =
+    trpc.marketplaceCapture.prepareStagedAutoReviewSocialPostAdCopy.useMutation({
+      onSuccess: result => {
+        setActionError(null);
+        setEditedAdCopy(current => ({
+          ...current,
+          ...result.adCopyByVariant,
+        }));
+      },
+      onError: error => {
+        setActionError(
+          error.message === "staged_state_drift"
+            ? "ข้อมูลต้นทางเปลี่ยนระหว่างเตรียมข้อความ กรุณาโหลดสถานะล่าสุดแล้วลองอีกครั้ง"
+            : "เตรียมข้อความบนภาพไม่สำเร็จ กรุณาลองอีกครั้ง"
+        );
+      },
+    });
   const photoCaptionsMutation =
     trpc.marketplaceCapture.generateStagedAutoReviewSocialPhotoPostCaptions.useMutation(
       {
@@ -503,6 +519,30 @@ export function StagedSocialCaptionComposer(props: {
       ],
     });
   };
+
+  const prepareSocialPostAdCopy = (variants: SocialImageVariant[]) => {
+    if (
+      !hasCaption ||
+      !props.state?.stateDigest ||
+      !selectedImageModel ||
+      preparePostImageAdCopyMutation.isPending
+    ) {
+      return;
+    }
+    setActionError(null);
+    preparePostImageAdCopyMutation.mutate({
+      runId: props.runId,
+      expectedStateDigest: props.state.stateDigest,
+      modelId: selectedImageModel,
+      aspectRatio: effectivePostAspectRatio,
+      variants,
+    });
+  };
+
+  const adCopyForVariant = (
+    variant: SocialImageVariant,
+    image?: { adCopy?: SocialPostAdCopy | null } | null
+  ) => editedAdCopy[variant] ?? image?.adCopy ?? null;
 
   const readyCaptionVariants = SOCIAL_IMAGE_VARIANTS.filter(variant => {
     const image = postImages?.variants[variant.key];
@@ -761,6 +801,7 @@ export function StagedSocialCaptionComposer(props: {
               onChange={value => {
                 if (!isSocialPostAspectRatio(value)) return;
                 hasChosenAspectRatio.current = true;
+                setEditedAdCopy({});
                 setSelectedAspectRatio(value);
                 setActionError(null);
                 updateUserPreferences.mutate({
@@ -783,7 +824,10 @@ export function StagedSocialCaptionComposer(props: {
                 label: `${model.name} · ${model.provider}`,
               }))}
               value={selectedImageModel}
-              onChange={setSelectedImageModel}
+              onChange={value => {
+                setEditedAdCopy({});
+                setSelectedImageModel(value);
+              }}
               placeholder="เลือกโมเดลสร้างภาพโพสต์"
               emptyText={
                 imageModelsQuery.isLoading
@@ -804,34 +848,163 @@ export function StagedSocialCaptionComposer(props: {
             <HStack hAlign="end" wrap="wrap">
               <Button
                 label={
-                  postImages
-                    ? "สร้างภาพโพสต์ชุดใหม่ 3 ภาพ"
-                    : "สร้างภาพโพสต์ 3 ภาพ"
+                  SOCIAL_IMAGE_VARIANTS.every(variant =>
+                    Boolean(adCopyForVariant(variant.key, postImages?.variants[variant.key]))
+                  )
+                    ? "ยืนยันข้อความและสร้างภาพ 3 ภาพ"
+                    : "เตรียมข้อความบนภาพ 3 แบบ"
                 }
                 variant="secondary"
-                isLoading={postImagesMutation.isPending || activePostImageJob}
-                isDisabled={
-                  !hasCaption || !props.state.stateDigest || !selectedImageModel || activePostImageJob || postImagesMutation.isPending
+                isLoading={
+                  preparePostImageAdCopyMutation.isPending ||
+                  postImagesMutation.isPending ||
+                  activePostImageJob
                 }
-                onClick={() => generateSocialPostImages()}
+                isDisabled={
+                  !hasCaption ||
+                  !props.state.stateDigest ||
+                  !selectedImageModel ||
+                  activePostImageJob ||
+                  postImagesMutation.isPending ||
+                  preparePostImageAdCopyMutation.isPending
+                }
+                onClick={() => {
+                  const allHaveAdCopy = SOCIAL_IMAGE_VARIANTS.every(variant =>
+                    Boolean(adCopyForVariant(variant.key, postImages?.variants[variant.key]))
+                  );
+                  if (allHaveAdCopy) {
+                    generateSocialPostImages({
+                      adCopyOverrides: Object.fromEntries(
+                        SOCIAL_IMAGE_VARIANTS.flatMap(variant => {
+                          const adCopy = adCopyForVariant(
+                            variant.key,
+                            postImages?.variants[variant.key]
+                          );
+                          return adCopy ? [[variant.key, adCopy]] : [];
+                        })
+                      ),
+                    });
+                  } else {
+                    prepareSocialPostAdCopy(
+                      SOCIAL_IMAGE_VARIANTS.filter(
+                        variant =>
+                          !adCopyForVariant(
+                            variant.key,
+                            postImages?.variants[variant.key]
+                          )
+                      ).map(variant => variant.key)
+                    );
+                  }
+                }}
               />
             </HStack>
             {!postImages ? (
               <Grid columns={{ minWidth: 240, max: 3 }} gap={2}>
-                {SOCIAL_IMAGE_VARIANTS.map(variant => (
-                  <Card key={`create-${variant.key}`} variant="muted">
-                    <VStack gap={2}>
+                {SOCIAL_IMAGE_VARIANTS.map(variant => {
+                  const adCopy = editedAdCopy[variant.key];
+                  const updateAdCopy = (
+                    update: (current: SocialPostAdCopy) => SocialPostAdCopy
+                  ) => {
+                    if (!adCopy) return;
+                    setEditedAdCopy(current => ({
+                      ...current,
+                      [variant.key]: update(current[variant.key] ?? adCopy),
+                    }));
+                  };
+                  return (
+                    <Card key={`create-${variant.key}`} variant="muted">
+                      <VStack gap={2}>
                       <Heading level={5}>{variant.label}</Heading>
+                      {adCopy ? (
+                        <VStack gap={1}>
+                          <Text type="supporting" color="secondary">
+                            ตรวจและแก้ข้อความก่อนยืนยันสร้างภาพ
+                          </Text>
+                          <TextArea
+                            label="หัวข้อบนภาพ"
+                            value={adCopy.headline}
+                            onChange={value =>
+                              updateAdCopy(current => ({ ...current, headline: value }))
+                            }
+                            rows={2}
+                            maxLength={160}
+                            width="100%"
+                          />
+                          <TextArea
+                            label="ข้อความรองบนภาพ"
+                            value={adCopy.supporting}
+                            onChange={value =>
+                              updateAdCopy(current => ({ ...current, supporting: value }))
+                            }
+                            rows={2}
+                            maxLength={240}
+                            width="100%"
+                          />
+                          {adCopy.points.map((point, index) => (
+                            <TextArea
+                              key={`${variant.key}-ad-copy-${index}`}
+                              label={`รายละเอียดบนภาพ ${index + 1}`}
+                              value={point}
+                              onChange={value =>
+                                updateAdCopy(current => {
+                                  const points = [...current.points];
+                                  points[index] = value;
+                                  return { ...current, points };
+                                })
+                              }
+                              rows={2}
+                              maxLength={180}
+                              width="100%"
+                            />
+                          ))}
+                          <TextArea
+                            label="ข้อความปิดท้ายบนภาพ"
+                            value={adCopy.cta}
+                            onChange={value =>
+                              updateAdCopy(current => ({ ...current, cta: value }))
+                            }
+                            rows={2}
+                            maxLength={120}
+                            width="100%"
+                          />
+                        </VStack>
+                      ) : null}
                       <Button
-                        label={`สร้างภาพนี้ · ${variant.label}`}
+                        label={
+                          editedAdCopy[variant.key]
+                            ? `ยืนยันข้อความและสร้างภาพ · ${variant.label}`
+                            : `เตรียมข้อความ · ${variant.label}`
+                        }
                         variant="secondary"
-                        isLoading={postImagesMutation.isPending || activePostImageJob}
-                        isDisabled={!hasCaption || !props.state.stateDigest || !selectedImageModel || activePostImageJob || postImagesMutation.isPending}
-                        onClick={() => generateSocialPostImages({ variants: [variant.key] })}
+                        isLoading={
+                          preparePostImageAdCopyMutation.isPending ||
+                          postImagesMutation.isPending ||
+                          activePostImageJob
+                        }
+                        isDisabled={
+                          !hasCaption ||
+                          !props.state.stateDigest ||
+                          !selectedImageModel ||
+                          activePostImageJob ||
+                          postImagesMutation.isPending ||
+                          preparePostImageAdCopyMutation.isPending
+                        }
+                        onClick={() => {
+                          const adCopy = editedAdCopy[variant.key];
+                          if (adCopy) {
+                            generateSocialPostImages({
+                              variants: [variant.key],
+                              adCopyOverrides: { [variant.key]: adCopy },
+                            });
+                          } else {
+                            prepareSocialPostAdCopy([variant.key]);
+                          }
+                        }}
                       />
-                    </VStack>
-                  </Card>
-                ))}
+                      </VStack>
+                    </Card>
+                  );
+                })}
               </Grid>
             ) : null}
             {activePostImageJob ? (
@@ -847,6 +1020,16 @@ export function StagedSocialCaptionComposer(props: {
                 <Grid columns={{ minWidth: 240, max: 3 }} gap={3}>
                 {SOCIAL_IMAGE_VARIANTS.map(variant => {
                   const image = postImages.variants[variant.key];
+                  const adCopy = adCopyForVariant(variant.key, image);
+                  const updateAdCopy = (
+                    update: (current: SocialPostAdCopy) => SocialPostAdCopy
+                  ) => {
+                    if (!adCopy) return;
+                    setEditedAdCopy(current => ({
+                      ...current,
+                      [variant.key]: update(current[variant.key] ?? adCopy),
+                    }));
+                  };
                   const galleryIndex = galleryImages.findIndex(
                     galleryImage => galleryImage.key === variant.key
                   );
@@ -906,81 +1089,6 @@ export function StagedSocialCaptionComposer(props: {
                                 width: "100%",
                               }}
                             />
-                            {image.adCopy ? (
-                              <VStack gap={1}>
-                                <TextArea
-                                  label="หัวข้อบนภาพ"
-                                  value={editedAdCopy[variant.key]?.headline ?? image.adCopy.headline}
-                                  onChange={value => setEditedAdCopy(current => ({
-                                    ...current,
-                                    [variant.key]: {
-                                      headline: value,
-                                      supporting: current[variant.key]?.supporting ?? image.adCopy!.supporting,
-                                      points: current[variant.key]?.points ?? image.adCopy!.points,
-                                      cta: current[variant.key]?.cta ?? image.adCopy!.cta,
-                                    },
-                                  }))}
-                                  rows={2}
-                                  maxLength={160}
-                                  width="100%"
-                                />
-                                <TextArea
-                                  label="ข้อความรองบนภาพ"
-                                  value={editedAdCopy[variant.key]?.supporting ?? image.adCopy.supporting}
-                                  onChange={value => setEditedAdCopy(current => ({
-                                    ...current,
-                                    [variant.key]: {
-                                      headline: current[variant.key]?.headline ?? image.adCopy!.headline,
-                                      supporting: value,
-                                      points: current[variant.key]?.points ?? image.adCopy!.points,
-                                      cta: current[variant.key]?.cta ?? image.adCopy!.cta,
-                                    },
-                                  }))}
-                                  rows={2}
-                                  maxLength={240}
-                                  width="100%"
-                                />
-                                {image.adCopy.points.map((point: string, index: number) => (
-                                  <TextArea
-                                    key={`${variant.key}-ad-copy-${index}`}
-                                    label={`รายละเอียดบนภาพ ${index + 1}`}
-                                    value={editedAdCopy[variant.key]?.points[index] ?? point}
-                                    onChange={value => setEditedAdCopy(current => {
-                                      const points = [...(current[variant.key]?.points ?? image.adCopy!.points)];
-                                      points[index] = value;
-                                      return {
-                                        ...current,
-                                        [variant.key]: {
-                                          headline: current[variant.key]?.headline ?? image.adCopy!.headline,
-                                          supporting: current[variant.key]?.supporting ?? image.adCopy!.supporting,
-                                          points,
-                                          cta: current[variant.key]?.cta ?? image.adCopy!.cta,
-                                        },
-                                      };
-                                    })}
-                                    rows={2}
-                                    maxLength={180}
-                                    width="100%"
-                                  />
-                                ))}
-                                <TextArea
-                                  label="ข้อความปิดท้ายบนภาพ"
-                                  value={editedAdCopy[variant.key]?.cta ?? image.adCopy.cta}
-                                  onChange={value => setEditedAdCopy(current => ({
-                                    ...current,
-                                    [variant.key]: {
-                                      headline: current[variant.key]?.headline ?? image.adCopy!.headline,
-                                      supporting: current[variant.key]?.supporting ?? image.adCopy!.supporting,
-                                      points: current[variant.key]?.points ?? image.adCopy!.points,
-                                      cta: value,
-                                    },
-                                  }))}
-                                  rows={2}
-                                  maxLength={120}
-                                  width="100%"
-                                />
-                              </VStack>
-                            ) : null}
                             <Button
                               label="ขยายภาพ"
                               variant="secondary"
@@ -1002,6 +1110,60 @@ export function StagedSocialCaptionComposer(props: {
                                 : "รอสร้างภาพ"}
                           </Text>
                         )}
+                        {adCopy ? (
+                          <VStack gap={1}>
+                            <Text type="supporting" color="secondary">
+                              ตรวจข้อความบนภาพก่อนยืนยันสร้างภาพ
+                            </Text>
+                            <TextArea
+                              label="หัวข้อบนภาพ"
+                              value={adCopy.headline}
+                              onChange={value =>
+                                updateAdCopy(current => ({ ...current, headline: value }))
+                              }
+                              rows={2}
+                              maxLength={160}
+                              width="100%"
+                            />
+                            <TextArea
+                              label="ข้อความรองบนภาพ"
+                              value={adCopy.supporting}
+                              onChange={value =>
+                                updateAdCopy(current => ({ ...current, supporting: value }))
+                              }
+                              rows={2}
+                              maxLength={240}
+                              width="100%"
+                            />
+                            {adCopy.points.map((point, index) => (
+                              <TextArea
+                                key={`${variant.key}-ad-copy-${index}`}
+                                label={`รายละเอียดบนภาพ ${index + 1}`}
+                                value={point}
+                                onChange={value =>
+                                  updateAdCopy(current => {
+                                    const points = [...current.points];
+                                    points[index] = value;
+                                    return { ...current, points };
+                                  })
+                                }
+                                rows={2}
+                                maxLength={180}
+                                width="100%"
+                              />
+                            ))}
+                            <TextArea
+                              label="ข้อความปิดท้ายบนภาพ"
+                              value={adCopy.cta}
+                              onChange={value =>
+                                updateAdCopy(current => ({ ...current, cta: value }))
+                              }
+                              rows={2}
+                              maxLength={120}
+                              width="100%"
+                            />
+                          </VStack>
+                        ) : null}
                         <TextArea
                           label="สิ่งที่ไม่ผ่านหรือสิ่งที่ต้องการแก้ในภาพนี้ (ไม่บังคับ)"
                           value={repairInstructions[variant.key] ?? ""}
@@ -1029,56 +1191,79 @@ export function StagedSocialCaptionComposer(props: {
                               }
                             />
                             <Button
-                              label="สร้างภาพนี้ใหม่เฉพาะใบ"
+                              label={
+                                adCopy
+                                  ? "ยืนยันข้อความและสร้างภาพนี้ใหม่เฉพาะใบ"
+                                  : "เตรียมข้อความสำหรับภาพนี้"
+                              }
                               variant="secondary"
-                              isLoading={postImagesMutation.isPending}
+                              isLoading={
+                                preparePostImageAdCopyMutation.isPending ||
+                                postImagesMutation.isPending
+                              }
                               isDisabled={
                                 !postImages.requestHash ||
                                 !postImages.modelId ||
+                                preparePostImageAdCopyMutation.isPending ||
                                 postImagesMutation.isPending ||
                                 activePostImageJob ||
                                 image.repairRequested
                               }
-                              onClick={() =>
+                              onClick={() => {
+                                if (adCopy) {
+                                  generateSocialPostImages({
+                                    batchId: postImages.batchId,
+                                    expectedRequestHash: postImages.requestHash,
+                                    variants: [variant.key],
+                                    modelId: postImages.modelId,
+                                    aspectRatio: postImages.aspectRatio,
+                                    replaceCompletedVariants: true,
+                                    repairInstructions: {
+                                      [variant.key]: repairInstructions[variant.key] ?? "",
+                                    },
+                                    adCopyOverrides: { [variant.key]: adCopy },
+                                  });
+                                } else {
+                                  prepareSocialPostAdCopy([variant.key]);
+                                }
+                              }}
+                            />
+                          </VStack>
+                        ) : canRetry && !activePostImageJob ? (
+                          <Button
+                            label={
+                              adCopy
+                                ? "ยืนยันข้อความและสร้างภาพนี้"
+                                : "เตรียมข้อความสำหรับภาพนี้"
+                            }
+                            variant="secondary"
+                            isLoading={
+                              preparePostImageAdCopyMutation.isPending ||
+                              postImagesMutation.isPending
+                            }
+                            isDisabled={
+                              !postImages.requestHash ||
+                              !postImages.modelId ||
+                              postImagesMutation.isPending ||
+                              preparePostImageAdCopyMutation.isPending
+                            }
+                            onClick={() => {
+                              if (adCopy) {
                                 generateSocialPostImages({
                                   batchId: postImages.batchId,
                                   expectedRequestHash: postImages.requestHash,
                                   variants: [variant.key],
                                   modelId: postImages.modelId,
                                   aspectRatio: postImages.aspectRatio,
-                                  replaceCompletedVariants: true,
                                   repairInstructions: {
                                     [variant.key]: repairInstructions[variant.key] ?? "",
                                   },
-                                  adCopyOverrides: {
-                                    [variant.key]: editedAdCopy[variant.key] ?? image.adCopy,
-                                  },
-                                })
+                                  adCopyOverrides: { [variant.key]: adCopy },
+                                });
+                              } else {
+                                prepareSocialPostAdCopy([variant.key]);
                               }
-                            />
-                          </VStack>
-                        ) : canRetry && !activePostImageJob ? (
-                          <Button
-                            label={image?.status === "pending" ? "สร้างภาพนี้" : "ลองสร้างภาพนี้ใหม่"}
-                            variant="secondary"
-                            isLoading={postImagesMutation.isPending}
-                            isDisabled={
-                              !postImages.requestHash ||
-                              !postImages.modelId ||
-                              postImagesMutation.isPending
-                            }
-                            onClick={() =>
-                              generateSocialPostImages({
-                                batchId: postImages.batchId,
-                                expectedRequestHash: postImages.requestHash,
-                                variants: [variant.key],
-                                modelId: postImages.modelId,
-                                aspectRatio: postImages.aspectRatio,
-                                repairInstructions: {
-                                  [variant.key]: repairInstructions[variant.key] ?? "",
-                                },
-                              })
-                            }
+                            }}
                           />
                         ) : null}
                       </VStack>

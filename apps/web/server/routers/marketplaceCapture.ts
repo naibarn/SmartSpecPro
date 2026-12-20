@@ -155,6 +155,7 @@ import {
   editStagedAutoReviewShot,
   detectStagedAutoReviewShotPeople,
   generateStagedAutoReviewSocialCaption,
+  prepareStagedAutoReviewSocialPostAdCopy,
   generateStagedAutoReviewSocialPhotoPostCaptions,
   generateStagedAutoReviewSocialPostImages,
   generateStagedAutoReviewShotPrompt,
@@ -2844,6 +2845,36 @@ export const marketplaceCaptureRouter = router({
     .output(z.any())
     .mutation(async ({ input, ctx }) =>
       generateStagedAutoReviewSocialPhotoPostCaptions({
+        ...input,
+        auth: authFromCtx(ctx),
+      })
+    ),
+
+  prepareStagedAutoReviewSocialPostAdCopy: protectedProcedure
+    .input(
+      z.object({
+        runId: z.string().min(1).max(64),
+        expectedStateDigest: z.string().min(1).max(256),
+        modelId: z.string().trim().min(1).max(200),
+        aspectRatio: z.enum(["1:1", "3:4", "4:5", "9:16"]),
+        variants: z
+          .array(
+            z.enum([
+              "caption_source",
+              "character_reference",
+              "product_reference",
+            ])
+          )
+          .min(1)
+          .max(3)
+          .refine(values => new Set(values).size === values.length, {
+            message: "variants must be unique",
+          }),
+      }).strict()
+    )
+    .output(z.any())
+    .mutation(async ({ input, ctx }) =>
+      prepareStagedAutoReviewSocialPostAdCopy({
         ...input,
         auth: authFromCtx(ctx),
       })

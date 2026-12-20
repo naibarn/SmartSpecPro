@@ -100,6 +100,7 @@ import {
   type GenerateMarketplaceSocialCaptionInput,
 } from "./marketplaceAutoReviewSocialCaptionSkillRunner";
 import {
+  buildMarketplaceSocialPostAdCopy,
   generateMarketplaceSocialPostImage,
   reviewMarketplaceSocialPostImageArtifact,
   MarketplaceSocialPostImageFailure,
@@ -3266,6 +3267,67 @@ async function queueStagedSocialPostImageAutoRetry(input: {
       retryIdempotencyKey,
     };
   });
+}
+
+export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
+  runId: string;
+  expectedStateDigest: string;
+  modelId: string;
+  aspectRatio: MarketplaceSocialPostAspectRatio;
+  variants: MarketplaceSocialImageVariant[];
+  auth: StagedCheckpointAuth;
+}) {
+  const db = await getDb();
+  if (!db) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Database unavailable",
+    });
+  }
+  const variants = [...new Set(input.variants)];
+  if (variants.length === 0 || variants.length !== input.variants.length) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "staged_social_image_variants_invalid",
+    });
+  }
+
+  const run = await requireOwnedRun(db, input.runId, input.auth);
+  assertStagedMetadataPersisted(run);
+  const metadata = parseStagedMetadata(run);
+  if (stagedMetadataStateDigest(metadata) !== input.expectedStateDigest) {
+    throw new TRPCError({ code: "CONFLICT", message: "staged_state_drift" });
+  }
+  const tenantId = requireStagedTenantId(input.auth.tenantId, run.tenantId);
+  const context = resolveStagedSocialPostImagesContext({
+    run,
+    metadata,
+    modelId: input.modelId,
+    aspectRatio: input.aspectRatio,
+    imageSet: "social_post",
+  });
+  await resolveMarketplaceSocialPostImageModel({
+    modelId: input.modelId,
+    aspectRatio: input.aspectRatio,
+    tenantId,
+    userId: input.auth.userId,
+  });
+
+  return {
+    requestHash: context.requestHash,
+    adCopyByVariant: Object.fromEntries(
+      variants.map(variant => [
+        variant,
+        buildMarketplaceSocialPostAdCopy({
+          variant,
+          language: context.language,
+          caption: context.caption,
+          product: context.product,
+          productBrand: context.productBrand,
+        }),
+      ])
+    ),
+  };
 }
 
 export async function generateStagedAutoReviewSocialPostImages(input: {
