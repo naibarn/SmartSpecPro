@@ -425,10 +425,23 @@ export function FacebookReelsPublishCard(props: {
   });
   const photoImagesRevision = props.photoImagesRevision;
 
-  // The gallery follows the generation job separately from the publishing query.
+  // Keep the image picker fresh while either Photo Post or split-screen Reel
+  // is visible; the parent revision changes when a regenerated image lands.
   useEffect(() => {
-    if (format === "photo") void refetchPhotoReadiness();
-  }, [format, photoImagesRevision, refetchPhotoReadiness]);
+    if (format === "photo" || reelVideoSource === "split_screen") {
+      void refetchPhotoReadiness();
+    }
+  }, [format, photoImagesRevision, reelVideoSource, refetchPhotoReadiness]);
+
+  useEffect(() => {
+    if (
+      reelVideoSource === "split_screen" &&
+      hasFinalVideo &&
+      photoImagesRevision
+    ) {
+      void composition.refetch();
+    }
+  }, [composition.refetch, hasFinalVideo, photoImagesRevision, reelVideoSource]);
 
   const photoHistory = trpc.marketplaceAutoReviewPhotoPosts.history.useQuery({ runId: props.runId }, {
     retry: false,

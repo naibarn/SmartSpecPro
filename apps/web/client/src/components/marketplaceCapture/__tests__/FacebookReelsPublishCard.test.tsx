@@ -883,6 +883,24 @@ describe("FacebookReelsPublishCard", () => {
     expect(mocks.refetchPhotos).toHaveBeenCalledTimes(2);
   });
 
+  it("refreshes split-screen image choices and render status when the gallery changes", async () => {
+    const { rerender } = render(
+      <FacebookReelsPublishCard runId="run-1" photoImagesRevision="before" />
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "วิดีโอแบบแบ่งจอ 1:1" }));
+    mocks.refetchPhotos.mockClear();
+    mocks.refetch.mockClear();
+
+    rerender(
+      <FacebookReelsPublishCard runId="run-1" photoImagesRevision="after" />
+    );
+
+    await waitFor(() => {
+      expect(mocks.refetchPhotos).toHaveBeenCalledTimes(1);
+      expect(mocks.refetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("keeps Photo Post disabled when no generated image is completed", () => {
     mocks.photoReadiness.imageVariants = [{ variant: "caption_source", status: "pending", imageUrl: null, sourceLabel: "Caption image" }];
     render(<FacebookReelsPublishCard runId="run-1" />);
