@@ -4538,8 +4538,8 @@ async function mutateOwnedStagedMetadata(input: {
   terminalSpeakerDetectionTargets?: number[];
   /** Permit a user-owned product video overlay patch after shot generation has completed. */
   allowTerminalProductVideoOverlayChange?: boolean;
-  /** Reopen a completed run after a per-shot story/dialogue edit invalidates downstream media. */
-  allowTerminalShotNarrativeEdit?: boolean;
+  /** Reopen a completed run after a per-shot narrative/action edit invalidates downstream media. */
+  allowTerminalShotReviewEdit?: boolean;
   /** Merge queued shot prompts when only unrelated shot state changed. */
   allowStateDrift?: (
     metadata: ReturnType<typeof parseStagedMetadata>
@@ -4589,8 +4589,8 @@ async function mutateOwnedStagedMetadata(input: {
       input.allowTerminalShotMediaUpload &&
         STAGED_TERMINAL_RUN_STATUSES.has(String(run.status))
     );
-    const reopenForShotNarrativeEdit = Boolean(
-      input.allowTerminalShotNarrativeEdit &&
+    const reopenForShotReviewEdit = Boolean(
+      input.allowTerminalShotReviewEdit &&
         STAGED_TERMINAL_RUN_STATUSES.has(String(run.status))
     );
     if (
@@ -4619,7 +4619,7 @@ async function mutateOwnedStagedMetadata(input: {
       );
     } else if (
       !reopenForShotMediaUpload &&
-      !reopenForShotNarrativeEdit &&
+      !reopenForShotReviewEdit &&
       !input.allowTerminalProductVideoOverlayChange
     ) {
       assertStoryConceptRedraftMutable(
@@ -4665,7 +4665,7 @@ async function mutateOwnedStagedMetadata(input: {
         ? { ...changed.metadata, creativeQc: createMarketplaceDraftQcState() }
         : changed.metadata;
     const metadata = {
-      ...(reopenForShotNarrativeEdit
+      ...(reopenForShotReviewEdit
         ? clearStagedShotRenderRefs(changedMetadata)
         : changedMetadata),
       stagedPipeline: {
@@ -4719,7 +4719,7 @@ async function mutateOwnedStagedMetadata(input: {
               errorMessage: null,
             }
           : {}),
-        ...(reopenForShotNarrativeEdit
+        ...(reopenForShotReviewEdit
           ? {
               status: "running",
               currentStage: "storyboard_review",
@@ -5536,10 +5536,13 @@ export async function editStagedAutoReviewShot(input: {
     expectedStateDigest: input.expectedStateDigest,
     idempotencyKey: input.idempotencyKey,
     auth: input.auth,
-    allowTerminalShotNarrativeEdit: Boolean(
+    allowTerminalShotReviewEdit: Boolean(
       input.shotId !== undefined &&
-        (input.storySummary !== undefined || input.dialogue !== undefined) &&
-        input.approvedShotAction === undefined &&
+        ((input.storySummary !== undefined || input.dialogue !== undefined) &&
+          input.approvedShotAction === undefined ||
+          input.approvedShotAction !== undefined &&
+            input.storySummary === undefined &&
+            input.dialogue === undefined) &&
         input.imagePrompt === undefined &&
         input.videoPrompt === undefined &&
         input.speakerVisualBindings === undefined &&
