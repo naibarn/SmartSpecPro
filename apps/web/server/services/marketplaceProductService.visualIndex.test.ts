@@ -106,6 +106,14 @@ describe("marketplace product visual index URL policy", () => {
       imageBuffer,
       tenantId: "tenant-1",
       type: "marketplace_image",
+      metadata: {
+        productId: "mp-1",
+        imageId: "mpi-1",
+        captureAssetId: "asset-1",
+        imageKind: "main",
+        platform: "tiktok_shop",
+        productName: "Pink body wash",
+      },
     }));
     expect(indexImage).not.toHaveBeenCalled();
   });

@@ -1212,7 +1212,7 @@ export async function indexMarketplaceProductImagesForVisualSearch(
       ? `marketplace-${image.captureAssetId}`
       : `marketplace-image-${image.id}`;
     const filename = `${product.productName ?? "Marketplace product"} ${image.type}`;
-    const metadata = {
+    const metadata = Object.fromEntries(Object.entries({
       productId: image.productId,
       imageId: image.id,
       captureAssetId: image.captureAssetId ?? undefined,
@@ -1222,7 +1222,7 @@ export async function indexMarketplaceProductImagesForVisualSearch(
       productDescription: product.descriptionText ?? undefined,
       productCategory: product.productCategory ?? undefined,
       originalSourceUrl: image.originalSourceUrl ?? undefined,
-    };
+    }).filter(([, value]) => value !== undefined)) as Record<string, string | number | boolean>;
 
     if (image.captureAssetId) {
       const storageKey = storageKeyByAssetId.get(image.captureAssetId);
