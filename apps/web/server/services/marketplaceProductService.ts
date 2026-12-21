@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../db";
 import {
@@ -1756,7 +1756,29 @@ export async function listMarketplaceProductsWithAccess(
 ) {
   const db = getDb();
   const limit = Math.min(Math.max(options.limit ?? 30, 1), 100);
-  const offset = Math.max(Number.parseInt(String(options.cursor ?? "0"), 10) || 0, 0);
+  const rawCursor = String(options.cursor ?? "0");
+  const offset = Math.max(Number.parseInt(rawCursor, 10) || 0, 0);
+  const updatedCursorParts = rawCursor.startsWith("updated|") ? rawCursor.split("|") : [];
+  let updatedCursor: { updatedAt: Date; id: string } | null = null;
+  if (options.sortMode === "updated" && updatedCursorParts.length === 3) {
+    try {
+      const updatedAt = new Date(decodeURIComponent(updatedCursorParts[1]));
+      const id = decodeURIComponent(updatedCursorParts[2]);
+      if (Number.isFinite(updatedAt.getTime()) && id) updatedCursor = { updatedAt, id };
+    } catch {
+      updatedCursor = null;
+    }
+  }
+  const cursorWhere = updatedCursor
+    ? or(
+      lt(marketplaceProducts.updatedAt, updatedCursor.updatedAt),
+      and(
+        eq(marketplaceProducts.updatedAt, updatedCursor.updatedAt),
+        lt(marketplaceProducts.id, updatedCursor.id),
+      ),
+    )
+    : undefined;
+  const cursorLimit = updatedCursor ? limit + 1 : limit + offset + 1;
   const isCursorRequest = Object.prototype.hasOwnProperty.call(options, "cursor");
   const platform = options.platform && options.platform !== "all" ? options.platform : null;
   const query = options.query?.trim();
@@ -1791,9 +1813,9 @@ export async function listMarketplaceProductsWithAccess(
     : undefined;
   const aiCategoryWhere = buildMarketplaceAiCategoryWhere(auth.tenantId, options.aiCategory?.trim());
   const orderBy = (() => {
-    if (options.sortMode === "sold") return desc(marketplaceProducts.soldCountNormalized);
-    if (options.sortMode === "rating") return desc(marketplaceProducts.ratingScore);
-    return desc(marketplaceProducts.updatedAt);
+    if (options.sortMode === "sold") return [desc(marketplaceProducts.soldCountNormalized), desc(marketplaceProducts.updatedAt), desc(marketplaceProducts.id)];
+    if (options.sortMode === "rating") return [desc(marketplaceProducts.ratingScore), desc(marketplaceProducts.updatedAt), desc(marketplaceProducts.id)];
+    return [desc(marketplaceProducts.updatedAt), desc(marketplaceProducts.id)];
   })();
   const ownRows = await db.select().from(marketplaceProducts)
     .where(and(
@@ -1806,9 +1828,10 @@ export async function listMarketplaceProductsWithAccess(
       nameKeywordsWhere,
       categoryWhere,
       aiCategoryWhere,
+      cursorWhere,
     ))
-    .orderBy(orderBy)
-    .limit(limit + offset + 1);
+    .orderBy(...orderBy)
+    .limit(cursorLimit);
   const results: any[] = ownRows.map((product) => ({ ...product, accessType: "owner", sharedByUserId: product.userId, groupId: null }));
 
   if (!options.ownerOnly && auth.tenantId) {
@@ -1834,9 +1857,10 @@ export async function listMarketplaceProductsWithAccess(
           nameKeywordsWhere,
           categoryWhere,
           aiCategoryWhere,
+          cursorWhere,
         ))
-        .orderBy(orderBy)
-        .limit(limit + offset + 1);
+        .orderBy(...orderBy)
+        .limit(cursorLimit);
       const seen = new Set(results.map((row) => row.id));
       for (const row of sharedRows) {
         if (seen.has(row.product.id)) continue;
@@ -1849,9 +1873,14 @@ export async function listMarketplaceProductsWithAccess(
   const sorted = results.sort((a, b) => {
     if (options.sortMode === "sold") return Number(b.soldCountNormalized ?? 0) - Number(a.soldCountNormalized ?? 0);
     if (options.sortMode === "rating") return Number(b.ratingScore ?? 0) - Number(a.ratingScore ?? 0);
-    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    const updatedDifference = new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    if (updatedDifference) return updatedDifference;
+    return String(b.id) < String(a.id) ? -1 : String(b.id) > String(a.id) ? 1 : 0;
   });
-  const pageRows = isCursorRequest ? sorted.slice(offset, offset + limit + 1) : sorted.slice(0, limit);
+  const isKeysetCursor = Boolean(updatedCursor);
+  const pageRows = isCursorRequest
+    ? sorted.slice(isKeysetCursor ? 0 : offset, (isKeysetCursor ? 0 : offset) + limit + 1)
+    : sorted.slice(0, limit);
   const hasMore = pageRows.length > limit;
   const trimmed = pageRows.slice(0, limit);
   const productIds = trimmed.map((product) => product.id);
@@ -1889,9 +1918,15 @@ export async function listMarketplaceProductsWithAccess(
     supportingInsights: supportingInsights.get(product.id) ?? null,
   }));
   if (!isCursorRequest) return items;
+  const lastItem = trimmed.at(-1);
+  const nextCursor = hasMore && lastItem
+    ? options.sortMode === "updated"
+      ? `updated|${encodeURIComponent(new Date(lastItem.updatedAt).toISOString())}|${encodeURIComponent(String(lastItem.id))}`
+      : String(offset + limit)
+    : null;
   return {
     items,
-    nextCursor: hasMore ? String(offset + limit) : null,
+    nextCursor,
   };
 }
 

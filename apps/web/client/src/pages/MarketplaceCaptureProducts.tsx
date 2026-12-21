@@ -260,7 +260,7 @@ export default function MarketplaceCaptureProducts() {
   const [category, setCategory] = useState("all");
   const [aiCategory, setAiCategory] = useState<AiComplianceCategoryFilter>("all");
   const [ownerOnly, setOwnerOnly] = useState(false);
-  const [sortMode, setSortMode] = useState<"recommended" | "sold" | "rating" | "updated">("recommended");
+  const [sortMode, setSortMode] = useState<"recommended" | "sold" | "rating" | "updated">("updated");
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [deletedProductIds, setDeletedProductIds] = useState<Set<string>>(() => new Set());
   const [productPendingDelete, setProductPendingDelete] = useState<any | null>(null);
@@ -451,7 +451,11 @@ export default function MarketplaceCaptureProducts() {
         }
         if (sortMode === "sold") return Number(b.soldCountNormalized ?? 0) - Number(a.soldCountNormalized ?? 0);
         if (sortMode === "rating") return Number(b.ratingScore ?? 0) - Number(a.ratingScore ?? 0);
-        if (sortMode === "updated") return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+        if (sortMode === "updated") {
+          const updatedDifference = new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+          if (updatedDifference) return updatedDifference;
+          return String(b.id) < String(a.id) ? -1 : String(b.id) > String(a.id) ? 1 : 0;
+        }
         return interestScore(b) - interestScore(a);
       });
   }, [category, health, productNameKeywords, query, scopedProducts, sortMode, visualSearchResults]);
