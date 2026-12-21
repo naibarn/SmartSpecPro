@@ -1621,6 +1621,23 @@ export default function SocialGrowth() {
           .join(" / ") || t("growth.performance.noMetric"),
     };
   });
+  const csvPostingTimeRows = (csvReport?.postingTimeCohorts ?? []).map(
+    cohort => ({
+      time: `${String(cohort.startHour).padStart(2, "0")}:00–${String(cohort.endHour).padStart(2, "0")}:59`,
+      posts: formatNumber(cohort.postCount),
+      views: `${formatNumber(cohort.views.median, 1)} · ${cohort.views.sampleCount}/${cohort.postCount}`,
+      viewsSortValue: cohort.views.median ?? -1,
+    })
+  );
+  const bestCsvPostingWindow = (csvReport?.postingTimeCohorts ?? [])
+    .filter(
+      cohort =>
+        cohort.views.median !== null &&
+        cohort.views.sampleCount >= 3 &&
+        cohort.views.coverage !== null &&
+        cohort.views.coverage >= 0.6
+    )
+    .sort((left, right) => (right.views.median ?? 0) - (left.views.median ?? 0))[0];
   const {
     sortedData: sortedCsvHashtagRows,
     sortConfig: csvHashtagSortConfig,
@@ -3679,6 +3696,46 @@ export default function SocialGrowth() {
                               {t("growth.performance.noHashtagData")}
                             </Text>
                           )}
+                          <Heading level={3}>
+                            {t("growth.performance.postingTimeTitle")}
+                          </Heading>
+                          <Text type="supporting">
+                            {t("growth.performance.postingTimeDescription")}
+                          </Text>
+                          <Text type="supporting">
+                            {bestCsvPostingWindow
+                              ? t("growth.performance.postingTimeCandidate", {
+                                  time: `${String(bestCsvPostingWindow.startHour).padStart(2, "0")}:00–${String(bestCsvPostingWindow.endHour).padStart(2, "0")}:59`,
+                                  views: formatNumber(
+                                    bestCsvPostingWindow.views.median,
+                                    1
+                                  ),
+                                  samples:
+                                    bestCsvPostingWindow.views.sampleCount,
+                                })
+                              : t("growth.performance.postingTimeInsufficient")}
+                          </Text>
+                          <Table
+                            data={csvPostingTimeRows}
+                            idKey="time"
+                            density="compact"
+                            textOverflow="truncate"
+                            columns={[
+                              {
+                                key: "time",
+                                header: t("growth.performance.postingTime"),
+                              },
+                              {
+                                key: "posts",
+                                header: t("growth.performance.posts"),
+                              },
+                              {
+                                key: "views",
+                                header: t("growth.performance.medianViews"),
+                                sortable: { sortKey: "viewsSortValue" },
+                              },
+                            ]}
+                          />
                           <Heading level={3}>
                             {t("growth.performance.dailyTitle")}
                           </Heading>

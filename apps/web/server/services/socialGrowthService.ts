@@ -1314,7 +1314,8 @@ async function loadPageSourceRows(
       sourceFileDigest: row.sourceFileDigest,
       sourceDefinition: record(row.sourceDefinition),
       metrics: record(row.metrics),
-    }))
+    })),
+    validTimezone(record(page[0].metadata).timezone) ?? DEFAULT_PAGE_TIMEZONE
   );
   const runIds = Array.from(
     new Set(

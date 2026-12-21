@@ -644,6 +644,12 @@ export type SocialGrowthCsvPerformanceReport = {
   captionPosts: number;
   posts: SocialGrowthCsvPostPerformance[];
   contentTypeCohorts: SocialGrowthCsvPerformanceCohort[];
+  postingTimeCohorts: Array<{
+    startHour: number;
+    endHour: number;
+    postCount: number;
+    views: SocialGrowthMetricDistribution;
+  }>;
   hashtagCohorts: SocialGrowthCsvHashtagCohort[];
 };
 

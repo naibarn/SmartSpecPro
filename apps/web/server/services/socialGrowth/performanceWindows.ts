@@ -686,7 +686,8 @@ export function summarizeSocialGrowthCsvPerformance(
 }
 
 export function buildSocialGrowthCsvPerformanceReport(
-  observations: SocialGrowthCsvReportObservation[]
+  observations: SocialGrowthCsvReportObservation[],
+  timezone = "Asia/Bangkok"
 ): SocialGrowthCsvPerformanceReport {
   const latestByPost = new Map<string, SocialGrowthCsvReportObservation>();
   for (const observation of observations) {
@@ -1008,6 +1009,29 @@ export function buildSocialGrowthCsvPerformanceReport(
     .map(post => post.publishedAt)
     .filter((value): value is string => Boolean(value))
     .sort();
+  const postingTimeGroups = Array.from({ length: 6 }, (_, index) => ({
+    startHour: index * 4,
+    endHour: index * 4 + 3,
+    postCount: 0,
+    views: [] as number[],
+  }));
+  for (const post of posts) {
+    if (!post.publishedAt) continue;
+    const hourText = new Intl.DateTimeFormat("en-GB", {
+      timeZone: timezone,
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(post.publishedAt));
+    const hour = Number(hourText);
+    if (!Number.isInteger(hour) || hour < 0 || hour > 23) continue;
+    const group = postingTimeGroups[Math.floor(hour / 4)];
+    if (!group) continue;
+    group.postCount += 1;
+    const views = post.metrics.views;
+    if (views?.status === "available" && views.value !== null) {
+      group.views.push(views.value);
+    }
+  }
   const viewMetric = (post: SocialGrowthCsvPostPerformance) =>
     post.metrics.views?.value ?? null;
   return {
@@ -1025,6 +1049,18 @@ export function buildSocialGrowthCsvPerformanceReport(
     contentTypeCohorts: [...cohorts.values()].sort(
       (left, right) => right.postCount - left.postCount
     ),
+    postingTimeCohorts: postingTimeGroups.map(group => ({
+      startHour: group.startHour,
+      endHour: group.endHour,
+      postCount: group.postCount,
+      views: distribution(
+        group.views,
+        group.postCount,
+        "views",
+        "per_post",
+        "meta_csv:published_at_local_time"
+      ),
+    })),
     hashtagCohorts: hashtagReport,
   };
 }
