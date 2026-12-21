@@ -304,5 +304,17 @@ describe("Drama Series story wardrobe continuity", () => {
     expect(source).toContain(
       'label="แต่งกายให้สอดคล้องกับเนื้อเรื่องและคงชุดเดิมข้ามช็อต"'
     );
+    const castPickerPanel = sourceBetween(
+      "🎬 นักแสดงจาก Drama Series (ไม่บังคับ)",
+      "ref={autoReviewCastUploadInputRef}"
+    );
+    const wardrobeControlIndex = castPickerPanel.indexOf(
+      'data-testid="auto-review-story-wardrobe-continuity"'
+    );
+    const selectedCastCardsIndex = castPickerPanel.indexOf(
+      'className="grid grid-cols-2 gap-2 sm:grid-cols-4"'
+    );
+    expect(wardrobeControlIndex).toBeGreaterThanOrEqual(0);
+    expect(selectedCastCardsIndex).toBeGreaterThan(wardrobeControlIndex);
   });
 });
