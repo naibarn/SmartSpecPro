@@ -5975,39 +5975,83 @@ export function StagedCheckpointReviewPanel(props: {
                             />
                           </span>
                         </div>
-                        {nextProductReference ? (
-                          <HStack
+                        {productManifest.some(item => item.role === "product" || item.role === "product_angle") ? (
+                          <VStack
                             as="aside"
                             gap={2}
-                            wrap="wrap"
-                            vAlign="center"
                             className="min-w-0 border-b border-border bg-muted/30 px-3 py-2"
                             aria-label="ภาพสินค้าอ้างอิงของช็อตนี้"
                           >
-                            <button
-                              type="button"
-                              className="shrink-0 overflow-hidden rounded-md border border-border bg-background"
-                              aria-label="ขยายภาพสินค้าหลัก"
-                              onClick={() => {
-                                setLightboxUrl(nextProductReference);
-                                setLightboxType("image");
-                              }}
-                            >
-                              <AuthenticatedMediaImage
-                                src={nextProductReference}
-                                alt=""
-                                style={{
-                                  inlineSize: "var(--spacing-8)",
-                                  blockSize: "var(--spacing-8)",
-                                  objectFit: "cover",
-                                }}
-                              />
-                            </button>
-                            <VStack gap={0} className="min-w-0">
-                              <Text as="p" type="label">ภาพสินค้าหลัก</Text>
-                              <Text as="p" type="supporting">ช็อตนี้อ้างอิงภาพหลัก @Image1 และรักษาสี/สูตรที่เห็น ระบบเลือกโฟกัสตามเนื้อหาช็อตโดยไม่ต้องเปลี่ยนภาพหลัก</Text>
-                            </VStack>
-                          </HStack>
+                            {nextProductReference ? (
+                              <HStack gap={2} vAlign="center" className="min-w-0">
+                                <button
+                                  type="button"
+                                  className="shrink-0 overflow-hidden rounded-md border border-border bg-background"
+                                  aria-label="ขยายภาพสินค้าอ้างอิงของช็อตนี้"
+                                  onClick={() => {
+                                    setLightboxUrl(nextProductReference);
+                                    setLightboxType("image");
+                                  }}
+                                >
+                                  <AuthenticatedMediaImage
+                                    src={nextProductReference}
+                                    alt=""
+                                    style={{
+                                      inlineSize: "var(--spacing-8)",
+                                      blockSize: "var(--spacing-8)",
+                                      objectFit: "cover",
+                                    }}
+                                  />
+                                </button>
+                                <VStack gap={0} className="min-w-0">
+                                  <Text as="p" type="label">ภาพสินค้าแนบสำหรับช็อตนี้</Text>
+                                  <Text as="p" type="supporting">เลือกมุมอ้างอิงให้ช็อตนี้ได้ โดยช็อตอื่นไม่เปลี่ยน</Text>
+                                </VStack>
+                              </HStack>
+                            ) : null}
+                            <fieldset className="rounded-lg border border-sky-200 bg-background/80 p-2">
+                              <legend className="px-1 text-xs font-semibold text-sky-900">
+                                ภาพสินค้าที่ใช้สร้างภาพช็อตนี้
+                              </legend>
+                              <div className="flex flex-wrap gap-2">
+                                {productManifest.filter(item => item.role === "product" || item.role === "product_angle").map((item, index) => (
+                                  <label key={`${shot.shotId}-${item.url}`} className="flex items-center gap-1.5 rounded-md border border-sky-200 bg-white px-2 py-1 text-xs">
+                                    <input
+                                      type="checkbox"
+                                      checked={(shot.productReferenceUrls ?? []).includes(item.url)}
+                                      disabled={props.pending || savingShotProductReferenceForShot === shot.shotId || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
+                                      onChange={event => handleChangeShotProductReference(shot.shotId, item.url, event.target.checked)}
+                                    />
+                                    <span>{item.label?.trim() || `มุมที่ ${index + 1}`}{item.active === false ? " · ใช้เฉพาะช็อต" : ""}</span>
+                                  </label>
+                                ))}
+                                {shot.usesCustomProductReferences ? (
+                                  <button
+                                    type="button"
+                                    className="rounded-md border border-sky-300 bg-white px-2 py-1 text-xs font-medium text-sky-800"
+                                    disabled={props.pending || savingShotProductReferenceForShot === shot.shotId || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
+                                    onClick={() => props.onUpdateShotProductReferences?.({ shotId: shot.shotId, productReferenceUrls: null })}
+                                  >
+                                    ใช้ภาพหลักส่วนกลาง
+                                  </button>
+                                ) : null}
+                                <label className="flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-sky-400 bg-white px-2 py-1 text-xs font-semibold text-sky-900">
+                                  <span>{savingShotProductReferenceForShot === shot.shotId ? "กำลังแนบภาพ…" : "อัปโหลดภาพให้ช็อตนี้"}</span>
+                                  <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    className="sr-only"
+                                    disabled={props.pending || savingShotProductReferenceForShot !== null || !props.onUpdateReferenceManifest || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
+                                    onChange={event => {
+                                      const file = event.target.files?.[0];
+                                      event.target.value = "";
+                                      if (file) void uploadProductReferenceForShot(shot.shotId, file);
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                            </fieldset>
+                          </VStack>
                         ) : null}
                         {shot.productTruthEvidence?.coverage.scale === "unknown" &&
                         shot.productTruthEvidence.coverage.label === "unknown" ? (
@@ -6493,53 +6537,6 @@ export function StagedCheckpointReviewPanel(props: {
                           เลือกเอง: สร้าง Prompt → ปรับปรุงตามต้องการ →
                           กดสร้างภาพเพื่อใช้เครดิต
                         </p>
-                        {productManifest.some(item => item.role === "product" || item.role === "product_angle") ? (
-                          <fieldset className="mt-3 rounded-lg border border-sky-200 bg-sky-50/60 p-2">
-                            <legend className="px-1 text-xs font-semibold text-sky-900">
-                              ภาพสินค้าแนบสำหรับช็อตนี้
-                            </legend>
-                            <p className="mb-2 text-xs text-slate-600">
-                              เลือกมุมภาพ หรืออัปโหลดภาพใหม่เฉพาะช็อตนี้ งานช็อตอื่นจะไม่เปลี่ยน และจะใช้ภาพชุดนี้เมื่อสร้าง Prompt หรือภาพใหม่
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                              {productManifest.filter(item => item.role === "product" || item.role === "product_angle").map((item, index) => (
-                                <label key={`${shot.shotId}-${item.url}`} className="flex items-center gap-1.5 rounded-md border border-sky-200 bg-white px-2 py-1 text-xs">
-                                  <input
-                                    type="checkbox"
-                                    checked={(shot.productReferenceUrls ?? []).includes(item.url)}
-                                    disabled={props.pending || savingShotProductReferenceForShot === shot.shotId || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
-                                    onChange={event => handleChangeShotProductReference(shot.shotId, item.url, event.target.checked)}
-                                  />
-                                  <span>{item.label?.trim() || `มุมที่ ${index + 1}`}{item.active === false ? " · ใช้เฉพาะช็อต" : ""}</span>
-                                </label>
-                              ))}
-                              {shot.usesCustomProductReferences ? (
-                                <button
-                                  type="button"
-                                  className="rounded-md border border-sky-300 bg-white px-2 py-1 text-xs font-medium text-sky-800"
-                                  disabled={props.pending || savingShotProductReferenceForShot === shot.shotId || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
-                                  onClick={() => props.onUpdateShotProductReferences?.({ shotId: shot.shotId, productReferenceUrls: null })}
-                                >
-                                  ใช้ภาพหลักส่วนกลาง
-                                </button>
-                              ) : null}
-                              <label className="flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-sky-400 bg-white px-2 py-1 text-xs font-semibold text-sky-900">
-                                <span>{savingShotProductReferenceForShot === shot.shotId ? "กำลังแนบภาพ…" : "อัปโหลดภาพให้ช็อตนี้"}</span>
-                                <input
-                                  type="file"
-                                  accept="image/png,image/jpeg,image/webp"
-                                  className="sr-only"
-                                  disabled={props.pending || savingShotProductReferenceForShot !== null || !props.onUpdateReferenceManifest || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
-                                  onChange={event => {
-                                    const file = event.target.files?.[0];
-                                    event.target.value = "";
-                                    if (file) void uploadProductReferenceForShot(shot.shotId, file);
-                                  }}
-                                />
-                              </label>
-                            </div>
-                          </fieldset>
-                        ) : null}
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           {/* Prompt authoring is available even when a legacy
                             run has no prompt checkpoint yet. */}
