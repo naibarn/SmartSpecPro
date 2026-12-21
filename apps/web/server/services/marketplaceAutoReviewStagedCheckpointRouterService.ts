@@ -1963,8 +1963,15 @@ export async function getStagedAutoReviewCheckpointState(
       // Result URLs are returned only as bounded media evidence. Provider
       // task IDs, storage keys, and raw diagnostics remain server-only.
       imageArtifactUrl: safeArtifactUrl(shot.imageArtifactUrl),
-      productReferenceUrls: (productVisible ? productReferences.urls : [])
+      productReferenceUrls: (productVisible
+        ? Array.isArray((shot as any).productReferenceUrls)
+          ? (shot as any).productReferenceUrls
+              .map((url: unknown) => String(url ?? "").trim())
+              .filter((url: string) => productReferences.urls.includes(url))
+          : productReferences.urls
+        : [])
         .map(safeArtifactUrl).filter((url): url is string => Boolean(url)),
+      usesCustomProductReferences: Array.isArray((shot as any).productReferenceUrls),
       generatedProductReferenceUrl: safeArtifactUrl(sentReferences?.[0]),
       productReferenceNeedsSelection: productVisible &&
         stagedProductReferenceNeedsSelection(productReferences.status, productReferences.bundle),
@@ -7308,7 +7315,17 @@ export function buildStagedSingleShotRefreshInput(input: {
   );
   const shotOrderedManifestItems = buildShotOrderedReferenceItems({
     productItems: productVisible
-      ? activeManifestItems.filter((item: any) => item.role === "product")
+      ? (() => {
+          const available = activeManifestItems.filter((item: any) =>
+            item.role === "product" || item.role === "product_angle"
+          );
+          const selectedUrls = Array.isArray((shot as any).productReferenceUrls)
+            ? (shot as any).productReferenceUrls.map((url: unknown) => String(url ?? "").trim())
+            : null;
+          return selectedUrls
+            ? selectedUrls.flatMap((url: string) => available.filter((item: any) => item.url === url))
+            : available;
+        })()
       : [],
     characterItems: activeManifestItems.filter(
       (item: any) => item.role === "character"
@@ -10203,6 +10220,85 @@ export async function updateStagedAutoReviewShotCast(input: {
   return { ok: true as const, shotId: input.shotId };
 }
 
+export async function updateStagedAutoReviewShotProductReferences(input: {
+  runId: string;
+  auth: StagedCheckpointAuth;
+  shotId: number;
+  productReferenceUrls: string[] | null;
+}) {
+  const db = await getDb();
+  if (!db) {
+    throw new TRPCError({
+      code: "INTERNAL_SERVER_ERROR",
+      message: "Database unavailable",
+    });
+  }
+  const initialRun = await requireOwnedRun(db, input.runId, input.auth);
+  const { run, persisted } = await ensureStagedRunMetadata(db, initialRun);
+  if (!persisted) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_metadata_initializing",
+    });
+  }
+
+  const baseRecord = record(run.metadataJson);
+  const staged = record(baseRecord.stagedSequentialStoryboard);
+  const shots = Array.isArray(staged.shots) ? (staged.shots as Array<any>) : [];
+  const shotIndex = shots.findIndex(
+    shot => Number(shot?.shotId) === Number(input.shotId)
+  );
+  if (shotIndex < 0) {
+    throw new TRPCError({
+      code: "NOT_FOUND",
+      message: `Shot ${input.shotId} not found on run ${input.runId}`,
+    });
+  }
+
+  let normalizedUrls: string[] | null = null;
+  if (input.productReferenceUrls !== null) {
+    const activeProductUrls = new Set(
+      requireStagedReferenceManifest(baseRecord)
+        .filter((item: any) =>
+          (item.role === "product" || item.role === "product_angle") && item.active !== false
+        )
+        .map((item: any) => String(item.url ?? "").trim())
+        .filter(Boolean)
+    );
+    normalizedUrls = [...new Set(input.productReferenceUrls.map(url => url.trim()))];
+    if (
+      normalizedUrls.length === 0 ||
+      normalizedUrls.length > 5 ||
+      normalizedUrls.some(url => !activeProductUrls.has(url))
+    ) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "STAGED_SHOT_PRODUCT_REFERENCES_INVALID",
+      });
+    }
+  }
+
+  const nextShots = shots.map((shot, index) => {
+    if (index !== shotIndex) return shot;
+    const next = { ...shot };
+    if (normalizedUrls === null) delete next.productReferenceUrls;
+    else next.productReferenceUrls = normalizedUrls;
+    return next;
+  });
+  await db
+    .update(marketplaceAutoReviewRuns)
+    .set({
+      metadataJson: {
+        ...baseRecord,
+        stagedSequentialStoryboard: { ...staged, shots: nextShots },
+      },
+      updatedAt: new Date(),
+    })
+    .where(eq(marketplaceAutoReviewRuns.id, run.id));
+
+  return { ok: true as const, shotId: input.shotId };
+}
+
 export function applyStagedReferenceManifestUpdate(
   baseRecord: Record<string, any>,
   metadata: ReturnType<typeof parseStagedMetadata>,
@@ -10236,29 +10332,15 @@ export function applyStagedReferenceManifestUpdate(
     items: Array<{ role?: string; url?: string; active?: boolean; productBundle?: boolean }>
   ) =>
     items
-      .filter(item => item?.role !== "character" && item?.active !== false)
+      .filter(item =>
+        (item?.role === "product" || item?.role === "product_angle") && item?.active !== false
+      )
       .flatMap(item =>
         item?.url?.trim() ? [{ role: item.role, url: item.url.trim(), bundle: item.productBundle === true }] : []
       );
-  const productReferencesChanged =
-    buildProductionStableHash(productReferences(previousManifest)) !==
-    buildProductionStableHash(productReferences(updatedManifest));
-  const plan = record(baseRecord.stagedPipeline).plan as
-    | StagedStoryArcPlan
-    | undefined;
-  const affectedShots = new Set<number>();
-  if (productReferencesChanged) {
-    for (const shot of metadata.stagedSequentialStoryboard.shots) {
-      const planShot = plan?.shots.find(item => item.shotId === shot.shotId);
-      if (
-        !plan ||
-        !planShot ||
-        isStagedProductVisibleInShot(planShot, plan.product.productName)
-      ) {
-        affectedShots.add(shot.shotId);
-      }
-    }
-  }
+  const activeProductUrls = new Set(
+    productReferences(updatedManifest).map(item => item.url)
+  );
 
   const staged = metadata.stagedSequentialStoryboard;
   return {
@@ -10272,24 +10354,15 @@ export function applyStagedReferenceManifestUpdate(
           delete next.castInShot;
           delete next.castLooks;
         }
-        if (affectedShots.has(shot.shotId)) {
-          next.imagePrompt = null;
-          next.imagePromptHash = null;
+        if (Array.isArray(next.productReferenceUrls)) {
+          next.productReferenceUrls = next.productReferenceUrls.filter(
+            (url: unknown) => activeProductUrls.has(String(url ?? "").trim())
+          );
+          if (next.productReferenceUrls.length === 0) delete next.productReferenceUrls;
         }
         return next;
       }),
-      reviewCheckpoints: staged.reviewCheckpoints.map(checkpoint =>
-        checkpoint.kind === "image_prompt" &&
-        checkpoint.shotId !== null &&
-        affectedShots.has(checkpoint.shotId) &&
-        checkpoint.state !== "superseded"
-          ? {
-              ...checkpoint,
-              state: "superseded",
-              rejectionReasonCode: "staged_product_reference_changed",
-            }
-          : checkpoint
-      ),
+      reviewCheckpoints: staged.reviewCheckpoints,
     },
   };
 }

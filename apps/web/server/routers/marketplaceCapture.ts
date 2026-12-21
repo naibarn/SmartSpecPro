@@ -170,6 +170,7 @@ import {
   updateStagedAutoReviewFinalRenderSettings,
   updateStagedAutoReviewReferenceManifest,
   updateStagedAutoReviewShotCast,
+  updateStagedAutoReviewShotProductReferences,
   uploadStagedAutoReviewShotMedia,
 } from "../services/marketplaceAutoReviewStagedCheckpointRouterService";
 import { resumeStagedAutoReviewAutomation } from "../services/marketplaceAutoReviewAutomation";
@@ -3550,6 +3551,22 @@ export const marketplaceCaptureRouter = router({
     .output(z.any())
     .mutation(async ({ input, ctx }) =>
       updateStagedAutoReviewShotCast({
+        ...input,
+        auth: authFromCtx(ctx),
+      })
+    ),
+
+  updateStagedAutoReviewShotProductReferences: protectedProcedure
+    .input(
+      z.object({
+        runId: z.string().min(1).max(64),
+        shotId: z.number().int().positive(),
+        productReferenceUrls: z.array(z.string().trim().min(1).max(2048)).min(1).max(5).nullable(),
+      })
+    )
+    .output(z.any())
+    .mutation(async ({ input, ctx }) =>
+      updateStagedAutoReviewShotProductReferences({
         ...input,
         auth: authFromCtx(ctx),
       })

@@ -399,6 +399,7 @@ export type StagedReviewState = {
     imageArtifactUrl?: string | null;
     imageArtifactHash?: string | null;
     productReferenceUrls?: string[];
+    usesCustomProductReferences?: boolean;
     generatedProductReferenceUrl?: string | null;
     productReferenceNeedsSelection?: boolean;
     productFidelity?: StagedProductFidelity | null;
@@ -1302,6 +1303,12 @@ export function StagedCheckpointReviewPanel(props: {
       { url: string; vdCharacterId?: string; variantLabel?: string }
     >;
   }) => void;
+  /** Persist product image references for one shot. `null` follows the
+   * active global product references; a URL list pins only this shot. */
+  onUpdateShotProductReferences?: (input: {
+    shotId: number;
+    productReferenceUrls: string[] | null;
+  }) => void;
   onSaveRenderSettings?: (settings: {
     subtitlePresetId?: string;
     aiDisclosureEnabled?: boolean;
@@ -1734,6 +1741,32 @@ export function StagedCheckpointReviewPanel(props: {
     } finally {
       setSavingShotCastForShot(null);
     }
+  };
+
+  const handleChangeShotProductReference = (
+    shotId: number,
+    url: string,
+    checked: boolean
+  ) => {
+    if (!props.onUpdateShotProductReferences) return;
+    const shot = props.state?.shots?.find(item => item.shotId === shotId);
+    const activeProductUrls = productManifest
+      .filter(item => (item.role === "product" || item.role === "product_angle") && item.active !== false)
+      .map(item => item.url);
+    const current = shot?.usesCustomProductReferences
+      ? [...(shot.productReferenceUrls ?? [])]
+      : activeProductUrls;
+    const next = checked
+      ? [...new Set([...current, url])]
+      : current.filter(item => item !== url);
+    if (next.length === 0) return;
+    props.onUpdateShotProductReferences({
+      shotId,
+      productReferenceUrls: next.length === activeProductUrls.length &&
+        activeProductUrls.every(item => next.includes(item))
+        ? null
+        : next,
+    });
   };
 
   // One-shot toast the moment the active character count crosses into "2"
@@ -6402,6 +6435,39 @@ export function StagedCheckpointReviewPanel(props: {
                           เลือกเอง: สร้าง Prompt → ปรับปรุงตามต้องการ →
                           กดสร้างภาพเพื่อใช้เครดิต
                         </p>
+                        {productManifest.some(item => (item.role === "product" || item.role === "product_angle") && item.active !== false) ? (
+                          <fieldset className="mt-3 rounded-lg border border-sky-200 bg-sky-50/60 p-2">
+                            <legend className="px-1 text-xs font-semibold text-sky-900">
+                              ภาพสินค้าแนบสำหรับช็อตนี้
+                            </legend>
+                            <p className="mb-2 text-xs text-slate-600">
+                              เลือกมุมภาพที่ต้องการ งานช็อตอื่นจะไม่เปลี่ยน และจะใช้ภาพชุดนี้เมื่อสร้าง Prompt หรือภาพใหม่
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {productManifest.filter(item => (item.role === "product" || item.role === "product_angle") && item.active !== false).map((item, index) => (
+                                <label key={`${shot.shotId}-${item.url}`} className="flex items-center gap-1.5 rounded-md border border-sky-200 bg-white px-2 py-1 text-xs">
+                                  <input
+                                    type="checkbox"
+                                    checked={(shot.productReferenceUrls ?? []).includes(item.url)}
+                                    disabled={props.pending || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
+                                    onChange={event => handleChangeShotProductReference(shot.shotId, item.url, event.target.checked)}
+                                  />
+                                  <span>{item.label?.trim() || `มุมที่ ${index + 1}`}</span>
+                                </label>
+                              ))}
+                              {shot.usesCustomProductReferences ? (
+                                <button
+                                  type="button"
+                                  className="rounded-md border border-sky-300 bg-white px-2 py-1 text-xs font-medium text-sky-800"
+                                  disabled={props.pending || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
+                                  onClick={() => props.onUpdateShotProductReferences?.({ shotId: shot.shotId, productReferenceUrls: null })}
+                                >
+                                  ใช้ภาพหลักส่วนกลาง
+                                </button>
+                              ) : null}
+                            </div>
+                          </fieldset>
+                        ) : null}
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           {/* Prompt authoring is available even when a legacy
                             run has no prompt checkpoint yet. */}

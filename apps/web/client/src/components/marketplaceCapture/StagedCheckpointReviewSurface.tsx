@@ -445,6 +445,10 @@ export function StagedCheckpointReviewSurface(props: {
     trpc.marketplaceCapture.updateStagedAutoReviewShotCast.useMutation(
       mutationOptions
     );
+  const updateShotProductReferencesMutation =
+    trpc.marketplaceCapture.updateStagedAutoReviewShotProductReferences.useMutation(
+      mutationOptions
+    );
   // Deliberately NOT included in mutationOptions / pendingMutation below —
   // this mutation's pending state is tracked entirely inside the Panel's own
   // per-shot, per-stage `uploadingShotMedia` Set (keyed by `${stage}:${shotId}`)
@@ -493,6 +497,7 @@ export function StagedCheckpointReviewSurface(props: {
       ["retry-story", redraftMutation.isPending],
       ["language-plan", saveLanguagePlanMutation.isPending],
       ["update-manifest", updateManifestMutation.isPending],
+      ["update-shot-product-references", updateShotProductReferencesMutation.isPending],
       ["save-render-settings", saveRenderSettingsMutation.isPending],
       ["submit-final-render", submitFinalRenderMutation.isPending],
       ["bulk-generate", bulkGenerateMutation.isPending],
@@ -523,6 +528,7 @@ export function StagedCheckpointReviewSurface(props: {
     saveRenderSettingsMutation.isPending,
     submitFinalRenderMutation.isPending,
     updateManifestMutation.isPending,
+    updateShotProductReferencesMutation.isPending,
   ]);
   if (!enabled) return null;
   const queryData = stateQuery.data as StagedCheckpointQueryData | null | undefined;
@@ -1066,6 +1072,12 @@ export function StagedCheckpointReviewSurface(props: {
   }) => {
     updateShotCastMutation.mutate({ runId, ...input });
   };
+  const onUpdateShotProductReferences = (input: {
+    shotId: number;
+    productReferenceUrls: string[] | null;
+  }) => {
+    updateShotProductReferencesMutation.mutate({ runId, ...input });
+  };
   return (
     <div className={props.className}>
       <StagedAutoReviewInitializationStatusBanner
@@ -1130,6 +1142,7 @@ export function StagedCheckpointReviewSurface(props: {
         onLanguagePlanChange={onLanguagePlanChange}
         onUpdateReferenceManifest={onUpdateReferenceManifest}
         onUpdateShotCast={onUpdateShotCast}
+        onUpdateShotProductReferences={onUpdateShotProductReferences}
         onSaveRenderSettings={onSaveRenderSettings}
         onSubmitFinalRender={onSubmitFinalRender}
         onUploadOverlayImage={onUploadOverlayImage}
