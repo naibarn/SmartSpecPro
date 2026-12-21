@@ -151,6 +151,20 @@ export type MarketplaceSocialPostAdCopy = {
   cta: string;
 };
 
+export function isMarketplaceSocialPostAdCopySafe(
+  copy: MarketplaceSocialPostAdCopy
+): boolean {
+  const values = [copy.headline, copy.supporting, ...copy.points, copy.cta];
+  return (
+    copy.headline.length <= 160 &&
+    copy.supporting.length <= 240 &&
+    copy.points.length <= 3 &&
+    copy.points.every(point => point.length <= 180) &&
+    copy.cta.length <= 120 &&
+    values.every(value => value.trim() && !UNSUITABLE_AD_COPY.test(value))
+  );
+}
+
 export type BuildMarketplaceSocialPostAdCopyInput = Pick<
   GenerateMarketplaceSocialPostImageInput,
   "variant" | "language" | "caption" | "product" | "productBrand"
@@ -497,7 +511,7 @@ export function buildMarketplaceSocialPostAdCopy(
     headline,
     supporting,
     points: formattedPoints,
-    cta: language === "th" ? "อ่านรายละเอียดสินค้าได้ที่ลิงก์" : "See product details at the link",
+    cta: language === "th" ? "อ่านรายละเอียดเพิ่มเติมเกี่ยวกับสินค้า" : "Explore the product details",
   };
 }
 
@@ -510,7 +524,7 @@ function socialImageAdTypographyPrompt(
   const lines = [
     `Headline: ${JSON.stringify(copy.headline)}`,
     `Supporting line: ${JSON.stringify(copy.supporting)}`,
-    ...copy.points.slice(0, 1).map(point => `Product detail: ${JSON.stringify(point)}`),
+    ...copy.points.slice(0, 3).map(point => `Product detail: ${JSON.stringify(point)}`),
     `Call to action: ${JSON.stringify(copy.cta)}`,
   ];
   return `${SOCIAL_IMAGE_AD_COPY_MARKER} Render only the following exact ${language === "th" ? "Thai" : "English"} copy as part of the campaign artwork. Keep the headline large and clear, then style the remaining lines naturally to fit the scene. Do not use a text box or banner, cover the product, or add extra words, claims, prices, promotions, URLs, or QR codes.\n${lines.join("\n")}`;
@@ -935,6 +949,9 @@ export async function generateMarketplaceSocialPostImage(
 
   try {
     const adCopy = input.adCopyOverride ?? buildMarketplaceSocialPostAdCopy(input);
+    if (!isMarketplaceSocialPostAdCopySafe(adCopy)) {
+      throw new Error("SOCIAL_POST_AD_COPY_UNSAFE");
+    }
     await reportVariantProgress({
       request: input,
       progress: 10,

@@ -371,10 +371,15 @@ export function StagedSocialCaptionComposer(props: {
         }));
       },
       onError: error => {
+        const message = error.message;
         setActionError(
-          error.message === "staged_state_drift"
+          message === "staged_state_drift"
             ? "ข้อมูลต้นทางเปลี่ยนระหว่างเตรียมข้อความ กรุณาโหลดสถานะล่าสุดแล้วลองอีกครั้ง"
-            : "เตรียมข้อความบนภาพไม่สำเร็จ กรุณาลองอีกครั้ง"
+            : message.includes("INSUFFICIENT_CREDITS")
+              ? "เครดิตไม่เพียงพอสำหรับให้ Skill คิดข้อความโฆษณาบนภาพ"
+              : message.includes("AD_COPY_UNSAFE")
+                ? "ข้อความที่ได้มีราคา โปรโมชัน หรือคำกล่าวอ้างที่ไม่อนุญาต กรุณาลองสร้างใหม่"
+                : "เตรียมข้อความบนภาพไม่สำเร็จ กรุณาลองอีกครั้ง"
         );
       },
     });

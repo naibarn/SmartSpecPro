@@ -67,6 +67,10 @@ vi.mock("../marketplaceAutoReviewSocialImagePromptSkillRunner", () => ({
     "PRODUCT BRAND FIDELITY: Preserve only brand marks visible on the supplied product reference. Do not add brand marks absent from that product.",
   MARKETPLACE_SOCIAL_IMAGE_LAYOUT_GUARD:
     "SOCIAL IMAGE LAYOUT GUARD: Keep the header and corners free of branding and icon marks. If ad copy is used, place only generic, unbranded plain text in the lower third.",
+  MARKETPLACE_SOCIAL_VIDEO_IMAGE_BRAND_FIDELITY_DIRECTIVE:
+    "VIDEO IMAGE BRAND FIDELITY: Preserve the referenced product marks.",
+  MARKETPLACE_SOCIAL_VIDEO_IMAGE_LAYOUT_GUARD:
+    "VIDEO IMAGE LAYOUT GUARD: Keep the overlay transparent outside the artwork.",
   generateMarketplaceSocialImagePrompt:
     mocks.generateMarketplaceSocialImagePrompt,
   reviewMarketplaceSocialPostImageBrandMarks:
@@ -79,6 +83,7 @@ import {
 } from "../marketplaceAutoReviewSocialImagePromptSkillRunner";
 import {
   generateMarketplaceSocialPostImage,
+  isMarketplaceSocialPostAdCopySafe,
   resolveMarketplaceSocialPostImageModel,
 } from "../marketplaceAutoReviewSocialPostImagesService";
 
@@ -111,6 +116,33 @@ const params = {
     },
   ],
 };
+
+describe("Facebook image ad copy safeguards", () => {
+  const safeCopy = {
+    headline: "ดูรายละเอียดสินค้าก่อนเลือกให้ตรงกับการใช้งาน",
+    supporting: "รายละเอียดสินค้าช่วยให้พิจารณารูปแบบและการใช้งานได้ชัดเจนขึ้น ก่อนเลือกให้เข้ากับสิ่งที่กำลังมองหา",
+    points: [
+      "ข้อมูลอธิบายส่วนประกอบและรูปแบบที่เห็นจากสินค้าอ้างอิง",
+      "เลือกอ่านรายละเอียดการใช้งานเพื่อเทียบกับความต้องการในแต่ละวัน",
+    ],
+    cta: "อ่านข้อมูลสินค้าเพิ่มเติมก่อนตัดสินใจเลือก",
+  };
+
+  it("accepts factual copy within each image field's character limit", () => {
+    expect(isMarketplaceSocialPostAdCopySafe(safeCopy)).toBe(true);
+  });
+
+  it.each([
+    "สินค้าเพียง 99 บาท",
+    "ลดราคาโปรโมชั่นวันนี้",
+    "เห็นผลทันที รับประกัน",
+  ])("rejects prohibited claim language: %s", prohibitedText => {
+    expect(isMarketplaceSocialPostAdCopySafe({
+      ...safeCopy,
+      supporting: prohibitedText,
+    })).toBe(false);
+  });
+});
 
 describe("marketplace social post image generation billing", () => {
   beforeEach(() => {
@@ -254,10 +286,10 @@ describe("marketplace social post image generation billing", () => {
       "worker-media-token"
     );
     expect(mocks.generateImageAsync.mock.calls[0][0].prompt).toContain(
-      "PRODUCT REFERENCE LOCK: Reference images 1, 2 are the only source of truth for the exact product and packaging."
+      "PRODUCT REFERENCE LOCK: Reference images 1, 2 are the only source of truth for the exact physical product and any packaging shown."
     );
     expect(mocks.generateImageAsync.mock.calls[0][0].negativePrompt).toContain(
-      "standalone brand names, logos, or store marks outside product packaging"
+      "standalone brand names, logos, or store marks outside the exact physical product or its packaging"
     );
     expect(mocks.reviewMarketplaceSocialPostImageBrandMarks).not.toHaveBeenCalled();
     expect(mocks.refundCredits).not.toHaveBeenCalled();
@@ -670,7 +702,7 @@ describe("marketplace social post image generation billing", () => {
     );
     expect(request.negativePrompt).not.toContain("GOOJODOQ");
     expect(request.negativePrompt).toContain(
-      "logo-like symbols outside packaging"
+      "logo-like symbols outside the product"
     );
   });
 

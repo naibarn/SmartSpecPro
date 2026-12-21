@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { nanoid } from "nanoid";
 import { TRPCError } from "@trpc/server";
 import { getDefaultModel } from "./modelRegistry";
+import { getAppRuntimeConfig } from "./appRuntimeConfig";
 
 import {
   readStagedFinalRenderSettings,
@@ -100,7 +101,7 @@ import {
   type GenerateMarketplaceSocialCaptionInput,
 } from "./marketplaceAutoReviewSocialCaptionSkillRunner";
 import {
-  buildMarketplaceSocialPostAdCopy,
+  isMarketplaceSocialPostAdCopySafe,
   generateMarketplaceSocialPostImage,
   reviewMarketplaceSocialPostImageArtifact,
   MarketplaceSocialPostImageFailure,
@@ -3313,19 +3314,51 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
     userId: input.auth.userId,
   });
 
+  const productReference = context.sources.product_reference.references[0];
+  if (!productReference) {
+    throw new TRPCError({
+      code: "PRECONDITION_FAILED",
+      message: "staged_social_product_reference_required",
+    });
+  }
+  const requestIdempotencyKey = `facebook-image-copy:${createHash("sha256")
+    .update(`${run.id}\n${input.expectedStateDigest}\n${context.requestHash}`)
+    .digest("hex")}`;
+  const appRuntime = await getAppRuntimeConfig();
+  const generated = await generateMarketplaceSocialCaption({
+    userId: run.userId,
+    tenantId,
+    publicUrl:
+      appRuntime.publicUrl || appRuntime.appPublicUrl || appRuntime.appUrl,
+    runId: run.id,
+    requestIdempotencyKey,
+    language: context.language,
+    platform: "Facebook Photo Post",
+    writingMode: "facebook_image_ad_copy",
+    captionAngle:
+      "Create three meaningfully different Facebook image copy variants: story-led, character-with-product context, and product-detail-led. Focus on clear, concrete product information.",
+    product: context.product,
+    productBrand: context.productBrand,
+    source: {
+      type: "product",
+      label: productReference.label,
+      imageUrl: productReference.imageUrl,
+    },
+  });
+  if (!generated.adCopyByVariant) {
+    throw new Error("MARKETPLACE_SKILL_AD_COPY_OUTPUT_MISSING:social-commerce-caption");
+  }
+  if (
+    variants.some(variant =>
+      !isMarketplaceSocialPostAdCopySafe(generated.adCopyByVariant![variant])
+    )
+  ) {
+    throw new Error("MARKETPLACE_SKILL_AD_COPY_UNSAFE:social-commerce-caption");
+  }
   return {
     requestHash: context.requestHash,
     adCopyByVariant: Object.fromEntries(
-      variants.map(variant => [
-        variant,
-        buildMarketplaceSocialPostAdCopy({
-          variant,
-          language: context.language,
-          caption: context.caption,
-          product: context.product,
-          productBrand: context.productBrand,
-        }),
-      ])
+      variants.map(variant => [variant, generated.adCopyByVariant![variant]])
     ),
   };
 }

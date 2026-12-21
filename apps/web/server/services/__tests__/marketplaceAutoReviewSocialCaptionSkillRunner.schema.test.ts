@@ -78,4 +78,38 @@ describe("Marketplace Auto Review social caption response schema", () => {
       }).success,
     ).toBe(true);
   });
+
+  it("requires three distinct, detailed Facebook image ad copy variants", () => {
+    const schema = createMarketplaceSocialCaptionResponseSchema(
+      "facebook_image_ad_copy",
+      "th"
+    );
+    const block = {
+      headline: "รายละเอียดสินค้าที่ช่วยให้เลือกได้ตรงกับการใช้งาน",
+      supporting: "ตรวจดูรายละเอียดและรูปแบบการใช้งานของสินค้าจากข้อมูลที่ระบุไว้ เพื่อพิจารณาว่าเหมาะกับสิ่งที่กำลังมองหาหรือไม่",
+      points: [
+        "ข้อมูลสินค้าอธิบายรูปแบบและส่วนประกอบที่ควรพิจารณาก่อนเลือกใช้งาน",
+        "รายละเอียดการใช้งานช่วยให้เห็นภาพสินค้าในบริบทชีวิตประจำวันได้ชัดเจนขึ้น",
+      ],
+      cta: "อ่านข้อมูลสินค้าเพิ่มเติมก่อนตัดสินใจเลือก",
+    };
+
+    expect(schema.safeParse({
+      adCopyByVariant: {
+        caption_source: block,
+        character_reference: block,
+        product_reference: block,
+      },
+    }).success).toBe(true);
+    expect(schema.safeParse({
+      adCopyByVariant: { caption_source: block },
+    }).success).toBe(false);
+    expect(schema.safeParse({
+      adCopyByVariant: {
+        caption_source: { ...block, headline: "สั้น" },
+        character_reference: block,
+        product_reference: block,
+      },
+    }).success).toBe(false);
+  });
 });
