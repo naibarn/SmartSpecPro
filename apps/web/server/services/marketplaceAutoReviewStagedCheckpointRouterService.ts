@@ -7298,13 +7298,11 @@ export function buildStagedSingleShotRefreshInput(input: {
       )
     : null;
   const creativeInstruction = buildStagedCreativePromptInstruction(plan, planShot);
-  const userInstruction = [
+  const userInstructionParts = [
     input.instruction?.trim(),
     creativeInstruction,
     visualStyleInstruction,
-  ]
-    .filter(Boolean)
-    .join("\n\n") || null;
+  ].filter(Boolean);
   const customManifest = requireStagedReferenceManifest(
     input.metadata as Record<string, any>
   );
