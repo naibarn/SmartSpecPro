@@ -488,8 +488,8 @@ const DIAGNOSTIC_LOG_LIMIT = 200;
 const LOCAL_AI_CACHE_SCHEMA_VERSION = "1.4";
 const REVIEW_DRAFT_PREFIX = "marketplaceReviewDraft:";
 const TOKEN_RENEWAL_WARNING_MS = 24 * 60 * 60 * 1000;
-const EXTENSION_VERSION = "0.1.170";
-const EXTENSION_BUILD_LABEL = "2026-12-20";
+const EXTENSION_VERSION = "0.1.171";
+const EXTENSION_BUILD_LABEL = "2026-12-21";
 const CAPTURE_REVIEW_FOCUS_WINDOW_MS = 60_000;
 const MIN_IMAGE_SELECTION_SIDE = 100;
 const SMARTAIHUB_DRAG_MEDIA_MIME = "application/x-smartaihub-drag-media-id";
@@ -5359,7 +5359,7 @@ export default function App() {
       <div
         role="button"
         tabIndex={0}
-        className={`production-media-card${previewEntry?.status === "loading" ? " loading" : ""}${previewEntry?.status === "failed" ? " failed" : ""}`}
+        className={`production-media-card${kind === "video" ? " video" : ""}${previewEntry?.status === "loading" ? " loading" : ""}${previewEntry?.status === "failed" ? " failed" : ""}`}
         draggable
         onPointerDown={() => {
           void prepareProductionMediaFile(dragRawUrl, input.title || input.label, kind);

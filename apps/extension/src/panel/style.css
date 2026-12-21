@@ -370,6 +370,10 @@ button, input, textarea, select {
   cursor: grabbing;
 }
 
+.production-media-card.video {
+  width: min(100%, 180px);
+}
+
 .production-media-card.empty {
   cursor: default;
 }
@@ -411,8 +415,7 @@ button, input, textarea, select {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  opacity: 0.72;
+  object-fit: contain;
 }
 
 .production-video-thumb video {
