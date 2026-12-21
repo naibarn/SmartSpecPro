@@ -3561,7 +3561,7 @@ export const marketplaceCaptureRouter = router({
       z.object({
         runId: z.string().min(1).max(64),
         shotId: z.number().int().positive(),
-        productReferenceUrls: z.array(z.string().trim().min(1).max(2048)).min(1).max(5).nullable(),
+        productReferenceUrls: z.array(z.string().trim().min(1)).min(1).max(5).nullable(),
       })
     )
     .output(z.any())

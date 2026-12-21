@@ -702,6 +702,12 @@ function safeArtifactUrl(value: unknown): string | null {
   return null;
 }
 
+function safeProductReferenceUrl(value: unknown): string | null {
+  const url = typeof value === "string" ? value.trim() : "";
+  if (/^data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(url)) return url;
+  return safeArtifactUrl(url);
+}
+
 function stagedSocialPhotoCaptionsProjection(value: unknown) {
   const photoCaptions = record(value);
   if (!Object.keys(photoCaptions).length) return null;
@@ -1967,10 +1973,14 @@ export async function getStagedAutoReviewCheckpointState(
         ? Array.isArray((shot as any).productReferenceUrls)
           ? (shot as any).productReferenceUrls
               .map((url: unknown) => String(url ?? "").trim())
-              .filter((url: string) => productReferences.urls.includes(url))
+              .filter((url: string) =>
+                requireStagedReferenceManifest(base).some((item: any) =>
+                  (item.role === "product" || item.role === "product_angle") && item.url === url
+                )
+              )
           : productReferences.urls
         : [])
-        .map(safeArtifactUrl).filter((url): url is string => Boolean(url)),
+        .map(safeProductReferenceUrl).filter((url): url is string => Boolean(url)),
       usesCustomProductReferences: Array.isArray((shot as any).productReferenceUrls),
       generatedProductReferenceUrl: safeArtifactUrl(sentReferences?.[0]),
       productReferenceNeedsSelection: productVisible &&
@@ -7316,7 +7326,7 @@ export function buildStagedSingleShotRefreshInput(input: {
   const shotOrderedManifestItems = buildShotOrderedReferenceItems({
     productItems: productVisible
       ? (() => {
-          const available = activeManifestItems.filter((item: any) =>
+          const available = customManifest.filter((item: any) =>
             item.role === "product" || item.role === "product_angle"
           );
           const selectedUrls = Array.isArray((shot as any).productReferenceUrls)
@@ -10257,10 +10267,10 @@ export async function updateStagedAutoReviewShotProductReferences(input: {
 
   let normalizedUrls: string[] | null = null;
   if (input.productReferenceUrls !== null) {
-    const activeProductUrls = new Set(
+    const availableProductUrls = new Set(
       requireStagedReferenceManifest(baseRecord)
         .filter((item: any) =>
-          (item.role === "product" || item.role === "product_angle") && item.active !== false
+          item.role === "product" || item.role === "product_angle"
         )
         .map((item: any) => String(item.url ?? "").trim())
         .filter(Boolean)
@@ -10269,7 +10279,7 @@ export async function updateStagedAutoReviewShotProductReferences(input: {
     if (
       normalizedUrls.length === 0 ||
       normalizedUrls.length > 5 ||
-      normalizedUrls.some(url => !activeProductUrls.has(url))
+      normalizedUrls.some(url => !availableProductUrls.has(url))
     ) {
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -10332,13 +10342,11 @@ export function applyStagedReferenceManifestUpdate(
     items: Array<{ role?: string; url?: string; active?: boolean; productBundle?: boolean }>
   ) =>
     items
-      .filter(item =>
-        (item?.role === "product" || item?.role === "product_angle") && item?.active !== false
-      )
+      .filter(item => item?.role === "product" || item?.role === "product_angle")
       .flatMap(item =>
         item?.url?.trim() ? [{ role: item.role, url: item.url.trim(), bundle: item.productBundle === true }] : []
       );
-  const activeProductUrls = new Set(
+  const availableProductUrls = new Set(
     productReferences(updatedManifest).map(item => item.url)
   );
 
@@ -10356,7 +10364,7 @@ export function applyStagedReferenceManifestUpdate(
         }
         if (Array.isArray(next.productReferenceUrls)) {
           next.productReferenceUrls = next.productReferenceUrls.filter(
-            (url: unknown) => activeProductUrls.has(String(url ?? "").trim())
+            (url: unknown) => availableProductUrls.has(String(url ?? "").trim())
           );
           if (next.productReferenceUrls.length === 0) delete next.productReferenceUrls;
         }

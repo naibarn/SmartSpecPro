@@ -1057,7 +1057,7 @@ export function StagedCheckpointReviewSurface(props: {
     saveLanguagePlanMutation.mutate({ runId, ...plan });
   };
   const onUpdateReferenceManifest = (manifest: ReferenceManifestItem[]) => {
-    updateManifestMutation.mutate({ runId, referenceManifest: manifest });
+    return updateManifestMutation.mutateAsync({ runId, referenceManifest: manifest }).then(() => undefined);
   };
   /** Per-shot cast presence / look override
    *  (`planning/marketplace-four-character-cast/plan.md` §6) — free, so it
@@ -1076,7 +1076,7 @@ export function StagedCheckpointReviewSurface(props: {
     shotId: number;
     productReferenceUrls: string[] | null;
   }) => {
-    updateShotProductReferencesMutation.mutate({ runId, ...input });
+    return updateShotProductReferencesMutation.mutateAsync({ runId, ...input }).then(() => undefined);
   };
   return (
     <div className={props.className}>

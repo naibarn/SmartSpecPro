@@ -2406,12 +2406,16 @@ async function handleImageProvider(params: {
     const availableProductItems = activeItems.filter((item: any) =>
       item.role === "product" || item.role === "product_angle"
     );
+    const allProductItems = customManifest.filter((item: any) =>
+      item && typeof item.url === "string" && item.url.trim() &&
+      (item.role === "product" || item.role === "product_angle")
+    );
     const dispatchShot = metadata.stagedSequentialStoryboard.shots.find(item => item.shotId === params.shotId) as any;
     const shotProductUrls = Array.isArray(dispatchShot?.productReferenceUrls)
       ? dispatchShot.productReferenceUrls.map((url: unknown) => String(url ?? "").trim())
       : null;
     productItems = shotProductUrls
-      ? shotProductUrls.flatMap((url: string) => availableProductItems.filter((item: any) => item.url === url))
+      ? shotProductUrls.flatMap((url: string) => allProductItems.filter((item: any) => item.url === url))
       : availableProductItems;
     environmentItems = activeItems.filter((item: any) => item.role === "environment");
     const allCharacterItems = activeItems.filter(

@@ -1290,7 +1290,7 @@ export function StagedCheckpointReviewPanel(props: {
     dialogueLanguage: "th" | "en";
     promptLanguage: "th" | "en";
   }) => void;
-  onUpdateReferenceManifest?: (manifest: ReferenceManifestItem[]) => void;
+  onUpdateReferenceManifest?: (manifest: ReferenceManifestItem[]) => Promise<void> | void;
   /** Persist ONE shot's cast presence and/or look overrides
    *  (`planning/marketplace-four-character-cast/plan.md` §6). Absent = the
    *  per-shot row renders read-only, which is also what keeps every existing
@@ -1308,7 +1308,7 @@ export function StagedCheckpointReviewPanel(props: {
   onUpdateShotProductReferences?: (input: {
     shotId: number;
     productReferenceUrls: string[] | null;
-  }) => void;
+  }) => Promise<void> | void;
   onSaveRenderSettings?: (settings: {
     subtitlePresetId?: string;
     aiDisclosureEnabled?: boolean;
@@ -1968,6 +1968,54 @@ export function StagedCheckpointReviewPanel(props: {
         item.url === url ? { ...item, active: !(item.active !== false) } : item
       )
     );
+  };
+
+  const setPrimaryProductReference = (url: string) => {
+    applyManifestUpdate(current => current.map(item => {
+      if (item.role !== "product" && item.role !== "product_angle") return item;
+      return item.url === url
+        ? { ...item, role: "product", active: true }
+        : item.role === "product"
+          ? { ...item, role: "product_angle" }
+          : item;
+    }));
+  };
+
+  const [savingShotProductReferenceForShot, setSavingShotProductReferenceForShot] = useState<number | null>(null);
+  const uploadProductReferenceForShot = async (shotId: number, file: File) => {
+    if (!props.onUpdateReferenceManifest || !props.onUpdateShotProductReferences) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("กรุณาเลือกไฟล์ภาพสินค้า");
+      return;
+    }
+    setSavingShotProductReferenceForShot(shotId);
+    try {
+      const url = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === "string"
+          ? resolve(reader.result)
+          : reject(new Error("อ่านไฟล์ภาพไม่สำเร็จ"));
+        reader.onerror = () => reject(new Error("อ่านไฟล์ภาพไม่สำเร็จ"));
+        reader.readAsDataURL(file);
+      });
+      const current = manifestOverrideRef.current;
+      const next = [...current, {
+        index: current.length + 1,
+        url,
+        role: "product_angle",
+        label: `ภาพช็อต ${shotId} (${file.name.slice(0, 24)})`,
+        active: false,
+      }];
+      manifestOverrideRef.current = next;
+      setManifestOverride(next);
+      await props.onUpdateReferenceManifest(next);
+      await props.onUpdateShotProductReferences({ shotId, productReferenceUrls: [url] });
+      toast.success(`แนบภาพใหม่ให้ช็อต ${shotId} แล้ว`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "อัปโหลดภาพให้ช็อตไม่สำเร็จ");
+    } finally {
+      setSavingShotProductReferenceForShot(null);
+    }
   };
 
   const removeReferenceItem = (url: string) => {
@@ -4620,7 +4668,8 @@ export function StagedCheckpointReviewPanel(props: {
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-600 leading-normal">
-                  ภาพแรกเป็นภาพอ้างอิงหลัก @Image1 · ช็อตโชว์สินค้าจะคงชุดหลายสี ส่วนช็อตใช้ขวดเดียวระบบจับคู่ตามบท หากไม่ระบุสีจะใช้ขวดที่เด่นที่สุดในภาพ ไม่ต้องเลือกเอง
+                  ภาพที่มีป้ายภาพหลักจะถูกส่งเป็น @Image1 · กด “ตั้งเป็นภาพหลัก” บนการ์ดภาพอื่นเพื่อเปลี่ยนภาพหลัก
+                  · ช็อตโชว์สินค้าจะคงชุดหลายสี ส่วนช็อตใช้ขวดเดียวระบบจับคู่ตามบท หากไม่ระบุสีจะใช้ขวดที่เด่นที่สุดในภาพ
                   · ภาพอื่นใช้เป็นมุมอ้างอิงเสริม เปิดหรือปิดได้จากช่องติ๊ก
                   · เลข @Image เริ่มนับใหม่ในแต่ละช็อต ช็อตที่ไม่มีสินค้า @Image1 อาจเป็นภาพตัวละคร
                 </p>
@@ -4701,6 +4750,15 @@ export function StagedCheckpointReviewPanel(props: {
                         </label>
                         {item.url === primaryProductReference?.url ? (
                           <Text type="supporting">@Image1 · ภาพหลัก ยึดทุกสี/สูตรที่เห็นในภาพ</Text>
+                        ) : item.role === "product" || item.role === "product_angle" ? (
+                          <button
+                            type="button"
+                            className="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-[10px] font-semibold text-sky-900"
+                            disabled={productReferenceChangePending}
+                            onClick={() => setPrimaryProductReference(item.url)}
+                          >
+                            ตั้งเป็นภาพหลัก
+                          </button>
                         ) : null}
                         <div className="flex items-center justify-between">
                           <span className="text-[9px] text-slate-500">
@@ -6435,36 +6493,50 @@ export function StagedCheckpointReviewPanel(props: {
                           เลือกเอง: สร้าง Prompt → ปรับปรุงตามต้องการ →
                           กดสร้างภาพเพื่อใช้เครดิต
                         </p>
-                        {productManifest.some(item => (item.role === "product" || item.role === "product_angle") && item.active !== false) ? (
+                        {productManifest.some(item => item.role === "product" || item.role === "product_angle") ? (
                           <fieldset className="mt-3 rounded-lg border border-sky-200 bg-sky-50/60 p-2">
                             <legend className="px-1 text-xs font-semibold text-sky-900">
                               ภาพสินค้าแนบสำหรับช็อตนี้
                             </legend>
                             <p className="mb-2 text-xs text-slate-600">
-                              เลือกมุมภาพที่ต้องการ งานช็อตอื่นจะไม่เปลี่ยน และจะใช้ภาพชุดนี้เมื่อสร้าง Prompt หรือภาพใหม่
+                              เลือกมุมภาพ หรืออัปโหลดภาพใหม่เฉพาะช็อตนี้ งานช็อตอื่นจะไม่เปลี่ยน และจะใช้ภาพชุดนี้เมื่อสร้าง Prompt หรือภาพใหม่
                             </p>
                             <div className="flex flex-wrap gap-2">
-                              {productManifest.filter(item => (item.role === "product" || item.role === "product_angle") && item.active !== false).map((item, index) => (
+                              {productManifest.filter(item => item.role === "product" || item.role === "product_angle").map((item, index) => (
                                 <label key={`${shot.shotId}-${item.url}`} className="flex items-center gap-1.5 rounded-md border border-sky-200 bg-white px-2 py-1 text-xs">
                                   <input
                                     type="checkbox"
                                     checked={(shot.productReferenceUrls ?? []).includes(item.url)}
-                                    disabled={props.pending || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
+                                    disabled={props.pending || savingShotProductReferenceForShot === shot.shotId || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
                                     onChange={event => handleChangeShotProductReference(shot.shotId, item.url, event.target.checked)}
                                   />
-                                  <span>{item.label?.trim() || `มุมที่ ${index + 1}`}</span>
+                                  <span>{item.label?.trim() || `มุมที่ ${index + 1}`}{item.active === false ? " · ใช้เฉพาะช็อต" : ""}</span>
                                 </label>
                               ))}
                               {shot.usesCustomProductReferences ? (
                                 <button
                                   type="button"
                                   className="rounded-md border border-sky-300 bg-white px-2 py-1 text-xs font-medium text-sky-800"
-                                  disabled={props.pending || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
+                                  disabled={props.pending || savingShotProductReferenceForShot === shot.shotId || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
                                   onClick={() => props.onUpdateShotProductReferences?.({ shotId: shot.shotId, productReferenceUrls: null })}
                                 >
                                   ใช้ภาพหลักส่วนกลาง
                                 </button>
                               ) : null}
+                              <label className="flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-sky-400 bg-white px-2 py-1 text-xs font-semibold text-sky-900">
+                                <span>{savingShotProductReferenceForShot === shot.shotId ? "กำลังแนบภาพ…" : "อัปโหลดภาพให้ช็อตนี้"}</span>
+                                <input
+                                  type="file"
+                                  accept="image/png,image/jpeg,image/webp"
+                                  className="sr-only"
+                                  disabled={props.pending || savingShotProductReferenceForShot !== null || !props.onUpdateReferenceManifest || !props.onUpdateShotProductReferences || isTaskInFlight(shot.imageTaskStatus)}
+                                  onChange={event => {
+                                    const file = event.target.files?.[0];
+                                    event.target.value = "";
+                                    if (file) void uploadProductReferenceForShot(shot.shotId, file);
+                                  }}
+                                />
+                              </label>
                             </div>
                           </fieldset>
                         ) : null}
