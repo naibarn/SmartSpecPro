@@ -89,6 +89,7 @@ async function loadOwnedProduct(input: { tenantId: string; userId: number; produ
     platform: marketplaceProducts.platform,
     productName: marketplaceProducts.productName,
     brand: marketplaceProducts.brand,
+    affiliateUrl: marketplaceProducts.affiliateUrl,
     productCategory: marketplaceProducts.productCategory,
     descriptionText: marketplaceProducts.descriptionText,
     descriptionJson: marketplaceProducts.descriptionJson,

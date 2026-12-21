@@ -196,7 +196,28 @@ async def publish_social_content(
                     "provider_post_id": _extract_provider_post_id(result),
                     "result": result,
                 }
-            result = await client.create_post(message_text, link_text, scheduled_at=scheduled_publish_time)
+            if media_urls:
+                video_extensions = {"mp4", "mov", "m4v", "webm"}
+                video_urls = [
+                    media_url for media_url in media_urls
+                    if Path(urlparse(media_url).path).suffix.lower().lstrip(".") in video_extensions
+                ]
+                if video_urls:
+                    if len(media_urls) != 1:
+                        raise MetaApiError("Facebook Page posts support one video or multiple photos, not a mix")
+                    result = await client.publish_page_video_url(
+                        media_url=video_urls[0],
+                        message=message_text,
+                        link=link_text,
+                    )
+                else:
+                    result = await client.publish_page_photo_urls(
+                        media_urls=media_urls,
+                        message=message_text,
+                        link=link_text,
+                    )
+            else:
+                result = await client.create_post(message_text, link_text, scheduled_at=scheduled_publish_time)
         finally:
             await client.close()
 

@@ -28,6 +28,7 @@ import { createUploadPostClient, UploadPostClientError } from "./uploadPostClien
 import { assertUploadPostGatewayEnabled } from "./uploadPostGate";
 import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 import { createControlPlaneJob } from "./jobControlPlaneGateway";
+import { resolveSocialMediaUrls } from "./socialMediaUrlResolver";
 
 export const UPLOAD_POST_SCHEDULED_PUBLISH_JOB_TYPE = "social.upload_post.publish" as const;
 const UPLOAD_POST_SCHEDULED_PUBLISH_CONTRACT = "feature-186-v1" as const;
@@ -1302,6 +1303,11 @@ export async function dispatchScheduledUploadPostJob(input: {
     }
     const apiKey = await loadConnectionSecret(connection.id, input.tenantId, input.userId, db);
     const queueKey = String((claimed.metadata as Record<string, unknown> | null)?.queueKey ?? `upload-post:${claimed.id}`);
+    const providerMediaRefs = await resolveSocialMediaUrls({
+      mediaRefs: claimed.mediaRefs,
+      tenantId: input.tenantId,
+      userId: input.userId,
+    });
     providerRequestStarted = true;
     const remote = await createUploadPostClient().createJob({
       apiKey,
@@ -1311,7 +1317,7 @@ export async function dispatchScheduledUploadPostJob(input: {
       platform,
       contentText: claimed.contentText,
       contentLink: claimed.contentLink,
-      mediaRefs: claimed.mediaRefs,
+      mediaRefs: providerMediaRefs,
       queueKey,
       metadata: toUploadPostProviderMetadata(claimed.metadata, { source: "scheduled-worker-dispatch" }),
     });
@@ -1393,6 +1399,11 @@ export async function publishUploadPostNow(params: {
         .limit(1)
     : [];
   const platform = (profile[0]?.platform ?? params.platform ?? "other") as UploadPostPlatform;
+  const providerMediaRefs = await resolveSocialMediaUrls({
+    mediaRefs: params.mediaRefs,
+    tenantId: params.tenantId,
+    userId: params.userId,
+  });
   await validateLegacyCommercialPublish({
     tenantId: params.tenantId,
     userId: params.userId,
@@ -1430,7 +1441,7 @@ export async function publishUploadPostNow(params: {
       platform: job.platform,
       contentText: job.contentText,
       contentLink: job.contentLink,
-      mediaRefs: job.mediaRefs,
+      mediaRefs: providerMediaRefs,
       queueKey: job.metadata?.queueKey ?? null,
       metadata: toUploadPostProviderMetadata(params.metadata),
     });

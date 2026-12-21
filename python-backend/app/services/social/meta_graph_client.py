@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import re
 from collections.abc import AsyncIterable
@@ -166,6 +167,7 @@ class MetaGraphClient(SocialProviderClient):
         *,
         params: dict[str, Any] | None = None,
         json_body: dict[str, Any] | None = None,
+        form_body: dict[str, str] | None = None,
         retry_transient: bool = True,
         base_url: str | None = None,
     ) -> dict[str, Any]:
@@ -187,6 +189,7 @@ class MetaGraphClient(SocialProviderClient):
                     url,
                     params=merged_params,
                     json=json_body,
+                    data=form_body,
                     follow_redirects=False,
                 )
             except httpx.RequestError as exc:
@@ -243,6 +246,57 @@ class MetaGraphClient(SocialProviderClient):
             payload["published"] = False
             payload["scheduled_publish_time"] = int(scheduled_at)
         return await self._request("POST", self._path_for_page("feed"), json_body=payload)
+
+    async def publish_page_photo_urls(
+        self, *, media_urls: list[str], message: str, link: str | None = None,
+    ) -> dict[str, Any]:
+        """Publish a Facebook Page photo post from publicly accessible image URLs."""
+        if not media_urls or len(media_urls) > 10:
+            raise ValueError("Facebook Page posts require between one and ten photos")
+        if not self.page_id or not self.page_id.isascii() or not self.page_id.isdigit():
+            raise ValueError("Invalid Meta Page ID")
+        base_url = f"https://graph.facebook.com/{PHOTO_GRAPH_API_VERSION}"
+        photo_ids: list[str] = []
+        for media_url in media_urls:
+            created = await self._request(
+                "POST",
+                self._path_for_page("photos"),
+                json_body={"url": media_url, "published": False},
+                retry_transient=False,
+                base_url=base_url,
+            )
+            photo_id = created.get("id")
+            if not isinstance(photo_id, str) or not photo_id.isascii() or not photo_id.isdigit():
+                raise MetaApiError("Meta did not return a valid Page photo ID")
+            photo_ids.append(photo_id)
+
+        post_data: dict[str, str] = {"message": message}
+        if link:
+            post_data["link"] = link
+        for index, photo_id in enumerate(photo_ids):
+            post_data[f"attached_media[{index}]"] = json.dumps({"media_fbid": photo_id})
+        return await self._request(
+            "POST",
+            self._path_for_page("feed"),
+            form_body=post_data,
+            retry_transient=False,
+            base_url=base_url,
+        )
+
+    async def publish_page_video_url(
+        self, *, media_url: str, message: str, link: str | None = None,
+    ) -> dict[str, Any]:
+        """Publish a Facebook Page video from a publicly accessible video URL."""
+        if not self.page_id or not self.page_id.isascii() or not self.page_id.isdigit():
+            raise ValueError("Invalid Meta Page ID")
+        description = "\n".join(part for part in (message.strip(), link or "") if part)
+        return await self._request(
+            "POST",
+            self._path_for_page("videos"),
+            json_body={"file_url": media_url, "description": description, "published": True},
+            retry_transient=False,
+            base_url=f"https://graph-video.facebook.com/{self.api_version}",
+        )
 
     async def publish_page_photo(
         self, *, message: str, content: bytes, filename: str, content_type: str,

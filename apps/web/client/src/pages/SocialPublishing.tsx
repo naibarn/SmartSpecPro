@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { DashboardCard } from "@/components/dashboard";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { uploadMedia, validateMediaFile } from "@/components/editor/uploadMedia";
 import { SocialPageShell } from "@/components/social/SocialPageShell";
 import { useScopedTranslation } from "@/i18n/useScopedTranslation";
 import {
@@ -43,6 +44,7 @@ type ComplianceProductOption = {
   id: string;
   productName: string;
   brand: string | null;
+  affiliateUrl: string | null;
   platform: string;
   classificationStatus: string;
   productAuthorizationStatus: string;
@@ -90,7 +92,7 @@ function PublishingStatusBadge({ status }: { status: SocialPublishingPostSummary
 export default function SocialPublishing() {
   const { t } = useScopedTranslation("social");
   const utils = trpc.useUtils();
-  const [publishingTab, setPublishingTab] = useState<"composer" | "planner">("composer");
+  const [publishingTab, setPublishingTab] = useState<"composer" | "history" | "statistics" | "planner">("composer");
   const [publishGateway, setPublishGateway] = useState<"native" | "upload_post">("native");
   const [selectedPageId, setSelectedPageId] = useState<number | undefined>(undefined);
   const [targetPlatform, setTargetPlatform] = useState<"facebook" | "instagram" | "threads">("facebook");
@@ -111,6 +113,7 @@ export default function SocialPublishing() {
   const [complianceProductSearch, setComplianceProductSearch] = useState("");
   const [debouncedComplianceProductSearch, setDebouncedComplianceProductSearch] = useState("");
   const [mediaRefsText, setMediaRefsText] = useState("");
+  const [mediaUploadPending, setMediaUploadPending] = useState(false);
   const [mediaScanConsentAccepted, setMediaScanConsentAccepted] = useState(false);
   const [scheduledAt, setScheduledAt] = useState(() => toDatetimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
   const [selectedUploadPostProfileId, setSelectedUploadPostProfileId] = useState<number | undefined>(undefined);
@@ -312,6 +315,7 @@ export default function SocialPublishing() {
       id: product.product.id,
       productName: product.product.productName,
       brand: product.product.brand,
+      affiliateUrl: product.product.affiliateUrl ?? null,
       platform: product.product.sourceMarketplace,
       classificationStatus: product.profile.classificationStatus,
       productAuthorizationStatus: product.profile.productAuthorizationStatus,
@@ -506,10 +510,11 @@ export default function SocialPublishing() {
     </div>
   );
   const contentLength = contentText.trim().length;
-  const hasRequiredComposerContent = requiresMediaRefs ? mediaRefs.length > 0 : contentLength > 0;
+  const facebookMediaOnlyPost = publishGateway === "native" && selectedPage?.provider === "meta" && targetPlatform === "facebook" && mediaRefs.length > 0;
+  const hasRequiredComposerContent = requiresMediaRefs ? mediaRefs.length > 0 : contentLength > 0 || facebookMediaOnlyPost;
   const isPublishing = publishNowMutation.isPending || createDraftMutation.isPending;
   const isScheduling = schedulePostMutation.isPending || createDraftMutation.isPending;
-  const isBusy = isPublishing || isScheduling || cancelScheduledPostMutation.isPending;
+  const isBusy = isPublishing || isScheduling || cancelScheduledPostMutation.isPending || mediaUploadPending;
   const canAutoPublish = hasRequiredComposerContent && selectedPageReady;
 
   const resetComposer = () => {
@@ -523,6 +528,45 @@ export default function SocialPublishing() {
     setScheduledAt(toDatetimeLocalValue(new Date(Date.now() + 60 * 60 * 1000)));
     setUploadPostDraftId(undefined);
     setUploadPostDraftUpdatedAt(undefined);
+  };
+
+  const handleMediaFiles = async (files: FileList | File[]) => {
+    const selectedFiles = Array.from(files);
+    if (selectedFiles.length === 0) return;
+    setMediaUploadPending(true);
+    let uploadedCount = 0;
+    try {
+      for (const file of selectedFiles) {
+        if (mediaRefs.length + uploadedCount >= 10) {
+          toast.error(t("publishing.composer.mediaLimitReached"));
+          break;
+        }
+        const fileKind = file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name) ? "video" : "image";
+        const validationError = validateMediaFile(file, fileKind);
+        if (validationError || file.type === "image/svg+xml" || /\.svg$/i.test(file.name)) {
+          toast.error(t("publishing.composer.mediaUploadInvalid", { fileName: file.name }));
+          continue;
+        }
+        try {
+          const uploaded = await uploadMedia(file, {
+            visibility: "private",
+            metadata: { source: "social_publishing_post" },
+          });
+          setMediaRefsText(current => {
+            const refs = current.split(/[\n,]/).map(value => value.trim()).filter(Boolean);
+            return [...refs, uploaded.sourceUrl].join("\n");
+          });
+          uploadedCount += 1;
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : t("publishing.composer.mediaUploadFailed", { fileName: file.name }));
+        }
+      }
+      if (uploadedCount > 0) {
+        toast.success(t("publishing.composer.mediaUploadComplete", { count: uploadedCount }));
+      }
+    } finally {
+      setMediaUploadPending(false);
+    }
   };
 
   const createDraft = async () => {
@@ -540,6 +584,17 @@ export default function SocialPublishing() {
   };
 
   const handlePublishNow = async () => {
+    const facebookVideoRefs = mediaRefs.filter(reference => {
+      try {
+        return /\.(mp4|mov|m4v|webm)$/i.test(new URL(reference).pathname);
+      } catch {
+        return false;
+      }
+    });
+    if (publishGateway === "native" && selectedPage?.provider === "meta" && targetPlatform === "facebook" && facebookVideoRefs.length > 0 && mediaRefs.length > 1) {
+      toast.error(t("publishing.composer.facebookMediaMixUnsupported"));
+      return;
+    }
     if (!hasRequiredComposerContent) {
       toast.error(requiresMediaRefs ? t("publishing.errors.addMediaFirst") : t("publishing.errors.addContentFirst"));
       return;
@@ -572,6 +627,17 @@ export default function SocialPublishing() {
   };
 
   const handleSchedule = async () => {
+    const facebookVideoRefs = mediaRefs.filter(reference => {
+      try {
+        return /\.(mp4|mov|m4v|webm)$/i.test(new URL(reference).pathname);
+      } catch {
+        return false;
+      }
+    });
+    if (publishGateway === "native" && selectedPage?.provider === "meta" && targetPlatform === "facebook" && facebookVideoRefs.length > 0 && mediaRefs.length > 1) {
+      toast.error(t("publishing.composer.facebookMediaMixUnsupported"));
+      return;
+    }
     if (selectedPage?.provider === "tiktok") {
       toast.error(t("publishing.errors.tiktokNoSchedule"));
       return;
@@ -608,7 +674,7 @@ export default function SocialPublishing() {
   const uploadPostSelectedProfile = uploadPostProfiles.find((profile) => profile.id === selectedUploadPostProfileId) ?? uploadPostProfiles[0] ?? null;
   const uploadPostHasContent = contentText.trim().length > 0 || contentLink.trim().length > 0 || mediaRefs.length > 0;
   const uploadPostCanSchedule = isScheduleInRange(scheduledAt);
-  const uploadPostBusy = uploadPostSaveDraftMutation.isPending || uploadPostPublishNowMutation.isPending || uploadPostScheduleMutation.isPending;
+  const uploadPostBusy = mediaUploadPending || uploadPostSaveDraftMutation.isPending || uploadPostPublishNowMutation.isPending || uploadPostScheduleMutation.isPending;
 
   const handleUploadPostSaveDraft = async () => {
     if (!uploadPostHasContent) {
@@ -775,7 +841,7 @@ export default function SocialPublishing() {
         ) : null}
 
         <HStack as="nav" gap={1} wrap="wrap" role="tablist" aria-label={t("publishing.tabs.label")}>
-          {(["composer", "planner"] as const).map((tab) => (
+          {(["composer", "history", "statistics", "planner"] as const).map((tab) => (
             <AstryxButton
               key={tab}
               label={t(`publishing.tabs.${tab}`)}
@@ -789,7 +855,7 @@ export default function SocialPublishing() {
           ))}
         </HStack>
 
-        {publishingTab === "composer" ? (
+        {publishingTab === "statistics" ? (
         <>
         <DashboardCard className="border-slate-200/80 bg-white/85 shadow-lg shadow-slate-200/60 backdrop-blur">
           <div className="space-y-2">
@@ -1325,9 +1391,11 @@ export default function SocialPublishing() {
                     onChange={(value) => {
                       const nextValue = value ?? "";
                       setComplianceProductRef(nextValue);
-                      setSelectedComplianceProduct(nextValue
+                      const nextProduct = nextValue
                         ? complianceProductOptions.find(product => product.id === nextValue) ?? null
-                        : null);
+                        : null;
+                      setSelectedComplianceProduct(nextProduct);
+                      if (nextProduct?.affiliateUrl) setContentLink(nextProduct.affiliateUrl);
                     }}
                     hasClear
                     isLoading={complianceProductsQuery.isLoading}
@@ -1361,12 +1429,46 @@ export default function SocialPublishing() {
                 <label className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500">
                   {t("publishing.composer.mediaUrls")}
                 </label>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50">
+                  <FileText className="h-4 w-4" />
+                  {mediaUploadPending ? t("publishing.composer.mediaUploading") : t("publishing.composer.uploadMedia")}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime"
+                    multiple
+                    className="sr-only"
+                    disabled={mediaUploadPending || mediaRefs.length >= 10}
+                    onChange={event => {
+                      const files = event.target.files;
+                      event.target.value = "";
+                      if (files) void handleMediaFiles(files);
+                    }}
+                  />
+                </label>
+                <p className="text-xs text-slate-500">{t("publishing.composer.mediaUploadVisibility")}</p>
                 <Textarea
                   value={mediaRefsText}
                   onChange={(event) => setMediaRefsText(event.target.value)}
                   placeholder={t("publishing.composer.mediaPlaceholder")}
                   className="min-h-24 rounded-2xl border-slate-200 bg-white text-slate-900 shadow-sm"
                 />
+                {mediaRefs.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {mediaRefs.map((reference, index) => (
+                      <div key={`${reference}-${index}`} className="flex max-w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-600">
+                        <span className="max-w-64 truncate">{reference.split("?")[0].split("/").pop() || t("publishing.composer.mediaItem", { count: index + 1 })}</span>
+                        <button
+                          type="button"
+                          className="rounded p-0.5 text-slate-500 hover:bg-white hover:text-rose-600"
+                          aria-label={t("publishing.composer.removeMedia", { count: index + 1 })}
+                          onClick={() => setMediaRefsText(current => current.split(/[\n,]/).map(value => value.trim()).filter(Boolean).filter((value, itemIndex) => !(value === reference && itemIndex === index)).join("\n"))}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
                 <p className="text-xs text-slate-500">
                   {requiresMediaRefs
                     ? t("publishing.composer.mediaRequired")
@@ -1505,6 +1607,10 @@ export default function SocialPublishing() {
           </DashboardCard>
         </div>
 
+        </>
+        ) : null}
+
+        {publishingTab === "history" ? (
           <DashboardCard className="border-slate-200/80 bg-white/85 shadow-lg shadow-slate-200/60 backdrop-blur">
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1649,7 +1755,6 @@ export default function SocialPublishing() {
               </div>
             </div>
           </DashboardCard>
-        </>
         ) : null}
     </SocialPageShell>
   );

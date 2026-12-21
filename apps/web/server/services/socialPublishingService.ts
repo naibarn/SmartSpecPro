@@ -17,6 +17,7 @@ import { publishSocialContentViaPythonBackend, readPythonBackendError } from "./
 import { validateLegacyCommercialPublish } from "./legacyComplianceService";
 import { marketplaceOwnerTenantScope } from "./marketplaceTenantScope";
 import { resolveFacebookPageScheduledAt } from "./facebookPageSchedule";
+import { resolveSocialMediaUrls } from "./socialMediaUrlResolver";
 
 export type SocialPublishingStatus =
   | "draft"
@@ -979,7 +980,7 @@ export async function createPublishingDraft(params: {
     .map((value) => (typeof value === "string" ? value.trim() : ""))
     .filter((value) => value.length > 0);
 
-  if (page.provider === "meta" && targetPlatform === "facebook" && !contentText) {
+  if (page.provider === "meta" && targetPlatform === "facebook" && !contentText && mediaRefs.length === 0) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Post content is required for Meta publishing",
@@ -1151,6 +1152,11 @@ export async function publishPublishingPostNow(params: {
     ? pageMetadata.instagramBusinessAccount as Record<string, unknown>
     : {};
   try {
+    const providerMediaUrls = await resolveSocialMediaUrls({
+      mediaRefs: context.post.mediaRefs,
+      tenantId: params.tenantId,
+      userId: params.userId,
+    });
     const response = await publishSocialContentViaPythonBackend({
       provider: context.page.provider,
       pageId: context.page.providerPageId,
@@ -1159,7 +1165,7 @@ export async function publishPublishingPostNow(params: {
       accessToken,
       message: context.post.contentText || undefined,
       link: context.post.contentLink || undefined,
-      mediaUrls: context.post.mediaRefs ?? undefined,
+      mediaUrls: providerMediaUrls,
       title: context.post.contentText || undefined,
       description: context.post.contentText || undefined,
       timeoutMs: targetPlatform === "instagram" || targetPlatform === "threads" ? 180_000 : undefined,
