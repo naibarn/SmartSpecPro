@@ -375,6 +375,7 @@ export function deriveStagedCastFromManifest(
         ageRange?: unknown;
         depictsMinor?: unknown;
         descriptor?: unknown;
+        storyWardrobeContinuity?: unknown;
       }>
     | undefined,
   allowProductless = false
@@ -475,6 +476,7 @@ export function deriveStagedCastFromManifest(
       // guess (`project_marketplace_minor_safety_qa_grounding`).
       depictsMinor:
         typeof item.depictsMinor === "boolean" ? item.depictsMinor : undefined,
+      storyWardrobeContinuity: item.storyWardrobeContinuity === true,
       imageIndex: productCount + i + 1,
     };
   });
@@ -2445,6 +2447,52 @@ async function handleImageProvider(params: {
     characterItems = shotCharacterItems;
     // Products first (@Image1, ...), then this shot's characters (@Image2, ...)
     referenceImageUrls = orderedItems.map((item: any) => item.url.trim());
+    const wardrobeCastIds = new Set(
+      (params.plan.cast ?? [])
+        .filter(member => member.storyWardrobeContinuity === true)
+        .map(member => member.castId)
+    );
+    const selectedWardrobeCastIds = shotCastSelection.castInShot.filter(castId =>
+      wardrobeCastIds.has(castId)
+    );
+    if (selectedWardrobeCastIds.length > 0) {
+      const priorWardrobeFrame = [...params.plan.shots]
+        .filter(candidate => candidate.shotId < params.shotId)
+        .sort((left, right) => right.shotId - left.shotId)
+        .find(candidate => {
+          const candidateCastIds = Array.isArray(candidate.castInShot)
+            ? candidate.castInShot
+            : (params.plan.cast ?? []).map(member => member.castId);
+          if (
+            !candidateCastIds.some(castId =>
+              selectedWardrobeCastIds.includes(castId)
+            )
+          ) {
+            return false;
+          }
+          const saved = metadata.stagedSequentialStoryboard.shots.find(
+            item => item.shotId === candidate.shotId
+          );
+          return (
+            typeof saved?.imageArtifactUrl === "string" &&
+            saved.imageArtifactUrl.trim().length > 0
+          );
+        });
+      const priorWardrobeFrameUrl = priorWardrobeFrame
+        ? metadata.stagedSequentialStoryboard.shots.find(
+            item => item.shotId === priorWardrobeFrame.shotId
+          )?.imageArtifactUrl?.trim()
+        : null;
+      if (
+        priorWardrobeFrameUrl &&
+        (/^https?:\/\//i.test(priorWardrobeFrameUrl) ||
+          /^\/(?:api\/|uploads\/|storage\/|media\/|assets\/|library\/|renders\/)/i.test(
+            priorWardrobeFrameUrl
+          ))
+      ) {
+        referenceImageUrls.push(priorWardrobeFrameUrl);
+      }
+    }
   }
 
   // Keep managed storage references intact here. mediaGenerationService

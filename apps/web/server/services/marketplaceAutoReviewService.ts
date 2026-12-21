@@ -24881,6 +24881,9 @@ async function buildSeededStagedCharacterCastManifest(params: {
       // `StagedCastMember.descriptor`; without it the plan only ever knew a
       // name and an age.
       descriptor: cast.descriptor,
+      ...(cast.storyWardrobeContinuity === true
+        ? { storyWardrobeContinuity: true }
+        : {}),
       // Minor grounding travels with the roster entry — the guardian resolver
       // downstream reads this instead of assuming "the first character".
       depictsMinor: cast.depictsMinor,

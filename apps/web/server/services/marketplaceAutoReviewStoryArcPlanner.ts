@@ -393,6 +393,8 @@ export type StagedCastMember = {
   personality?: string;
   relationshipContext?: string;
   wardrobeContext?: string;
+  /** Opt-in wardrobe continuity authored from Drama Series cast selection. */
+  storyWardrobeContinuity?: boolean;
   /** Explicit minor grounding — see `project_marketplace_minor_safety_qa_grounding`.
    *  `undefined` stays unknown, which downstream treats conservatively. */
   depictsMinor?: boolean;
@@ -1850,6 +1852,21 @@ export function buildStagedImagePrompt(input: {
       Boolean(member && isStagedCastMemberMinor(member))
     )
     .map(member => member.name);
+  const wardrobeContinuityDirective = (input.plan.cast ?? [])
+    .filter(member =>
+      member.storyWardrobeContinuity === true &&
+      (!Array.isArray(input.shot.castInShot) || input.shot.castInShot.includes(member.castId))
+    )
+    .map(member => {
+      const appearedBefore = input.plan.shots.some(previous =>
+        previous.shotId < input.shot.shotId &&
+        (!Array.isArray(previous.castInShot) || previous.castInShot.includes(member.castId))
+      );
+      return appearedBefore
+        ? `${member.name}: preserve the outfit described by the story; when a previous-shot wardrobe reference is attached, match it exactly and do not restyle the character.`
+        : `${member.name}: follow the outfit explicitly described in this shot's story and action; keep it as the wardrobe source for later shots.`;
+    })
+    .join(" ");
 
   const hasProduct = productItems.length > 0;
   const hasCharacter = characterItems.length > 0;
@@ -2097,6 +2114,9 @@ export function buildStagedImagePrompt(input: {
       ? [`Camera framing and movement: ${input.shot.cameraDirection}`]
       : []),
     `Visible action: ${input.shot.movementDirection || input.shot.visualSummary}`,
+    ...(wardrobeContinuityDirective
+      ? [`WARDROBE CONTINUITY: ${wardrobeContinuityDirective}`]
+      : []),
     ...(input.shot.transition
       ? [`Scene transition: ${input.shot.transition}`]
       : []),
@@ -3006,6 +3026,12 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
 
   const visualEntertainmentCastLine = (member: StagedCastMember) =>
     `- castId "${member.castId}": ${member.name}; selected role=${member.role}; ageRange=${member.ageRange || "unknown"}; depictsMinor=${member.depictsMinor === true ? "yes" : member.depictsMinor === false ? "no" : "unknown"}; use only the selected reference image for appearance${member.wardrobeContext ? `; selected wardrobe/look=${member.wardrobeContext}` : ""}`;
+  const storyWardrobeCast = (input.cast ?? []).filter(
+    member => member.storyWardrobeContinuity === true
+  );
+  const storyWardrobeDirection = storyWardrobeCast.length > 0
+    ? `\n\nWARDROBE STORY CONTINUITY (user selected): For ${storyWardrobeCast.map(member => member.name).join(", ")}, include a scene-appropriate outfit in both the storySummary and visualSummary/action for that character's first on-screen appearance. Ground it in the selected look and wardrobe rules supplied for that character; do not contradict identity, age, or established costume facts. In every later shot where the same character appears, keep the same outfit and explicitly say in storySummary and visualSummary/action that the character is wearing the same outfit as their previous appearance. Do not repeat the full outfit description or invent a new outfit between shots. This direction applies only to the listed characters.`
+    : "";
   const castRosterBlock =
     conversationMode !== "solo"
       ? `\n\nตัวละครผู้พูดที่เลือกในคลิปนี้ (Cast Roster):\n${activeCast
@@ -3171,7 +3197,7 @@ ${emotionalDirectionHint ? `- ${emotionalDirectionHint}` : ""}
 ${isTipsKnowledgeContent ? "TIPS & KNOWLEDGE COMMERCE: Keep the useful knowledge central and make it clear without requiring a purchase. Let dialogue, drama, practical action, explanation, visual comparison, or another form carry the lesson; choose the form that fits, with no fixed beat order. Product role and exposure are optional and should fit the event." : ""}
   ${isDocumentaryVisualExplainerContent ? `DOCUMENTARY FACTUALITY: Use only claims supported by the selected research brief and its sources. Present one coherent fact or process per shot, explain unfamiliar terms, label speculation, and never add a diagnosis or personalized health/safety recommendation.${documentaryResearchContext ? ` Every factual shot MUST include sourceRefs containing one or more exact sourceId values from the brief (${documentaryResearchContext.sources.map(source => source.sourceId).join(", ")}); choose only sources that support that shot's learningPoint.` : ""}` : ""}
 When useful, return optional creativeMetadata with open/free-form creativeFormat, presentationStyle, narrativeApproach, narrativePattern, narrativeDynamics, hookType, comedyStyle, knowledgeTopic, productIntegrationStrategy, productExposureLevel, visualEntertainmentFormat, visualEventTypes, visualEvents, narrationMode, plotStructure, audioMode, musicDirection and soundDesignDirection. Treat all format, pattern, hook, comedy, narrative-dynamics and narration labels as free text; examples are not a closed list. These describe the story and learning, not acceptance criteria. For visual_entertainment, choose visual/audio/narrative ideas that fit this story and preserve selected narrativeDynamics for downstream prompts when useful. Event examples are inspiration only, not a checklist, event count or cadence. Visual-only means no spoken dialogue or lip-sync. Use music only when a rights-cleared track is supplied or available. Optional shot fields learningPoint, visualRole, and productRole should help later image/video prompts preserve the story. Do not use fixed values or omit a workable plan to fill them.
-The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isDocumentaryVisualExplainerContent ? "Make the selected knowledge understandable and visually concrete; the mascot is a recurring secondary presenter, and product presence is optional." : isVisualEntertainmentContent ? "Let character action and the story event carry audience interest; product presence is optional and never turn the story into a review or purchase pitch." : isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${supportingCastBlock}${minorSilenceLock}${directVisualStoryInstruction}`;
+The loaded skill owns concept selection, Auto tone/structure resolution, dialogue, visual action, product timing, and other creative decisions. ${structureDirection}. ${toneDirection}. Prefer purposeful visible action when it strengthens the scene; dialogue, reaction, quiet moments, voice-over, and character-free inserts remain valid when the story calls for them. ${isDocumentaryVisualExplainerContent ? "Make the selected knowledge understandable and visually concrete; the mascot is a recurring secondary presenter, and product presence is optional." : isVisualEntertainmentContent ? "Let character action and the story event carry audience interest; product presence is optional and never turn the story into a review or purchase pitch." : isProductInspiredContent ? "Build viewer interest through the story or information itself; do not turn scenes into product promotion, and let each scene decide naturally whether the product belongs in frame." : isTipsKnowledgeContent ? "Show an action, explanation, or demonstration when it makes the selected topic clearer; product presence is optional and must fit the event." : "Let the story create audience interest and integrate the product naturally when relevant. Ground every product fact in supplied evidence; recommendations and direct selling are optional unless the user explicitly selected that style."} Apply explicit user selections as facts and return only the requested structured output.${selectedConceptInstruction}${commercialContentInstruction}${noveltyInstruction}${conceptOptionDetailDirection}${additionalIdeaGuidanceInstruction}${castRosterBlock}${storyWardrobeDirection}${supportingCastBlock}${minorSilenceLock}${directVisualStoryInstruction}`;
   const generatedCharacterDirection =
     isVisualEntertainmentContent && (input.cast?.length ?? 0) === 0
       ? `GENERATED CHARACTER MODE: The user did not select reference cast members. Follow the user's character brief and selected story premise; invent consistent adult characters when needed. Write natural spoken lines in dialogue as a speaker-named transcript (for example, "Min: ...\nRen: ..."). Do not emit dialogueTurns, castInShot, or supportingBeats because no reference cast IDs exist.\nCharacter brief: ${JSON.stringify(clean(input.characterBrief).slice(0, 2000) || "Invent characters suited to the story.")}`
@@ -3244,6 +3270,9 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
                   ageRange: member.ageRange ?? null,
                   depictsMinor: member.depictsMinor ?? null,
                   wardrobeContext: member.wardrobeContext ?? null,
+                  ...(member.storyWardrobeContinuity === true
+                    ? { storyWardrobeContinuity: true }
+                    : {}),
                   identityReferenceOnly: true,
                 }
               : {
@@ -3259,6 +3288,9 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
                   relationshipContext: member.relationshipContext ?? null,
                   voiceProfile: member.voiceProfile ?? null,
                   wardrobeContext: member.wardrobeContext ?? null,
+                  ...(member.storyWardrobeContinuity === true
+                    ? { storyWardrobeContinuity: true }
+                    : {}),
                 }),
           }
         : {}),

@@ -286,3 +286,23 @@ describe("derived-const declaration order (TDZ guard)", () => {
     });
   }
 });
+
+describe("Drama Series story wardrobe continuity", () => {
+  it("defaults on and only sends the opt-in flag for selected Drama Series characters", () => {
+    expect(source).toMatch(
+      /const \[autoReviewStoryWardrobeContinuity,\s*setAutoReviewStoryWardrobeContinuity\]\s*=\s*useState\(true\)/
+    );
+
+    const payloadFn = sourceBetween(
+      "const autoReviewCharacterCastPayload = useMemo(",
+      "const addAutoReviewDramaCharacters = useCallback("
+    );
+    expect(payloadFn).toContain(
+      "item.vdCharacterId && autoReviewStoryWardrobeContinuity"
+    );
+    expect(payloadFn).toContain("{ storyWardrobeContinuity: true }");
+    expect(source).toContain(
+      'label="แต่งกายให้สอดคล้องกับเนื้อเรื่องและคงชุดเดิมข้ามช็อต"'
+    );
+  });
+});

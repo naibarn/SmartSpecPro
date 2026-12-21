@@ -91,6 +91,84 @@ describe("staged auto review visual motion planning", () => {
     });
   });
 
+  it("adds story-led outfit descriptions only for cast members who opted into wardrobe continuity", async () => {
+    await generateStagedStoryArcPlanWithLLM({
+      runId: "wardrobe-plan-test",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "motion-test-model",
+      referenceManifestHash: "wardrobe-refs",
+      product: {
+        productId: "product-1",
+        productName: "เครื่องให้น้ำสัตว์เลี้ยง",
+        imageUrls: ["https://example.test/product.png"],
+      },
+      cast: [
+        {
+          castId: "cast-1",
+          name: "โสภา",
+          source: "vd_character",
+          role: "host",
+          wardrobeContext: "casual clothes suitable for a warm home kitchen",
+          storyWardrobeContinuity: true,
+          imageIndex: 2,
+        },
+      ],
+      shotCount: 9,
+    });
+
+    const storyPrompt = vi.mocked(callLLMStructured).mock.calls[0]?.[0] as {
+      systemPrompt: string;
+      userMessage: string;
+    };
+    expect(storyPrompt.systemPrompt).toContain("WARDROBE STORY CONTINUITY");
+    expect(storyPrompt.systemPrompt).toContain("both the storySummary and visualSummary/action");
+    expect(storyPrompt.userMessage).toContain("storyWardrobeContinuity");
+  });
+
+  it("leaves the legacy image prompt unchanged when wardrobe continuity is not selected", () => {
+    const plan = {
+      planRevision: 1,
+      title: "Wardrobe opt-out",
+      storySummary: "A character enters a warm kitchen.",
+      product: { productId: "p1", productName: "Product", imageUrls: [] },
+      shots: [],
+      referenceManifestHash: "refs",
+      storyPlanHash: "story",
+      source: "llm_story_arc" as const,
+      authoring: { model: "test", provider: "test", creditsUsed: 0 },
+      languagePlan: { summaryLanguage: "en" as const, dialogueLanguage: "en" as const, promptLanguage: "en" as const },
+    };
+    const shot = {
+      shotId: 1,
+      title: "Kitchen",
+      storySummary: "A character enters a warm kitchen.",
+      visualSummary: "A character looks around a warm kitchen.",
+      dialogue: "",
+      durationSeconds: 10,
+    };
+    const legacyPrompt = buildStagedImagePrompt({ plan, shot, customManifest: [] });
+    const optedOutPrompt = buildStagedImagePrompt({
+      plan: {
+        ...plan,
+        cast: [
+          {
+            castId: "cast-1",
+            name: "โสภา",
+            source: "vd_character" as const,
+            role: "host" as const,
+            storyWardrobeContinuity: false,
+            imageIndex: 2,
+          },
+        ],
+      },
+      shot,
+      customManifest: [],
+    });
+    expect(optedOutPrompt).toBe(legacyPrompt);
+    expect(optedOutPrompt).not.toContain("WARDROBE CONTINUITY:");
+  });
+
   it("carries shot-specific action, camera, and transitions into image and video prompts", () => {
     const plan = {
       planRevision: 1,

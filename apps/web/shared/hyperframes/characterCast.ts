@@ -96,6 +96,9 @@ export const MarketplaceCharacterCastEntrySchema = z
      * adult"; `undefined` stays unknown and keeps the conservative behavior.
      */
     depictsMinor: z.boolean().optional(),
+    /** Optional story-led outfit authoring for Drama Series cast. Absent/false
+     * preserves legacy story and image prompt behavior. */
+    storyWardrobeContinuity: z.boolean().optional(),
   })
   .superRefine((value, ctx) => {
     if (!value.portraitAssetId && !value.url) {

@@ -7318,6 +7318,42 @@ export function buildStagedSingleShotRefreshInput(input: {
     plan,
     shotId: input.shotId,
   });
+  const wardrobeCastIds = new Set(
+    (plan.cast ?? [])
+      .filter(member => member.storyWardrobeContinuity === true)
+      .map(member => member.castId)
+  );
+  const selectedWardrobeCastIds = shotCastSelection.castInShot.filter(castId =>
+    wardrobeCastIds.has(castId)
+  );
+  const priorWardrobeFrame =
+    input.stage === "image" && selectedWardrobeCastIds.length > 0
+      ? [...plan.shots]
+          .filter(candidate => candidate.shotId < input.shotId)
+          .sort((left, right) => right.shotId - left.shotId)
+          .find(candidate => {
+            const candidateCastIds = Array.isArray(candidate.castInShot)
+              ? candidate.castInShot
+              : (plan.cast ?? []).map(member => member.castId);
+            if (
+              !candidateCastIds.some(castId =>
+                selectedWardrobeCastIds.includes(castId)
+              )
+            ) {
+              return false;
+            }
+            const saved = staged.shots.find(
+              item => item.shotId === candidate.shotId
+            );
+            return Boolean(safeArtifactUrl(saved?.imageArtifactUrl));
+          })
+      : undefined;
+  const priorWardrobeFrameUrl = priorWardrobeFrame
+    ? safeArtifactUrl(
+        staged.shots.find(item => item.shotId === priorWardrobeFrame.shotId)
+          ?.imageArtifactUrl
+      )
+    : null;
   const activeManifestItems = customManifest.filter((item: any) => item.active);
   const productVisible = isStagedProductVisibleInShot(
     planShot,
@@ -7395,7 +7431,36 @@ export function buildStagedSingleShotRefreshInput(input: {
             evidenceOnly: false,
           },
         ]
-      : baseReferenceManifest;
+      : priorWardrobeFrameUrl
+        ? [
+            ...baseReferenceManifest,
+            {
+              index: baseReferenceManifest.length + 1,
+              role: "previous_shot_wardrobe_reference",
+              url: priorWardrobeFrameUrl,
+              evidenceOnly: false,
+            },
+          ]
+        : baseReferenceManifest;
+  if (selectedWardrobeCastIds.length > 0) {
+    const thai = plan.languagePlan?.promptLanguage === "th";
+    const wardrobeCastNames = (plan.cast ?? [])
+      .filter(member => selectedWardrobeCastIds.includes(member.castId))
+      .map(member => member.name);
+    const priorReference = priorWardrobeFrameUrl
+      ? thai
+        ? ` ภาพอ้างอิงท้ายรายการ (@Image${referenceManifest.length}) คือภาพช็อตก่อนหน้าที่ตัวละครปรากฏ ให้ใช้ตรวจและคงชุดเดิม ห้ามเปลี่ยนชุดหรือเครื่องประดับหลัก`
+        : ` The final reference (@Image${referenceManifest.length}) is the previous shot where this character appeared. Use it to match the same outfit and key accessories exactly; do not restyle the character.`
+      : thai
+        ? " หากยังไม่มีภาพช็อตก่อนหน้า ให้ยึดชุดที่ระบุไว้ในเรื่องราวและการกระทำของช็อตนี้ และคงชุดเดิมต่อเนื่องในช็อตถัดไป"
+        : " If no previous-shot image is available yet, follow the outfit stated in this shot's story/action and keep that outfit for later shots.";
+    userInstructionParts.push(
+      thai
+        ? `ความต่อเนื่องของชุด (ผู้ใช้เลือก): สำหรับ ${wardrobeCastNames.join(", ")} ให้ระบุชุดตามเรื่องที่อนุมัติใน Prompt ภาพ คงชุดเดิมจากการปรากฏครั้งก่อน และใช้ภาพอ้างอิงช็อตก่อนหน้าเมื่อแนบมาด้วย${priorReference}`
+        : `WARDROBE CONTINUITY (selected): For ${wardrobeCastNames.join(", ")}, include the story-approved outfit in the image prompt. Keep the same outfit from their previous appearance and use the previous-shot reference when attached.${priorReference}`
+    );
+  }
+  const userInstruction = userInstructionParts.join("\n\n") || null;
   const skillVisionUrls = referenceManifest.map(entry =>
     stagedAbsoluteReferenceUrl(entry.url, input.publicUrl)
   );

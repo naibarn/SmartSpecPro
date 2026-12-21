@@ -3430,6 +3430,8 @@ export default function MarketplaceCaptureProductDetail() {
   const [autoReviewCharacterCast, setAutoReviewCharacterCast] = useState<
     ReferenceManifestItem[]
   >([]);
+  const [autoReviewStoryWardrobeContinuity, setAutoReviewStoryWardrobeContinuity] =
+    useState(true);
   const [documentaryMascotName, setDocumentaryMascotName] = useState("auto");
   const [autoReviewContentMode, setAutoReviewContentMode] =
     useState<MarketplaceAutoReviewContentMode>(
@@ -3476,6 +3478,9 @@ export default function MarketplaceCaptureProductDetail() {
                   ? { depictsMinor: item.depictsMinor }
                   : {}),
                 ...(item.vdSeriesId ? { vdSeriesId: item.vdSeriesId } : {}),
+                ...(item.vdCharacterId && autoReviewStoryWardrobeContinuity
+                  ? { storyWardrobeContinuity: true }
+                  : {}),
                 ...(item.portraitAssetId
                   ? { portraitAssetId: item.portraitAssetId }
                   : {}),
@@ -3488,6 +3493,7 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewCharacterCast,
       autoReviewContentMode,
       autoReviewModeUsesCast,
+      autoReviewStoryWardrobeContinuity,
       documentaryMascotName,
     ]
   );
@@ -8025,6 +8031,20 @@ export default function MarketplaceCaptureProductDetail() {
                   </button>
                 </div>
               ))}
+            </div>
+          ) : null}
+          {autoReviewCharacterCast.some(item => item.vdCharacterId) ? (
+            <div className="rounded-lg border border-violet-200 bg-white px-3 py-2">
+              <CheckboxInput
+                label="แต่งกายให้สอดคล้องกับเนื้อเรื่องและคงชุดเดิมข้ามช็อต"
+                size="sm"
+                value={autoReviewStoryWardrobeContinuity}
+                onChange={setAutoReviewStoryWardrobeContinuity}
+              />
+              <p className="mt-1 text-[11px] leading-4 text-slate-500">
+                ระบบจะระบุชุดในเรื่องและการกระทำของช็อตแรกที่ตัวละครปรากฏ
+                จากนั้นจะอ้างอิงภาพช็อตก่อนหน้าเพื่อรักษาชุดเดิมเมื่อสร้าง Prompt และภาพ
+              </p>
             </div>
           ) : null}
           {/* Upload straight into the roster — shares the 4-person ceiling with

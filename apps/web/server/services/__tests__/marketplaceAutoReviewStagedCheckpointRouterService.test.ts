@@ -874,6 +874,73 @@ describe("buildStagedSingleShotRefreshInput — staged single-shot regenerate co
     expect(withoutInstruction.userInstruction).toBeNull();
   });
 
+  it("uses the previous approved appearance as a wardrobe reference only for opted-in cast", () => {
+    const basePlan = planFixture();
+    const plan = {
+      ...basePlan,
+      cast: [
+        {
+          castId: "cast-1",
+          name: "โสภา",
+          source: "vd_character" as const,
+          role: "host" as const,
+          storyWardrobeContinuity: true,
+          imageIndex: 2,
+        },
+      ],
+      shots: basePlan.shots.map(shot => ({ ...shot, castInShot: ["cast-1"] })),
+    };
+    const { run, metadata } = fixture({ plan: plan as any });
+    metadata.stagedPipeline.plan = plan as any;
+    metadata.customReferenceManifest.push({
+      index: 2,
+      role: "character",
+      label: "โสภา",
+      characterName: "โสภา",
+      characterRole: "host",
+      url: "https://example.test/sopha.png",
+      active: true,
+    });
+    metadata.stagedSequentialStoryboard.shots[0].imageArtifactUrl =
+      "https://example.test/shots/shot-1-approved.png";
+
+    const refreshInput = buildStagedSingleShotRefreshInputForTest({
+      run,
+      metadata,
+      shotId: 2,
+      stage: "image",
+    });
+    const wardrobeReference = refreshInput.referenceManifest.at(-1);
+    expect(wardrobeReference).toMatchObject({
+      index: 3,
+      role: "previous_shot_wardrobe_reference",
+      url: "https://example.test/shots/shot-1-approved.png",
+    });
+    expect(refreshInput.skillVisionUrls.at(-1)).toBe(
+      "https://example.test/shots/shot-1-approved.png"
+    );
+    expect(refreshInput.userInstruction).toContain("@Image3");
+    expect(refreshInput.userInstruction).toContain("same outfit");
+  });
+
+  it("keeps legacy prompt references unchanged when wardrobe continuity is absent", () => {
+    const { run, metadata } = fixture({ plan: planFixture() });
+    metadata.stagedSequentialStoryboard.shots[0].imageArtifactUrl =
+      "https://example.test/shots/shot-1-approved.png";
+
+    const refreshInput = buildStagedSingleShotRefreshInputForTest({
+      run,
+      metadata,
+      shotId: 2,
+      stage: "image",
+    });
+    expect(refreshInput.referenceManifest).toHaveLength(1);
+    expect(refreshInput.skillVisionUrls).toEqual([
+      "https://example.test/product.png",
+    ]);
+    expect(refreshInput.userInstruction).toBeNull();
+  });
+
   it("passes the selected LLM model through to the single-shot skill runner", () => {
     const plan = planFixture();
     const { run, metadata } = fixture({ plan });
