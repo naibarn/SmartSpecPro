@@ -1409,19 +1409,39 @@ export default function SocialGrowth() {
   ];
   const csvMetricSummaryRows = csvMetricKeys.flatMap(name =>
     (dna?.observed.supplementalPerformance.metrics[name] ?? []).map(
-      (distribution, index) => ({
-        id: `${name}:${distribution.source}:${distribution.period}:${index}`,
-        metric: t(`growth.performance.metric.${name}`),
-        mean: formatNumber(distribution.mean, 1),
-        median: formatNumber(distribution.median, 1),
-        coverage: t("growth.performance.metricCoverage", {
-          samples: distribution.sampleCount,
-          eligible: distribution.eligibleCount,
-        }),
-        scope: [distribution.period, distribution.unit, distribution.source]
-          .filter(Boolean)
-          .join(" · "),
-      })
+      (distribution, index) => {
+        const sourceHeader = distribution.source.replace(/^meta_csv:/, "");
+        const total =
+          distribution.mean === null
+            ? null
+            : distribution.mean * distribution.sampleCount;
+        return {
+          id: `${name}:${distribution.source}:${distribution.period}:${index}`,
+          metric: t(`growth.performance.metric.${name}`),
+          total: formatNumber(
+            total,
+            distribution.unit === "views" || distribution.unit === "count"
+              ? 0
+              : 1
+          ),
+          mean: formatNumber(distribution.mean, 1),
+          median: formatNumber(distribution.median, 1),
+          coverage: t("growth.performance.metricCoverage", {
+            samples: distribution.sampleCount,
+            eligible: distribution.eligibleCount,
+          }),
+          scope: t("growth.performance.metricScope", {
+            period:
+              distribution.period === "lifetime"
+                ? t("growth.performance.metricPeriod.lifetime")
+                : distribution.period === "unspecified"
+                  ? t("growth.performance.metricPeriod.unspecified")
+                  : distribution.period,
+            unit: distribution.unit,
+            source: sourceHeader,
+          }),
+        };
+      }
     )
   );
   const csvCohortRows = (csvReport?.contentTypeCohorts ?? []).map(cohort => {
@@ -3570,10 +3590,11 @@ export default function SocialGrowth() {
                               <Card key={row.id}>
                                 <VStack gap={1}>
                                   <Text type="label">{row.metric}</Text>
-                                  <Heading level={3}>{row.median}</Heading>
+                                  <Heading level={3}>{row.total}</Heading>
                                   <Text type="supporting">
                                     {t("growth.performance.metricSummary", {
                                       mean: row.mean,
+                                      median: row.median,
                                       coverage: row.coverage,
                                     })}
                                   </Text>
