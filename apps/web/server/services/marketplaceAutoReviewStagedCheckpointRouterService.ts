@@ -35,6 +35,7 @@ import {
 } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import { createMarketplaceDraftQcState } from "@shared/marketplaceAutoReview/draftQualityQc";
 import { projectStagedReferenceManifestEntry } from "@shared/marketplaceAutoReview/stagedReferenceManifestProjection";
+import { marketplaceStoryWardrobeStylePrompt } from "../../shared/hyperframes/characterCast";
 import { buildProductionStableHash } from "../../shared/mediaProduction";
 import {
   buildCharacterVoiceProfile,
@@ -7445,6 +7446,10 @@ export function buildStagedSingleShotRefreshInput(input: {
     const wardrobeCastNames = (plan.cast ?? [])
       .filter(member => selectedWardrobeCastIds.includes(member.castId))
       .map(member => member.name);
+    const wardrobeStyleInstructions = (plan.cast ?? [])
+      .filter(member => selectedWardrobeCastIds.includes(member.castId))
+      .map(member => `${member.name}: ${marketplaceStoryWardrobeStylePrompt(member.storyWardrobeStyle)}`)
+      .join(" ");
     const priorReference = priorWardrobeFrameUrl
       ? thai
         ? ` ภาพอ้างอิงท้ายรายการ (@Image${referenceManifest.length}) คือภาพช็อตก่อนหน้าที่ตัวละครปรากฏ ให้ใช้ตรวจและคงชุดเดิม ห้ามเปลี่ยนชุดหรือเครื่องประดับหลัก`
@@ -7454,8 +7459,8 @@ export function buildStagedSingleShotRefreshInput(input: {
         : " If no previous-shot image is available yet, follow the outfit stated in this shot's story/action and keep that outfit for later shots.";
     userInstructionParts.push(
       thai
-        ? `ความต่อเนื่องของชุด (ผู้ใช้เลือก): สำหรับ ${wardrobeCastNames.join(", ")} ให้ระบุชุดตามเรื่องที่อนุมัติใน Prompt ภาพ คงชุดเดิมจากการปรากฏครั้งก่อน และใช้ภาพอ้างอิงช็อตก่อนหน้าเมื่อแนบมาด้วย${priorReference}`
-        : `WARDROBE CONTINUITY (selected): For ${wardrobeCastNames.join(", ")}, include the story-approved outfit in the image prompt. Keep the same outfit from their previous appearance and use the previous-shot reference when attached.${priorReference}`
+        ? `ความต่อเนื่องของชุด (ผู้ใช้เลือก): สำหรับ ${wardrobeCastNames.join(", ")} ให้ทำตามรูปแบบชุดนี้ใน Prompt ภาพ: ${wardrobeStyleInstructions} คงชุดเดิมจากการปรากฏครั้งก่อน และใช้ภาพอ้างอิงช็อตก่อนหน้าเมื่อแนบมาด้วย${priorReference}`
+        : `WARDROBE CONTINUITY (selected): For ${wardrobeCastNames.join(", ")}, follow this selected outfit style in the image prompt: ${wardrobeStyleInstructions} Keep the same outfit from their previous appearance and use the previous-shot reference when attached.${priorReference}`
     );
   }
   const userInstruction = userInstructionParts.join("\n\n") || null;

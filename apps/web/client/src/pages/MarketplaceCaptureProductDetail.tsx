@@ -162,10 +162,12 @@ import { buildStagedShotLookOptions } from "@/components/marketplaceCapture/Stag
 import type {
   MarketplaceCharacterCastEntryInput,
   MarketplaceCharacterCastRole,
+  MarketplaceStoryWardrobeStyle,
 } from "@shared/hyperframes/characterCast";
 import {
   MARKETPLACE_CHARACTER_CAST_MAX,
   MARKETPLACE_CHARACTER_DESCRIPTOR_MAX,
+  MARKETPLACE_STORY_WARDROBE_STYLES,
 } from "@shared/hyperframes/characterCast";
 import type {
   HyperframesAutoPlanOverrideInput,
@@ -540,6 +542,21 @@ const AUTO_REVIEW_CHARACTER_MODES: Array<
     description: "ไม่ใช้คน เน้นสินค้าอย่างเดียว",
   },
 ];
+const AUTO_REVIEW_STORY_WARDROBE_STYLE_LABELS: Record<
+  MarketplaceStoryWardrobeStyle,
+  string
+> = {
+  auto_content: "อัตโนมัติตามเนื้อหา (ค่าเริ่มต้น)",
+  thai_traditional: "ชุดไทย",
+  historical: "ชุดคนโบราณ",
+  futuristic_fashion: "แฟชั่นล้ำยุค",
+  future_era: "ชุดยุคอนาคต",
+  chinese_historical: "ชุดจีนโบราณ",
+  japanese_historical: "ชุดญี่ปุ่น",
+  space_suit: "ชุดอวกาศ",
+  mascot: "ชุดมาสคอส",
+  different_eras_per_character: "ตัวละครแต่ละตัวต่างยุคกัน",
+};
 const VISUAL_ENTERTAINMENT_CHARACTER_MODE_COPY: Record<
   AutoReviewCharacterMode,
   AutoReviewCharacterChoice
@@ -3432,6 +3449,8 @@ export default function MarketplaceCaptureProductDetail() {
   >([]);
   const [autoReviewStoryWardrobeContinuity, setAutoReviewStoryWardrobeContinuity] =
     useState(true);
+  const [autoReviewStoryWardrobeStyle, setAutoReviewStoryWardrobeStyle] =
+    useState<MarketplaceStoryWardrobeStyle>("auto_content");
   const [documentaryMascotName, setDocumentaryMascotName] = useState("auto");
   const [autoReviewContentMode, setAutoReviewContentMode] =
     useState<MarketplaceAutoReviewContentMode>(
@@ -3481,6 +3500,9 @@ export default function MarketplaceCaptureProductDetail() {
                 ...(item.vdCharacterId && autoReviewStoryWardrobeContinuity
                   ? { storyWardrobeContinuity: true }
                   : {}),
+                ...(item.vdCharacterId && autoReviewStoryWardrobeContinuity
+                  ? { storyWardrobeStyle: autoReviewStoryWardrobeStyle }
+                  : {}),
                 ...(item.portraitAssetId
                   ? { portraitAssetId: item.portraitAssetId }
                   : {}),
@@ -3494,6 +3516,7 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewContentMode,
       autoReviewModeUsesCast,
       autoReviewStoryWardrobeContinuity,
+      autoReviewStoryWardrobeStyle,
       documentaryMascotName,
     ]
   );
@@ -7997,6 +8020,41 @@ export default function MarketplaceCaptureProductDetail() {
               มีผลกับตัวละครที่เลือกจาก Drama Series เท่านั้น —
               จะระบุชุดในเรื่องและการกระทำของช็อตแรก แล้วอ้างอิงภาพช็อตก่อนหน้าเพื่อรักษาชุดเดิมเมื่อสร้าง Prompt และภาพ
             </p>
+            <Selector
+              label="รูปแบบชุด"
+              options={[
+                {
+                  type: "section",
+                  title: "ค่าเริ่มต้น",
+                  options: [
+                    {
+                      value: "auto_content",
+                      label:
+                        AUTO_REVIEW_STORY_WARDROBE_STYLE_LABELS.auto_content,
+                    },
+                  ],
+                },
+                {
+                  type: "section",
+                  title: "รูปแบบชุด",
+                  options: MARKETPLACE_STORY_WARDROBE_STYLES.filter(
+                    style => style !== "auto_content"
+                  ).map(style => ({
+                    value: style,
+                    label: AUTO_REVIEW_STORY_WARDROBE_STYLE_LABELS[style],
+                  })),
+                },
+              ]}
+              value={autoReviewStoryWardrobeStyle}
+              onChange={value =>
+                setAutoReviewStoryWardrobeStyle(
+                  value as MarketplaceStoryWardrobeStyle
+                )
+              }
+              isDisabled={!autoReviewStoryWardrobeContinuity}
+              description="ใช้รูปแบบนี้กับเนื้อเรื่อง การกระทำของช็อต และ Prompt ภาพ โดยคงชุดเดิมในช็อตถัดไป"
+              size="sm"
+            />
           </div>
           {autoReviewCharacterCast.length > 0 ? (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

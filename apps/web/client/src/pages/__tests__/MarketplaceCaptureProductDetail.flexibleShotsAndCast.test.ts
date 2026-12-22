@@ -292,6 +292,9 @@ describe("Drama Series story wardrobe continuity", () => {
     expect(source).toMatch(
       /const \[autoReviewStoryWardrobeContinuity,\s*setAutoReviewStoryWardrobeContinuity\]\s*=\s*useState\(true\)/
     );
+    expect(source).toMatch(
+      /useState<MarketplaceStoryWardrobeStyle>\("auto_content"\)/
+    );
 
     const payloadFn = sourceBetween(
       "const autoReviewCharacterCastPayload = useMemo(",
@@ -301,9 +304,27 @@ describe("Drama Series story wardrobe continuity", () => {
       "item.vdCharacterId && autoReviewStoryWardrobeContinuity"
     );
     expect(payloadFn).toContain("{ storyWardrobeContinuity: true }");
+    expect(payloadFn).toContain(
+      "{ storyWardrobeStyle: autoReviewStoryWardrobeStyle }"
+    );
     expect(source).toContain(
       'label="แต่งกายให้สอดคล้องกับเนื้อเรื่องและคงชุดเดิมข้ามช็อต"'
     );
+    expect(source).toContain('label="รูปแบบชุด"');
+    for (const option of [
+      "อัตโนมัติตามเนื้อหา (ค่าเริ่มต้น)",
+      "ชุดไทย",
+      "ชุดคนโบราณ",
+      "แฟชั่นล้ำยุค",
+      "ชุดยุคอนาคต",
+      "ชุดจีนโบราณ",
+      "ชุดญี่ปุ่น",
+      "ชุดอวกาศ",
+      "ชุดมาสคอส",
+      "ตัวละครแต่ละตัวต่างยุคกัน",
+    ]) {
+      expect(source).toContain(option);
+    }
     const castPickerPanel = sourceBetween(
       "🎬 นักแสดงจาก Drama Series (ไม่บังคับ)",
       "ref={autoReviewCastUploadInputRef}"

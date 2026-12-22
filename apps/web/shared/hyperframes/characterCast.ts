@@ -37,6 +37,58 @@ export type MarketplaceCharacterCastRole =
 /** The two roles that own dialogue turns. Everything else is supporting. */
 export const MARKETPLACE_CHARACTER_CAST_LEAD_ROLES = ["host", "guest"] as const;
 
+/** Optional wardrobe direction for story-led Drama Series character outfits. */
+export const MARKETPLACE_STORY_WARDROBE_STYLES = [
+  "auto_content",
+  "thai_traditional",
+  "historical",
+  "futuristic_fashion",
+  "future_era",
+  "chinese_historical",
+  "japanese_historical",
+  "space_suit",
+  "mascot",
+  "different_eras_per_character",
+] as const;
+export type MarketplaceStoryWardrobeStyle =
+  (typeof MARKETPLACE_STORY_WARDROBE_STYLES)[number];
+
+export function normalizeMarketplaceStoryWardrobeStyle(
+  value: unknown,
+): MarketplaceStoryWardrobeStyle {
+  return typeof value === "string" &&
+    (MARKETPLACE_STORY_WARDROBE_STYLES as readonly string[]).includes(value)
+    ? (value as MarketplaceStoryWardrobeStyle)
+    : "auto_content";
+}
+
+/** Prompt direction shared by story authoring and image prompt fallback. */
+export function marketplaceStoryWardrobeStylePrompt(value: unknown): string {
+  switch (normalizeMarketplaceStoryWardrobeStyle(value)) {
+    case "thai_traditional":
+      return "Dress each character in Thai traditional clothing suited to the scene and activity. Describe the garments concretely and avoid unsupported historical claims.";
+    case "historical":
+      return "Dress each character in historically grounded period clothing that fits the story's chosen era and setting; avoid modern details and avoid mixing eras.";
+    case "futuristic_fashion":
+      return "Dress each character in expressive, avant-garde futuristic fashion with a clear silhouette and materials. Treat this as fashion styling, not automatically as protective space gear.";
+    case "future_era":
+      return "Dress each character in practical everyday clothing from the story's future era, with plausible functional materials and details; do not turn it into runway fashion unless the story calls for that.";
+    case "chinese_historical":
+      return "Dress each character in historically grounded traditional Chinese clothing appropriate to the chosen period; keep the period coherent and avoid mixing eras.";
+    case "japanese_historical":
+      return "Dress each character in historically grounded traditional Japanese clothing appropriate to the chosen period; keep the period coherent and avoid mixing eras.";
+    case "space_suit":
+      return "Dress each character in a coherent astronaut or spaceflight suit suitable for the scene, distinguishing practical EVA gear from indoor spacecraft clothing where relevant.";
+    case "mascot":
+      return "Dress each character in a clearly described mascot costume that fits the story. Preserve the selected character's identity cues where the costume allows, and keep the costume consistent.";
+    case "different_eras_per_character":
+      return "Give each selected character a distinct, story-coherent outfit inspired by a different historical era. Name which outfit belongs to whom at their first appearance; keep each character's own era and outfit consistent in later shots, without blending eras on one character.";
+    case "auto_content":
+    default:
+      return "Choose a concrete outfit for each character that fits the story content, setting, era, activity, and tone. Describe it at the character's first appearance and preserve it in later shots.";
+  }
+}
+
 export function isMarketplaceCastLeadRole(
   role: string | null | undefined,
 ): boolean {
@@ -99,6 +151,8 @@ export const MarketplaceCharacterCastEntrySchema = z
     /** Optional story-led outfit authoring for Drama Series cast. Absent/false
      * preserves legacy story and image prompt behavior. */
     storyWardrobeContinuity: z.boolean().optional(),
+    /** Costume direction used only when story wardrobe continuity is enabled. */
+    storyWardrobeStyle: z.enum(MARKETPLACE_STORY_WARDROBE_STYLES).optional(),
   })
   .superRefine((value, ctx) => {
     if (!value.portraitAssetId && !value.url) {

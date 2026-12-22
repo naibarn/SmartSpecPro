@@ -24882,7 +24882,10 @@ async function buildSeededStagedCharacterCastManifest(params: {
       // name and an age.
       descriptor: cast.descriptor,
       ...(cast.storyWardrobeContinuity === true
-        ? { storyWardrobeContinuity: true }
+        ? {
+            storyWardrobeContinuity: true,
+            storyWardrobeStyle: cast.storyWardrobeStyle ?? "auto_content",
+          }
         : {}),
       // Minor grounding travels with the roster entry — the guardian resolver
       // downstream reads this instead of assuming "the first character".

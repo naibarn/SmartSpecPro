@@ -71,6 +71,7 @@ import { buildStagedSafeEvidenceEvent } from "./marketplaceAutoReviewStagedObser
 import {
   assignMarketplaceCastRoles,
   MARKETPLACE_CHARACTER_CAST_MAX,
+  normalizeMarketplaceStoryWardrobeStyle,
 } from "../../shared/hyperframes/characterCast";
 import {
   buildShotOrderedReferenceItems,
@@ -376,6 +377,7 @@ export function deriveStagedCastFromManifest(
         depictsMinor?: unknown;
         descriptor?: unknown;
         storyWardrobeContinuity?: unknown;
+        storyWardrobeStyle?: unknown;
       }>
     | undefined,
   allowProductless = false
@@ -477,6 +479,9 @@ export function deriveStagedCastFromManifest(
       depictsMinor:
         typeof item.depictsMinor === "boolean" ? item.depictsMinor : undefined,
       storyWardrobeContinuity: item.storyWardrobeContinuity === true,
+      storyWardrobeStyle: normalizeMarketplaceStoryWardrobeStyle(
+        item.storyWardrobeStyle
+      ),
       imageIndex: productCount + i + 1,
     };
   });

@@ -17,7 +17,10 @@ import {
 } from "./marketplaceAutoReviewUsedConcepts";
 import {
   isMarketplaceCastLeadRole,
+  marketplaceStoryWardrobeStylePrompt,
+  normalizeMarketplaceStoryWardrobeStyle,
   type MarketplaceCharacterCastRole,
+  type MarketplaceStoryWardrobeStyle,
 } from "../../shared/hyperframes/characterCast";
 import {
   castIdForCharacterIndex,
@@ -395,6 +398,8 @@ export type StagedCastMember = {
   wardrobeContext?: string;
   /** Opt-in wardrobe continuity authored from Drama Series cast selection. */
   storyWardrobeContinuity?: boolean;
+  /** Costume direction used only when story wardrobe continuity is enabled. */
+  storyWardrobeStyle?: MarketplaceStoryWardrobeStyle;
   /** Explicit minor grounding — see `project_marketplace_minor_safety_qa_grounding`.
    *  `undefined` stays unknown, which downstream treats conservatively. */
   depictsMinor?: boolean;
@@ -1862,9 +1867,12 @@ export function buildStagedImagePrompt(input: {
         previous.shotId < input.shot.shotId &&
         (!Array.isArray(previous.castInShot) || previous.castInShot.includes(member.castId))
       );
+      const stylePrompt = marketplaceStoryWardrobeStylePrompt(
+        member.storyWardrobeStyle
+      );
       return appearedBefore
-        ? `${member.name}: preserve the outfit described by the story; when a previous-shot wardrobe reference is attached, match it exactly and do not restyle the character.`
-        : `${member.name}: follow the outfit explicitly described in this shot's story and action; keep it as the wardrobe source for later shots.`;
+        ? `${member.name}: ${stylePrompt} Preserve the outfit already established by the story; when a previous-shot wardrobe reference is attached, match it exactly and do not restyle the character.`
+        : `${member.name}: ${stylePrompt} Follow the outfit explicitly described in this shot's story and action; keep it as the wardrobe source for later shots.`;
     })
     .join(" ");
 
@@ -3030,7 +3038,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     member => member.storyWardrobeContinuity === true
   );
   const storyWardrobeDirection = storyWardrobeCast.length > 0
-    ? `\n\nWARDROBE STORY CONTINUITY (user selected): For ${storyWardrobeCast.map(member => member.name).join(", ")}, include a scene-appropriate outfit in both the storySummary and visualSummary/action for that character's first on-screen appearance. Ground it in the selected look and wardrobe rules supplied for that character; do not contradict identity, age, or established costume facts. In every later shot where the same character appears, keep the same outfit and explicitly say in storySummary and visualSummary/action that the character is wearing the same outfit as their previous appearance. Do not repeat the full outfit description or invent a new outfit between shots. This direction applies only to the listed characters.`
+    ? `\n\nWARDROBE STORY CONTINUITY (user selected): For the following cast members, include the selected outfit style in both the storySummary and visualSummary/action for each character's first on-screen appearance. ${storyWardrobeCast.map(member => `${member.name}: ${marketplaceStoryWardrobeStylePrompt(member.storyWardrobeStyle)}`).join(" ")} Ground the outfit in the selected look and wardrobe rules supplied for that character; do not contradict identity, age, or established costume facts. In every later shot where the same character appears, keep the same outfit and explicitly say in storySummary and visualSummary/action that the character is wearing the same outfit as their previous appearance. Do not repeat the full outfit description or invent a new outfit between shots. This direction applies only to the listed characters.`
     : "";
   const castRosterBlock =
     conversationMode !== "solo"
@@ -3271,7 +3279,12 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
                   depictsMinor: member.depictsMinor ?? null,
                   wardrobeContext: member.wardrobeContext ?? null,
                   ...(member.storyWardrobeContinuity === true
-                    ? { storyWardrobeContinuity: true }
+                    ? {
+                        storyWardrobeContinuity: true,
+                        storyWardrobeStyle: normalizeMarketplaceStoryWardrobeStyle(
+                          member.storyWardrobeStyle
+                        ),
+                      }
                     : {}),
                   identityReferenceOnly: true,
                 }
@@ -3289,7 +3302,12 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
                   voiceProfile: member.voiceProfile ?? null,
                   wardrobeContext: member.wardrobeContext ?? null,
                   ...(member.storyWardrobeContinuity === true
-                    ? { storyWardrobeContinuity: true }
+                    ? {
+                        storyWardrobeContinuity: true,
+                        storyWardrobeStyle: normalizeMarketplaceStoryWardrobeStyle(
+                          member.storyWardrobeStyle
+                        ),
+                      }
                     : {}),
                 }),
           }

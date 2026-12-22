@@ -81,6 +81,33 @@ describe("buildSeededStagedCharacterCastManifest (W2 seeding)", () => {
     expect(() => deriveStagedCastFromManifestForTest(result!)).not.toThrow();
   });
 
+  it("preserves the selected wardrobe style from creation input into the staged cast", async () => {
+    const manifest = await buildSeededStagedCharacterCastManifestForTest({
+      db: fakeDb([]),
+      auth: AUTH,
+      productImageUrls: PRODUCT_IMAGE_URLS,
+      characterCast: [
+        {
+          characterName: "โสภา",
+          url: "https://cdn.example.com/sopha.png",
+          vdCharacterId: "char_sopha",
+          storyWardrobeContinuity: true,
+          storyWardrobeStyle: "space_suit",
+        },
+      ],
+    });
+    const selectedCharacter = manifest!.find(item => item.role === "character");
+
+    expect(selectedCharacter).toMatchObject({
+      storyWardrobeContinuity: true,
+      storyWardrobeStyle: "space_suit",
+    });
+    expect(deriveStagedCastFromManifestForTest(manifest!)[0]).toMatchObject({
+      storyWardrobeContinuity: true,
+      storyWardrobeStyle: "space_suit",
+    });
+  });
+
   it("returns null when there is neither a cast NOR an uploaded anchor", async () => {
     const result = await buildSeededStagedCharacterCastManifestForTest({
       db: fakeDb([]),

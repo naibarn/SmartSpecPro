@@ -111,6 +111,7 @@ describe("staged auto review visual motion planning", () => {
           role: "host",
           wardrobeContext: "casual clothes suitable for a warm home kitchen",
           storyWardrobeContinuity: true,
+          storyWardrobeStyle: "thai_traditional",
           imageIndex: 2,
         },
       ],
@@ -123,7 +124,11 @@ describe("staged auto review visual motion planning", () => {
     };
     expect(storyPrompt.systemPrompt).toContain("WARDROBE STORY CONTINUITY");
     expect(storyPrompt.systemPrompt).toContain("both the storySummary and visualSummary/action");
+    expect(storyPrompt.systemPrompt).toContain(
+      "Thai traditional clothing suited to the scene and activity"
+    );
     expect(storyPrompt.userMessage).toContain("storyWardrobeContinuity");
+    expect(storyPrompt.userMessage).toContain("thai_traditional");
   });
 
   it("leaves the legacy image prompt unchanged when wardrobe continuity is not selected", () => {
