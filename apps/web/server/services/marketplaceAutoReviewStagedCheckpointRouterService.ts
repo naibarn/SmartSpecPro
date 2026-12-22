@@ -3898,7 +3898,7 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
             ...raw,
             stagedPipeline: {
               ...pipeline,
-              socialCaption: { ...socialCaption, [imageKey]: nextPostImages },
+              socialCaption: { ...nextSocialCaption, [imageKey]: nextPostImages },
             },
           },
           updatedAt: new Date(),
@@ -7161,6 +7161,34 @@ export function isAutoContinuationSpeakerMappingDeferredForTest(
   return isAutoContinuationSpeakerMappingDeferred(input);
 }
 
+function stagedSpeakerBindingsChanged(input: {
+  shot: Record<string, any>;
+  imageArtifactHash: string;
+  nextBindings?: Record<string, string>;
+  nextSourceHash?: string | null;
+}) {
+  const currentBindings = record(input.shot.speakerVisualBindings);
+  if (!input.nextBindings) {
+    return Object.keys(currentBindings).length > 0;
+  }
+  return (
+    input.shot.speakerVisualBindingsImageHash !== input.imageArtifactHash ||
+    JSON.stringify(currentBindings) !== JSON.stringify(input.nextBindings) ||
+    (input.shot.speakerVisualBindingsMatchType === "auto" &&
+      typeof input.nextSourceHash === "string" &&
+      input.shot.speakerVisualBindingsSourceHash !== input.nextSourceHash)
+  );
+}
+
+export function stagedSpeakerBindingsChangedForTest(input: {
+  shot: Record<string, any>;
+  imageArtifactHash: string;
+  nextBindings?: Record<string, string>;
+  nextSourceHash?: string | null;
+}) {
+  return stagedSpeakerBindingsChanged(input);
+}
+
 function reportStagedVideoPromptSpeakerBindingGaps(input: {
   metadata: Record<string, any>;
   plan: StagedStoryArcPlan;
@@ -8390,39 +8418,51 @@ export async function detectStagedAutoReviewShotPeople(input: {
           ],
         },
       };
-      const invalidatedCheckpoints = current.stagedSequentialStoryboard.reviewCheckpoints.map(
-        checkpoint =>
-          checkpoint.shotId === input.shotId &&
-          ["video_prompt", "video_result"].includes(checkpoint.kind) &&
-          checkpoint.state !== "superseded"
-            ? {
-                ...checkpoint,
-                state: "superseded" as const,
-                rejectionReasonCode: "staged_speaker_binding_updated",
-              }
-            : checkpoint
-      );
-      const tasks = removeStagedTasksInvalidatedByPrompt(
-        record((current as any).stagedPipeline),
-        [{ shotId: input.shotId, stage: "video" }]
-      );
+      const bindingChanged = stagedSpeakerBindingsChanged({
+        shot: currentShot as Record<string, any>,
+        imageArtifactHash,
+        nextBindings: completeAutoBindings ? autoBindings : undefined,
+        nextSourceHash: autoBindingsSourceHash,
+      });
+      const invalidatedCheckpoints = bindingChanged
+        ? current.stagedSequentialStoryboard.reviewCheckpoints.map(
+            checkpoint =>
+              checkpoint.shotId === input.shotId &&
+              ["video_prompt", "video_result"].includes(checkpoint.kind) &&
+              checkpoint.state !== "superseded"
+                ? {
+                    ...checkpoint,
+                    state: "superseded" as const,
+                    rejectionReasonCode: "staged_speaker_binding_updated",
+                  }
+                : checkpoint
+          )
+        : current.stagedSequentialStoryboard.reviewCheckpoints;
+      const tasks = bindingChanged
+        ? removeStagedTasksInvalidatedByPrompt(
+            record((current as any).stagedPipeline),
+            [{ shotId: input.shotId, stage: "video" }]
+          )
+        : record((current as any).stagedPipeline).tasks;
       const nextShot = { ...currentShot } as Record<string, any>;
-      nextShot.revision = currentShot.revision + 1;
-      if (currentShot.state !== "image_result_awaiting") {
-        nextShot.state = "video_prompt_awaiting";
+      if (bindingChanged) {
+        nextShot.revision = currentShot.revision + 1;
+        if (currentShot.state !== "image_result_awaiting") {
+          nextShot.state = "video_prompt_awaiting";
+        }
+        nextShot.videoPrompt = null;
+        nextShot.videoPromptHash = null;
+        nextShot.videoArtifactHash = null;
+        nextShot.videoArtifactUrl = null;
       }
-      nextShot.videoPrompt = null;
-      nextShot.videoPromptHash = null;
-      nextShot.videoArtifactHash = null;
-      nextShot.videoArtifactUrl = null;
       // A new detection can assign different IDs. Invalidate any mapping
       // against the previous detection before exposing the new choices.
-      if (completeAutoBindings) {
+      if (completeAutoBindings && bindingChanged) {
         nextShot.speakerVisualBindings = autoBindings;
         nextShot.speakerVisualBindingsImageHash = imageArtifactHash;
         nextShot.speakerVisualBindingsMatchType = "auto";
         nextShot.speakerVisualBindingsSourceHash = autoBindingsSourceHash;
-      } else {
+      } else if (!completeAutoBindings && bindingChanged) {
         delete nextShot.speakerVisualBindings;
         delete nextShot.speakerVisualBindingsImageHash;
         delete nextShot.speakerVisualBindingsMatchType;

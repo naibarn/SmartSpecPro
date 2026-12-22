@@ -40,6 +40,7 @@ import {
   assertStagedStoryPlanApprovedForTest,
   executeStagedAutoReviewBulkGeneration,
   isAutoContinuationSpeakerMappingDeferredForTest,
+  stagedSpeakerBindingsChangedForTest,
   startStagedAutoReviewBulkGeneration,
   removeStagedTasksInvalidatedByPromptForTest,
   redraftStagedAutoReviewPlan,
@@ -535,6 +536,50 @@ describe("automatic speaker mapping deferral", () => {
           imageArtifactHash: "approved-image-hash",
           dialogue: "Host: Let me show this product.",
         },
+      })
+    ).toBe(true);
+  });
+});
+
+describe("speaker binding detection idempotency", () => {
+  it("keeps a current video prompt when repeat detection returns the same mapping", () => {
+    expect(
+      stagedSpeakerBindingsChangedForTest({
+        imageArtifactHash: "image-1",
+        nextBindings: { Aurora: "person-1", Nanny: "person-2" },
+        nextSourceHash: "source-1",
+        shot: {
+          speakerVisualBindings: { Aurora: "person-1", Nanny: "person-2" },
+          speakerVisualBindingsImageHash: "image-1",
+          speakerVisualBindingsMatchType: "auto",
+          speakerVisualBindingsSourceHash: "source-1",
+          videoPrompt: "already generated",
+        },
+      })
+    ).toBe(false);
+  });
+
+  it("invalidates a video prompt when the mapping or image changes", () => {
+    const shot = {
+      speakerVisualBindings: { Aurora: "person-1", Nanny: "person-2" },
+      speakerVisualBindingsImageHash: "image-1",
+      speakerVisualBindingsMatchType: "auto",
+      speakerVisualBindingsSourceHash: "source-1",
+    };
+    expect(
+      stagedSpeakerBindingsChangedForTest({
+        imageArtifactHash: "image-1",
+        nextBindings: { Aurora: "person-2", Nanny: "person-1" },
+        nextSourceHash: "source-1",
+        shot,
+      })
+    ).toBe(true);
+    expect(
+      stagedSpeakerBindingsChangedForTest({
+        imageArtifactHash: "image-2",
+        nextBindings: shot.speakerVisualBindings,
+        nextSourceHash: "source-1",
+        shot,
       })
     ).toBe(true);
   });
