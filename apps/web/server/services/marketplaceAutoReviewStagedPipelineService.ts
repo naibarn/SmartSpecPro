@@ -2093,22 +2093,19 @@ export function unresolvedWardrobeReferencePrerequisiteShotId(params: {
   const previousShotState = params.metadata.stagedSequentialStoryboard.shots.find(
     item => item.shotId === previousAppearance.shotId
   );
-  const previousImageCheckpoint = checkpointFor(
-    params.metadata,
-    "image_result",
-    previousAppearance.shotId
-  );
   const previousImageUrl = text(previousShotState?.imageArtifactUrl);
-  const previousImageIsApproved = Boolean(
+  const previousImageIsAvailable = Boolean(
     previousImageUrl &&
     (/^https?:\/\//i.test(previousImageUrl) ||
       /^\/(?:api\/|uploads\/|storage\/|media\/|assets\/|library\/|renders\/)/i.test(
         previousImageUrl
-      )) &&
-    previousImageCheckpoint?.state === "approved" &&
-    previousImageCheckpoint.approvedHash === previousImageCheckpoint.contentHash
+      ))
   );
-  return previousImageIsApproved ? null : previousAppearance.shotId;
+  // Wardrobe continuity may use the previous generated frame as soon as it is
+  // available. Requiring a user approval here deadlocks automatic runs:
+  // remaining shots cannot be generated until approval, while automatic
+  // approval happens only after all images have been generated.
+  return previousImageIsAvailable ? null : previousAppearance.shotId;
 }
 
 function hasUnresolvedWardrobeReference(params: {

@@ -258,9 +258,9 @@ describe("automatic image results", () => {
     expect(detectStagedAutoReviewShotPeople).not.toHaveBeenCalled();
   });
 
-  it("waits for the prior wardrobe reference instead of exhausting image retries", async () => {
+  it("automatically dispatches the next shot without waiting for wardrobe approval", async () => {
     vi.clearAllMocks();
-    const { auth, db, row } = imageResultRun("paused_error");
+    const { auth, db, row } = imageResultRun("running");
     const metadata = row.metadataJson;
     const previousShot = metadata.stagedSequentialStoryboard.shots[0];
     const nextShot = {
@@ -295,45 +295,40 @@ describe("automatic image results", () => {
       { shotId: 2, castInShot: ["lead"] },
     ];
     Object.assign(metadata.stagedPipeline.autoContinuation, {
-      status: "paused_error",
-      errorCode: "image_generation_failed",
-      failedAt: new Date().toISOString(),
-      workerJobIds: {
-        images: "no-op-bulk-job",
-        imageResultRecoveryAttempts: 2,
-      },
-    });
-
-    await reconcileStagedAutoReviewAutomation({ ...auth, db });
-
-    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
       status: "running",
       stage: "images",
-      waitingFor: "wardrobe_reference_approval",
-      waitingShotIds: [2],
-      waitingOnShotIds: [1],
       workerJobIds: {
         images: null,
         imageResultRecoveryAttempts: 0,
       },
     });
-    expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
+    vi.mocked(startStagedAutoReviewBulkGeneration).mockResolvedValueOnce({
+      workerJobId: "next-image-bulk-job",
+    } as Awaited<ReturnType<typeof startStagedAutoReviewBulkGeneration>>);
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(startStagedAutoReviewBulkGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targets: [expect.objectContaining({ shotId: 2, stage: "image" })],
+      })
+    );
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      stage: "images",
+      workerJobIds: {
+        images: "next-image-bulk-job",
+        imageResultRecoveryAttempts: 0,
+      },
+    });
+    expect(row.metadataJson.stagedPipeline.autoContinuation.waitingFor).toBeUndefined();
   });
 
-  it("queues the next eligible shot automatically after the wardrobe reference is approved", async () => {
+  it("queues the next eligible shot when the wardrobe reference is generated, without approval", async () => {
     vi.clearAllMocks();
     const { auth, db, row } = imageResultRun("running");
     const metadata = row.metadataJson;
     const previousShot = metadata.stagedSequentialStoryboard.shots[0];
-    Object.assign(
-      metadata.stagedSequentialStoryboard.reviewCheckpoints[0],
-      {
-        state: "approved",
-        approvedHash: "current-image",
-        approvedByUserId: 7,
-        approvedAt: "2026-11-29T03:00:00.000Z",
-      }
-    );
     previousShot.imageArtifactUrl = "https://example.com/shot.png";
     metadata.stagedSequentialStoryboard.shots.push({
       ...previousShot,
