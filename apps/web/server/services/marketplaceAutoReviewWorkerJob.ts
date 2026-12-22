@@ -19,7 +19,7 @@ const stagedSelectedConceptSchema = z
     conceptId: z.string().trim().min(1).max(120),
     title: z.string().trim().min(1).max(160),
     angle: z.string().trim().min(1).max(400),
-    storySummary: z.string().trim().min(1).max(500),
+    storySummary: z.string().trim().min(1).max(4000),
     dialoguePreview: z.string().trim().min(40).max(6000),
     storyDraft: z.string().trim().min(1).max(4000).optional(),
     dialogueDraft: z.string().trim().min(1).max(8000).optional(),

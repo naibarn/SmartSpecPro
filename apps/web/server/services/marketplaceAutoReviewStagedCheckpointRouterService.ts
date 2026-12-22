@@ -5632,7 +5632,7 @@ export async function editStagedAutoReviewShot(input: {
       if (storyEdit && input.shotId === undefined) {
         const revision = metadata.planReview.planRevision + 1;
         const storySummary =
-          input.storySummary?.trim().slice(0, 500) || plan.storySummary;
+          input.storySummary?.trim().slice(0, 4000) || plan.storySummary;
         const nextPlan: StagedStoryArcPlan = {
           ...plan,
           planRevision: revision,
