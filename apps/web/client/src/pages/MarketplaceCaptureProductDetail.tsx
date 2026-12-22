@@ -4820,7 +4820,6 @@ export default function MarketplaceCaptureProductDetail() {
       },
     });
   const startAutoReviewCreativeQcMutation =
-    if (matched || hasExplicitHero) return matched ?? null;
     trpc.marketplaceCapture.startAutoReviewDraftQualityQc.useMutation({
       onSuccess: async result => {
         setAutoReviewCreativeQcError(null);
@@ -5154,6 +5153,7 @@ export default function MarketplaceCaptureProductDetail() {
         : coverImageAssetId &&
           compactText(image?.captureAssetId) === coverImageAssetId
     );
+    if (matched || hasExplicitHero) return matched ?? null;
     return (
       images.find(
         (image: any) => asRecord(image?.metadataJson).role === "hero"
