@@ -1972,10 +1972,6 @@ export function buildStagedImagePrompt(input: {
       refLines.push(
         `ใช้ ${characterTags} เป็นภาพบุคคล/ตัวละครอ้างอิงหลัก (character identity lock) โดยรักษาใบหน้า ทรงผม รูปร่าง และลักษณะเฉพาะตัวของตัวละครหลักตามภาพอ้างอิงอย่างแม่นยำ`
       );
-    } else {
-      refLines.push(
-        "ใช้ภาพบุคคล/ตัวละครอ้างอิงที่แนบมาเป็น identity lock หากมี โดยรักษารูปร่างและลักษณะตัวละครสอดคล้องกัน"
-      );
       const wardrobeIdentityTags = castRoster
         .filter(entry => entry.storyWardrobeContinuity)
         .map(entry => `${entry.tag} ${entry.name}`);
@@ -1984,6 +1980,10 @@ export function buildStagedImagePrompt(input: {
           `สำหรับ ${wardrobeIdentityTags.join(", ")} ภาพตัวละครแนบมาใช้ล็อกเฉพาะใบหน้า อายุ ทรงผม และรูปร่าง ห้ามคัดลอกชุด สีเสื้อผ้า หรือเครื่องประดับจากภาพตัวละคร ให้ใช้ชุดตามเนื้อเรื่องและตัวเลือกชุดที่ระบุไว้เท่านั้น`
         );
       }
+    } else {
+      refLines.push(
+        "ใช้ภาพบุคคล/ตัวละครอ้างอิงที่แนบมาเป็น identity lock หากมี โดยรักษารูปร่างและลักษณะตัวละครสอดคล้องกัน"
+      );
     }
     if (environmentTags.length > 0) {
       refLines.push(
@@ -2041,6 +2041,9 @@ export function buildStagedImagePrompt(input: {
         : []),
       "ใช้แสงและฉากภาพยนตร์สมจริงให้เข้ากับเหตุการณ์ โดยรักษาความต่อเนื่องของสี แสง เสื้อผ้า และสถานที่ตลอด storyboard",
       `บทพูดของช็อตนี้ (ต้องสะท้อนอารมณ์/สถานการณ์นี้ในภาพด้วย): ${dialogue}`,
+      ...(wardrobeContinuityDirective
+        ? [`ความต่อเนื่องของชุด: ${wardrobeContinuityDirective}`]
+        : []),
       ...refLines,
       ...conversationLines,
       ...(minorNamesInShot.length > 0
@@ -2065,13 +2068,6 @@ export function buildStagedImagePrompt(input: {
     refLinesEng.push(
       `Use ${characterTags} as the primary person/character reference image (character identity lock), preserving the character's facial features, identity, hairstyle, and appearance consistently.`
     );
-  } else {
-    refLinesEng.push(
-      "If a person or character reference is supplied, preserve that identity consistently as a separate identity lock."
-    );
-  }
-  if (environmentTags.length > 0) {
-    refLinesEng.push(
     const wardrobeIdentityTags = castRoster
       .filter(entry => entry.storyWardrobeContinuity)
       .map(entry => `${entry.tag} ${entry.name}`);
@@ -2080,6 +2076,13 @@ export function buildStagedImagePrompt(input: {
         `For ${wardrobeIdentityTags.join(", ")}, use the attached character portrait only to preserve face, age, hair, and body proportions. Do not copy its clothing, clothing colors, or accessories. Use only the selected wardrobe style and this shot's story/action for the outfit.`
       );
     }
+  } else {
+    refLinesEng.push(
+      "If a person or character reference is supplied, preserve that identity consistently as a separate identity lock."
+    );
+  }
+  if (environmentTags.length > 0) {
+    refLinesEng.push(
       `Use ${environmentItems.map((item, index) => `${environmentTags[index]} ${clean(item.label) || clean(item.locationName)}${clean(item.description) || clean(item.locationDescription) ? ` — ${clean(item.description) || clean(item.locationDescription)}` : ""}`).join("; ")} as location and atmosphere references when they fit the event. Preserve the Drama Universe scene identity without forcing every shot into the same location.`
     );
   }
@@ -2952,6 +2955,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const attractionNarrativeDirection = isVisualEntertainmentContent
     ? "\n\nOPENING HOOK AND STORY CLARITY: Make the first frame or first action visually arresting and instantly legible. State the hook as a simple question the viewer wants answered, then answer it through visible cause and effect. Every shot must advance the same central premise; remove any beat, twist, side character, or explanation that does not help the viewer understand or enjoy it. Prefer one surprising device with a strong payoff over many unrelated mysteries. Keep dialogue short, concrete, and natural; never use dialogue to explain a complicated backstory. A cliffhanger is optional and only works when the main situation is already clear."
     : "";
+  const storyWardrobeCast = (input.cast ?? []).filter(
+    member => member.storyWardrobeContinuity === true
+  );
   const dramaUniverseDirection = isDramaUniverse
     ? isVisualEntertainmentContent
       ? "\n\nSTANDALONE CAST IDENTITY LOCK: The selected Drama Universe images and names identify the performers only. Keep their visible identity and age/safety constraints, but do not continue, summarize, imitate, or borrow any series plot, biography, relationship, occupation conflict, canon scene, or season arc. Write an original story that would still make sense to a viewer who has never seen that series."
@@ -2959,9 +2965,6 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     : "";
   const entertainmentCommerceDirection = isTipsKnowledgeContent || isDocumentaryVisualExplainerContent
     ? ""
-  const storyWardrobeCast = (input.cast ?? []).filter(
-    member => member.storyWardrobeContinuity === true
-  );
     : "\n\nENTERTAINMENT-FIRST PLANNING: Ask what a viewer would enjoy watching before they care about buying. Let the LLM invent an event, relationship beat, question, conflict, joke, emotion, useful discovery, or other story opportunity. Treat the examples as open-ended inspiration. Choose product integration and exposure to fit that event; never require the product or cast to appear in every scene. Keep knowledge central when the selected mode is Tips & Knowledge.";
   const creativeContentDirectionBlock = [
     creativeDirection
