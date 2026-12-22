@@ -1564,7 +1564,9 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   const pausedAtImageResults =
     automation.status === "paused_error" &&
     automation.stage === "images" &&
-    automation.errorCode === "image_results_incomplete";
+    ["image_results_incomplete", "image_generation_failed"].includes(
+      String(automation.errorCode)
+    );
   const pausedAtVideoPrompts =
     automation.status === "paused_error" &&
     automation.stage === "video_prompts" &&

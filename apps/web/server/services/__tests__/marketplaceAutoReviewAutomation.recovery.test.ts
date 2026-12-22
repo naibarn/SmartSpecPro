@@ -659,6 +659,27 @@ describe("automatic image results", () => {
     }
   );
 
+  it("continues after a late image result arrives after the automatic retry limit", async () => {
+    const { auth, db, row } = imageResultRun("paused_error");
+    const continuation = row.metadataJson.stagedPipeline.autoContinuation!;
+    continuation.errorCode = "image_generation_failed";
+    continuation.workerJobIds = {
+      images: "failed-image-generation",
+      imageResultRecoveryAttempts: 2,
+    };
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      stage: "speaker_matching",
+    });
+    expect(row.metadataJson.stagedSequentialStoryboard.shots[0].state).toBe(
+      "image_result_approved"
+    );
+    expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
+  });
+
   it("resumes a stalled run after a user story edit that kept the existing image", async () => {
     const { auth, db, row } = imageResultRun("paused_error");
     const metadata = row.metadataJson;
