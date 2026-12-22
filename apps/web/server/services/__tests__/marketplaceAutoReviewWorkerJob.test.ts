@@ -15,6 +15,7 @@ const workerRuntimeMocks = vi.hoisted(() => ({
   createRuntime: vi.fn(),
   generateSocialPostImages: vi.fn(),
   generatePhotoCaptions: vi.fn(),
+  reconcileContinuation: vi.fn(),
 }));
 
 vi.mock("../jobControlPlaneGateway", () => ({
@@ -31,6 +32,10 @@ vi.mock("../marketplaceAutoReviewService", () => ({
 
 vi.mock("../marketplaceAutoReviewWorkerRuntime", () => ({
   createMarketplaceAutoReviewWorkerRuntime: workerRuntimeMocks.createRuntime,
+}));
+
+vi.mock("../marketplaceAutoReviewAutomation", () => ({
+  reconcileStagedAutoReviewAutomation: workerRuntimeMocks.reconcileContinuation,
 }));
 
 vi.mock("../../db", () => ({ getDb: getDbMock }));
@@ -396,6 +401,35 @@ describe("Marketplace Auto Review worker job admission", () => {
       true,
       "staged_provider_poll:60000:1:fingerprint"
     );
+  });
+
+  it("reconciles staged auto-continuation after an advance worker completes", async () => {
+    workerRuntimeMocks.advanceRun.mockResolvedValueOnce({
+      runId: "run-auto-review-continuation",
+      metadataJson: {
+        planningArchitecture: "staged_two_skill_v2",
+        stagedPipeline: {
+          autoContinuation: { status: "running", stage: "images" },
+        },
+      },
+    });
+    const job = marketplaceAutoReviewWorkerInputSchema.parse({
+      operation: "advance_run",
+      runId: "run-auto-review-continuation",
+    });
+
+    await executeMarketplaceAutoReviewWorkerJob({
+      job,
+      tenantId: "tenant-marketplace",
+      userId: 42,
+      jobId: "continuation-advance-job",
+    });
+
+    expect(workerRuntimeMocks.reconcileContinuation).toHaveBeenCalledWith({
+      runId: "run-auto-review-continuation",
+      userId: 42,
+      tenantId: "tenant-marketplace",
+    });
   });
 
   it("marks the parent run as needing review when finalization evidence is incomplete", async () => {

@@ -384,6 +384,81 @@ describe("automatic image results", () => {
     expect(row.metadataJson.stagedPipeline.autoContinuation.waitingFor).toBeUndefined();
   });
 
+  it("moves past image review when the last wardrobe-waiting image is approved", async () => {
+    vi.clearAllMocks();
+    const { auth, db, row } = imageResultRun("running");
+    const metadata = row.metadataJson;
+    const firstShot = metadata.stagedSequentialStoryboard.shots[0];
+    const secondShot = {
+      ...firstShot,
+      shotId: 2,
+      state: "image_result_approved",
+      imageArtifactHash: "second-image",
+      imageArtifactUrl: "/shot-2.png",
+    };
+    const secondCheckpoint = buildStagedCheckpoint({
+      checkpointId: "image-result-2",
+      kind: "image_result",
+      shotId: 2,
+      revision: 2,
+      contentHash: "second-image",
+      model: "image-model",
+      provider: "image-provider",
+      estimatedCredits: 0,
+      referenceManifestHash: "current-references",
+    });
+    for (const checkpoint of [
+      metadata.stagedSequentialStoryboard.reviewCheckpoints[0],
+      secondCheckpoint,
+    ]) {
+      Object.assign(checkpoint, {
+        state: "approved",
+        approvedHash: checkpoint.contentHash,
+        approvedByUserId: auth.userId,
+        approvedAt: "2026-11-29T03:00:00.000Z",
+      });
+    }
+    metadata.stagedSequentialStoryboard.shots.push(secondShot);
+    metadata.stagedSequentialStoryboard.reviewCheckpoints.push(
+      secondCheckpoint
+    );
+    metadata.stagedPipeline.plan.shots = [
+      { shotId: 1, castInShot: ["lead"] },
+      { shotId: 2, castInShot: ["lead"] },
+    ];
+    metadata.stagedPipeline.autoContinuation.waitingFor =
+      "wardrobe_reference_approval";
+    metadata.stagedPipeline.autoContinuation.waitingShotIds = [2];
+    metadata.stagedPipeline.autoContinuation.waitingOnShotIds = [1];
+
+    // Reproduce the real optimistic-concurrency guard: clearing the wait
+    // writes a newer run version, so a second write based on the old row must
+    // fail instead of silently losing the stage transition.
+    let runWrites = 0;
+    const guardedDb = {
+      ...db,
+      update(table: unknown) {
+        const update = db.update(table);
+        if (table !== marketplaceAutoReviewRuns) return update;
+        runWrites += 1;
+        if (runWrites === 1) return update;
+        return {
+          set: () => ({ where: () => ({ returning: async () => [] }) }),
+        };
+      },
+    };
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db: guardedDb });
+
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      stage: "speaker_matching",
+    });
+    expect(
+      row.metadataJson.stagedPipeline.autoContinuation.waitingFor
+    ).toBeUndefined();
+  });
+
   it("leaves a wardrobe wait and retries when an image provider task fails", async () => {
     vi.clearAllMocks();
     const { auth, db, row } = imageResultRun("running");

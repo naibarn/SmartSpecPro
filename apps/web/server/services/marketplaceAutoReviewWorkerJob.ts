@@ -642,6 +642,20 @@ export async function executeMarketplaceAutoReviewWorkerJob(input: {
           `MARKETPLACE_AUTO_REVIEW_CORRECTION_REQUIRED:${reasonCode}:stage:${stageKey}${Number.isInteger(shotId) && shotId > 0 ? `:shot:${shotId}` : ""}`
         );
       }
+      if (
+        resultMetadata &&
+        typeof resultMetadata === "object" &&
+        (resultMetadata as Record<string, unknown>).planningArchitecture ===
+          "staged_two_skill_v2"
+      ) {
+        const { reconcileStagedAutoReviewAutomation } =
+          await import("./marketplaceAutoReviewAutomation");
+        await reconcileStagedAutoReviewAutomation({
+          runId: input.job.runId,
+          userId: input.userId,
+          tenantId: input.tenantId,
+        });
+      }
       return result;
     }
     case "draft_quality_qc": {

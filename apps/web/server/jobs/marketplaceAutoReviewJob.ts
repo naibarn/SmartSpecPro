@@ -506,8 +506,7 @@ export async function runMarketplaceAutoReviewJob(
           inArray(
             sql`"marketplace_auto_review_runs"."metadataJson"->'stagedPipeline'->'autoContinuation'->>'status'`,
             AUTO_CONTINUATION_RECOVERY_STATUSES
-          ),
-          sql`"marketplace_auto_review_runs"."metadataJson"->'stagedPipeline'->'autoContinuation'->>'waitingFor' IS DISTINCT FROM ${"wardrobe_reference_approval"}`
+          )
         )
       )
       .orderBy(

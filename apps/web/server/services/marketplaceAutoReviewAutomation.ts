@@ -1400,6 +1400,19 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       missingImageShots.length > 0 &&
       wardrobeWait.waitingShotIds.length === missingImageShots.length &&
       !hasImageTaskInFlight;
+    const waitingStateIsCurrent =
+      automation.status === "running" &&
+      automation.waitingFor === "wardrobe_reference_approval" &&
+      automation.errorCode === undefined &&
+      automation.errorDiagnosticCode === undefined &&
+      JSON.stringify(automation.waitingShotIds ?? []) ===
+        JSON.stringify(wardrobeWait.waitingShotIds) &&
+      JSON.stringify(automation.waitingOnShotIds ?? []) ===
+        JSON.stringify(wardrobeWait.waitingOnShotIds) &&
+      record(automation.workerJobIds).images === null &&
+      Number(
+        record(automation.workerJobIds).imageResultRecoveryAttempts ?? 0
+      ) === 0;
     const isWaitingForWardrobeApproval =
       automation.waitingFor === "wardrobe_reference_approval";
     const isLegacyNoTaskImageFailure =
@@ -1414,6 +1427,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         isWaitingForWardrobeApproval ||
         isLegacyNoTaskImageFailure)
     ) {
+      if (waitingStateIsCurrent) return;
       await updateContinuation(
         db,
         input,
@@ -1459,27 +1473,9 @@ export async function reconcileStagedAutoReviewAutomation(input: {
     if (canWakeAfterWardrobeApproval) {
       const nextDispatchEpoch =
         Number(record(automation.workerJobIds).imageDispatchEpoch ?? 0) + 1;
-      const resumed = await updateContinuation(
-        db,
-        input,
-        () => ({
-          status: "running",
-          stage: "images",
-          waitingFor: undefined,
-          waitingShotIds: undefined,
-          waitingOnShotIds: undefined,
-          errorCode: undefined,
-          errorDiagnosticCode: undefined,
-          failedAt: undefined,
-          workerJobIds: {
-            images: null,
-            imageResultRecoveryAttempts: 0,
-            imageDispatchEpoch: nextDispatchEpoch,
-          },
-        }),
-        { allowPaused: automation.status === "paused_error" }
-      );
-      if (!resumed) return;
+      // Keep this wake-up in memory until the image result or retry is saved.
+      // Persisting it first advances the run's optimistic-concurrency version,
+      // so the subsequent save based on `run` would silently fail its CAS.
       automation.status = "running";
       automation.waitingFor = undefined;
       automation.waitingShotIds = undefined;
