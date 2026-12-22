@@ -114,6 +114,7 @@ import {
   saveMarketplaceShareSetting,
   searchSimilarMarketplaceProductsByImage,
   setMarketplaceProductHeroImage,
+  setMarketplaceProductImageAutoReviewAngle,
   updateMarketplaceProductDetails,
   updateMarketplaceProductAffiliateLinks,
 } from "../services/marketplaceProductService";
@@ -1424,6 +1425,30 @@ export const marketplaceCaptureRouter = router({
     )
     .mutation(async ({ input, ctx }) =>
       setMarketplaceProductHeroImage(input, authFromCtx(ctx))
+    ),
+
+  setProductImageAutoReviewAngle: protectedProcedure
+    .input(
+      z.object({
+        productId: z.string().min(1).max(64),
+        imageId: z.string().min(1).max(64),
+        selected: z.boolean(),
+        angleLabel: z.enum([
+          "front",
+          "back",
+          "side",
+          "top",
+          "base",
+          "detail",
+          "package",
+          "parts_diagram",
+          "scale",
+          "other",
+        ]).optional().nullable(),
+      })
+    )
+    .mutation(async ({ input, ctx }) =>
+      setMarketplaceProductImageAutoReviewAngle(input, authFromCtx(ctx))
     ),
 
   startAutoReview: protectedProcedure

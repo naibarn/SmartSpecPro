@@ -2868,6 +2868,8 @@ export async function setMarketplaceProductHeroImage(input: {
         : {};
       if (productImage.id === input.imageId) {
         metadata.role = "hero";
+        delete metadata.autoReviewAngleSelected;
+        delete metadata.autoReviewAngleLabel;
         metadata.heroSelectedByUserId = auth.userId;
         metadata.heroSelectedAt = selectedAt;
         metadata.accessType = access.accessType;
@@ -2906,6 +2908,74 @@ export async function setMarketplaceProductHeroImage(input: {
   });
 
   return { productId: input.productId, imageId: input.imageId, coverImageAssetId: image.captureAssetId ?? null };
+}
+
+export async function setMarketplaceProductImageAutoReviewAngle(input: {
+  productId: string;
+  imageId: string;
+  selected: boolean;
+  angleLabel?: "front" | "back" | "side" | "top" | "base" | "detail" | "package" | "parts_diagram" | "scale" | "other" | null;
+}, auth: { userId: number; tenantId?: string }) {
+  const db = getDb();
+  const access = await getMarketplaceProductForUpdate(input.productId, auth);
+  if (!access) {
+    throw new Error("Product not found or cannot be updated by this user");
+  }
+
+  const [image] = await db.select().from(marketplaceProductImages)
+    .where(and(
+      eq(marketplaceProductImages.id, input.imageId),
+      eq(marketplaceProductImages.productId, input.productId),
+    ))
+    .limit(1);
+  if (!image) {
+    throw new Error("Product image not found");
+  }
+
+  const productMetadata = access.product.platformRawJson && typeof access.product.platformRawJson === "object"
+    ? access.product.platformRawJson as Record<string, unknown>
+    : {};
+  const imageMetadata = image.metadataJson && typeof image.metadataJson === "object"
+    ? { ...(image.metadataJson as Record<string, unknown>) }
+    : {};
+  if (input.selected && (
+    String(productMetadata.heroProductImageId ?? "") === image.id ||
+    String(productMetadata.heroProductImageUrl ?? "") === image.url ||
+    imageMetadata.role === "hero"
+  )) {
+    throw new Error("The hero image cannot also be selected as an additional view");
+  }
+
+  if (input.selected) {
+    imageMetadata.autoReviewAngleSelected = true;
+    imageMetadata.autoReviewAngleLabel = input.angleLabel ?? null;
+  } else {
+    delete imageMetadata.autoReviewAngleSelected;
+    delete imageMetadata.autoReviewAngleLabel;
+  }
+  imageMetadata.accessType = access.accessType;
+
+  await db.transaction(async (tx) => {
+    await tx.update(marketplaceProductImages)
+      .set({ metadataJson: imageMetadata })
+      .where(and(
+        eq(marketplaceProductImages.id, image.id),
+        eq(marketplaceProductImages.productId, input.productId),
+      ));
+    await tx.update(marketplaceProducts)
+      .set({ updatedAt: new Date() })
+      .where(and(
+        eq(marketplaceProducts.id, input.productId),
+        marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
+      ));
+  });
+
+  return {
+    productId: input.productId,
+    imageId: image.id,
+    selected: input.selected,
+    angleLabel: input.selected ? input.angleLabel ?? null : null,
+  };
 }
 
 export async function removeMarketplaceProductImage(input: {

@@ -3692,6 +3692,7 @@ export default function MarketplaceCaptureProductDetail() {
   // identifier is a cross-section contract section 11 depends on.
   const [autoReviewProductAngleLabels, setAutoReviewProductAngleLabels] =
     useState<AutoReviewProductAngleImageEntry[]>([]);
+  const autoReviewAngleHydratedProductIdRef = useRef<string | null>(null);
   const [optimisticHeroProductImageId, setOptimisticHeroProductImageId] =
     useState<string | null>(null);
   const [
@@ -4462,6 +4463,16 @@ export default function MarketplaceCaptureProductDetail() {
           utils.marketplaceCapture.listProductImages.invalidate(),
         ]);
         toast.success("ตั้งรูป Hero / Default image แล้ว");
+      },
+      onError: error => toast.error(error.message),
+    });
+  const setProductImageAutoReviewAngleMutation =
+    trpc.marketplaceCapture.setProductImageAutoReviewAngle.useMutation({
+      onSuccess: async () => {
+        await Promise.all([
+          utils.marketplaceCapture.getProduct.invalidate({ productId }),
+          utils.marketplaceCapture.listProductImages.invalidate(),
+        ]);
       },
       onError: error => toast.error(error.message),
     });
@@ -5888,6 +5899,12 @@ export default function MarketplaceCaptureProductDetail() {
               image?.sha256,
               image?.hash
             ),
+            autoReviewAngleSelected:
+              metadata.autoReviewAngleSelected === true,
+            autoReviewAngleLabel:
+              typeof metadata.autoReviewAngleLabel === "string"
+                ? metadata.autoReviewAngleLabel
+                : undefined,
             isHero: Boolean(
               (heroProductImageId && id === heroProductImageId) ||
               (heroProductImageUrl && url === heroProductImageUrl) ||
@@ -7588,26 +7605,67 @@ export default function MarketplaceCaptureProductDetail() {
     }),
     []
   );
+  useEffect(() => {
+    if (
+      !productData ||
+      !productId ||
+      autoReviewAngleHydratedProductIdRef.current === productId
+    ) {
+      return;
+    }
+    const persistedEntries = productImageOptions
+      .filter(image => image.autoReviewAngleSelected && !image.isHero)
+      .map(image =>
+        buildAutoReviewProductAngleEntry(
+          image,
+          image.autoReviewAngleLabel as SequentialAngleLabel | undefined
+        )
+      );
+    setAutoReviewProductAngleLabels(persistedEntries);
+    autoReviewAngleHydratedProductIdRef.current = productId;
+  }, [
+    productData,
+    productId,
+    productImageOptions,
+    buildAutoReviewProductAngleEntry,
+  ]);
   const handleAutoReviewAngleLabelChange = useCallback(
-    (imageId: string, label: SequentialAngleLabel | undefined) => {
+    async (imageId: string, label: SequentialAngleLabel | undefined) => {
       const image = productImageOptions.find(
         candidate => candidate.id === imageId
       );
       if (!image || !image.url) return;
+      if (image.removableId) {
+        try {
+          await setProductImageAutoReviewAngleMutation.mutateAsync({
+            productId,
+            imageId: image.removableId,
+            selected: true,
+            angleLabel: label ?? null,
+          });
+        } catch {
+          return;
+        }
+      }
       setAutoReviewProductAngleLabels(previous => {
         const next = previous.filter(entry => entry.url !== image.url);
         next.push(buildAutoReviewProductAngleEntry(image, label));
         return next;
       });
     },
-    [productImageOptions, buildAutoReviewProductAngleEntry]
+    [
+      productImageOptions,
+      productId,
+      buildAutoReviewProductAngleEntry,
+      setProductImageAutoReviewAngleMutation,
+    ]
   );
   // Feature 136 (selection redesign) — the checkbox overlay on the Product
   // Images grid. Adds/removes an entry with `angleLabel: undefined` (a
   // normal, unlabeled supporting angle); never called for the locked hero
   // anchor (the grid never renders a toggle for it).
   const toggleAutoReviewReferenceSelect = useCallback(
-    (imageId: string) => {
+    async (imageId: string) => {
       const image = productImageOptions.find(
         candidate => candidate.id === imageId
       );
@@ -7618,8 +7676,21 @@ export default function MarketplaceCaptureProductDetail() {
       ) {
         return;
       }
+      const isSelected = autoReviewSelectedProductAngleImageIds.has(imageId);
+      if (image.removableId) {
+        try {
+          await setProductImageAutoReviewAngleMutation.mutateAsync({
+            productId,
+            imageId: image.removableId,
+            selected: !isSelected,
+            angleLabel: null,
+          });
+        } catch {
+          return;
+        }
+      }
       setAutoReviewProductAngleLabels(previous => {
-        if (previous.some(entry => entry.url === image.url)) {
+        if (isSelected) {
           return previous.filter(entry => entry.url !== image.url);
         }
         return [
@@ -7632,6 +7703,9 @@ export default function MarketplaceCaptureProductDetail() {
       productImageOptions,
       resolvedProductAnchorImage,
       buildAutoReviewProductAngleEntry,
+      autoReviewSelectedProductAngleImageIds,
+      productId,
+      setProductImageAutoReviewAngleMutation,
     ]
   );
   // Feature 136 (selection redesign) — only ENROLLED (checked) images ever
@@ -10631,6 +10705,9 @@ export default function MarketplaceCaptureProductDetail() {
                             ) : (
                               <button
                                 type="button"
+                                disabled={
+                                  setProductImageAutoReviewAngleMutation.isPending
+                                }
                                 onClick={event => {
                                   event.preventDefault();
                                   event.stopPropagation();
@@ -10785,6 +10862,9 @@ export default function MarketplaceCaptureProductDetail() {
                             <select
                               id={`auto-review-angle-${imageId}`}
                               value={currentAutoReviewAngleLabel ?? ""}
+                              disabled={
+                                setProductImageAutoReviewAngleMutation.isPending
+                              }
                               onChange={event => {
                                 const value = event.target.value;
                                 handleAutoReviewAngleLabelChange(
