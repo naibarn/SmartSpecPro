@@ -243,7 +243,7 @@ describe("automatic image results", () => {
 
     expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
       status: "running",
-      stage: "speaker_matching",
+      stage: "video_prompts",
     });
     expect(row.metadataJson.stagedSequentialStoryboard.shots[0]).toMatchObject({
       state: "image_result_approved",
@@ -447,7 +447,7 @@ describe("automatic image results", () => {
 
     expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
       status: "running",
-      stage: "speaker_matching",
+      stage: "video_prompts",
     });
     expect(
       row.metadataJson.stagedPipeline.autoContinuation.waitingFor
@@ -727,7 +727,7 @@ describe("automatic image results", () => {
 
     expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
       status: "running",
-      stage: "speaker_matching",
+      stage: "video_prompts",
     });
     expect(row.metadataJson.stagedSequentialStoryboard.shots[0].state).toBe(
       "image_result_approved"
@@ -776,7 +776,7 @@ describe("automatic image results", () => {
 
     expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
       status: "running",
-      stage: "speaker_matching",
+      stage: "video_prompts",
       planRevision: 3,
     });
     expect(row.metadataJson.planReview).toMatchObject({
