@@ -3451,6 +3451,9 @@ export default function MarketplaceCaptureProductDetail() {
     useState(true);
   const [autoReviewStoryWardrobeStyle, setAutoReviewStoryWardrobeStyle] =
     useState<MarketplaceStoryWardrobeStyle>("auto_content");
+  const [autoReviewProductDemoMode, setAutoReviewProductDemoMode] = useState<
+    "auto" | "required" | "none"
+  >("auto");
   const [documentaryMascotName, setDocumentaryMascotName] = useState("auto");
   const [autoReviewContentMode, setAutoReviewContentMode] =
     useState<MarketplaceAutoReviewContentMode>(
@@ -6773,6 +6776,7 @@ export default function MarketplaceCaptureProductDetail() {
         creationIntent,
         requiredRoles,
         contentMode: autoReviewContentMode,
+        productDemoMode: autoReviewProductDemoMode,
         ...(autoReviewVisualStyle !== "auto"
           ? { visualStyle: autoReviewVisualStyle }
           : {}),
@@ -6992,6 +6996,7 @@ export default function MarketplaceCaptureProductDetail() {
       autoReviewTone,
       autoReviewEmotionalDirection,
       autoReviewContentMode,
+      autoReviewProductDemoMode,
       autoReviewVisualStyle,
       autoReviewTipsKnowledgeConfig,
       autoReviewFormat,
@@ -8902,6 +8907,25 @@ export default function MarketplaceCaptureProductDetail() {
             </p>
           </>
         )}
+        <div
+          className="mb-3 rounded-lg border border-sky-200 bg-sky-50/60 p-3"
+          data-testid="auto-review-product-demo-mode"
+        >
+          <Selector
+            label="การทดลองหรือสาธิตสินค้า"
+            value={autoReviewProductDemoMode}
+            options={[
+              { value: "auto", label: "ให้ระบบเลือกตามเนื้อเรื่อง (ค่าเริ่มต้น)" },
+              { value: "required", label: "ต้องมีการทดลองหรือสาธิตสินค้าอย่างน้อย 1 ช็อต" },
+              { value: "none", label: "ไม่ต้องทดลองหรือสาธิตสินค้า" },
+            ]}
+            onChange={value =>
+              setAutoReviewProductDemoMode(value as "auto" | "required" | "none")
+            }
+            description="แยกจากการกำหนดชุดตัวละคร: ตัวเลือกนี้กำหนดการกระทำในเนื้อเรื่องและช็อต โดยไม่บังคับตำแหน่งช็อตตายตัว"
+            size="sm"
+          />
+        </div>
         <MarketplaceAutoReviewEmotionalDirectionControls
           locale={isThaiLocale ? "th" : "en"}
           primaryValue={

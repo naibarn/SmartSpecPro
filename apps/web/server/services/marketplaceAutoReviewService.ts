@@ -428,6 +428,7 @@ export type MarketplaceAutoReviewReferenceAnchorsInput = {
   reviewFormat?: string | null;
   reviewTone?: string | null;
   contentMode?: unknown;
+  productDemoMode?: "auto" | "required" | "none";
   visualStyle?: MarketplaceAutoReviewVisualStyle | null;
   targetAudience?: string | null;
   emotionalDirection?: unknown;

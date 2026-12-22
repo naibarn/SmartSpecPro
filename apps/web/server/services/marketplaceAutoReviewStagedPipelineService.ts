@@ -1223,6 +1223,11 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     contentMode: anchors.contentMode,
     legacyEmotionalDirection: anchors.emotionalDirection,
   });
+  const productDemoMode = ["auto", "required", "none"].includes(
+    String(anchors.productDemoMode)
+  )
+    ? (anchors.productDemoMode as "auto" | "required" | "none")
+    : "auto";
   const visualStyle = isMarketplaceAutoReviewVisualStyle(anchors.visualStyle)
     ? (anchors.visualStyle as MarketplaceAutoReviewVisualStyle)
     : undefined;
@@ -1276,6 +1281,7 @@ function stagedPlanContextFromMetadataBase(base: Record<string, any>) {
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    productDemoMode,
     visualStyle,
     tipsKnowledgeConfig,
     pageDna: typeof anchors.pageDna === "string" ? anchors.pageDna : undefined,
@@ -1639,6 +1645,7 @@ export async function buildStagedPlanAndMetadataForInit(
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    productDemoMode,
     visualStyle,
     tipsKnowledgeConfig,
     pageDna,
@@ -1694,6 +1701,7 @@ export async function buildStagedPlanAndMetadataForInit(
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    productDemoMode,
     visualStyle,
     tipsKnowledgeConfig,
     pageDna,
@@ -1841,6 +1849,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    productDemoMode,
     visualStyle,
     tipsKnowledgeConfig,
     pageDna,
@@ -1881,6 +1890,7 @@ export async function redraftStagedMarketplaceAutoReviewRun(params: {
     storytellingStructure,
     emotionalDirection,
     contentMode,
+    productDemoMode,
     visualStyle,
     tipsKnowledgeConfig,
     pageDna,

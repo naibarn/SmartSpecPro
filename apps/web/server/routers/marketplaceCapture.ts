@@ -1542,6 +1542,7 @@ export const marketplaceCaptureRouter = router({
               .optional(),
             reviewFormat: z.enum(["drama_tie_in"]).optional().nullable(),
             contentMode: z.unknown().optional(),
+            productDemoMode: z.enum(["auto", "required", "none"]).optional(),
             visualStyle: z
               .enum([
                 "supernatural",

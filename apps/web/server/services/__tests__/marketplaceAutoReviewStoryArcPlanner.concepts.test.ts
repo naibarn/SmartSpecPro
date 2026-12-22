@@ -131,6 +131,34 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     });
   });
 
+  it("applies the selected product demonstration mode to story planning", async () => {
+    const base = {
+      runId: "run-product-demo-mode",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-product-demo-mode",
+      product: {
+        productId: "product-demo",
+        productName: "Travel bottle",
+        description: "A leak-resistant bottle for commuting.",
+        specs: { volume: "500 ml" },
+        imageUrls: [],
+      },
+      conceptsOnly: true,
+    } as const;
+
+    await generateStagedStoryArcPlanWithLLM({ ...base, productDemoMode: "required" });
+    const requiredPrompt = String(mockCallLLMStructured.mock.calls.at(-1)?.[0].systemPrompt);
+    expect(requiredPrompt).toContain("Include at least one shot with a clear, visible, practical demonstration");
+    expect(requiredPrompt).toContain("Do not invent product capabilities, results, or claims");
+
+    await generateStagedStoryArcPlanWithLLM({ ...base, productDemoMode: "none" });
+    const noDemoPrompt = String(mockCallLLMStructured.mock.calls.at(-1)?.[0].systemPrompt);
+    expect(noDemoPrompt).toContain("Do not show hands-on product testing, trying, operating, or demonstrating");
+    expect(noDemoPrompt).not.toContain("Include at least one shot with a clear, visible, practical demonstration");
+  });
+
   it("retries a temporary in-flight provider capacity response before failing the story draft", async () => {
     vi.useFakeTimers();
     try {
