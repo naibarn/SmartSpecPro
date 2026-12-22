@@ -3504,6 +3504,8 @@ export default function MarketplaceCaptureProductDetail() {
     autoReviewModeUsesCast &&
     autoReviewCharacterCastPayload.some(member => {
       const ageRange = parseCharacterCastingAgeRange(member.ageRange);
+  const [optimisticHeroProductImageId, setOptimisticHeroProductImageId] =
+    useState<string | null>(null);
       return member.depictsMinor === true || (ageRange?.min ?? 18) < 18;
     });
   const autoStoryboardOverridesWithCast = useMemo(
@@ -4818,6 +4820,7 @@ export default function MarketplaceCaptureProductDetail() {
       },
     });
   const startAutoReviewCreativeQcMutation =
+    if (matched || hasExplicitHero) return matched ?? null;
     trpc.marketplaceCapture.startAutoReviewDraftQualityQc.useMutation({
       onSuccess: async result => {
         setAutoReviewCreativeQcError(null);
@@ -5134,19 +5137,24 @@ export default function MarketplaceCaptureProductDetail() {
     return alreadyLoaded ? baseImages : [...baseImages, optimisticProductImage];
   }, [baseImages, optimisticProductImage]);
   const coverImageAssetId = compactText(item.coverImageAssetId);
-  const heroProductImageId = compactText(itemPlatformRaw.heroProductImageId);
-  const heroProductImageUrl = compactText(itemPlatformRaw.heroProductImageUrl);
+  const storedHeroProductImageId = compactText(itemPlatformRaw.heroProductImageId);
+  const heroProductImageId =
+    optimisticHeroProductImageId ?? storedHeroProductImageId;
+  const heroProductImageUrl = optimisticHeroProductImageId
+    ? ""
+    : compactText(itemPlatformRaw.heroProductImageUrl);
   const heroProductImage = useMemo(() => {
-    const matched = images.find(
-      (image: any) =>
-        (heroProductImageId && compactText(image?.id) === heroProductImageId) ||
-        (heroProductImageUrl &&
-          compactText(image?.url) === heroProductImageUrl) ||
-        (coverImageAssetId &&
-          compactText(image?.captureAssetId) === coverImageAssetId)
+    const hasExplicitHero = Boolean(heroProductImageId || heroProductImageUrl);
+    const matched = images.find((image: any) =>
+      hasExplicitHero
+        ? (heroProductImageId &&
+            compactText(image?.id) === heroProductImageId) ||
+          (heroProductImageUrl &&
+            compactText(image?.url) === heroProductImageUrl)
+        : coverImageAssetId &&
+          compactText(image?.captureAssetId) === coverImageAssetId
     );
     return (
-      matched ??
       images.find(
         (image: any) => asRecord(image?.metadataJson).role === "hero"
       ) ??
@@ -5819,10 +5827,29 @@ export default function MarketplaceCaptureProductDetail() {
   const setProductImageAsHero = useCallback(
     (imageId: string) => {
       if (!imageId) return;
-      setProductHeroImageMutation.mutate({ productId, imageId });
+      const selectedImage = images.find(
+        (image: any) => compactText(image?.id) === imageId
+      );
+      const selectedImageUrl = compactText(selectedImage?.url);
+      if (selectedImageUrl) {
+        setAutoReviewProductAngleLabels(previous =>
+          previous.filter(entry => entry.url !== selectedImageUrl)
+        );
+      }
+      setOptimisticHeroProductImageId(imageId);
+      setProductHeroImageMutation.mutate(
+        { productId, imageId },
+        { onError: () => setOptimisticHeroProductImageId(null) }
+      );
       setSelectedProductImageId(imageId);
     },
-    [productId, setProductHeroImageMutation, setSelectedProductImageId]
+    [
+      images,
+      productId,
+      setAutoReviewProductAngleLabels,
+      setProductHeroImageMutation,
+      setSelectedProductImageId,
+    ]
   );
 
   const productImageOptions = useMemo(
@@ -5864,9 +5891,14 @@ export default function MarketplaceCaptureProductDetail() {
             isHero: Boolean(
               (heroProductImageId && id === heroProductImageId) ||
               (heroProductImageUrl && url === heroProductImageUrl) ||
-              (coverImageAssetId &&
+              (!heroProductImageId &&
+                !heroProductImageUrl &&
+                coverImageAssetId &&
                 compactText(image?.captureAssetId) === coverImageAssetId) ||
-              metadata.role === "hero"
+              (!heroProductImageId &&
+                !heroProductImageUrl &&
+                !coverImageAssetId &&
+                metadata.role === "hero")
             ),
             index,
             removableId: rawId,

@@ -2854,23 +2854,35 @@ export async function setMarketplaceProductHeroImage(input: {
     throw new Error("Product image not found");
   }
 
-  await db.update(marketplaceProducts)
-    .set({
-      coverImageAssetId: image.captureAssetId ?? access.product.coverImageAssetId ?? null,
-      platformRawJson: {
-        ...((access.product.platformRawJson as Record<string, unknown> | null) ?? {}),
-        heroProductImageId: image.id,
-        heroProductImageUrl: image.url,
-        heroCaptureAssetId: image.captureAssetId ?? null,
-        heroSelectedByUserId: auth.userId,
-        heroSelectedAt: new Date().toISOString(),
-      },
-      updatedAt: new Date(),
-    })
-    .where(and(
-      eq(marketplaceProducts.id, input.productId),
-      marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
-    ));
+  const selectedAt = new Date().toISOString();
+  await db.transaction(async (tx) => {
+    const productImages = await tx.select({
+      id: marketplaceProductImages.id,
+      metadataJson: marketplaceProductImages.metadataJson,
+    }).from(marketplaceProductImages)
+      .where(eq(marketplaceProductImages.productId, input.productId));
+
+    for (const productImage of productImages) {
+      const metadata = productImage.metadataJson && typeof productImage.metadataJson === "object"
+        ? { ...(productImage.metadataJson as Record<string, unknown>) }
+        : {};
+      if (productImage.id === input.imageId) {
+        metadata.role = "hero";
+        metadata.heroSelectedByUserId = auth.userId;
+        metadata.heroSelectedAt = selectedAt;
+        metadata.accessType = access.accessType;
+      } else if (metadata.role === "hero") {
+        delete metadata.role;
+        delete metadata.heroSelectedByUserId;
+        delete metadata.heroSelectedAt;
+      }
+      await tx.update(marketplaceProductImages)
+        .set({ metadataJson: metadata })
+        .where(and(
+          eq(marketplaceProductImages.id, productImage.id),
+          eq(marketplaceProductImages.productId, input.productId),
+        ));
+    }
 
   await db.update(marketplaceProductImages)
     .set({
