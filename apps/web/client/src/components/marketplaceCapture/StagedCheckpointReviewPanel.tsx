@@ -1423,7 +1423,14 @@ export function StagedCheckpointReviewPanel(props: {
     stage: "image" | "video";
   } | null>(null);
   const [pendingImagePromptRefreshes, setPendingImagePromptRefreshes] = useState<
-    Map<number, { revision: number | null; contentHash: string | null }>
+    Map<
+      number,
+      {
+        revision: number | null;
+        contentHash: string | null;
+        workerJobIdsAtRequest: Set<string>;
+      }
+    >
   >(() => new Map());
   const [aiInstructionText, setAiInstructionText] = useState("");
   const [generationConfirmation, setGenerationConfirmation] = useState<{
@@ -2146,6 +2153,9 @@ export function StagedCheckpointReviewPanel(props: {
         next.set(shotId, {
           revision: checkpoint?.revision ?? null,
           contentHash: checkpoint?.contentHash ?? null,
+          workerJobIdsAtRequest: new Set(
+            (props.state?.workerOperations ?? []).map(job => job.jobId)
+          ),
         });
       }
       return next;
@@ -2166,6 +2176,63 @@ export function StagedCheckpointReviewPanel(props: {
     );
     return !(prompt && hasNewCheckpoint);
   };
+  useEffect(() => {
+    const operations = props.state?.workerOperations ?? [];
+    const targetsImagePrompt = (
+      job: (typeof operations)[number],
+      shotId: number
+    ) => {
+      if (
+        (job.operation === "staged_prompt_generation" ||
+          job.operation === "sequential_shot_prompt_generation") &&
+        job.targetStage === "image"
+      ) {
+        return job.shotId === shotId;
+      }
+      return (
+        job.operation === "staged_bulk_generation" &&
+        job.targetStage === "image" &&
+        job.targetShotIds?.includes(shotId) === true
+      );
+    };
+    const activeStatuses = new Set([
+      "pending",
+      "queued",
+      "leased",
+      "claimed",
+      "preparing",
+      "running",
+      "waiting_external",
+      "retry_scheduled",
+    ]);
+
+    setPendingImagePromptRefreshes(current => {
+      let next: Map<
+        number,
+        {
+          revision: number | null;
+          contentHash: string | null;
+          workerJobIdsAtRequest: Set<string>;
+        }
+      > | null = null;
+      for (const shotId of current.keys()) {
+        const hasFailedOperation = operations.some(
+          job =>
+            job.status === "failed" &&
+            !current.get(shotId)?.workerJobIdsAtRequest.has(job.jobId) &&
+            targetsImagePrompt(job, shotId)
+        );
+        const hasActiveOperation = operations.some(
+          job => activeStatuses.has(job.status) && targetsImagePrompt(job, shotId)
+        );
+        if (hasFailedOperation && !hasActiveOperation) {
+          next ??= new Map(current);
+          next.delete(shotId);
+        }
+      }
+      return next ?? current;
+    });
+  }, [props.state?.workerOperations]);
   const runCheckpoint = (kind: string) =>
     activeCheckpointByKey.get(`${kind}:run`);
   const latestStoryCheckpoint = (props.state?.checkpoints ?? [])

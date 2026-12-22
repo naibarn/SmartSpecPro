@@ -1766,6 +1766,62 @@ describe("StagedCheckpointReviewPanel", () => {
     ).not.toBeDisabled();
   });
 
+  it("releases the image dispatch lock when the requested image-prompt worker job fails", () => {
+    const input = props();
+    const { rerender } = render(<StagedCheckpointReviewPanel {...input} />);
+
+    clickAndConfirmGeneration(
+      screen.getByRole("button", { name: "สร้าง Prompt ภาพช็อตที่ 1" })
+    );
+    expect(
+      screen.getByRole("button", { name: "สร้างภาพช็อตที่ 1" })
+    ).toBeDisabled();
+
+    input.state = {
+      ...input.state,
+      workerOperations: [
+        {
+          jobId: "failed-image-prompt-job",
+          operation: "staged_prompt_generation",
+          status: "failed",
+          shotId: 1,
+          targetStage: "image",
+        },
+      ],
+    };
+    rerender(<StagedCheckpointReviewPanel {...input} />);
+
+    expect(
+      screen.getByRole("button", { name: "สร้างภาพช็อตที่ 1" })
+    ).not.toBeDisabled();
+  });
+
+  it("does not release a new image-prompt lock because of an older failed job", () => {
+    const input = props();
+    const previousFailure = {
+      jobId: "previously-failed-image-prompt-job",
+      operation: "staged_prompt_generation",
+      status: "failed",
+      shotId: 1,
+      targetStage: "image" as const,
+    };
+    input.state = { ...input.state, workerOperations: [previousFailure] };
+    const { rerender } = render(<StagedCheckpointReviewPanel {...input} />);
+
+    clickAndConfirmGeneration(
+      screen.getByRole("button", { name: "สร้าง Prompt ภาพช็อตที่ 1" })
+    );
+    input.state = {
+      ...input.state,
+      workerOperations: [{ ...previousFailure }],
+    };
+    rerender(<StagedCheckpointReviewPanel {...input} />);
+
+    expect(
+      screen.getByRole("button", { name: "สร้างภาพช็อตที่ 1" })
+    ).toBeDisabled();
+  });
+
   it("no longer exposes a video-result approve action (auto-approved server-side now) but keeps reject and shot-local video repair", () => {
     const input = props();
     input.state = {
