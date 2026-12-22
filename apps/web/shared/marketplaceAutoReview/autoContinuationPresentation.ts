@@ -16,6 +16,13 @@ export type MarketplaceAutoContinuationFailureCopy = {
   nextAction: string;
 };
 
+export type MarketplaceAutoContinuationWaitingCopy =
+  MarketplaceAutoContinuationFailureCopy & {
+    waitingFor: "wardrobe_reference_approval";
+    waitingShotIds: number[];
+    waitingOnShotIds: number[];
+  };
+
 export const MARKETPLACE_AUTO_CONTINUATION_STALE_AFTER_MS = 5 * 60 * 1000;
 
 export function isMarketplaceAutoContinuationStale(input: {
@@ -144,5 +151,29 @@ export function marketplaceAutoContinuationFailureCopy(input: {
               : stage
                 ? NEXT_ACTION_BY_STAGE[stage]
                 : "ตรวจช็อตที่ยังขาดด้านล่าง แล้วทำขั้นตอนที่ระบุซ้ำ",
+  };
+}
+
+export function marketplaceAutoContinuationWaitingCopy(input: {
+  waitingFor?: unknown;
+  waitingShotIds?: unknown;
+  waitingOnShotIds?: unknown;
+}): MarketplaceAutoContinuationWaitingCopy | null {
+  if (input.waitingFor !== "wardrobe_reference_approval") return null;
+  const shotIds = (value: unknown) =>
+    Array.isArray(value)
+      ? [...new Set(value.map(Number).filter(id => Number.isInteger(id) && id > 0))]
+          .sort((left, right) => left - right)
+      : [];
+  const waitingShotIds = shotIds(input.waitingShotIds);
+  const waitingOnShotIds = shotIds(input.waitingOnShotIds);
+  const list = (ids: number[]) => ids.join(", ") || "ภาพก่อนหน้า";
+  const nextShotId = waitingShotIds[0];
+  return {
+    waitingFor: "wardrobe_reference_approval",
+    waitingShotIds,
+    waitingOnShotIds,
+    safeMessage: `รออนุมัติภาพช็อต ${list(waitingOnShotIds)} เพื่อเริ่มสร้างภาพช็อต ${nextShotId ?? "ถัดไป"} จากนั้นระบบจะทำช็อตต่อไปตามลำดับ`,
+    nextAction: `ตรวจและอนุมัติภาพช็อต ${list(waitingOnShotIds)} แล้วระบบจะเริ่มคิวช็อตถัดไปและอัปเดตสถานะต่อให้อัตโนมัติ`,
   };
 }

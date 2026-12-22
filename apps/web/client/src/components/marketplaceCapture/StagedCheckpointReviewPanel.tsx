@@ -214,6 +214,9 @@ export type StagedReviewState = {
   autoContinuation?: {
     status: "running" | "paused_error" | "completed";
     stage: (typeof MARKETPLACE_AUTO_CONTINUATION_STAGES)[number]["key"];
+    waitingFor?: "wardrobe_reference_approval";
+    waitingShotIds?: number[];
+    waitingOnShotIds?: number[];
     safeMessage?: string;
     nextAction?: string;
     canResume?: boolean;
@@ -2868,6 +2871,9 @@ export function StagedCheckpointReviewPanel(props: {
     staged_bulk_generation: "เตรียม Prompt สำหรับสร้างสื่อทุกช็อต",
   };
   const autoContinuation = props.state?.autoContinuation;
+  const autoContinuationWaiting =
+    autoContinuation?.status === "running" &&
+    autoContinuation.waitingFor === "wardrobe_reference_approval";
   const autoContinuationStageIndex = autoContinuation
     ? Math.max(
         0,
@@ -2908,7 +2914,9 @@ export function StagedCheckpointReviewPanel(props: {
   const autoContinuationProgressByStage = {
     story_draft: `Storyboard ${autoContinuationShots.length}/${expectedStoryShotCount} ช็อต`,
     image_prompts: `Prompt ภาพ ${autoContinuationImagePromptsReady}/${autoContinuationTotalShots} ช็อต`,
-    images: `ภาพ ${autoContinuationImagesReady}/${autoContinuationTotalShots} ช็อต${autoContinuationProductWarningShots.length > 0 ? ` · เตือนสินค้า ${autoContinuationProductWarningShots.length} ช็อต` : ""}`,
+    images: autoContinuationWaiting
+      ? `ภาพ ${autoContinuationImagesReady}/${autoContinuationTotalShots} ช็อต · รออนุมัติภาพช็อต ${autoContinuation.waitingOnShotIds?.join(", ") || "ก่อนหน้า"} เพื่อสร้างช็อต ${autoContinuation.waitingShotIds?.join(", ") || "ถัดไป"}`
+      : `ภาพ ${autoContinuationImagesReady}/${autoContinuationTotalShots} ช็อต${autoContinuationProductWarningShots.length > 0 ? ` · เตือนสินค้า ${autoContinuationProductWarningShots.length} ช็อต` : ""}`,
     speaker_matching: autoContinuationSpeakerShots.length
       ? `จับคู่ผู้พูด ${autoContinuationSpeakersReady}/${autoContinuationSpeakerShots.length} ช็อต`
       : "ไม่มีช็อตที่ต้องจับคู่ผู้พูด",
@@ -2998,6 +3006,7 @@ export function StagedCheckpointReviewPanel(props: {
   const autoContinuationStalled = Boolean(
     autoContinuation &&
       autoContinuation.status === "running" &&
+      !autoContinuationWaiting &&
       !autoContinuationHasActiveWorkerOperation &&
       isMarketplaceAutoContinuationStale({
         status: autoContinuation.status,
@@ -3016,7 +3025,9 @@ export function StagedCheckpointReviewPanel(props: {
             autoContinuationOperationMatchesStage(job)
         )
       : null;
-  const autoContinuationWorkerStatusLabel = autoContinuationWorkerOperation
+  const autoContinuationWorkerStatusLabel = autoContinuationWaiting
+    ? "รออนุมัติภาพอ้างอิงก่อนสร้างช็อตถัดไป"
+    : autoContinuationWorkerOperation
     ? autoContinuationWorkerOperation.status === "queued" ||
       autoContinuationWorkerOperation.status === "pending"
       ? "รอคิวงานใน Worker"
@@ -3067,6 +3078,8 @@ export function StagedCheckpointReviewPanel(props: {
             title={
               autoContinuation.status === "paused_error"
                 ? `หยุดอัตโนมัติที่ ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
+                : autoContinuationWaiting
+                  ? "รออนุมัติภาพอ้างอิงเพื่อสร้างช็อตถัดไป"
                 : autoContinuationStalled
                   ? `งานอัตโนมัติหยุดรอ · ${marketplaceAutoContinuationStageLabel(autoContinuation.stage)}`
                 : autoContinuation.status === "completed"
@@ -3087,6 +3100,8 @@ export function StagedCheckpointReviewPanel(props: {
                 "ระบบหยุดเพื่อป้องกันการทำงานต่อด้วยข้อมูลไม่ครบ"
               : autoContinuationStalled
                 ? "ไม่พบงาน Worker ที่กำลังทำงาน และขั้นตอนนี้ไม่มีการอัปเดตเกิน 5 นาที ผลที่สร้างเสร็จแล้วจะยังคงอยู่"
+                : autoContinuationWaiting
+                  ? autoContinuation.safeMessage ?? autoContinuationWorkerStatusLabel
               : autoContinuation.status === "completed"
                 ? props.state?.generateVideo === false
                   ? "Prompt วิดีโอทั้งหมดบันทึกไว้แล้ว ระบบไม่ได้สร้างคลิปหรือรวมวิดีโอตามตัวเลือก"
@@ -3124,6 +3139,11 @@ export function StagedCheckpointReviewPanel(props: {
               />
             ))}
           </Stepper>
+          {autoContinuationWaiting && autoContinuation.nextAction ? (
+            <Text type="supporting" color="primary" role="status">
+              ขั้นตอนถัดไป: {autoContinuation.nextAction}
+            </Text>
+          ) : null}
           {autoContinuationStopped ? (
             <VStack gap={1}>
               <Text type="supporting" color="primary">

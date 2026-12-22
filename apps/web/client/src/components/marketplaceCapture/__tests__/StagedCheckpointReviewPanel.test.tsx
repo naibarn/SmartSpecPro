@@ -36,6 +36,9 @@ vi.mock("../FacebookReelsPublishCard", () => ({
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     marketplaceCapture: {
+      listProductPreviewVideos: {
+        useQuery: () => ({ data: [], isLoading: false }),
+      },
       listQualityPlanningModels: {
         useQuery: () => ({ data: [], isLoading: false }),
       },
@@ -271,6 +274,39 @@ describe("StagedCheckpointReviewPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "ทำต่อจาก Run เดิม" }));
     expect(onResumeAutoContinuation).toHaveBeenCalledOnce();
+  });
+
+  it("shows a non-error wait for an approved wardrobe reference", () => {
+    const input = props();
+    input.state = {
+      ...input.state,
+      autoContinuation: {
+        status: "running",
+        stage: "images",
+        waitingFor: "wardrobe_reference_approval",
+        waitingShotIds: [2, 3],
+        waitingOnShotIds: [1],
+        updatedAt: "2026-12-22T03:00:00.000Z",
+        safeMessage:
+          "รออนุมัติภาพช็อต 1 เพื่อเริ่มสร้างภาพช็อต 2 จากนั้นระบบจะทำช็อตต่อไปตามลำดับ",
+        nextAction:
+          "ตรวจและอนุมัติภาพช็อต 1 แล้วระบบจะเริ่มคิวช็อตถัดไปและอัปเดตสถานะต่อให้อัตโนมัติ",
+      },
+    };
+
+    render(<StagedCheckpointReviewPanel {...input} />);
+
+    expect(
+      screen.getByText(
+        "รออนุมัติภาพช็อต 1 เพื่อเริ่มสร้างภาพช็อต 2 จากนั้นระบบจะทำช็อตต่อไปตามลำดับ"
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/รออนุมัติภาพอ้างอิงเพื่อสร้างช็อตถัดไป/)
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "ทำต่อจาก Run เดิม" })
+    ).not.toBeInTheDocument();
   });
 
   it("keeps resume available when speaker matching is paused on a generated image", () => {

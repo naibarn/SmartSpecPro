@@ -32,6 +32,7 @@ import {
 import {
   canManuallyResumeMarketplaceAutoContinuation,
   marketplaceAutoContinuationFailureCopy,
+  marketplaceAutoContinuationWaitingCopy,
 } from "@shared/marketplaceAutoReview/autoContinuationPresentation";
 import { createMarketplaceDraftQcState } from "@shared/marketplaceAutoReview/draftQualityQc";
 import { projectStagedReferenceManifestEntry } from "@shared/marketplaceAutoReview/stagedReferenceManifestProjection";
@@ -2137,6 +2138,13 @@ export async function getStagedAutoReviewCheckpointState(
       ? {
           status: automation.status,
           stage: automation.stage,
+          ...(automation.status === "running"
+            ? marketplaceAutoContinuationWaitingCopy({
+                waitingFor: automation.waitingFor,
+                waitingShotIds: automation.waitingShotIds,
+                waitingOnShotIds: automation.waitingOnShotIds,
+              }) ?? {}
+            : {}),
           ...(automation.status === "paused_error"
             ? {
                 ...marketplaceAutoContinuationFailureCopy({

@@ -39,6 +39,7 @@ import {
   redraftStagedAutoReviewPlan,
   startStagedAutoReviewBulkGeneration,
 } from "./marketplaceAutoReviewStagedCheckpointRouterService";
+import { unresolvedWardrobeReferencePrerequisiteShotId } from "./marketplaceAutoReviewStagedPipelineService";
 import { shouldQueueMarketplaceBasicVideo } from "./marketplaceAutoReviewBasicVideo";
 import { enqueueMarketplaceAutoReviewWorkerJob, findMarketplaceAutoReviewWorkerJobByIdempotencyKey } from "./marketplaceAutoReviewWorkerJob";
 import { removeMarketplaceViewerSideLabels } from "./marketplaceAutoReviewVideoPromptSkillRunner";
@@ -63,6 +64,7 @@ const TASK_IN_FLIGHT_STATUSES = new Set([
   "queued",
   "processing",
   "submitted",
+  "waiting_external",
   "retry_scheduled",
 ]);
 
@@ -81,6 +83,9 @@ type AutoContinuation = {
   schemaVersion: 1;
   status: AutoContinuationStatus;
   stage: AutoContinuationStage;
+  waitingFor?: "wardrobe_reference_approval";
+  waitingShotIds?: number[];
+  waitingOnShotIds?: number[];
   planRevision: number;
   imageModel: string;
   promptModel?: string;
@@ -1014,6 +1019,38 @@ function imageResultApproved(
   );
 }
 
+function unresolvedWardrobeImageReferences(input: {
+  metadata: StagedSequentialStoryboardMetadataV1 & Record<string, any>;
+  plan: StagedStoryArcPlan;
+  shots: Array<Record<string, any>>;
+}) {
+  const waitingShotIds: number[] = [];
+  const waitingOnShotIds = new Set<number>();
+  const missingShotIds = new Set(
+    input.shots
+      .map(shot => Number(shot.shotId))
+      .filter(shotId => Number.isInteger(shotId) && shotId > 0)
+  );
+  for (const shot of input.shots) {
+    const shotId = Number(shot.shotId);
+    if (!Number.isInteger(shotId) || shotId < 1) continue;
+    const prerequisiteShotId = unresolvedWardrobeReferencePrerequisiteShotId({
+      metadata: input.metadata,
+      plan: input.plan,
+      shotId,
+    });
+    if (prerequisiteShotId === null) continue;
+    waitingShotIds.push(shotId);
+    if (!missingShotIds.has(prerequisiteShotId)) {
+      waitingOnShotIds.add(prerequisiteShotId);
+    }
+  }
+  return {
+    waitingShotIds: waitingShotIds.sort((left, right) => left - right),
+    waitingOnShotIds: [...waitingOnShotIds].sort((left, right) => left - right),
+  };
+}
+
 function approveAutomaticResult(
   checkpoint: HumanApprovalCheckpointV1,
   referenceManifestHash: string | null,
@@ -1330,6 +1367,133 @@ export async function reconcileStagedAutoReviewAutomation(input: {
   const automation = continuationFromRun(run);
   if (!automation) return;
   const persisted = record(run.metadataJson);
+  const parsedForWardrobeWait =
+    StagedSequentialStoryboardMetadataV1Schema.safeParse(persisted);
+  if (
+    automation.stage === "images" &&
+    parsedForWardrobeWait.success
+  ) {
+    const stagedMetadata = parsedForWardrobeWait.data;
+    const storyboardShots = stagedMetadata.stagedSequentialStoryboard.shots as Array<
+      Record<string, any>
+    >;
+    const missingImageShots = storyboardShots.filter(
+      shot => !text(shot.imageArtifactHash) || !text(shot.imageArtifactUrl)
+    );
+    const rawPlan = record(record(persisted.stagedPipeline).plan);
+    const plan = {
+      ...rawPlan,
+      cast: Array.isArray(rawPlan.cast) ? rawPlan.cast : [],
+      shots: Array.isArray(rawPlan.shots) ? rawPlan.shots : [],
+    } as unknown as StagedStoryArcPlan;
+    const wardrobeWait = unresolvedWardrobeImageReferences({
+      metadata: stagedMetadata as StagedSequentialStoryboardMetadataV1 &
+        Record<string, any>,
+      plan,
+      shots: missingImageShots,
+    });
+    const missingImageTaskStates = imageTaskStates(persisted, missingImageShots);
+    const hasImageTaskInFlight = missingImageTaskStates.some(({ task }) =>
+      TASK_IN_FLIGHT_STATUSES.has(text(task.status))
+    );
+    const allMissingImagesWaitForWardrobeApproval =
+      missingImageShots.length > 0 &&
+      wardrobeWait.waitingShotIds.length === missingImageShots.length &&
+      !hasImageTaskInFlight;
+    const isWaitingForWardrobeApproval =
+      automation.waitingFor === "wardrobe_reference_approval";
+    const isLegacyNoTaskImageFailure =
+      automation.status === "paused_error" &&
+      automation.errorCode === "image_generation_failed" &&
+      wardrobeWait.waitingShotIds.length > 0 &&
+      !hasImageTaskInFlight;
+
+    if (
+      allMissingImagesWaitForWardrobeApproval &&
+      (automation.status === "running" ||
+        isWaitingForWardrobeApproval ||
+        isLegacyNoTaskImageFailure)
+    ) {
+      await updateContinuation(
+        db,
+        input,
+        () => ({
+          status: "running",
+          stage: "images",
+          waitingFor: "wardrobe_reference_approval",
+          waitingShotIds: wardrobeWait.waitingShotIds,
+          waitingOnShotIds: wardrobeWait.waitingOnShotIds,
+          errorCode: undefined,
+          errorDiagnosticCode: undefined,
+          failedAt: undefined,
+          workerJobIds: {
+            images: null,
+            imageResultRecoveryAttempts: 0,
+          },
+        }),
+        { allowPaused: automation.status === "paused_error" }
+      );
+      return;
+    }
+
+    if (
+      isWaitingForWardrobeApproval &&
+      wardrobeWait.waitingShotIds.length > 0 &&
+      hasImageTaskInFlight
+    ) {
+      // Keep waiting while an already-submitted image is being reconciled.
+      // The provider poller runs independently and will wake this continuation
+      // after the result has been saved and its review checkpoint is approved.
+      await updateContinuation(db, input, () => ({
+        waitingShotIds: wardrobeWait.waitingShotIds,
+        waitingOnShotIds: wardrobeWait.waitingOnShotIds,
+      }));
+      return;
+    }
+
+    const canWakeAfterWardrobeApproval =
+      (isWaitingForWardrobeApproval || isLegacyNoTaskImageFailure) &&
+      !hasImageTaskInFlight &&
+      (wardrobeWait.waitingShotIds.length === 0 ||
+        wardrobeWait.waitingShotIds.length < missingImageShots.length);
+    if (canWakeAfterWardrobeApproval) {
+      const nextDispatchEpoch =
+        Number(record(automation.workerJobIds).imageDispatchEpoch ?? 0) + 1;
+      const resumed = await updateContinuation(
+        db,
+        input,
+        () => ({
+          status: "running",
+          stage: "images",
+          waitingFor: undefined,
+          waitingShotIds: undefined,
+          waitingOnShotIds: undefined,
+          errorCode: undefined,
+          errorDiagnosticCode: undefined,
+          failedAt: undefined,
+          workerJobIds: {
+            images: null,
+            imageResultRecoveryAttempts: 0,
+            imageDispatchEpoch: nextDispatchEpoch,
+          },
+        }),
+        { allowPaused: automation.status === "paused_error" }
+      );
+      if (!resumed) return;
+      automation.status = "running";
+      automation.waitingFor = undefined;
+      automation.waitingShotIds = undefined;
+      automation.waitingOnShotIds = undefined;
+      automation.errorCode = undefined;
+      automation.failedAt = undefined;
+      automation.workerJobIds = {
+        ...record(automation.workerJobIds),
+        images: null,
+        imageResultRecoveryAttempts: 0,
+        imageDispatchEpoch: nextDispatchEpoch,
+      };
+    }
+  }
   if (automation.status === "running" && automation.stage === "video_generation") {
     const draft = readMarketplacePrivateRenderDraft(
       persisted.privateRenderDraft,
@@ -2089,7 +2253,11 @@ export async function reconcileStagedAutoReviewAutomation(input: {
       const generationKey = continuationKey(
         input.runId,
         automation.planRevision,
-        generationAttempt > 0 ? `images-result-recovery-${generationAttempt}` : "images",
+        `${generationAttempt > 0 ? `images-result-recovery-${generationAttempt}` : "images"}${
+          Number(record(automation.workerJobIds).imageDispatchEpoch ?? 0) > 0
+            ? `:wardrobe-ready-${Number(record(automation.workerJobIds).imageDispatchEpoch)}`
+            : ""
+        }`,
         manualResumeAttempt
       );
       const result = await startStagedAutoReviewBulkGeneration({

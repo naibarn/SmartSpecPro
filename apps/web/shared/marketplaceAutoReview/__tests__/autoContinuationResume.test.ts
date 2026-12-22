@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canManuallyResumeMarketplaceAutoContinuation,
   marketplaceAutoContinuationFailureCopy,
+  marketplaceAutoContinuationWaitingCopy,
 } from "../autoContinuationPresentation";
 
 describe("manual auto-continuation resume availability", () => {
@@ -35,5 +36,21 @@ describe("manual auto-continuation resume availability", () => {
         errorCode: "image_results_incomplete",
       }).nextAction
     ).toMatch(/เลือกใช้หรือสร้างใหม่จากปุ่มของแต่ละช็อต/);
+  });
+
+  it("explains the wardrobe approval wait and automatic wake-up", () => {
+    expect(
+      marketplaceAutoContinuationWaitingCopy({
+        waitingFor: "wardrobe_reference_approval",
+        waitingShotIds: [3, 2, 2],
+        waitingOnShotIds: [1],
+      })
+    ).toMatchObject({
+      waitingFor: "wardrobe_reference_approval",
+      waitingShotIds: [2, 3],
+      waitingOnShotIds: [1],
+      safeMessage: expect.stringContaining("รออนุมัติภาพช็อต 1"),
+      nextAction: expect.stringContaining("เริ่มคิวช็อตถัดไป"),
+    });
   });
 });

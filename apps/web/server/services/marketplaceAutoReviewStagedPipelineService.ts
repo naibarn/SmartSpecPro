@@ -2053,17 +2053,17 @@ export async function initializeStagedMarketplaceAutoReviewRun(params: {
   return next;
 }
 
-function hasUnresolvedWardrobeReference(params: {
+export function unresolvedWardrobeReferencePrerequisiteShotId(params: {
   metadata: StagedSequentialStoryboardMetadataV1 & Record<string, any>;
   plan: StagedStoryArcPlan;
   shotId: number;
-}): boolean {
+}): number | null {
   const wardrobeCastIds = new Set(
     (params.plan.cast ?? [])
       .filter(member => member.storyWardrobeContinuity === true)
       .map(member => member.castId)
   );
-  if (wardrobeCastIds.size === 0) return false;
+  if (wardrobeCastIds.size === 0) return null;
 
   const currentSelection = resolveShotCastSelectionFromMetadata({
     metadata: params.metadata,
@@ -2073,7 +2073,7 @@ function hasUnresolvedWardrobeReference(params: {
   const currentWardrobeCastIds = currentSelection.castInShot.filter(castId =>
     wardrobeCastIds.has(castId)
   );
-  if (currentWardrobeCastIds.length === 0) return false;
+  if (currentWardrobeCastIds.length === 0) return null;
 
   const previousAppearance = [...params.plan.shots]
     .filter(candidate => candidate.shotId < params.shotId)
@@ -2088,7 +2088,7 @@ function hasUnresolvedWardrobeReference(params: {
         currentWardrobeCastIds.includes(castId)
       );
     });
-  if (!previousAppearance) return false;
+  if (!previousAppearance) return null;
 
   const previousShotState = params.metadata.stagedSequentialStoryboard.shots.find(
     item => item.shotId === previousAppearance.shotId
@@ -2099,7 +2099,7 @@ function hasUnresolvedWardrobeReference(params: {
     previousAppearance.shotId
   );
   const previousImageUrl = text(previousShotState?.imageArtifactUrl);
-  return !(
+  const previousImageIsApproved = Boolean(
     previousImageUrl &&
     (/^https?:\/\//i.test(previousImageUrl) ||
       /^\/(?:api\/|uploads\/|storage\/|media\/|assets\/|library\/|renders\/)/i.test(
@@ -2108,6 +2108,15 @@ function hasUnresolvedWardrobeReference(params: {
     previousImageCheckpoint?.state === "approved" &&
     previousImageCheckpoint.approvedHash === previousImageCheckpoint.contentHash
   );
+  return previousImageIsApproved ? null : previousAppearance.shotId;
+}
+
+function hasUnresolvedWardrobeReference(params: {
+  metadata: StagedSequentialStoryboardMetadataV1 & Record<string, any>;
+  plan: StagedStoryArcPlan;
+  shotId: number;
+}): boolean {
+  return unresolvedWardrobeReferencePrerequisiteShotId(params) !== null;
 }
 
 async function compileImagePromptCheckpoints(params: {

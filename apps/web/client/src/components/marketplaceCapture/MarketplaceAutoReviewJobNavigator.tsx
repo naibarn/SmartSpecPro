@@ -310,6 +310,9 @@ function autoContinuation(run: MarketplaceAutoReviewJobSummary) {
   return value as {
     status: "running" | "paused_error" | "completed";
     stage: string;
+    waitingFor?: "wardrobe_reference_approval";
+    waitingShotIds?: number[];
+    waitingOnShotIds?: number[];
     safeMessage?: string;
     nextAction?: string;
     updatedAt?: string;
@@ -403,6 +406,16 @@ function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
   const currentStage = text(run.currentStage);
   const progress = stagedProgress(run);
   const continuation = autoContinuation(run);
+  if (
+    continuation?.status === "running" &&
+    continuation.waitingFor === "wardrobe_reference_approval"
+  ) {
+    return {
+      label: "รออนุมัติภาพอ้างอิง",
+      className: "border-amber-200 bg-amber-50 text-amber-800",
+      Icon: Clock3,
+    };
+  }
   if (continuation?.status === "paused_error") {
     return {
       label: "หยุดอัตโนมัติ",
@@ -525,6 +538,12 @@ function statusPresentation(run: MarketplaceAutoReviewJobSummary) {
 
 function stagedStageLabel(run: MarketplaceAutoReviewJobSummary): string {
   const continuation = autoContinuation(run);
+  if (
+    continuation?.status === "running" &&
+    continuation.waitingFor === "wardrobe_reference_approval"
+  ) {
+    return `รออนุมัติภาพช็อต ${continuation.waitingOnShotIds?.join(", ") || "ก่อนหน้า"}`;
+  }
   if (continuation?.status === "paused_error") {
     return `หยุดที่ ${marketplaceAutoContinuationStageLabel(continuation.stage)}`;
   }

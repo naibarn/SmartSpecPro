@@ -258,6 +258,190 @@ describe("automatic image results", () => {
     expect(detectStagedAutoReviewShotPeople).not.toHaveBeenCalled();
   });
 
+  it("waits for the prior wardrobe reference instead of exhausting image retries", async () => {
+    vi.clearAllMocks();
+    const { auth, db, row } = imageResultRun("paused_error");
+    const metadata = row.metadataJson;
+    const previousShot = metadata.stagedSequentialStoryboard.shots[0];
+    const nextShot = {
+      ...previousShot,
+      shotId: 2,
+      revision: 3,
+      state: "image_prompt_awaiting",
+      castInShot: ["lead"],
+      imagePrompt: "A complete image prompt for the next storyboard shot.",
+      imagePromptHash: "next-prompt-hash",
+      imageArtifactHash: null,
+      imageArtifactUrl: null,
+    };
+    metadata.stagedSequentialStoryboard.shots.push(nextShot);
+    metadata.stagedSequentialStoryboard.reviewCheckpoints.push(
+      buildStagedCheckpoint({
+        checkpointId: "image-prompt-2",
+        kind: "image_prompt",
+        shotId: 2,
+        revision: 3,
+        contentHash: "next-prompt-hash",
+        model: "image-model",
+        provider: "image-provider",
+        estimatedCredits: 20,
+        referenceManifestHash: "current-references",
+        autoApprove: { userId: 7 },
+      })
+    );
+    metadata.stagedPipeline.plan.cast[0].storyWardrobeContinuity = true;
+    metadata.stagedPipeline.plan.shots = [
+      { shotId: 1, castInShot: ["lead"] },
+      { shotId: 2, castInShot: ["lead"] },
+    ];
+    Object.assign(metadata.stagedPipeline.autoContinuation, {
+      status: "paused_error",
+      errorCode: "image_generation_failed",
+      failedAt: new Date().toISOString(),
+      workerJobIds: {
+        images: "no-op-bulk-job",
+        imageResultRecoveryAttempts: 2,
+      },
+    });
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      stage: "images",
+      waitingFor: "wardrobe_reference_approval",
+      waitingShotIds: [2],
+      waitingOnShotIds: [1],
+      workerJobIds: {
+        images: null,
+        imageResultRecoveryAttempts: 0,
+      },
+    });
+    expect(startStagedAutoReviewBulkGeneration).not.toHaveBeenCalled();
+  });
+
+  it("queues the next eligible shot automatically after the wardrobe reference is approved", async () => {
+    vi.clearAllMocks();
+    const { auth, db, row } = imageResultRun("running");
+    const metadata = row.metadataJson;
+    const previousShot = metadata.stagedSequentialStoryboard.shots[0];
+    Object.assign(
+      metadata.stagedSequentialStoryboard.reviewCheckpoints[0],
+      {
+        state: "approved",
+        approvedHash: "current-image",
+        approvedByUserId: 7,
+        approvedAt: "2026-11-29T03:00:00.000Z",
+      }
+    );
+    previousShot.imageArtifactUrl = "https://example.com/shot.png";
+    metadata.stagedSequentialStoryboard.shots.push({
+      ...previousShot,
+      shotId: 2,
+      revision: 3,
+      state: "image_prompt_awaiting",
+      castInShot: ["lead"],
+      imagePrompt: "A complete image prompt for the next storyboard shot.",
+      imagePromptHash: "next-prompt-hash",
+      imageArtifactHash: null,
+      imageArtifactUrl: null,
+    });
+    metadata.stagedPipeline.plan.cast[0].storyWardrobeContinuity = true;
+    metadata.stagedPipeline.plan.shots = [
+      { shotId: 1, castInShot: ["lead"] },
+      { shotId: 2, castInShot: ["lead"] },
+    ];
+    Object.assign(metadata.stagedPipeline.autoContinuation, {
+      status: "running",
+      waitingFor: "wardrobe_reference_approval",
+      waitingShotIds: [2],
+      waitingOnShotIds: [1],
+      workerJobIds: {
+        images: null,
+        imageResultRecoveryAttempts: 0,
+      },
+    });
+    vi.mocked(startStagedAutoReviewBulkGeneration).mockResolvedValueOnce({
+      workerJobId: "next-image-bulk-job",
+    } as Awaited<ReturnType<typeof startStagedAutoReviewBulkGeneration>>);
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(startStagedAutoReviewBulkGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targets: [expect.objectContaining({ shotId: 2, stage: "image" })],
+      })
+    );
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      stage: "images",
+      workerJobIds: {
+        images: "next-image-bulk-job",
+        imageResultRecoveryAttempts: 0,
+        imageDispatchEpoch: 1,
+      },
+    });
+    expect(row.metadataJson.stagedPipeline.autoContinuation.waitingFor).toBeUndefined();
+  });
+
+  it("leaves a wardrobe wait and retries when an image provider task fails", async () => {
+    vi.clearAllMocks();
+    const { auth, db, row } = imageResultRun("running");
+    const metadata = row.metadataJson;
+    Object.assign(metadata.stagedSequentialStoryboard.reviewCheckpoints[0], {
+      state: "approved",
+      approvedHash: "current-image",
+      approvedByUserId: 7,
+      approvedAt: "2026-11-29T03:00:00.000Z",
+      estimatedCredits: 20,
+    });
+    const previousShot = metadata.stagedSequentialStoryboard.shots[0];
+    previousShot.imageArtifactUrl = "https://example.com/shot.png";
+    metadata.stagedSequentialStoryboard.shots.push({
+      ...previousShot,
+      shotId: 2,
+      revision: 3,
+      state: "image_prompt_awaiting",
+      castInShot: ["lead"],
+      imagePrompt: "A complete image prompt for the next storyboard shot.",
+      imagePromptHash: "next-prompt-hash",
+      imageArtifactHash: null,
+      imageArtifactUrl: null,
+    });
+    metadata.stagedPipeline.plan.cast[0].storyWardrobeContinuity = true;
+    metadata.stagedPipeline.plan.shots = [
+      { shotId: 1, castInShot: ["lead"] },
+      { shotId: 2, castInShot: ["lead"] },
+    ];
+    metadata.stagedPipeline.tasks["image:2"] = {
+      status: "failed",
+      taskId: "failed-provider-task",
+    };
+    Object.assign(metadata.stagedPipeline.autoContinuation, {
+      status: "running",
+      waitingFor: "wardrobe_reference_approval",
+      waitingShotIds: [2],
+      waitingOnShotIds: [1],
+      workerJobIds: { images: null, imageResultRecoveryAttempts: 0 },
+    });
+    vi.mocked(startStagedAutoReviewBulkGeneration).mockResolvedValueOnce({
+      workerJobId: "replacement-image-job",
+    } as Awaited<ReturnType<typeof startStagedAutoReviewBulkGeneration>>);
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+
+    expect(startStagedAutoReviewBulkGeneration).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targets: [expect.objectContaining({ shotId: 2, stage: "image" })],
+      })
+    );
+    expect(row.metadataJson.stagedPipeline.autoContinuation.waitingFor).toBeUndefined();
+    expect(row.metadataJson.stagedPipeline.autoContinuation.workerJobIds).toMatchObject({
+      images: "replacement-image-job",
+      imageResultRecoveryAttempts: 1,
+    });
+  });
+
   it.each(["running", "paused_error"] as const)(
     "uses image checkpoints and reaches video generation from a %s continuation",
     async status => {
