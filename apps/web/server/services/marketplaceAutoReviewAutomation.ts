@@ -2253,7 +2253,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
           Number(record(automation.workerJobIds).imageDispatchEpoch ?? 0) > 0
             ? `:wardrobe-ready-${Number(record(automation.workerJobIds).imageDispatchEpoch)}`
             : ""
-        }`,
+        }:missing-${missingImageShots.map(shot => Number(shot.shotId)).join("-")}`,
         manualResumeAttempt
       );
       const result = await startStagedAutoReviewBulkGeneration({
@@ -2268,9 +2268,17 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         auth: { userId: input.userId, tenantId: input.tenantId },
       });
       await updateContinuation(db, input, current => ({
+        waitingFor: undefined,
+        waitingShotIds: undefined,
+        waitingOnShotIds: undefined,
         workerJobIds: {
           ...record(current.workerJobIds),
           images: result.workerJobId,
+          imageDispatchEpoch: Number(
+            record(automation.workerJobIds).imageDispatchEpoch ??
+              record(current.workerJobIds).imageDispatchEpoch ??
+              0
+          ),
           ...(generationAttempt > 0
             ? { imageResultRecoveryAttempts: generationAttempt }
             : {}),

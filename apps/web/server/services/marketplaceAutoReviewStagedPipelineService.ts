@@ -2053,67 +2053,14 @@ export async function initializeStagedMarketplaceAutoReviewRun(params: {
   return next;
 }
 
-export function unresolvedWardrobeReferencePrerequisiteShotId(params: {
+export function unresolvedWardrobeReferencePrerequisiteShotId(_params: {
   metadata: StagedSequentialStoryboardMetadataV1 & Record<string, any>;
   plan: StagedStoryArcPlan;
   shotId: number;
 }): number | null {
-  const wardrobeCastIds = new Set(
-    (params.plan.cast ?? [])
-      .filter(member => member.storyWardrobeContinuity === true)
-      .map(member => member.castId)
-  );
-  if (wardrobeCastIds.size === 0) return null;
-
-  const currentSelection = resolveShotCastSelectionFromMetadata({
-    metadata: params.metadata,
-    plan: params.plan,
-    shotId: params.shotId,
-  });
-  const currentWardrobeCastIds = currentSelection.castInShot.filter(castId =>
-    wardrobeCastIds.has(castId)
-  );
-  if (currentWardrobeCastIds.length === 0) return null;
-
-  const previousAppearance = [...params.plan.shots]
-    .filter(candidate => candidate.shotId < params.shotId)
-    .sort((left, right) => right.shotId - left.shotId)
-    .find(candidate => {
-      const previousSelection = resolveShotCastSelectionFromMetadata({
-        metadata: params.metadata,
-        plan: params.plan,
-        shotId: candidate.shotId,
-      });
-      return previousSelection.castInShot.some(castId =>
-        currentWardrobeCastIds.includes(castId)
-      );
-    });
-  if (!previousAppearance) return null;
-
-  const previousShotState = params.metadata.stagedSequentialStoryboard.shots.find(
-    item => item.shotId === previousAppearance.shotId
-  );
-  const previousImageUrl = text(previousShotState?.imageArtifactUrl);
-  const previousImageIsAvailable = Boolean(
-    previousImageUrl &&
-    (/^https?:\/\//i.test(previousImageUrl) ||
-      /^\/(?:api\/|uploads\/|storage\/|media\/|assets\/|library\/|renders\/)/i.test(
-        previousImageUrl
-      ))
-  );
-  // Wardrobe continuity may use the previous generated frame as soon as it is
-  // available. Requiring a user approval here deadlocks automatic runs:
-  // remaining shots cannot be generated until approval, while automatic
-  // approval happens only after all images have been generated.
-  return previousImageIsAvailable ? null : previousAppearance.shotId;
-}
-
-function hasUnresolvedWardrobeReference(params: {
-  metadata: StagedSequentialStoryboardMetadataV1 & Record<string, any>;
-  plan: StagedStoryArcPlan;
-  shotId: number;
-}): boolean {
-  return unresolvedWardrobeReferencePrerequisiteShotId(params) !== null;
+  // Wardrobe frame reuse is best-effort. It must never block the existing
+  // automatic image flow or require a user approval between shots.
+  return null;
 }
 
 async function compileImagePromptCheckpoints(params: {
@@ -3585,19 +3532,6 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
       // Each shot advances at most one step per pass (dispatch, reconcile,
       // or auto-approve) — move on to the next shot instead of aborting the
       // whole pass, so siblings aren't serialized behind this one.
-      continue;
-    }
-    // Existing runs may already have a prompt authored before this ordering
-    // was enforced. Hold image dispatch until the prior opted-in cast
-    // appearance is available; handleImageProvider then attaches that frame
-    // to the actual image request too.
-    if (
-      hasUnresolvedWardrobeReference({
-        metadata,
-        plan,
-        shotId: shot.shotId,
-      })
-    ) {
       continue;
     }
     const shotState = metadata.stagedSequentialStoryboard.shots.find(
