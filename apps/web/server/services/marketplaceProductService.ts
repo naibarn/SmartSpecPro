@@ -2884,20 +2884,26 @@ export async function setMarketplaceProductHeroImage(input: {
         ));
     }
 
-  await db.update(marketplaceProductImages)
-    .set({
-      metadataJson: {
-        ...(image.metadataJson ?? {}),
-        role: "hero",
-        heroSelectedByUserId: auth.userId,
-        heroSelectedAt: new Date().toISOString(),
-        accessType: access.accessType,
-      },
-    })
-    .where(and(
-      eq(marketplaceProductImages.id, input.imageId),
-      eq(marketplaceProductImages.productId, input.productId),
-    ));
+    await tx.update(marketplaceProducts)
+      .set({
+        // Never retain the previous image's capture asset when the newly
+        // selected product image has no capture asset of its own.
+        coverImageAssetId: image.captureAssetId ?? null,
+        platformRawJson: {
+          ...((access.product.platformRawJson as Record<string, unknown> | null) ?? {}),
+          heroProductImageId: image.id,
+          heroProductImageUrl: image.url,
+          heroCaptureAssetId: image.captureAssetId ?? null,
+          heroSelectedByUserId: auth.userId,
+          heroSelectedAt: selectedAt,
+        },
+        updatedAt: new Date(),
+      })
+      .where(and(
+        eq(marketplaceProducts.id, input.productId),
+        marketplaceOwnerTenantScope(marketplaceProducts.tenantId, auth.tenantId),
+      ));
+  });
 
   return { productId: input.productId, imageId: input.imageId, coverImageAssetId: image.captureAssetId ?? null };
 }
