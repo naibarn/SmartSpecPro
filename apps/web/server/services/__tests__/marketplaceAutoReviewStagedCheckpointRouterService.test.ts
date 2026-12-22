@@ -39,6 +39,7 @@ import {
   assertStagedVideoPromptImageReadyForTest,
   assertStagedStoryPlanApprovedForTest,
   executeStagedAutoReviewBulkGeneration,
+  isAutoContinuationSpeakerMappingDeferredForTest,
   startStagedAutoReviewBulkGeneration,
   removeStagedTasksInvalidatedByPromptForTest,
   redraftStagedAutoReviewPlan,
@@ -511,6 +512,31 @@ describe("staged media dispatch story approval gate", () => {
     metadata.planReview.status = "awaiting";
 
     expect(() => assertStagedStoryPlanApprovedForTest(metadata)).not.toThrow();
+  });
+});
+
+describe("automatic speaker mapping deferral", () => {
+  it("treats a missing per-shot warning as a deferred mapping during video prompt generation", () => {
+    expect(
+      isAutoContinuationSpeakerMappingDeferredForTest({
+        metadata: {
+          stagedPipeline: {
+            autoContinuation: {
+              status: "running",
+              stage: "video_prompts",
+              planRevision: 2,
+              workerJobIds: {},
+            },
+          },
+        },
+        plan: { cast: [], shots: [] } as any,
+        shot: {
+          shotId: 1,
+          imageArtifactHash: "approved-image-hash",
+          dialogue: "Host: Let me show this product.",
+        },
+      })
+    ).toBe(true);
   });
 });
 

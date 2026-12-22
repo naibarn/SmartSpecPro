@@ -7117,8 +7117,10 @@ function isAutoContinuationSpeakerMappingDeferred(input: {
     input.plan.cast
   );
   const warning = record(
-    record(continuation.workerJobIds).speakerMatchWarningsByShot
-  )[String(shotId)];
+    record(
+      record(continuation.workerJobIds).speakerMatchWarningsByShot
+    )[String(shotId)]
+  );
   if (
     continuation.status !== "running" ||
     continuation.stage !== "video_prompts" ||
@@ -7151,6 +7153,12 @@ function isAutoContinuationSpeakerMappingDeferred(input: {
     Number(warning.planRevision) === planRevision &&
     warning.sourceHash === expectedSourceHash
   );
+}
+
+export function isAutoContinuationSpeakerMappingDeferredForTest(
+  input: Parameters<typeof isAutoContinuationSpeakerMappingDeferred>[0]
+): boolean {
+  return isAutoContinuationSpeakerMappingDeferred(input);
 }
 
 function reportStagedVideoPromptSpeakerBindingGaps(input: {
