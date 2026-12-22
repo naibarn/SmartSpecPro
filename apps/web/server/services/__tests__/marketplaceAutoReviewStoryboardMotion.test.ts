@@ -127,6 +127,15 @@ describe("staged auto review visual motion planning", () => {
     expect(storyPrompt.systemPrompt).toContain(
       "Thai traditional clothing suited to the scene and activity"
     );
+    expect(storyPrompt.systemPrompt).toContain(
+      "The character portrait is identity-only"
+    );
+    expect(storyPrompt.systemPrompt).toContain(
+      "do not copy clothing, clothing colors, or accessories"
+    );
+    expect(storyPrompt.systemPrompt).toContain(
+      "user-selected wardrobe style overrides clothing shown in character portraits"
+    );
     expect(storyPrompt.userMessage).toContain("storyWardrobeContinuity");
     expect(storyPrompt.userMessage).toContain("thai_traditional");
   });
@@ -172,6 +181,78 @@ describe("staged auto review visual motion planning", () => {
     });
     expect(optedOutPrompt).toBe(legacyPrompt);
     expect(optedOutPrompt).not.toContain("WARDROBE CONTINUITY:");
+
+    const legacyAutoWardrobePrompt = buildStagedImagePrompt({
+      plan: {
+        ...plan,
+        cast: [
+          {
+            castId: "cast-1",
+            name: "โสภา",
+            source: "vd_character" as const,
+            role: "host" as const,
+            storyWardrobeContinuity: true,
+            imageIndex: 2,
+          },
+        ],
+      },
+      shot,
+      customManifest: [],
+    });
+    expect(legacyAutoWardrobePrompt).toContain(
+      "Choose a concrete outfit for each character that fits the story content"
+    );
+  });
+
+  it("uses character portraits for identity only when story wardrobe is selected", () => {
+    const plan = {
+      planRevision: 1,
+      title: "Wardrobe identity-only",
+      storySummary: "A character prepares a meal in a warm kitchen.",
+      product: { productId: "p1", productName: "Product", imageUrls: [] },
+      shots: [],
+      referenceManifestHash: "refs",
+      storyPlanHash: "story",
+      source: "llm_story_arc" as const,
+      authoring: { model: "test", provider: "test", creditsUsed: 0 },
+      languagePlan: {
+        summaryLanguage: "en" as const,
+        dialogueLanguage: "en" as const,
+        promptLanguage: "en" as const,
+      },
+      cast: [
+        {
+          castId: "cast-1",
+          name: "Sopha",
+          source: "vd_character" as const,
+          role: "host" as const,
+          wardrobeContext: "black business suit from the portrait",
+          storyWardrobeContinuity: true,
+          storyWardrobeStyle: "thai_traditional" as const,
+          imageIndex: 2,
+        },
+      ],
+    };
+    const prompt = buildStagedImagePrompt({
+      plan,
+      shot: {
+        shotId: 1,
+        title: "Kitchen",
+        storySummary: "Sopha cooks in a warm kitchen.",
+        visualSummary: "Sopha reaches for garlic beside a glowing cookbook.",
+        dialogue: "",
+        durationSeconds: 10,
+        castInShot: ["cast-1"],
+      },
+      customManifest: [
+        { url: "https://example.test/sopha.png", role: "character", active: true },
+      ],
+    });
+
+    expect(prompt).toContain("attached character portrait only to preserve face");
+    expect(prompt).toContain("Do not copy its clothing");
+    expect(prompt).toContain("Thai traditional clothing suited to the scene and activity");
+    expect(prompt).not.toContain("black business suit from the portrait");
   });
 
   it("carries shot-specific action, camera, and transitions into image and video prompts", () => {

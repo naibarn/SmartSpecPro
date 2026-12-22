@@ -1874,8 +1874,8 @@ export function buildStagedImagePrompt(input: {
         member.storyWardrobeStyle
       );
       return appearedBefore
-        ? `${member.name}: ${stylePrompt} Preserve the outfit already established by the story; when a previous-shot wardrobe reference is attached, match it exactly and do not restyle the character.`
-        : `${member.name}: ${stylePrompt} Follow the outfit explicitly described in this shot's story and action; keep it as the wardrobe source for later shots.`;
+        ? `${member.name}: ${stylePrompt} The attached character portrait is identity-only; ignore its clothing, colors, and accessories. The latest approved previous-shot image is the wardrobe source of truth; when attached, match that outfit exactly and do not restyle the character.`
+        : `${member.name}: ${stylePrompt} The selected wardrobe style and this shot's story/action are the wardrobe source of truth. The attached character portrait is identity-only; replace its clothing, colors, and accessories with the outfit described for this shot, then keep this outfit for later shots.`;
     })
     .join(" ");
 
@@ -1924,7 +1924,12 @@ export function buildStagedImagePrompt(input: {
           occupation: clean(castMember?.occupation),
           personality: clean(castMember?.personality),
           relationshipContext: clean(castMember?.relationshipContext),
-          wardrobeContext: clean(castMember?.wardrobeContext),
+          wardrobeContext:
+            castMember?.storyWardrobeContinuity === true
+              ? ""
+              : clean(castMember?.wardrobeContext),
+          storyWardrobeContinuity:
+            castMember?.storyWardrobeContinuity === true,
           voiceProfile: clean(castMember?.voiceProfile),
         };
       })
@@ -1971,6 +1976,14 @@ export function buildStagedImagePrompt(input: {
       refLines.push(
         "ใช้ภาพบุคคล/ตัวละครอ้างอิงที่แนบมาเป็น identity lock หากมี โดยรักษารูปร่างและลักษณะตัวละครสอดคล้องกัน"
       );
+      const wardrobeIdentityTags = castRoster
+        .filter(entry => entry.storyWardrobeContinuity)
+        .map(entry => `${entry.tag} ${entry.name}`);
+      if (wardrobeIdentityTags.length > 0) {
+        refLines.push(
+          `สำหรับ ${wardrobeIdentityTags.join(", ")} ภาพตัวละครแนบมาใช้ล็อกเฉพาะใบหน้า อายุ ทรงผม และรูปร่าง ห้ามคัดลอกชุด สีเสื้อผ้า หรือเครื่องประดับจากภาพตัวละคร ให้ใช้ชุดตามเนื้อเรื่องและตัวเลือกชุดที่ระบุไว้เท่านั้น`
+        );
+      }
     }
     if (environmentTags.length > 0) {
       refLines.push(
@@ -2059,6 +2072,14 @@ export function buildStagedImagePrompt(input: {
   }
   if (environmentTags.length > 0) {
     refLinesEng.push(
+    const wardrobeIdentityTags = castRoster
+      .filter(entry => entry.storyWardrobeContinuity)
+      .map(entry => `${entry.tag} ${entry.name}`);
+    if (wardrobeIdentityTags.length > 0) {
+      refLinesEng.push(
+        `For ${wardrobeIdentityTags.join(", ")}, use the attached character portrait only to preserve face, age, hair, and body proportions. Do not copy its clothing, clothing colors, or accessories. Use only the selected wardrobe style and this shot's story/action for the outfit.`
+      );
+    }
       `Use ${environmentItems.map((item, index) => `${environmentTags[index]} ${clean(item.label) || clean(item.locationName)}${clean(item.description) || clean(item.locationDescription) ? ` — ${clean(item.description) || clean(item.locationDescription)}` : ""}`).join("; ")} as location and atmosphere references when they fit the event. Preserve the Drama Universe scene identity without forcing every shot into the same location.`
     );
   }
@@ -2111,7 +2132,11 @@ export function buildStagedImagePrompt(input: {
     ...(input.shot.visualRole ? [`Visual role: ${input.shot.visualRole}`] : []),
     ...(input.shot.productRole ? [`Product role in this event: ${input.shot.productRole}`] : []),
     ...(input.plan.creativeMetadata?.presentationStyle === "drama_universe"
-      ? ["Drama Universe continuity: preserve the selected characters' established identity and the supplied location, wardrobe, lighting, and cinematic atmosphere. Keep the scene inside the selected drama world; do not turn characters into presenters."]
+      ? [
+          wardrobeContinuityDirective
+            ? "Drama Universe continuity: preserve the selected characters' identity, the selected story wardrobe, supplied location, lighting, and cinematic atmosphere. Character portraits are identity-only and must not override the selected story wardrobe. Keep the scene inside the selected drama world; do not turn characters into presenters."
+            : "Drama Universe continuity: preserve the selected characters' established identity and the supplied location, wardrobe, lighting, and cinematic atmosphere. Keep the scene inside the selected drama world; do not turn characters into presenters.",
+        ]
       : []),
     ...(environmentTags.length > 0
       ? [`Drama Universe location references: ${environmentItems.map((item, index) => {
@@ -2930,10 +2955,13 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const dramaUniverseDirection = isDramaUniverse
     ? isVisualEntertainmentContent
       ? "\n\nSTANDALONE CAST IDENTITY LOCK: The selected Drama Universe images and names identify the performers only. Keep their visible identity and age/safety constraints, but do not continue, summarize, imitate, or borrow any series plot, biography, relationship, occupation conflict, canon scene, or season arc. Write an original story that would still make sense to a viewer who has never seen that series."
-      : `\n\nDRAMA UNIVERSE PRESENTATION: Treat the selected characters and reference assets as an existing story world. Preserve their established personality, relationships, occupation, voice, wardrobe/look, location, atmosphere, lighting, dialogue style, and cinematic language from the context supplied below. Dialogue and character events may carry the scene; do not force equal speaker turns or character appearance in every shot. ${isDocumentaryVisualExplainerContent ? "The selected mascot may present this knowledge while retaining its established identity." : "Do not force presenter behavior or educational graphics."} Optional environment references are continuity cues that the story can use where relevant. Knowledge is the substance when this is Tips & Knowledge; the drama event is how it is delivered.\nDrama universe context: ${dramaUniverseSummary || "Use the selected character and location references as the continuity source."}`
+      : `\n\nDRAMA UNIVERSE PRESENTATION: Treat the selected characters and reference assets as an existing story world. Preserve their established personality, relationships, occupation, voice, ${storyWardrobeCast.length > 0 ? "location, atmosphere, lighting, dialogue style, and cinematic language from the context supplied below. The user-selected wardrobe style overrides clothing shown in character portraits and any source wardrobe/look description; use the selected style to design a new outfit that fits each scene." : "wardrobe/look, location, atmosphere, lighting, dialogue style, and cinematic language from the context supplied below."} Dialogue and character events may carry the scene; do not force equal speaker turns or character appearance in every shot. ${isDocumentaryVisualExplainerContent ? "The selected mascot may present this knowledge while retaining its established identity." : "Do not force presenter behavior or educational graphics."} Optional environment references are continuity cues that the story can use where relevant. Knowledge is the substance when this is Tips & Knowledge; the drama event is how it is delivered.\nDrama universe context: ${dramaUniverseSummary || "Use the selected character and location references as the continuity source."}`
     : "";
   const entertainmentCommerceDirection = isTipsKnowledgeContent || isDocumentaryVisualExplainerContent
     ? ""
+  const storyWardrobeCast = (input.cast ?? []).filter(
+    member => member.storyWardrobeContinuity === true
+  );
     : "\n\nENTERTAINMENT-FIRST PLANNING: Ask what a viewer would enjoy watching before they care about buying. Let the LLM invent an event, relationship beat, question, conflict, joke, emotion, useful discovery, or other story opportunity. Treat the examples as open-ended inspiration. Choose product integration and exposure to fit that event; never require the product or cast to appear in every scene. Keep knowledge central when the selected mode is Tips & Knowledge.";
   const creativeContentDirectionBlock = [
     creativeDirection
@@ -3036,12 +3064,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
         : "Dialogue must sound like spontaneous conversation in the selected scene, not written copy, label language, or generic ad copy. Natural spoken recommendations are allowed when supported by product facts. Each line should respond to what the other person said or did.";
 
   const visualEntertainmentCastLine = (member: StagedCastMember) =>
-    `- castId "${member.castId}": ${member.name}; selected role=${member.role}; ageRange=${member.ageRange || "unknown"}; depictsMinor=${member.depictsMinor === true ? "yes" : member.depictsMinor === false ? "no" : "unknown"}; use only the selected reference image for appearance${member.wardrobeContext ? `; selected wardrobe/look=${member.wardrobeContext}` : ""}`;
-  const storyWardrobeCast = (input.cast ?? []).filter(
-    member => member.storyWardrobeContinuity === true
-  );
+    `- castId "${member.castId}": ${member.name}; selected role=${member.role}; ageRange=${member.ageRange || "unknown"}; depictsMinor=${member.depictsMinor === true ? "yes" : member.depictsMinor === false ? "no" : "unknown"}; use only the selected reference image for appearance${member.storyWardrobeContinuity === true ? `; user-selected wardrobe style=${marketplaceStoryWardrobeStylePrompt(member.storyWardrobeStyle)}; the portrait is identity-only, not an outfit reference` : member.wardrobeContext ? `; selected wardrobe/look=${member.wardrobeContext}` : ""}`;
   const storyWardrobeDirection = storyWardrobeCast.length > 0
-    ? `\n\nWARDROBE STORY CONTINUITY (user selected): For the following cast members, include the selected outfit style in both the storySummary and visualSummary/action for each character's first on-screen appearance. ${storyWardrobeCast.map(member => `${member.name}: ${marketplaceStoryWardrobeStylePrompt(member.storyWardrobeStyle)}`).join(" ")} Ground the outfit in the selected look and wardrobe rules supplied for that character; do not contradict identity, age, or established costume facts. In every later shot where the same character appears, keep the same outfit and explicitly say in storySummary and visualSummary/action that the character is wearing the same outfit as their previous appearance. Do not repeat the full outfit description or invent a new outfit between shots. This direction applies only to the listed characters.`
+    ? `\n\nWARDROBE STORY CONTINUITY (user selected): For the following cast members, include the selected outfit style in both the storySummary and visualSummary/action for each character's first on-screen appearance. ${storyWardrobeCast.map(member => `${member.name}: ${marketplaceStoryWardrobeStylePrompt(member.storyWardrobeStyle)}`).join(" ")} The character portrait is identity-only: preserve face, age, hair, and body proportions, but do not copy clothing, clothing colors, or accessories from the portrait or source wardrobe/look. Design a concrete outfit from the selected style that fits the story and activity; do not contradict identity or age. In every later shot where the same character appears, keep the same outfit and explicitly say in storySummary and visualSummary/action that the character is wearing the same outfit as their previous appearance. Do not repeat the full outfit description or invent a new outfit between shots. This direction applies only to the listed characters.`
     : "";
   const castRosterBlock =
     conversationMode !== "solo"
@@ -3053,13 +3078,13 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
               `- castId "${member.castId}": ${member.name} (${member.role} — ${resolveStagedCastDescriptor(
                 member,
                 rosterLanguage
-              )}; occupation: ${member.occupation || "not set"}; personality: ${member.personality || "not set"}; relationship: ${member.relationshipContext || "not set"}; wardrobe: ${member.wardrobeContext || "follow the selected look reference"}; ageRange: ${member.ageRange || "unknown"}; depictsMinor: ${member.depictsMinor === true ? "yes" : member.depictsMinor === false ? "no" : "unknown"})`
+              )}; occupation: ${member.occupation || "not set"}; personality: ${member.personality || "not set"}; relationship: ${member.relationshipContext || "not set"}; wardrobe: ${member.storyWardrobeContinuity === true ? "follow the selected story wardrobe style; portrait clothing is not authoritative" : member.wardrobeContext || "follow the selected look reference"}; ageRange: ${member.ageRange || "unknown"}; depictsMinor: ${member.depictsMinor === true ? "yes" : member.depictsMinor === false ? "no" : "unknown"})`
           )
           .join(
             "\n"
           )}\n\nRoster facts: speaker identities and cast IDs are user-selected. Every selected speaker must be visibly present in at least one shot across the full storyboard, though a character may be silent or absent from individual shots. Choose which selected character speaks and who is visible according to each event; a scene may have one speaker, a voice-over, or no dialogue. When a selected character speaks, provide "dialogueTurns" with the exact speaker identity, and "castInShot" for the characters actually visible (use an empty array for a character-free shot). Every supplied castId must match this roster; the server builds "dialogue" from turns when present. Each line contains only spoken words, never a speaker-name prefix.`
       : activeCast.length === 1 && isVisualEntertainmentContent
-        ? `\n\nตัวละครที่เลือก: ${activeCast[0].name}; role=${activeCast[0].role}; ageRange=${activeCast[0].ageRange || "unknown"}; depictsMinor=${activeCast[0].depictsMinor === true ? "yes" : activeCast[0].depictsMinor === false ? "no" : "unknown"}. Use only the selected reference image for appearance${activeCast[0].wardrobeContext ? ` and wardrobe/look=${activeCast[0].wardrobeContext}` : ""}. This cast member is an identity reference for a new standalone story, not a request to reuse their source-series biography or plot. The selected character must appear at least once; dialogue may follow the user's selected speaker count and tone.`
+        ? `\n\nตัวละครที่เลือก: ${activeCast[0].name}; role=${activeCast[0].role}; ageRange=${activeCast[0].ageRange || "unknown"}; depictsMinor=${activeCast[0].depictsMinor === true ? "yes" : activeCast[0].depictsMinor === false ? "no" : "unknown"}. Use only the selected reference image for appearance${activeCast[0].storyWardrobeContinuity === true ? `; wardrobe=${marketplaceStoryWardrobeStylePrompt(activeCast[0].storyWardrobeStyle)}; portrait clothing is identity-only and must not be copied` : activeCast[0].wardrobeContext ? ` and wardrobe/look=${activeCast[0].wardrobeContext}` : ""}. This cast member is an identity reference for a new standalone story, not a request to reuse their source-series biography or plot. The selected character must appear at least once; dialogue may follow the user's selected speaker count and tone.`
       : activeCast.length === 1
         ? // Gap fix (flexible-shots/creation-casting audit 2026-07-30): a SOLO
           // named cast member (e.g. one Drama Series character picked at

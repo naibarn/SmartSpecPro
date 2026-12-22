@@ -921,6 +921,58 @@ describe("buildStagedSingleShotRefreshInput — staged single-shot regenerate co
     );
     expect(refreshInput.userInstruction).toContain("@Image3");
     expect(refreshInput.userInstruction).toContain("same outfit");
+    expect(refreshInput.userInstruction).toContain(
+      "authoritative wardrobe reference"
+    );
+    expect(refreshInput.userInstruction).toContain(
+      "do not copy clothing from the attached character portrait"
+    );
+  });
+
+  it("overrides attached portrait clothing with the selected story wardrobe on first appearance", () => {
+    const basePlan = planFixture();
+    const plan = {
+      ...basePlan,
+      cast: [
+        {
+          castId: "cast-1",
+          name: "โสภา",
+          source: "vd_character" as const,
+          role: "host" as const,
+          wardrobeContext: "ชุดสูทสีดำจากภาพตัวละคร",
+          storyWardrobeContinuity: true,
+          storyWardrobeStyle: "thai_traditional" as const,
+          imageIndex: 2,
+        },
+      ],
+      shots: basePlan.shots.map(shot => ({ ...shot, castInShot: ["cast-1"] })),
+    };
+    const { run, metadata } = fixture({ plan: plan as any });
+    metadata.stagedPipeline.plan = plan as any;
+    metadata.customReferenceManifest.push({
+      index: 2,
+      role: "character",
+      label: "โสภา",
+      characterName: "โสภา",
+      characterRole: "host",
+      url: "https://example.test/sopha.png",
+      active: true,
+    });
+
+    const refreshInput = buildStagedSingleShotRefreshInputForTest({
+      run,
+      metadata,
+      shotId: 1,
+      stage: "image",
+    });
+
+    expect(refreshInput.userInstruction).toContain("identity reference");
+    expect(refreshInput.userInstruction).toContain("Do not copy its outfit");
+    expect(refreshInput.userInstruction).toContain(
+      "Thai traditional clothing suited to the scene and activity"
+    );
+    expect(refreshInput.referenceManifest).toHaveLength(2);
+    expect(refreshInput.referenceManifest.at(-1)?.role).toBe("character");
   });
 
   it("keeps legacy prompt references unchanged when wardrobe continuity is absent", () => {

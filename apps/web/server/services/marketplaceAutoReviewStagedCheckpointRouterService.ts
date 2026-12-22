@@ -7452,15 +7452,15 @@ export function buildStagedSingleShotRefreshInput(input: {
       .join(" ");
     const priorReference = priorWardrobeFrameUrl
       ? thai
-        ? ` ภาพอ้างอิงท้ายรายการ (@Image${referenceManifest.length}) คือภาพช็อตก่อนหน้าที่ตัวละครปรากฏ ให้ใช้ตรวจและคงชุดเดิม ห้ามเปลี่ยนชุดหรือเครื่องประดับหลัก`
-        : ` The final reference (@Image${referenceManifest.length}) is the previous shot where this character appeared. Use it to match the same outfit and key accessories exactly; do not restyle the character.`
+        ? ` ภาพอ้างอิงท้ายรายการ (@Image${referenceManifest.length}) คือภาพช็อตก่อนหน้าที่ตัวละครปรากฏ และเป็นแหล่งอ้างอิงชุดหลัก ให้ใช้ภาพนี้คงชุดเดิมและเครื่องประดับหลัก ห้ามยึดชุดจากภาพตัวละครแนบหรือเปลี่ยนชุด`
+        : ` The final reference (@Image${referenceManifest.length}) is the previous shot where this character appeared and is the authoritative wardrobe reference. Match its outfit and key accessories exactly; do not copy clothing from the attached character portrait or restyle the character.`
       : thai
-        ? " หากยังไม่มีภาพช็อตก่อนหน้า ให้ยึดชุดที่ระบุไว้ในเรื่องราวและการกระทำของช็อตนี้ และคงชุดเดิมต่อเนื่องในช็อตถัดไป"
-        : " If no previous-shot image is available yet, follow the outfit stated in this shot's story/action and keep that outfit for later shots.";
+        ? " ภาพตัวละครที่แนบมาใช้เป็นแหล่งอ้างอิงเฉพาะใบหน้า อายุ ทรงผม และรูปร่างเท่านั้น ห้ามคัดลอกชุด สีเสื้อผ้า หรือเครื่องประดับจากภาพนั้น ให้ใช้ชุดตามตัวเลือกที่ผู้ใช้เลือกและเนื้อเรื่อง/การกระทำของช็อตนี้แทน แล้วคงชุดนี้ในช็อตถัดไป"
+        : " The attached character portrait is an identity reference for face, age, hair, and body proportions only. Do not copy its outfit, clothing colors, or accessories. Replace them with the user-selected wardrobe style and this shot's story/action, then keep that outfit in later shots.";
     userInstructionParts.push(
       thai
-        ? `ความต่อเนื่องของชุด (ผู้ใช้เลือก): สำหรับ ${wardrobeCastNames.join(", ")} ให้ทำตามรูปแบบชุดนี้ใน Prompt ภาพ: ${wardrobeStyleInstructions} คงชุดเดิมจากการปรากฏครั้งก่อน และใช้ภาพอ้างอิงช็อตก่อนหน้าเมื่อแนบมาด้วย${priorReference}`
-        : `WARDROBE CONTINUITY (selected): For ${wardrobeCastNames.join(", ")}, follow this selected outfit style in the image prompt: ${wardrobeStyleInstructions} Keep the same outfit from their previous appearance and use the previous-shot reference when attached.${priorReference}`
+        ? `ความต่อเนื่องของชุด (ผู้ใช้เลือก): สำหรับ ${wardrobeCastNames.join(", ")} ให้ทำตามรูปแบบชุดนี้ใน Prompt ภาพ: ${wardrobeStyleInstructions} ภาพตัวละครแนบมาใช้ล็อกตัวตนเท่านั้น ไม่ใช่แหล่งอ้างอิงชุด คงชุดตามภาพช็อตก่อนหน้าเมื่อแนบมาด้วย${priorReference}`
+        : `WARDROBE CONTINUITY (selected): For ${wardrobeCastNames.join(", ")}, follow this selected outfit style in the image prompt: ${wardrobeStyleInstructions} The attached character portrait locks identity only and is not a wardrobe reference. Keep the same outfit from the previous-shot image when attached.${priorReference}`
     );
   }
   const userInstruction = userInstructionParts.join("\n\n") || null;
