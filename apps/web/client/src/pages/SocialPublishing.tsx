@@ -154,6 +154,30 @@ export default function SocialPublishing() {
     refetchInterval: 60_000,
   });
 
+  const scheduledStatsWindow = (() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const dayAfterTomorrow = new Date(tomorrow);
+    dayAfterTomorrow.setDate(dayAfterTomorrow.getDate() + 1);
+    return {
+      today: localDateValue(today),
+      tomorrow: localDateValue(tomorrow),
+      from: today.toISOString(),
+      to: dayAfterTomorrow.toISOString(),
+    };
+  })();
+  const scheduledStatsQuery = trpc.socialPublishing.listCalendarPosts.useQuery({
+    pageId: historyPageId,
+    from: scheduledStatsWindow.from,
+    to: scheduledStatsWindow.to,
+  }, {
+    enabled: publishingTab === "statistics",
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  });
+
   const postsQuery = trpc.socialPublishing.listPosts.useInfiniteQuery(
     {
       pageId: historyPageId,
@@ -266,6 +290,17 @@ export default function SocialPublishing() {
 
   const pages = useMemo<SocialPublishingPageOption[]>(() => pagesQuery.data ?? [], [pagesQuery.data]);
   const historyPages = historyPagesQuery.data ?? [];
+  const scheduledStatsByDay = useMemo(() => {
+    const counts = new Map<string, number>([
+      [scheduledStatsWindow.today, 0],
+      [scheduledStatsWindow.tomorrow, 0],
+    ]);
+    for (const post of scheduledStatsQuery.data ?? []) {
+      const day = localDateValue(new Date(post.scheduledAt));
+      if (counts.has(day)) counts.set(day, (counts.get(day) ?? 0) + 1);
+    }
+    return counts;
+  }, [scheduledStatsQuery.data, scheduledStatsWindow]);
 
   useEffect(() => {
     if (selectedPageId !== undefined) return;
@@ -1115,6 +1150,34 @@ export default function SocialPublishing() {
                   </table>
                 </details>
               ) : null}
+
+              <section className="space-y-2" aria-label={t("publishing.history.scheduledStatsTitle")}>
+                <h4 className="text-sm font-semibold text-slate-800">{t("publishing.history.scheduledStatsTitle")}</h4>
+                {scheduledStatsQuery.isLoading ? (
+                  <p className="text-sm text-slate-500">{t("publishing.history.loading")}</p>
+                ) : scheduledStatsQuery.error ? (
+                  <p role="alert" className="text-sm text-rose-700">{t("publishing.history.scheduledStatsUnavailable")}</p>
+                ) : (
+                  <table className="w-full text-left text-sm">
+                    <thead className="text-xs text-slate-500">
+                      <tr>
+                        <th className="py-2">{t("publishing.history.scheduledStatsDate")}</th>
+                        <th className="py-2">{t("publishing.history.scheduledPostCount")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      <tr>
+                        <th scope="row" className="py-2 font-medium text-slate-800">{scheduledStatsWindow.today} · {t("publishing.history.today")}</th>
+                        <td className="py-2 font-semibold">{scheduledStatsByDay.get(scheduledStatsWindow.today) ?? 0}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row" className="py-2 font-medium text-slate-800">{scheduledStatsWindow.tomorrow} · {t("publishing.history.tomorrow")}</th>
+                        <td className="py-2 font-semibold">{scheduledStatsByDay.get(scheduledStatsWindow.tomorrow) ?? 0}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                )}
+              </section>
 
               <section className="space-y-2" aria-label={t("publishing.history.dailyBreakdown")}>
                 <h4 className="text-sm font-semibold text-slate-800">{t("publishing.history.dailyBreakdown")}</h4>
