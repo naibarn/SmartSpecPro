@@ -513,7 +513,7 @@ describe("automatic image results", () => {
   });
 
   it.each(["running", "paused_error"] as const)(
-    "uses image checkpoints and reaches video generation from a %s continuation",
+    "starts video prompts immediately and skips separate speaker matching when prompt generation binds speakers for a %s continuation",
     async status => {
       vi.clearAllMocks();
       const { auth, db, row } = imageResultRun(status);
@@ -529,15 +529,12 @@ describe("automatic image results", () => {
       const tick = () => reconcileStagedAutoReviewAutomation({ ...auth, db });
       const storyboard = () => row.metadataJson.stagedSequentialStoryboard;
       const continuation = () => row.metadataJson.stagedPipeline.autoContinuation;
-      vi.mocked(detectStagedAutoReviewShotPeople).mockResolvedValueOnce({
-        workerJobId: "speaker-job",
-      } as Awaited<ReturnType<typeof detectStagedAutoReviewShotPeople>>);
       vi.mocked(generateStagedAutoReviewShotPrompt).mockResolvedValueOnce({
         workerJobId: "prompt-job",
       } as Awaited<ReturnType<typeof generateStagedAutoReviewShotPrompt>>);
 
       await tick();
-      expect(continuation()).toMatchObject({ status: "running", stage: "speaker_matching" });
+      expect(continuation()).toMatchObject({ status: "running", stage: "video_prompts" });
       expect(continuation()?.errorCode).toBeUndefined();
       expect(storyboard().shots[0]).toMatchObject({
         state: "image_result_approved",
@@ -551,20 +548,16 @@ describe("automatic image results", () => {
       });
 
       await tick();
-      expect(detectStagedAutoReviewShotPeople).toHaveBeenCalledWith(
-        expect.objectContaining({ shotId: 1, expectedImageArtifactHash: "current-image" })
-      );
-      Object.assign(storyboard().shots[0], {
-        speakerVisualBindings: { ธีร์: "person-1" },
-        speakerVisualBindingsImageHash: "current-image",
-      });
-
-      await tick();
-      await tick();
+      expect(detectStagedAutoReviewShotPeople).not.toHaveBeenCalled();
       expect(generateStagedAutoReviewShotPrompt).toHaveBeenCalledWith(
         expect.objectContaining({ shotId: 1, stage: "video" })
       );
-      Object.assign(storyboard().shots[0], { videoPrompt: "Ready", videoPromptHash: "video-prompt" });
+      Object.assign(storyboard().shots[0], {
+        videoPrompt: "SPEAKER VISUAL MAP FOR THIS SHOT: ธีร์: person-1",
+        videoPromptHash: "video-prompt",
+        speakerVisualBindings: { ธีร์: "person-1" },
+        speakerVisualBindingsImageHash: "current-image",
+      });
       storyboard().reviewCheckpoints.push(buildStagedCheckpoint({
         checkpointId: "video-prompt-1",
         kind: "video_prompt",
@@ -580,6 +573,66 @@ describe("automatic image results", () => {
     }
   );
 
+  it("runs speaker matching only after a generated video prompt has no complete map, then regenerates that shot's prompt", async () => {
+    vi.clearAllMocks();
+    const { auth, db, row } = imageResultRun("running");
+    const storyboard = row.metadataJson.stagedSequentialStoryboard;
+    const shot = storyboard.shots[0];
+    Object.assign(storyboard.reviewCheckpoints[0], {
+      state: "approved",
+      approvedHash: "current-image",
+      approvedByUserId: auth.userId,
+      approvedAt: "2026-11-29T03:00:00.000Z",
+    });
+    row.metadataJson.stagedPipeline.autoContinuation.stage = "video_prompts";
+    Object.assign(shot, {
+      state: "video_prompt_awaiting",
+      videoPrompt: "SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW",
+      videoPromptHash: "initial-video-prompt",
+    });
+    storyboard.reviewCheckpoints.push(buildStagedCheckpoint({
+      checkpointId: "initial-video-prompt-1",
+      kind: "video_prompt",
+      shotId: 1,
+      revision: 3,
+      contentHash: "initial-video-prompt",
+      autoApprove: { userId: auth.userId },
+    }));
+    vi.mocked(detectStagedAutoReviewShotPeople).mockResolvedValueOnce({
+      workerJobId: "speaker-match-job",
+    } as Awaited<ReturnType<typeof detectStagedAutoReviewShotPeople>>);
+    vi.mocked(generateStagedAutoReviewShotPrompt).mockResolvedValueOnce({
+      workerJobId: "refreshed-video-prompt-job",
+    } as Awaited<ReturnType<typeof generateStagedAutoReviewShotPrompt>>);
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+    expect(row.metadataJson.stagedPipeline.autoContinuation).toMatchObject({
+      status: "running",
+      stage: "speaker_matching",
+    });
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+    expect(detectStagedAutoReviewShotPeople).toHaveBeenCalledWith(
+      expect.objectContaining({ shotId: 1, expectedImageArtifactHash: "current-image" })
+    );
+
+    Object.assign(shot, {
+      speakerVisualBindings: { ธีร์: "person-1" },
+      speakerVisualBindingsImageHash: "current-image",
+      videoPrompt: null,
+      videoPromptHash: null,
+    });
+    storyboard.reviewCheckpoints = storyboard.reviewCheckpoints.filter(
+      checkpoint => checkpoint.kind !== "video_prompt"
+    );
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+    expect(row.metadataJson.stagedPipeline.autoContinuation.stage).toBe("video_prompts");
+
+    await reconcileStagedAutoReviewAutomation({ ...auth, db });
+    expect(generateStagedAutoReviewShotPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ shotId: 1, stage: "video" })
+    );
+  });
+
   it.each(["video_prompts", "video_generation"] as const)(
     "completes at saved video prompts when automatic clip generation is off at %s",
     async stage => {
@@ -593,6 +646,8 @@ describe("automatic image results", () => {
       Object.assign(shot, {
         videoPrompt: "Camera pushes toward the product as the character smiles.",
         videoPromptHash: "video-prompt-hash",
+        speakerVisualBindings: { ธีร์: "person-1" },
+        speakerVisualBindingsImageHash: "current-image",
       });
       Object.assign(
         row.metadataJson.stagedSequentialStoryboard.reviewCheckpoints[0],

@@ -1734,7 +1734,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         }
         await saveContinuation(db, run, automation, {
           status: "running",
-          stage: "speaker_matching",
+          stage: "video_prompts",
           planRevision: revision,
           errorCode: undefined,
           errorDiagnosticCode: undefined,
@@ -2201,7 +2201,7 @@ export async function reconcileStagedAutoReviewAutomation(input: {
         if (storyboard) {
           await saveContinuation(db, run, automation, {
             status: "running",
-            stage: "speaker_matching",
+            stage: "video_prompts",
             errorCode: undefined,
             errorDiagnosticCode: undefined,
             failedAt: undefined,
@@ -2452,6 +2452,26 @@ export async function reconcileStagedAutoReviewAutomation(input: {
 
     if (automation.stage === "video_prompts") {
       if (allPromptsReady(shots, checkpoints, "video")) {
+        const cast = Array.isArray(plan.cast) ? plan.cast : [];
+        const unresolvedSpeakerShots = shots.filter(
+          shot =>
+            !completeSpeakerBindings(
+              shot,
+              cast,
+              plan as unknown as SpeakerCastPlan
+            ) &&
+            !hasCurrentDeferredSpeakerMatchWarning({
+              automation,
+              shot,
+              cast,
+            })
+        );
+        if (unresolvedSpeakerShots.length > 0) {
+          await updateContinuation(db, input, () => ({
+            stage: "speaker_matching",
+          }));
+          return;
+        }
         if (rawMetadata.generateVideo === false) {
           await completePromptOnlyRun({
             db,

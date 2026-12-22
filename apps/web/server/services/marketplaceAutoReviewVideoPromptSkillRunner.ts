@@ -114,6 +114,8 @@ export async function detectMarketplaceAutoReviewShotPeople(input: {
   approvedImageUrl: string;
   promptModel?: string | null;
   requestIdempotencyKey: string;
+  detectedPeople?: VerticalDramaDetectedShotPerson[];
+  detectedPeopleSkillRun?: MarketplaceVideoPromptSkillRun;
   dialogue?: string;
   speakerReferences?: readonly MarketplaceSpeakerVisualReference[];
   singleSpeakerDialogueFallback?: string;
@@ -134,59 +136,83 @@ export async function detectMarketplaceAutoReviewShotPeople(input: {
   attributionSkillRun?: MarketplaceVideoPromptSkillRun;
 }> {
   const approvedFrame = absoluteUrl(input.approvedImageUrl, input.publicUrl);
-  const detectionModel = await resolveDirectVisionModel(
-    MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
-    input.promptModel
-  );
-  await assertCreditPreflight({
-    userId: input.userId,
-    tenantId: input.tenantId,
-    skillSlug: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
-  });
-  await input.onProgress?.({
-    progress: 15,
-    stage: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
-    message: `กำลังตรวจจับบุคคลจากภาพที่อนุมัติ · Shot ${input.shotId}`,
-  });
-
-  const usage = { current: null as Usage | null };
-  let detection: Awaited<ReturnType<typeof detectVerticalDramaShotPeopleDirect>>;
-  try {
-    detection = await detectVerticalDramaShotPeopleDirect({
+  let detectedPeople = input.detectedPeople;
+  let detectionModel = input.detectedPeopleSkillRun?.model ?? "saved-result";
+  let detectionProvider = input.detectedPeopleSkillRun?.provider ?? "saved-result";
+  let detectionSkillRun = input.detectedPeopleSkillRun
+    ? { ...input.detectedPeopleSkillRun, estimatedCredits: 0 }
+    : {
+        skill: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
+        model: detectionModel,
+        provider: detectionProvider,
+        estimatedCredits: 0,
+      };
+  let estimatedCredits = 0;
+  if (!detectedPeople) {
+    const resolvedDetectionModel = await resolveDirectVisionModel(
+      MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
+      input.promptModel
+    );
+    await assertCreditPreflight({
       userId: input.userId,
       tenantId: input.tenantId,
-      shotNumber: input.shotId,
-      imageUrl: approvedFrame,
-      model: detectionModel.modelId,
-      publicUrl: input.publicUrl,
-      onUsage: collectUsageObserver(usage),
+      skillSlug: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
     });
-  } catch (error) {
-    if (usage.current) {
-      await chargeActualUsage({
+    await input.onProgress?.({
+      progress: 15,
+      stage: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
+      message: `กำลังตรวจจับบุคคลจากภาพที่อนุมัติ · Shot ${input.shotId}`,
+    });
+
+    const usage = { current: null as Usage | null };
+    let detection: Awaited<ReturnType<typeof detectVerticalDramaShotPeopleDirect>>;
+    try {
+      detection = await detectVerticalDramaShotPeopleDirect({
         userId: input.userId,
         tenantId: input.tenantId,
-        runId: input.runId,
-        shotId: input.shotId,
-        skillSlug: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
-        modelId: detectionModel.modelId,
-        requestIdempotencyKey: input.requestIdempotencyKey,
-        usage: usage.current,
+        shotNumber: input.shotId,
+        imageUrl: approvedFrame,
+        model: resolvedDetectionModel.modelId,
+        publicUrl: input.publicUrl,
+        onUsage: collectUsageObserver(usage),
       });
+    } catch (error) {
+      if (usage.current) {
+        await chargeActualUsage({
+          userId: input.userId,
+          tenantId: input.tenantId,
+          runId: input.runId,
+          shotId: input.shotId,
+          skillSlug: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
+          modelId: resolvedDetectionModel.modelId,
+          requestIdempotencyKey: input.requestIdempotencyKey,
+          usage: usage.current,
+        });
+      }
+      throw error;
     }
-    throw error;
+    estimatedCredits = await chargeActualUsage({
+      userId: input.userId,
+      tenantId: input.tenantId,
+      runId: input.runId,
+      shotId: input.shotId,
+      skillSlug: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
+      modelId: resolvedDetectionModel.modelId,
+      providerName: detection.providerName,
+      requestIdempotencyKey: input.requestIdempotencyKey,
+      usage: usage.current,
+    });
+    detectedPeople = detection.people;
+    detectionModel = resolvedDetectionModel.modelId;
+    detectionProvider = detection.providerName;
+    detectionSkillRun = {
+      skill: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
+      model: detectionModel,
+      provider: detectionProvider,
+      estimatedCredits,
+    };
   }
-  const estimatedCredits = await chargeActualUsage({
-    userId: input.userId,
-    tenantId: input.tenantId,
-    runId: input.runId,
-    shotId: input.shotId,
-    skillSlug: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
-    modelId: detectionModel.modelId,
-    providerName: detection.providerName,
-    requestIdempotencyKey: input.requestIdempotencyKey,
-    usage: usage.current,
-  });
+  const people = detectedPeople ?? [];
   let speakerVisualBindings: Record<string, string> = {};
   let speakerVisualMatchIssue:
     | "dialogue_invalid"
@@ -208,7 +234,7 @@ export async function detectMarketplaceAutoReviewShotPeople(input: {
         approvedImageUrl: approvedFrame,
         dialogue: input.dialogue,
         singleSpeakerDialogueFallback: input.singleSpeakerDialogueFallback,
-        people: detection.people,
+        people,
         references: input.speakerReferences,
         promptModel: input.promptModel,
         onProgress: input.onProgress,
@@ -220,7 +246,7 @@ export async function detectMarketplaceAutoReviewShotPeople(input: {
       if (
         shouldRunFocusedMarketplaceSpeakerAttribution({
           issue: attribution.issue,
-          detectedPeople: detection.people.length,
+          detectedPeople: people.length,
           speakerReferences: input.speakerReferences.length,
         })
       ) {
@@ -235,7 +261,7 @@ export async function detectMarketplaceAutoReviewShotPeople(input: {
             approvedImageUrl: approvedFrame,
             dialogue: input.dialogue,
             singleSpeakerDialogueFallback: input.singleSpeakerDialogueFallback,
-            people: detection.people,
+            people,
             references: input.speakerReferences,
             promptModel: input.promptModel,
             identityFocused: true,
@@ -271,16 +297,11 @@ export async function detectMarketplaceAutoReviewShotPeople(input: {
     }
   }
   return {
-    detectedPeople: detection.people,
-    model: detectionModel.modelId,
-    provider: detection.providerName,
+    detectedPeople: people,
+    model: detectionModel,
+    provider: detectionProvider,
     estimatedCredits,
-    skillRun: {
-      skill: MARKETPLACE_VERTICAL_DRAMA_DETECTION_SKILL,
-      model: detectionModel.modelId,
-      provider: detection.providerName,
-      estimatedCredits,
-    },
+    skillRun: detectionSkillRun,
     speakerVisualBindings,
     ...(speakerVisualMatchIssue ? { speakerVisualMatchIssue } : {}),
     ...(attributionSkillRun ? { attributionSkillRun } : {}),

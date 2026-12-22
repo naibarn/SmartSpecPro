@@ -7124,11 +7124,22 @@ function isAutoContinuationSpeakerMappingDeferred(input: {
     continuation.stage !== "video_prompts" ||
     !Number.isSafeInteger(planRevision) ||
     !imageArtifactHash ||
-    !safeDialogue.trim() ||
-    !["ambiguous_match", "attribution_unavailable"].includes(
-      String(warning?.reason ?? "")
-    )
+    !safeDialogue.trim()
   ) return false;
+  if (
+    readCurrentStagedSpeakerVisualBindings({
+      shot: input.shot,
+      metadata: input.metadata,
+      plan: input.plan,
+      shotId,
+    })
+  ) return false;
+  if (
+    warning.code !== "speaker_match_pending_review" ||
+    !["ambiguous_match", "attribution_unavailable"].includes(
+      String(warning.reason ?? "")
+    )
+  ) return true;
   const expectedSourceHash = buildProductionStableHash({
     kind: "marketplace-auto-review-speaker-match-warning-v1",
     planRevision,
@@ -7136,7 +7147,6 @@ function isAutoContinuationSpeakerMappingDeferred(input: {
     dialogue: safeDialogue,
   });
   return Boolean(
-    warning.code === "speaker_match_pending_review" &&
     warning.imageArtifactHash === imageArtifactHash &&
     Number(warning.planRevision) === planRevision &&
     warning.sourceHash === expectedSourceHash
@@ -8249,6 +8259,11 @@ export async function detectStagedAutoReviewShotPeople(input: {
     plan,
     shotId: input.shotId,
   });
+  const savedDetection = readCurrentStagedDetectedPeople({
+    shotId: input.shotId,
+    imageArtifactHash,
+    metadata: metadata as unknown as Record<string, any>,
+  });
   const detection = await detectMarketplaceAutoReviewShotPeople({
     userId: input.auth.userId,
     tenantId,
@@ -8256,6 +8271,12 @@ export async function detectStagedAutoReviewShotPeople(input: {
     runId: run.id,
     shotId: input.shotId,
     approvedImageUrl,
+    ...(savedDetection
+      ? {
+          detectedPeople: savedDetection.detectedPeople,
+          detectedPeopleSkillRun: savedDetection.detectionSkillRun,
+        }
+      : {}),
     requestIdempotencyKey: input.idempotencyKey,
     dialogue: safeDialogue,
     speakerReferences,
