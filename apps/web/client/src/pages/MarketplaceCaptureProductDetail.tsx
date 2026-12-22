@@ -3504,8 +3504,6 @@ export default function MarketplaceCaptureProductDetail() {
     autoReviewModeUsesCast &&
     autoReviewCharacterCastPayload.some(member => {
       const ageRange = parseCharacterCastingAgeRange(member.ageRange);
-  const [optimisticHeroProductImageId, setOptimisticHeroProductImageId] =
-    useState<string | null>(null);
       return member.depictsMinor === true || (ageRange?.min ?? 18) < 18;
     });
   const autoStoryboardOverridesWithCast = useMemo(
@@ -3694,6 +3692,8 @@ export default function MarketplaceCaptureProductDetail() {
   // identifier is a cross-section contract section 11 depends on.
   const [autoReviewProductAngleLabels, setAutoReviewProductAngleLabels] =
     useState<AutoReviewProductAngleImageEntry[]>([]);
+  const [optimisticHeroProductImageId, setOptimisticHeroProductImageId] =
+    useState<string | null>(null);
   const [
     autoReviewPrimaryCharacterDetails,
     setAutoReviewPrimaryCharacterDetails,
