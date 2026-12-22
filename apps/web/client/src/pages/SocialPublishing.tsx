@@ -1214,29 +1214,29 @@ export default function SocialPublishing() {
                             <time dateTime={day.date} className="font-semibold text-slate-900">{day.date}</time>
                             {day.date === scheduledStatsWindow.today ? <span className="ml-2">· {t("publishing.history.today")}</span> : null}
                             {day.date === scheduledStatsWindow.tomorrow ? <span className="ml-2">· {t("publishing.history.tomorrow")}</span> : null}
+                            {(day.date === scheduledStatsWindow.today || day.date === scheduledStatsWindow.tomorrow) ? <span className="ml-3">{t("publishing.history.scheduledPostCount")}: <strong>{day.scheduledCount}</strong></span> : null}
                             <span className="ml-3">{t("publishing.history.videoCount")}: <strong>{day.videoCount}</strong></span>
                             <span className="ml-3">{t("publishing.history.imageCount")}: <strong>{day.imageCount}</strong></span>
                             <span className="ml-3">{t("publishing.history.totalCount")}: <strong>{day.total}</strong></span>
-                            {(day.date === scheduledStatsWindow.today || day.date === scheduledStatsWindow.tomorrow) ? <span className="ml-3">{t("publishing.history.scheduledPostCount")}: <strong>{day.scheduledCount}</strong></span> : null}
                           </summary>
                           <table className="mt-2 w-full text-left text-sm">
                             <thead className="text-xs text-slate-500">
                               <tr>
                                 <th className="py-2">{t("publishing.history.columns.page")}</th>
+                                <th className="py-2">{t("publishing.history.scheduledPostCount")}</th>
                                 <th className="py-2">{t("publishing.history.videoCount")}</th>
                                 <th className="py-2">{t("publishing.history.imageCount")}</th>
                                 <th className="py-2">{t("publishing.history.totalCount")}</th>
-                                {(day.date === scheduledStatsWindow.today || day.date === scheduledStatsWindow.tomorrow) ? <th className="py-2">{t("publishing.history.scheduledPostCount")}</th> : null}
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
                               {day.byPage.map((page) => (
                                 <tr key={page.pageId}>
                                   <th scope="row" className="py-2 font-medium text-slate-800">{page.pageName}</th>
+                                  <td className="py-2 font-semibold">{day.date === scheduledStatsWindow.today || day.date === scheduledStatsWindow.tomorrow ? page.scheduledCount : "—"}</td>
                                   <td className="py-2">{page.videoCount}</td>
                                   <td className="py-2">{page.imageCount}</td>
                                   <td className="py-2 font-semibold">{page.total}</td>
-                                  {(day.date === scheduledStatsWindow.today || day.date === scheduledStatsWindow.tomorrow) ? <td className="py-2 font-semibold">{page.scheduledCount}</td> : null}
                                 </tr>
                               ))}
                               {day.byPage.length === 0 && (day.date === scheduledStatsWindow.today || day.date === scheduledStatsWindow.tomorrow) ? (
