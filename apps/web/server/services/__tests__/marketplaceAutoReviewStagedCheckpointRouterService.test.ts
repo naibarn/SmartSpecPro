@@ -41,6 +41,7 @@ import {
   executeStagedAutoReviewBulkGeneration,
   isAutoContinuationSpeakerMappingDeferredForTest,
   stagedSpeakerBindingsChangedForTest,
+  shouldPreserveStagedSpeakerVisualBindingsForTest,
   startStagedAutoReviewBulkGeneration,
   removeStagedTasksInvalidatedByPromptForTest,
   redraftStagedAutoReviewPlan,
@@ -582,6 +583,32 @@ describe("speaker binding detection idempotency", () => {
         shot,
       })
     ).toBe(true);
+  });
+
+  it("preserves a mapping used by the prompt when generation returns no new detection", () => {
+    expect(
+      shouldPreserveStagedSpeakerVisualBindingsForTest({
+        existingBindings: { Aurora: "person-1", Nanny: "person-2" },
+      })
+    ).toBe(true);
+  });
+
+  it("preserves an existing mapping when fresh detections still contain its people", () => {
+    expect(
+      shouldPreserveStagedSpeakerVisualBindingsForTest({
+        existingBindings: { Aurora: "person-1", Nanny: "person-2" },
+        detectedPeople: [{ id: "person-1" }, { id: "person-2" }],
+      })
+    ).toBe(true);
+  });
+
+  it("clears a mapping only when fresh detections no longer contain a mapped person", () => {
+    expect(
+      shouldPreserveStagedSpeakerVisualBindingsForTest({
+        existingBindings: { Aurora: "person-1", Nanny: "person-2" },
+        detectedPeople: [{ id: "person-1" }],
+      })
+    ).toBe(false);
   });
 });
 

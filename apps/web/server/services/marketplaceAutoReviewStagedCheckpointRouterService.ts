@@ -7171,9 +7171,18 @@ function stagedSpeakerBindingsChanged(input: {
   if (!input.nextBindings) {
     return Object.keys(currentBindings).length > 0;
   }
+  const stableBindingsJson = (bindings: Record<string, string>) =>
+    JSON.stringify(
+      Object.fromEntries(
+        Object.entries(bindings).sort(([left], [right]) =>
+          left.localeCompare(right)
+        )
+      )
+    );
   return (
     input.shot.speakerVisualBindingsImageHash !== input.imageArtifactHash ||
-    JSON.stringify(currentBindings) !== JSON.stringify(input.nextBindings) ||
+    stableBindingsJson(currentBindings) !==
+      stableBindingsJson(input.nextBindings) ||
     (input.shot.speakerVisualBindingsMatchType === "auto" &&
       typeof input.nextSourceHash === "string" &&
       input.shot.speakerVisualBindingsSourceHash !== input.nextSourceHash)
@@ -7187,6 +7196,30 @@ export function stagedSpeakerBindingsChangedForTest(input: {
   nextSourceHash?: string | null;
 }) {
   return stagedSpeakerBindingsChanged(input);
+}
+
+function shouldPreserveStagedSpeakerVisualBindings(input: {
+  existingBindings?: Record<string, string>;
+  detectedPeople?: Array<{ id: string }>;
+}) {
+  if (
+    !input.existingBindings ||
+    Object.keys(input.existingBindings).length === 0
+  ) {
+    return false;
+  }
+  if (!Array.isArray(input.detectedPeople)) {
+    return true;
+  }
+  const detectedIds = new Set(input.detectedPeople.map(person => person.id));
+  return Object.values(input.existingBindings).every(id => detectedIds.has(id));
+}
+
+export function shouldPreserveStagedSpeakerVisualBindingsForTest(input: {
+  existingBindings?: Record<string, string>;
+  detectedPeople?: Array<{ id: string }>;
+}) {
+  return shouldPreserveStagedSpeakerVisualBindings(input);
 }
 
 function reportStagedVideoPromptSpeakerBindingGaps(input: {
@@ -8830,8 +8863,7 @@ export async function generateStagedAutoReviewShotPrompt(input: {
         : undefined;
       if (
         hasCompleteGeneratedBindings &&
-        typeof currentShot.imageArtifactHash === "string" &&
-        !existingBindings
+        typeof currentShot.imageArtifactHash === "string"
       ) {
         const speakerReferences = buildStagedShotSpeakerReferences({
           metadata: current as unknown as Record<string, any>,
@@ -8849,7 +8881,13 @@ export async function generateStagedAutoReviewShotPrompt(input: {
             speakerLabels,
           }),
         });
-      } else if (!imagePrompt) {
+      } else if (
+        !imagePrompt &&
+        !shouldPreserveStagedSpeakerVisualBindings({
+          existingBindings,
+          detectedPeople: generated.detectedPeople,
+        })
+      ) {
         delete nextShot.speakerVisualBindings;
         delete nextShot.speakerVisualBindingsImageHash;
         delete nextShot.speakerVisualBindingsMatchType;
