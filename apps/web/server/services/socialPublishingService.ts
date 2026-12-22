@@ -818,10 +818,7 @@ export async function getPublishingHistorySummary(input: {
     AND pc."provider" IN ('meta', 'threads')
     AND p."status" = 'published'
     AND p."publishedAt" IS NOT NULL
-    AND (
-      p."providerPostId" IS NOT NULL
-      OR p."metadata"->'manualPost'->>'method' = 'manual'
-    )
+    AND p."providerPostId" IS NOT NULL
     AND p."metadata"->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')
     ${pageFilter}`;
   const allTimeRows = await db.execute(sql<PublishingHistoryRawCount[]>`
