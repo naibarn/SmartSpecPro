@@ -1547,6 +1547,7 @@ export async function listPublishingCalendarPosts(params: {
   tenantId: string;
   userId: number;
   pageId?: number;
+  autoReviewOnly?: boolean;
   from: Date;
   to: Date;
 }): Promise<SocialPublishingCalendarPost[]> {
@@ -1572,6 +1573,9 @@ export async function listPublishingCalendarPosts(params: {
     isNotNull(socialPosts.scheduledAt),
   ];
   if (params.pageId !== undefined) nativeConditions.push(eq(socialPosts.pageId, params.pageId));
+  if (params.autoReviewOnly) {
+    nativeConditions.push(sql`${socialPosts.metadata}->>'source' IN ('marketplace_auto_review_reels', 'marketplace_auto_review_photo_post')`);
+  }
 
   const nativeRows = await db
     .select({
@@ -1594,7 +1598,7 @@ export async function listPublishingCalendarPosts(params: {
     .orderBy(asc(socialPosts.scheduledAt), asc(socialPosts.id))
     .limit(500);
 
-  const uploadRows = params.pageId === undefined ? await db
+  const uploadRows = params.pageId === undefined && !params.autoReviewOnly ? await db
     .select({
       id: uploadPostJobs.id,
       profileId: uploadPostJobs.profileId,

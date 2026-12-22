@@ -173,6 +173,7 @@ export const socialPublishingRouter = router({
   listCalendarPosts: socialPublishingProcedure
     .input(z.object({
       pageId: z.number().int().positive().optional(),
+      autoReviewOnly: z.boolean().optional(),
       from: z.string().datetime(),
       to: z.string().datetime(),
     }))
@@ -180,6 +181,7 @@ export const socialPublishingRouter = router({
       tenantId: ctx.tenantId,
       userId: ctx.user.id,
       pageId: input.pageId,
+      autoReviewOnly: input.autoReviewOnly,
       from: new Date(input.from),
       to: new Date(input.to),
     })),

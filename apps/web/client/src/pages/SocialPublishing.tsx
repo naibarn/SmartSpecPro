@@ -170,6 +170,7 @@ export default function SocialPublishing() {
   })();
   const scheduledStatsQuery = trpc.socialPublishing.listCalendarPosts.useQuery({
     pageId: historyPageId,
+    autoReviewOnly: true,
     from: scheduledStatsWindow.from,
     to: scheduledStatsWindow.to,
   }, {
