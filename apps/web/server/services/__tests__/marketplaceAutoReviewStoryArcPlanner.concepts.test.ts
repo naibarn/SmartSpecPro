@@ -590,6 +590,30 @@ describe("generateStagedStoryArcPlanWithLLM concepts", () => {
     expect(plan.shots[0]?.storySummary).toBe("Visual 1");
   });
 
+  it("bounds an oversized LLM story summary instead of failing the draft", async () => {
+    mockCallLLMStructured.mockResolvedValueOnce({
+      data: { ...planData, storySummary: "ก".repeat(501) },
+      modelId: "planning-test-model",
+      providerName: "test-provider",
+    } as never);
+
+    const plan = await generateStagedStoryArcPlanWithLLM({
+      runId: "run-oversized-story-summary",
+      userId: 7,
+      tenantId: "tenant-1",
+      model: "planning-test-model",
+      referenceManifestHash: "refs-oversized-story-summary",
+      selectedConcept: concepts[0],
+      product: {
+        productId: "product-1",
+        productName: "Travel bottle",
+        imageUrls: [],
+      },
+    });
+
+    expect(plan.storySummary).toHaveLength(500);
+  });
+
   it("keeps saved concept options when a selected-story redraft omits them", async () => {
     const selectedConcept = concepts[1];
     const storyDraftWithoutConceptOptions = {

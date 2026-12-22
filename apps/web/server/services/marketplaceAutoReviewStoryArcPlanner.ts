@@ -364,8 +364,13 @@ function buildStagedStoryPlanSummary(input: {
     })
     .filter(Boolean)
     .join(" ");
-  const summary = shotSummary || clean(input.selectedConcept?.storySummary);
-  return Array.from(summary).slice(0, 500).join("").trim();
+  const summary = authoredSummary || shotSummary || clean(input.selectedConcept?.storySummary);
+  let boundedSummary = "";
+  for (const character of summary) {
+    if (boundedSummary.length + character.length > 500) break;
+    boundedSummary += character;
+  }
+  return boundedSummary.trimEnd();
 }
 
 export type StagedStoryArcProduct = {
