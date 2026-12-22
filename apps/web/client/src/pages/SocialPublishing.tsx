@@ -290,17 +290,65 @@ export default function SocialPublishing() {
 
   const pages = useMemo<SocialPublishingPageOption[]>(() => pagesQuery.data ?? [], [pagesQuery.data]);
   const historyPages = historyPagesQuery.data ?? [];
-  const scheduledStatsByDay = useMemo(() => {
-    const counts = new Map<string, number>([
-      [scheduledStatsWindow.today, 0],
-      [scheduledStatsWindow.tomorrow, 0],
-    ]);
-    for (const post of scheduledStatsQuery.data ?? []) {
-      const day = localDateValue(new Date(post.scheduledAt));
-      if (counts.has(day)) counts.set(day, (counts.get(day) ?? 0) + 1);
+  const dailyStatsDays = useMemo(() => {
+    type DailyPage = {
+      pageId: number;
+      pageName: string;
+      videoCount: number;
+      imageCount: number;
+      total: number;
+      scheduledCount: number;
+    };
+    type DailyStatsDay = {
+      date: string;
+      videoCount: number;
+      imageCount: number;
+      total: number;
+      scheduledCount: number;
+      byPage: Map<number, DailyPage>;
+    };
+
+    const days = new Map<string, DailyStatsDay>();
+    for (const day of historySummaryQuery.data?.daily ?? []) {
+      days.set(day.date, {
+        date: day.date,
+        videoCount: day.videoCount,
+        imageCount: day.imageCount,
+        total: day.total,
+        scheduledCount: 0,
+        byPage: new Map(day.byPage.map(page => [page.pageId, { ...page, scheduledCount: 0 }] as const)),
+      });
     }
-    return counts;
-  }, [scheduledStatsQuery.data, scheduledStatsWindow]);
+    for (const date of [scheduledStatsWindow.today, scheduledStatsWindow.tomorrow]) {
+      if (!days.has(date)) {
+        days.set(date, { date, videoCount: 0, imageCount: 0, total: 0, scheduledCount: 0, byPage: new Map() });
+      }
+    }
+
+    for (const post of scheduledStatsQuery.data ?? []) {
+      if (post.gateway !== "native" || post.provider !== "meta" || !post.channelId.startsWith("page:")) continue;
+      const pageId = Number(post.channelId.slice("page:".length));
+      if (!Number.isInteger(pageId) || pageId <= 0) continue;
+      const date = localDateValue(new Date(post.scheduledAt));
+      const day = days.get(date);
+      if (!day) continue;
+      const page = day.byPage.get(pageId) ?? {
+        pageId,
+        pageName: post.channelName,
+        videoCount: 0,
+        imageCount: 0,
+        total: 0,
+        scheduledCount: 0,
+      };
+      page.scheduledCount += 1;
+      day.scheduledCount += 1;
+      day.byPage.set(pageId, page);
+    }
+
+    return Array.from(days.values())
+      .sort((left, right) => right.date.localeCompare(left.date))
+      .map(day => ({ ...day, byPage: Array.from(day.byPage.values()).sort((left, right) => left.pageName.localeCompare(right.pageName)) }));
+  }, [historySummaryQuery.data?.daily, scheduledStatsQuery.data, scheduledStatsWindow.today, scheduledStatsWindow.tomorrow]);
 
   useEffect(() => {
     if (selectedPageId !== undefined) return;
@@ -1151,48 +1199,25 @@ export default function SocialPublishing() {
                 </details>
               ) : null}
 
-              <section className="space-y-2" aria-label={t("publishing.history.scheduledStatsTitle")}>
-                <h4 className="text-sm font-semibold text-slate-800">{t("publishing.history.scheduledStatsTitle")}</h4>
-                {scheduledStatsQuery.isLoading ? (
-                  <p className="text-sm text-slate-500">{t("publishing.history.loading")}</p>
-                ) : scheduledStatsQuery.error ? (
-                  <p role="alert" className="text-sm text-rose-700">{t("publishing.history.scheduledStatsUnavailable")}</p>
-                ) : (
-                  <table className="w-full text-left text-sm">
-                    <thead className="text-xs text-slate-500">
-                      <tr>
-                        <th className="py-2">{t("publishing.history.scheduledStatsDate")}</th>
-                        <th className="py-2">{t("publishing.history.scheduledPostCount")}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      <tr>
-                        <th scope="row" className="py-2 font-medium text-slate-800">{scheduledStatsWindow.today} · {t("publishing.history.today")}</th>
-                        <td className="py-2 font-semibold">{scheduledStatsByDay.get(scheduledStatsWindow.today) ?? 0}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row" className="py-2 font-medium text-slate-800">{scheduledStatsWindow.tomorrow} · {t("publishing.history.tomorrow")}</th>
-                        <td className="py-2 font-semibold">{scheduledStatsByDay.get(scheduledStatsWindow.tomorrow) ?? 0}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                )}
-              </section>
-
               <section className="space-y-2" aria-label={t("publishing.history.dailyBreakdown")}>
                 <h4 className="text-sm font-semibold text-slate-800">{t("publishing.history.dailyBreakdown")}</h4>
-                {historySummaryQuery.isLoading ? (
+                {historySummaryQuery.isLoading || scheduledStatsQuery.isLoading ? (
                   <p className="text-sm text-slate-500">{t("publishing.history.loading")}</p>
-                ) : historySummaryQuery.data?.daily.length ? (
+                ) : historySummaryQuery.error || scheduledStatsQuery.error ? (
+                  <p role="alert" className="text-sm text-rose-700">{scheduledStatsQuery.error ? t("publishing.history.scheduledStatsUnavailable") : t("publishing.history.dailyUnavailable")}</p>
+                ) : dailyStatsDays.length ? (
                   <ol className="space-y-2">
-                    {historySummaryQuery.data.daily.map((day) => (
+                    {dailyStatsDays.map((day) => (
                       <li key={day.date}>
                         <details open className="rounded-xl border border-slate-200 bg-white px-3 py-2">
                           <summary className="cursor-pointer text-sm text-slate-700">
                             <time dateTime={day.date} className="font-semibold text-slate-900">{day.date}</time>
+                            {day.date === scheduledStatsWindow.today ? <span className="ml-2">· {t("publishing.history.today")}</span> : null}
+                            {day.date === scheduledStatsWindow.tomorrow ? <span className="ml-2">· {t("publishing.history.tomorrow")}</span> : null}
                             <span className="ml-3">{t("publishing.history.videoCount")}: <strong>{day.videoCount}</strong></span>
                             <span className="ml-3">{t("publishing.history.imageCount")}: <strong>{day.imageCount}</strong></span>
                             <span className="ml-3">{t("publishing.history.totalCount")}: <strong>{day.total}</strong></span>
+                            {(day.date === scheduledStatsWindow.today || day.date === scheduledStatsWindow.tomorrow) ? <span className="ml-3">{t("publishing.history.scheduledPostCount")}: <strong>{day.scheduledCount}</strong></span> : null}
                           </summary>
                           <table className="mt-2 w-full text-left text-sm">
                             <thead className="text-xs text-slate-500">
@@ -1201,6 +1226,7 @@ export default function SocialPublishing() {
                                 <th className="py-2">{t("publishing.history.videoCount")}</th>
                                 <th className="py-2">{t("publishing.history.imageCount")}</th>
                                 <th className="py-2">{t("publishing.history.totalCount")}</th>
+                                {(day.date === scheduledStatsWindow.today || day.date === scheduledStatsWindow.tomorrow) ? <th className="py-2">{t("publishing.history.scheduledPostCount")}</th> : null}
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
@@ -1210,8 +1236,12 @@ export default function SocialPublishing() {
                                   <td className="py-2">{page.videoCount}</td>
                                   <td className="py-2">{page.imageCount}</td>
                                   <td className="py-2 font-semibold">{page.total}</td>
+                                  {(day.date === scheduledStatsWindow.today || day.date === scheduledStatsWindow.tomorrow) ? <td className="py-2 font-semibold">{page.scheduledCount}</td> : null}
                                 </tr>
                               ))}
+                              {day.byPage.length === 0 && (day.date === scheduledStatsWindow.today || day.date === scheduledStatsWindow.tomorrow) ? (
+                                <tr><td colSpan={5} className="py-2 text-slate-500">{t("publishing.history.scheduledPagesEmpty")}</td></tr>
+                              ) : null}
                             </tbody>
                           </table>
                         </details>
