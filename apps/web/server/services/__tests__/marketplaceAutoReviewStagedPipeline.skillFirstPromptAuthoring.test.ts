@@ -465,6 +465,195 @@ describe("marketplace staged pipeline — skill-first prompt authoring restore (
     }
   });
 
+  it("waits for the previous approved image before authoring a wardrobe-continuous shot prompt", async () => {
+    (refreshSequentialShotPromptWithSkillDirect as any).mockImplementation(
+      async (input: { targetShotId: number }) => ({
+        startFrameImagePrompt: skillImagePrompt(input.targetShotId),
+        videoPrompt: "Keep the approved product and character appearance consistent.",
+        degraded: false,
+      })
+    );
+
+    const runId = "run-wardrobe-shot-prompt-order";
+    const basePlan = buildStagedStoryArcPlan({
+      runId,
+      product: {
+        productId: "product-1",
+        productName: "แก้วน้ำตัวอย่าง",
+        description: "สินค้าใช้ทดสอบลำดับภาพต่อเนื่อง",
+        imageUrls: ["https://example.test/product.png"],
+      },
+      referenceManifestHash: "refs-wardrobe-shot-prompt-order",
+    });
+    const castId = "cast-1";
+    const plan = {
+      ...basePlan,
+      cast: [{
+        castId,
+        name: "โสภา",
+        source: "vd_character",
+        role: "host",
+        storyWardrobeContinuity: true,
+        imageIndex: 2,
+      }],
+      shots: basePlan.shots.map(shot => ({
+        ...shot,
+        castInShot: [castId],
+      })),
+    } as typeof basePlan;
+    const approvedStory = buildApprovedStoryCheckpoint(plan);
+    const shots = plan.shots.map(shot => ({
+      shotId: shot.shotId,
+      revision: plan.planRevision,
+      state: "story_awaiting" as const,
+      storySummary: shot.storySummary,
+      dialogue: shot.dialogue,
+      castInShot: [castId],
+      imagePromptHash: null,
+      imageArtifactHash: null,
+      imageArtifactUrl: null,
+      videoPromptHash: null,
+      videoArtifactHash: null,
+    }));
+    const metadata = {
+      imageModel: "google-banana-2",
+      productImageUrls: ["https://example.test/product.png"],
+      customReferenceManifest: [
+        {
+          index: 1,
+          role: "product",
+          label: "product",
+          url: "https://example.test/product.png",
+          active: true,
+        },
+        {
+          index: 2,
+          role: "character",
+          label: "โสภา",
+          characterName: "โสภา",
+          url: "https://example.test/sopha.png",
+          active: true,
+        },
+      ],
+      planningArchitecture: "staged_two_skill_v2" as const,
+      planningArchitectureVersion: 1 as const,
+      sequentialStoryboard: { languagePlan: plan.languagePlan },
+      humanApprovalPolicy: "all_checkpoints_required" as const,
+      planReview: {
+        required: true as const,
+        status: "approved" as const,
+        planRevision: plan.planRevision,
+        approvedRevision: plan.planRevision,
+        redraftCount: 0,
+        lastOperationId: null,
+      },
+      stagedSequentialStoryboard: {
+        storyPlanStatus: "approved" as const,
+        planRevision: plan.planRevision,
+        storyPlanHash: plan.storyPlanHash,
+        referenceManifestHash: plan.referenceManifestHash,
+        shots,
+        reviewCheckpoints: [approvedStory],
+      },
+      stagedPipeline: {
+        plan,
+        planView: buildStagedPlanView(plan),
+        tasks: {},
+        audioPlan: null,
+        finalAssembly: null,
+      },
+    };
+    const initialRun = {
+      id: runId,
+      userId: 42,
+      tenantId: "tenant-1",
+      productId: "product-1",
+      outputMode: "storyboard_images",
+      status: "running",
+      currentStage: "concept_story",
+      stageIndex: 3,
+      resultJson: {},
+      completedAt: null,
+      metadataJson: metadata,
+    };
+    const { db, getRunRow } = makeFakeDb(initialRun);
+    const auth = { userId: 42, tenantId: "tenant-1" };
+    const runtime = {
+      userToken: "test-fixture-token",
+      publicUrl: "https://app.test",
+    };
+
+    await advanceStagedMarketplaceAutoReviewRun({
+      db,
+      run: initialRun as any,
+      auth,
+      runtime,
+    });
+
+    expect(refreshSequentialShotPromptWithSkillDirect).toHaveBeenCalledTimes(1);
+    expect(
+      getRunRow().metadataJson.stagedSequentialStoryboard.shots.find(
+        (shot: any) => shot.shotId === 2
+      )?.imagePrompt
+    ).toBeUndefined();
+
+    const firstShot =
+      getRunRow().metadataJson.stagedSequentialStoryboard.shots.find(
+        (shot: any) => shot.shotId === 1
+      );
+    firstShot.state = "image_result_approved";
+    firstShot.imageArtifactHash = "approved-shot-1-hash";
+    firstShot.imageArtifactUrl = "https://example.test/shot-1-approved.png";
+    const imageResultCheckpoint = buildStagedCheckpoint({
+      checkpointId: `image-result:${runId}:shot-1:r${plan.planRevision}`,
+      kind: "image_result",
+      shotId: 1,
+      revision: plan.planRevision,
+      contentHash: "approved-shot-1-hash",
+      model: "google-banana-2",
+      provider: "media-provider",
+      estimatedCredits: 0,
+      referenceManifestHash: plan.referenceManifestHash,
+    });
+    const approvedImageResult = transitionStagedCheckpoint(imageResultCheckpoint, {
+      type: "approve",
+      expected: {
+        revision: imageResultCheckpoint.revision,
+        contentHash: imageResultCheckpoint.contentHash,
+        model: "google-banana-2",
+        provider: "media-provider",
+        safetyVerdict: "passed",
+        referenceManifestHash: plan.referenceManifestHash,
+        estimatedCredits: 0,
+      },
+      userId: 42,
+      approvedAt: "2026-07-29T00:00:00.000Z",
+    });
+    if (!approvedImageResult.ok) {
+      throw new Error("test setup failed: shot image was not approved");
+    }
+    getRunRow().metadataJson.stagedSequentialStoryboard.reviewCheckpoints.push(
+      approvedImageResult.checkpoint
+    );
+
+    await advanceStagedMarketplaceAutoReviewRun({
+      db,
+      run: getRunRow() as any,
+      auth,
+      runtime,
+    });
+
+    expect(refreshSequentialShotPromptWithSkillDirect).toHaveBeenCalledTimes(2);
+    const shot2Input = (refreshSequentialShotPromptWithSkillDirect as any)
+      .mock.calls[1][0];
+    expect(shot2Input.targetShotId).toBe(2);
+    expect(shot2Input.skillVisionUrls).toContain(
+      "https://example.test/shot-1-approved.png"
+    );
+    expect(shot2Input.userInstruction).toContain("same outfit");
+    expect(shot2Input.userInstruction).toContain("@Image3");
+  });
+
   it("resumes after a worker interruption without losing or regenerating prompts already persisted", async () => {
     const runId = "run-p2-worker-resume";
     const plan = buildStagedStoryArcPlan({

@@ -2048,6 +2048,63 @@ export async function initializeStagedMarketplaceAutoReviewRun(params: {
   return next;
 }
 
+function hasUnresolvedWardrobeReference(params: {
+  metadata: StagedSequentialStoryboardMetadataV1 & Record<string, any>;
+  plan: StagedStoryArcPlan;
+  shotId: number;
+}): boolean {
+  const wardrobeCastIds = new Set(
+    (params.plan.cast ?? [])
+      .filter(member => member.storyWardrobeContinuity === true)
+      .map(member => member.castId)
+  );
+  if (wardrobeCastIds.size === 0) return false;
+
+  const currentSelection = resolveShotCastSelectionFromMetadata({
+    metadata: params.metadata,
+    plan: params.plan,
+    shotId: params.shotId,
+  });
+  const currentWardrobeCastIds = currentSelection.castInShot.filter(castId =>
+    wardrobeCastIds.has(castId)
+  );
+  if (currentWardrobeCastIds.length === 0) return false;
+
+  const previousAppearance = [...params.plan.shots]
+    .filter(candidate => candidate.shotId < params.shotId)
+    .sort((left, right) => right.shotId - left.shotId)
+    .find(candidate => {
+      const previousSelection = resolveShotCastSelectionFromMetadata({
+        metadata: params.metadata,
+        plan: params.plan,
+        shotId: candidate.shotId,
+      });
+      return previousSelection.castInShot.some(castId =>
+        currentWardrobeCastIds.includes(castId)
+      );
+    });
+  if (!previousAppearance) return false;
+
+  const previousShotState = params.metadata.stagedSequentialStoryboard.shots.find(
+    item => item.shotId === previousAppearance.shotId
+  );
+  const previousImageCheckpoint = checkpointFor(
+    params.metadata,
+    "image_result",
+    previousAppearance.shotId
+  );
+  const previousImageUrl = text(previousShotState?.imageArtifactUrl);
+  return !(
+    previousImageUrl &&
+    (/^https?:\/\//i.test(previousImageUrl) ||
+      /^\/(?:api\/|uploads\/|storage\/|media\/|assets\/|library\/|renders\/)/i.test(
+        previousImageUrl
+      )) &&
+    previousImageCheckpoint?.state === "approved" &&
+    previousImageCheckpoint.approvedHash === previousImageCheckpoint.contentHash
+  );
+}
+
 async function compileImagePromptCheckpoints(params: {
   db: Db;
   run: MarketplaceAutoReviewRun;
@@ -2074,6 +2131,19 @@ async function compileImagePromptCheckpoints(params: {
       shotState?.state !== "story_awaiting" &&
       text(shotState?.imagePrompt) &&
       existingPrompt
+    ) {
+      continue;
+    }
+    // A wardrobe-continuous shot must be authored only after the most recent
+    // prior appearance has an approved image. That lets the skill receive
+    // the previous frame as a real visual reference instead of guessing from
+    // the character portrait. Other shots keep the existing prompt path.
+    if (
+      hasUnresolvedWardrobeReference({
+        metadata: next,
+        plan: params.plan,
+        shotId: shot.shotId,
+      })
     ) {
       continue;
     }
@@ -3433,7 +3503,11 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
     return (
       !checkpointFor(metadata, "image_prompt", shot.shotId) ||
       !String(shotState?.imagePrompt ?? "").trim()
-    );
+    ) && !hasUnresolvedWardrobeReference({
+      metadata,
+      plan,
+      shotId: shot.shotId,
+    });
   });
   if (
     !params.reconcileOnly &&
@@ -3500,6 +3574,19 @@ export async function advanceStagedMarketplaceAutoReviewRun(params: {
       // Each shot advances at most one step per pass (dispatch, reconcile,
       // or auto-approve) — move on to the next shot instead of aborting the
       // whole pass, so siblings aren't serialized behind this one.
+      continue;
+    }
+    // Existing runs may already have a prompt authored before this ordering
+    // was enforced. Hold image dispatch until the prior opted-in cast
+    // appearance is available; handleImageProvider then attaches that frame
+    // to the actual image request too.
+    if (
+      hasUnresolvedWardrobeReference({
+        metadata,
+        plan,
+        shotId: shot.shotId,
+      })
+    ) {
       continue;
     }
     const shotState = metadata.stagedSequentialStoryboard.shots.find(
