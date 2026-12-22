@@ -225,6 +225,14 @@ describe("Marketplace video prompt generation with real completeness validation"
     expect(result.prompt.match(/Yes, the coffee is ready\./g)).toHaveLength(1);
   });
 
+  it("returns the validated speaker map as structured data alongside the prompt", async () => {
+    const result = await generateMarketplaceAutoReviewVideoPrompt(request);
+    expect(result.speakerVisualBindings).toEqual({
+      Mali: "person-1",
+      Ton: "person-2",
+    });
+  });
+
   it("binds unlabeled solo narration to the adult lead when a child is also in the frame", async () => {
     const narration = "ผมเดินข้างลูกขณะที่เธอฝึกใช้รถด้วยตัวเอง";
     const original = dependencies.framePeople;
@@ -389,6 +397,7 @@ describe("Marketplace video prompt generation with real completeness validation"
       expect(result.prompt).toContain(
         "SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW"
       );
+      expect(result.speakerVisualBindings).toBeUndefined();
     } finally {
       dependencies.people = priorPeople;
       dependencies.framePeople = priorAnalysis;

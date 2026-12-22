@@ -1293,7 +1293,12 @@ function buildAuthoritativeSpeakerSections(input: {
     bySpeaker.set(speakerKey, { person, cue, voiceProfile });
     return { ...turn, person, cue, voiceProfile };
   });
-  return renderMarketplaceVideoSpeakerSections(bindings);
+  return {
+    sections: renderMarketplaceVideoSpeakerSections(bindings),
+    speakerVisualBindings: Object.fromEntries(
+      bindings.map(binding => [binding.speaker, binding.person.id])
+    ),
+  };
 }
 
 export function composeMarketplaceAutoReviewVideoPrompt(input: {
@@ -1518,6 +1523,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
 ): Promise<{
   prompt: string;
   detectedPeople: VerticalDramaDetectedShotPerson[];
+  speakerVisualBindings?: Record<string, string>;
   model: string;
   provider: string;
   estimatedCredits: number;
@@ -1759,16 +1765,20 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
   }));
   const buildSpeakerSections = (data: typeof generated.data) => {
     if (dialogueResolution.offCameraVoiceover) {
-      return [
-        buildOffCameraVoiceoverSections(approvedTurns),
-        minorSpeechSafetyLock(input.cast, true),
-      ].filter(Boolean).join("\n\n");
+      return {
+        sections: [
+          buildOffCameraVoiceoverSections(approvedTurns),
+          minorSpeechSafetyLock(input.cast, true),
+        ].filter(Boolean).join("\n\n"),
+      };
     }
     const deferredSpeakerSections = () =>
-      [
-        buildUnresolvedSpeakerSections(approvedTurns, input.cast),
-        minorSpeechSafetyLock(input.cast),
-      ].filter(Boolean).join("\n\n");
+      ({
+        sections: [
+          buildUnresolvedSpeakerSections(approvedTurns, input.cast),
+          minorSpeechSafetyLock(input.cast),
+        ].filter(Boolean).join("\n\n"),
+      });
     const positionSource = data.frame_analysis?.position_source
       ?.trim()
       .toLowerCase();
@@ -1786,7 +1796,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
       );
     }
     try {
-      const sections = buildAuthoritativeSpeakerSections({
+      const authoritative = buildAuthoritativeSpeakerSections({
         shotId: input.shotId,
         dialogue: approvedTurns,
         detectedPeople,
@@ -1796,7 +1806,10 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
         cast: input.cast,
       });
       const minorLock = minorSpeechSafetyLock(input.cast);
-      return [sections, minorLock].filter(Boolean).join("\n\n");
+      return {
+        sections: [authoritative.sections, minorLock].filter(Boolean).join("\n\n"),
+        speakerVisualBindings: authoritative.speakerVisualBindings,
+      };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const unresolvedMatch =
@@ -1808,7 +1821,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
       throw error;
     }
   };
-  let speakerSections: string;
+  let speakerSections: ReturnType<typeof buildSpeakerSections>;
   try {
     speakerSections = buildSpeakerSections(generated.data);
   } catch (error) {
@@ -1889,10 +1902,12 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
       if (!input.allowUnresolvedSpeakerVisualMapping || !unresolvedSpeakerMatch) {
         throw repairError;
       }
-      speakerSections = [
-        buildUnresolvedSpeakerSections(approvedTurns, input.cast),
-        minorSpeechSafetyLock(input.cast),
-      ].filter(Boolean).join("\n\n");
+      speakerSections = {
+        sections: [
+          buildUnresolvedSpeakerSections(approvedTurns, input.cast),
+          minorSpeechSafetyLock(input.cast),
+        ].filter(Boolean).join("\n\n"),
+      };
     }
   }
   const skillPrompt = generated.data.prompt.trim();
@@ -1904,7 +1919,7 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
     cameraMotion: cameraCue(skillPrompt) ? skillPrompt : cameraMotion,
     durationSeconds: safeShot.durationSeconds,
     promptLanguage: input.promptLanguage ?? "en",
-    speakerSections,
+    speakerSections: speakerSections.sections,
     approvedShotAction: marketplaceApprovedShotAction(safeShot),
   });
   if (
@@ -1917,7 +1932,9 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
       allowUnresolvedSpeakerVisualMapping:
         dialogueResolution.offCameraVoiceover ||
         (input.allowUnresolvedSpeakerVisualMapping === true &&
-          speakerSections.includes("SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW")),
+          speakerSections.sections.includes(
+            "SPEAKER VISUAL MAP FOR THIS SHOT: PENDING USER REVIEW"
+          )),
     })
   ) {
     const detectedPersonIds = detectedPeople.map(person => person.id);
@@ -1975,6 +1992,9 @@ export async function generateMarketplaceAutoReviewVideoPrompt(
   return {
     prompt,
     detectedPeople,
+    ...(speakerSections.speakerVisualBindings
+      ? { speakerVisualBindings: speakerSections.speakerVisualBindings }
+      : {}),
     model: videoPromptModel.modelId,
     provider: generated.providerName,
     estimatedCredits: detectionCredits + promptCredits,

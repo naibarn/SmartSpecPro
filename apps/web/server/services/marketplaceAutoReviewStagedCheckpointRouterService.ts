@@ -7814,6 +7814,7 @@ async function generateCompleteStagedShotPrompt(input: {
     confidence: number;
     boundingBox: { x: number; y: number; width: number; height: number };
   }>;
+  speakerVisualBindings?: Record<string, string>;
 }> {
   const plan = record(record(input.metadata).stagedPipeline).plan as
     StagedStoryArcPlan | undefined;
@@ -8110,6 +8111,9 @@ async function generateCompleteStagedShotPrompt(input: {
     skillRuns: generated.skillRuns,
     source: "skill",
     detectedPeople: generated.detectedPeople,
+    ...(generated.speakerVisualBindings
+      ? { speakerVisualBindings: generated.speakerVisualBindings }
+      : {}),
   };
 }
 
@@ -8647,6 +8651,9 @@ export async function generateStagedAutoReviewShotPrompt(input: {
       }
       const revision = currentShot.revision + 1;
       const imagePrompt = input.stage === "image";
+      const currentPlan = record(
+        record((current as any).stagedPipeline).plan
+      ) as unknown as StagedStoryArcPlan;
       const contentHash = imagePrompt
         ? buildStagedImagePromptContentHash({
             revision,
@@ -8717,6 +8724,68 @@ export async function generateStagedAutoReviewShotPrompt(input: {
               state: "video_prompt_awaiting",
             }),
       };
+      const generatedBindings = !imagePrompt
+        ? record(generated.speakerVisualBindings) as Record<string, string>
+        : {};
+      const detectedPersonIds = new Set(
+        (generated.detectedPeople ?? []).map(person => person.id)
+      );
+      const safeDialogue = removeStagedMinorDialogueLines(
+        String(currentShot.dialogue ?? ""),
+        currentPlan.cast
+      );
+      const speakerLabels = getStagedDialogueSpeakerLabels(
+        safeDialogue,
+        currentPlan.cast,
+        stagedShotCastInShot(currentShot as Record<string, any>, currentPlan)
+      );
+      const hasCompleteGeneratedBindings =
+        !imagePrompt &&
+        typeof currentShot.imageArtifactHash === "string" &&
+        Boolean(currentShot.imageArtifactHash) &&
+        speakerLabels.length > 0 &&
+        Object.keys(generatedBindings).length === speakerLabels.length &&
+        speakerLabels.every(
+          speaker =>
+            typeof generatedBindings[speaker] === "string" &&
+            detectedPersonIds.has(generatedBindings[speaker])
+        ) &&
+        new Set(Object.values(generatedBindings)).size === speakerLabels.length;
+      const existingBindings = !imagePrompt
+        ? readCurrentStagedSpeakerVisualBindings({
+            shot: currentShot as Record<string, any>,
+            metadata: current as unknown as Record<string, any>,
+            plan: currentPlan,
+            shotId: input.shotId,
+          })
+        : undefined;
+      if (
+        hasCompleteGeneratedBindings &&
+        typeof currentShot.imageArtifactHash === "string" &&
+        !existingBindings
+      ) {
+        const speakerReferences = buildStagedShotSpeakerReferences({
+          metadata: current as unknown as Record<string, any>,
+          plan: currentPlan,
+          shotId: input.shotId,
+        });
+        Object.assign(nextShot, {
+          speakerVisualBindings: generatedBindings,
+          speakerVisualBindingsImageHash: currentShot.imageArtifactHash,
+          speakerVisualBindingsMatchType: "auto",
+          speakerVisualBindingsSourceHash: buildStagedSpeakerBindingsSourceHash({
+            imageArtifactHash: currentShot.imageArtifactHash,
+            dialogue: safeDialogue,
+            speakerReferences,
+            speakerLabels,
+          }),
+        });
+      } else if (!imagePrompt) {
+        delete nextShot.speakerVisualBindings;
+        delete nextShot.speakerVisualBindingsImageHash;
+        delete nextShot.speakerVisualBindingsMatchType;
+        delete nextShot.speakerVisualBindingsSourceHash;
+      }
       const nextShots = current.stagedSequentialStoryboard.shots.map(item =>
         item.shotId === input.shotId ? nextShot : item
       );
@@ -8760,6 +8829,9 @@ export async function generateStagedAutoReviewShotPrompt(input: {
                       detectedPeople: generated.detectedPeople,
                       sourceImageHash: currentShot.imageArtifactHash,
                     }
+                  : {}),
+                ...(hasCompleteGeneratedBindings
+                  ? { speakerVisualBindings: generatedBindings }
                   : {}),
               },
             },
