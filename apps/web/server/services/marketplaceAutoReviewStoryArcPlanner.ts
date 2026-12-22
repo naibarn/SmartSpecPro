@@ -354,8 +354,6 @@ function buildStagedStoryPlanSummary(input: {
   }>;
 }): string {
   const authoredSummary = clean(input.summary);
-  if (authoredSummary) return authoredSummary;
-
   const shotSummary = input.shots
     .map((shot, index) => {
       const title = clean(shot.title) || `Shot ${index + 1}`;
