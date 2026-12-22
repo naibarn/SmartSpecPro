@@ -56,6 +56,7 @@ import {
   hasMarketplaceAutoReviewExecutionSlot,
   MARKETPLACE_AUTO_REVIEW_WORKER_JOB_TYPE,
 } from "./marketplaceAutoReviewQueuePolicy";
+import { MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE } from "./marketplaceAutoReviewReelsJobContract";
 
 const DEFAULT_LEASE_DURATION_MS: Record<string, number> = {
   short: 90_000,
@@ -7561,9 +7562,18 @@ export function createJobControlPlane(
         // durable authorization hold until the bound grant/budget is released.
         if (isSpec224AuthorizationHold)
           return { outcome: "ignored" as const, jobType: undefined };
-        const marketplaceJob =
-          job.jobType === MARKETPLACE_AUTO_REVIEW_WORKER_JOB_TYPE;
-        if (marketplaceJob && !job.startedAt && ["queued", "leased"].includes(job.status))
+        // Queue wait is not execution time. Both the Auto Review pipeline and
+        // its Reel publication jobs use durable queues, so their deadline must
+        // begin only after a worker starts the job. Otherwise a busy queue can
+        // expire a Reel before Meta upload has even begun.
+        const deadlineStartsAtExecution =
+          job.jobType === MARKETPLACE_AUTO_REVIEW_WORKER_JOB_TYPE ||
+          job.jobType === MARKETPLACE_AUTO_REVIEW_REELS_JOB_TYPE;
+        if (
+          deadlineStartsAtExecution &&
+          !job.startedAt &&
+          ["queued", "leased"].includes(job.status)
+        )
           return { outcome: "ignored" as const, jobType: undefined };
         // A scheduled job has no execution budget to expire until a worker
         // starts it; otherwise long-dated posts expire while still queued.
@@ -7585,7 +7595,7 @@ export function createJobControlPlane(
           retryPolicy: policy as { deadlineMs?: number; deadlineMode?: "adaptive" | "fixed" },
           timeoutSeconds: job.timeoutSeconds, createdAt: job.createdAt, attempt: job.attempt,
         });
-        const deadlineAnchor = marketplaceJob
+        const deadlineAnchor = deadlineStartsAtExecution
           ? job.startedAt ?? job.createdAt
           : job.jobType === "external_agent_task" && spec224Run && spec224Projection
             ? job.scheduledAt ?? job.createdAt

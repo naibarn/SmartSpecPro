@@ -2956,6 +2956,38 @@ describe("job control plane", () => {
     )).resolves.toBe("expired");
   });
 
+  it("keeps an unstarted Reel publication queued until a worker starts it", async () => {
+    const state = makeRepository();
+    const controlPlane = createJobControlPlane(state.repository);
+    const { jobId } = await controlPlane.create({
+      ...definition,
+      jobType: "social.facebook.reels.publish",
+      input: { postId: 42, runId: "review-a", intentHash: "intent-a" },
+    });
+    const job = state.jobs.get(jobId);
+    const now = new Date();
+    job.createdAt = new Date(now.getTime() - 48 * 60 * 60_000);
+
+    await expect(controlPlane.expireDeadline(jobId, now)).resolves.toBe(
+      "ignored"
+    );
+    expect(job.status).toBe("queued");
+    expect(job.startedAt).toBeFalsy();
+
+    const lease = await controlPlane.claim({
+      jobId,
+      runnerId: "runner-1",
+      adapter: "postgres-pull",
+    });
+    await controlPlane.start(lease!);
+    await expect(
+      controlPlane.expireDeadline(
+        jobId,
+        new Date(now.getTime() + 48 * 60 * 60_000)
+      )
+    ).resolves.toBe("expired");
+  });
+
   it("leaves legacy jobs with 24-hour deadlines unchanged during rollout", async () => {
     const state = makeRepository();
     const controlPlane = createJobControlPlane(state.repository);
