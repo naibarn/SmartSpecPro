@@ -2940,7 +2940,7 @@ export const marketplaceCaptureRouter = router({
               ]),
               z.object({
                 headline: z.string().trim().max(160),
-                supporting: z.string().trim().max(240),
+                supporting: z.string().trim().max(500),
                 points: z.array(z.string().trim().max(180)).max(3),
                 cta: z.string().trim().max(120),
               }).strict()

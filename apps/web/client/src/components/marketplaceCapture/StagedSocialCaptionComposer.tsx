@@ -343,6 +343,8 @@ export function StagedSocialCaptionComposer(props: {
           setActionError(
             message.includes("INSUFFICIENT_CREDITS")
               ? "เครดิตไม่เพียงพอสำหรับสร้างภาพโพสต์"
+              : message.includes("too_big")
+                ? "ข้อความบนภาพยาวเกินขีดจำกัด กรุณาย่อข้อความแล้วลองอีกครั้ง"
               : message.includes("MODEL_UNAVAILABLE") ||
                   message.includes("ASPECT_RATIO_UNSUPPORTED")
                 ? "โมเดลภาพนี้ไม่พร้อมใช้กับอัตราส่วนที่เลือก กรุณาเลือกโมเดลหรืออัตราส่วนใหม่"
@@ -1012,9 +1014,13 @@ export function StagedSocialCaptionComposer(props: {
                 })}
               </Grid>
             ) : null}
-            {activePostImageJob ? (
+            {postImagesMutation.isPending ? (
               <Text type="supporting" color="secondary">
-                กำลังสร้างภาพโพสต์ — แต่ละภาพจะแสดงทันทีเมื่อสร้างและบันทึกสำเร็จ
+                กำลังตรวจข้อมูลและส่งคำสั่งสร้างภาพโพสต์…
+              </Text>
+            ) : activePostImageJob ? (
+              <Text type="supporting" color="secondary">
+                ส่งงานแล้ว — Worker กำลังสร้างภาพโพสต์ ภาพจะแสดงเมื่อสร้างและบันทึกสำเร็จ
               </Text>
             ) : null}
             {postImages ? (
@@ -1137,7 +1143,7 @@ export function StagedSocialCaptionComposer(props: {
                                 updateAdCopy(current => ({ ...current, supporting: value }))
                               }
                               rows={2}
-                              maxLength={240}
+                              maxLength={500}
                               width="100%"
                             />
                             {adCopy.points.map((point, index) => (
