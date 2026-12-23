@@ -25039,6 +25039,47 @@ export async function deleteMarketplaceAutoReviewRun(
   return { runId, deleted: true as const, previousStatus: run.status };
 }
 
+/**
+ * PostgreSQL JSON rejects lone UTF-16 surrogates, while JSON.stringify emits
+ * them as `\\uXXXX`. Marketplace text can contain malformed UTF-16 from copied
+ * product descriptions, so repair only unpaired code units at the persistence
+ * boundary and preserve valid surrogate pairs unchanged.
+ */
+function normalizeJsonUnicodeSurrogates(value: unknown): unknown {
+  if (typeof value === "string") {
+    let normalized = "";
+    for (let index = 0; index < value.length; index += 1) {
+      const code = value.charCodeAt(index);
+      if (code >= 0xd800 && code <= 0xdbff) {
+        const next = value.charCodeAt(index + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          normalized += value[index] + value[index + 1];
+          index += 1;
+        } else {
+          normalized += "\uFFFD";
+        }
+      } else if (code >= 0xdc00 && code <= 0xdfff) {
+        normalized += "\uFFFD";
+      } else {
+        normalized += value[index];
+      }
+    }
+    return normalized;
+  }
+  if (Array.isArray(value)) {
+    return value.map(normalizeJsonUnicodeSurrogates);
+  }
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [
+        normalizeJsonUnicodeSurrogates(key) as string,
+        normalizeJsonUnicodeSurrogates(child),
+      ])
+    );
+  }
+  return value;
+}
+
 export async function startMarketplaceAutoReviewRun(
   input: MarketplaceAutoReviewStartInput,
   auth: AuthContext,
@@ -25371,7 +25412,8 @@ export async function startMarketplaceAutoReviewRun(
     currentPlan: AutoReviewPlan,
     planningMetadata: Record<string, unknown>
   ) =>
-    withUpdatedCreditSummary({
+    withUpdatedCreditSummary(
+      normalizeJsonUnicodeSurrogates({
       schemaVersion: AUTO_REVIEW_SCHEMA_VERSION,
       ...metadata,
       ...(planningArchitecture
@@ -25534,7 +25576,8 @@ export async function startMarketplaceAutoReviewRun(
             },
           }
         : {}),
-    });
+      }) as RunMetadata
+    );
   const productPreflightEvidence = Array.isArray(
     feature117Metadata.stageCompletionEvidence
   )
