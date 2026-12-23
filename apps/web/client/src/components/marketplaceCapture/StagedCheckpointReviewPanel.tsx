@@ -3066,19 +3066,47 @@ export function StagedCheckpointReviewPanel(props: {
             autoContinuationOperationMatchesStage(job)
         )
       : null;
+  const autoContinuationPendingProviderShots = autoContinuation
+    ? autoContinuationShots.filter(shot => {
+        const taskStatus =
+          autoContinuation.stage === "images"
+            ? shot.imageTaskStatus
+            : autoContinuation.stage === "video_generation"
+              ? shot.videoTaskStatus
+              : null;
+        const hasArtifact =
+          autoContinuation.stage === "images"
+            ? Boolean(shot.imageArtifactHash && shot.imageArtifactUrl)
+            : autoContinuation.stage === "video_generation"
+              ? Boolean(shot.videoArtifactHash && shot.videoArtifactUrl)
+              : false;
+        return (
+          !hasArtifact &&
+          ["submitted", "pending", "processing", "waiting_provider"].includes(
+            String(taskStatus ?? "")
+              .trim()
+              .toLowerCase()
+          )
+        );
+      })
+    : [];
+  const autoContinuationWaitingForProvider =
+    autoContinuation?.status === "running" &&
+    autoContinuationPendingProviderShots.length > 0;
   const autoContinuationHasActiveWorkerOperation =
     props.state?.workerOperations?.some(job =>
       activeWorkerStatuses.includes(job.status)
     ) === true;
   const autoContinuationStalled = Boolean(
     autoContinuation &&
-      autoContinuation.status === "running" &&
-      !autoContinuationWaiting &&
-      !autoContinuationHasActiveWorkerOperation &&
-      isMarketplaceAutoContinuationStale({
-        status: autoContinuation.status,
-        updatedAt: autoContinuation.updatedAt,
-      })
+    autoContinuation.status === "running" &&
+    !autoContinuationWaiting &&
+    !autoContinuationWaitingForProvider &&
+    !autoContinuationHasActiveWorkerOperation &&
+    isMarketplaceAutoContinuationStale({
+      status: autoContinuation.status,
+      updatedAt: autoContinuation.updatedAt,
+    })
   );
   const autoContinuationStopped =
     autoContinuation?.status === "paused_error" || autoContinuationStalled;
@@ -3095,15 +3123,17 @@ export function StagedCheckpointReviewPanel(props: {
   const autoContinuationWorkerStatusLabel = autoContinuationWaiting
     ? "รออนุมัติภาพอ้างอิงก่อนสร้างช็อตถัดไป"
     : autoContinuationWorkerOperation
-    ? autoContinuationWorkerOperation.status === "queued" ||
-      autoContinuationWorkerOperation.status === "pending"
-      ? "รอคิวงานใน Worker"
-      : autoContinuationWorkerOperation.status === "waiting_external"
-        ? "รอผลจากผู้ให้บริการ"
-        : "กำลังประมวลผลใน Worker"
-    : autoContinuationFailedWorkerOperation
-      ? "งานล่าสุดในขั้นตอนนี้ไม่สำเร็จ · ระบบกำลังตรวจเหตุและอัปเดตสถานะ"
-      : "กำลังตรวจผลและจัดคิวขั้นตอนถัดไป";
+      ? autoContinuationWorkerOperation.status === "queued" ||
+        autoContinuationWorkerOperation.status === "pending"
+        ? "รอคิวงานใน Worker"
+        : autoContinuationWorkerOperation.status === "waiting_external"
+          ? "รอผลจากผู้ให้บริการ"
+          : "กำลังประมวลผลใน Worker"
+      : autoContinuationWaitingForProvider
+        ? `รอผลจากผู้ให้บริการ ${autoContinuationPendingProviderShots.length} ช็อต · ระบบตรวจสถานะให้อัตโนมัติ`
+        : autoContinuationFailedWorkerOperation
+          ? "งานล่าสุดในขั้นตอนนี้ไม่สำเร็จ · ระบบกำลังตรวจเหตุและอัปเดตสถานะ"
+          : "กำลังตรวจผลและจัดคิวขั้นตอนถัดไป";
   const autoContinuationUpdatedAt =
     autoContinuation?.failedAt ?? autoContinuation?.updatedAt;
   const autoContinuationUpdatedAtLabel = autoContinuationUpdatedAt
