@@ -3883,6 +3883,43 @@ export async function generateStagedAutoReviewSocialPostImages(input: {
           updatedAt: new Date().toISOString(),
         },
       };
+      let nextPhotoCaptions = socialCaption.photoCaptions;
+      if (
+        imageSet === "social_post" &&
+        patch.status === "completed" &&
+        typeof patch.imageStorageKey === "string" &&
+        patch.imageStorageKey !== record(currentVariants[variant]).imageStorageKey
+      ) {
+        const photoCaptions = record(socialCaption.photoCaptions);
+        const photoVariants = record(photoCaptions.variants);
+        const oldCaption = record(photoVariants[variant]);
+        if (oldCaption.status === "completed") {
+          nextPhotoCaptions = {
+            ...photoCaptions,
+            status: "partial",
+            updatedAt: new Date().toISOString(),
+            variants: {
+              ...photoVariants,
+              [variant]: {
+                ...oldCaption,
+                status: "pending",
+                caption: "",
+                hashtags: [],
+                requestHash: null,
+                requestIdempotencyKey: null,
+                generatedAt: null,
+              },
+            },
+          };
+        }
+      }
+      const nextSocialCaption = {
+        ...socialCaption,
+        [imageKey]: { ...currentImages, variants: nextVariants },
+        ...(nextPhotoCaptions !== socialCaption.photoCaptions
+          ? { photoCaptions: nextPhotoCaptions }
+          : {}),
+      };
       const statuses = STAGED_SOCIAL_IMAGE_VARIANTS.map(item =>
         stagedTextOrEmpty(record(nextVariants[item]).status)
       );
