@@ -70,7 +70,8 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
     expect(screen.getByText(/โหมดเนื้อหากำหนดแนวทางการเล่า/)).toBeTruthy();
     expect(contentMode.querySelector('option[value="product_review"]')?.textContent).toContain("Product Review");
     expect(contentMode.querySelector('option[value="product_inspired"]')?.textContent).toContain("Product-Inspired");
-    expect(contentMode.querySelector('option[value="visual_entertainment"]')?.textContent).toContain("Visual Entertainment");
+    expect(contentMode.querySelector('option[value="visual_entertainment"]')?.textContent).toContain("บันเทิงด้วยภาพ");
+    expect(contentMode.querySelector('option[value="product_showcase"]')?.textContent).toContain("Product Showcase");
     fireEvent.change(contentMode, { target: { value: "product_inspired" } });
     expect(onContentModeChange).toHaveBeenCalledWith("product_inspired");
     expect(onConfigChange).not.toHaveBeenCalled();
@@ -93,7 +94,7 @@ describe("MarketplaceAutoReviewEmotionalDirectionControls", () => {
         onConfigChange={onConfigChange}
       />,
     );
-    expect(screen.getByText(/สร้างคลิปสั้นที่ดึงดูดด้วยเหตุการณ์/)).toBeTruthy();
+    expect(screen.getByText(/สร้างเรื่องสั้นจากตัวละครและเหตุการณ์/)).toBeTruthy();
   });
 
   it("offers Tips & Knowledge settings and keeps the idea count fixed at three", () => {

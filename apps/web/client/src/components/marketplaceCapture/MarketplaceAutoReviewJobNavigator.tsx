@@ -115,6 +115,8 @@ function runContentModePresentation(run: MarketplaceAutoReviewJobSummary): {
       return { mode, label: "Visual Entertainment", color: "cyan" };
     case "documentary_visual_explainer":
       return { mode, label: "Documentary & Visual Explainer", color: "green" };
+    case "product_showcase":
+      return { mode, label: "Product Showcase", color: "purple" };
     default:
       return { mode, label: "โหมดรีวิวสินค้า", color: "purple" };
   }

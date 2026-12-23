@@ -53,6 +53,7 @@ const CONTENT_MODE_LABELS: Record<MarketplaceAutoReviewContentMode, string> = {
   tips_knowledge_commerce: "Tips & Knowledge",
   visual_entertainment: "Visual Entertainment",
   documentary_visual_explainer: "Documentary & Visual Explainer",
+  product_showcase: "Product Showcase",
 };
 
 export default function MarketplaceAutoReviewJobsPage({

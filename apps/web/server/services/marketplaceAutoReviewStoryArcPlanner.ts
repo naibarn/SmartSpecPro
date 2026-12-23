@@ -64,6 +64,47 @@ function clean(value: string | null | undefined): string {
   return value?.trim() ?? "";
 }
 
+export function resolveMarketplaceAutoReviewProductShowcaseProfile(input: {
+  productName: string;
+  description: string;
+  specs: unknown;
+}): string {
+  let specsText = "";
+  try {
+    specsText = typeof input.specs === "string"
+      ? input.specs
+      : JSON.stringify(input.specs ?? "") ?? "";
+  } catch {
+    specsText = "";
+  }
+  const productText = [input.productName, input.description, specsText]
+    .join(" ")
+    .normalize("NFKC")
+    .toLowerCase();
+  if (/ประกอบ|ชิ้นส่วน|แยกชิ้น|น็อกดาวน์|น็อคดาวน์|บ้านสำเร็จรูป|ชุดประกอบเครื่องยนต์|ชิ้นส่วนเครื่องยนต์|exploded view|assembly|assembling|assembled|knockdown|flat[ -]?pack|modular kit|engine.{0,24}(assembly|kit|parts|components)|(?:assembly|kit|parts|components).{0,24}engine|motor.{0,24}(assembly|kit|parts|components)|(?:assembly|kit|parts|components).{0,24}motor/.test(productText)) {
+    return "PRODUCT ASSEMBLY & COMPONENT PROFILE: Treat the supplied product as a faithful parts-to-whole story. Start with a striking view of the finished product or a precise exploded arrangement of its real major components; then reveal only identifiable supplied parts, their orientation and connection points, a small number of meaningful assembly stages, and the completed product in its intended context. Keep part count, shape, color, scale, fasteners, and relative positions consistent across every stage; parts must not appear, disappear, duplicate, or change between frames. Use exploded/isometric/orthographic views only when they clarify the real assembly, keep parts aligned to their correct locations, and avoid invented labels or callouts. For modular homes or knockdown structures, show the supplied panels/frame/modules progressing into the final structure; for engines or machinery, show only supported components and connection relationships. Do not invent assembly instructions, tools, hidden mechanisms, materials, or safety steps. If references do not establish exact construction, use a truthful finished-product showcase and do not fabricate a teardown or build sequence.";
+  }
+  if (/รถยนต์|รถไฟฟ้า|รถสปอร์ต|รถหรู|automobile|\bcar\b|\bvehicle\b|\bauto\b/.test(productText)) {
+    return "VEHICLE PROFILE: Show the complete vehicle as the hero first, then use purposeful exterior silhouette, paint/reflection, wheel, cabin, dashboard, seat, and control details. Keep any driving shot safe and grounded in supplied references; do not invent trims, controls, performance, or features.";
+  }
+  if (/แหวน|สร้อย|จี้|เครื่องประดับ|อัญมณี|เพชร|ring|necklace|jewelry|jewellery|gemstone|diamond|jewelry pendant|pendant necklace/.test(productText)) {
+    return "JEWELRY PROFILE: Use elegant macro and close detail views of the exact piece, its setting, finish, silhouette, and real material/color details. Keep scale believable and avoid changing stone count, shape, metal, or design. A wearer or hand is optional and should appear only as a brief secondary scale/styling context; never make a person the subject.";
+  }
+  if (/บ้าน|อาคาร|ตึก|สถาปัตยกรรม|คฤหาสน์|คอนโด|โรงแรม|บ้านพัก|home|house|building|architecture|architectural|mansion|condo|hotel/.test(productText)) {
+    return "ARCHITECTURE PROFILE: Treat the building or space as the hero. Establish its full form and setting, then reveal facade, structure, materials, circulation, and selected interior spaces with composed wide and detail shots. Preserve scale and layout; do not add people except as tiny optional scale cues.";
+  }
+  if (/โคมไฟ|โคมระย้า|ระย้า|แชนเดอเลียร์|โคมแขวน|chandelier|pendant lamp|ceiling light|lighting fixture|sconce/.test(productText)) {
+    return "LIGHTING & DECOR PROFILE: Show fixtures in their intended installed position and at the correct height, with the surrounding room explaining their scale and visual effect. Reveal silhouette, materials, finish, and light pattern without moving the fixture to an implausible location or inventing lighting specifications. No person is needed.";
+  }
+  if (/ศาลา|ซุ้ม|gazebo|pavilion|pergola|เฟอร์นิเจอร์|โซฟา|โต๊ะ|เก้าอี้|furniture|sofa|table|chair|cabinet/.test(productText)) {
+    return "LARGE FURNITURE & GARDEN STRUCTURE PROFILE: Show the complete item in a believable room or landscape at its true scale before moving to construction, finish, texture, joinery, and useful design details. Keep the object visually dominant; people are unnecessary and may only appear briefly as small scale context.";
+  }
+  if (/เครื่องสำอาง|สกินแคร์|ครีม|เซรั่ม|ลิปสติก|น้ำหอม|ความงาม|cosmetic|skincare|makeup|lipstick|perfume|beauty product/.test(productText)) {
+    return "BEAUTY PRODUCT PROFILE: Make the exact product and packaging the subject with refined studio, macro, texture, applicator, and material detail shots. Keep formula, color, size, and packaging faithful to supplied references. Do not require a face, model, or beauty transformation; any human use context is optional and secondary. Do not invent efficacy claims.";
+  }
+  return "LUXURY & DESIGN OBJECT PROFILE: Present the exact object as a premium hero through considered composition, silhouette, real material and finish details, craftsmanship, scale, and a suitable setting. Choose product-only close-ups and full-object views before any optional human context. Keep styling tasteful and never invent materials, provenance, craftsmanship, or performance claims.";
+}
+
 export type DocumentaryVisualExplainerResearchContext = {
   topic?: string;
   knowledgeFormat?: string;
@@ -1589,6 +1630,19 @@ export function buildStagedDialogueNaturalnessQcSystemPrompt(
   language: "th" | "en",
   contentMode: MarketplaceAutoReviewContentMode = "product_review",
 ): string {
+  if (contentMode === "product_showcase") {
+    return language === "th"
+      ? [
+          "คุณเป็นบรรณาธิการเสียงบรรยายสำหรับวิดีโอ Product Showcase ตรวจเฉพาะบทบรรยายที่มีอยู่และแก้ให้น้อยที่สุด โดยคงเรื่องและข้อเท็จจริงเดิม",
+          "บทพูดทั้งหมดเป็นเสียงบรรยายนอกจอ ห้ามเปลี่ยนเป็นบทสนทนาหรือบทพูดหน้ากล้อง ห้ามเพิ่มคน ผู้บรรยาย การสาธิต คุณสมบัติ หรือคำกล่าวอ้างที่ไม่มีในบทเดิม",
+          "รักษาความยาวให้พูดได้ในเวลาของช็อต และตอบ JSON ตาม schema เท่านั้น โดยคืน object ที่มี key reviews พร้อมตรวจทุก shotId",
+        ].join("\n\n")
+      : [
+          "You are a voice-over editor for a premium product showcase. Review only narration that already exists and make the smallest naturalness edits while preserving the approved story and facts.",
+          "All speech is off-camera voice-over. Never turn it into character dialogue or an on-camera presenter, and never add people, demonstrations, features, or claims absent from the existing script.",
+          'Keep each line within its shot duration and return only the schema-shaped object with a "reviews" key covering every shotId.',
+        ].join("\n\n");
+  }
   if (contentMode === "visual_entertainment") {
     return language === "th"
       ? [
@@ -1820,6 +1874,14 @@ export function buildStagedImagePrompt(input: {
   const isVisualEntertainmentContent = contentMode === "visual_entertainment";
   const isDocumentaryVisualExplainerContent =
     contentMode === "documentary_visual_explainer";
+  const isProductShowcaseContent = contentMode === "product_showcase";
+  const productShowcaseVisualProfile = isProductShowcaseContent
+    ? resolveMarketplaceAutoReviewProductShowcaseProfile({
+        productName: input.plan.product.productName,
+        description: input.plan.product.description ?? "",
+        specs: input.plan.product.specs,
+      })
+    : "";
   const dialogue = normalizeStagedDialogueTranscript(input.shot.dialogue);
   const emotionalHint = composeSceneEmotionHintBestEffort(
     promptSceneDirectionBestEffort(input.plan, input.shot)
@@ -2106,13 +2168,19 @@ export function buildStagedImagePrompt(input: {
   }
 
   const basePrompt = [
-    `Create one vertical 9:16 ${isVisualEntertainmentContent ? "cinematic visual-entertainment image" : isDocumentaryVisualExplainerContent ? "documentary visual-explainer image" : isTipsKnowledgeContent ? "knowledge-led story image" : hasProduct ? "story-led commerce image" : "story image"} for shot ${input.shot.shotId}.`,
+    `Create one vertical 9:16 ${isVisualEntertainmentContent ? "cinematic visual-entertainment image" : isDocumentaryVisualExplainerContent ? "documentary visual-explainer image" : isProductShowcaseContent ? "premium product-showcase image" : isTipsKnowledgeContent ? "knowledge-led story image" : hasProduct ? "story-led commerce image" : "story image"} for shot ${input.shot.shotId}.`,
     `Approved story summary: ${input.plan.storySummary}`,
     `Approved shot brief: ${input.shot.storySummary}`,
     ...(isDocumentaryVisualExplainerContent
       ? [
           "The main visual must directly explain the sourced fact or process in the narration. Use accurate objects, diagrams, spatial relationships, or process stages from the approved story; avoid unrelated stock imagery and invented numbers or labels.",
           documentaryMascotInstruction,
+        ]
+      : []),
+    ...(isProductShowcaseContent
+      ? [
+          "PRODUCT SHOWCASE VISUAL PRIORITY: The exact supplied product, building, vehicle, furnishing, or architectural installation is the hero and occupies the visual focus. Use a striking product-first opening, elegant scale, rich but truthful materials, considered lighting, composition, craftsmanship details, and a believable setting. Do not add people unless the approved shot brief explicitly calls for one; any person is a small secondary scale/context element, never a presenter. Preserve the product's exact identity and geometry. For installed fixtures show them installed in their intended elevated/location context; for vehicles prioritize exterior form and meaningful interior details; for jewelry use refined macro/detail views. Do not invent features or change the design.",
+          productShowcaseVisualProfile,
         ]
       : []),
     ...stagedCreativePromptLines(input.plan.creativeMetadata, "en"),
@@ -2244,6 +2312,14 @@ export function buildStagedVideoPrompt(input: {
   const isVisualEntertainmentContent = contentMode === "visual_entertainment";
   const isDocumentaryVisualExplainerContent =
     contentMode === "documentary_visual_explainer";
+  const isProductShowcaseContent = contentMode === "product_showcase";
+  const productShowcaseVisualProfile = isProductShowcaseContent
+    ? resolveMarketplaceAutoReviewProductShowcaseProfile({
+        productName: input.plan.product.productName,
+        description: input.plan.product.description ?? "",
+        specs: input.plan.product.specs,
+      })
+    : "";
   const durationSeconds = input.shot.durationSeconds;
   const emotionalHint = composeSceneEmotionHintBestEffort(
     promptSceneDirectionBestEffort(input.plan, input.shot)
@@ -2270,8 +2346,8 @@ export function buildStagedVideoPrompt(input: {
   const safeDialogue = removeStagedMinorDialogueLines(input.shot.dialogue, cast);
   const namedDialogue = parseSpeakerNamedDialogue(safeDialogue);
   const minorCast = cast.filter(isStagedCastMemberMinor);
-  const usesSpeakerBinding =
-    isConversation || (namedDialogue !== undefined && cast.length > 0);
+  const usesSpeakerBinding = !isProductShowcaseContent &&
+    (isConversation || (namedDialogue !== undefined && cast.length > 0));
   const normalizeName = (value: string) =>
     value.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
   const castByName = new Map(
@@ -2395,16 +2471,21 @@ export function buildStagedVideoPrompt(input: {
         ? `สร้างวิดีโอภาพยนตร์สั้นแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId}`
         : isDocumentaryVisualExplainerContent
         ? `สร้างวิดีโอสารคดีอธิบายความรู้แนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId}`
+        : isProductShowcaseContent
+        ? `สร้างวิดีโอ Product Showcase แนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId}`
         : isProductInspiredContent || isTipsKnowledgeContent
         ? `สร้างวีดีโอเล่าเรื่องแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`
         : `สร้างวีดีโอรีวิวสินค้าแบบเล่าเรื่องแนวตั้ง 9:16 ความยาว ${durationSeconds} วินาทีสำหรับช็อตที่ ${input.shot.shotId} เท่านั้น`,
       `ใช้ภาพที่ยอมรับแล้วของช็อตที่ ${input.shot.shotId} เป็นแหล่งภาพต้นฉบับที่ต้องคงเอกลักษณ์ไว้`,
       ...(usesSpeakerBinding
         ? []
-        : [safeDialogue ? `บทพูดที่ยืนยันแล้ว (ห้ามเขียนใหม่): ${safeDialogue}` : "ช็อตนี้ไม่มีบทพูด ให้ทุกคนเงียบและปิดปากตามธรรมชาติ"]),
+        : [safeDialogue ? `บทพูดที่ยืนยันแล้ว (ห้ามเขียนใหม่): ${safeDialogue}${isProductShowcaseContent ? " ใช้เป็นเสียงบรรยายนอกจอเท่านั้น ไม่มีผู้พูดหรือการขยับปากในภาพ" : ""}` : "ช็อตนี้ไม่มีบทพูด ให้ทุกคนเงียบและปิดปากตามธรรมชาติ"]),
       `บริบทเรื่องที่ยืนยันแล้ว: ${input.shot.storySummary}`,
       ...(isDocumentaryVisualExplainerContent
         ? [documentaryMascotVideoInstruction, "รักษาภาพและการเคลื่อนไหวให้ตรงกับข้อเท็จจริงหรือขั้นตอนที่ช็อตนี้กำลังอธิบาย ห้ามเพิ่มตัวเลข ป้าย หรือข้อมูลใหม่"]
+        : []),
+      ...(isProductShowcaseContent
+        ? ["PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product or architecture as the hero throughout this shot. Use slow, deliberate camera movement that reveals form, finish, scale, installation, exterior or interior detail as appropriate. No presenter, character action, lip-sync, or person in frame unless the approved shot brief explicitly requires a person; any such person stays secondary. Use the approved dialogue only as voice-over narration. Preserve exact product design and do not invent features.", productShowcaseVisualProfile]
         : []),
       ...stagedCreativePromptLines(input.plan.creativeMetadata, "th"),
       ...(input.plan.creativeMetadata?.narrativeApproach
@@ -2475,16 +2556,21 @@ export function buildStagedVideoPrompt(input: {
         ? `Create a ${durationSeconds}-second cinematic visual-entertainment short in vertical 9:16 for shot ${input.shot.shotId}.`
         : isDocumentaryVisualExplainerContent
         ? `Create a ${durationSeconds}-second documentary knowledge-explainer video in vertical 9:16 for shot ${input.shot.shotId}.`
+        : isProductShowcaseContent
+        ? `Create a ${durationSeconds}-second premium product-showcase video in vertical 9:16 for shot ${input.shot.shotId}.`
         : isProductInspiredContent || isTipsKnowledgeContent
         ? `Create a ${durationSeconds}-second vertical 9:16 story-led video for shot ${input.shot.shotId}.`
         : `Create a ${durationSeconds}-second vertical 9:16 story-led commerce video for shot ${input.shot.shotId}.`,
     `Use the accepted image artifact for shot ${input.shot.shotId} as the exact visual source.`,
     ...(usesSpeakerBinding
       ? []
-      : [safeDialogue ? `Approved dialogue (must not be rewritten): ${safeDialogue}` : "This shot has no dialogue; everyone stays silent with mouths naturally closed."]),
+      : [safeDialogue ? `${isProductShowcaseContent ? "Approved off-camera voice-over narration (must not be rewritten; no visible speaker or lip-sync)" : "Approved dialogue (must not be rewritten)"}: ${safeDialogue}` : "This shot has no dialogue; keep the approved product image as the visual focus without adding a presenter." ]),
     `Approved story context: ${input.shot.storySummary}`,
     ...(isDocumentaryVisualExplainerContent
       ? [documentaryMascotVideoInstruction, "Keep motion and visuals faithful to the fact or process this shot explains. Do not add numbers, labels, or new information."]
+      : []),
+    ...(isProductShowcaseContent
+      ? ["PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product, building, vehicle, furnishing, or installation as the visual hero for the entire shot. Reveal its form, finish, scale, installed context, exterior/interior detail, or supported assembly state with slow, deliberate camera movement. No presenter, character action, visible speaker, lip-sync, or person unless the approved shot brief explicitly requires a small secondary scale cue. Treat the approved dialogue only as off-camera voice-over. Preserve exact product geometry and component continuity; do not invent features or parts.", productShowcaseVisualProfile]
       : []),
     ...stagedCreativePromptLines(input.plan.creativeMetadata, "en"),
     ...(input.plan.creativeMetadata?.narrativeApproach
@@ -2828,6 +2914,14 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const isVisualEntertainmentContent = contentMode === "visual_entertainment";
   const isDocumentaryVisualExplainerContent =
     contentMode === "documentary_visual_explainer";
+  const isProductShowcaseContent = contentMode === "product_showcase";
+  const productShowcaseVisualProfile = isProductShowcaseContent
+    ? resolveMarketplaceAutoReviewProductShowcaseProfile({
+        productName,
+        description: productDescription,
+        specs: input.product.specs,
+      })
+    : "";
   let documentarySkillInstructions = "";
   if (isDocumentaryVisualExplainerContent) {
     const documentarySkillId = "documentary-visual-explainer";
@@ -2854,7 +2948,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     contentMode,
     reviewTone: input.reviewTone,
     storytellingStructure:
-      isVisualEntertainmentContent || isDocumentaryVisualExplainerContent
+      isVisualEntertainmentContent || isDocumentaryVisualExplainerContent || isProductShowcaseContent
       ? undefined
       : input.storytellingStructure,
     productName,
@@ -2894,7 +2988,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     contentMode,
     reviewTone: input.reviewTone,
     storytellingStructure:
-      isVisualEntertainmentContent || isDocumentaryVisualExplainerContent
+      isVisualEntertainmentContent || isDocumentaryVisualExplainerContent || isProductShowcaseContent
       ? undefined
       : input.storytellingStructure,
     productName,
@@ -2905,25 +2999,28 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   // fixed tone/structure prevents the story skill from adapting to the
   // selected product and concept.
   const structureKey =
-    isVisualEntertainmentContent || isDocumentaryVisualExplainerContent
+    isVisualEntertainmentContent || isDocumentaryVisualExplainerContent || isProductShowcaseContent
     ? "auto"
     : clean(input.storytellingStructure) || "auto";
   // Visual Entertainment is story led. Historical form defaults can still
   // contain a product review tone, so never let that value steer this mode.
   const toneKey =
-    isVisualEntertainmentContent || isDocumentaryVisualExplainerContent
+    isVisualEntertainmentContent || isDocumentaryVisualExplainerContent || isProductShowcaseContent
     ? "auto"
     : clean(input.reviewTone) || "auto";
   const productDemoMode = input.productDemoMode ?? "auto";
-  const productDemoDirection =
-    productDemoMode === "required"
+  const productDemoDirection = isProductShowcaseContent
+    ? "\n\nPRODUCT DEMONSTRATION: This mode prioritizes beauty, installation, materials, form, and detail. If the selected product demo setting requires a demonstration, show the product's supported operation through product-only imagery or a detail insert; never add a presenter or force a person into frame."
+    : productDemoMode === "required"
       ? "\n\nPRODUCT DEMONSTRATION (explicit user selection): Include at least one shot with a clear, visible, practical demonstration or trial of the product. Show a concrete action using or testing the product when supported by the supplied product evidence and safe for the stated context. Do not invent product capabilities, results, or claims. Make the demonstration part of the story and do not force it into a fixed shot number."
       : productDemoMode === "none"
         ? "\n\nPRODUCT DEMONSTRATION (explicit user selection): Do not show hands-on product testing, trying, operating, or demonstrating the product in any shot. The story may mention or show the product only when otherwise appropriate to its content mode; do not create a use-demo action."
         : "";
   const structureDirection =
     structureKey === "auto"
-      ? isVisualEntertainmentContent
+      ? isProductShowcaseContent
+        ? "ให้ Story skill เลือกจังหวะนำเสนอภาพสินค้า โดยเปิดด้วยช็อตสินค้าหรือสถาปัตยกรรมที่สวยงามและเห็นจุดเด่นชัด แล้วค่อยเผยรูปทรง วัสดุ รายละเอียด ภายใน หรือบริบทการติดตั้งตามความเหมาะสม ไม่บังคับโครงปัญหา-ตัวละคร-สาธิต-ขาย"
+      : isVisualEntertainmentContent
         ? "ให้ Story skill เลือกจังหวะภาพยนตร์และเหตุการณ์ที่เหมาะกับตัวละคร สินค้า และโลกของเรื่อง จะใช้ช็อตยาวหรือการเปลี่ยนภาพเร็วก็ได้ตามอารมณ์ ไม่ต้องเรียงตามสูตรรีวิว"
         : isDocumentaryVisualExplainerContent
           ? "ให้ Documentary skill เลือกลำดับอธิบายจากหลักฐานและความยากง่ายของหัวข้อ ใช้ตัวอย่างหรือภาพเปรียบเทียบเมื่อช่วยให้เข้าใจ โดยไม่กำหนดลำดับช็อตตายตัว"
@@ -2935,7 +3032,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
       : `คงโครงเรื่องที่ผู้ใช้เลือก "${structureKey}"`;
   const toneDirection =
     toneKey === "auto"
-      ? isVisualEntertainmentContent
+      ? isProductShowcaseContent
+        ? "ใช้โทนภาพยนตร์พรีเมียม สุขุม และมีรสนิยม เน้นความงาม สัดส่วน วัสดุ แสง รายละเอียด และความอลังการของสินค้า ให้เสียงบรรยายช่วยเล่าเฉพาะเมื่อจำเป็น โดยไม่ต้องมีคนพูดหน้ากล้อง"
+      : isVisualEntertainmentContent
         ? "ให้ Story skill เลือกอารมณ์และภาษาภาพให้เหมาะกับเรื่อง โดยสามารถเล่าด้วยภาพและเสียงแทนบทพูดได้"
         : isDocumentaryVisualExplainerContent
           ? "ใช้โทนนักเล่าเรื่องสารคดีที่ชวนติดตามแต่แม่นยำ แยกข้อเท็จจริงจากสมมติฐาน และยอมรับความไม่แน่นอนเมื่อแหล่งข้อมูลยังสรุปไม่ได้"
@@ -2945,7 +3044,9 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
           ? "ให้ Story skill เลือกโทนผู้ให้ความรู้ที่เป็นธรรมชาติและเข้ากับหัวข้อ โดยให้สาระนำการเล่าและไม่ขายสินค้าโดยตรง เว้นแต่ CTA ที่ผู้ใช้เลือกกำหนดไว้"
         : "ให้ Story skill เลือกโทนที่เข้ากับสินค้า ผู้ชม และแนวคิด โดยเปิดเรื่องด้วย hook ที่ดึงความสนใจ สื่ออารมณ์อย่างเป็นธรรมชาติ และโน้มน้าวด้วยการสาธิต/หลักฐานโดยไม่ขายตรงเกินไป"
       : `คงโทนที่ผู้ใช้เลือก "${toneKey}"`;
-  const contentModeDirection = isDocumentaryVisualExplainerContent
+  const contentModeDirection = isProductShowcaseContent
+    ? `PRODUCT SHOWCASE MODE (highest priority): Create a premium visual presentation of the supplied product, place, or architecture; this is not a character-led review. The product itself is the protagonist and must dominate the opening frame and most shots. Begin with its beauty, scale, silhouette, setting, installation, materials, and distinctive visible details. Do not require people or a host in the scene. Across the full sequence, people may appear in at most one or two shots, only as small secondary context/scale elements; do not show them presenting or speaking to camera. Tell the story with cinematic product imagery and optional off-camera voice-over. Never invent product features, materials, scale, installation, performance, or claims. Preserve exact product identity and supplied references. ${productShowcaseVisualProfile} Apply this direction through concepts, script, storyboard, image prompts, and video prompts.`
+    : isDocumentaryVisualExplainerContent
     ? "DOCUMENTARY & VISUAL EXPLAINER MODE (highest priority): Create a source-grounded knowledge story, not a product review or advertisement. Use the selected documentary-visual-explainer skill and the selected research brief as the authority for the topic, format, domain, key facts, and cited sources. Preserve distinctions between verified facts, interpretation, uncertainty, and clearly labeled What If/Future Scenario speculation. Do not invent statistics, labels, causal explanations, health advice, or source claims. If the evidence is insufficient or sources disagree, say so plainly and avoid false certainty. Let each image explain the exact fact or process in its shot; use diagrams, spatial relationships, examples, or stages only when accurate to the supplied research. Keep the recurring mascot consistent, small, standing near the frame edge, and secondary to the knowledge visual. The mascot may narrate or gesture but must not cover the subject. Product presence is optional and must never displace the educational topic or introduce a sales pitch, product recommendation, price, promotion, or purchase CTA. Apply this direction through idea selection, dialogue, storyboard, image prompts, and video prompts."
     : isVisualEntertainmentContent
     ? "HIGHEST-PRIORITY VISUAL ENTERTAINMENT & CINEMATIC SHORTS MODE: This is an original, standalone character-led short film, not a product review or an adaptation of an existing series. This direction overrides every product-review-only instruction in the loaded skill, ignores review-format and review-structure settings, and applies through idea selection and storyboard authoring. OPEN WITH A CLEAR WOW: in the first image, a surprising, funny, beautiful, or intriguing event is already happening and can be understood without backstory or explanation; make the viewer immediately ask one simple question. Do not open with a slow establishing shot, a character explaining a problem, or dense narration. Keep the premise easy to retell in one sentence: one central unusual idea, one clear character goal, and one causal chain of actions and consequences. Use at most one major speculative rule and one main reveal; do not stack parallel worlds, doubles/twins, hidden identities, unexplained objects, financial trouble, and relationship conflicts in the same short unless the user explicitly asks for that complexity. Build curiosity through simple escalation and pay it off with a memorable visual, comic, warm, or emotionally satisfying ending. Default to playful, curious, charming, or uplifting; avoid sustained fear, grief, guilt, family hardship, financial stress, and therapy-like conflict unless the user specifically requests a serious tone. Selected Drama Universe characters are identity references only: preserve their selected names, reference-image appearance, age/safety facts, and explicitly selected wardrobe, but create a fresh premise. Do not import the series' plot, backstory, relationship map, past events, occupation-driven conflict, canon locations, or season arc. Treat any supplied series notes as unavailable for story decisions. The product is optional and must never turn this into a review, sales pitch, or purchase CTA. Creative format examples are inspiration, not a template. Dialogue, narrator-led, hybrid, and visual-only storytelling are all valid. Use only supplied or otherwise rights-cleared music. Do not imply unsupported product benefits; preserve exact product identity and disclosure metadata if the product appears."
@@ -2954,7 +3055,7 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     : isTipsKnowledgeContent
       ? `TIPS & KNOWLEDGE COMMERCE MODE: Create useful tips, practical knowledge, demonstrations, or problem-solving content related to the selected product category. The topic must provide value even if the viewer does not buy. Use the selected sub-tone (${tipsKnowledgeConfig.subTone}) as a creative direction. Select a subject from supplied product category, supported attributes, likely use cases, and the available audience/page context; do not claim the product supports a benefit unless its supplied facts do. Weave the selected product in naturally as an example or tool when relevant, preserve product identity and existing affiliate mapping, and let the knowledge remain central. Use flexible scene count/order and adapt the hook, explanation, demonstration, takeaway, and CTA to the chosen concept and requested video duration. CTA strategy: ${tipsKnowledgeConfig.ctaStrategy}. For no_sales_cta, do not add a purchase CTA; soft_product_recommendation allows a natural low-pressure mention; follow_for_more_tips invites following for more useful content; auto chooses the best fit. If no specific topic is evident, use a simple practical tip clearly related to the product category and continue the existing storyboard flow. Do not invent product tests, features, results, or unsafe usage instructions.`
       : "";
-  const productReviewStoryDirection = isProductInspiredContent || isTipsKnowledgeContent || isVisualEntertainmentContent || isDocumentaryVisualExplainerContent
+  const productReviewStoryDirection = isProductShowcaseContent || isProductInspiredContent || isTipsKnowledgeContent || isVisualEntertainmentContent || isDocumentaryVisualExplainerContent
     ? ""
     : clean(input.reviewTone) === "product_sales_direct" ||
         clean(input.storytellingStructure) === "product_sales_direct_feature_demo_proof_fit_cta"
@@ -2967,11 +3068,13 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
     member => member.storyWardrobeContinuity === true
   );
   const dramaUniverseDirection = isDramaUniverse
-    ? isVisualEntertainmentContent
+    ? isProductShowcaseContent
+      ? "\n\nPRODUCT SHOWCASE CAST REFERENCE: If selected character references are supplied, use them only to ground an optional off-camera narration voice. Do not stage, depict, or add these characters to product showcase shots."
+    : isVisualEntertainmentContent
       ? "\n\nSTANDALONE CAST IDENTITY LOCK: The selected Drama Universe images and names identify the performers only. Keep their visible identity and age/safety constraints, but do not continue, summarize, imitate, or borrow any series plot, biography, relationship, occupation conflict, canon scene, or season arc. Write an original story that would still make sense to a viewer who has never seen that series."
       : `\n\nDRAMA UNIVERSE PRESENTATION: Treat the selected characters and reference assets as an existing story world. Preserve their established personality, relationships, occupation, voice, ${storyWardrobeCast.length > 0 ? "location, atmosphere, lighting, dialogue style, and cinematic language from the context supplied below. The user-selected wardrobe style overrides clothing shown in character portraits and any source wardrobe/look description; use the selected style to design a new outfit that fits each scene." : "wardrobe/look, location, atmosphere, lighting, dialogue style, and cinematic language from the context supplied below."} Dialogue and character events may carry the scene; do not force equal speaker turns or character appearance in every shot. ${isDocumentaryVisualExplainerContent ? "The selected mascot may present this knowledge while retaining its established identity." : "Do not force presenter behavior or educational graphics."} Optional environment references are continuity cues that the story can use where relevant. Knowledge is the substance when this is Tips & Knowledge; the drama event is how it is delivered.\nDrama universe context: ${dramaUniverseSummary || "Use the selected character and location references as the continuity source."}`
     : "";
-  const entertainmentCommerceDirection = isTipsKnowledgeContent || isDocumentaryVisualExplainerContent
+  const entertainmentCommerceDirection = isProductShowcaseContent || isTipsKnowledgeContent || isDocumentaryVisualExplainerContent
     ? ""
     : "\n\nENTERTAINMENT-FIRST PLANNING: Ask what a viewer would enjoy watching before they care about buying. Let the LLM invent an event, relationship beat, question, conflict, joke, emotion, useful discovery, or other story opportunity. Treat the examples as open-ended inspiration. Choose product integration and exposure to fit that event; never require the product or cast to appear in every scene. Keep knowledge central when the selected mode is Tips & Knowledge.";
   const creativeContentDirectionBlock = [
@@ -4080,7 +4183,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
           config: input.emotionalDirection,
           contentMode,
           reviewTone: input.reviewTone,
-          storytellingStructure: isVisualEntertainmentContent
+          storytellingStructure: isVisualEntertainmentContent || isProductShowcaseContent
             ? undefined
             : input.storytellingStructure,
           productName,

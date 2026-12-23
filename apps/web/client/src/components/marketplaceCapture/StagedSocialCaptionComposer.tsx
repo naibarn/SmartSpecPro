@@ -632,7 +632,9 @@ export function StagedSocialCaptionComposer(props: {
         />
         <Heading level={3}>Caption สำหรับโพสต์โซเชียล</Heading>
         <Text type="supporting" color="secondary">
-          {contentMode === "visual_entertainment"
+          {contentMode === "product_showcase"
+            ? "เน้นความงาม จุดเด่น และบริบทของสินค้าให้ตรงกับภาพที่เลือก โดยไม่แต่งเติมคุณสมบัติ"
+            : contentMode === "visual_entertainment"
             ? "ใช้เรื่องย่อ ตัวละคร เหตุการณ์ และภาพฉากที่เลือก เพื่อสร้าง Caption กับ Hashtag ที่เกี่ยวกับเนื้อเรื่อง"
             : contentMode === "documentary_visual_explainer"
               ? "ใช้หัวข้อความรู้และประเด็นที่ผ่านการตรวจใน Storyboard สร้าง Caption ที่เข้าใจง่าย โดยไม่เพิ่มข้อเท็จจริงใหม่"

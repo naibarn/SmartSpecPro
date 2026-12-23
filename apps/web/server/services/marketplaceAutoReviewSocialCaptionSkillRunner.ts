@@ -322,7 +322,8 @@ export async function generateMarketplaceSocialCaption(
   const productFirst =
     facebookImageAdCopyMode ||
     contentMode === "product_review" ||
-    contentMode === "product_inspired";
+    contentMode === "product_inspired" ||
+    contentMode === "product_showcase";
   const includeReelOverlayCopy = facebookImageAdCopyMode
     ? false
     : input.includeReelOverlayCopy ?? (!storytellingMode && productFirst);

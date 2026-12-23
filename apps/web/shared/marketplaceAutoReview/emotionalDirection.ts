@@ -44,6 +44,7 @@ export const MARKETPLACE_AUTO_REVIEW_CONTENT_MODES = [
   "tips_knowledge_commerce",
   "visual_entertainment",
   "documentary_visual_explainer",
+  "product_showcase",
 ] as const;
 export type MarketplaceAutoReviewContentMode =
   (typeof MARKETPLACE_AUTO_REVIEW_CONTENT_MODES)[number];

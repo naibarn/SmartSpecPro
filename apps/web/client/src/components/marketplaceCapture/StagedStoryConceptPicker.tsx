@@ -60,6 +60,7 @@ export function StagedStoryConceptPicker(props: {
     props.contentMode === "visual_entertainment";
   const isDocumentaryVisualExplainerContent =
     props.contentMode === "documentary_visual_explainer";
+  const isProductShowcaseContent = props.contentMode === "product_showcase";
   const hasCompleteDrafts = props.options.every(
     option => Boolean(option.storyDraft?.trim() && option.dialogueDraft?.trim())
   );
@@ -70,7 +71,7 @@ export function StagedStoryConceptPicker(props: {
     <section className="mt-3 rounded-lg border-2 border-sky-300 bg-sky-50 p-3 shadow-sm">
       <header className="rounded-md border border-sky-200 bg-white px-3 py-2">
         <p className="text-sm font-bold text-sky-950">
-          {isTipsKnowledgeContent || isDocumentaryVisualExplainerContent ? "เลือกหัวข้อความรู้" : isVisualEntertainmentContent ? "เลือกแนวคิดภาพยนตร์สั้น" : "เลือกแนวคิด"} จาก {props.options.length} แบบ เพื่อสร้าง Storyboard
+          {isTipsKnowledgeContent || isDocumentaryVisualExplainerContent ? "เลือกหัวข้อความรู้" : isVisualEntertainmentContent ? "เลือกแนวคิดภาพยนตร์สั้น" : isProductShowcaseContent ? "เลือกแนวทางนำเสนอสินค้า" : "เลือกแนวคิด"} จาก {props.options.length} แบบ เพื่อสร้าง Storyboard
         </p>
         <p className="mt-1 text-xs leading-5 text-slate-700">
           {hasCompleteDrafts
@@ -86,7 +87,7 @@ export function StagedStoryConceptPicker(props: {
         value={chosenConceptId}
         onValueChange={setChosenConceptId}
         aria-label={
-            isProductInspiredContent || isVisualEntertainmentContent || isDocumentaryVisualExplainerContent
+            isProductInspiredContent || isVisualEntertainmentContent || isDocumentaryVisualExplainerContent || isProductShowcaseContent
             ? "เลือกหนึ่งไอเดียคอนเทนต์"
             : isTipsKnowledgeContent
               ? "เลือกหนึ่งหัวข้อความรู้"

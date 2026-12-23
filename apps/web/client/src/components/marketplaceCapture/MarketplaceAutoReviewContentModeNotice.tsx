@@ -39,6 +39,11 @@ const CONTENT_MODE_COPY: Record<
     description:
       "ค้นคว้าความรู้พร้อมแหล่งอ้างอิง สร้างภาพให้ตรงกับเนื้อหา และมี mascot ตัวเล็กช่วยบรรยาย",
   },
+  product_showcase: {
+    title: "Product Showcase",
+    description:
+      "ให้สินค้า สถานที่ หรือสถาปัตยกรรมเป็นจุดสนใจ รวมถึงเล่าการประกอบจากชิ้นส่วนเมื่อข้อมูลอ้างอิงรองรับ เปิดด้วยภาพที่สวยงามและโดดเด่น ใช้เสียงบรรยายได้โดยไม่ต้องมีคนพูดหน้ากล้อง",
+  },
 };
 
 const STORY_STRUCTURE_LABELS: Record<string, string> = {

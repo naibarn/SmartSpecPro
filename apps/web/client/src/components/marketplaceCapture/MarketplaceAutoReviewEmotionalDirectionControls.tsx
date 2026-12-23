@@ -64,6 +64,11 @@ const contentModeOptions = [
     th: "สารคดีและภาพอธิบายความรู้",
     en: "Documentary & Visual Explainer",
   },
+  {
+    value: "product_showcase",
+    th: "โชว์สินค้า งานสถาปัตย์ และการประกอบ (Product Showcase)",
+    en: "Product Showcase",
+  },
 ];
 
 const tipsSubtoneOptions = [
@@ -270,6 +275,7 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
   const isVisualEntertainment = contentMode === "visual_entertainment";
   const isDocumentaryVisualExplainer =
     contentMode === "documentary_visual_explainer";
+  const isProductShowcase = contentMode === "product_showcase";
   const selectedLabel = getMarketplaceAutoReviewEmotionDisplayLabel(
     primaryValue,
     contentMode,
@@ -349,6 +355,11 @@ export function MarketplaceAutoReviewEmotionalDirectionControls({
       {isProductInspired ? (
         <Text type="supporting">
           โหมด Content จากสินค้า: ใช้สินค้าเป็นแรงบันดาลใจ เช่น เรื่องน่ารู้ ไลฟ์สไตล์ ตลก สารคดี หรือเรื่องสั้น ไม่เน้นขาย และสินค้าอาจปรากฏเฉพาะฉากที่เหมาะสมหรือไม่ปรากฏเลยก็ได้
+        </Text>
+      ) : null}
+      {isProductShowcase ? (
+        <Text type="supporting">
+          เปิดด้วยภาพสินค้าที่โดดเด่นและให้สินค้าเป็นจุดสนใจหลัก เหมาะกับสินค้าหรูหรา เครื่องประดับ รถยนต์ เฟอร์นิเจอร์ ของตกแต่ง บ้านและสถาปัตยกรรม รวมถึงสินค้าหลายชิ้นส่วนที่ต้องการเล่าการประกอบหรือภาพแยกชิ้นส่วน คนไม่จำเป็นต้องปรากฏ; หากมีให้เป็นเพียงองค์ประกอบรอง 1–2 ช็อต และใช้เสียงบรรยายแทนการพูดหน้ากล้อง
         </Text>
       ) : null}
       {isTipsKnowledge ? (

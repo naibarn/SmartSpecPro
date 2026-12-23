@@ -55,6 +55,7 @@ describe("optional Auto Review emotional direction", () => {
       "tips_knowledge_commerce",
       "visual_entertainment",
       "documentary_visual_explainer",
+      "product_showcase",
     ]);
     for (const contentMode of MARKETPLACE_AUTO_REVIEW_CONTENT_MODES) {
       expect(resolveMarketplaceAutoReviewContentMode({ contentMode })).toBe(
