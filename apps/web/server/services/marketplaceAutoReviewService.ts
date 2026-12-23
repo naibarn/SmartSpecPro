@@ -17195,6 +17195,7 @@ async function buildGatewayCreativeAutoReviewPlan(params: {
       return buildPlannerFallback(error);
     }
     if (
+      (error as any)?.__marketplaceAutoReviewRecheckRequired ||
       (error as any)?.__marketplaceAutoReviewCreditFailure ||
       (error instanceof Error &&
         /insufficient credits|budget/i.test(error.message))

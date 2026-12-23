@@ -6,6 +6,7 @@ import {
   Loader2,
   Package,
   Square,
+  Trash2,
 } from "lucide-react";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Link } from "@astryxdesign/core/Link";
@@ -206,9 +207,13 @@ export default function MarketplaceAutoReviewWorkflowPage() {
    * rather than leaving the page bound to a run that no longer exists.
    */
   const [deletingRunId, setDeletingRunId] = useState<string | null>(null);
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const deleteRunMutation =
     trpc.marketplaceCapture.deleteAutoReviewRun.useMutation({
       onSuccess: (_result, variables) => {
+        setDeleteArmed(false);
+        setDeleteError(null);
         const deletedId = variables.runId;
         const remaining = ((jobsQuery.data as any[]) ?? []).filter(
           item => String(item?.id ?? item?.productionRunId) !== deletedId
@@ -227,6 +232,7 @@ export default function MarketplaceAutoReviewWorkflowPage() {
           );
         }
       },
+      onError: error => setDeleteError(error.message),
       onSettled: () => setDeletingRunId(null),
     });
   const handleDeleteRun = (targetRunId: string) => {
@@ -329,6 +335,8 @@ export default function MarketplaceAutoReviewWorkflowPage() {
     setLegacyImageEditSubmittingShotId(null);
     setLegacyImageEditResultByShot({});
     setLegacyShotError(null);
+    setDeleteArmed(false);
+    setDeleteError(null);
   }, [runId]);
   const regenerateLegacyShotMutation =
     trpc.marketplaceCapture.regenerateAutoReviewSequentialShot.useMutation({
@@ -612,6 +620,54 @@ export default function MarketplaceAutoReviewWorkflowPage() {
                     )}
                     {statusLabel(status, isStaged)}
                   </span>
+                  {run && !deleteArmed ? (
+                    <button
+                      type="button"
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-red-300/60 px-2.5 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-500/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-300 disabled:opacity-60"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteArmed(true);
+                      }}
+                      disabled={deleteRunMutation.isPending}
+                      aria-label="ลบ Job งานนี้ออก"
+                      title="ลบ Job งานนี้ออก"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      ลบ Job นี้
+                    </button>
+                  ) : null}
+                  {run && deleteArmed ? (
+                    <div
+                      className="flex flex-wrap items-center gap-2 rounded-lg border border-red-300/50 bg-red-950/60 p-2 text-xs text-red-100"
+                      role="group"
+                      aria-label="ยืนยันการลบ Job"
+                    >
+                      <span>
+                        ยืนยันลบ Job และข้อมูล checkpoint? สื่อที่สร้างแล้วจะยังอยู่ในคลัง
+                      </span>
+                      <button
+                        type="button"
+                        className="inline-flex min-h-9 items-center rounded-md bg-red-700 px-3 py-1.5 font-semibold text-white hover:bg-red-800 disabled:opacity-60"
+                        onClick={() => handleDeleteRun(runId)}
+                        disabled={deleteRunMutation.isPending}
+                      >
+                        {deleteRunMutation.isPending ? (
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                        )}
+                        ยืนยันลบ Job
+                      </button>
+                      <button
+                        type="button"
+                        className="min-h-9 rounded-md px-3 py-1.5 text-red-100 hover:bg-white/10 disabled:opacity-60"
+                        onClick={() => setDeleteArmed(false)}
+                        disabled={deleteRunMutation.isPending}
+                      >
+                        ยกเลิก
+                      </button>
+                    </div>
+                  ) : null}
                   <div className="flex flex-wrap gap-1.5">
                     {storyboardLink ? (
                       <a
@@ -676,6 +732,14 @@ export default function MarketplaceAutoReviewWorkflowPage() {
                       role="alert"
                     >
                       หยุดงานไม่สำเร็จ: {cancelError}
+                    </p>
+                  ) : null}
+                  {deleteError ? (
+                    <p
+                      className="mt-2 max-w-sm text-right text-xs text-red-300"
+                      role="alert"
+                    >
+                      ลบ Job ไม่สำเร็จ: {deleteError}
                     </p>
                   ) : null}
                 </div>
