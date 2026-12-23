@@ -131,6 +131,7 @@ describe("Auto Review product showcase visual profiles", () => {
     expect(imagePrompt).toContain("Use @Image1 as the primary product reference");
     expect(imagePrompt).not.toContain("@Image2");
     expect(imagePrompt).toContain("do not depict any person, presenter, character, face, body, hand, or human silhouette");
-    expect(videoPrompt).toContain("No presenter, character action, visible speaker, lip-sync, or person");
+    expect(videoPrompt).toContain("no presenter, character action, visible speaker, lip-sync, person, face, body, hand, or human silhouette");
+    expect(videoPrompt).not.toContain("unless the approved shot brief explicitly requires");
   });
 });

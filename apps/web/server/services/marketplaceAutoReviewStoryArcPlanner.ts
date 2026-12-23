@@ -2589,7 +2589,7 @@ export function buildStagedVideoPrompt(input: {
       ? [documentaryMascotVideoInstruction, "Keep motion and visuals faithful to the fact or process this shot explains. Do not add numbers, labels, or new information."]
       : []),
     ...(isProductShowcaseContent
-      ? ["PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product, building, vehicle, furnishing, or installation as the visual hero for the entire shot. Reveal its form, finish, scale, installed context, exterior/interior detail, or supported assembly state with slow, deliberate camera movement. No presenter, character action, visible speaker, lip-sync, or person unless the approved shot brief explicitly requires a small secondary scale cue. Treat the approved dialogue only as off-camera voice-over. Preserve exact product geometry and component continuity; do not invent features or parts.", productShowcaseVisualProfile]
+      ? ["PRODUCT SHOWCASE VISUAL PRIORITY: Keep the supplied product, building, vehicle, furnishing, or installation clearly visible as the visual hero for the entire shot. Reveal its form, finish, scale, installed context, exterior/interior detail, or supported assembly state with slow, deliberate camera movement. Product-only visuals: no presenter, character action, visible speaker, lip-sync, person, face, body, hand, or human silhouette, even if the approved shot brief describes one. Treat the approved dialogue only as off-camera voice-over. Preserve exact product geometry and component continuity; do not invent features or parts.", productShowcaseVisualProfile]
       : []),
     ...stagedCreativePromptLines(input.plan.creativeMetadata, "en"),
     ...(input.plan.creativeMetadata?.narrativeApproach
