@@ -24394,6 +24394,7 @@ export async function listMarketplaceAutoReviewRuns(
     socialChannel?: "facebook" | "instagram";
     pageId?: number;
     contentMode?: MarketplaceAutoReviewContentMode;
+    includeProductShowcase?: boolean;
     excludeProductReview?: boolean;
     scheduledOnly?: boolean;
     limit?: number;
@@ -24510,10 +24511,12 @@ export async function listMarketplaceAutoReviewRuns(
             )
           : undefined,
         input.contentMode
-          ? sql`${resolvedContentMode} = ${input.contentMode}`
+          ? input.includeProductShowcase && input.contentMode === "product_review"
+            ? sql`${resolvedContentMode} IN ('product_review', 'product_showcase')`
+            : sql`${resolvedContentMode} = ${input.contentMode}`
           : undefined,
         input.excludeProductReview
-          ? sql`${resolvedContentMode} <> 'product_review'`
+          ? sql`${resolvedContentMode} NOT IN ('product_review', 'product_showcase')`
           : undefined,
         input.scheduledOnly
           ? exists(

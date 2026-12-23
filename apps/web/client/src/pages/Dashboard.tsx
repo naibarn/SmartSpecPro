@@ -577,6 +577,12 @@ export default function Dashboard() {
       href: `${productlessAutoReviewPath}?contentMode=documentary_visual_explainer`,
     },
     {
+      id: "product-review-jobs",
+      label: isThaiLocale ? "งานรีวิวสินค้า" : "Product Review Jobs",
+      icon: Clapperboard,
+      href: "/marketplace/auto-review",
+    },
+    {
       id: "other-content-jobs",
       label: isThaiLocale ? "งานคอนเทนต์อื่น" : "Other Content Jobs",
       icon: Clapperboard,

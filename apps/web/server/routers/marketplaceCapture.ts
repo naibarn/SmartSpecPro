@@ -2091,6 +2091,7 @@ export const marketplaceCaptureRouter = router({
           pageId: z.number().int().positive().optional(),
           socialChannel: z.enum(["facebook", "instagram"]).optional(),
           contentMode: z.enum(MARKETPLACE_AUTO_REVIEW_CONTENT_MODES).optional(),
+          includeProductShowcase: z.boolean().optional(),
           excludeProductReview: z.boolean().optional(),
           scheduledOnly: z.boolean().optional(),
           limit: z.number().int().min(1).max(50).optional().default(10),

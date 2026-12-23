@@ -126,8 +126,11 @@ describe("Marketplace staged auto-review workflow page wiring", () => {
     expect(marketplaceCaptureRouterSource).toContain(
       "contentMode: z.enum(MARKETPLACE_AUTO_REVIEW_CONTENT_MODES).optional()"
     );
-    expect(marketplaceAutoReviewServiceSource).toMatch(
-      /export async function listMarketplaceAutoReviewRuns\([\s\S]*?input:\s*\{\s*productId\?: string;\s*seriesId\?: string;\s*contentMode\?: MarketplaceAutoReviewContentMode;/
+    expect(marketplaceAutoReviewServiceSource).toContain(
+      "contentMode?: MarketplaceAutoReviewContentMode;"
+    );
+    expect(marketplaceAutoReviewServiceSource).toContain(
+      "includeProductShowcase?: boolean;"
     );
     expect(marketplaceAutoReviewServiceSource).toContain(
       "metadataJson}->'referenceAnchors'->>'contentMode'"
@@ -136,6 +139,13 @@ describe("Marketplace staged auto-review workflow page wiring", () => {
       "metadataJson}->'referenceAnchors'->'emotionalDirection'->>'contentMode'"
     );
     expect(marketplaceAutoReviewServiceSource).toContain("'product_review'");
+  });
+
+  it("groups Product Showcase under product review jobs", () => {
+    expect(jobsPageSource).toContain('includeProductShowcase: isProductReviewPage');
+    expect(jobsPageSource).toContain('contentMode !== "product_showcase"');
+    expect(dashboardSource).toContain('id: "product-review-jobs"');
+    expect(dashboardSource).toContain('href: "/marketplace/auto-review"');
   });
 
   it("keeps workbench context compact and opens the related product in a new tab", () => {

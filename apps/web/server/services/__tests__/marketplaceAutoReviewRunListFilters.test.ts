@@ -28,7 +28,7 @@ function setupDatabaseCapture() {
 describe("Marketplace Auto Review run list content filters", () => {
   beforeEach(() => mocks.getDb.mockReset());
 
-  it("excludes product reviews in SQL for the other-content listing", async () => {
+  it("excludes product review and showcase jobs from the other-content listing", async () => {
     const capture = setupDatabaseCapture();
 
     await listMarketplaceAutoReviewRuns(
@@ -36,18 +36,18 @@ describe("Marketplace Auto Review run list content filters", () => {
       { userId: 42, tenantId: "tenant-1" }
     );
 
-    expect(capture.whereSql()).toContain("<> 'product_review'");
+    expect(capture.whereSql()).toContain("NOT IN ('product_review', 'product_showcase')");
   });
 
-  it("keeps product-review listings on an exact server-side content-mode match", async () => {
+  it("groups Product Showcase with product-review jobs in the server-side listing", async () => {
     const capture = setupDatabaseCapture();
 
     await listMarketplaceAutoReviewRuns(
-      { contentMode: "product_review" },
+      { contentMode: "product_review", includeProductShowcase: true },
       { userId: 42, tenantId: "tenant-1" }
     );
 
-    expect(capture.whereSql()).toContain("= $");
+    expect(capture.whereSql()).toContain("IN ('product_review', 'product_showcase')");
     expect(capture.whereSql()).not.toContain("<> 'product_review'");
   });
 });
