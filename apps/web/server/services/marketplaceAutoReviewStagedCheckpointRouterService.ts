@@ -104,6 +104,7 @@ import {
 } from "./marketplaceAutoReviewSocialCaptionSkillRunner";
 import {
   isMarketplaceSocialPostAdCopySafe,
+  buildMarketplaceSocialPostAdCopy,
   generateMarketplaceSocialPostImage,
   reviewMarketplaceSocialPostImageArtifact,
   MarketplaceSocialPostImageFailure,
@@ -3386,18 +3387,33 @@ export async function prepareStagedAutoReviewSocialPostAdCopy(input: {
   if (!generated.adCopyByVariant) {
     throw new Error("MARKETPLACE_SKILL_AD_COPY_OUTPUT_MISSING:social-commerce-caption");
   }
-  if (
-    variants.some(variant =>
-      !isMarketplaceSocialPostAdCopySafe(generated.adCopyByVariant![variant])
-    )
-  ) {
-    throw new Error("MARKETPLACE_SKILL_AD_COPY_UNSAFE:social-commerce-caption");
-  }
+  const adCopyByVariant = Object.fromEntries(
+    variants.map(variant => {
+      const generatedCopy = generated.adCopyByVariant![variant];
+      if (isMarketplaceSocialPostAdCopySafe(generatedCopy)) {
+        return [variant, generatedCopy];
+      }
+
+      // Keep the existing compliance checks strict. A model can occasionally
+      // include a prohibited claim in just one variant; replace only that
+      // variant with copy assembled from product facts that pass the same
+      // conservative fact filter used by image generation.
+      const fallbackCopy = buildMarketplaceSocialPostAdCopy({
+        variant,
+        language: context.language,
+        caption: context.caption,
+        product: context.product,
+        productBrand: context.productBrand,
+      });
+      if (!isMarketplaceSocialPostAdCopySafe(fallbackCopy)) {
+        throw new Error("MARKETPLACE_SKILL_AD_COPY_UNSAFE:social-commerce-caption");
+      }
+      return [variant, fallbackCopy];
+    })
+  );
   return {
     requestHash: context.requestHash,
-    adCopyByVariant: Object.fromEntries(
-      variants.map(variant => [variant, generated.adCopyByVariant![variant]])
-    ),
+    adCopyByVariant,
   };
 }
 
