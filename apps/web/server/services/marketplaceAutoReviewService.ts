@@ -85,6 +85,7 @@ import {
   type MarketplaceAutoReviewVisualStyle,
 } from "../../shared/marketplaceAutoReview/visualStyle";
 import type { VideoEditorProject } from "../../client/src/types/videoEditor";
+import { applyStagedAutoReviewShotMediaUpload } from "./marketplaceAutoReviewStagedCheckpointRouterService";
 import {
   libraryItems,
   mediaProductionApprovals,
@@ -23619,15 +23620,23 @@ export async function editMarketplaceAutoReviewSequentialShotImage(
   const metadata = asRecord(run.metadataJson) as RunMetadata;
   const plan = extractPlanFromRun(run);
   const tenantId = tenantIdForRun(run, auth);
-  const tenantFlags = await getTenantFeatureFlags(tenantId);
-  assertSequentialShotRegenerationPreconditions({
-    run,
-    metadata,
-    plan,
-    shotId: input.shotId,
-    tenantFlags,
-    includeSpendGuards: false,
-  });
+  const staged = asRecord(metadata.stagedSequentialStoryboard);
+  const isStagedRun = Array.isArray(staged.shots);
+  if (isStagedRun) {
+    if (!staged.shots.some((shot: any) => Number(shot?.shotId) === input.shotId)) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "staged_invalid_shot_contract" });
+    }
+  } else {
+    const tenantFlags = await getTenantFeatureFlags(tenantId);
+    assertSequentialShotRegenerationPreconditions({
+      run,
+      metadata,
+      plan,
+      shotId: input.shotId,
+      tenantFlags,
+      includeSpendGuards: false,
+    });
+  }
   const instruction = cleanText(input.instruction);
   if (!instruction) {
     throw new TRPCError({
@@ -23635,7 +23644,7 @@ export async function editMarketplaceAutoReviewSequentialShotImage(
       message: "กรุณาระบุสิ่งที่ต้องการแก้ไขภาพ",
     });
   }
-  const sequential = asRecord(metadata.sequentialStoryboard);
+  const sequential = isStagedRun ? staged : asRecord(metadata.sequentialStoryboard);
   const candidates = sequentialImageEditCandidateMap(
     metadata.sequentialImageEditCandidates
   );
@@ -23651,9 +23660,14 @@ export async function editMarketplaceAutoReviewSequentialShotImage(
       message: "ช็อตนี้กำลังแก้ภาพอยู่ กรุณารอผลเดิมก่อน",
     });
   }
+  const stagedShot = isStagedRun
+    ? staged.shots.find((shot: any) => Number(shot?.shotId) === input.shotId)
+    : null;
   const beforeUrl = cleanText(
-    (metadata.storyboardFrameUrls ?? [])[input.shotId - 1] ||
-      (metadata.startFrameUrls ?? [])[input.shotId - 1]
+    isStagedRun
+      ? stagedShot?.imageArtifactUrl
+      : (metadata.storyboardFrameUrls ?? [])[input.shotId - 1] ||
+        (metadata.startFrameUrls ?? [])[input.shotId - 1]
   );
   if (!beforeUrl) {
     throw new TRPCError({
@@ -23661,7 +23675,12 @@ export async function editMarketplaceAutoReviewSequentialShotImage(
       message: "ช็อตนี้ยังไม่มีภาพหลักสำหรับแก้ไขแบบ image-to-image",
     });
   }
-  const model = cleanText(metadata.imageModel) || "google-banana-2";
+  const model = isStagedRun
+    ? normalizeMarketplaceAutoReviewImageModel(
+        cleanText((metadata as any).imageModel) ||
+          cleanText((metadata as any).stagedPipeline?.imageModel)
+      )
+    : cleanText(metadata.imageModel) || "google-banana-2";
   const pricing = await getMediaModelPricingForCredit(db, model);
   const capabilities = resolveVerticalDramaCapabilities(model, {
     type: "image",
@@ -24048,6 +24067,37 @@ export async function acceptMarketplaceAutoReviewSequentialShotImageEdit(
       code: "PRECONDITION_FAILED",
       message: "ภาพใหม่ยังสร้างไม่เสร็จ กรุณารอสักครู่แล้วลองอีกครั้ง",
     });
+  }
+  const staged = asRecord(metadata.stagedSequentialStoryboard);
+  if (Array.isArray(staged.shots)) {
+    const resultUrl = cleanText(task.resultUrl);
+    const stagedResult = applyStagedAutoReviewShotMediaUpload({
+      metadata: metadata as any,
+      runId: run.id,
+      shotId: input.shotId,
+      stage: "image",
+      url: resultUrl,
+      contentHash: buildProductionStableHash({
+        runId: run.id,
+        shotId: input.shotId,
+        url: resultUrl,
+        editTaskId: taskId,
+      }),
+      userId: auth.userId,
+      operationId: `image-edit-accept:${run.id}:${input.shotId}:${nanoid(8)}`,
+    });
+    candidate.status = "accepted";
+    candidate.afterUrl = resultUrl;
+    candidate.acceptedAt = nowIso();
+    await updateRun({
+      db,
+      runId: run.id,
+      metadataJson: {
+        ...stagedResult.metadata,
+        sequentialImageEditCandidates: candidates,
+      },
+    });
+    return { status: "accepted", shotId: input.shotId, imageArtifactUrl: resultUrl };
   }
   const frameUrls = [...(metadata.storyboardFrameUrls ?? [])];
   frameUrls[input.shotId - 1] = cleanText(task.resultUrl);

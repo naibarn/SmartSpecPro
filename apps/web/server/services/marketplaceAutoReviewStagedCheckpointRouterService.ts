@@ -1862,6 +1862,9 @@ export async function getStagedAutoReviewCheckpointState(
 
   const productReferences = currentStagedProductReferenceAssessment(base);
   const stagedShots = metadata.stagedSequentialStoryboard.shots.map(shot => {
+    const imageEditCandidate = record(
+      record((metadata as any).sequentialImageEditCandidates)[String(shot.shotId)]
+    );
     const detail = stagedPipeline?.plan?.shots?.find((item: StagedStoryArcPlan["shots"][number]) => item.shotId === shot.shotId) ?? {};
     const promptGeneration = record(stagedPipeline?.promptGeneration);
     const standaloneDetection = record(
@@ -1971,6 +1974,15 @@ export async function getStagedAutoReviewCheckpointState(
       // Result URLs are returned only as bounded media evidence. Provider
       // task IDs, storage keys, and raw diagnostics remain server-only.
       imageArtifactUrl: safeArtifactUrl(shot.imageArtifactUrl),
+      imageEditCandidate: Object.keys(imageEditCandidate).length
+        ? {
+            status: stagedTextOrEmpty(imageEditCandidate.status),
+            instruction: stagedTextOrEmpty(imageEditCandidate.instruction),
+            beforeUrl: safeArtifactUrl(imageEditCandidate.beforeUrl),
+            afterUrl: safeArtifactUrl(imageEditCandidate.afterUrl),
+            errorMessage: stagedTextOrEmpty(imageEditCandidate.errorMessage),
+          }
+        : null,
       productReferenceUrls: (productVisible
         ? Array.isArray((shot as any).productReferenceUrls)
           ? (shot as any).productReferenceUrls

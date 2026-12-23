@@ -401,6 +401,13 @@ export type StagedReviewState = {
     videoPromptReady?: boolean;
     imageArtifactUrl?: string | null;
     imageArtifactHash?: string | null;
+    imageEditCandidate?: {
+      status?: string;
+      instruction?: string;
+      beforeUrl?: string | null;
+      afterUrl?: string | null;
+      errorMessage?: string;
+    } | null;
     productReferenceUrls?: string[];
     usesCustomProductReferences?: boolean;
     generatedProductReferenceUrl?: string | null;
@@ -1312,6 +1319,10 @@ export function StagedCheckpointReviewPanel(props: {
     shotId: number;
     productReferenceUrls: string[] | null;
   }) => Promise<void> | void;
+  onEditShotImage?: (input: { shotId: number; instruction: string }) => void;
+  onAcceptShotImageEdit?: (shotId: number) => void;
+  onDiscardShotImageEdit?: (shotId: number) => void;
+  imageEditSubmittingShotId?: number | null;
   onSaveRenderSettings?: (settings: {
     subtitlePresetId?: string;
     aiDisclosureEnabled?: boolean;
@@ -1359,6 +1370,7 @@ export function StagedCheckpointReviewPanel(props: {
     Record<string, boolean>
   >({});
   const [redraftNotes, setRedraftNotes] = useState("");
+  const [imageEditInstructions, setImageEditInstructions] = useState<Record<number, string>>({});
   const [selectedModel, setSelectedModel] = useState(
     () =>
       loadStoredAutoStoryboardOverrides().storyPlanningModel ?? "__automatic__"
@@ -6374,6 +6386,58 @@ export function StagedCheckpointReviewPanel(props: {
                           >
                             {imageMediaUploadError}
                           </p>
+                        ) : null}
+                        {shot.imageArtifactUrl ? (
+                          <section className="mt-3 space-y-2 rounded-lg border border-sky-200 bg-sky-50 p-3" aria-label={`แก้ไขภาพช็อตที่ ${shot.shotId}`}>
+                            <p className="text-sm font-semibold text-slate-900">แก้ไขภาพช็อตนี้ด้วยคำสั่ง</p>
+                            <textarea
+                              aria-label={`คำสั่งแก้ไขภาพช็อตที่ ${shot.shotId}`}
+                              value={imageEditInstructions[shot.shotId] ?? ""}
+                              onChange={event => setImageEditInstructions(current => ({ ...current, [shot.shotId]: event.target.value }))}
+                              placeholder="เช่น เปลี่ยนจอคอมพิวเตอร์ให้เห็นด้านหลัง โดยคงคน สินค้า และองค์ประกอบอื่นไว้"
+                              rows={2}
+                              maxLength={2000}
+                              disabled={props.imageEditSubmittingShotId === shot.shotId || isTaskInFlight(shot.imageTaskStatus)}
+                              className="w-full rounded-md border border-sky-200 bg-white px-3 py-2 text-sm"
+                            />
+                            <HStack gap={2} wrap="wrap" vAlign="center">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="secondary"
+                                isLoading={props.imageEditSubmittingShotId === shot.shotId}
+                                isDisabled={!imageEditInstructions[shot.shotId]?.trim() || props.imageEditSubmittingShotId !== null && props.imageEditSubmittingShotId !== undefined || !props.onEditShotImage || isTaskInFlight(shot.imageTaskStatus)}
+                                onClick={() => props.onEditShotImage?.({ shotId: shot.shotId, instruction: (imageEditInstructions[shot.shotId] ?? "").trim() })}
+                                label="สร้างภาพตัวอย่างเพื่อเปรียบเทียบ"
+                              />
+                              {shot.imageEditCandidate?.status === "submitted" ? (
+                                <p className="text-xs text-sky-800" role="status">กำลังสร้างภาพตัวอย่าง ระบบจะแสดงผลเปรียบเทียบที่นี่เมื่อเสร็จ</p>
+                              ) : null}
+                              {shot.imageEditCandidate?.status === "failed" ? (
+                                <p className="text-xs text-red-700" role="alert">สร้างภาพตัวอย่างไม่สำเร็จ ลองส่งคำสั่งอีกครั้งได้</p>
+                              ) : null}
+                            </HStack>
+                            {shot.imageEditCandidate?.status === "completed" && shot.imageEditCandidate.afterUrl ? (
+                              <div className="space-y-2 rounded-md border border-amber-200 bg-white p-3">
+                                <p className="text-sm font-semibold">เปรียบเทียบภาพเดิมกับภาพใหม่ก่อนยืนยัน</p>
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                  <figure className="space-y-1">
+                                    <figcaption className="text-xs font-medium">ภาพเดิม</figcaption>
+                                    <AuthenticatedMediaImage src={shot.imageArtifactUrl} alt={`ภาพเดิมช็อตที่ ${shot.shotId}`} className="max-h-80 w-full rounded-md bg-slate-100 object-contain" />
+                                  </figure>
+                                  <figure className="space-y-1">
+                                    <figcaption className="text-xs font-medium">ภาพตัวอย่างใหม่</figcaption>
+                                    <AuthenticatedMediaImage src={shot.imageEditCandidate.afterUrl} alt={`ภาพตัวอย่างใหม่ช็อตที่ ${shot.shotId}`} className="max-h-80 w-full rounded-md bg-slate-100 object-contain" />
+                                  </figure>
+                                </div>
+                                {shot.imageEditCandidate.instruction ? <p className="text-xs text-slate-600">คำสั่ง: {shot.imageEditCandidate.instruction}</p> : null}
+                                <HStack gap={2} wrap="wrap">
+                                  <Button type="button" size="sm" variant="primary" isDisabled={!props.onAcceptShotImageEdit} onClick={() => props.onAcceptShotImageEdit?.(shot.shotId)} label="ยืนยันใช้ภาพใหม่" />
+                                  <Button type="button" size="sm" variant="secondary" isDisabled={!props.onDiscardShotImageEdit} onClick={() => props.onDiscardShotImageEdit?.(shot.shotId)} label="เก็บภาพเดิมไว้" />
+                                </HStack>
+                              </div>
+                            ) : null}
+                          </section>
                         ) : null}
                         {imageResultCheckpoint?.state === "awaiting" ? (
                           <HStack gap={2} wrap="wrap" vAlign="center">

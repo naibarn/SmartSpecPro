@@ -362,6 +362,39 @@ export function StagedCheckpointReviewSurface(props: {
     trpc.marketplaceCapture.editStagedAutoReviewShot.useMutation(
       mutationOptions
     );
+  const editImageMutation = trpc.marketplaceCapture.editAutoReviewSequentialShotImage.useMutation({
+    onSuccess: async () => {
+      setActionError(null);
+      setActionNotice("ส่งคำสั่งแก้ภาพแล้ว — กำลังสร้างภาพตัวอย่างเพื่อเปรียบเทียบ");
+      await stateQuery.refetch();
+    },
+    onError: (error: { message: string }) => {
+      setActionNotice(null);
+      setActionError(friendlyActionError(error.message));
+    },
+  });
+  const acceptImageEditMutation = trpc.marketplaceCapture.acceptAutoReviewSequentialShotImageEdit.useMutation({
+    onSuccess: async () => {
+      setActionError(null);
+      setActionNotice("ยืนยันใช้ภาพใหม่แล้ว ระบบอัปเดตช็อตและล้างผลวิดีโอเดิมที่อ้างอิงภาพเก่า");
+      await stateQuery.refetch();
+    },
+    onError: (error: { message: string }) => {
+      setActionNotice(null);
+      setActionError(friendlyActionError(error.message));
+    },
+  });
+  const discardImageEditMutation = trpc.marketplaceCapture.discardAutoReviewSequentialShotImageEdit.useMutation({
+    onSuccess: async () => {
+      setActionError(null);
+      setActionNotice("เก็บภาพเดิมไว้แล้ว");
+      await stateQuery.refetch();
+    },
+    onError: (error: { message: string }) => {
+      setActionNotice(null);
+      setActionError(friendlyActionError(error.message));
+    },
+  });
   const generatePromptMutation =
     trpc.marketplaceCapture.generateStagedAutoReviewShotPrompt.useMutation(
       mutationOptions
@@ -1135,6 +1168,15 @@ export function StagedCheckpointReviewSurface(props: {
             : null
         }
         onGeneratePrompt={onGeneratePrompt}
+        onEditShotImage={({ shotId, instruction }) => editImageMutation.mutate({
+          runId,
+          shotId,
+          instruction,
+          idempotencyKey: uiIdempotencyKey("edit-shot-image", `${shotId}-${Date.now()}`),
+        })}
+        onAcceptShotImageEdit={shotId => acceptImageEditMutation.mutate({ runId, shotId })}
+        onDiscardShotImageEdit={shotId => discardImageEditMutation.mutate({ runId, shotId })}
+        imageEditSubmittingShotId={editImageMutation.isPending ? editImageMutation.variables?.shotId ?? null : null}
         onGenerateAndDispatch={onGenerateAndDispatch}
         onRetry={onRetry}
         onBulkGenerate={onBulkGenerate}

@@ -2273,7 +2273,7 @@ export const marketplaceCaptureRouter = router({
     .input(
       z.object({
         runId: z.string().min(1).max(64),
-        shotId: z.number().int().min(1).max(9),
+        shotId: z.number().int().min(1).max(50),
         instruction: z.string().trim().min(1).max(2000),
         idempotencyKey: z.string().trim().min(8).max(200),
       })
@@ -2291,7 +2291,7 @@ export const marketplaceCaptureRouter = router({
     .input(
       z.object({
         runId: z.string().min(1).max(64),
-        shotId: z.number().int().min(1).max(9),
+        shotId: z.number().int().min(1).max(50),
       })
     )
     .output(z.any())
@@ -2307,7 +2307,7 @@ export const marketplaceCaptureRouter = router({
     .input(
       z.object({
         runId: z.string().min(1).max(64),
-        shotId: z.number().int().min(1).max(9),
+        shotId: z.number().int().min(1).max(50),
       })
     )
     .output(z.any())
