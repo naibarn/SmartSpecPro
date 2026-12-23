@@ -7989,6 +7989,25 @@ function evaluateMarketplaceAutoReviewInputChangeImpact(params: {
   const existingProductLock = asRecord(params.metadata.productEvidenceLock);
   const existingFreshness = asRecord(params.metadata.evidenceFreshnessSnapshot);
   const existingVariant = asRecord(params.metadata.productVariantSnapshot);
+  const existingSnapshotInput = asRecord(existing.snapshotInput);
+  const existingSnapshotAnchors = asRecord(
+    existingSnapshotInput.referenceAnchors
+  );
+  const persistedAnchors = asRecord(params.metadata.referenceAnchors);
+  const referenceAnchors = {
+    ...persistedAnchors,
+    ...(typeof persistedAnchors.excludePromotionalContent === "boolean" ||
+    typeof existingSnapshotAnchors.excludePromotionalContent !== "boolean"
+      ? {}
+      : {
+          // Older runs saved this flag in the original snapshot but omitted it
+          // from referenceAnchors. Reuse the original value until a newer run
+          // explicitly persists a changed value, avoiding a false stale-input
+          // result during background rechecks.
+          excludePromotionalContent:
+            existingSnapshotAnchors.excludePromotionalContent,
+        }),
+  };
   const requestedShotCount = Number.isFinite(Number(params.requestedShotCount))
     ? params.requestedShotCount
     : params.metadata.requestedShotCount;
@@ -7997,7 +8016,7 @@ function evaluateMarketplaceAutoReviewInputChangeImpact(params: {
     productTruthHash: currentProductTruthHash,
     productUpdatedAt: params.productUpdatedAt,
     selectedVariantHash: params.selectedVariantHash,
-    referenceAnchors: params.metadata.referenceAnchors,
+    referenceAnchors,
     rulePack: rulePackSnapshot(params.metadata),
     outputMode: params.outputMode,
     frameStrategy: params.frameStrategy,
@@ -8006,7 +8025,6 @@ function evaluateMarketplaceAutoReviewInputChangeImpact(params: {
     requestedShotCount,
   });
   const currentSnapshotHash = inputSnapshotHash(currentSnapshotInput);
-  const existingSnapshotInput = asRecord(existing.snapshotInput);
   const hasExistingSnapshotInput =
     Object.keys(existingSnapshotInput).length > 0;
   const existingSnapshotInputHash = hasExistingSnapshotInput
@@ -17468,6 +17486,7 @@ function buildFeature117ContractMetadata(input: {
       characterPreset: anchors.characterPreset ?? null,
       reviewFormat: anchors.reviewFormat ?? null,
       reviewTone: anchors.reviewTone ?? null,
+      excludePromotionalContent: anchors.excludePromotionalContent,
       ...(anchors.visualStyle ? { visualStyle: anchors.visualStyle } : {}),
       storytellingStructure: anchors.storytellingStructure ?? null,
       creativePresets: anchors.creativePresets,
