@@ -3201,9 +3201,10 @@ export async function generateStagedStoryArcPlanWithLLM(input: {
   const retainedResearchContext = documentaryResearchContextSchema.safeParse(
     input.documentaryResearchContext
   );
-  const documentaryResearchContext =
-    parseDocumentaryResearchContext(additionalIdeaGuidance) ??
-    (retainedResearchContext.success ? retainedResearchContext.data : undefined);
+  const documentaryResearchContext = isDocumentaryVisualExplainerContent
+    ? parseDocumentaryResearchContext(additionalIdeaGuidance) ??
+      (retainedResearchContext.success ? retainedResearchContext.data : undefined)
+    : undefined;
   const additionalIdeaGuidanceInstruction =
     additionalIdeaGuidance &&
     (input.conceptsOnly || isVisualEntertainmentContent || isDocumentaryVisualExplainerContent)
@@ -3404,7 +3405,7 @@ The loaded skill owns concept selection, Auto tone/structure resolution, dialogu
     shotId: ZodShotIdSchema.optional(),
     title: z.string().min(1).max(120),
     storySummary: z.string().min(1).max(600).optional(),
-    visualSummary: z.string().min(1).max(400),
+    visualSummary: z.string().min(1).max(1000),
     productInShot: z.boolean(),
     cameraDirection: z.string().min(1).max(240).optional(),
     movementDirection: z.string().min(1).max(240),
