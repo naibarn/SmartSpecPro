@@ -44,10 +44,10 @@ const reelOverlayCopySchema = z
   .strict();
 
 const facebookImageAdCopyBlockSchema = z.object({
-  headline: z.string().trim().min(40).max(160),
-  supporting: z.string().trim().min(80).max(240),
-  points: z.array(z.string().trim().min(45).max(180)).min(2).max(3),
-  cta: z.string().trim().min(25).max(120),
+  headline: z.string().trim().min(1).max(240),
+  supporting: z.string().trim().min(1).max(500),
+  points: z.array(z.string().trim().min(1).max(300)).min(2).max(3),
+  cta: z.string().trim().min(1).max(180),
 }).strict();
 
 const facebookImageAdCopySchema = z.object({
@@ -442,10 +442,10 @@ export async function generateMarketplaceSocialCaption(
             product_reference: "One product-detail-led block with the clearest supported feature details.",
           },
           lengths: {
-            headline: "40–160 characters; aim for 50–110 characters with a specific hook and product identity.",
-            supporting: "80–240 characters; aim for 100–180 characters explaining how a real feature or use detail matters.",
-            points: "2–3 distinct details, each 45–180 characters; aim for 60–120 characters, facts only, no repetition.",
-            cta: "25–120 characters; aim for 30–70 characters with a gentle invitation to read or learn more.",
+            headline: "24–240 characters; aim for 50–110 characters with a specific hook and product identity.",
+            supporting: "48–500 characters; aim for 100–220 characters explaining how real features or use details matter; use more space only when the supplied product facts need it.",
+            points: "2–3 distinct details, each 24–300 characters; aim for 60–150 characters, facts only, no repetition; longer details are allowed for products with genuinely extensive specifications.",
+            cta: "12–180 characters; aim for 30–70 characters with a gentle invitation to read or learn more.",
           },
           rules: "Do not include prices, currency, promotions, discounts, availability, urgency, guarantees, health or safety outcomes, certifications, reviews, personal use, or claims of superiority. Never invent product facts. If evidence is limited, say only what the supplied facts support.",
         }
@@ -509,8 +509,8 @@ export async function generateMarketplaceSocialCaption(
       tenantId: input.tenantId,
       publicUrl: input.publicUrl,
       schema: generationSchema,
-      firstAttemptMaxTokens: storytellingMode || facebookImageAdCopyMode ? 2_200 : 1_000,
-      retryMaxTokens: storytellingMode || facebookImageAdCopyMode ? 2_800 : 1_200,
+      firstAttemptMaxTokens: facebookImageAdCopyMode ? 3_800 : storytellingMode ? 2_200 : 1_000,
+      retryMaxTokens: facebookImageAdCopyMode ? 4_600 : storytellingMode ? 2_800 : 1_200,
       singleAttempt: false,
       disableModelFallback: true,
       disableTextFallback: true,

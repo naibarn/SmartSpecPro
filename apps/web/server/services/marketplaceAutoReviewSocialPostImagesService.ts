@@ -156,11 +156,11 @@ export function isMarketplaceSocialPostAdCopySafe(
 ): boolean {
   const values = [copy.headline, copy.supporting, ...copy.points, copy.cta];
   return (
-    copy.headline.length <= 160 &&
-    copy.supporting.length <= 240 &&
+    copy.headline.length <= 240 &&
+    copy.supporting.length <= 500 &&
     copy.points.length <= 3 &&
-    copy.points.every(point => point.length <= 180) &&
-    copy.cta.length <= 120 &&
+    copy.points.every(point => point.length <= 300) &&
+    copy.cta.length <= 180 &&
     values.every(value => value.trim() && !UNSUITABLE_AD_COPY.test(value))
   );
 }
