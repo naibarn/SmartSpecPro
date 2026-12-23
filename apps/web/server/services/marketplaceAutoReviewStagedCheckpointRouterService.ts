@@ -1886,7 +1886,7 @@ export async function getStagedAutoReviewCheckpointState(
         : null);
     const plan = record(stagedPipeline?.plan) as unknown as StagedStoryArcPlan;
     const productVisible = Boolean(detail.shotId && plan.product &&
-      isStagedProductVisibleInShot(detail, plan.product.productName));
+      isStagedProductVisibleInShot(detail, plan.product.productName, plan.contentMode));
     const imageTask = record(stagedPipeline?.tasks?.[`image:${shot.shotId}`]);
     const sentReferences = Array.isArray(imageTask.productReferenceSet?.urls)
       ? imageTask.productReferenceSet.urls as unknown[]
@@ -5145,7 +5145,11 @@ export async function executeStagedAutoReviewBulkGeneration(input: {
   const lookupPlan = planAndMetadataFromRun(run).plan;
   if (!references.status && references.urls.length > 0 && lookupPlan.shots.some(shot =>
     input.targets.some(target => target.stage === "image" && target.shotId === shot.shotId) &&
-    isStagedProductVisibleInShot(shot, lookupPlan.product.productName)
+    isStagedProductVisibleInShot(
+      shot,
+      lookupPlan.product.productName,
+      lookupPlan.contentMode,
+    )
   )) {
     // Check before replacing any saved artifact or starting a paid render.
     const assessment = await assessStagedProductReferenceImages({
@@ -7478,6 +7482,7 @@ export function buildStagedSingleShotRefreshInput(input: {
     wardrobeCastIds.has(castId)
   );
   const priorWardrobeFrame =
+    plan.contentMode !== "product_showcase" &&
     input.stage === "image" && selectedWardrobeCastIds.length > 0
       ? [...plan.shots]
           .filter(candidate => candidate.shotId < input.shotId)
@@ -7509,6 +7514,7 @@ export function buildStagedSingleShotRefreshInput(input: {
   const productVisible = isStagedProductVisibleInShot(
     planShot,
     plan.product.productName,
+    plan.contentMode,
   );
   const shotOrderedManifestItems = buildShotOrderedReferenceItems({
     productItems: productVisible
@@ -7516,7 +7522,7 @@ export function buildStagedSingleShotRefreshInput(input: {
           const available = customManifest.filter((item: any) =>
             item.role === "product" || item.role === "product_angle"
           );
-          const selectedUrls = Array.isArray((shot as any).productReferenceUrls)
+          const selectedUrls = plan.contentMode !== "product_showcase" && Array.isArray((shot as any).productReferenceUrls)
             ? (shot as any).productReferenceUrls.map((url: unknown) => String(url ?? "").trim())
             : null;
           return selectedUrls
@@ -7524,9 +7530,9 @@ export function buildStagedSingleShotRefreshInput(input: {
             : available;
         })()
       : [],
-    characterItems: activeManifestItems.filter(
-      (item: any) => item.role === "character"
-    ),
+    characterItems: plan.contentMode === "product_showcase"
+      ? []
+      : activeManifestItems.filter((item: any) => item.role === "character"),
     environmentItems: activeManifestItems.filter(
       (item: any) => item.role === "environment"
     ),

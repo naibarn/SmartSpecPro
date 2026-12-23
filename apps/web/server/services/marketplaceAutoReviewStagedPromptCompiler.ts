@@ -106,7 +106,8 @@ export function buildValidatedStagedImagePromptFallback(input: {
   );
   const productVisible = isStagedProductVisibleInShot(
     input.shot,
-    input.plan.product.productName
+    input.plan.product.productName,
+    input.plan.contentMode,
   );
   const productReferences = productVisible
     ? activeReferences.filter(reference => reference.role !== "character")
@@ -119,8 +120,9 @@ export function buildValidatedStagedImagePromptFallback(input: {
   const selectedCharacters = allCharacters
     .map((reference, castIndex) => ({ reference, castIndex }))
     .filter(({ castIndex }) =>
-      !hasExplicitCastSelection ||
-      selectedCastIds.has(castIdForCharacterIndex(castIndex))
+      input.plan.contentMode !== "product_showcase" &&
+      (!hasExplicitCastSelection ||
+        selectedCastIds.has(castIdForCharacterIndex(castIndex)))
     );
   const productOffset = productReferences.length;
   const characterLocks = selectedCharacters.map(
@@ -139,7 +141,9 @@ export function buildValidatedStagedImagePromptFallback(input: {
     .filter((member): member is StagedCastMember => Boolean(member));
   const minorPresent = selectedCast.some(isStagedCastMemberMinor);
   const productLock = productReferences.length
-    ? `Use ${productReferences.map((_, index) => `@Image${index + 1}`).join(", ")} as the exact product reference. Preserve its visible shape, color, material, labels, logos, and proportions; do not invent claims or redesign printed marks.`
+    ? input.plan.contentMode === "product_showcase"
+      ? `Use ${productReferences.map((_, index) => `@Image${index + 1}`).join(", ")} as the exact product reference and keep it clearly visible as the hero object for the entire frame. Never replace it with a person, an empty setting, or a generic prop. Do not depict any person, presenter, character, face, body, hand, or human silhouette; narration is off-camera voice-over only. Preserve its visible shape, color, material, labels, logos, and proportions; do not invent claims or redesign printed marks.`
+      : `Use ${productReferences.map((_, index) => `@Image${index + 1}`).join(", ")} as the exact product reference. Preserve its visible shape, color, material, labels, logos, and proportions; do not invent claims or redesign printed marks.`
     : "Do not introduce the specific product into this shot; use only generic props from the approved direction.";
   const prompt = [
     `Create one cinematic vertical 9:16 image for shot ${input.shot.shotId}.`,
@@ -151,7 +155,9 @@ export function buildValidatedStagedImagePromptFallback(input: {
       ? `Camera framing: ${compactPromptText(input.shot.cameraDirection, 180)}`
       : "Use a clear cinematic camera composition with realistic lighting and focus.",
     input.shot.dialogue
-      ? `Reflect this dialogue and emotion without rendering it as text: ${compactPromptText(input.shot.dialogue, 220)}`
+      ? input.plan.contentMode === "product_showcase"
+        ? `Treat this only as off-camera voice-over. Do not depict a speaker or turn the narration into people in the image: ${compactPromptText(input.shot.dialogue, 220)}`
+        : `Reflect this dialogue and emotion without rendering it as text: ${compactPromptText(input.shot.dialogue, 220)}`
       : "Reflect the approved shot's emotion and situation.",
     productLock,
     "Use any other supplied reference images only for their stated identity; do not invent reference details.",

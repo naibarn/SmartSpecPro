@@ -2410,7 +2410,11 @@ async function handleImageProvider(params: {
     throw new Error(`checkpoint_hash_mismatch:shot:${params.shotId}`);
   }
   const productless = record(params.run.metadataJson).productContextMode === "none";
-  const productVisible = !productless && isStagedProductVisibleInShot(shot, params.plan.product.productName);
+  const productVisible = !productless && isStagedProductVisibleInShot(
+    shot,
+    params.plan.product.productName,
+    params.plan.contentMode,
+  );
   if (productVisible && stagedProductReferenceSet(metadata.customReferenceManifest).urls.length === 0) {
     throw new Error("STAGED_ACTIVE_PRODUCT_REFERENCE_REQUIRED");
   }
@@ -2451,7 +2455,7 @@ async function handleImageProvider(params: {
       (item.role === "product" || item.role === "product_angle")
     );
     const dispatchShot = metadata.stagedSequentialStoryboard.shots.find(item => item.shotId === params.shotId) as any;
-    const shotProductUrls = Array.isArray(dispatchShot?.productReferenceUrls)
+    const shotProductUrls = params.plan.contentMode !== "product_showcase" && Array.isArray(dispatchShot?.productReferenceUrls)
       ? dispatchShot.productReferenceUrls.map((url: unknown) => String(url ?? "").trim())
       : null;
     productItems = shotProductUrls
@@ -2477,7 +2481,7 @@ async function handleImageProvider(params: {
     const { ordered: orderedItems, shotCharacterItems } =
       buildShotOrderedReferenceItems({
         productItems: productVisible ? productItems : [],
-        characterItems: allCharacterItems,
+        characterItems: params.plan.contentMode === "product_showcase" ? [] : allCharacterItems,
         environmentItems,
         castInShot: shotCastSelection.castInShot,
         castLooks: shotCastSelection.castLooks,

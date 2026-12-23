@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildStagedImagePrompt,
   buildStagedVideoPrompt,
+  isStagedProductVisibleInShot,
   resolveMarketplaceAutoReviewProductShowcaseProfile,
   type StagedStoryArcPlan,
 } from "../marketplaceAutoReviewStoryArcPlanner";
@@ -77,5 +78,59 @@ describe("Auto Review product showcase visual profiles", () => {
     expect(videoPrompt).toContain("PRODUCT ASSEMBLY & COMPONENT PROFILE");
     expect(videoPrompt).toContain("off-camera voice-over");
     expect(videoPrompt).toContain("voice-over narration");
+  });
+
+  it("keeps the product reference visible and removes character references from every showcase shot", () => {
+    const shot = {
+      shotId: 1,
+      title: "Crystal chandelier",
+      storySummary: "A woman stands beside the chandelier and introduces it.",
+      visualSummary: "A woman presents the chandelier in a grand stairwell.",
+      movementDirection: "The woman walks beneath the chandelier.",
+      dialogue: "Narrator: The crystal chandelier catches the light.",
+      durationSeconds: 8,
+      productInShot: false,
+      castInShot: ["cast-1"],
+    };
+    const plan: StagedStoryArcPlan = {
+      planRevision: 1,
+      contentMode: "product_showcase",
+      title: "Crystal chandelier",
+      storySummary: "A premium visual showcase of the installed chandelier.",
+      product: {
+        productId: "chandelier",
+        productName: "Crystal chandelier",
+        description: "A large installed crystal ceiling light.",
+        specs: {},
+        imageUrls: ["https://example.test/chandelier.png"],
+      },
+      shots: [shot],
+      referenceManifestHash: "manifest-hash",
+      storyPlanHash: "plan-hash",
+      source: "llm_story_arc",
+      authoring: { model: "test", provider: "test", creditsUsed: 0 },
+      cast: [{
+        castId: "cast-1",
+        name: "Presenter",
+        ageBand: "adult",
+        role: "lead",
+        description: "A presenter in a cream outfit.",
+      }],
+    };
+    const imagePrompt = buildStagedImagePrompt({
+      plan,
+      shot,
+      customManifest: [
+        { url: "https://example.test/chandelier.png", role: "product" },
+        { url: "https://example.test/presenter.png", role: "character" },
+      ],
+    });
+    const videoPrompt = buildStagedVideoPrompt({ plan, shot });
+
+    expect(isStagedProductVisibleInShot(shot, plan.product.productName, plan.contentMode)).toBe(true);
+    expect(imagePrompt).toContain("Use @Image1 as the primary product reference");
+    expect(imagePrompt).not.toContain("@Image2");
+    expect(imagePrompt).toContain("do not depict any person, presenter, character, face, body, hand, or human silhouette");
+    expect(videoPrompt).toContain("No presenter, character action, visible speaker, lip-sync, or person");
   });
 });

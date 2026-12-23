@@ -1735,7 +1735,9 @@ function stagedSpokenDialogueFormattingInstruction(language: "th" | "en"): strin
 export function isStagedProductVisibleInShot(
   shot: Pick<StagedStoryArcShot, "productInShot" | "visualSummary" | "movementDirection">,
   productName?: string | null,
+  contentMode?: MarketplaceAutoReviewContentMode,
 ): boolean {
+  if (contentMode === "product_showcase") return true;
   if (typeof shot.productInShot === "boolean") return shot.productInShot;
 
   const visualText = `${shot.visualSummary} ${shot.movementDirection ?? ""}`
@@ -1893,6 +1895,7 @@ export function buildStagedImagePrompt(input: {
   const showProduct = isStagedProductVisibleInShot(
     input.shot,
     input.plan.product.productName,
+    contentMode,
   );
   const productItems = showProduct
     ? activeItems.filter(item => item.role !== "character")
@@ -1911,9 +1914,11 @@ export function buildStagedImagePrompt(input: {
   const characterEntries = allCharacterItems
     .map((item, castIndex) => ({ item, castIndex }))
     .filter(entry =>
-      hasExplicitCastSelection
-        ? shotCastIds.has(castIdForCharacterIndex(entry.castIndex))
-        : true
+      isProductShowcaseContent
+        ? false
+        : hasExplicitCastSelection
+          ? shotCastIds.has(castIdForCharacterIndex(entry.castIndex))
+          : true
     );
   const characterItems = characterEntries.map(entry => entry.item);
   const minorNamesInShot = characterEntries
@@ -2093,16 +2098,22 @@ export function buildStagedImagePrompt(input: {
         ? [`จังหวะเชื่อมฉาก: ${input.shot.transition}`]
         : []),
       hasProduct
-        ? isProductInspiredContent || isTipsKnowledgeContent || isDocumentaryVisualExplainerContent
-          ? "จัดองค์ประกอบให้เล่าเรื่องและการกระทำหลักชัดเจน หากมีสินค้าในทิศทางฉากให้ปรากฏอย่างเป็นธรรมชาติ ไม่ต้องจัดเป็นภาพขายสินค้า"
-          : "จัดองค์ประกอบภาพให้เห็นสินค้าและการกระทำหลักชัดเจน ใช้มุมกล้องและระยะภาพที่สอดคล้องกับทิศทางภาพ พร้อมโฟกัสสินค้าคมชัด"
+        ? isProductShowcaseContent
+          ? "จัดองค์ประกอบให้สินค้าเป็นวัตถุหลักที่ต้องเห็นชัดและคงอยู่ในทุกเฟรม ห้ามแทนสินค้าด้วยคน ฉากว่าง หรือพร็อพทั่วไป"
+          : isProductInspiredContent || isTipsKnowledgeContent || isDocumentaryVisualExplainerContent
+            ? "จัดองค์ประกอบให้เล่าเรื่องและการกระทำหลักชัดเจน หากมีสินค้าในทิศทางฉากให้ปรากฏอย่างเป็นธรรมชาติ ไม่ต้องจัดเป็นภาพขายสินค้า"
+            : "จัดองค์ประกอบภาพให้เห็นสินค้าและการกระทำหลักชัดเจน ใช้มุมกล้องและระยะภาพที่สอดคล้องกับทิศทางภาพ พร้อมโฟกัสสินค้าคมชัด"
         : "จัดองค์ประกอบตามการกระทำหลักของช็อต โดยคงพร็อพให้เป็นของทั่วไปและไม่ให้สินค้าจริงเข้าฉาก",
-      `แสดงการกระทำนี้กำลังเกิดขึ้นจริง ณ จังหวะต้นของภาพ: ${input.shot.movementDirection || input.shot.visualSummary}. ให้มือและท่าทางทำสิ่งที่บทพูดระบุโดยตรง ห้ามแทนด้วยการนั่งคุยหรือวางสินค้าไว้ข้างหน้าเฉย ๆ`,
+      isProductShowcaseContent
+        ? `แสดงสินค้าหรือสถาปัตยกรรมจริงตามภาพอ้างอิงเป็นวัตถุหลักของช็อต: ${input.shot.movementDirection || input.shot.visualSummary}. ห้ามแสดงคน ใบหน้า ร่างกาย มือ หรือเงาคน; บทพูดเป็นเสียงบรรยายนอกจอเท่านั้น`
+        : `แสดงการกระทำนี้กำลังเกิดขึ้นจริง ณ จังหวะต้นของภาพ: ${input.shot.movementDirection || input.shot.visualSummary}. ให้มือและท่าทางทำสิ่งที่บทพูดระบุโดยตรง ห้ามแทนด้วยการนั่งคุยหรือวางสินค้าไว้ข้างหน้าเฉย ๆ`,
       ...(/ผม|หนังศีรษะ|สระผม|แชมพู|เซรั่ม|เส้นผม|hair|scalp|shampoo|serum/i.test(`${input.shot.visualSummary} ${input.shot.movementDirection ?? ""} ${dialogue}`)
         ? ["การดูแลเส้นผมต้องดูเป็นกิจวัตรจริงและสุภาพ: เห็นเฉพาะศีรษะ/เส้นผมกับมือที่กำลังทำงาน เสื้อผ้าทึบแสงปกปิดไหล่และลำตัว ไม่มีภาพเปลือยหรือท่าทางเชิงยั่วยุ"]
         : []),
       "ใช้แสงและฉากภาพยนตร์สมจริงให้เข้ากับเหตุการณ์ โดยรักษาความต่อเนื่องของสี แสง เสื้อผ้า และสถานที่ตลอด storyboard",
-      `บทพูดของช็อตนี้ (ต้องสะท้อนอารมณ์/สถานการณ์นี้ในภาพด้วย): ${dialogue}`,
+      isProductShowcaseContent
+        ? `เสียงบรรยายนอกจอของช็อตนี้ (ห้ามสร้างผู้พูดในภาพหรือแปลงบทพูดเป็นภาพคน): ${dialogue}`
+        : `บทพูดของช็อตนี้ (ต้องสะท้อนอารมณ์/สถานการณ์นี้ในภาพด้วย): ${dialogue}`,
       ...(wardrobeContinuityDirective
         ? [`ความต่อเนื่องของชุด: ${wardrobeContinuityDirective}`]
         : []),
@@ -2179,7 +2190,7 @@ export function buildStagedImagePrompt(input: {
       : []),
     ...(isProductShowcaseContent
       ? [
-          "PRODUCT SHOWCASE VISUAL PRIORITY: The exact supplied product, building, vehicle, furnishing, or architectural installation is the hero and occupies the visual focus. Use a striking product-first opening, elegant scale, rich but truthful materials, considered lighting, composition, craftsmanship details, and a believable setting. Do not add people unless the approved shot brief explicitly calls for one; any person is a small secondary scale/context element, never a presenter. Preserve the product's exact identity and geometry. For installed fixtures show them installed in their intended elevated/location context; for vehicles prioritize exterior form and meaningful interior details; for jewelry use refined macro/detail views. Do not invent features or change the design.",
+          "PRODUCT SHOWCASE VISUAL PRIORITY: The exact supplied product, building, vehicle, furnishing, or architectural installation must be visible and remain the visual hero for this entire shot. Keep it in frame throughout; never replace it with a person, an empty setting, or a generic prop. Use a striking product-first composition, elegant scale, truthful materials, considered lighting, craftsmanship details, and a believable setting. Product-only imagery: do not depict any person, presenter, character, face, body, hand, or human silhouette, even when mentioned in the approved shot brief; narration is off-camera voice-over only. Preserve the product's exact identity and geometry. For installed fixtures show them installed in their intended elevated/location context; for vehicles prioritize exterior form and meaningful interior details; for jewelry use refined macro/detail views. Do not invent features or change the design.",
           productShowcaseVisualProfile,
         ]
       : []),
@@ -2228,14 +2239,20 @@ export function buildStagedImagePrompt(input: {
       ? [`Scene transition: ${input.shot.transition}`]
       : []),
     hasProduct
-      ? "Compose the frame around the story and its main action. Include the product only as the shot direction calls for it; let it read as a natural story object, not a sales display."
+      ? isProductShowcaseContent
+        ? "Compose the frame around the exact supplied product as the clear hero object, visible throughout. Never replace it with a person, an empty setting, or a generic prop."
+        : "Compose the frame around the story and its main action. Include the product only as the shot direction calls for it; let it read as a natural story object, not a sales display."
       : "Compose the frame around the shot's main action. Keep any prop generic as described and leave the specific product out of frame.",
-    `Show this exact action visibly in progress at the start-frame moment: ${input.shot.movementDirection || input.shot.visualSummary}. Hands and body posture must perform what the dialogue says; do not replace it with people sitting and talking or a product merely placed beside them.`,
+    isProductShowcaseContent
+      ? `Show the exact supplied product as the hero at the start-frame moment: ${input.shot.movementDirection || input.shot.visualSummary}. No people, faces, bodies, hands, silhouettes, presenters, or visible speakers; approved dialogue is off-camera voice-over only.`
+      : `Show this exact action visibly in progress at the start-frame moment: ${input.shot.movementDirection || input.shot.visualSummary}. Hands and body posture must perform what the dialogue says; do not replace it with people sitting and talking or a product merely placed beside them.`,
     ...(/ผม|หนังศีรษะ|สระผม|แชมพู|เซรั่ม|เส้นผม|hair|scalp|shampoo|serum/i.test(`${input.shot.visualSummary} ${input.shot.movementDirection ?? ""} ${dialogue}`)
       ? ["For hair-care actions, show a natural, modest routine: focus on the head/hair and working hands; wear opaque clothing that covers shoulders and torso; no nudity or suggestive posing."]
       : []),
     "Use realistic cinematic lighting and a believable setting that fit the event; keep location, costume, color, and lighting continuity consistent across the storyboard.",
-    `This shot's dialogue (the image MUST reflect this emotion/situation): ${dialogue}`,
+    isProductShowcaseContent
+      ? `Off-camera voice-over narration only (do not depict a speaker or turn narration into people in the image): ${dialogue}`
+      : `This shot's dialogue (the image MUST reflect this emotion/situation): ${dialogue}`,
     ...refLinesEng,
     ...conversationLinesEng,
     ...(minorNamesInShot.length > 0
@@ -2243,7 +2260,9 @@ export function buildStagedImagePrompt(input: {
       : []),
     "Photorealistic cinematic image, vertical 9:16. Do not invent accessories, claims, added text, price, badges, logos, watermarks, or marketplace UI. Preserve all existing product labels and printed marks from the reference.",
     hasProduct
-      ? "Keep the product recognizable when it is in this frame; do not make it the hero object unless the story calls for that. Do not render dialogue as on-screen text."
+      ? isProductShowcaseContent
+        ? "Keep the exact supplied product clearly visible as the hero object for the entire frame. No person or human body part may appear. Do not render dialogue as on-screen text."
+        : "Keep the product recognizable when it is in this frame; do not make it the hero object unless the story calls for that. Do not render dialogue as on-screen text."
       : "Do not show the specific product; do not render the dialogue as on-screen text.",
     visualStyleDirective,
   ].join("\n");
