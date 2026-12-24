@@ -25121,7 +25121,7 @@ export async function startMarketplaceAutoReviewRun(
   // workbench path deliberately stops before generating video clips.
   const generateVideo = selectedVisualEntertainmentPromptOnlyContinuation
     ? false
-    : input.generateVideo ?? input.workflowMode !== "job_workbench";
+    : input.generateVideo === true;
   const storyLedContentMode = productless || requestedContentMode !== "product_review";
   const requestedFrameStrategy = resolveFrameStrategy(
     outputMode,
