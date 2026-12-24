@@ -16,6 +16,23 @@ const flow =
   /ไหลผ่าน|ไหลเวียน|ไหลไป|ไหลเข้า|ไหลออก|ทางเดินน้ำมัน|หมุนเวียน|หล่อลื่น|ส่งผ่าน|\b(flow\w*|circulat\w*|lubricat\w*)\b/i;
 const feature =
   /คุณสมบัติ|ส่วนประกอบ|ประกอบด้วย|ทำจาก|ความจุ|ขั้นตอน|\b(capacity|contains|made of|step)\b/i;
+const paletteColorNames = [
+  "เขียวเข้ม", "เขียวมอส", "กรมท่า", "น้ำตาล", "น้ำเงิน", "งาช้าง", "เบจ", "เขียว", "เทา", "ขาว", "ดำ",
+];
+const paletteColorPattern = new RegExp(`(?:สี)?(${paletteColorNames.join("|")})`, "giu");
+const paletteColorHex: Record<string, string> = {
+  "เขียวเข้ม": "#14532d",
+  "เขียวมอส": "#65734b",
+  "กรมท่า": "#1e3a5f",
+  "น้ำตาล": "#8b5e3c",
+  "น้ำเงิน": "#2563eb",
+  "งาช้าง": "#f2eadb",
+  "เบจ": "#c9ad82",
+  "เขียว": "#22a06b",
+  "เทา": "#7b8490",
+  "ขาว": "#f8fafc",
+  "ดำ": "#20242b",
+};
 const keepClear =
   /สีหน้า|อารมณ์|สบตา|ใบหน้า|ชิดขอบบน|ด้านบน|เต็มเฟรม|ถือสินค้า|สาธิตจริง|ทดลองใช้|product close[- ]?up|close[- ]?up|facial|reaction|hands[- ]?on|presenter holds|top of (the )?frame/i;
 const art = {
@@ -24,6 +41,23 @@ const art = {
   callout:
     '<circle cx="57" cy="60" r="20" fill="#59e3cf"/><path d="M90 60H194" stroke="#59e3cf" stroke-width="6"/>',
 };
+
+function extractPalette(text: string): string[] {
+  const colors: string[] = [];
+  for (const match of text.matchAll(paletteColorPattern)) {
+    const color = match[1];
+    if (color && !colors.includes(color)) colors.push(color);
+  }
+  return colors.length >= 2 ? colors.slice(0, 4) : [];
+}
+
+function buildPaletteMarkup(colors: string[]): string {
+  const swatches = colors.map((color, index) => {
+    const x = 90 + index * 180;
+    return `<circle cx="${x}" cy="60" r="34" fill="${paletteColorHex[color] ?? "#64748b"}" stroke="#ffffff" stroke-width="5"/>`;
+  }).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 900 120" preserveAspectRatio="none"><rect width="900" height="120" rx="26" fill="#102335" opacity=".94"/>${swatches}</svg>`;
+}
 
 export function planHybridShots(input: {
   shots: StagedRemotionRenderShotInput[];
@@ -50,18 +84,25 @@ export function planHybridShots(input: {
         ? shot.dialogueTurns[0].line
         : shot.dialogue;
     const label = speech.trim();
+    const palette = extractPalette(label);
     const kind =
       /ไม่ไหล|หยุดไหล|ไหลย้อน|\b(no flow|does not flow|reverse flow)\b/i.test(
         label
       )
         ? null
+        : palette.length >= 2
+          ? "palette"
         : flow.test(label)
           ? "diagram"
           : feature.test(label)
             ? "callout"
             : null;
+    const overlayLabel = palette.length >= 2
+      ? `สี: ${palette.join(" · ")}`
+      : label;
     const mascotEligible = Boolean(
       kind &&
+        kind !== "palette" &&
         clip.type === "video" &&
         !shot.insert &&
         (shot.dialogueTurns?.length ?? 0) <= 1 &&
@@ -69,10 +110,10 @@ export function planHybridShots(input: {
         !input.occupied.has(shot.shotId)
     );
     if (mascotEligible) mascotEligibleShotIds.push(shot.shotId);
-    const length = Array.from(label).length;
+    const length = Array.from(overlayLabel).length;
     let reason: string | null = null;
     if (clip.type !== "video") reason = "still_fallback";
-    else if ((shot.dialogueTurns?.length ?? 0) > 1 || keepClear.test(intent))
+    else if (((shot.dialogueTurns?.length ?? 0) > 1 && kind !== "palette") || keepClear.test(intent))
       reason = "preserve_performance";
     else if (input.occupied.has(shot.shotId)) reason = "occupied_safe_area";
     else if (!kind) reason = "no_explanation";
@@ -141,18 +182,20 @@ export function planHybridShots(input: {
         type: "svg",
         animation: motion,
         zIndex: 7,
-        markup: `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 900 120" preserveAspectRatio="none"><rect width="900" height="120" rx="26" fill="#102335" opacity=".94"/>${art[kind]}</svg>`,
+        markup: kind === "palette"
+          ? buildPaletteMarkup(palette)
+          : `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 900 120" preserveAspectRatio="none"><rect width="900" height="120" rx="26" fill="#102335" opacity=".94"/>${art[kind]}</svg>`,
       },
       {
         ...box,
         id: id + "-label",
         type: "text",
-        content: label,
+        content: overlayLabel,
         zIndex: 8,
         x: 28,
         width: 64,
         fontFamily: "Inter",
-        fontSizePx: label.length > 28 ? 34 : 40,
+        fontSizePx: overlayLabel.length > 28 ? 34 : 40,
         fontWeight: "bold",
         textAlign: "center",
         color: "#ffffff",
@@ -221,7 +264,7 @@ export function planHybridShots(input: {
     return {
       ...common,
       renderMode: "animation_overlay" as const,
-      reason: kind === "diagram" ? "explain_flow" : "highlight_feature",
+      reason: kind === "diagram" ? "explain_flow" : kind === "palette" ? "compare_options" : "highlight_feature",
       ...(mascotPlan ? { mascotPlan } : {}),
       overlayPlan: {
         ...box,

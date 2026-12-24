@@ -190,6 +190,65 @@ describe("SPEC-332 staged hybrid overlays", () => {
   });
 });
 
+describe("SPEC-332 product comparison overlays", () => {
+  it("adds an animated palette overlay during two-speaker dialogue", async () => {
+    const { result, layers } = await render({
+      hybridShotPlanning: true,
+      shots: [
+        {
+          shotId: 1,
+          dialogue: "Nida: รุ่นนี้มีดำ เขียวเข้ม แล้วก็เบจ",
+          dialogueTurns: [
+            { speakerName: "Nida", line: "รุ่นนี้มีดำ เขียวเข้ม แล้วก็เบจ" },
+            { speakerName: "Sunita", line: "หยิบมาเรียงให้ดูทีละตัว" },
+          ],
+          visualIntent: "Compare the coat colors",
+        },
+        {
+          shotId: 2,
+          dialogue: "สีเบจเข้ากับเสื้อสีงาช้างและกางเกงดำ",
+          dialogueTurns: [
+            { speakerName: "Sunita", line: "สีเบจเข้ากับเสื้อสีงาช้างและกางเกงดำ" },
+            { speakerName: "Nida", line: "ลองเดินดูไหม" },
+          ],
+          visualIntent: "Show the beige coat with the outfit",
+        },
+      ],
+    });
+
+    expect(result.hybridPlan?.shots.map(shot => shot.renderMode)).toEqual([
+      "animation_overlay",
+      "animation_overlay",
+    ]);
+    expect(layers.filter(layer => layer.type === "text").map(layer => layer.content)).toEqual([
+      "สี: ดำ · เขียวเข้ม · เบจ",
+      "สี: เบจ · งาช้าง · ดำ",
+    ]);
+    expect(layers.filter(layer => layer.type === "svg").every(layer => layer.animation === "fadeIn")).toBe(true);
+  });
+
+  it("keeps a close-up reaction shot clear", async () => {
+    const { result, layers } = await render({
+      hybridShotPlanning: true,
+      shots: [{
+        shotId: 1,
+        dialogue: "สีดำและสีเบจ",
+        dialogueTurns: [
+          { speakerName: "Nida", line: "สีดำและสีเบจ" },
+          { speakerName: "Sunita", line: "เข้าใจแล้ว" },
+        ],
+        visualIntent: "Close-up facial reaction while speaking",
+      }],
+    });
+
+    expect(result.hybridPlan?.shots[0]).toMatchObject({
+      renderMode: "realistic",
+      reason: "preserve_performance",
+    });
+    expect(layers).toHaveLength(1);
+  });
+});
+
 describe("SPEC-332 mixed Explainer inserts", () => {
   const shots = [
     { shotId: 5, dialogue: "ดูขวดนี้" },
